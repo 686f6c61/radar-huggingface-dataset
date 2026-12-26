@@ -2,100 +2,126 @@
 
 ## Resumen
 
-LMLM_11M_math_transfer_100M es un experimento de aprendizaje continuo y expansión de modelo publicado por el usuario sraivante en Hugging Face. Parte del modelo base LMLM_11M_math (11 millones de parámetros) y lo expande a 100 millones de parámetros (99.988.224 exactamente) para estudiar si un modelo ensanchado puede aprender una notación aritmética nueva —leer `58 @ 3 =` como una suma— sin perder las habilidades matemáticas previas. El problema que aborda es el olvido catastrófico en el ajuste fino: cómo incorporar una tarea nueva manteniendo el rendimiento anterior.
+LMLM_11M_math_transfer_100M es un experimento de aprendizaje continuo y expansion de modelo publicado por el usuario sraivante en Hugging Face. Parte del checkpoint matematico LMLM_11M_math (11.014.400 parametros, 8 capas) y estudia si es posible ensanchar la red hasta 35,66M y 125,85M parametros para ensenarle una notacion aritmetica nueva (el simbolo `@` como suma) sin perder las habilidades matematicas previas. Todo el trabajo se ejecuto en CPU en FP32, con 384 ejemplos de entrenamiento, 24 actualizaciones AdamW y lotes de 16.
 
-El experimento es deliberadamente pequeño y controlado: 384 ejemplos de entrenamiento, 24 actualizaciones, lotes de 16 ejemplos y 9 ejecuciones comparadas, todo ejecutado solo en CPU. La relevancia no está en el rendimiento bruto (el modelo es diminuto y especializado en aritmética), sino en la metodología: compara expansión de pesos, adaptadores de entrada de un único vector y ajuste completo a distintas tasas de aprendizaje, con métricas de retención por pregunta.
+El resultado principal es que, en la comparativa entre las dos tecnicas de inicializacion (expansion densa y "self-stitch" tipo S4), ambas obtuvieron exactamente las mismas respuestas correctas e incorrectas en cada paso medido; las diferencias aparecieron solo en la perdida. El factor determinante fue la tasa de aprendizaje: a 125,85M y 3e-05 la precision en matematicas previas cae de 83/92 a 36/92, mientras que a 3e-06 el modelo expandido alcanza 96/96 en la nueva notacion conservando 83/92 en la tarea previa.
 
-No hay información sobre arquitectura más allá de los parámetros estructurales declarados, ni sobre licencia, cuantizaciones o formato de pesos más allá de que el repositorio usa código personalizado de PyTorch.
+Es relevante como estudio reproducible de expansion de modelos pequenos y de retencion de conocimiento en un regimen de recursos minimos, no como un modelo listo para produccion: el paquete no incluye checkpoints completos entrenados y el alcance se limita a una semilla, una notacion aritmetica y un calendario de entrenamiento corto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (8 capas; ancho 256 en el original, 768 en el expandido; 4 cabezas en el original, 12 en el expandido; tamaño feed-forward 1.152 en el original y 5.576 en el expandido) |
-| Parametros totales | 99.988.224 (modelo expandido); 11.014.400 (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso tipo LMLM, 8 capas; variantes ensanchadas con expansion de atencion (Q, K, V) y FFN |
+| Parametros totales | 11.014.400 (base); 35.660.288 (x2); 125.846.528 (x4) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (los experimentos se ejecutan en FP32 sobre CPU) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio con código personalizado de PyTorch; tamaño del repo 0.0 GB) |
+| Formato de pesos | no disponible (repo de 0.0 GB; no contiene checkpoints entrenados completos) |
+
+Detalle de las variantes de ensanchado (convencion de escalado S4):
+
+| Copias | Parametros | Anchura | Cabezas | FFN | Ceros iniciales (expansion / stitch) |
+|---|---:|---:|---:|---:|---:|
+| 2 | 35.660.288 | 512 | 8 | 2.304 | 0% / 50% |
+| 4 | 125.846.528 | 1.024 | 16 | 4.608 | 0% / 75% |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 8 capas. El modelo base tiene ancho 256, 4 cabezas de atención y tamaño feed-forward de 1.152, con 11.014.400 parámetros. La versión expandida mantiene las 8 capas pero ensancha a 768 canales, 12 cabezas y 5.576 de feed-forward, alcanzando 99.988.224 parámetros. La expansión se realizó copiando canales y dividiendo las contribuciones salientes por el número de copias; en las ejecuciones "split" se añadió ruido igual y opuesto a neuronas emparejadas para romper la simetría.
+La arquitectura es un transformer denso de 8 capas con atencion multi-cabeza y FFN, ampliado mediante dos reglas de inicializacion aplicadas a los bloques de Q, K y V. En la expansion densa, cada bloque duplicado se inicializa como W/2 y esta activo de inmediato. En el self-stitch tipo S4, el bloque se dispone como matriz diagonal con W en la diagonal y ceros fuera de ella, de modo que los pesos entre copias arrancan en cero pero son entrenables. Para entradas identicas (x, x) ambas construcciones producen (Wx, Wx), por lo que las predicciones iniciales coinciden: se verifico el top token en 282 posiciones de referencia sobre 32 prompts, con diferencia maxima absoluta de logits inferior a 0,000077.
 
-El entrenamiento es de ajuste fino sobre el dataset `sraivante/LMLM_11M_math-data`, con 384 ejemplos, 24 actualizaciones, 16 ejemplos por lote y 9 ejecuciones con distintas tasas de aprendizaje (3e-6, 3e-5, 3e-4 y 0.005). La tarea nueva consiste en interpretar el token ` @` (ID 15860) como operador de suma dentro de un formato de prompt fijo. Se probaron tres enfoques: ajuste completo, expansión con y sin ruptura de simetría, y un adaptador que sustituye únicamente el vector de embedding de entrada del token ` @` (256 valores entrenables en el modelo de 11M y 768 en el de 100M), manteniendo congelada la cabeza de salida. No se menciona RLHF, DPO ni datos de preentrenamiento.
+El entrenamiento se realizo exclusivamente en CPU en FP32, con AdamW, 24 actualizaciones, lotes de 16, clip de norma 1, weight decay 0,01 y el mismo orden de datos en todas las ejecuciones. Se usaron 384 ejemplos del dataset sraivante/LMLM_11M_math-data y no se reinsertaron ejemplos previos (sin replay). Se compararon tasas de aprendizaje de 3e-06 y 3e-05. La tarea nueva consiste en interpretar `58 @ 3 =` como una suma; la evaluacion previa consta de 92 preguntas (cuatro ejemplos de cada una de 23 tareas) y ademas se midieron 420 pares no vistos solo despues del entrenamiento. Como innovacion experimental destaca la comprobacion formal de equivalencia funcional entre ambas inicializaciones y el hallazgo de que la tasa de aprendizaje domina sobre el metodo de inicializacion.
 
 ## Capacidades
 
-- Aritmética básica en inglés: el modelo base responde correctamente 86 de 92 preguntas de matemáticas previas (fracciones, porcentajes, etc.).
-- Aprendizaje de notación nueva: tras 24 actualizaciones, el modelo expandido a tasa 3e-6 acierta 96/96 preguntas con el operador ` @` como suma.
-- Retención de conocimiento previo: 84 de las 86 respuestas antes correctas se mantienen tras el ajuste a tasa baja (97,67 % de retención).
-- Adaptador de un solo vector: con 256 valores entrenables se alcanza 93/96 en la tarea nueva y se conservan las 86 respuestas previas; en 420 pares no vistos logra 409/420 (97,38 %).
-- No se documentan capacidades de generación abierta, código, tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Aritmetica basica en ingles: suma, y en general las 23 tareas matematicas del conjunto de evaluacion del modelo base.
+- Aprendizaje de una notacion nueva: interpretacion del simbolo `@` como operador de suma tras un entrenamiento breve.
+- Aprendizaje continuo con retencion parcial: mantiene entre 84 y 86 de las 86 respuestas previas correctas en el mejor de los casos.
+- Generalizacion limitada a pares no vistos: hasta 418/420 (99,52%) en la condicion de 125,85M con tasa 3e-06.
+- Sin soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como banco de pruebas reproducible (384 ejemplos, 24 pasos, CPU) para comparar estrategias de ajuste fino continuo y medir retención por pregunta.
-- Estudio de expansión de modelos: permite evaluar cómo ensanchar un transformer (de 256 a 768 canales) afecta a la plasticidad y a la retención, con métricas separadas de tarea nueva y tarea previa.
-- Experimentos de adaptadores mínimos: el adaptador de un vector de embedding (256 valores) es un caso de estudio de ajuste paramétricamente eficiente para incorporar un token nuevo sin tocar el resto de pesos.
-- Docencia y divulgación de aprendizaje continuo: el repositorio incluye curvas de aprendizaje, retención y comparativas de 9 ejecuciones que ilustran el efecto de la tasa de aprendizaje en el olvido.
-- Validación de pipelines de evaluación personalizados: los CSV por pregunta (`plainSlow_items.csv`, `summary.csv`, `remaining.csv`) sirven para probar herramientas de evaluación con trazas de corrección y referencias.
-- Reproducción en entornos sin GPU: al ejecutarse solo en CPU, es adecuado para laboratorios o aulas sin aceleradores donde se quiera reproducir un experimento completo de ajuste fino.
+- Investigacion en expansion de modelos: replicar el protocolo para medir si la expansion densa o el self-stitch conservan mejor las habilidades al aumentar anchura; el paquete incluye CSV emparejados, logs por item y guia de reproduccion.
+- Estudio de olvido catastrofico: usar las 92 preguntas previas y las 96 de la nueva notacion como banco de pruebas para analizar la relacion entre tasa de aprendizaje y retencion.
+- Docencia y divulgacion tecnica: ejemplo reproducible en CPU de aprendizaje continuo en transformers pequenos, sin necesidad de GPU.
+- Validacion de tecnicas de inicializacion: comprobar la equivalencia funcional de una nueva regla de inicializacion frente a la funcion widen_sd original mediante la verificacion de logits en posiciones de referencia.
+- Prototipado de juguetes aritmeticos: experimentar con simbolos u operadores nuevos en un modelo de 11M a 35M parametros antes de escalar a modelos mayores.
+- Benchmarking metodologico de bajo coste: generar trayectorias paso a paso (3 a 14 a 91 aciertos en la tarea nueva) para calibrar protocolos de evaluacion antes de invertir en entrenamientos largos.
 
 ## Benchmarks y rendimiento
 
-Resultados del experimento (conjunto principal de 96 preguntas nuevas y 92 preguntas previas):
+Resultados finales tras 384 ejemplos de entrenamiento (cada fila cubre dos ejecuciones, una por metodo; las puntuaciones aplican a ambos):
 
-| Ejecución | LR | Nuevas / 96 | Previas / 92 | Respuestas previas perdidas |
-|---|---:|---:|---:|---:|
-| 100M expandido, LR bajo | 3e-6 | 96 (100,00 %) | 84 (91,30 %) | 2 |
-| 100M split, LR bajo | 3e-6 | 96 (100,00 %) | 84 (91,30 %) | 2 |
-| 11M adaptador de entrada | 0.005 | 93 (96,88 %) | 86 (93,48 %) | 0 |
-| 100M adaptador de entrada | 0.005 | 93 (96,88 %) | 86 (93,48 %) | 0 |
-| 11M ajuste completo | 3e-5 | 96 (100,00 %) | 78 (84,78 %) | 8 |
-| 100M expandido | 3e-5 | 94 (97,92 %) | 44 (47,83 %) | 42 |
-| 100M split | 3e-5 | 94 (97,92 %) | 43 (46,74 %) | 43 |
-| 100M desde cero | 3e-5 | 0 (0,00 %) | 0 (0,00 %) | no aplica |
-| 100M desde cero, LR alto | 3e-4 | 0 (0,00 %) | 0 (0,00 %) | no aplica |
+| Tamano | LR | Notacion nueva (/96) | Matematicas previas (/92) | Pares extra (/420) | Diferencia de precision |
+|---|---:|---:|---:|---:|---:|
+| 35,66M | 3e-06 | 91 · 94,79% | 85 · 92,39% | 398 · 94,76% | 0 pp |
+| 35,66M | 3e-05 | 96 · 100,00% | 65 · 70,65% | 416 · 99,05% | 0 pp |
+| 125,85M | 3e-06 | 96 · 100,00% | 83 · 90,22% | 418 · 99,52% | 0 pp |
+| 125,85M | 3e-05 | 95 · 98,96% | 36 · 39,13% | 416 · 99,05% | 0 pp |
 
-Confirmación en 420 pares no vistos: modelo 11M original 7/420 (1,67 %), adaptador 11M 409/420 (97,38 %), adaptador 100M 409/420 (97,38 %).
+Trayectorias paso a paso (aciertos en pasos 0 a 4 a 24, es decir, tras 0, 64 y 384 ejemplos):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Tamano | LR | Nueva /96 | Previa /92 |
+|---|---:|---:|---:|
+| 35,66M | 3e-06 | 3 a 14 a 91 | 86 a 86 a 85 |
+| 35,66M | 3e-05 | 3 a 86 a 96 | 86 a 81 a 65 |
+| 125,85M | 3e-06 | 3 a 38 a 96 | 86 a 86 a 83 |
+| 125,85M | 3e-05 | 3 a 91 a 95 | 86 a 70 a 36 |
+
+Estudio de transferencia 11M a 100M:
+
+- Todas las configuraciones partian de 3/96 en la notacion nueva y 86/92 en la tarea previa.
+- Proyeccion de 11M a 100M antes de entrenar: 2.300 respuestas greedy completas por modelo, 2.111 correctas en ambos (91,78%), con coincidencia total incluidos 189 errores.
+- El modelo expandido alcanzo 96/96 en la notacion nueva a tasa baja conservando 84 de 86 aciertos previos.
+- Actualizar un unico vector de entrada conservo los 86 aciertos previos y logro 93/96 en la nueva tarea.
+- A tasa estandar, el modelo mas ancho pierde rendimiento en ambas pruebas (de 83/92 a 36/92 a 125,85M, es decir, 47 respuestas correctas menos por metodo).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el experimento completo se ejecutó solo en CPU, lo que indica que el modelo de 100M parámetros cabe holgadamente en memoria de sistema sin GPU.
-- VRAM estimada: no disponible de forma explícita; por tamaño (100M parámetros), en fp32 ocuparía aproximadamente 400 MB de pesos, y en fp16 unos 200 MB, sin contar activaciones.
-- GPU recomendadas: no se especifican; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) sería sobrada para un modelo de este tamaño.
-- Cabe en GPU consumer: sí, por tamaño, aunque no hay datos oficiales de requisitos.
-- Opciones de despliegue: el repositorio usa código personalizado de PyTorch (`custom-code`) y no declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU en FP32: el modelo base de 11M y las variantes de 35,66M y 125,85M se entrenaron y evaluaron enteramente en CPU; con 125.846.528 parametros, los pesos en FP32 ocupan aproximadamente 503 MB, y el modelo base unos 44 MB.
+- VRAM estimada: no disponible de forma explicita; por tamano, el modelo base cabe en cualquier GPU consumer con 1 GB o mas, la variante de 35,66M en 1-2 GB y la de 125,85M en torno a 1 GB en FP32 solo para pesos, con margen adicional para activaciones y KV cache no cuantificado.
+- GPU recomendadas: no hay requisitos publicados; el diseno es CPU-first, por lo que cualquier GPU consumer (por ejemplo RTX 3060, RTX 4090) o acelerador de datacenter (A100, H100) seria sobredimensionado para estos tamanos.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; se requiere el codigo personalizado del repositorio (custom-code) y el paquete de scripts incluido.
+- Latencia y throughput: no disponibles; el autor indica explicitamente que no se midieron velocidad de inferencia ni ahorro de computo.
+- Los ahorros de computo y la aceleracion por decodificacion especulativa no se evaluaron.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. El modelo base LMLM_11M_math del mismo autor sería la referencia natural:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LMLM_11M_math_transfer_100M | 11M / 35,66M / 125,85M | no disponible | Estudio de expansion y aprendizaje continuo en aritmetica | no disponible | Repo con scripts y logs, sin checkpoints entrenados |
+| LMLM_11M_math | 11.014.400 | no disponible | Modelo base matematico del que parte el estudio | no disponible | Disponible en Hugging Face |
+| Modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| LMLM_11M_math_transfer_100M | 99.988.224 | no disponible | no disponible | Hugging Face (sraivante) |
-| LMLM_11M_math | 11.014.400 | no disponible | no disponible | Hugging Face (sraivante) |
+No se identifican en la informacion proporcionada otros modelos comparables con arquitectura y objetivo equivalentes; la comparativa natural es entre las propias variantes de anchura (11M, 35,66M y 125,85M), que muestran un intercambio claro entre precision en la tarea nueva y retencion de la tarea previa segun la tasa de aprendizaje.
 
 ## Limitaciones y advertencias
 
-- Alcance muy limitado: el modelo solo evalúa una notación nueva dentro de un único formato de prompt; no demuestra retención de conocimiento general ni ahorro de cómputo.
-- Un solo seed y un presupuesto de entrenamiento corto (24 actualizaciones) impiden extraer conclusiones generales sobre aprendizaje continuo.
-- El modelo expandido a tasa 3e-6 perdió dos respuestas previas correctas (`2/9 - 4/7` y `15% de 20`) y no corrigió ninguna de las seis fallos originales.
-- Los registros guardan corrección y referencias, pero no las respuestas incorrectas generadas, lo que limita el análisis de errores.
-- El modelo solo declara inglés; no hay información sobre otros idiomas.
-- No se especifica licencia, por lo que el uso comercial no está autorizado de forma explícita y debe consultarse con el autor.
-- El repositorio tiene tamaño 0.0 GB y 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- No hay información sobre cuantizaciones, longitud de contexto ni formatos de pesos estándar, lo que dificulta su integración en stacks de despliegue convencionales.
+- Una sola semilla y una unica notacion aritmetica: no se probaron modelos padre independientes, entrenamientos largos, razonamiento amplio ni rompimiento deliberado de simetria en la comparativa.
+- La igualdad de aciertos entre metodos no implica cadenas generadas, logits ni pesos aprendidos identicos; los logs solo verifican correccion exacta por item, y dos respuestas erroneas pueden tener texto distinto.
+- El paquete no contiene checkpoints completos entrenados: solo logs, CSV y codigo, por lo que no es utilizable directamente para inferencia de produccion.
+- Requiere codigo personalizado (custom-code) y no se especifica compatibilidad con frameworks de inferencia estandar.
+- Licencia no disponible: no puede confirmarse el uso comercial ni la redistribucion.
+- Idioma limitado al ingles y tarea restringida a las 23 categorias oficiales del conjunto de evaluacion.
+- Tasa de aprendizaje muy sensible: con 3e-05 el modelo de 125,85M pierde 47 respuestas previas correctas respecto a 3e-06.
+- No se midieron velocidad de inferencia, ahorro de computo ni rendimiento fuera de la aritmetica de juguete.
+- Riesgo de alucinacion no evaluado; sin datos de benchmarks generales (por ejemplo MMLU o HumanEval) en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M
 - Modelo base: https://huggingface.co/sraivante/LMLM_11M_math
-- Dataset: https://huggingface.co/datasets/sraivante/LMLM_11M_math-data
+- Dataset: https://huggingface.co/sraivante/LMLM_11M_math-data
+- Paquete del experimento (ZIP): https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/resolve/main/LMLM_self_stitch_vs_expansion.zip?download=true
+- Puntuaciones emparejadas: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/blob/main/self_stitch/paired.csv
+- Codigo y logs por item: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/tree/main/self_stitch
+- Guia de reproduccion del self-stitch: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/blob/main/self_stitch/README.md
+- Log de validacion: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/blob/main/self_stitch/validate.log
+- Todas las puntuaciones del estudio de transferencia: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/blob/main/summary.csv
+- Guia de reproduccion del estudio de transferencia: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/blob/main/GUIDE.md
 - Archivos del repositorio: https://huggingface.co/sraivante/LMLM_11M_math_transfer_100M/tree/main
+- Funcion widen_sd original (S4): https://huggingface.co/sraivante/LMLM_11M/blob/main/experiments/s4_stitch_20261212/code/stitch_lm.py

@@ -2,127 +2,119 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-2.25bpw-Weave es una cuantizacion de muy bajo peso (2,25 bits por peso en promedio) del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, tambien conocido como Mistral 5 Nano. Lo publica el usuario Grawnch bajo el formato propietario Weave WV-v8.0, disenado para comprimir un modelo MoE de 95.000 millones de parametros totales y 7.000 millones activos hasta un tamano de checkpoint de 30,44 GiB, de modo que quepa en GPU de consumo de 32 GB (RTX 5090) o en Apple Silicon de 36-48 GB.
+NemoChonk-Nano-95B-A7B-2.25bpw-Weave es una cuantizacion de 2.2527 bits por peso del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano), publicado por el usuario Grawnch el 18 de diciembre de 2026. Se trata de un modelo MoE de 95.000 millones de parametros totales con 7.000 millones activos, pensado para ejecutarse en una unica GPU de consumo de 32 GB (como la RTX 5090) o en Apple Silicon de 36 a 48 GB, con un pico de VRAM medido de 29,45 GiB.
 
-La relevancia de esta ficha radica en que demuestra que un MoE multimodal de 95B puede ejecutarse con 29,16 GiB de VRAM pico sin offload de expertos, combinando QTIP-V2 de 2,2507 bpw para los expertos enrutados, NVFP4 para la espina dorsal hibrida y una torre de vision SWZ8_G32. El autor reporta 135,98 tok/s en decodificacion cruda y 196,31 tok/s con prediccion multi-token (MTP) de profundidad 3 en una RTX PRO 6000 (sm_120a).
+La cuantizacion emplea el formato propietario Weave WV-v8.1 (QTIP-V3) y reduce el checkpoint de los 43 shards a 31,97 GiB en disco, incluyendo torre de vision Pixtral y un drafter nativo de prediccion multi-token de profundidad 3. La relevancia inmediata es que permite servir un MoE de casi 100B con capacidades de vision entrada-imagen-salida-texto en hardware de consumo, algo que en su precision nativa requeriria aproximadamente 190 GB en BF16.
 
-El modelo base emplea una arquitectura hibrida con Gated DeltaProduct, Sparse MQA, MoE Shortcut de 512 expertos y residuales anchos (num_residuals=3), con soporte para 12 idiomas y entrada imagen-texto. La licencia es la mistral-5-ecosystem-open-weight-license, que impone restricciones de uso comercial que deben revisarse antes de desplegar en produccion.
+Es una adaptacion no oficial: requiere el runtime propio wv_runtime >= v1.6.6 y no es ejecutable con vLLM, llama.cpp ni Ollama. La audiencia objetivo son desarrolladores que buscan rendimiento MoE en una sola GPU y no les importa asumir un toolchain propietario y un formato de pesos no estandarizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaProduct + Sparse MQA + MoE Shortcut (512 expertos, top-10) + residuales anchos (num_residuals=3) + torre de vision |
-| Parametros totales | 95B (modelo base) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | No disponible explicitamente; el autor mide con KV Q8 de 8192 tokens |
-| Tipos de cuantizacion | QTIP-V2 (V2_IRW8x4_S2, L=16, 2,2507 bpw), NVFP4, SWZ8_G32 (vision), BF16 (embeddings), Q8 (KV cache) |
-| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | safetensors (43 shards) + params.json + tekken.json + wv_manifest.json; runtime custom (wv_runtime) |
-| Tamano en disco | 30,44 GiB |
-| VRAM pico medida | 29,16 GiB (n_cold_in_ram=0, 8K Q8 KV, MTP profundidad 3) |
-| Modalidad | image-text-to-text (multimodal) |
-| Aceleracion | CUDA (sm_120a Blackwell), Vulkan, Metal, Apple Silicon |
+| Arquitectura | Transformer MoE hibrido: Gated DeltaProduct (GDP) + Sparse MQA + Shortcut MoE de 512 expertos + Wide Residual (num_residuals=3), con MTP de profundidad 3 |
+| Parametros totales | 95B (95.000 millones) |
+| Parametros activos | 7B (7.000 millones, top-10 de 512 expertos) |
+| Longitud de contexto | 8192 tokens verificados en el registro de VRAM (Q8 Paged KV); contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | QTIP-V3 (V3_FROB_G256, cb_mode=2, L=16 Frobenius-optimal 256-entry Gaussian trellis) a 2.2527 bpw en las 29 bloques MoE; ejecucion SWZ8_G32 (aprox. 8,5 bpw) en spine, lm_head y torre de vision; SWZ4_G32 en el drafter IsoWreath; BF16 en embeddings |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi (12 idiomas) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en HF) |
+| Formato de pesos | safetensors (43 shards) en el directorio del repo; runtime propietario wv_runtime, no compatible con formatos GGUF ni safetensors estandar de HF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, mistralai/NemoChonk-Nano-95B-A7B-Preview, es un transformer hibrido que combina capas de atencion Sparse MQA con un mecanismo de estado recurrente Gated DeltaProduct (GDP) de rango 3 con transformaciones de Householder. El bloque MoE Shortcut cuenta con 512 expertos y enrutamiento top-10, con 29 bloques MoE, y usa residuales anchos con num_residuals=3. La torre de vision procesa imagenes y las proyecta al espacio de tokens de texto.
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano), un transformer hibrido. Incluye 29 bloques Shortcut-MoE con 512 expertos enrutados y activacion top-10, un spine hibrido de atencion Sparse MQA combinado con estado recurrente Gated DeltaProduct de rango 3 (Householder), FFNs compartidas y densas, y residuales anchos con num_residuals=3. La torre de vision es un encoder Pixtral con proyector, cuantizado a SWZ8_G32. Dispone tambien de un drafter nativo de Multi-Token Prediction de profundidad 3 (mtp_layer_00.safetensors, 0,75 GiB) y un drafter paralelo aparte, IsoWreath-Parallel v2 (5 capas SWZ4_G32, shortlist de 64K, router_prefetch_head).
 
-La cuantizacion Weave WV-v8.0 aplica una PTQ de paso cero ponderada por Fisher, con seleccion de precision mixta guiada por una validacion ciega de 10 dominios mas 6 dominios OOD. Los expertos enrutados se almacenan en QTIP-V2 con 2,2507 bpw y 0 B de SMEM (SWAR), la espina dorsal (GDP, DSA, FFN compartida y densa, lm_head) en NVFP4 con logits y routers en FP32/BF16 sin perdida, y la torre de vision en SWZ8_G32 (~8,5 bpw) con carga perezosa. Se incluye un drafter MTP nativo de profundidad 3 (mtp_layer_00.safetensors) en QTIP-V2 2,00 bpw, y un drafter especulativo adicional IsoWreath-Parallel (isowreath_par/, requiere wv_runtime >= v1.5.39).
-
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El proceso de cuantizacion es de tipo post-entrenamiento (PTQ) con el esquema Weave WV-v8.1: trellis gaussiana de 256 entradas optimizada por norma de Frobenius en las capas MoE y ejecucion SWZ8_G32 en el spine y el lm_head, mas FP32/BF16 sin perdida para residuales anchos y routers. El autor indica una "Stage 2C Unseen-Shard Gentle Polish", aunque no detalla cuantos tokens de calibracion se usaron ni la composicion del dataset. Se evaluo contra los logits nativos del modelo base en 40.920 posiciones, con filtro de solapamiento de 12-gramas respecto a la calibracion. No hay informacion sobre RLHF, DPO ni datos de entrenamiento del modelo base en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en 12 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi).
-- Generacion de codigo en Python, TypeScript, SQL, C++ y Rust, con evaluacion especifica por dominio en la model card.
-- Razonamiento matematico y de sentido comun (dominio Math & Reasoning evaluado).
-- Capacidades multimodales de imagen a texto: la torre de vision SWZ8_G32 procesa imagenes en turnos con imagen y se libera tras la codificacion.
-- Soporte de JSON y tool-call, con un dominio especifico evaluado (JSON / Tool-Call) donde la cuantizacion mejora la perplejidad frente al profesor.
-- Prediccion multi-token (MTP) nativa de profundidad 3 para decodificacion especulativa, con acuerdo de cable del 76,81% en MTP de profundidad 1.
-- Compatibilidad con runtime custom (wv_runtime) en CUDA Blackwell (sm_120a), Vulkan, Metal y Apple Silicon.
-- No se mencionan capacidades de audio, modo thinking explicito ni agentes multi-paso en la informacion disponible.
+- Generacion de texto en 12 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi).
+- Vision entrada-imagen-salida-texto: pipeline image-text-to-text con encoder Pixtral y proyector.
+- Razonamiento y matematicas, evaluados en el dominio "Math & Reasoning" con una KLD de 0,0653 frente al modelo base.
+- Generacion de codigo en Python, Rust y C++ (dominios Python Code, Rust Code, C++ Code en la evaluacion).
+- JSON y tool calling: uno de los dominios OOD-6 evaluados es JSON tool-call.
+- Modo thinking: no disponible.
+- Decodificacion especulativa con drafter IsoWreath-Parallel y MTP nativo de profundidad 3.
+- Ejecucion en CUDA (incluida Blackwell sm_120a), Vulkan, Metal y Apple Silicon.
+- Reparto automatico multi-GPU mediante Peer-SLRU (demostrado con RTX 5060 Ti 16 GB + RTX 3060 12 GB) y opcion --turbo-offload.
+- Soporte de agentes: no consta de forma explicita en la informacion disponible; el JSON tool-call evaluado sugiere soporte de function calling, pero no se documenta un modo agente.
 
 ## Casos de uso
 
-- Asistente multimodal en estacion de trabajo local: con 29,16 GiB de VRAM pico cabe en una RTX 5090 de 32 GB o en Apple Silicon de 36-48 GB, permitiendo conversaciones con imagenes y texto sin depender de la nube.
-- Generacion de codigo asistida en IDE: el modelo cubre Python, TypeScript, SQL, C++ y Rust con perdida de perplejidad contenida (+4,52% en Python, +7,65% en C++, +13,98% en Rust), adecuado para autocompletado y refactorizacion local.
-- Razonamiento matematico y analisis tecnico: el dominio Math & Reasoning mantiene un +8,32% de perplejidad frente al profesor con Top-5 del 99,34%, util para resolver problemas paso a paso en entornos sin conexion.
-- Atencion al cliente multilingue: el soporte de 12 idiomas y la ventana de 8192 tokens con KV Q8 permiten conversaciones multi-turno con historial largo en espanol, frances, aleman, japones, chino, arabe o hindi.
-- Generacion de tool calls y JSON estructurado: el dominio JSON / Tool-Call mejora la perplejidad un 10,36% respecto al profesor (Top-1 91,37%), lo que lo hace apto para pipelines de function calling en agentes.
-- Analisis de documentos con imagenes: la torre de vision permite extraer informacion de capturas, diagramas o formularios en un flujo image-text-to-text, con carga perezosa que libera VRAM tras la codificacion.
-- Despliegue en Apple Silicon para investigacion: el soporte Metal y Apple Silicon de 36-48 GB permite ejecutar el modelo en Mac Studio o MacBook Pro de gama alta para experimentacion sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion extrema: el modelo sirve como referencia reproducible de PTQ Fisher-weighted a 2,25 bpw con metricas KLD, PPL y Top-k por dominio frente al profesor.
+- Despliegue de un MoE de 95B en una sola GPU de consumo: con 29,45 GiB de pico y --embed-in-ram cabe en una RTX 5090 de 32 GB, permitiendo servir un modelo de esta escala sin infraestructura de centro de datos.
+- Asistente multimodal en local: el pipeline image-text-to-text permite analizar imagenes (capturas, documentos) y generar texto a continuacion, con la torre de vision de solo 1,65 GiB que se libera tras codificar la imagen.
+- Inferencia de baja latencia por token con decodificacion especulativa: el drafter IsoWreath-Parallel alcanza entre 204,5 y 331,9 tok/s a T=0.0 y 196,49 tok/s con CUDA Graph B=1, apto para interfaz conversacional interactiva.
+- Serving por lotes en produccion: 1.586,8 tok/s agregados con BS=64 en Blackwell, adecuado para pipelines de enriquecimiento de datos o clasificacion masiva de imagen y texto.
+- Generacion de codigo en lenguajes de sistemas: los dominios Rust y C++ muestran un aumento de perplejidad del 4,75 % y del 4,5 %aproximadamente frente al modelo base, suficiente para autocompletado y generacion asistida en entornos con hardware unico.
+- Procesamiento multilingue y JSON estructurado: 12 idiomas con perplejidad controlada (subidas de 3,91 % en DE/ES/FR/JA y 5,41 % en ZH), util para generacion de payloads JSON y tool calls en servidores de aplicaciones.
+- Investigacion sobre cuantizacion extrema: la evaluacion con 40.920 posiciones y KLD medido (0,0766 global, Top-1 91,30 %, Top-5 99,37 %) sirve como referencia para estudiar trellis gaussianas a 2,25 bpw en MoE.
 
 ## Benchmarks y rendimiento
 
-Evaluacion medida desde los shards safetensors frente a los logits del profesor nativo en 40.920 posiciones retenidas (4 dominios core + 6 dominios OOD):
+Evaluacion de calidad frente a los logits del modelo base (teacher) en 40.920 posiciones:
 
-| Dominio | PPL profesor | PPL WV-v8.0 | KLD (ΔPPL%) | Top-1 | Top-5 |
-|---|---:|---:|---:|---:|---:|
-| Python Code | 3,1577 | 3,3005 | 0,0622 (+4,52%) | 88,66% | 98,48% |
-| TypeScript / SQL | 1,9850 | 2,1003 | 0,0625 (+5,81%) | 93,82% | 99,58% |
-| Math & Reasoning | 2,0880 | 2,2618 | 0,0976 (+8,32%) | 90,76% | 99,34% |
-| Multilingual Prose (DE/ES/FR/JA) | 6,2395 | 6,9691 | 0,1069 (+11,69%) | 85,26% | 98,90% |
-| Chinese Prose (zh) | 7,6440 | 8,7535 | 0,1194 (+14,52%) | 84,70% | 99,10% |
-| WikiText-2 Test | 8,2867 | 9,5156 | 0,1221 (+14,83%) | 83,58% | 98,92% |
-| C++ Code | 2,6627 | 2,8664 | 0,1255 (+7,65%) | 90,18% | 98,90% |
-| C4 Validation | 10,9274 | 12,4649 | 0,1305 (+14,07%) | 81,97% | 98,92% |
-| Rust Code | 2,7574 | 3,1430 | 0,1621 (+13,98%) | 87,39% | 98,41% |
-| JSON / Tool-Call | 1,9945 | 1,7878 | 0,3794 (-10,36%) | 91,37% | 97,85% |
-| CORE-4 Mean | 4,9431 | 5,4549 | 0,1031 (+10,35%) | 86,24% | 98,92% |
-| OOD-6 Mean | 3,3393 | 3,5681 | 0,1593 (+6,85%) | 88,79% | 98,79% |
-| ALL-10 Overall Mean | 3,9065 | 4,2284 | 0,1368 (+8,24%) | 87,77% | 98,84% |
+| Dominio | Grupo | PPL teacher | KLD v8.1 | PPL v8.1 | Delta PPL | Top-1 | Top-5 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| WikiText-2 Test | CORE-4 | 8,2867 | 0,0596 | 8,3509 | +0,78 % | 89,52 % | 99,58 % |
+| C4 Validation | CORE-4 | 10,9274 | 0,0463 | 11,2432 | +2,89 % | 88,66 % | 99,73 % |
+| Math & Reasoning | CORE-4 | 2,0880 | 0,0653 | 2,1254 | +1,79 % | 92,67 % | 99,63 % |
+| Python Code | CORE-4 | 3,1577 | 0,0376 | 3,1716 | +0,44 % | 91,84 % | 99,12 % |
+| Chinese Prose | OOD-6 | 7,6440 | 0,0598 | 8,0573 | +5,41 % | 89,64 % | 99,78 % |
+| Multilingual Prose (DE/ES/FR/JA) | OOD-6 | 6,2395 | 0,0572 | 6,4835 | +3,91 % | 89,49 % | 99,32 % |
+| Rust Code | OOD-6 | 2,7574 | 0,0963 | 2,8883 | +4,75 % | 90,08 % | 99,32 % |
+| C++ Code | OOD-6 | 2,6627 | 0,0963 | no disponible | no disponible | no disponible | no disponible |
 
-Rendimiento medido en RTX PRO 6000 (sm_120a):
+Los valores de C++ Code tras KLD no aparecen completos en la informacion disponible. Global: KLD ALL-10 de 0,076633 frente a 0,136827 de WV-v8.0 (-43,99 %); CORE-4 -49,37 %; OOD-6 -41,67 %; Top-1 91,30 % y Top-5 99,37 %.
+
+Rendimiento medido en Blackwell sm_120a:
 
 | Metrica | Valor |
 |---|---|
-| Decodificacion B=1 CUDA Graph | 135,98 tok/s |
-| Decodificacion con MTP profundidad 3 | 196,31 tok/s (1,44x, 2,60 tok/step) |
-| Prefill PF-2048 | 1.698,9 tok/s |
-| Prefill PF-8192 | 1.649,4 tok/s |
-| Acuerdo MTP profundidad 1 | 76,81% (53/69) |
-| Vision VQA smoke check | PASS |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Prefill (4K+) | 12.776,1 tok/s |
+| IsoWreath-Parallel T=0.0 | 204,5 - 331,9 tok/s |
+| CUDA Graph B=1 | 196,49 tok/s |
+| Batch 64 | 1.586,8 tok/s agregados |
 
 ## Requisitos de hardware
 
-- VRAM pico de inferencia: 29,16 GiB con n_cold_in_ram=0, KV Q8 de 8192 tokens, estados GDP y MTP de profundidad 3; 27,66 GiB si se usa --embed-in-ram.
-- Presupuesto objetivo: <= 29,50 GiB con 0% de offload de expertos.
-- GPU recomendadas: RTX PRO 6000 (sm_120a) verificada; RTX 5090 de 32 GB como objetivo de consumo; Apple Silicon de 36-48 GB.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB y en Apple Silicon de 36-48 GB; no cabe en GPUs de 24 GB (existe la variante 1,74bpw-Weave para 24 GB).
-- Opciones de despliegue: runtime custom wv_runtime (CUDA sm_120a, Vulkan, Metal); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: 135,98 tok/s crudos y 196,31 tok/s con MTP en RTX PRO 6000; prefill de 1.698,9 tok/s (PF-2048) y 1.649,4 tok/s (PF-8192).
-- Almacenamiento: 30,44 GiB en disco (43 shards safetensors + JSONs); la torre de vision ocupa 1,65 GiB con carga perezosa.
+- VRAM en inferencia: pico de 29,45 GiB con n_cold_in_ram=0, --embed-in-ram y KV Q8 de 8192 tokens mas estados GDP y MTP de profundidad 3.
+- Desglose de VRAM: MoE cuantizado 23,65 GiB, spine 4,42 GiB, MTP 0,75 GiB, drafter IsoWreath 0,09 GiB, scratch y KV 0,625 GiB; torre de vision 1,65 GiB en VRAM perezosa; embeddings BF16 de 1,50 GiB en RAM del host.
+- GPU recomendadas: RTX 5090 de 32 GB (Blackwell sm_120a, la referencia de medida) o Apple Silicon de 36 a 48 GB.
+- Multi-GPU: reparto Peer-SLRU verificado en RTX 5060 Ti 16 GB + RTX 3060 12 GB con --turbo-offload opcional.
+- No cabe en GPUs consumer de 16 GB o 24 GB individuales; el autor ofrece tier separado de 1,74 bpw para 24 GB.
+- Despliegue: runtime propietario wv_runtime >= v1.6.6 (binarios en Grawnch/wv-runtime-binaries). No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Backends de ejecucion: CUDA (incluida sm_120a), Vulkan y Metal.
+- Latencia y throughput: prefill de 12.776,1 tok/s en 4K+, decodificacion de 196,49 a 331,9 tok/s en B=1 y 1.586,8 tok/s agregados con batch 64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / runtime | Cuantizacion | Licencia |
 |---|---|---|---|---|---|
-| Grawnch/NemoChonk-Nano-95B-A7B-2.25bpw-Weave | 95B totales / 7B activos | No disponible (medido a 8K) | 29,16 GiB VRAM, 135,98-196,31 tok/s en RTX PRO 6000 | mistral-5-ecosystem-open-weight-license | Hugging Face, runtime custom |
-| Grawnch/NemoChonk-Nano-95B-A7B-1.74bpw-Weave | 95B totales / 7B activos | No disponible | Tier de 24 GB VRAM | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | Modelo profesor sin cuantizar | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| Grawnch/NemoChonk-Nano-95B-A7B-2.25bpw-Weave | 95B totales, 7B activos | 8192 verificados | Weave WV-v8.1, wv_runtime | 2,25 bpw (QTIP-V3) | mistral-5-ecosystem-open-weight-license |
+| Grawnch/NemoChonk-Nano-95B-A7B-1.74bpw-Weave | 95B totales, 7B activos | no disponible | Weave WV, wv_runtime | 1,74 bpw | mistral-5-ecosystem-open-weight-license |
+| Grawnch/NemoChonk-Nano-95B-A7B-3.01bpw-Weave | 95B totales, 7B activos | no disponible | Weave WV, wv_runtime | 3,01 bpw | mistral-5-ecosystem-open-weight-license |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales, 7B activos | no disponible | BF16 safetensors | sin cuantizar | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+La unica comparativa cuantitativa publicada es frente al propio tier WV-v8.0 del mismo formato: el 2,25 bpw v8.1 mejora la KLD global un 43,99 %. No hay comparacion frente a modelos MoE de otros autores en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible: +8,24% de perplejidad media en ALL-10, con mayor impacto en C4 (+14,07%), WikiText-2 (+14,83%) y chino (+14,52%); solo JSON / Tool-Call mejora (-10,36%).
-- Riesgo de alucinacion no cuantificado en la model card; la perdida de fidelidad frente al profesor en dominios de prosa y codigo Rust sugiere mayor riesgo en generacion abierta.
-- La licencia mistral-5-ecosystem-open-weight-license impone restricciones que deben revisarse antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
-- El formato Weave WV-v8.0 y el runtime wv_runtime son propietarios: no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
-- La aceleracion verificada se limita a Blackwell sm_120a (RTX PRO 6000); el rendimiento en Vulkan, Metal y Apple Silicon no esta cuantificado en la informacion disponible.
-- La longitud de contexto no se declara explicitamente; las mediciones usan 8192 tokens con KV Q8, y no hay datos sobre ventanas mayores.
-- El modelo es multimodal con torre de vision en carga perezosa; el comportamiento en tareas visuales complejas solo se valida con un smoke check VQA, no con benchmarks completos.
-- El repo tiene 54 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es escasa.
-- La model card cita un drafter IsoWreath-Parallel que requiere wv_runtime >= v1.5.39; la compatibilidad con versiones anteriores del runtime no esta garantizada.
+- Formato y runtime propietarios: requiere wv_runtime >= v1.6.6 y no puede ejecutarse con vLLM, llama.cpp, Ollama ni TGI; el repositorio declara library_name: custom.
+- La etiqueta de licencia de HF es "other" con licencia mistral-5-ecosystem-open-weight-license: las condiciones exactas de uso comercial deben revisarse en el LICENSE.md del repositorio antes de produccion.
+- Es una adaptacion no oficial de un autor individual (Grawnch), no un release de Mistral AI; no hay garantia de soporte ni de actualizaciones.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; la cuantizacion a 2,25 bpw introduce degradacion medible (KLD de 0,0766 global, hasta 0,0963 en Rust Code y +5,41 % de perplejidad en chino).
+- Contexto limitado a 8192 tokens en la configuracion verificada de VRAM; el contexto maximo del modelo base no esta disponible.
+- Idiomas: los 12 idiomas declarados no tienen evaluacion de calidad extensiva; los idiomas distintos de los dominios evaluados (ar, hi, ko, ru, it, pt) no aparecen en los benchmarks.
+- No hay informacion disponible sobre sesgos, filtros de seguridad, cartas de datos, ni sobre el entrenamiento del modelo base.
+- La torre de vision ocupa 1,65 GiB en VRAM durante la codificacion y se libera despues; en escenarios con imagenes frecuentes conviene considerar la latencia de carga.
+- El repo ocupa 68,3 GiB en disco, aunque el checkpoint completo suma 31,97 GiB, porque incluye ficheros adicionales y drafters empaquetados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-2.25bpw-Weave
+- Modelo en Hugging Face: https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-2.25bpw-Weave
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante de 24 GB (1,74bpw): https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-1.74bpw-Weave
-- Licencia: LICENSE.md en el repositorio de Hugging Face del modelo
+- Binarios del runtime: https://huggingface.co/Grawnch/wv-runtime-binaries
+- Tier de 24 GB: https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-1.74bpw-Weave
+- Tier de 40/48 GB: https://huggingface.co/Grawnch/NemoChonk-Nano-95B-A7B-3.01bpw-Weave
+- Paper, blog o demo: no disponible

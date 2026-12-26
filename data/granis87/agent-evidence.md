@@ -2,56 +2,56 @@
 
 ## Resumen
 
-`Granis87/agent-evidence` no es un modelo de lenguaje, sino un paquete de software publicado en el Hub de Hugging Face bajo la librería `agent-evidence`. Se trata de una herramienta en Python (núcleo sin dependencias, Python ≥3.10) para verificar de forma determinista las afirmaciones que emiten los agentes de IA sobre sus propias ejecuciones: por ejemplo, si un agente declara que "todas las pruebas pasaron" o que "se modificó `auth.py`", esta librería contrasta esa afirmación contra la traza real de ejecución antes de permitir que el flujo termine.
+`Granis87/agent-evidence` no es un modelo de lenguaje, sino una librería y conjunto de herramientas publicadas en el Hub de Hugging Face para la verificación determinista de evidencias y afirmaciones ("claims") generadas por agentes de IA. La desarrolla el usuario Granis87 (repositorio `RobinALG87/agent-evidence`) y su objetivo es auditar las trazas de ejecución de agentes de programación —Claude Code, Codex, Cursor, OpenCode, Grok Build, GitHub Actions y servidores MCP— antes de permitir que una ejecución se dé por finalizada.
 
-El problema que resuelve es el de las afirmaciones no fundamentadas (claim grounding) en agentes autónomos de programación y orquestadores. Importa trazas de Claude Code, Codex, Cursor, VS Code, OpenCode, Grok Build, JUnit XML, OpenTelemetry GenAI o JSONL nativo, las normaliza y redacta secretos, aplica comprobaciones de política y anomalías estadísticas, y emite una puerta de liberación fail-closed con tres estados (`ALLOW`, `REVIEW`, `BLOCK`). Además, compila atestaciones criptográficas (`ReleaseAttestation` con SHA-256/HMAC y sobres `in-toto` DSSE) verificables sin conexión.
+El problema que resuelve es el de los agentes que declaran "todos los tests pasaron" o "he actualizado `auth.py`" sin que exista evidencia real en la traza. La herramienta normaliza trazas JSONL, JUnit y OpenTelemetry GenAI, redacta secretos, aplica reglas de política y anomalías, y comprueba de forma determinista cada afirmación contra los eventos reales de la traza. El resultado es una compuerta de liberación "fail-closed" con tres salidas (`ALLOW`, `REVIEW`, `BLOCK`) más un certificado de atestación `ReleaseAttestation` con hashes SHA-256 y envelopes `in-toto` DSSE verificables sin conexión.
 
-Su relevancia actual radica en que ofrece una capa de guardarraíles y atestación neutral respecto al proveedor, integrable tanto en entornos locales de agentes de código como en pipelines de CI/CD, sin acoplamiento a ningún framework concreto.
+Es relevante porque el núcleo está escrito en Python (≥3.10) sin dependencias externas, es agnóstico de proveedor y se integra con los principales ecosistemas de agentes mediante hooks, importadores y MCP. El repositorio ocupa 0,0 GB, cuenta con 0 descargas y 1 "like" en el momento de la consulta, y la ficha debe interpretarse como la de una herramienta de infraestructura y no como la de un modelo neuronal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: librería de software en Python (núcleo sin dependencias, Python ≥3.10) para verificación de trazas de agentes |
-| Parametros totales | No disponible (no es un modelo de lenguaje) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | No aplica: librería de software (núcleo Python stdlib) para verificación y atestación de trazas de agentes |
+| Parametros totales | No disponible (no es un modelo neuronal) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | Inglés (`en`) en documentación e interfaz |
 | Licencia | MIT |
-| Formato de pesos | No aplica (paquete Python; distribución vía PyPI como `agent-evidence-core`) |
+| Formato de pesos | No disponible: el repositorio contiene código y configuración, no pesos; los artefactos que produce son JSON canónico, `ReleaseAttestation` (`agent-evidence-attestation-1.0`) y envelopes `in-toto` v1 / DSSE |
 
 ## Arquitectura y entrenamiento
 
-El componente es un pipeline determinista de cuatro etapas. Primero, importadores sin dependencias (`--format claude-code`, `--format junit`, `--format otel`, JSONL nativo) normalizan y ordenan las trazas, redactando claves de API, tokens, contraseñas, JWT, credenciales en URL y claves PEM antes de calcular hashes. Segundo, el núcleo aplica comprobaciones de política deterministas (`UNAUTHORIZED_TOOL`, `MISSING_APPROVAL`, `REPEATED_FAILURE_LOOP`, `EVENT_BUDGET_EXCEEDED`) y una puntuación de anomalías estadística basada en z-scores positivos deterministas contra una línea base sana de al menos tres ejecuciones.
+No hay entrenamiento ni red neuronal. La arquitectura de la herramienta es un pipeline en cuatro etapas: (1) importadores sin dependencias que ingieren trazas de Claude Code (hook nativo `Stop` e importador JSONL), Codex, Cursor, VS Code/Copilot, OpenCode, Grok Build, GitHub Actions (acción compuesta y importador JUnit XML) y orquestadores como LangGraph, CrewAI o AutoGen vía OpenTelemetry GenAI; (2) normalización y redacción de secretos (claves de API, tokens, contraseñas, JWT, credenciales en URL y claves PEM) antes del hash; (3) auditoría de política y anomalías con detección determinista de `UNAUTHORIZED_TOOL`, `MISSING_APPROVAL`, `REPEATED_FAILURE_LOOP` y `EVENT_BUDGET_EXCEEDED`, además de puntuación de anomalías por z-scores positivos frente a una línea base sana de al menos 3 ejecuciones; y (4) compuerta fail-closed con salidas `ALLOW` (código 0), `REVIEW` (código 2) y `BLOCK` (código 1).
 
-Tercero, la fundamentación de afirmaciones (action-claim grounding) verifica cada afirmación contra eventos de acción indexados por `(run_id, event_sequence)`, excluyendo eventos de pensamiento o plan. Las reglas son estrictas: `test_passed` exige evidencia positiva en la salida registrada (por ejemplo `12 passed`, `Ran 4 tests … OK`, `ok pkg` de Go o `Passed: 42` de dotnet) y nunca se fundamenta con salidas vacías, redactadas, con cero pruebas, todas deseleccionadas o con fallos; `file_changed` solo casa con argumentos de ruta estructurados o cabeceras de parche (`*** Update File:`, `diff --git`), nunca con texto libre ni salida de herramienta; `command_succeeded` requiere un campo `command` idéntico al comando registrado; `tool_succeeded` comprueba el estado registrado de la herramienta.
-
-Cuarto, se emiten evidencias a prueba de manipulación: un `manifest_hash` canónico en JSON con SHA-256 y sobres `ReleaseAttestation` (`agent-evidence-attestation-1.0`) que vinculan `status`, `trace_manifest_hash`, `claims_hash`, `factual_claims_hash`, `safe_response_hash`, la versión de la herramienta productora y el SHA-256 de cada fichero de entrada exacto, con firma opcional HMAC-SHA256 o Ed25519 y una pista `key_id`. La verificación de atestaciones se realiza sin conexión (`verify-attestation`). No hay entrenamiento ni ajuste de pesos: el comportamiento es puramente determinista y auditable.
+La innovación principal es el "grounding" determinista de afirmaciones contra eventos de acción identificados por la tupla `(run_id, event_sequence)`, excluyendo explícitamente eventos `thought`/`plan`. Cada tipo de afirmación tiene reglas estrictas: `test_passed` exige evidencia positiva en la salida registrada (`12 passed`, `Ran 4 tests … OK`, `ok pkg` en Go, `Passed: 42` en dotnet) y nunca se satisface con salida vacía, redactada, con cero tests, con tests deseleccionados o con fallos; `file_changed` solo empareja argumentos de ruta estructurados o cabeceras de parche (`*** Update File:`, `diff --git`); `command_succeeded` exige un campo `command` idéntico al comando registrado; y `tool_succeeded` comprueba el estado registrado de la herramienta. Sobre esa base se generan evidencias a prueba de manipulación con `manifest_hash` en JSON canónico SHA-256 y un `ReleaseAttestation` que vincula `status`, `trace_manifest_hash`, `claims_hash`, `factual_claims_hash`, `safe_response_hash`, la versión de la herramienta productora y el SHA-256 de cada fichero de entrada, con HMAC opcional.
 
 ## Capacidades
 
-- Normalización y ordenación de trazas JSONL con redacción de secretos (claves de API, tokens, contraseñas, JWT, credenciales en URL, claves PEM) antes del hashing.
-- Comprobaciones de política deterministas: `UNAUTHORIZED_TOOL`, `MISSING_APPROVAL`, `REPEATED_FAILURE_LOOP`, `EVENT_BUDGET_EXCEEDED`.
-- Puntuación de anomalías estadística mediante z-scores positivos deterministas frente a una línea base de al menos tres ejecuciones.
-- Fundamentación de afirmaciones (`test_passed`, `file_changed`, `command_succeeded`, `tool_succeeded`) contra eventos de acción exactos por `(run_id, event_sequence)`.
-- Puerta de liberación fail-closed con tres estados y códigos de salida: `ALLOW` (0), `REVIEW` (2), `BLOCK` (1).
-- Atestaciones criptográficas: `ReleaseAttestation` (`agent-evidence-attestation-1.0`) con SHA-256 y HMAC-SHA256 o Ed25519 opcionales, sobres `in-toto` v1 / DSSE y verificación sin conexión.
-- Importadores sin dependencias para transcripciones JSONL de Claude Code, informes JUnit XML y spans OpenTelemetry GenAI.
-- Integración con MCP (Model Context Protocol) sobre stdio: configuraciones listas para Cursor, VS Code/GitHub Copilot, OpenCode y Grok Build; hook nativo `Stop` para Claude Code; plugin y skill para Codex; GitHub Composite Action reutilizable para CI.
-- API Python sin dependencias y soporte de trazas de orquestadores como LangGraph, CrewAI, AutoGen o personalizados.
-- Renderizador de respuesta segura (`safe_response_hash`).
+- Verificación determinista de afirmaciones de agentes: `test_passed`, `file_changed`, `command_succeeded` y `tool_succeeded` contra eventos de acción reales de la traza.
+- Normalización y ordenación de trazas JSONL, con redacción de secretos (API keys, tokens, contraseñas, JWT, credenciales en URL, claves PEM) antes del hashing.
+- Comprobaciones de política: `UNAUTHORIZED_TOOL`, `MISSING_APPROVAL`, `REPEATED_FAILURE_LOOP`, `EVENT_BUDGET_EXCEEDED`.
+- Puntuación estadística de anomalías frente a una línea base de al menos 3 ejecuciones sanas, mediante z-scores positivos deterministas.
+- Compuerta de liberación fail-closed con códigos de salida diferenciados: `ALLOW` (0), `REVIEW` (2), `BLOCK` (1).
+- Generación de evidencias a prueba de manipulación: manifiesto JSON canónico con SHA-256 y `ReleaseAttestation` con HMAC opcional.
+- Envelopes `in-toto` v1 / DSSE y verificación offline mediante `verify-attestation`.
+- Integración por MCP (Model Context Protocol) en stdio con configuraciones listas para Cursor, VS Code, OpenCode y Grok Build.
+- Hook nativo `Stop` para Claude Code, plugin y skill para Codex, y acción compuesta reutilizable para GitHub Actions y cualquier CI.
+- Importadores de trazas: JSONL nativo, `--format claude-code`, `--format junit` y `--format otel` (OpenTelemetry GenAI).
+- API de Python sin dependencias externas para integraciones propias.
+- Núcleo compatible con Python ≥3.10 y con dependencias cero (solo biblioteca estándar).
 
 ## Casos de uso
 
-- Auditoría de agentes de programación: interceptar el hook `Stop` de Claude Code o integrar el plugin de Codex para verificar que las afirmaciones de "pruebas superadas" o "fichero modificado" se corresponden con eventos reales de la traza antes de dar por terminada la tarea.
-- Puerta de calidad en CI/CD: usar la GitHub Composite Action o el importador JUnit XML para bloquear (exit 1) un pipeline cuando las pruebas declaradas no se ejecutaron, fallaron o se deseleccionaron, o cuando la salida está vacía o redactada.
-- Cumplimiento y atestación de releases: generar un sobre `ReleaseAttestation` firmado con HMAC-SHA256 o Ed25519 que vincule el estado de la puerta, el hash del manifiesto de la traza y el SHA-256 de cada fichero de entrada, y verificarlo sin conexión en auditorías posteriores.
-- Detección de bucles y abuso de herramientas: aplicar las comprobaciones `REPEATED_FAILURE_LOOP`, `UNAUTHORIZED_TOOL`, `MISSING_APPROVAL` y `EVENT_BUDGET_EXCEEDED` para cortar ejecuciones anómalas o con coste descontrolado.
-- Detección de anomalías en producción: comparar cada ejecución contra una línea base sana (≥3 ejecuciones) con z-scores deterministas para marcar derivas de comportamiento sin modelos probabilísticos ni dependencias externas.
-- Integración en asistentes dentro del IDE: exponer la verificación como servidor MCP en Cursor, VS Code/Copilot, OpenCode o Grok Build para que el asistente consulte el estado de evidencias mientras trabaja.
-- Orquestación multiagente: importar spans OpenTelemetry GenAI de LangGraph, CrewAI o AutoGen y normalizarlos a trazas verificables con manifiestos de afirmaciones sugeridos.
-- Redacción segura de trazas antes de almacenarlas o compartirlas: eliminar claves, tokens, JWT, credenciales en URL y PEM antes de calcular hashes y persistir las evidencias.
+- **Compuerta CI/CD para agentes de programación**: ejecutar `agent-evidence` al final de un job de GitHub Actions para bloquear la fusión si el agente afirma `test_passed` sin evidencia positiva en la salida registrada; la acción compuesta y el importador JUnit permiten reutilizar los resultados de pytest o JUnit ya existentes en el pipeline.
+- **Auditoría de sesiones de Claude Code**: instalar el hook `Stop` en `integrations/claude-code/stop-hook.py` para que cada sesión termine con una comprobación de afirmaciones y una atestación firmada; si el agente dice que ha modificado un fichero, se exige un argumento de ruta estructurado o una cabecera `diff --git`.
+- **Cumplimiento y trazabilidad de releases**: generar `ReleaseAttestation` con `manifest_hash` SHA-256 y el hash de cada fichero de entrada para archivar una prueba verificable de qué se ejecutó y qué se afirmó, y verificarla posteriormente sin conexión con `verify-attestation`.
+- **Integración de guardarraíles en servidores MCP**: exponer las comprobaciones como herramientas MCP en stdio para que Cursor, VS Code/Copilot, OpenCode o Grok Build consulten la validez de las afirmaciones del agente durante la propia sesión.
+- **Detección de bucles y abusos de herramientas**: usar las reglas `REPEATED_FAILURE_LOOP`, `UNAUTHORIZED_TOOL` y `EVENT_BUDGET_EXCEEDED` para cortar ejecuciones que repiten fallos o invocan herramientas no autorizadas, con salida `REVIEW` o `BLOCK` según política.
+- **Análisis de deriva entre ejecuciones**: comparar cada ejecución con una línea base de al menos 3 ejecuciones sanas mediante z-scores positivos deterministas para detectar cambios de comportamiento antes de que se conviertan en fallos de producción.
+- **Interoperabilidad con orquestadores multi-agente**: ingerir trazas de LangGraph, CrewAI o AutoGen por el importador OpenTelemetry GenAI y aplicar la misma política y compuerta fail-closed independientemente del framework.
+- **Saneado de trazas antes de almacenarlas**: usar la normalización con redacción de secretos para eliminar claves de API, JWT y claves PEM de las trazas antes de hashearlas o archivarlas.
 
 ## Benchmarks y rendimiento
 
@@ -59,30 +59,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No es un modelo de lenguaje: no requiere VRAM ni GPU. El núcleo es Python puro con biblioteca estándar, sin dependencias externas, sobre Python ≥3.10.
-- Funciona en CPU en portátiles, contenedores y runners de CI; el coste dominante es la E/S de lectura de trazas JSONL, JUnit XML u OTel.
-- Despliegue: paquete PyPI `agent-evidence-core`, servidor MCP sobre stdio, hook de Claude Code, plugin/skill de Codex, GitHub Composite Action (`action.yml`) y API Python.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- No requiere GPU: el núcleo es Python puro con biblioteca estándar (Python ≥3.10) y dependencias cero.
+- Consumo de memoria y CPU no disponible en la documentación; por la naturaleza de la carga (parseo de JSONL, hashing SHA-256/HMAC) es una tarea ligada a CPU y E/S de disco.
+- Despliegue: ejecución directa como CLI, paquete de PyPI `agent-evidence-core`, acción compuesta de GitHub Actions, servidor MCP en stdio, hook de Claude Code, plugin de Codex y configuraciones de Cursor, VS Code, OpenCode y Grok Build.
+- No aplican opciones de inferencia como vLLM, llama.cpp, Ollama o TGI, al no existir pesos de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto es una librería de verificación y atestación de trazas de agentes, no un modelo de lenguaje, por lo que no existen alternativas comparables dentro de la misma categoría en la información proporcionada.
+| Herramienta | Enfoque | Dependencias | Integraciones | Licencia |
+|---|---|---|---|---|
+| `Granis87/agent-evidence` | Verificación determinista de afirmaciones y atestación de trazas de agentes (SHA-256/HMAC, in-toto DSSE) | Cero (stdlib de Python ≥3.10) | Claude Code, Codex, Cursor, VS Code, OpenCode, Grok Build, GitHub Actions, MCP, OTel GenAI | MIT |
+| Evaluadores de guardarraíles basados en LLM (p. ej. clasificadores de contenido o "LLM as a judge") | Evaluación probabilística de salidas mediante otro modelo | Modelo de lenguaje y runtime de inferencia | Genéricas vía API | Variable según modelo |
+| Herramientas de firma de artefactos y supply chain (p. ej. `cosign`, `in-toto` con `sigstore`) | Firmado y verificación de artefactos de build | Binarios y servicios de confianza externos | Pipelines de CI | Apache-2.0 / MIT según componente |
+
+No hay datos de benchmarks ni de rendimiento publicados para establecer comparaciones cuantitativas con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni razonamiento; únicamente verifica trazas y afirmaciones.
-- La fundamentación de `test_passed` depende de patrones de salida reconocidos (por ejemplo `12 passed`, `Ran 4 tests … OK`, `ok pkg`, `Passed: 42`); formatos de salida no contemplados pueden no fundamentar una afirmación legítima.
-- `file_changed` solo reconoce argumentos de ruta estructurados o cabeceras de parche (`*** Update File:`, `diff --git`); cambios descritos en texto libre no se consideran evidencia.
-- La puntuación de anomalías requiere una línea base de al menos tres ejecuciones sanas; con menos datos no hay evaluación estadística.
-- La redacción de secretos puede eliminar contenido necesario para fundamentar una afirmación; la documentación indica explícitamente que salidas redactadas no fundamentan `test_passed`.
-- La firma HMAC-SHA256 o Ed25519 es opcional; sin firma, la atestación es a prueba de manipulación por hash pero no de suplantación de origen.
-- El repositorio figura con 0 descargas y 0 likes, y con fecha de creación posterior a la fecha actual indicada en el entorno; conviene verificar la vigencia y el mantenimiento del proyecto antes de adoptarlo en producción.
-- Idioma de la documentación: inglés únicamente.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía.
+- No es un modelo de lenguaje: no genera texto, no razona y no debe evaluarse con métricas tipo MMLU, HumanEval o GSM8K.
+- Solo documentado en inglés (`en`); no se declara soporte multilingüe para la interfaz ni los mensajes.
+- Las comprobaciones son estrictas por diseño: afirmaciones legítimas expresadas en texto libre, sin campos estructurados o sin cabeceras de parche reconocibles, no se consideran evidenciables y pueden producir un `REVIEW` o `BLOCK` no deseado.
+- El grounding de `test_passed` depende de patrones concretos de salida (`12 passed`, `Ran 4 tests … OK`, `ok pkg`, `Passed: 42`); formatos de test personalizados pueden no reconocerse.
+- La puntuación de anomalías requiere una línea base de al menos 3 ejecuciones sanas; con menos datos no hay referencia válida.
+- El HMAC de `ReleaseAttestation` es opcional; sin clave configurada, la integridad queda limitada al SHA-256 y no a autenticación criptográfica con secreto compartido.
+- La redacción de secretos se aplica antes del hash, por lo que las trazas redactadas no permiten reconstruir los valores originales.
+- Popularidad mínima en el momento de la consulta (0 descargas, 1 "like", repositorio de 0,0 GB), lo que implica poca validación comunitaria y ausencia de resultados de benchmarks publicados.
+- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía; no hay cláusulas de uso aceptable adicionales en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Granis87/agent-evidence
-- PyPI (`agent-evidence-core`): https://pypi.org/project/agent-evidence-core/
-- Identificador MCP declarado en la model card: `io.github.RobinALG87/agent-evidence-mcp`
-- Repositorio y demás enlaces (paper, blog, demo): no disponibles en la información proporcionada.
+- Repositorio en GitHub: https://github.com/RobinALG87/agent-evidence
+- Integración continua (GitHub Actions): https://github.com/RobinALG87/agent-evidence/actions/workflows/ci.yml
+- Paquete en PyPI: https://pypi.org/project/agent-evidence-core/
+- Licencia: https://github.com/RobinALG87/agent-evidence/blob/main/LICENSE (referenciada como `LICENSE` en la model card)
+- Identificador MCP declarado: `io.github.RobinALG87/agent-evidence-mcp`

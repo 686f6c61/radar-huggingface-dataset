@@ -2,110 +2,110 @@
 
 ## Resumen
 
-ColdSnow-Qwen3.6-35B-A3B es un modelo de decision calibrado de un solo paso ("System One") desarrollado por EduardoMora. Se trata de un fine-tune LoRA fusionado en BF16 sobre el modelo base `Qwen/Qwen3.6-35B-A3B`, una arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos. Su proposito no es generar texto libre, sino emitir decisiones probabilisticas tipadas (`choice`, `noul`, `score`) con cero tokens generados (`output_tokens = 0`), es decir, mediante un unico forward pass de prefill.
+ColdSnow-Qwen3.6-35B-A3B es un ajuste fino (fine-tune) del modelo MoE Qwen/Qwen3.6-35B-A3B, desarrollado por el usuario EduardoMora y publicado bajo licencia Apache 2.0. Se trata de un modelo de decisión calibrado de una sola pasada ("System One") disenado para emitir decisiones probabilisticas tipadas (choice, noul, score) sin generar ningun token de salida (output_tokens = 0), es decir, mediante una unica pasada de prefill y lectura directa de logits.
 
-El modelo esta orientado a tareas de clasificacion y calibracion: responde a preguntas de opcion multiple, decisiones binarias y puntuaciones de forma determinista y con probabilidades calibradas por temperatura. La relevancia radica en que reduce el coste de inferencia (sin decodificacion autoregresiva) y mejora la fiabilidad de las confianzas, con una reduccion del 67% en ECE y del 54% en flip rate frente al modelo base en la validacion interna.
+El modelo hereda la arquitectura MoE del Qwen3.6-35B-A3B (35B parametros totales, ~3B activos) y anade una calibracion post-hoc de temperatura por tipo de decision en calibration.json. Su proposito es servir como clasificador/decision model de alta fiabilidad y bien calibrado, evaluado bajo el benchmark JevBench.
 
-El checkpoint se publica con licencia Apache 2.0, en formato safetensors, y el repositorio ocupa 69,3 GB. Fue creado el 22 de diciembre de 2026 y el modelo base pertenece a la familia Qwen3.6.
+Es relevante porque ofrece predicciones probabilisticas calibradas (ECE bajo) a coste de un solo forward pass, sin coste de decodificacion autoregresiva, lo que lo hace adecuado para pipelines de decision de baja latencia. El modelo fue evaluado con disclosure explicito de ausencia de contaminacion (zero JevBench items en entrenamiento o calibracion).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion completa y capas lineales Gated-DeltaNet (arquitectura `qwen3_5_moe_text`) |
-| Parametros totales | 34.660.610.688 (aproximadamente 35B) |
-| Parametros activos | aproximadamente 3B (MoE) |
+| Arquitectura | Transformer MoE (qwen3_5_moe_text), fine-tune BF16 |
+| Parametros totales | 34.660.610.688 (~34,7B) |
+| Parametros activos | ~3B (segun model card: 35B total / 3B active MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos en BF16; no se documentan variantes GGUF ni cuantizaciones) |
+| Tipos de cuantizacion | no disponible (repo en BF16; soporta GGUF via herramientas externas no confirmado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fine-tune LoRA fusionado en BF16) |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.6-35B-A3B`, un transformer de mezcla de expertos con atencion completa en algunas capas y capas lineales Gated-DeltaNet en otras, lo que reduce el coste de atencion en secuencias largas. Sobre esa base se aplico un LoRA de rango `r=16`, `alpha=32` y `dropout=0.05`, dirigido a las proyecciones de atencion completa (`q/k/v/o_proj`), a las proyecciones de las capas Gated-DeltaNet (`in_proj_qkv/z/b/a`, `out_proj`) y al MLP del experto compartido (`gate/up/down_proj`), con aproximadamente 21 millones de parametros entrenables (81 MB de `adapter_model.safetensors`), posteriormente fusionado en BF16.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, una arquitectura Mixture-of-Experts de 35B parametros totales con ~3B parametros activos por token. Sobre esa base se realiza un fine-tune fusionado (merged BF16). La inferencia se realiza con una unica pasada de prefill (enable_thinking=False, prefijo final "Answer:\n", output_tokens=0), leyendo directamente la distribucion de logits sobre un vocabulario candidato restringido (top-64 logprobs). Posteriormente se aplica una calibracion de temperatura post-hoc por tipo de decision almacenada en calibration.json.
 
-El objetivo de entrenamiento es una supervision de prefill de un solo token (`enable_thinking=False`, prefijo final `"Answer:\n"`, `logits_to_keep=1`) con una perdida hibrida de scoring propio: para `CHOICE` y `NOUL` se combina `0.25 * CE_full_vocab + 1.0 * Brier(cand_probs)`, y para `SCORE` se usa `0.25 * CE_full_vocab + 2.0 * RPS(cand_probs)`. Los datos de entrenamiento son 32.000 filas durante 1 epoca, extraidas de 12 conjuntos publicos academicos, de NLI y de rating (`MMLU-Pro`, `ARC-Challenge`, `OpenBookQA`, `MMLU-aux`, `ANLI-R3`, `MultiNLI`, `ContractNLI`, `BoolQ+SQuADv2`, `Feedback-Collection`, `HelpSteer2`, `UltraFeedback`, `SST-5`). El autor declara que no se uso ningun item de JevBench (publico o sellado) en entrenamiento ni en el ajuste de temperatura. La calibracion posterior (`calibration.json`) aplica escalado de temperatura por tipo (`choice: 1.14`, `noul: 1.10`, `score: 1.01`) ajustado por minimizacion de NLL sobre una validacion disjunta de 1.200 filas.
+La model card declara explicitamente que no se utilizaron items de JevBench (publicos ni sellados) durante el ajuste ni la calibracion. No se publican detalles del dataset de entrenamiento, composicion, numero de tokens ni uso de RLHF/DPO; esa informacion es no disponible.
 
 ## Capacidades
 
-- Decisiones probabilisticas tipadas: clasificacion de opcion multiple (`choice`), decisiones binarias (`noul`) y puntuaciones (`score`), devueltas como distribuciones sobre un vocabulario de candidatos.
-- Inferencia de un solo paso: no genera tokens (`output_tokens = 0`), lo que elimina la decodificacion autoregresiva y reduce la latencia a un unico prefill.
-- Calibracion de confianza: probabilidades ajustadas por temperatura por tipo de tarea, con ECE bajo en las particiones evaluadas.
-- Consistencia ante parafraseo: 36/36 pares consistentes en la evaluacion JevBench.
-- Razonamiento restringido: el modelo se entrena con el modo de pensamiento desactivado (`enable_thinking=False`), por lo que no se documenta soporte de cadenas de razonamiento extensas.
-- Tool calling y function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponibles.
-- Multilingue: no disponible.
-- Vision, audio y otras modalidades: no disponibles.
+- Decisiones probabilisticas tipadas: choice (eleccion entre candidatos), noul (binario) y score (puntuacion continua).
+- Salida de distribucion calibrada sobre un vocabulario candidato (Candidate Vocab Mass media 0.999, min 0.941).
+- Inferencia de una sola pasada sin generacion autoregresiva (output_tokens = 0), con latencia reducida.
+- Calibracion de probabilidades (ECE bajo, 0.0350 en split held-out).
+- Consistencia ante parafrasis (Paraphrase Consistency 1.000, 36/36 pares).
+- Pensamiento desactivado forzado (enable_thinking=False).
+- Soporte de tool calling / agentes: no disponible (no es su proposito; pipeline text-classification).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento y clasificacion en pipelines de atencion al cliente: el modelo puede decidir entre categorias de una cola de tickets con una sola pasada y probabilidades calibradas, lo que permite fijar umbrales de derivacion a humano a partir de la confianza.
-- Control de calidad y moderacion con umbrales de confianza: al emitir probabilidades calibradas (ECE de 0,035 en validacion), es adecuado para sistemas que deben escalar automaticamente las decisiones dudosas.
-- Evaluacion automatica de respuestas en benchmarks academicos: su modo `choice` sobre preguntas tipo MMLU o ARC permite puntuar modelos o estudiantes con una inferencia por item y sin generacion.
-- Deteccion de contradicciones y verificacion de afirmaciones: el modo `noul` (binario) sirve para decidir si una premisa implica o no una hipotesis en tareas tipo NLI, con una mejora declarada de 5,4 puntos de accuracy frente al base.
-- Puntuacion de respuestas y feedback en RLHF: el modo `score` puede usarse como recompensa ligera para evaluar salidas de otros modelos en conjuntos tipo HelpSteer2 o UltraFeedback.
-- Filtrado previo en pipelines de recuperacion aumentada: decidir si un fragmento recuperado responde a la consulta antes de invocar un modelo generativo, ahorrando coste de generacion.
-- Servicio con vLLM y shim compatible con JevBench: el autor documenta un despliegue con `--enable-prefix-caching` y un endpoint `/v1/systemone` que aplica `calibration.json` y devuelve `output_tokens=0`, util para integrar el modelo como servicio de decision en produccion.
+- Enrutamiento de decisiones en pipelines de clasificacion probabilistica: el modelo emite una distribucion calibrada sobre opciones en una sola pasada, ideal para decidir categorias o acciones sin bucle de decodificacion.
+- Sistemas de deteccion binaria (tipo noul): clasificar si una condicion se cumple con probabilidades calibradas (Float/Easy, 0.811 → 0.865 de accuracy en el finetune).
+- Puntuacion/ranking (tipo score): asignar valores probabilisticos continuos para ordenar candidatos o priorizar colas.
+- Control de latencia en produccion: al no generar tokens (output_tokens = 0), se reduce el coste frente a modelos generativos en decisiones de alta frecuencia.
+- Gatekeeping o filtros de calidad: usar la masa de vocabulario candidato (min 0.941) para detectar entradas fuera de distribucion antes de tomar una decision.
+- Evaluacion y calibracion de agentes: servir como modulo de calibracion de decision en JevBench/TypeSafe via shim /v1/systemone.
+- Clasificacion text-classification en entornos restringidos donde se requiere consistencia ante parafrasis (36/36).
 
 ## Benchmarks y rendimiento
 
-Validacion interna disjunta de JevBench (450 items, 9 conjuntos):
+Split held-out (450 items, base vs ColdSnow-Qwen3.6-35B-A3B):
 
-| Metrica | Base (Qwen3.6-35B-A3B) | LoRA v1 | Delta |
+| Metrica | Base Qwen3.6-35B-A3B | ColdSnow | Delta |
 |---|---:|---:|---:|
-| Accuracy | 68,9% | 76,4% | +7,6 pts |
-| ECE (10 bins) | 0,1047 | 0,0350 | -67% |
-| Flip rate | 16,4% | 7,6% | -54% |
-| Masa de vocabulario candidato (media / min) | 0,927 / 0,286 | 0,999 / 0,941 | +0,072 / +0,655 |
+| Accuracy (mayor mejor) | 68,9% | 76,4% | +7,6 pts |
+| ECE 10 bins (menor mejor) | 0,1047 | 0,0350 | -67% |
+| Flip Rate (menor mejor) | 16,4% | 7,6% | -54% |
+| Candidate Vocab Mass (media/min) | 0,927 / 0,286 | 0,999 / 0,941 | +0,072 / +0,655 |
 
-Particion publica oficial de JevBench (231 items no vistos: `easy` + `original` + `hard`):
+Split publico JevBench (231 items no vistos):
 
-| Particion | N | Accuracy base -> LoRA | Brier base -> LoRA | ECE LoRA (con temperatura) |
+| Slice | N | Acc base → fine-tuned | Brier base → fine-tuned | ECE fine-tuned |
 |---|---:|---:|---:|---:|
-| Total | 231 | 0,840 -> 0,870 (+3,0%) | 0,2110 -> 0,1933 | 0,0391 (bruto 0,0357) |
-| tier/easy | 48 | 1,000 -> 1,000 | 0,0004 -> 0,0002 | 0,0079 |
-| tier/original | 72 | 0,972 -> 1,000 (+2,8%) | 0,0519 -> 0,0336 | 0,0834 |
-| tier/hard | 111 | 0,685 -> 0,730 (+4,5%) | 0,4052 -> 0,3804 | 0,0747 (bruto 0,0765) |
-| type/choice | 139 | 0,856 -> 0,885 (+2,9%) | 0,1763 -> 0,1699 | 0,0441 |
-| type/noul (binario) | 74 | 0,811 -> 0,865 (+5,4%) | 0,2789 -> 0,2259 | 0,0613 (bruto 0,0903) |
-| Consistencia ante parafraseo | 36 pares | 0,972 -> 1,000 (36/36) | — | — |
+| Overall | 231 | 0,840 → 0,870 (+3,0%) | 0,2110 → 0,1933 | 0,0391 (raw 0,0357) |
+| tier/easy | 48 | 1,000 → 1,000 | 0,0004 → 0,0002 | 0,0079 |
+| tier/original | 72 | 0,972 → 1,000 (+2,8%) | 0,0519 → 0,0336 | 0,0834 |
+| tier/hard | 111 | 0,685 → 0,730 (+4,5%) | 0,4052 → 0,3804 | 0,0747 (raw 0,0765) |
+| type/choice | 139 | 0,856 → 0,885 (+2,9%) | 0,1763 → 0,1699 | 0,0441 |
+| type/noul (binario) | 74 | 0,811 → 0,865 (+5,4%) | 0,2789 → 0,2259 | 0,0613 (raw 0,0903) |
+| Paraphrase Consistency | 36 pares | 0,972 → 1,000 (36/36) | — | — |
+
+No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el checkpoint completo ocupa 69,3 GB, por lo que requiere del orden de 70 GB de VRAM para cargar los pesos en precision completa, mas memoria para activaciones y cache de prefijos.
-- GPU recomendadas para BF16: H100 (80 GB) o A100 (80 GB) en configuracion de un solo acelerador; con dos A100 de 40 GB o similar se puede repartir el modelo.
-- Caben en GPU de consumo: no en BF16; el autor no publica cuantizaciones GGUF ni versiones reducidas, por lo que no se puede confirmar un despliegue en RTX 4090 (24 GB) sin cuantizar manualmente.
-- Opciones de despliegue documentadas: vLLM con `--dtype bfloat16 --enable-prefix-caching --max-logprobs 64` y un shim `/v1/systemone` compatible con JevBench; tambien se ofrece un adaptador en proceso (`Qwen36JevAdapter` en `jevbench_adapter.py`) que pasa la conformidad de `jevbench.adapters.conformance.check_adapter` con 0 violaciones y 0 avisos.
-- Latencia y throughput: no disponibles. Al no generar tokens (`output_tokens = 0`), la latencia por peticion equivale a un unico prefill, pero no se publican cifras medidas.
+- VRAM estimada para inferencia: ~69 GB en BF16 (pesos 34,7B a 2 bytes); el repositorio ocupa 69,3 GB. Con cuantizacion a 8 bits se estima ~35 GB y a 4 bits ~20 GB (estimaciones por tamano, no publicadas por el autor).
+- GPU recomendadas: A100 80GB, H100 80GB o multi-GPU para BF16.
+- Consumidor (24 GB): no cabe en BF16; solo posible con cuantizacion agresiva (~4 bits) no confirmada oficialmente.
+- Opciones de despliegue: vLLM (comando documentado con --enable-prefix-caching, --max-logprobs 64, --dtype bfloat16) y shim /v1/systemone (shim.py) para calibracion. Tambien adapter in-process jevbench_adapter.py (Qwen36JevAdapter, logits_to_keep=1).
+- Latencia y throughput: no disponibles numericamente; el modo System One (single prefill, output_tokens=0) minimiza la latencia al no decodificar tokens.
+- Requiere soporte de logprobs top-64 y prefix caching para el flujo documentado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en JevBench | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ColdSnow-Qwen3.6-35B-A3B | 35B totales / 3B activos | no disponible | 0,870 accuracy, Brier 0,1933 (231 items) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | no disponible | 0,840 accuracy, Brier 0,2110 (231 items) | no disponible en la informacion | Hugging Face |
-| Otros modelos de decision calibrada | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La unica comparativa con datos es frente al propio modelo base, del que ColdSnow mejora accuracy (+3,0 puntos), Brier (-0,0177) y calibracion (ECE 0,0391 frente a 0,1047 en la validacion interna). No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| ColdSnow-Qwen3.6-35B-A3B | 34,7B (~3B activos) | no disponible | Apache 2.0 | Decision model calibrado, output_tokens=0; ECE 0,0391 JevBench |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B (~3B activos) | no disponible | Apache 2.0 (heredada) | Base generativa MoE; ColdSnow mejora Accuracy +7,6 pts y reduce ECE 67% en held-out |
+| Otros modelos comparables de decision/clasificacion | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en decisiones de un solo paso con `enable_thinking=False`; no es un modelo generativo y no debe usarse para producir texto libre.
-- El autor no documenta los idiomas soportados; aunque el base es Qwen, no hay confirmacion de cobertura multilingue en este fine-tune.
-- No se publican cuantizaciones ni pesos en formatos ligeros (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 22 de diciembre de 2026; se trata de un checkpoint muy reciente y sin validacion externa independiente.
-- Los benchmarks se limitan a JevBench y a una validacion interna de 450 items; no hay resultados en MMLU, HumanEval, GSM8K ni otros estandares publicos.
-- La calibracion por temperatura se ajusto con 1.200 filas de validacion; su generalizacion a dominios distintos de los 12 conjuntos de entrenamiento no esta verificada.
-- Riesgo de alucinacion: al ser un clasificador sobre un vocabulario de candidatos, el riesgo se manifiesta como asignacion de probabilidad a opciones incorrectas; el autor reporta una masa de vocabulario candidato minima de 0,941, pero no se documentan analisis de fallos por dominio.
-- Aunque la licencia es Apache 2.0, el modelo base Qwen3.6-35B-A3B tiene condiciones propias que deben revisarse antes de uso comercial.
-- El shim `/v1/systemone` y el adaptador JevBench son componentes del autor; su mantenimiento y compatibilidad futura no estan garantizados.
+- Modelo especializado en decisiones tipadas, no un generador general: no debe usarse para generacion libre ni razonamiento abierto.
+- Requiere tooling especifico (shim /v1/systemone o jevbench_adapter.py) y aplicar calibration.json; sin la calibracion el rendimiento cae (raw ECE vs calibrado).
+- El rol se fuerza con enable_thinking=False y prefijo "Answer:\n"; un uso distinto de la interfaz puede degradar las probabilidades.
+- La calibracion se evalua en JevBench y split held-out; la transferencia a dominios distintos no esta garantizada.
+- El rendimiento en tier/hard es el mas debil (accuracy 0,730, Brier 0,3804); las tareas difusas o ambiguas siguen siendo el punto debil.
+- Language support no documentado: no hay garantia de cobertura multilingue (idiomas no disponibles).
+- Riesgo de alucinacion/no disponible en generacion: al no generar tokens, el riesgo se traslada a la precision de la distribucion candidata; la masa de vocabulario min es 0,941 pero puede fallar en entradas fuera de distribucion.
+- Licencia Apache 2.0 permite uso comercial, pero las limitaciones de la base Qwen3.6-35B-A3B (no documentadas aqui) deben verificarse.
+- Repositorio con 49 descargas y creado en 2026-12-22: modelo muy reciente, baja adopcion y sin validacion comunitaria amplia.
+- Tamano del repo 69,3 GB: alto coste de almacenamiento y descarga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EduardoMora/ColdSnow-Qwen3.6-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- JevBench y adaptador de conformidad: no disponible (referenciado en la model card como `jevbench.adapters.conformance.check_adapter`, sin URL)
-- Shim `/v1/systemone`: no disponible (referenciado en la model card como `shim.py`, sin URL)
-- Paper o blog tecnico: no disponible
+- Benchmark JevBench: no disponible (referenciado en model card sin enlace directo)
+- Otros enlaces (papers, repos, demos): no disponibles en la informacion proporcionada.

@@ -2,101 +2,123 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit es un modelo borrador (draft model) de decodificacion especulativa DFlash-2, empaquetado en formato MLX de 4 bits por el usuario MrKingLollipop a partir de los pesos QAT de `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant`. No es un modelo autonomo: en tiempo de ejecucion, `DFlash2DraftModel.bind()` comparte `embed_tokens` y `lm_head` con el modelo objetivo `MrKingLollipop/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit`, por lo que debe desplegarse siempre emparejado con el.
+Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit es un modelo borrador (draft model) de decodificacion especulativa DFlash-2, publicado por el usuario MrKingLollipop en Hugging Face y empaquetado en formato MLX 4-bit para Apple Silicon. No es un modelo autonomo: se trata del asistente de decodificacion especulativa del modelo objetivo Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit, y en tiempo de ejecucion comparte los pesos `embed_tokens` y `lm_head` del modelo objetivo mediante `DFlash2DraftModel.bind()`.
 
-Su relevancia radica en que permite acelerar la decodificacion del modelo objetivo en Apple Silicon mediante verificacion especulativa adaptativa, con tasas de aceptacion superiores al 90 % en tareas de codigo, JSON estructurado y razonamiento matematico, y ganancias de velocidad de hasta 5,5x con paridad greedy exacta del 100 % en los benchmarks publicados por el autor. El borrador tiene unos 2,8B de parametros en 5 capas y ocupa 1,87 GB en disco, lo que lo hace muy ligero frente al modelo objetivo de 30B.
+El modelo deriva de los pesos QAT de Meta `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` y se ha recomprimido a una rejilla 4-bit con `group_size=64` y escalas en `bfloat16`, buscando una conversion practicamente sin perdida (error RMS relativo inferior al 1%). Su relevancia actual radica en que permite acelerar la generacion en chips Apple M5 con Metal 4/NAX: el autor reporta entre 5,5x y algo mas de 6x de velocidad de decodificacion frente a la ejecucion sin DFlash en cargas de codigo, con una tasa de aceptacion del 93,4 %. Cuenta con unos 2,8B parametros y 5 capas, con un peso en disco de 1,87 GB (153 tensores).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | `DFlash2DraftModel` (transformer de 5 capas con convoluciones dinamicas causales y selector de candidatos) |
-| Parametros totales | ~2,8B (segun la model card) |
+| Parametros totales | ~2,8B (segun la model card del autor) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | `sliding_window=2048` en las 5 capas (`use_cache: false`) |
-| Tipos de cuantizacion | MLX 4-bit affine, `group_size=64`, escalas y sesgos en `bfloat16` (36 proyecciones QAT); 45 tensores sin cuantizar en `bfloat16` |
+| Longitud de contexto | ventana deslizante de 2048 en las 5 capas (`sliding_window=2048`), con `use_cache: false` |
+| Tipos de cuantizacion | MLX 4-bit afina, `group_size=64`, escalas y sesgos en `bfloat16`; 45 tensores permanecen sin cuantizar en `bfloat16` |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 153 tensores, 1,87 GB (1,74 GiB) |
+| Formato de pesos | safetensors (1,87 GB / 1,74 GiB, 153 tensores), libreria `mlx` |
 
-Otros parametros tecnicos relevantes: `hidden_size` 6656, `intermediate_size` 19968 (SwiGLU, `rms_norm_eps=1e-5`), atencion con 32 cabezas Q y 8 cabezas KV (`head_dim=128`), `block_size=16`, `mask_token_id=201818`, `target_layer_ids=[1, 13, 25, 37, 49]`, `conv_kernel_size=2`, `conv_group_size=16`, `selector_rank=256` y `selector_top_k=16`.
+Parametros adicionales de arquitectura:
+
+| Parametro | Valor |
+|---|---|
+| Hidden / intermediate size | 6656 / 19968 (SwiGLU, `rms_norm_eps=1e-5`) |
+| Atencion | 32 cabezas Q / 8 cabezas KV, `head_dim=128` |
+| Configuracion especulativa DFlash-2 | `block_size=16`, `mask_token_id=201818`, `target_layer_ids=[1, 13, 25, 37, 49]` |
+| Convoluciones dinamicas | `conv_kernel_size=2`, `conv_group_size=16` (`attention_conv` y `mlp_conv` por capa) |
+| Selector de candidatos | `selector_rank=256`, `selector_top_k=16` (codebooks `predecessor`/`successor` y `hidden_projection`) |
+| Tamano del repo | 1,9 GB |
+| Descargas / likes | 150 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa DFlash-2 con 5 capas transformer, atencion con ventana deslizante de 2048 tokens y sin cache (`use_cache: false`). Cada capa incorpora convoluciones dinamicas causales (`attention_conv` y `mlp_conv`, con `conv_kernel_size=2` y `conv_group_size=16`) que modelan dependencias locales entre posiciones del bloque especulativo. Incluye ademas un selector de candidatos con `selector_rank=256` y `selector_top_k=16`, compuesto por `hidden_projection`, `predecessor_codebook` y `successor_codebook` (codebooks de 202048 entradas de dimension 256), que propone los tokens candidatos a verificar por el modelo objetivo.
+El componente principal es un `DFlash2DraftModel` de 5 capas que actua como borrador para decodificacion especulativa. Cada capa incorpora atencion con 32 cabezas de consulta y 8 de clave/valor (`head_dim=128`) con ventana deslizante de 2048 y sin cache, un bloque MLP SwiGLU (6656/19968) y dos convoluciones dinamicas causales por capa (`attention_conv` y `mlp_conv`, con kernel de 2 y grupo de 16). Sobre la salida, un selector de candidatos de rango 256 y top-k 16, respaldado por dos codebooks de tamano 202048 (`predecessor_codebook` y `successor_codebook`) y una proyeccion oculta, elige los tokens candidatos que se verificaran. La configuracion DFlash-2 usa un tamano de bloque de 16, el `mask_token_id` 201818 y toma estados ocultos de las capas objetivo 1, 13, 25, 37 y 49, de modo que el borrador condiciona su prediccion a la trayectoria interna del modelo grande.
 
-Los pesos provienen de la cuantizacion QAT de Meta (`fractional_q4` con `gs=256`), repackeados de forma bit-exacta a `group_size=64`: los codigos `uint4` se reinterpretan como `uint32` empaquetados y las escalas y sesgos se replican 4x en sub-bloques `gs=64` en `bfloat16`, con un error relativo RMS verificado inferior al 1 %. Los 45 tensores del selector de candidatos, las convoluciones y las normas se conservan sin cuantizar en `bfloat16`. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni el proceso de alineacion del modelo base.
+No hay informacion sobre el proceso de entrenamiento de este borrador (datos, numero de tokens, composicion del dataset o uso de RLHF/DPO). La cuantizacion, en cambio, si esta detallada: se parte de los pesos QAT `fractional_q4 (gs=256)` de Meta y se reinterpretan los codigos `uint4` de manera bit-exacta como `uint32` empaquetado, replicando las escalas y sesgos 4 veces en subbloques de `gs=64`. Las escalas y sesgos se calculan en FP32 y se almacenan en `bfloat16`, con un redondeo relativo medio de en torno al 0,5 % (1 ULP de BF16) y un error RMS relativo verificado inferior al 1 %. Las 36 proyecciones cuantizadas (fachada de fusion `fc`, 5 capas x 7 proyecciones mas el `fc`) ocupan 108 tensores; los 45 tensores restantes (selector de candidatos, convoluciones dinamicas y normas) se conservan en `bfloat16` sin cuantizar.
 
 ## Capacidades
 
-- Decodificacion especulativa DFlash-2: genera bloques de hasta 16 tokens candidatos que el modelo objetivo verifica en paralelo.
-- Aceleracion de generacion de codigo en Python con paridad greedy exacta del 100 % frente a la decodificacion sin borrador.
-- Aceleracion de extraccion de JSON estructurado con tasa de aceptacion del 97,6 %.
-- Aceleracion de razonamiento matematico multi-paso con tasa de aceptacion del 91,2 %.
-- Verificacion adaptativa (`dflash_verify_mode: "adaptive"`) para ajustar el esfuerzo especulativo en tiempo de ejecucion.
-- Integracion con `mlx-vlm` (deteccion automatica de `--draft-kind dflash` desde `config.json`) y con oMLX 0.8.7 o superior.
-- No es un modelo autonomo: no genera texto por si solo, requiere vincularse al modelo objetivo para compartir `embed_tokens` y `lm_head`.
-- Capacidades multilingues: no disponible.
+- Generacion de texto autoregresiva como componente auxiliar: no genera respuestas por si solo, sino propuestas de tokens que el modelo objetivo valida.
+- Decodificacion especulativa DFlash-2 con bloques de 16 tokens y verificacion adaptativa (`dflash_verify_mode: "adaptive"`).
+- Prediccion condicionada a estados ocultos del modelo objetivo (capas 1, 13, 25, 37 y 49) y fusionados por la proyeccion `fc`.
+- Seleccion de candidatos mediante codebooks predecesor/sucesor y proyeccion oculta.
+- Convoluciones dinamicas por capa que aportan dependencia local sobre la secuencia.
+- Integracion con `mlx-vlm` (>= 0.8.1) y `mlx` (>= 0.32.5); deteccion automatica de `--draft-kind dflash` a partir de `config.json`.
+- Integracion con oMLX 0.8.7+ como motor de borrador oculto (`"is_hidden": true`) del modelo objetivo.
+- Capacidades multilingues, vision, audio o tool calling: no disponible (el borrador hereda el comportamiento del modelo objetivo, pero la ficha no documenta capacidades propias).
 
 ## Casos de uso
 
-- Aceleracion de asistentes de codigo en local sobre Apple Silicon: emparejado con `Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit` en oMLX, eleva la decodificacion de 26,6 a 146,4 tok/s en tareas de codigo Python con temperatura 0, manteniendo la salida identica bit a bit.
-- Extraccion de datos estructurados en pipelines: con una tasa de aceptacion del 97,6 % en JSON, reduce de 28,4 a 143,0 tok/s la generacion de salidas estructuradas para integracion con APIs y bases de datos.
-- Razonamiento matematico interactivo: acelera de 28,1 a 107,4 tok/s la resolucion de problemas multi-paso en local, util para tutoria o validacion de calculos sin depender de la nube.
-- Generacion de codigo en streaming con temperatura 1,0: alcanza 55,8 tok/s en respuestas de 600 tokens con aceptacion del 84,6 %, adecuado para autocompletado en editores y chats de programacion.
-- Despliegue en estaciones de trabajo con memoria unificada: al ocupar solo 1,87 GB, el borrador cabe holgadamente junto al modelo objetivo de 30B en equipos Apple con 64-128 GB de memoria unificada.
-- Evaluacion e investigacion de decodificacion especulativa: sirve como referencia reproducible para medir tasas de aceptacion y speedups en distintas cargas de trabajo con `mlx-vlm` u oMLX.
-- Servicio de inferencia local con requisitos de privacidad: al ejecutarse integramente en el dispositivo, permite acelerar tareas de codigo y analisis de datos sin enviar prompts a servicios externos.
+- Aceleracion de generacion de codigo en local sobre Apple Silicon: el borrador propone bloques de 16 tokens que se verifican contra el modelo objetivo; en la carga `is_valid_bst` a temperatura 0 el autor mide 146,4 tok/s frente a 26,6 tok/s sin DFlash (5,51x) con paridad exacta al modo greedy.
+- Edicion de codigo en flujos interactivos: el autor reporta 162,0 tok/s en decodificacion de edicion de codigo con oMLX 0.8.9 y Metal 4/NAX, adecuado para asistentes de IDE con latencia baja.
+- Despliegue de agentes multi-turno en local: con 4 agentes en paralelo el autor mide 188,4 tok/s agregados en extremo a extremo y 245,0 tok/s de decodificacion sumada, gracias a la reutilizacion de KV y al borrador ligero.
+- Contextos largos con recuperacion fiable: a 16K de contexto el sistema sostiene 83,2 tok/s con un 100 % de recall en la prueba de aguja, util para resumen de documentos tecnicos o analisis de repositorios.
+- Servidores de inferencia locales en estaciones de trabajo Mac: el drafter ocupa 1,87 GB y se carga junto al objetivo, por lo que encaja en maquinas con memoria unificada amplia (probado en M5 Max de 128 GB) sin cambiar el modelo principal.
+- Evaluacion de tecnicas de decodificacion especulativa: el repositorio sirve como referencia reproducible de un drafter QAT 4-bit con codebooks, util para investigadores que comparan tasas de aceptacion y ganancias de throughput.
+- Pruebas de cuantizacion post-carga: al mantener 45 tensores en `bfloat16` y documentar la bandera `dflash_draft_quant_enabled: false`, permite estudiar el efecto de la doble cuantizacion en la tasa de aceptacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en Apple M5 Max (GPU de 40 nucleos, 128 GB de memoria unificada) con oMLX 0.8.7, `dflash_verify_mode: "adaptive"` y `dflash_draft_quant_enabled: false`, emparejado con `Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit`:
+El autor publica mediciones en un Apple M5 Max (GPU de 40 nucleos, Metal 4/NAX, 128 GB de memoria unificada) emparejado con el modelo objetivo Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit:
 
-| Carga de trabajo | Decodificacion base (DFlash OFF) | Decodificacion DFlash-2 (DFlash ON) | Tokens por ciclo | Tasa de aceptacion | Speedup | Paridad greedy |
-|---|---:|---:|---:|---:|---:|:---:|
-| Codigo Python (`is_valid_bst`, temp=0) | 26,6 tok/s | 146,4 tok/s | 9,55 | 93,4 % (169/181) | 5,51x | 100 % exacta |
-| Extraccion JSON estructurada (temp=0) | 28,4 tok/s | 143,0 tok/s | 9,86 | 97,6 % (122/125) | 5,03x | 100 % exacta |
-| Razonamiento matematico multi-paso (temp=0) | 28,1 tok/s | 107,4 tok/s | 6,68 | 91,2 % (208/228) | 3,83x | 100 % exacta |
-| Codigo en streaming (600 tokens, temp=1,0) | no disponible | 55,8 tok/s | 4,96 | 84,6 % (47/...) | no disponible | no disponible |
+| Carga de trabajo | Decode base (DFlash OFF) | Decode DFlash-2 (ON) | Tokens/ciclo | Tasa de aceptacion | Mejora | Paridad greedy |
+|---|---:|---:|---:|---:|---:|---|
+| Codigo Python (`is_valid_bst`, `temp=0`) | 26,6 tok/s | 146,4 tok/s | 9,55 | 93,4 % (169/181) | 5,51x | 100 % exacta |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados adicionales con oMLX 0.8.9 (DFlash-2 + `PackedLinear` NAX de M5):
+
+| Metrica | Valor |
+|---|---:|
+| Decodificacion de codigo, flujo unico | 164,0-169,7 tok/s |
+| Extremo a extremo en caliente | 154,3 tok/s |
+| TTFT | 0,188 s |
+| Decodificacion de edicion de codigo | 162,0 tok/s |
+| Agregado 4 agentes (extremo a extremo) | 188,4 tok/s |
+| Decodificacion sumada 4 agentes | 245,0 tok/s |
+| Decodificacion a 16K de contexto | 83,2 tok/s (100 % de recall en aguja) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible: las cifras anteriores miden throughput y aceptacion del borrador, no calidad del modelo objetivo. La tabla de cargas del autor queda truncada en la model card en la segunda fila (JSON estructurado).
 
 ## Requisitos de hardware
 
-- VRAM/memoria para el borrador: 1,87 GB (1,74 GiB) en disco para los pesos safetensors; en ejecucion comparte `embed_tokens` y `lm_head` con el modelo objetivo, por lo que el consumo adicional es minimo frente a los 30B del objetivo.
-- Hardware objetivo: Apple Silicon con memoria unificada; los benchmarks se midieron en un Apple M5 Max con GPU de 40 nucleos y 128 GB de memoria unificada.
-- No esta pensado para GPU NVIDIA (A100, H100, RTX 4090): el formato es MLX y depende de `mlx >= 0.32.5` y `mlx-vlm >= 0.8.1`.
-- Opciones de despliegue: oMLX 0.8.7 o superior (con `dflash_enabled: true`, `dflash_draft_quant_enabled: false` y `is_hidden: true` en el borrador) y `mlx-vlm` mediante `python -m mlx_vlm.generate --draft-model ...`.
-- Latencia y throughput: 146,4 tok/s en codigo Python, 143,0 tok/s en JSON y 107,4 tok/s en matematicas con temperatura 0 en M5 Max; 55,8 tok/s en streaming con temperatura 1,0.
-- Aviso de configuracion: en oMLX 0.8.7 `dflash_draft_quant_enabled` es `true` por defecto; debe fijarse a `false` para evitar una doble cuantizacion del borrador.
+- VRAM/memoria para el borrador: 1,87 GB (1,74 GiB) en disco para los 153 tensores; en ejecucion comparte `embed_tokens` y `lm_head` con el modelo objetivo, por lo que el consumo adicional es minimo.
+- Hardware objetivo declarado: Apple Silicon; las etiquetas y mediciones apuntan a Apple M5 y en concreto a un M5 Max (40 nucleos de GPU, Metal 4/NAX, 128 GB de memoria unificada).
+- GPU NVIDIA/AMD: no disponible; el formato MLX no es compatible con CUDA sin conversion.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente para el modelo objetivo mas el borrador; no se especifican requisitos minimos de RAM.
+- Opciones de despliegue: oMLX 0.8.7+ (con `dflash_enabled: true`, `dflash_draft_model` apuntando a este repo, `dflash_draft_quant_enabled: false` y `"is_hidden": true` en el borrador) y `mlx-vlm >= 0.8.1` con `mlx >= 0.32.5` mediante `python -m mlx_vlm.generate --draft-model`.
+- Latencia y throughput: TTFT de 0,188 s; entre 83,2 tok/s a 16K y 169,7 tok/s en codigo de flujo unico segun las mediciones del autor en M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit | ~2,8B (borrador) | 2048 (ventana deslizante) | Borrador especulativo DFlash-2 para MLX | apache-2.0 | Hugging Face (MLX) |
-| Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | 30B (objetivo) | no disponible | Modelo objetivo emparejado | no disponible | Hugging Face (MLX) |
-| meta-models/Muse-Glimmer-1.5-30B-INT4-assistant | 30B (origen QAT) | no disponible | Modelo base del que derivan los pesos | no disponible | Hugging Face |
-| Borradores especulativos EAGLE/Medusa para MLX | no disponible | no disponible | Decodificacion especulativa generica | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit (este) | ~2,8B (borrador) | 2048 (ventana deslizante) | Borrador especulativo DFlash-2, QAT 4-bit, MLX | apache-2.0 | Hugging Face, 150 descargas |
+| MrKingLollipop/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | no disponible | no disponible | Modelo objetivo al que sirve este borrador | no disponible | Hugging Face (mismo autor) |
+| meta-models/Muse-Glimmer-1.5-30B-INT4-assistant | no disponible | no disponible | Peso QAT de origen (`fractional_q4`, `gs=256`) | no disponible | Hugging Face |
+| Otros borradores especulativos de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria; la comparativa se limita a los modelos de la familia Muse-Glimmer referenciados en la model card.
+No se dispone en la informacion de resultados comparativos de calidad frente a otros borradores (por ejemplo, borradores tipo EAGLE o Medusa); la unica comparacion medida es contra la ejecucion sin DFlash (5,51x de mejora y 100 % de paridad greedy en la carga de codigo).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo objetivo `Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit` no puede generar texto; `DFlash2DraftModel.bind()` comparte `embed_tokens` y `lm_head` con el objetivo.
-- Exclusivo de Apple Silicon y del stack MLX; no es portable a CUDA sin reconversion.
-- Configuracion critica en oMLX: dejar `dflash_draft_quant_enabled` en `true` (valor por defecto) provoca doble cuantizacion y degrada el borrador.
-- La ventana deslizante de 2048 tokens y `use_cache: false` limitan el alcance de la especulacion a bloques locales; no sustituye el contexto del modelo objetivo.
-- Los speedups publicados provienen de un unico hardware (Apple M5 Max) y de cargas concretas; el rendimiento en otros chips Apple o con otras tareas puede variar.
-- El repack de `gs=256` a `gs=64` introduce un redondeo medio de escalas de ~0,5 % (1 ULP de BF16), aunque el error RMS relativo verificado es inferior al 1 %.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; dependen del modelo objetivo y del proceso de verificacion.
-- La licencia apache-2.0 se aplica a este repositorio; deben verificarse las condiciones de los modelos base de Meta antes de un uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; el autor es un particular y no hay garantia de mantenimiento.
+- No es un modelo autonomo: sin el modelo objetivo Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit no produce respuestas validas; depende de `DFlash2DraftModel.bind()` para compartir `embed_tokens` y `lm_head`.
+- Riesgo de doble cuantizacion en oMLX 0.8.7+: `dflash_draft_quant_enabled` es `true` por defecto; es obligatorio fijarlo a `false` o se degrada el borrador.
+- Ventana de contexto efectiva de 2048 tokens con `use_cache: false` en sus 5 capas: las cargas de contexto largo dependen del modelo objetivo, no del borrador.
+- El aviso de la Hugging Face indica que el recuento de parametros no esta verificado; el dato de ~2,8B procede de la model card del autor.
+- Uso comercial: la licencia declarada del repositorio es apache-2.0, pero no se detallan las condiciones de los pesos base de Meta; conviene revisar la licencia de `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` antes de produccion.
+- Solo se ha validado en Apple M5 Max con oMLX 0.8.7/0.8.9 y `mlx-vlm >= 0.8.1`; en otras configuraciones (menos memoria unificada, versiones antiguas de `mlx`) el rendimiento no esta documentado.
+- No hay informacion publicada sobre sesgos, tasas de alucinacion o idiomas soportados; al ser un borrador interno, estos riesgos recaen sobre el modelo objetivo.
+- Parte de las cifras de rendimiento procede de una tabla truncada en la model card (fila de JSON estructurado), por lo que no se puede verificar completa.
+- Ante la baja difusion del repositorio (150 descargas, 0 likes, publicado el 23 de diciembre de 2026), no hay evidencia independiente de la comunidad sobre su estabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MrKingLollipop/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
-- Modelo objetivo emparejado: https://huggingface.co/MrKingLollipop/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
+- Modelo objetivo: https://huggingface.co/MrKingLollipop/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
 - Modelo base QAT: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
-- Paper referenciado (arXiv 2504.13181): https://arxiv.org/abs/2504.13181
-- Paper referenciado (arXiv 2609.19969): https://arxiv.org/abs/2609.19969
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Paper referenciado (tag arxiv:2504.13181): https://arxiv.org/abs/2504.13181
+- Paper referenciado (tag arxiv:2609.19969): https://arxiv.org/abs/2609.19969
+- Repositorio `mlx-vlm`: no disponible en la informacion proporcionada
+- Demo o blog del autor: no disponible en la informacion proporcionada

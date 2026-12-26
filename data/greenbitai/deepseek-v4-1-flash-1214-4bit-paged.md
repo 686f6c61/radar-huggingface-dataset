@@ -2,96 +2,90 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-4bit-paged es una cuantización de 4 bits con paginación de expertos del modelo DeepSeek-V4.1-Flash-1214 (actualización del 14 de diciembre de 2026), publicada por GreenBitAI. El modelo base es un Mixture-of-Experts multimodal (image-text-to-text) de DeepSeek, y esta build preserva los pesos FP4 originales de los expertos enrutados (MXFP4: valores E2M1 con una escala de potencia de dos cada 32 elementos) sin recuantizarlos, mientras que atención, expertos compartidos, embeddings y cabeza se almacenan en 8 bits y las dos tablas engram en 4 bits.
+DeepSeek-V4.1-Flash-1214-4bit-paged es una compilación cuantizada a 4 bits y con paginación de expertos del modelo DeepSeek-V4.1-Flash-1214, publicado por DeepSeek el 14 de diciembre de 2026. La ha preparado GreenBitAI, que mantiene una línea de builds ligeros para Apple Silicon bajo su formato propio `gbx-lm`. El modelo original es un transformer de tipo mixture-of-experts con torre de visión, y esta versión conserva los pesos enrutados de expertos en FP4 nativo de DeepSeek (MXFP4, valores E2M1 con una escala de potencia de dos por cada 32 parámetros) sin recuantizarlos.
 
-La particularidad de esta publicación es su diseño paginado: los pesos que se leen de forma fraccionaria residen en contenedores separados (`experts.bin`, `engram-layer-1/`, `engram-layer-14/`, `mtp/`), de modo que la máquina carga solo lo que cabe en memoria y transmite el resto desde disco. Esto permite ejecutar un modelo cuyo repositorio ocupa 419,1 GB (390,3 GiB de pesos) en equipos con mucha menos RAM, a costa de velocidad de decodificación.
+El objetivo del build es hacer viable un modelo de escala muy grande en equipos de memoria limitada: los expertos viven en su propio contenedor (`experts.bin`, 268,95 GiB) y se paginan desde disco, de modo que la máquina carga lo que cabe y transmite el resto. La atención, los expertos compartidos, el embedding y la cabeza están en 8 bits, y las dos tablas engram en 4 bits. El repositorio ocupa 390,3 GiB en total.
 
-Es relevante porque demuestra una vía práctica para servir modelos MoE de escala muy grande en hardware de consumo y estaciones de trabajo (Apple Silicon de 192-512 GB, NVIDIA DGX Spark de 128 GB) mediante `gbx_lm`, un binario firmado específico, en lugar de los formatos habituales de `llama.cpp` o vLLM. La licencia es MIT, heredada del modelo base.
+Es relevante ahora porque demuestra un patrón de despliegue distinto al de los cuantizados clásicos: en lugar de comprimir hasta caber en una GPU, se combina una ventana de atención corta (128 tokens) con claves comprimidas de largo alcance en solo cuatro capas, lo que permite contextos de hasta 1M de tokens con unos pocos GB de caché. El modelo se ejecuta con `gbx_lm` v0.8.11 o superior, un binario firmado para Apple Silicon y para NVIDIA DGX Spark (GB10), sin instalación mediante pip.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (deepseek_v41) multimodal image-text-to-text, con atención de ventana local de 128 tokens y 4 capas con claves comprimidas de largo alcance; incluye torre de visión y cabeza draft MTP |
-| Parámetros totales | no disponible (el recuento del Hub no está verificado y no se debe inferir del tamaño de pesos) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens (según la model card; el coste de caché es de unos pocos GB gracias a la ventana de 128 tokens y las 4 capas de claves comprimidas) |
-| Tipos de cuantización | Expertos enrutados en MXFP4 nativo de DeepSeek (E2M1, escala de potencia de dos cada 32); atención, expertos compartidos, embedding y cabeza en 8 bits; tablas engram en 4 bits |
+| Arquitectura | Transformer mixture-of-experts con torre de visión; atención con ventana de 128 tokens y claves comprimidas de largo alcance en cuatro capas |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el recuento de parametros del Hub no esta verificado y el autor no lo publica) |
+| Longitud de contexto | hasta 1M de tokens (la caché de sesión ocupa unos pocos GB) |
+| Tipos de cuantizacion | Expertos enrutados: FP4 MXFP4 (E2M1 con escala de potencia de dos por bloque de 32), sin recuantizar; atención, expertos compartidos, embedding y cabeza en 8 bits; tablas engram en 4 bits |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, 10,48 GiB) más contenedores propios: `experts.bin` (268,95 GiB), `engram-layer-1/` (51,50 GiB), `engram-layer-14/` (51,50 GiB), `mtp/` (7,85 GiB); total 390,3 GiB |
+| Licencia | MIT (el repositorio hereda la licencia de DeepSeek; la cabeza MTP conserva su propia licencia) |
+| Formato de pesos | safetensors (`model.safetensors`, 10,48 GiB), más contenedores propios: `experts.bin` (268,95 GiB), `engram-layer-1/` y `engram-layer-14/` (51,50 GiB cada uno) y `mtp/` (7,85 GiB); total 390,3 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts multimodal de DeepSeek con torre de visión, capaz de procesar entradas de texto e imagen. La build de GreenBitAI no modifica la arquitectura: conserva los expertos enrutados en FP4 tal como los publica DeepSeek, cuantiza a 8 bits las partes densas (atención, expertos compartidos, embeddings y cabeza) y a 4 bits las dos tablas engram (capas 1 y 14). Incluye además la cabeza draft MTP de DeepSeek, convertida desde el repositorio original y desactivada por defecto, que permite decodificación especulativa.
+El modelo base es DeepSeek-V4.1-Flash-1214, lanzado el 14 de diciembre de 2026 como actualización de la versión anterior de V4.1-Flash (existen builds previos `-1017` y sin fecha). Es una arquitectura de mezcla de expertos con enrutamiento, en la que los expertos enrutados conservan el formato FP4 nativo de DeepSeek: valores E2M1 con una escala de potencia de dos cada 32 parámetros. La atención emplea una ventana local de 128 tokens y solo cuatro capas mantienen claves comprimidas de largo alcance, lo que reduce drásticamente la memoria de la caché KV incluso con contextos de un millón de tokens. El modelo incluye además dos tablas "engram" (capas 1 y 14) en 4 bits, cuya función concreta no se detalla en la documentación disponible.
 
-La innovación técnica principal es la paginación de expertos: `experts.bin` y las tablas engram viven en contenedores independientes que `gbx_lm` carga parcialmente según la RAM disponible, transmitiendo el resto desde SSD. En un Mac Studio de 512 GB el modelo se estabiliza en unos 290 GB residentes; limitado a 192 GB en la misma máquina decodifica a unos 12 tok/s. La caché de sesión es pequeña por diseño: la atención mantiene una ventana de 128 tokens y solo cuatro capas almacenan claves comprimidas de largo alcance, de modo que incluso un contexto de 1M tokens cuesta unos pocos GB.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovación de este build no está en el entrenamiento, que es el de DeepSeek y cuyos datos (tokens vistos, composición del corpus, uso de RLHF o DPO) no se publican en la información disponible, sino en el empaquetado: los pesos que se leen fraccionalmente a lo largo de la inferencia se aíslan en contenedores separados para que el sistema cargue solo lo necesario y pagine el resto desde disco. El directorio incluye también la cabeza especulativa (MTP, 7,85 GiB) de DeepSeek, desactivada por defecto y activable con `GBX_DEEPSEEK_MTP=on` para decodificación especulativa. El tokenizador, la plantilla de chat y la codificación de prompts son los de DeepSeek sin cambios.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de contexto de hasta 1M tokens.
-- Comprensión de imágenes: el modelo lee imágenes además de texto, enviadas como partes `image_url` de la API OpenAI (URL http(s) o `data:` en base64).
-- Razonamiento y código: capacidades propias del modelo base DeepSeek-V4.1-Flash (no detalladas en la información disponible).
-- Decodificación especulativa opcional mediante la cabeza draft MTP incluida (`GBX_DEEPSEEK_MTP=on`).
-- API compatible con OpenAI servida en el puerto 11688 por defecto.
-- Codificación de prompts y plantilla de chat de DeepSeek sin cambios, con marcado de tokens de control para que texto que se parezca a un token de control se lea como texto.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generación de texto conversacional multirrumpo con contexto de hasta 1M de tokens.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`): admite imágenes como partes `image_url` con data URL base64 en la API compatible con OpenAI.
+- Razonamiento y tareas de código y matemáticas: heredadas del modelo base, aunque sin benchmarks publicados en esta ficha.
+- Decodificación especulativa opcional mediante la cabeza MTP propia de DeepSeek.
+- Paginación automática de expertos: decide según la memoria de la máquina si los ligeros se mantienen residentes o se transmiten desde disco.
+- Servidor compatible con OpenAI en el puerto 11688, con parámetros recomendados `temperature` 1.0 y `top_p` 1.0.
+- Soporte de tool calling y agentes: no disponible de forma explícita en la documentación; la model card menciona resultados de herramientas en la codificación de prompts, lo que sugiere compatibilidad con plantillas que incluyen tool results.
 
 ## Casos de uso
 
-- Asistente multimodal en estación de trabajo Apple Silicon: servir el modelo con `gbx_lm` en un Mac Studio de 512 GB para conversaciones con imágenes y texto, aprovechando que los pesos residentes (~290 GB) cubren la mayor parte de los expertos y la latencia es la de un modelo no paginado.
-- Procesamiento de documentos largos con imágenes: análisis de informes, capturas o diagramas junto a contextos de hasta 1M tokens, viable porque la caché de atención comprimida mantiene el consumo en unos pocos GB.
-- Prototipado de agentes multimodales en local: exponer la API OpenAI-compatible en `127.0.0.1:11688` y conectar frameworks que hablan ese protocolo, sin depender de servicios en la nube.
-- Evaluación de modelos MoE de gran escala en hardware limitado: usar la paginación para probar el modelo en un DGX Spark de 128 GB (donde no cabe entero y los expertos se transmiten desde SSD) antes de decidir un despliegue mayor.
-- Generación asistida con decodificación especulativa: activar `GBX_DEEPSEEK_MTP=on` para acelerar la decodificación en máquinas donde los pesos caben, comparando throughput con y sin la cabeza draft.
-- Investigación sobre cuantización FP4 y paginación: estudiar el comportamiento de expertos MXFP4 nativos sin recuantizar y medir el impacto de la paginación desde disco en latencia y calidad.
+- Asistente conversacional con memoria extensa en Mac Studio: el modelo mantiene hasta 1M de tokens de contexto con una caché de pocos GB, idóneo para sesiones largas de análisis documental sin reinicios.
+- Análisis de documentos e imágenes en local: al aceptar `image_url` en base64, se pueden procesar capturas, diagramas o escaneos junto con texto en entornos sin salida a internet, porque el servidor no descarga imágenes de la web.
+- Desarrollo sobre Apple Silicon en estudios pequeños: con 512 GB de RAM el modelo queda residente en unos 290 GB y corre a velocidad nativa; útil para prototipos de agentes o pipelines de texto que requieren privacidad total.
+- Inferencia en NVIDIA DGX Spark (128 GB): el modelo no cabe entero, pero los expertos se paginan desde SSD y permite ejecutar un modelo de escala de cientos de GiB en un equipo de escritorio.
+- Decodificación especulativa experimental: activando la cabeza MTP se puede evaluar el impacto de la especulación sobre latencia en un modelo MoE grande, un caso interesante para investigación aplicada.
+- Servicio de API local en red de oficina: `gbx_lm` expone un endpoint compatible con OpenAI, por lo que herramientas existentes que usan `/v1/chat/completions` pueden apuntar a la máquina local sin cambios de cliente.
+- Evaluación de paginación de expertos: útil para investigar el compromiso entre memoria residente y rendimiento (por ejemplo, 192 GB de presupuesto dan unos 12 tok/s en un Mac Studio de 512 GB).
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-Los únicos datos de rendimiento presentes son de la model card: en un Mac Studio de 512 GB con margen suficiente el modelo se estabiliza en unos 290 GB residentes; limitado a un presupuesto de 192 GB en la misma máquina decodifica a aproximadamente 12 tok/s. No se indica throughput para el caso sin paginación.
-
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no es una cifra fija en una build paginada; el repositorio ocupa 419,1 GB (390,3 GiB de pesos). En un Mac Studio de 512 GB se estabiliza en unos 290 GB residentes; con un presupuesto de 192 GB funciona transmitiendo expertos desde disco a ~12 tok/s.
-- GPU recomendadas: Apple Silicon (arm64) con macOS 15.0 o posterior; en Linux, exclusivamente NVIDIA DGX Spark (GB10) con arm64, glibc 2.39 o posterior (DGX OS / Ubuntu 24.04) y driver con soporte CUDA 13.
-- Cabe en consumer GPU: no en GPUs consumer convencionales; el soporte se limita a Apple Silicon y DGX Spark.
-- Opciones de despliegue: exclusivamente `gbx_lm` v0.8.11 o posterior (binario firmado y notarizado para macOS; tarball `gbx_lm-linux-arm64.tar.gz` para DGX Spark). No usa `mlx-lm`, vLLM, llama.cpp, Ollama ni TGI; los contenedores no son un formato que `mlx-lm` lea.
-- Latencia y throughput: ~12 tok/s con presupuesto de 192 GB en Mac Studio de 512 GB (paginado); sin dato para el caso residente.
-- Variables de control: `GBX_PAGING=off` mantiene los expertos residentes; `GBX_ENGRAM=off` mantiene las tablas engram residentes; `GBX_DEEPSEEK_MTP=on` activa la decodificación especulativa.
-- Almacenamiento: se necesita espacio para ~419 GB de pesos en `~/.libra/cache/models` (configurable con `HF_HOME`).
+- VRAM/RAM: no es una cifra fija; el build paginado llena lo que cabe y transmite el resto desde disco. En un Mac Studio de 512 GB queda residente en unos 290 GB. Abre en Mac de 64 GB, pero a unos 3 tokens por segundo. Limitado a 192 GB en el mismo Mac Studio decodifica a unos 12 tok/s.
+- GPU recomendadas: Apple Silicon (arm64) con 192 GB o más de memoria unificada; NVIDIA DGX Spark (GB10, 128 GB) con paginación desde SSD. No hay build para Intel ni soporte de otras máquinas Linux.
+- Cabe en GPU de consumo: no en el sentido habitual; no hay soporte para RTX 4090 ni similares, y el requisito en Apple Silicon es de 192 GB o más para un rendimiento razonable.
+- Sistemas y drivers: macOS 15.0 o posterior en Mac; en DGX Spark, arm64, glibc 2.39 o posterior (DGX OS / Ubuntu 24.04) y driver NVIDIA con soporte CUDA 13. No se necesita toolkit ni Python.
+- Opciones de despliegue: únicamente `gbx_lm` v0.8.11 o superior (binario firmado y notarizado para macOS; tarball para Linux arm64). No lo lee `mlx-lm` ni, por los contenidos propios, llama.cpp, vLLM, Ollama o TGI.
+- Latencia y throughput: 3 tok/s en Mac de 64 GB; 12 tok/s con presupuesto de 192 GB en Mac Studio de 512 GB; velocidad nativa cuando todos los expertos caben residentes (valor concreto no disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-4bit-paged (este) | no disponible | hasta 1M tokens | safetensors + contenedores propios; `gbx_lm` en Apple Silicon y DGX Spark | MIT | Hugging Face, 11 descargas |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | pesos originales de DeepSeek | MIT (heredada) | Hugging Face (deepseek-ai) |
-| GreenBitAI/DeepSeek-V4.1-Flash-1017-4bit-paged | no disponible | no disponible | build 4-bit paginada de la versión anterior (2026-10-17) | MIT | Hugging Face |
-| GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged | no disponible | no disponible | build 4-bit paginada de la versión inicial | MIT | Hugging Face |
-
-No se dispone de datos de parámetros, benchmarks ni contexto de los modelos comparables más allá de lo indicado; no se han identificado alternativas de otros autores en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad y despliegue |
+|---|---|---|---|---|
+| GreenBitAI/DeepSeek-V4.1-Flash-1214-4bit-paged (este) | no disponible (repo 390,3 GiB) | hasta 1M tokens | MIT | Solo binario `gbx_lm` en Apple Silicon y DGX Spark |
+| GreenBitAI/DeepSeek-V4.1-Flash-1017-4bit-paged | no disponible | no disponible | MIT | Build previo con el mismo enfoque; disponible en Hugging Face |
+| GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged | no disponible | no disponible | MIT | Primera build sin fecha; disponible en Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible en la ficha | Pesos originales de DeepSeek; el build deriva de ellos |
 
 ## Limitaciones y advertencias
 
-- Dependencia fuerte de un runtime propietario: solo funciona con `gbx_lm` v0.8.11 o posterior; versiones anteriores rechazan el repositorio. No hay soporte para `mlx-lm`, vLLM, llama.cpp ni Ollama.
-- Plataformas muy restringidas: Apple Silicon con macOS 15.0+ o, en Linux, únicamente NVIDIA DGX Spark (GB10). No hay build para Intel ni para otras máquinas Linux.
-- El rendimiento depende de la RAM disponible: con paginación desde disco la decodificación cae a ~12 tok/s en el caso medido; el modelo no cabe en un DGX Spark de 128 GB.
-- Requiere ~419 GB de almacenamiento para los pesos y descarga en el primer uso.
-- La cuantización a 8 bits de atención, expertos compartidos, embeddings y cabeza, y a 4 bits de las tablas engram, puede degradar la calidad respecto al modelo base; no se han publicado evaluaciones que lo cuantifiquen.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; son los propios del modelo base DeepSeek-V4.1-Flash.
-- Idiomas soportados: no disponible; la model card no detalla cobertura lingüística.
-- La cabeza draft MTP se distribuye con la licencia de DeepSeek y está desactivada por defecto; activarla cambia el comportamiento de decodificación.
-- La licencia MIT permite uso comercial, pero el modelo base y la cabeza draft conservan las condiciones de DeepSeek; conviene verificar el repositorio base antes de un despliegue comercial.
-- El recuento de parámetros del Hub no está verificado y no debe usarse para inferir tamaño o VRAM.
+- Plataforma muy restringida: solo macOS 15+ en Apple Silicon y DGX Spark con CUDA 13; no hay build Intel ni soporte de otras máquinas Linux, y herramientas estándar como `mlx-lm` rechazan estos contenedores.
+- Rendimiento dependiente de la memoria: con menos de 192 GB la decodificación cae a unos pocos tokens por segundo (3 tok/s en un Mac de 64 GB), lo que descarta usos interactivos intensivos.
+- Descarga de 390,3 GiB en total, aunque se carga de forma perezosa; conviene planificar espacio en disco y ancho de banda.
+- Riesgo de alucinación y sesgos: no hay datos publicados sobre evaluaciones de seguridad, sesgos ni alucinación; al ser un cuantizado a 4 bits de expertos y 8 bits en el resto, puede haber pérdida de precisión frente al modelo base, no medida en la documentación.
+- Idiomas soportados no declarados; la ficha del Hub no lista idiomas.
+- Licencia MIT heredada, pero la cabeza MTP conserva la licencia de DeepSeek; conviene revisar los términos del modelo base antes de uso comercial.
+- El servidor escucha por defecto en todas las interfaces de red (puerto 11688); hay que usar `--host 127.0.0.1` para limitarlo a la máquina local.
+- Las imágenes solo se aceptan inline en base64; el servidor no descarga URLs.
+- Las versiones anteriores de `gbx_lm` rechazan el repositorio en lugar de leer mal los expertos FP4, y mezclar restos de versiones previas en el directorio de desempaquetado provoca fallos en macOS.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-1214-4bit-paged
+- Repositorio en Hugging Face: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-1214-4bit-paged
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Build anterior (2026-10-17): https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-1017-4bit-paged
-- Build inicial: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged
-- Repositorio y releases de `gbx_lm`: https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Build previo 1017: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-1017-4bit-paged
+- Primera build: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged
+- Binario `gbx_lm` para macOS: https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-darwin-arm64.tar.gz
+- Repositorio `gbx-lm`: https://github.com/GreenBitAI/gbx-lm

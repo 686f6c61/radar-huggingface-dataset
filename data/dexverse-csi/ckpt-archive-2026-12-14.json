@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Dexverse-CSI/ckpt-archive-2026-12-14",
+  "slug": "dexverse-csi-ckpt-archive-2026-12-14",
+  "author": "Dexverse-CSI",
+  "url": "https://huggingface.co/Dexverse-CSI/ckpt-archive-2026-12-14",
+  "created_at": "2026-12-26T02:17:15.000Z",
+  "updated_at": "2026-12-26T02:53:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6593602536,
+  "storage_human": "6.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Our Across Thesis: Bridge Protocol Analysis & Market Outlook | Gate …",
+      "url": "https://www.gate.com/learn/articles/our-across-thesis/1232",
+      "snippet": "Nov 4, 2026 · Comprehensive analysis of Across Protocol's bridging architecture, market position, and valuation. Explores L2 …Read more"
+    },
+    {
+      "title": "Zircuit Review 2026: Finance, ZRC Token & Security - Coin Bureau",
+      "url": "https://coinbureau.com/review/zircuit-review",
+      "snippet": "Dec 11, 2026 · Explore Zircuit's shift from Ethereum L2 to DeFi, including Zircuit Finance yields, fees, security, withdrawals, ZRC …Read more"
+    }
+  ]
+}

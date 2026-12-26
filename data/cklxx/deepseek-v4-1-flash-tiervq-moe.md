@@ -2,107 +2,114 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-TierVQ-MoE es un paquete de compresion para el modelo DeepSeek-V4.1-Flash (552B parametros, 278,5 GiB en MXFP4) publicado por el usuario cklxx. No es un modelo entrenado desde cero, sino un conjunto de artefactos que permiten ejecutar el modelo base en mucha menos memoria: expertos "frios" cuantizados a 1,00 bit mediante cuantizacion vectorial Hadamard 8D (TierVQ) y una capa de overrides destilados por auto-destilacion offline.
+DeepSeek-V4.1-Flash-TierVQ-MoE es una distribucion cuantizada de terceros del modelo DeepSeek-V4.1-Flash (552B parametros totales, arquitectura MoE con atencion MLA y codificador de vision), publicada por el usuario cklxx. Aplica una tecnica propia denominada TierVQ-MoE (`K=64 v3`) que divide los expertos de cada capa en un "hot tier" de 64 expertos residentes en MXFP4 nativo y un "cold tier" de 320 expertos comprimidos a 1.00 bit mediante cuantizacion vectorial Hadamard 8D (VQ de 256 entradas), reduciendo el backbone de 278,5 GiB (MXFP4) a 111,0 GiB de memoria estatica de ejecucion sin LRU ni acceso a NVMe.
 
-El objetivo es claro: el checkpoint nativo en MXFP4 no cabe en 2x96 GB de VRAM (provoca OOM), y este pack reduce el uso a 102-111 GiB totales, es decir, 57,5-61,7 GiB por GPU en 2xH20 o 30,6-32,6 GiB por GPU en 4xH20 (-57% a -60% de VRAM). Se distribuye en dos variantes, `k64_v3` (recomendada, 111 GiB) y `k48_v3` (102 GiB), cada una con 64 o 48 expertos "calientes" en MXFP4 y 320 o 336 expertos "frios" en 1 bit.
+El objetivo es hacer viable la inferencia local del modelo base en configuraciones que antes resultaban inviables por memoria: 2x H20 de 96 GB (donde el MXFP4 nativo da OOM) o una workstation con 128 GiB de memoria unificada. El repositorio es autocontenido (safetensors particionados, ~204,8 GB en disco, ~118 GiB segun el autor) e incluye pesos destilados offline, el borrador especulativo DSpark (`mtp.0..2`) y el codificador de vision.
 
-Es relevante para desarrolladores e investigadores que quieran servir un MoE de 552B en hardware modesto (2xH20 o 4xH20) sin sacrificar demasiada calidad: segun la model card, `k64_v3` mantiene MMLU-500 en 76,80% y Wiki PPL en 3,286, con velocidades de decodificacion de hasta 488,8 tok/s en coding con 4xH20.
+Es relevante para desarrolladores que quieran desplegar un MoE de escala 552B en hardware de 2 GPU sin recurrir a offloading por capas, sacrificando parte del rendimiento bruto a cambio de una huella de memoria un 57-60% menor, con una perdida de calidad medida en MMLU-500 de unos 0,6-0,9 puntos frente a variantes de referencia del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre DeepSeek-V4.1-Flash; compresion TierVQ con cuantizacion vectorial Hadamard 8D para expertos frios |
-| Parametros totales | 552B (modelo base DeepSeek-V4.1-Flash) |
+| Arquitectura | Transformer MoE con atencion MLA, codificador de vision y borrador especulativo MTP (DSpark); cuantizacion TierVQ-MoE (hot/cold tier) |
+| Parametros totales | 552B (modelo base DeepSeek-V4.1-Flash); 384 expertos por capa (64 hot + 320 cold) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (configuracion de benchmark con `--max-seq 16384`); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos calientes), 1,00-bit Hadamard 8D-VQ (expertos frios), MXFP8 (shared experts y `attn.wo_b`), BF16 (`ffn.gate.weight`, `ffn_norm`, `norm`), F32 (`hc_ffn_*`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.bin` propietario (cold experts, codebook, hot_order, gate_bias_delta) + `override.safetensors` (3,25 GB, 481 tensores) + `meta.json` |
+| Longitud de contexto | no disponible (los benchmarks internos usan 16K de KV cache) |
+| Tipos de cuantizacion | MXFP4 (hot tier), MXFP8 nativo (componentes fusionados, shared_experts), BF16 (router, escalas), 1.00-bit Hadamard 8D-VQ con codebook de 256 entradas (cold tier) |
+| Idiomas soportados | no disponible (el autor menciona pruebas en chino y prosa en ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors particionados (shards) |
+| Libreria de inferencia | tiervq-moe; motor ummInfer (C++/CUDA SM90) |
+| Tamano en repositorio | 204,8 GB en disco; ~118 GiB de pack segun el autor; 111,0 GiB de memoria de ejecucion |
+| Configuracion de cuantizacion | `hot_k=64`, `num_cold=320`, `cold_bits=1.0`, `vq_dim=8`, `n_codes=256`, `group_size=256`, `rotation=fwht-256` |
+| Tabla external Engram | excluida intencionadamente (203 GB opcionales, mmap en CPU) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash, un transformer MoE de 552B parametros. El pack TierVQ-MoE no reentrena el modelo: aplica una tecnica de compresion en dos niveles. Los expertos "calientes" (64 en `k64_v3`, 48 en `k48_v3`) se mantienen en su cuantizacion nativa MXFP4, mientras que los expertos "frios" (320 o 336 respectivamente) se comprimen a 1,00 bit mediante cuantizacion vectorial sobre un codebook gaussiano 8D universal de 2 KB, con una transformada de Hadamard aplicada antes de la cuantizacion. Cada experto frio ocupa 4,70 MB.
+El modelo base es un transformer MoE de 552B parametros con atencion MLA (Multi-head Latent Attention) y 384 expertos por capa. Esta distribucion no entrena el backbone, sino que reestructura y destila pesos sobre el checkpoint MXFP4 original: cada capa FFN conserva 64 expertos en MXFP4 nativo seleccionados mediante un ranking multi-dominio de error exacto, y comprime los 320 expertos restantes a indices 8D-VQ de 1.00 bit (rotacion FWHT-256 y codebook esferico gaussiano universal de 2 KB) con escalas RMS por grupo (`group_size=256`) en BF16. Los pesos fusionados shared_experts y `attn.wo_b` se destilan con cuatro dominios (4-domain self-distillation) y se almacenan en MXFP8 nativo 32x32.
 
-La seleccion de que expertos son calientes y cuales frios se hace mediante un ordenamiento exacto multi-dominio (`hot_order.bin`) que minimiza el error de reconstruccion. Ademas, se incluye un `override.safetensors` con `shared_experts.w1/w2/w3` destilados por auto-destilacion offline en 4 dominios, `attn.wo_b` plegable, un router con precision-aware (`ffn.gate.weight` en BF16) y `hc_ffn_*` en F32. Las `cold_gammas` destiladas por experto se pliegan offline en `w2_s`. El resultado son cero bytes extra de VRAM y cero FLOPs extra en tiempo de ejecucion.
-
-El motor de inferencia es `ummInfer` (rama `feat/tiervq-moe-backend`), con un PR nativo en C++/CUDA para SM90. El diseno es 100% estatico, sin LRU, sin NVMe y sin asignaciones dinamicas en tiempo de ejecucion.
+La innovacion clave es evitar mecanismos LRU o lectura desde NVMe: el cold tier se almacena como tensores contiguos por capa y se decodifica en la propia capa durante la inferencia, de modo que la memoria de ejecucion es estrictamente estatica (111 GiB). El repo tambien incluye el borrador especulativo DSpark (`mtp.0..2`, ~7,9 GB) que permite decodificacion especulativa con `k=5` y factor de aceleracion alfa de hasta 4,92x en tareas de codigo. No se proporcionan datos sobre tokens de entrenamiento del modelo base, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en profundidad (la model card reporta benchmarks de razonamiento en chino con `DSpark`).
-- Generacion de codigo: la model card reporta 488,8 tok/s en tareas de coding con 4xH20 y `DSpark k=5`.
-- Razonamiento multi-paso y modo de pensamiento extendido (los benchmarks de "ZH Reasoning" sugieren soporte de cadenas de razonamiento largas).
-- Capacidades multilingues: no disponibles en la informacion proporcionada (el modelo base probablemente soporta multiples idiomas, pero no se detalla).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y chino (evaluado en pruebas de prosa y razonamiento en chino).
+- Razonamiento multi-paso, con carga especifica de razonamiento en chino en los benchmarks del autor.
+- Generacion de codigo, con aceleracion mediante decodificacion especulativa DSpark `k=5` (351,6 tok/s en 2x H20).
+- Capacidad multimodal via codificador de vision incluido en el pack (~0,8 GB), aunque no se detallan tareas de vision evaluadas.
+- Decodificacion especulativa nativa (`DSpark k=5`) integrada en el checkpoint.
+- MoE con router (`ffn.gate.weight` en BF16) de precision consciente y 384 expertos por capa.
+- Soporte de tool calling y agentes: no se menciona explicitamente en la informacion disponible.
+- Tabla de recuperacion Engram opcional (externa, no incluida): almacenada en CPU vía mmap.
 
 ## Casos de uso
 
-- Servicio de un MoE de 552B en 2xH20: el pack `k48_v3` permite cargar el modelo en 102 GiB totales (57,5 GiB/GPU) con 76,4 GiB de KV libre, algo imposible con el checkpoint nativo MXFP4 que hace OOM en 2x96 GB. Adecuado para equipos con 2 GPUs H20 que quieran servir el modelo sin comprar mas hardware.
-- Despliegue en 4xH20 con margen de KV: `k64_v3` usa 32,6 GiB/GPU (-57%) y deja 253,7 GiB de KV libre (3,0x), lo que permite servir sesiones concurrentes con contexto de 16K tokens sin cuellos de botella de memoria.
-- Generacion de codigo en produccion: con 488,8 tok/s en coding (4xH20, `DSpark k=5`) y `alpha=4,92`, es adecuado para asistentes de codigo interactivos o pipelines de generacion masiva donde la latencia importa.
-- Razonamiento en chino: los benchmarks de ZH Reasoning (324,5 tok/s en 4xH20 con `k64_v3`) lo hacen util para aplicaciones de analisis y QA en chino que requieran cadenas de razonamiento.
-- Investigacion sobre compresion de MoE: el pack incluye codebook, `hot_order.bin`, `gate_bias_delta.bin` y `override.safetensors` documentados, lo que permite reproducir y extender la tecnica TierVQ en otros MoE.
-- Evaluacion comparativa de cuantizacion: las dos variantes (`k64_v3` y `k48_v3`) permiten medir el trade-off entre memoria (111 vs 102 GiB), calidad (MMLU 76,80% vs 76,20%, Wiki PPL 3,286 vs 3,464) y throughput (488,8 vs 442,2 tok/s en 4xH20 coding).
-- Fine-tuning o destilacion sobre el modelo base: al estar el pack separado del checkpoint base, se puede mantener el checkpoint nativo para entrenamiento y usar el pack solo para inferencia.
+- Despliegue de un MoE de 552B en 2 GPU de 96 GB (2x H20): el caso de diseno principal; el MXFP4 nativo da OOM en 2x H20 (necesita 74,5 GiB por GPU en 4x H20) mientras esta version requiere 61,7 GiB por GPU.
+- Workstation local con 128 GiB de memoria unificada: la huella de 111 GiB de ejecucion permite ejecutar el modelo sin GPU multi-nodo.
+- Inferencia en produccion con throughput alto (4x H20): con TierVQ K=64 v3 la memoria por GPU baja a 32,6 GiB (-57%) y el throughput de codigo llega a 488,8 tok/s (alfa=4,92), el mayor de todas las configuraciones probadas.
+- Generacion de codigo asistida con decodificacion especulativa DSpark: 351,6 tok/s en 2x H20, adecuado para autocompletado interactivo y agentes de codigo.
+- Razonamiento en chino: 265,7 tok/s en 2x H20 y 324,5 tok/s en 4x H20 (+3,2% frente a MXFP4 nativo a 4 GPU), util para asistentes tecnicos en chino.
+- Evaluacion e investigacion de compresion de MoE: el repositorio incluye codigo, paper y PR del motor, por lo que sirve como banco de pruebas reproducible de VQ en expertos MoE.
+- Fine-tuning o destilacion secundaria sobre los pesos ya fusionados (shared_experts, wo_b) en MXFP8.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (evaluacion con `umm-dsv41-bench`, 16K KV, CUDA Graph y `DSpark k=5`):
+### Calidad (evaluacion del autor, memoria estatica, sin LRU)
 
-| Variante | VRAM total | VRAM/GPU (2xH20) | VRAM/GPU (4xH20) | 4-Dom Val KL ↓ | Wiki PPL ↓ | MMLU-500 ↑ | Coding 4xH20 | Coding 2xH20 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `k64_v3` (recomendada) | 111,0 GiB | 61,7 GiB | 32,6 GiB | 0,2705 | 3,286 | 76,80% | 488,8 tok/s | 351,6 tok/s |
-| `k48_v3` | 102,0 GiB | 57,5 GiB | 30,6 GiB | 0,2903 | 3,464 | 76,20% | 442,2 tok/s | 354,0 tok/s |
+| Modelo | Memoria | KL 4-Dom | WikiText-4K PPL | Wiki KL | Wiki Top-1 | MMLU-500 |
+|---|---:|---:|---:|---:|---:|---:|
+| Zero-Train Base (S2+G3, K=48) | 102,0 GiB | 0,4451 | 3,672 | 0,4836 | 78,55% | 70,5% |
+| Equal-Compute Joint-4Dom (K=48) | 102,0 GiB | 0,2945 | 3,517 | 0,3986 | 80,97% | 73,80% |
+| 4-Domain Specialists + Iso-CTS (K=48) | 102,0 GiB | 0,3100 | 3,487 | 0,3924 | 80,82% | 74,60% |
+| Hybrid Iso-CTS (K=48) | 102,0 GiB | 0,2878 | 3,462 | 0,3870 | 80,87% | 76,20% |
+| **TierVQ-MoE K=64 v3 (esta version)** | **111,0 GiB** | **0,2705** | **3,286** | **0,3308** | **82,41%** | **76,80%** |
 
-Comparativa con el checkpoint nativo MXFP4 (mismo benchmark):
+### Rendimiento en silicio (ummInfer, 16K KV, CUDA Graph, DSpark k=5)
 
-| Configuracion | VRAM/GPU | KV libre | Load time | M=1 decode | Coding | ZH Reasoning | Prose |
+| Configuracion | VRAM/GPU | KV libre | Carga | Decode M=1 | Codigo | Razonamiento ZH | Prosa |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 4xH20 nativo MXFP4 (278,5 GiB) | 74,5 / 73,5 GiB | 85,9 GiB | 45,8 s | 169,3 tok/s | 532,0 tok/s | 314,3 tok/s | 294,2 tok/s |
-| 2xH20 nativo MXFP4 | OOM (>96 GiB) | — | — | — | — | — | — |
-| 2xH20 `k48_v3` | 57,5 / 56,6 GiB | 76,4 GiB | 18,5 s | 123,5 tok/s | 354,0 tok/s | 291,9 tok/s | 169,6 tok/s |
-| 4xH20 `k48_v3` | 30,6 / 29,6 GiB | 261,5 GiB | 18,2 s | 144,0 tok/s | 442,2 tok/s | 365,5 tok/s | 216,9 tok/s |
-| 2xH20 `k64_v3` | 61,7 / 60,7 GiB | 68,1 GiB | 33,0 s | 122,5 tok/s | 351,6 tok/s | 265,7 tok/s | 172,4 tok/s |
-| 4xH20 `k64_v3` | 32,6 / 31,6 GiB | 253,7 GiB | 20,9 s | 142,8 tok/s | 488,8 tok/s | 324,5 tok/s | 206,1 tok/s |
-
-Notas: en 4xH20 con `k48_v3`, el razonamiento en chino mejora un 16,3% respecto al nativo (365,5 vs 314,3 tok/s). En coding, el nativo sigue siendo mas rapido (532,0 vs 488,8 tok/s con `k64_v3`), pero el pack permite 3,0x mas KV libre y un 57% menos de VRAM.
+| 4x H20 MXFP4 nativo | 74,5 / 73,5 GiB | 85,9 GiB | 45,8 s | 169,3 tok/s | 532,0 tok/s | 314,3 tok/s | 294,2 tok/s |
+| 2x H20 MXFP4 nativo | OOM (>96 GiB) | - | - | - | - | - | - |
+| **2x H20 TierVQ K=64 v3** | **61,7 / 60,7 GiB** | **68,1 GiB** | **33,0 s** | **122,5 tok/s** | **351,6 tok/s** | **265,7 tok/s** | 172,4 tok/s |
+| **4x H20 TierVQ K=64 v3** | **32,6 / 31,6 GiB** | **253,7 GiB** | **20,9 s** | **142,8 tok/s** | **488,8 tok/s** | **324,5 tok/s** | 206,1 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 102 GiB (`k48_v3`) o 111 GiB (`k64_v3`) en total, sumando todas las GPUs.
-- GPU recomendadas: 2xH20 (96 GB cada una) o 4xH20; tambien valido para 2x96 GB de cualquier GPU con SM90 (H100/H200).
-- Cabe en consumer GPU: no. El modelo base es de 552B parametros y el pack minimo ocupa 102 GiB, muy por encima de cualquier GPU consumer (RTX 4090 = 24 GB).
-- Opciones de despliegue: `ummInfer` con la rama `feat/tiervq-moe-backend` y el flag `--tiervq-dir` apuntando a `k64_v3` o `k48_v3`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: ver tabla de benchmarks. M=1 decode entre 122,5 y 144,0 tok/s; coding entre 351,6 y 488,8 tok/s; ZH Reasoning entre 265,7 y 365,5 tok/s; Prose entre 169,6 y 216,9 tok/s.
-- Tiempo de carga: 18,2-33,0 s segun configuracion (vs 45,8 s del nativo en 4xH20).
+- VRAM de ejecucion: 111,0 GiB en total; 61,7 GiB por GPU en 2x H20 y 32,6 GiB por GPU en 4x H20.
+- Configuraciones validadas: 2x H20 96 GB (61,7 / 60,7 GiB por GPU, 68,1 GiB de KV libre con contexto 16K) y 4x H20 (32,6 / 31,6 GiB por GPU, 253,7 GiB de KV libre).
+- Workstation alternativa: 128 GiB de memoria unificada (el pack completo de ejecucion son 111 GiB).
+- Configuracion nativa MXFP4: requiere 4x H20 (278,5 GiB); da OOM en 2x H20.
+- Descarga: 204,8 GB en disco para los safetensors particionados.
+- Engine: ummInfer (C++/CUDA SM90, PR modelo en thinkseek/ummInfer#9). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Throughput (DSpark k=5): hasta 488,8 tok/s de codigo en 4x H20 y 351,6 tok/s en 2x H20; decode M=1 entre 122,5 y 169,3 tok/s.
+- Tiempo de carga: 20,9 s en 4x H20 y 33,0 s en 2x H20.
+- Tabla Engram opcional: 203 GB adicionales en mmap CPU si se activa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-500 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash nativo MXFP4 | 552B | 16K (config. benchmark) | no disponible | no disponible | checkpoint base requerido |
-| `k64_v3` (este pack) | 552B (64 hot / 320 cold) | 16K | 76,80% | Apache 2.0 | Hugging Face (cklxx) |
-| `k48_v3` (este pack) | 552B (48 hot / 336 cold) | 16K | 76,20% | Apache 2.0 | Hugging Face (cklxx) |
+| Modelo | Parametros | Memoria ejecucion | MMLU-500 | Contexto | Licencia |
+|---|---|---:|---:|---|---|
+| DeepSeek-V4.1-Flash MXFP4 (base) | 552B | 278,5 GiB (4x H20) | no disponible | no disponible | apache-2.0 (repo derivado) |
+| TierVQ-MoE K=64 v3 (esta version) | 552B | 111,0 GiB | 76,80% | no disponible | apache-2.0 |
+| Variante K=48 Joint-4Dom | 552B | 102,0 GiB | 73,80% | no disponible | apache-2.0 |
+| Variante K=48 Hybrid Iso-CTS | 552B | 102,0 GiB | 76,20% | no disponible | apache-2.0 |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada. La comparativa mas directa es frente al checkpoint nativo MXFP4 del mismo modelo base, que requiere 278,5 GiB y no cabe en 2xH20.
+Las variantes K=48 son del mismo autor y proporcionan el contexto experimental; no se han encontrado comparaciones con otros modelos publicos de escala equivalente en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El pack no es un modelo autonomo: requiere el checkpoint base DeepSeek-V4.1-Flash para cargar los expertos calientes y las capas core. Sin el, no funciona.
-- La inferencia solo esta soportada por `ummInfer` (rama `feat/tiervq-moe-backend`) con un PR nativo C++/CUDA para SM90. No hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
-- La compresion a 1 bit de los expertos frios introduce perdida de calidad medible: Wiki PPL sube de 3,286 (`k64_v3`) a 3,464 (`k48_v3`), y MMLU-500 baja de 76,80% a 76,20%. El KL de validacion en 4 dominios es 0,2705 y 0,2903 respectivamente.
-- El rendimiento en coding con el pack es inferior al nativo en 4xH20 (488,8 vs 532,0 tok/s con `k64_v3`), aunque el pack permite configuraciones (2xH20) donde el nativo directamente hace OOM.
-- La model card no detalla sesgos conocidos, riesgos de alucinacion, idiomas soportados ni restricciones de uso comercial mas alla de la licencia Apache 2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-23: es un artefacto muy reciente y sin validacion comunitaria.
-- El tamano del repo es de 12,3 GB, pero el pack completo requiere ademas el checkpoint base (278,5 GiB en MXFP4), por lo que el almacenamiento total necesario es mucho mayor.
-- La licencia Apache 2.0 del pack no necesariamente cubre el checkpoint base DeepSeek-V4.1-Flash; hay que verificar la licencia del modelo base por separado.
+- La cuantizacion cold tier a 1.00 bit provoca degradacion de calidad: por ejemplo, el MMLU-500 cae de 76,80% (K=64) frente a variantes de referencia del propio autor; no se aportan metricas frente al backbone MXFP4 original.
+- El throughput por defecto (decode M=1) es un 28-38% menor que el del MXFP4 nativo en 4x H20 (122,5 vs 169,3 tok/s en M=1; en 4x H20 142,8 vs 169,3), aunque el modelo nativo no cabe en 2x H20.
+- Licencia apache-2.0: los usos comerciales podrian estar permitidos, pero el modelo base DeepSeek-V4.1-Flash tiene su propia licencia y condiciones no listadas en esta ficha; conviene revisarlas antes de uso comercial.
+- El pack excluye la tabla Engram opcional (203 GB); las tareas que dependan de ella no funcionaran sin enlazarla del checkpoint base.
+- No hay datos publicados de idiomas soportados oficialmente; el rendimiento solo esta verificado en ingles y chino.
+- Requiere un motor especifico (ummInfer con PR SM90) y no se confirma compatibilidad con los stack habituales (vLLM, llama.cpp, Ollama, TGI), lo que limita el despliegue estandar.
+- No se especifican sesgos conocidos, riesgos de alucinacion ni comportamiento con prompts adversarios.
+- Solo 331 descargas y 1 like: comunidad muy reducida y ausencia de verificaciones independientes fuera de las del autor.
+- Tamanos de contexto no documentados: los benchmarks usan 16K de KV cache y no se garantiza un contexto mayor sin medir el KV restante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cklxx/DeepSeek-V4.1-Flash-TierVQ-MoE
-- Codigo y paper tecnico: https://github.com/cklxx/tiervq-moe
-- PR del motor nativo SM90 C++/CUDA: https://github.com/thinkseek/ummInfer/pull/9
+- Repositorio Hugging Face: https://huggingface.co/cklxx/DeepSeek-V4.1-Flash-TierVQ-MoE
+- Codigo, reproduccion y paper: https://github.com/cklxx/tiervq-moe
+- PR del motor SM90 en ummInfer: https://github.com/thinkseek/ummInfer/pull/9

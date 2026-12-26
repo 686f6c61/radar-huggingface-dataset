@@ -2,102 +2,105 @@
 
 ## Resumen
 
-RWKV7-G1n-2.9B-L2-FullDuplex es un conjunto de pesos y plugins para dotar de capacidad de full-duplex (turn-taking en tiempo real) a los modelos RWKV-7 de 2.9B parámetros publicados por BlinkDL. Lo desarrolla el usuario Nice0o0 y se distribuye bajo licencia Apache 2.0, con soporte para chino e inglés. El problema que resuelve es la gestión de turnos en asistentes de voz: decidir en tiempo real si el usuario ha terminado de hablar, si debe ignorarse una intervención o si hay que responder, sin modificar el backbone de texto del modelo.
+RWKV7-G1n-2.9B-L2-FullDuplex es un conjunto de pesos y complementos publicados por el usuario Nice0o0 sobre el modelo base BlinkDL/rwkv7-g1, orientado a asistentes de voz con capacidad de *full-duplex* (escucha y habla simultaneamente) y control de turnos de conversacion. No es un modelo nuevo de cero a cien: es una capa de adaptacion (L2) sobre RWKV-7 2.9B que anade un plugin de control de turnos de 44 MB, un adaptador de audio nativo de 13,65 M de parametros y pesos cuantizados en formato W8A16 para inferencia local sin PyTorch.
 
-La propuesta principal es un plugin de control L2 de 44 MB (`plugin_v1/`) que se acopla sobre cualquier checkpoint oficial RWKV-7 2.9B W8A16 `.rwkvq` sin LoRA ni fusión de pesos, manteniendo un 0,00 % de degradación en la inteligencia de texto y con transferencia zero-shot verificada entre las variantes `G1n` y `G1m`. Se complementa con un frontend de audio SenseVoice en ONNX (214 MB, ejecutado en CPU) y checkpoints LoRA fusionados de tres etapas entrenados sobre 40 h de audio SmoothConv.
+La relevancia practica esta en la arquitectura: RWKV-7 es un modelo de estado recurrente (no transformer clasico), lo que permite un bucle de audio continuo con estado recurrente rollback en menos de 1 ms. Combinado con el encoder SenseVoice en ONNX (CPU, sin VRAM) y un plugin que se acopla a cualquier RWKV-7 2.9B oficial sin modificar el backbone, el paquete promete un asistente de voz en tiempo real sobre una unica GPU de consumo NVIDIA, con decodificacion de turnos (incompleto / ignorar / responder) en 8,83 ms en una RTX 5070 Ti.
 
-El interés actual radica en que permite inferencia local sin PyTorch sobre una única GPU de consumo NVIDIA mediante `RWKV-Infer4CUDA`, con una latencia de decisión de turno de 8,83 ms en una RTX 5070 Ti. La arquitectura base es RWKV-7, un modelo recurrente lineal (no transformer), lo que da un coste de inferencia constante respecto a la longitud de la secuencia.
+El modelo esta en chino e ingles, con licencia Apache 2.0, y se publica el 16 de diciembre de 2026 con actualizaciones hasta el 25 de diciembre de 2026. El repositorio ocupa 16,3 GB e incluye varias generaciones de adaptadores (v1 archivado, v2 recomendado).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (recurrente lineal) con plugin de control L2 y frontend de audio SenseVoiceSmall (SAN-M) en ONNX |
-| Parametros totales | 2.9B (backbone RWKV-7); plugin de control de 44 MB adicionales |
+| Arquitectura | RWKV-7 (estado recurrente lineal, no transformer); adaptadores L2 sobre el backbone |
+| Parametros totales | 2.9B (backbone); adaptador de audio nativo 13,65 M; plugin de control 44 MB en disco |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A16 (`.rwkvq`) para el backbone; INT8 dinamico para el encoder SenseVoice; BF16 para pesos sin cuantizar |
-| Idiomas soportados | zh, en |
+| Longitud de contexto | 65.536 tokens segun el checkpoint base citado (`rwkv7-g1n-2.9b-20261212-ctx65536.pth`) |
+| Tipos de cuantizacion | W8A16 (`.rwkvq`); pesos BF16 sin cuantizar en `.pth` |
+| Idiomas soportados | chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.rwkvq`, `.pth` (BF16), `.npz`, `.pt`, ONNX |
-| Tamano del repositorio | 9.7 GB |
-| Pipeline | audio-text-to-text |
-| Modelo base | BlinkDL/rwkv7-g1 |
+| Formato de pesos | `.rwkvq` (W8A16), `.pth` (BF16), `.npz` (adaptadores y cabezales en NumPy puro), ONNX (encoder SenseVoice) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es RWKV-7, un modelo recurrente con estado lineal que sustituye la atención cuadrática de los transformers por una recurrencia de coste constante. Sobre él se añade un plugin de control L2 compuesto por tres piezas: un proyector de audio causal en NumPy puro (`CausalAudioProjector`) que fusiona frames de voz 6×512 con cabeceras de 1024 dimensiones de SenseVoice `[emo_vec, event_vec]`, un estado recurrente inicial de State Tuning en BF16 (`blocks.0..31.att.time_state`, formato `[V, K]` de BlinkDL) y una cabeza lineal `Linear(2560 -> 3)` en NumPy puro que lee el estado oculto post-`ln_out` y clasifica en `[incomplete, ignore, response]`.
+El backbone es RWKV-7 G1n 2.9B, un modelo recurrente de la familia RWKV con atencion lineal y estado recurrente de formato `time_state` en 32 bloques (`blocks.0..31.att.time_state`, formato BlinkDL `[V, K]`). El paquete anade tres piezas: un plugin de control L2 (`plugin_v1/`) de 44 MB con un `CausalAudioProjector` que fusiona tramas de voz `6×512` con cabeceras de SenseVoice (`[emo_vec, event_vec]` de 1024 dimensiones), un estado recurrente inicial obtenido por State Tuning (BF16) y un cabezal lineal `Linear(2560 -> 3)` que lee el estado oculto posterior a `ln_out` y clasifica en `[incomplete, ignore, response]`. El plugin se entrena en 1200 pasos sobre 450 clips SmoothConv (35,6 horas de audio dual-perspectiva) y, segun el autor, no degrada la inteligencia de texto (0,00 % de degradacion) y transfiere en zero-shot de G1n a G1m.
 
-El entrenamiento del plugin se realizó con 1200 pasos sobre 450 clips SmoothConv (35,6 h de audio con perspectiva dual). El estado recurrente inicial aporta un +12,9 % de precisión en datos no vistos según la ablación, con coseno de 0,99994 frente a FLA. El frontend de audio usa SenseVoiceSmall en ONNX con cuantización INT8 dinámica (214 MB, 0 MB de VRAM en CPU), un cabezal CTC en NumPy puro con decodificador de cuatro cabeceras `[lang, emotion, event, itn]` y vocabulario BPE de 25k. Existen además checkpoints LoRA fusionados de tres etapas (r=32) entrenados sobre 40 h SmoothConv, con un delta independiente `l2_delta.npz` de 90 MB.
+El adaptador de audio nativo v2.1.1 (`native_audio_v2/`) introduce embeddings continuos de voz a 8,33 Hz directamente en `inputs_embeds`, sin pasar texto ASR al backbone de chat. Se entrena con autodestilacion KL online profesor-alumno con el G1n 2.9B congelado como profesor (`disable_adapter()`), alineacion coseno de estados ocultos en `Assistant:` y un ancla KL de texto puro para evitar deriva en tareas de texto. El LoRA resultante tiene rango 32 (192 matrices) y se puede fusionar mediante `scripts/merge_l2_delta_to_pth.py`. El frontend de audio (`local_bundle/`) usa SenseVoiceSmall en ONNX con cuantizacion dinamica INT8, cabezal CTC en NumPy y parametros Kaldi CMVN + LFR(7,6), ejecutandose en CPU con 0 MB de VRAM.
 
 ## Capacidades
 
-- Clasificación de turno en tiempo real en tres clases: `incomplete`, `ignore` y `response`.
-- Detección de fin de turno y gestión de interrupciones en conversaciones de voz full-duplex.
-- Reconocimiento de emociones y eventos acústicos mediante las cabeceras de SenseVoice.
-- Detección de idioma e inversión de texto normalizada (ITN) en el frontend de audio.
-- Inferencia local sin PyTorch sobre GPU NVIDIA de consumo mediante `RWKV-Infer4CUDA`.
-- Acoplamiento hot-pluggable sobre checkpoints oficiales RWKV-7 2.9B W8A16 sin modificar el backbone.
-- Transferencia zero-shot entre variantes `G1n` y `G1m` del modelo base.
-- Capacidades de generación de texto heredadas del backbone RWKV-7 (razonamiento, código, multilingüe zh/en), aunque el repositorio no las evalúa específicamente.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Control de turnos full-duplex con tres decisiones explicitas: incompleto, ignorar y responder.
+- Deteccion de barge-in (interrupcion del usuario mientras el asistente habla) con cambio de tema sin prefijos de disculpa reflexivos.
+- Entrada de audio nativa sin ASR intermedio (embeddings continuos a 8,33 Hz) con el adaptador v2.1.1.
+- Salida de voz mediante TTS local Matcha descargable con `./rwkv-duplex --download-tts matcha`.
+- Reconocimiento de habla implicitamente mediante SenseVoice: cabeceras de idioma, emocion, evento y normalizacion inversa de texto (`[lang, emotion, event, itn]`).
+- Conversacion bilingue chino-ingles con code-switching y vocabulario tecnico.
+- Generacion de texto, razonamiento y conversacion multi-turno con el backbone RWKV-7 (heredados del modelo base).
+- Robustez a microfono real con SNR 12-24 dB, segun metricas del autor.
+- Soporte de inferencia en C++20 sin PyTorch mediante `RWKV-Infer4CUDA`.
+- No se documenta tool calling, function calling ni modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de voz local en tiempo real: el plugin decide en 8,83 ms si el usuario ha terminado de hablar, permitiendo barge-in natural sin depender de la nube y ejecutándose en una RTX 5070 Ti con el backbone W8A16.
-- Atención al cliente telefónica automatizada: la clasificación `[incomplete, ignore, response]` con F1 de 84,9 % en `incomplete` y 86,4 % en `ignore` permite gestionar pausas y ruido de fondo sin cortar al usuario.
-- Sistemas de transcripción con diarización de turnos: el frontend SenseVoice en CPU (0 MB de VRAM) más el proyector causal permiten etiquetar quién habla y cuándo en grabaciones o streams.
-- Integración hot-pluggable en despliegues existentes: al no modificar el backbone y mantener 0,00 % de pérdida de texto, se puede añadir full-duplex a un RWKV-7 2.9B ya desplegado sin reentrenar ni re-cuantizar.
-- Investigación en state tuning y control de modelos recurrentes: el estado inicial BF16 y el delta LoRA independiente (`l2_delta.npz`) permiten reproducir ablaciones y experimentar con el estado recurrente.
-- Prototipado de asistentes multilingües zh/en en hardware de consumo: el conjunto completo (plugin 44 MB + frontend 214 MB + backbone W8A16 de 2,99 GB) cabe en GPUs de gama media con VRAM moderada.
-- Evaluación de transferencia entre variantes del backbone: el caso verificado `G1n -> G1m` con idénticos resultados (77,1 % de precisión global) sirve para validar pipelines de actualización de modelo base sin reentrenar el plugin.
+- Asistente de voz doméstico en tiempo real: el modelo combina el adaptador de audio nativo (8,33 Hz) con el plugin de control de turnos para mantener una conversacion hablada continua en una RTX 5070 Ti, sin pasar por ASR textual intermedio, lo que reduce la latencia del bucle de voz.
+- Atencion al cliente con interrupciones: la deteccion de barge-in y el cambio de tema sin disculpas reflexivas permiten gestionar usuarios que interrumpen o cambian de tema a mitad de respuesta, un patron habitual en telefonos de soporte.
+- Transcripcion y analisis de llamadas: SenseVoice aporta cabeceras de emocion y eventos junto con el texto, de modo que el mismo pipeline puede etiquetar llamadas por estado emocional sin un segundo modelo.
+- Demo interactiva en portatil con GPU de consumo: los pesos W8A16 de 2,99 GiB y el frontend ONNX en CPU permiten ejecutar el asistente completo en una unica GPU NVIDIA de gama media sin servicios en la nube.
+- Evaluacion de investigacion en dialogos full-duplex: el repositorio separa plugin, adaptador nativo y LoRAs fusionables (`r=32`), lo que permite ablaciones controladas sobre el mismo backbone sin reentrenar RWKV-7.
+- Asistente bilingue chino-ingles con code-switching: el adaptador se entrena especificamente con datos de cambio de codigo y vocabulario tecnico, adecuado para entornos de ingenieria donde el usuario mezcla ambos idiomas.
+- Control de agentes con interrupcion en bucle de voz: el clasificador lineal de tres clases (`incomplete`, `ignore`, `response`) actua como compuerta antes de invocar el modelo de lenguaje, evitando respuestas prematuras cuando el usuario aun esta hablando.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en RTX 5070 Ti sobre `unseen_test_clip.wav` (inferencia sin PyTorch):
+| Metrica | Valor | Contexto |
+|---|---|---|
+| AISHELL-1 Test CER | 0,86 % | Reconocimiento de habla en chino con frontend SenseVoice |
+| LibriSpeech Val WER | 6,48 % | Reconocimiento de habla en ingles |
+| Fiabilidad con microfono real corto (`v2_short_mic_ok`) | 100,0 % (24/24) | Cero rechazos falsos de tipo "no se oyo bien" |
+| Cambio de tema tras barge-in (`v2_topic_pivot_ok`) | 100,0 % (16/16) | Sin prefijos de disculpa reflexivos |
+| Deriva de inteligencia en texto puro (`text_iq_drift`) | -0,0561 | 0,6434 frente a 0,6994 del G1n congelado |
+| Fugas de marca (`v2_brand_leaks`) | 0 | — |
+| Latencia del cabezal de control | 8,83 ms | Clasificacion `[incomplete, ignore, response]` en RTX 5070 Ti |
+| Incremento de precision no vista por State Tuning | +12,9 % | Ablacion del estado recurrente inicial |
+| Similitud coseno del estado inicial vs FLA | 0,99994 | Verificacion del `ctrl_init_state.pth` |
+| Similitud coseno del adaptador nativo vs PyTorch | 1,000000 | Implementacion Eigen3 en C++ |
 
-| Configuracion | Precision global | Macro-F1 | incomplete | ignore | Latencia GPU | Perdida de texto |
-|---|---:|---:|---:|---:|---:|---:|
-| `g1n-2.9b-w8a16.rwkvq` + `plugin_v1` (44 MB) | 77,1 % | 63,6 % | R 90,9 % / F1 84,9 % | R 89,9 % / F1 86,4 % | 8,83 ms | 0,00 % |
-| Ablacion: `plugin_v1` sin `ctrl_init_state.pth` | 64,2 % | 59,2 % | no disponible | no disponible | 8,83 ms | 0,00 % |
-| Zero-shot: `g1m-2.9b-w8a16.rwkvq` + `plugin_v1` | 77,1 % | 63,6 % | R 90,9 % / F1 84,9 % | R 89,9 % / F1 86,4 % | 8,93 ms | 0,00 % |
-| LoRA fusionado `rwkv7-g1n-2.9b-l2-w8a16.rwkvq` (v0.2) | 85,4 % | no disponible | 99,0 % | 78,8 % | 15,0–19,1 ms | minima |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de razonamiento o codigo (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Backbone cuantizado W8A16 (`.rwkvq`): 2,99 GB de pesos; con el plugin de 44 MB y el frontend ONNX en CPU, la VRAM necesaria para inferencia ronda los 4 GB.
-- Pesos BF16 sin cuantizar (`rwkv7_l2_duplex_merged.pth`): 5,49 GB, requieren aproximadamente 8–12 GB de VRAM según el estado recurrente y el batch.
-- GPU recomendada verificada: NVIDIA RTX 5070 Ti (latencia de 8,83 ms en la cabeza de control).
-- Cabe en GPU de consumo NVIDIA con al menos 6–8 GB de VRAM en la configuración cuantizada; el frontend de audio SenseVoice corre en CPU con 0 MB de VRAM.
-- Motor de despliegue: `RWKV-Infer4CUDA` (inferencia local sin PyTorch); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput y latencia adicionales: no disponibles; solo se reporta la latencia de la cabeza de control (8,83 ms) y del LoRA fusionado (15,0–19,1 ms).
+- VRAM estimada para inferencia: los pesos W8A16 del backbone ocupan 2,99 GiB; el adaptador nativo anade 52,10 MB y el plugin 44 MB en disco, de modo que la inferencia cabe holgadamente en 8-12 GB de VRAM segun el contexto activo.
+- GPU recomendadas: RTX 5070 Ti (referencia de latencia del autor, 8,83 ms en el cabezal de control); funciones validas en cualquier GPU NVIDIA con soporte CUDA para `RWKV-Infer4CUDA`.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM; el frontend SenseVoice se ejecuta en CPU con 0 MB de VRAM.
+- Opciones de despliegue: binario C++20 `rwkv-duplex` con `RWKV-Infer4CUDA` (sin PyTorch); descarga de dependencias con `./rwkv-duplex --download-plugin`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 8,83 ms para la clasificacion de turno en RTX 5070 Ti; rollback de estado DMA en menos de 1 ms; adaptador de audio en menos de 2 ms en CPU Eigen3. No se publica throughput de generacion de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto | Full-duplex | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Full-duplex | Audio nativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RWKV7-G1n-2.9B-L2-FullDuplex | 2.9B + 44 MB plugin | RWKV-7 recurrente + plugin L2 | no disponible | Si (plugin hot-pluggable) | Apache 2.0 | Hugging Face + GitHub |
-| BlinkDL/rwkv7-g1 (modelo base) | 2.9B | RWKV-7 recurrente | no disponible | No | no disponible | Hugging Face |
-| Modelos de turn-taking tipo VAD/endpointing clasicos | decenas de millones | CNN/RNN | no aplica | Parcial (solo fin de turno) | variable | amplia |
+| RWKV7-G1n-2.9B-L2-FullDuplex | 2.9B | 65.536 tokens | Si (plugin L2) | Si (adaptador v2.1.1) | Apache 2.0 | Hugging Face, C++20 |
+| BlinkDL/rwkv7-g1 (modelo base) | 2.9B | 65.536 tokens | No documentado | No documentado | no disponible en la informacion | Hugging Face |
+| Modelos de voz full-duplex tipo Moshi o Qwen-Audio | no disponible | no disponible | Si en el caso de Moshi | no disponible | no disponible | no disponible |
 
-No se dispone de comparativas publicadas frente a otros sistemas full-duplex (por ejemplo, modelos de diálogo por voz de tipo speech-to-speech) en la información proporcionada.
+La comparativa con alternativas externas no puede cerrarse con datos verificados en la informacion disponible; la unica comparacion documentada es frente al modelo base G1n, del que este paquete hereda arquitectura y licencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino e inglés; no hay cobertura documentada de otros idiomas.
-- La precisión global del plugin sobre datos no vistos es del 77,1 %, con Macro-F1 de 63,6 %; el LoRA fusionado sube a 85,4 % pero con latencia 1,7–2,2 veces mayor.
-- La ablación muestra que sin `ctrl_init_state.pth` la precisión cae 12,9 puntos, por lo que el estado inicial es crítico para el rendimiento.
-- El frontend SenseVoice y el plugin se distribuyen en formatos NumPy/ONNX/PyTorch heterogéneos; la integración requiere seguir el script de instalación del repositorio.
-- No se documenta soporte para tool calling, agentes ni contexto largo, por lo que no debe asumirse en producción.
-- El modelo no ha sido evaluado en benchmarks estándar de texto (MMLU, HumanEval, GSM8K); el rendimiento en tareas de razonamiento o código del backbone no está verificado en este repositorio.
-- Riesgo de alucinación y sesgos del backbone RWKV-7: no se han publicado análisis específicos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `BlinkDL/rwkv7-g1` tiene licencia no especificada en esta ficha; conviene verificarla antes de desplegar en producción.
-- Repositorio con 215 descargas y 0 likes: ecosistema reducido, lo que implica menor soporte comunitario y menor validación externa.
+- Solo soporta chino e ingles; no hay evidencia de rendimiento en castellano.
+- La deriva de inteligencia en texto puro es pequena pero no nula (-0,0561 en la metrica del autor); el autor la atribuye a ruido de evaluacion, pero conviene medirla en la tarea concreta antes de produccion.
+- El plugin de turnos solo se valida con `W8A16 .rwkvq` oficial de RWKV-7 2.9B y con el adaptador v2.1.1; el uso con otras cuantizaciones o versiones no esta documentado.
+- El repositorio mezcla varias generaciones (v1 archivado con mezcla WiSE-FT 40/60, v2.1.1 recomendado); usar v1 en produccion no es aconsejable.
+- La inferencia depende de un binario C++20 propio y de `RWKV-Infer4CUDA`; no hay integracion documentada con ecosistemas estandar como vLLM, Ollama o llama.cpp.
+- El uso comercial esta permitido por Apache 2.0, pero los componentes de terceros (SenseVoice ONNX, TTS Matcha) tienen sus propias licencias que deben revisarse antes de distribuir.
+- La robustez a ruido solo se documenta para SNR 12-24 dB; no hay datos para entornos mas degradados.
+- No hay datos publicados de sesgos, alucinacion ni evaluaciones de seguridad; las decisiones de turno ("ignore", "response") pueden producir falsos descartes en audio de baja calidad.
+- El tamano del repositorio (16,3 GB) y la presencia de multiples checkpoints pueden complicar el despliegue si no se seleccionan solo los archivos de la version activa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Nice0o0/RWKV7-G1n-2.9B-L2-FullDuplex
-- Repositorio GitHub: https://github.com/Nice0o0/RWKV-Full-Duplex
 - Modelo base: https://huggingface.co/BlinkDL/rwkv7-g1
+- Repositorio de inferencia RWKV-Full-Duplex: https://github.com/Nice0o0/RWKV-Full-Duplex
+- Documentacion de metodologia de audio nativo: `docs/NATIVE_AUDIO_V2_PLAN.md` (dentro del repositorio anterior)
+- Script de fusion de LoRA: `scripts/merge_l2_delta_to_pth.py` (dentro del repositorio anterior)

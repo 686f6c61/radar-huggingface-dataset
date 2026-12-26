@@ -2,96 +2,123 @@
 
 ## Resumen
 
-Qwen3.5-9B-AX8860-llama.cpp es una distribucion en formato GGUF del modelo Qwen3.5-9B, publicada por AXERA-TECH y orientada a la ejecucion en el chip AX8860 mediante llama.cpp. El modelo base, Qwen/Qwen3.5-9B, lo desarrolla el equipo Qwen (Alibaba) y es un modelo causal multimodal con codificador de vision, pensado para tareas de texto e imagen-a-texto. La ficha se centra en esta version cuantizada y adaptada para hardware AXERA, aunque conserva la licencia Apache 2.0 del modelo original.
+Qwen3.5-9B-AX8860-llama.cpp es una distribucion de pesos GGUF del modelo multimodal Qwen3.5-9B de Qwen, preparada por AXERA-TECH para ejecutarse sobre los aceleradores NPU AX8860 y AX8860P mediante el backend generico ggml-axera de llama.cpp. El modelo base combina atencion lineal hibrilada Gated DeltaNet con atencion completa Gated Attention e incorpora un codificador visual nativo, de modo que admite entradas de texto e imagen (pipeline image-text-to-text).
 
-Qwen3.5-9B integra una arquitectura hibrida que combina Gated DeltaNet (atencion lineal) con atencion con compuertas y una red feed-forward, lo que reduce el coste de inferencia en contextos largos. El modelo declara 9.000 millones de parametros (8.953.803.264 segun los metadatos del Hub), una longitud de contexto nativa de 262.144 tokens extensible hasta 1.010.000, y soporte para 201 idiomas y dialectos. La version de AXERA-TECH se distribuye como GGUF y esta etiquetada como image-text-to-text, lo que la hace relevante para despliegues en borde con capacidades multimodales.
+El repositorio publica tres niveles de cuantizacion estandar de la comunidad (`Q4_K_M`, `Q8_0` y `BF16`) junto con el proyector multimodal `mmproj-BF16.gguf`. La propuesta diferencial es ejecutar los GGUF directamente en la NPU, sin reconversion offline a `.axmodel`, con reparto elastico de 1, 2 o 4 nucleos y servicio OpenAI-compatible con soporte multimodal y contexto de hasta 32K tokens.
 
-La relevancia actual radica en que permite ejecutar un modelo multimodal de 9B con contexto muy largo en hardware especializado (AX8860) usando el ecosistema llama.cpp, sin depender de GPUs de datacenter. El repositorio ocupa 42,0 GB, coherente con multiples variantes de cuantizacion, y acumula 3.650 descargas.
+Con 8.953.803.264 parametros (unos 8,95 mil millones), licencia Apache 2.0 y cerca de 4.700 descargas en el Hub, la ficha resulta relevante para equipos que despliegan inferencia de un modelo de casi 9B en hardware de borde AX8860 y necesitan conocer los rendimientos reales medidos (hasta 3.716 t/s de prefill y 41,63 t/s de decode en Q4_K_M con cuatro nucleos) y los requisitos de memoria de cada variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder; hibrida Gated DeltaNet + Gated Attention + FFN |
-| Parametros totales | 9B (8.953.803.264 segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
-| Tipos de cuantizacion | GGUF (Unsloth Dynamic 2.0); variantes concretas no detalladas |
-| Idiomas soportados | 201 idiomas y dialectos (segun model card del modelo base) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo etiquetado tambien como transformers) |
-
-Datos adicionales de arquitectura del modelo base: dimension oculta 4096, 32 capas, layout 8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), embedding de tokens 248.320 (padded), dimension intermedia FFN 12.288, 32 cabezas de atencion lineal para V y 16 para QK (dimension 128), 16 cabezas de atencion para Q y 4 para KV (dimension 256), dimension de RoPE 64 y MTP entrenado con multi-steps.
+| Arquitectura | Transformer hibrido: atencion lineal Gated DeltaNet + atencion completa Gated Attention, con codificador visual nativo (ViT) y proyector mmproj |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | Hasta 32.768 tokens en las pruebas publicadas (servidor lanzado con `-c 36864`) |
+| Tipos de cuantizacion | `Q4_K_M` (5,28 GiB), `Q8_0` (8,86 GiB), `BF16` (16,68 GiB); proyector `mmproj-BF16.gguf`; en NPU, BF16 se convierte online a MXFP8 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (estandar de la comunidad, sin reconversion a `.axmodel`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal multimodal con un codificador de vision acoplado mediante fusion temprana ("early fusion") sobre tokens multimodales. La columna vertebral del lenguaje alterna bloques de Gated DeltaNet, un mecanismo de atencion lineal, con bloques de Gated Attention clasica en una proporcion 3:1 dentro de cada grupo de 4 subcapas, seguidos de una FFN de dimension intermedia 12.288. Esta combinacion busca mantener calidad de atencion completa mientras reduce el coste computacional y de memoria en secuencias muy largas, lo que explica el contexto nativo de 262.144 tokens y su extension hasta 1.010.000.
+El modelo es un transformer multimodal de casi 9.000 millones de parametros que combina dos tipos de mecanismo de atencion: capas de atencion lineal Gated DeltaNet, que reducen el coste de secuencias largas, y capas de atencion completa Gated Attention. A esto se suma un codificador de vision nativo (ViT) cuyas representaciones se proyectan al espacio del modelo de lenguaje mediante el archivo `mmproj-BF16.gguf`, habilitando la entrada conjunta imagen-texto.
 
-El entrenamiento consta de pre-entrenamiento y post-entrenamiento. La model card menciona escalado de aprendizaje por refuerzo (RL) en entornos con millones de agentes y distribuciones de tareas progresivamente complejas, asi como una infraestructura de entrenamiento multimodal con eficiencia cercana al 100% respecto al entrenamiento solo de texto. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas de RLHF o DPO. El modelo incorpora MTP (multi-token prediction) entrenado con multi-steps, una innovacion util para decodificacion especulativa.
+El repositorio no documenta el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), por lo que esos datos deben considerarse no disponibles en la informacion proporcionada. En lo que afecta a la ejecucion, la innovacion del paquete de AXERA-TECH es el backend `ggml-axera`: ejecuta los GGUF directamente en la NPU AX8860, reparte el calculo entre 1, 2 o 4 nucleos de forma elastica (hasta 3,54x de aceleracion en prefill y 3,73x en decode al pasar de 1 a 4 nucleos), mantiene `cpu graphs = 0` y compila y cachea en `AXERA_CACHE_DIR` las formas de computo la primera vez que se ejecutan. Las rutas de decoder son tambien batch/deteccion rapida de mas de 3.000 t/s de prefill en Q4_K_M; las capturas de memoria y viabilidad se basan en placas con CMM de 48, 64 y 112 GiB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contextos muy largos (hasta 262.144 tokens nativos).
-- Comprension de imagenes y generacion de texto a partir de imagen (pipeline image-text-to-text).
-- Razonamiento, codigo, matematicas y tareas de agentes, segun los benchmarks declarados por el autor del modelo base.
-- Soporte multilingue amplio: 201 idiomas y dialectos.
-- Capacidades de agente y razonamiento multi-paso, respaldadas por el entrenamiento con RL en entornos multi-agente.
-- Modo de razonamiento con etiquetas think (heredado de la familia Qwen3.5).
-- Compatibilidad con endpoints y despliegue en llama.cpp (tag endpoints_compatible).
-- Capacidad de ajuste fino local mediante Unsloth, segun la model card.
+- Generacion de texto en ingles y chino, con modo conversacional y compatibilidad con endpoints OpenAI `/v1/chat/completions`.
+- Comprension imagen-texto: descripcion de escenas, lectura de rotulos en imagen y preguntas sobre fotografias (pipeline image-text-to-text).
+- Razonamiento y respuesta a instrucciones de formato largo, con ventana de contexto verificada de hasta 32K tokens.
+- Soporte de cuantizacion a tres niveles para equilibrar velocidad y precision, incluido BF16 con conversion automatica a MXFP8 en la NPU.
+- Ejecucion multimodelo en NPU sin paso offline: el mismo GGUF sirve en llama-bench, llama-server y modo CLI.
+- Capacidades de codigo, matematicas, tool calling o agentes multietapa: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales muy extensos gracias a su ventana de 262.144 tokens, manteniendo coherencia en sesiones largas sin truncar contexto.
-- Analisis de documentos e imagenes en borde: al combinar vision y contexto largo, puede procesar capturas, formularios o paginas escaneadas y responder preguntas sobre ellos en dispositivos con chip AX8860.
-- Asistente de codigo en entornos locales: con soporte de razonamiento y generacion de codigo, puede integrarse en IDE o pipelines de revision en maquinas sin GPU de datacenter.
-- Agentes autonomos multi-paso: su entrenamiento con RL en entornos multi-agente y su capacidad de razonamiento lo hacen adecuado para orquestar tareas encadenadas con tool calling, siempre que el runtime lo soporte.
-- Traduccion y atencion multilingue: con 201 idiomas declarados, sirve para sistemas de traduccion o soporte en multiples regiones desde un unico modelo.
-- Procesamiento de series largas de logs o transcripciones: la extension hasta 1.010.000 tokens permite analizar corpus extensos en una sola pasada.
-- Despliegue en hardware especializado de bajo consumo: la version GGUF para AX8860 esta pensada para inferencia en dispositivos de borde, reduciendo coste energetico frente a GPUs dedicadas.
+- Servicio de chat o asistente en dispositivos de borde con NPU AX8860: el lanzamiento con `sh run.sh -s 8080` expone una API OpenAI-compatible, y con 32K de contexto y un decode de ~31 t/s en Q4_K_M sirve conversaciones multiturno locales sin depender de la nube.
+- Descripcion y analisis de imagenes en placa: el flujo `sh run.sh -i foto.jpg "..."` ejecuta el ViT y el LLM en el mismo dispositivo; con 896x896 la codificacion completa toma ~2,31 s, adecuado para inspeccion de carteles o lectura de rotulos en aplicaciones de campo.
+- Control de calidad visual en cadenas de montaje: la resolucion de 1024x1024 procesada en ~2,93 s permite comprobar etiquetas y detalles de producto en linea a traves de la API multimodal.
+- Procesado de documentos largos (hasta 32K): con 2.573 t/s de prefill y 31,49 t/s de decode en Q4_K_M, es viable ingerir informes extensos y responder preguntas sobre ellos en un solo proceso local.
+- Evaluacion y benchmarking de hardware: los scripts `bench.sh` y los comandos `llama-bench` publicados permiten reproducir las cifras de 1, 2 y 4 nucleos y comparar cuantizaciones en una misma placa.
+- Inferencia embebida en sistemas industriales o domesticos con restricciones de conectividad: el modo CLI (`sh run.sh -c`) y el servidor local funcionan sin servicios externos, y el reparto de 1 a 4 nucleos permite ajustar el consumo de la NPU al presupuesto de la placa.
+- Prototipado academico con modelos de casi 9B en castellano o ingles: aunque los idiomas declarados son en y zh, la arquitectura general se usa habitualmente para investigacion multilingue; conviene verificar calidad en castellano antes de produccion (ver limitaciones).
 
 ## Benchmarks y rendimiento
 
-La model card del modelo base incluye una tabla comparativa (GPT-OSS-120B, GPT-OSS-20B, Qwen3-Next-80B-A3B-Thinking, Qwen3-30BA3B-Thinking-2507, Qwen3.5-9B y Qwen3.5-4B) con categorias como Knowledge & STEM y la metrica MMLU-Pro. Sin embargo, en la informacion proporcionada la tabla aparece truncada y no se incluyen los valores numericos completos. Por tanto:
+Los datos publicados son de rendimiento de inferencia sobre AX8860P (LPDDR5X-8533, ~192-195 GB/s), commit `334bf9025`, no de benchmarks academicos de calidad. Se incluyen porque son la metrica objetiva disponible.
 
-No se han publicado resultados de benchmarks completos en la informacion disponible. Los unicos datos cualitativos indicados son que Qwen3.5 declara paridad con Qwen3 y superioridad frente a Qwen3-VL en razonamiento, codigo, agentes y comprension visual, segun el autor del modelo base.
+Rendimiento por cuantizacion y numero de nucleos (llama-bench, 4K prefill / decode 128):
+
+| Cuantizacion | Tamano | Nucleos | Prefill 4096 (t/s) | Decode 128 (t/s) | Escalado 4K | Escalado decode |
+|---|---:|---:|---:|---:|---:|---:|
+| Q4_K_M | 5,28 GiB | 1 | 1.060,5 | 12,05 | 1,00x | 1,00x |
+| Q4_K_M | 5,28 GiB | 2 | 2.113,5 | 21,79 | 1,99x | 1,81x |
+| Q4_K_M | 5,28 GiB | 4 | 3.716,3 | 41,63 | 3,50x | 3,45x |
+| Q8_0 | 8,86 GiB | 1 | 804,5 | 5,71 | 1,00x | 1,00x |
+| Q8_0 | 8,86 GiB | 2 | 1.576,3 | 11,12 | 1,96x | 1,95x |
+| Q8_0 | 8,86 GiB | 4 | 2.848,3 | 21,30 | 3,54x | 3,73x |
+| BF16 | 16,68 GiB | 4 | 2.819,2 | 21,02 | 3,50x | 3,73x |
+
+Escalado de contexto en llama-server (4 nucleos, Q4_K_M / Q8_0 / BF16, prefill / decode):
+
+| Ventana | Q4_K_M | Q8_0 | BF16 |
+|---|---:|---:|---:|
+| 4K (4.096 tok) | 3.498,4 / 38,70 t/s | 2.752,4 / 20,67 t/s | 2.723,2 / 20,63 t/s |
+| 8K (8.192 tok) | 3.149,4 / 37,27 t/s | 2.508,9 / 20,25 t/s | 2.486,4 / 20,15 t/s |
+| 16K (16.384 tok) | 2.875,4 / 34,80 t/s | 2.330,2 / 19,53 t/s | 2.317,5 / 19,42 t/s |
+| 32K (32.768 tok) | 2.573,6 / 31,49 t/s | 2.155,0 / 18,41 t/s | 2.145,6 / 18,40 t/s |
+
+Vision (ViT, 4 nucleos, Q4_K_M + mmproj-BF16, imagen `bus.jpg`):
+
+| Resolucion | Tokens totales | Codificacion ViT + prefill | Decode | Efecto |
+|---|---:|---:|---:|---|
+| 336x336 | 122 | 358,2 ms | 40,47 t/s | Detecta el autobus electrico y el rotulo |
+| 448x448 | 218 | 614,4 ms | 40,39 t/s | Detecta rotulo y detalles de calle |
+| 672x672 | 463 | 1.527,5 ms | 40,43 t/s | Reconoce pintura del autobus y fondo |
+| 896x896 | 806 | 2.310,2 ms | 40,60 t/s | Lee "EMT Madrid" y "cero emisiones" |
+| 1024x1024 | 1.046 | 2.934,1 ms | 40,39 t/s | Reconoce todo el texto de la carroceria |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Para el modelo base sin cuantizar se remite a la model card de Qwen/Qwen3.5-9B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de 9B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 5-6 GB y las de 8 bits en torno a 9-10 GB, pero estas cifras no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: no disponible. La version esta orientada especificamente al chip AXERA AX8860 mediante llama.cpp.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; al ser GGUF y compatible con llama.cpp, es plausible su ejecucion en GPUs de consumo con VRAM suficiente, pero no se detalla.
-- Opciones de despliegue: llama.cpp (objetivo principal, segun el nombre del repositorio); el modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y KTransformers.
-- Latencia y throughput estimados: no disponible.
+- Plataforma objetivo: placas AX8860 o AX8860P con SDK V0.9.0 o superior; las tres cuantizaciones corren en placas con CMM de 48, 64 y 112 GiB segun version.
+- Memoria por variante: 5,28 GiB (Q4_K_M), 8,86 GiB (Q8_0), 16,68 GiB (BF16, convertido en linea a MXFP8); anadir el `mmproj-BF16.gguf` y la cache KV para contexto largo.
+- VRAM equivalente para GPU no disponible: el paquete esta orientado a NPU AXERA; no se publican cifras para CUDA.
+- GPU de consumo: no aplica en la configuracion documentada; el despliegue usa la NPU integrada en la placa.
+- Opciones de despliegue: llama.cpp con backend ggml-axera, mediante `bin/llama-server` (API OpenAI-compatible en el puerto 8080), `bin/llama-bench`, `run.sh`, `bench.sh` y modo CLI. El repositorio incluye binarios precompilados.
+- Latencia y throughput medidos: decode de 40-42 t/s en Q4_K_M a 4 nucleos (24,0-25,8 ms por token), 21,0-21,3 t/s en Q8_0 y BF16, 12,05 t/s en Q4_K_M con un solo nucleo; prefill de hasta 3.716 t/s; vision de 0,36 s (336x336) a 2,93 s (1024x1024) por imagen.
+- Reparto elastico: 1, 2 o 4 nucleos via `AXERA_CORES`, con 3,5x de aceleracion de prefill al pasar de 1 a 4 nucleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-9B-AX8860-llama.cpp | 9B | 262.144 (extensible a 1.010.000) | apache-2.0 | GGUF en Hugging Face |
-| Qwen3.5-4B | 4B | no disponible | no disponible | Hugging Face (modelo base) |
-| Qwen3-30BA3B-Thinking-2507 | 30B (MoE) | no disponible | no disponible | Hugging Face |
-| GPT-OSS-20B | 20B | no disponible | no disponible | no disponible |
+No se dispone de comparativas con otros modelos en la informacion proporcionada; se incluye el estado de datos basicos del propio modelo y del base cuando constan. El resto queda como "no disponible".
 
-La comparativa se limita a los modelos mencionados en la tabla de benchmarks del modelo base; no se dispone de datos de rendimiento numerico para establecer diferencias cuantitativas. Frente a Qwen3.5-4B, esta version duplica aproximadamente el tamano de parametros; frente a Qwen3-30BA3B-Thinking-2507 y GPT-OSS-20B, es un modelo denso de menor tamano pero con contexto nativo muy largo.
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-AX8860-llama.cpp | 8,95B, GGUF Q4_K_M/Q8_0/BF16 | Hasta 32K verificado | Hasta 3.716 t/s prefill y 41,63 t/s decode en Q4_K_M, 4 nucleos (NPU AX8860P) | Apache 2.0 | Repositorio HF con ~4.700 descargas |
+| Qwen/Qwen3.5-9B | 8,95B (mismo modelo base) | no disponible | no disponible (benchmarks de calidad no consultados) | Apache 2.0 | Repositorio HF del autor original |
+| Alternativas comparables de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo entrenado con datos web multilingues, es esperable la presencia de sesgos habituales, pero no se detalla.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, requiere verificacion en tareas factuales.
-- Limitaciones de contexto o idioma: el contexto nativo es de 262.144 tokens; la extension hasta 1.010.000 puede degradar la calidad y aumentar el coste de memoria. El soporte de 201 idiomas es una declaracion del modelo base y no se detalla el rendimiento por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar la licencia del modelo base y de los pesos GGUF derivados.
-- Caveats para produccion: esta es una cuantizacion GGUF orientada a AX8860; el rendimiento puede diferir del modelo en precision completa. No se detallan las variantes de cuantizacion incluidas en el repo de 42,0 GB. La model card no documenta el proceso de cuantizacion especifico ni validaciones de calidad frente al modelo original. El pipeline declarado es image-text-to-text, pero no se confirma el soporte multimodal completo en el runtime AX8860.
+- Idiomas: la model card declara solo ingles y chino; no hay evaluacion publicada en castellano y la calidad en otros idiomas deben validarse antes de produccion.
+- Contexto: el contexto maximo verificado en pruebas es 32K; el modelo se lanzo con `-c 36864`, pero no se documenta comportamiento mas alla de esa ventana.
+- Rendimiento no extrapolable: las cifras de t/s corresponden a la placa AX8860P (LPDDR5X-8533, ~192-195 GB/s); otros modelos de placa o versiones de SDK pueden variar.
+- Requisito de placas: depende de hardware AX8860/AX8860P y SDK V0.9.0+; no es ejecutable en GPU convencional ni en CPU con las cifras publicadas.
+- Primera ejecucion: la primera vez se compilan y cachean las formas de computo en `AXERA_CACHE_DIR`, lo que anade latencia inicial; las cifras publicadas son en caliente.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y la documentacion de AXERA para despliegues derivados.
+- Riesgo de alucinacion: es un modelo generativo de lenguaje; no hay datos publicados de evaluacion de fiabilidad o tasas de alucinacion en vision ni texto.
+- Capacidades no documentadas: no se acredita soporte de tool calling, function calling, agentes ni codigo/matematicas verificados con benchmarks; el pipeline declarado es image-text-to-text.
+- No son documentos de confianza para decisiones medicas, legales o de seguridad sin revision humana, dado que no hay evaluacion publicada en la informacion disponible.
+- Los scripts y binarios se distribuyen sin permisos de ejecucion por defecto en el Hub; hay que lanzarlos con `sh`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.5-9B-AX8860-llama.cpp
+- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.5-9B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Guia de Unsloth para Qwen3.5: https://unsloth.ai/docs/models/qwen3.5
-- Guia de ajuste fino de Qwen3.5 en Unsloth: https://unsloth.ai/docs/models/qwen3.5/fine-tune
-- Documentacion de Unsloth Dynamic 2.0 GGUF: https://unsloth.ai/docs/basics/unsloth-dynamic-v2.0-gguf
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth/
-- Comunidad Discord de Unsloth: https://discord.gg/unsloth
+- Backend ggml-axera y llama.cpp: no disponible en la informacion proporcionada
+- Papers, blogs o demos adicionales: no disponible en la informacion proporcionada

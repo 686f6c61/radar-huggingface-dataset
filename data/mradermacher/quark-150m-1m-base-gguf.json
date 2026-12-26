@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Quark-150M-1M-Base-GGUF",
+  "slug": "mradermacher-quark-150m-1m-base-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Quark-150M-1M-Base-GGUF",
+  "created_at": "2026-12-25T21:21:29.000Z",
+  "updated_at": "2026-12-25T21:33:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "quark",
+    "small-language-model",
+    "research",
+    "custom_code",
+    "en",
+    "base_model:empero-ai/Quark-150M-1M-Base",
+    "base_model:quantized:empero-ai/Quark-150M-1M-Base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 165254560,
+  "parameters_human": "165.3M",
+  "storage_bytes": 1583964672,
+  "storage_human": "1.6 GB",
+  "context_length": 1048576,
+  "base_model": "empero-ai/Quark-150M-1M-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

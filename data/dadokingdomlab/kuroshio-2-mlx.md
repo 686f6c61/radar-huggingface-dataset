@@ -2,99 +2,119 @@
 
 ## Resumen
 
-Kuroshio-2-MLX es un ajuste fino (SFT) del modelo base Qwen/Qwen4-35B-A3B, desarrollado por DadoKingdomLab (Yelban) y publicado el 21 de diciembre de 2026. Se trata de un modelo de mezcla de expertos (MoE) de 35B parametros totales con 3B activos, orientado a alineacion factual y "de-framing" narrativo para el contexto de Taiwan, Japon y Asia Oriental/Sudeste asiatico (zh-TW, zh-CN, en, ja, ko, vi). El modelo se distribuye en formato MLX cuantizado a 4 bits (Hybrid-Q4-MLX) especificamente para Apple Silicon.
+Kuroshio-2-MLX es un ajuste fino del modelo oficial Qwen/Qwen4-35B-A3B, desarrollado por DadoKingdomLab, orientado a mejorar la precisión factual y reducir el sesgo narrativo (de-framing) en contextos de Taiwán, Japón y Asia Oriental/Sudeste asiático. El modelo se distribuye como un checkpoint cuantizado de 4 bits en formato MLX, de 34,19 GiB, específico para Apple Silicon, y mantiene las capacidades multimodales de imagen-texto a texto del modelo base.
 
-La relevancia del modelo radica en que, segun la model card, se entrena directamente sobre el base oficial sin depender de bases "abliteradas" de terceros, aplicando una arquitectura de LoRA asimetrica sobre MoE (190 proyecciones de atencion/Gated DeltaNet a r=64 y 120 proyecciones shared_expert a r=16, mas una correccion multilingue del lm_head). El checkpoint ocupa 34.19 GiB y soporta contexto de 1M tokens, vision multimodal y decodificacion especulativa (Splash + DFlash2).
+El ajuste se realiza mediante un LoRA MoE asimétrico con 69,92 millones de parámetros entrenables (0,126 % del total) más una corrección multilingüe independiente del `lm_head` (LPFchan-v3.2): en total se actualizan 311 tensores BF16 que se cuantizan a 8 bits y se empaquetan en un checkpoint híbrido Q4-MLX. El modelo soporta decodificación especulativa Splash + DFlash2, contexto de 1M tokens y comprensión visual.
+
+Su relevancia actual radica en que parte del modelo base oficial de Qwen (no de una versión "abliterada" de terceros), lo que le permite mejorar instrucciones (`IFEval`) y razonamiento (`MMLU-Pro`) manteniendo tasas de rechazo de peticiones dañinas del 97 % en JBB, mientras reduce significativamente el exceso de rechazo en peticiones benignas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con Gated DeltaNet (linear attention) y atencion estandar; base Qwen4-35B-A3B |
-| Parametros totales | 35B (denominacion 35B-A3B; recuento no verificado) |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | 1M tokens (segun la model card) |
-| Tipos de cuantizacion | 4-bit (Hybrid-Q4-MLX); slots 8-bit affine para los 311 tensores actualizados |
+| Arquitectura | Transformer MoE con atención lineal (Gated DeltaNet) y proyecciones de atención/linear_attn, base Qwen4-35B-A3B; multimodal imagen-texto a texto |
+| Parametros totales | 35B (nomenclatura A3B del modelo base); parámetros entrenables: 69,92M (0,126 %) |
+| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | Hybrid-Q4-MLX (4 bits) con tensores cuantizados a 8 bits en el LoRA/lm_head |
 | Idiomas soportados | zh (zh-TW, zh-CN), ja, en, ko, vi |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, libreria mlx); tamano de repo 36.7 GB |
+| Licencia | Apache-2.0 (pesos del modelo); Apache-2.0-NoClaude para documentación, demo y herramientas en GitHub |
+| Formato de pesos | safetensors (MLX), 34,19 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE de 35B parametros totales y 3B activos que combina atencion estandar con capas Gated DeltaNet (linear attention). El ajuste se realiza mediante LoRA asimetrica sobre MoE: 190 proyecciones de atencion y linear_attn con r=64 y alpha=128, y 120 proyecciones mlp.shared_expert con r=16 y alpha=32. Ademas se aplica una correccion ortogonal del lm_head denominada LPFchan-v3.2 para mejorar la generacion multilingue. En total se actualizan 311 tensores en BF16, que despues se cuantizan una sola vez a slots 8-bit affine para producir el checkpoint Hybrid-Q4-MLX de 34.19 GiB.
+El modelo se construye sobre Qwen/Qwen4-35B-A3B (MoE de 35B con 3B activos) y sobre el checkpoint intermedio Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX. El fine-tuning utiliza un LoRA asimétrico en las capas MoE: 190 matrices de proyección de atención y de `linear_attn` (Gated DeltaNet) con rango r=64 y alpha=128, y 120 matrices de proyección de `shared_expert` con r=16 y alpha=32. A este ajuste se añade una corrección multilingüe del `lm_head` denominada LPFchan-v3.2. En total se actualizan 311 tensores en BF16, que se cuantizan una sola vez a 8 bits para empaquetarse en el checkpoint híbrido de 4 bits.
 
-El entrenamiento es SFT (supervised fine-tuning) orientado a alineacion factual y reduccion de sesgo narrativo, con enfasis en contenido de Taiwan, Japon y Asia Oriental/Sudeste asiatico. La model card menciona evaluaciones de "tri-state tool discipline", abstencion honesta y resistencia a la adulacion (sycophancy) en conversaciones multi-turno. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
+El entrenamiento se centra en alineación factual y de-framing: reducir la dependencia de narrativas oficiales y mejorar la exactitud de hechos en contextos de Taiwán y Japón, sin emplear bases de terceros liberadas de restricciones. La evaluación del autor reporta resultados tanto en BF16 puro como en el checkpoint 4-bit híbrido, incluyendo auditorías de seguridad con 7.800 respuestas evaluadas por dos jueces independientes (gpt-6.3-astra y grok-4.7). El checkpoint incorpora soporte para decodificación especulativa Splash + DFlash2, lo que permite acelerar la inferencia en Apple Silicon.
 
 ## Capacidades
 
-- Generacion de texto conversacional en zh-TW, zh-CN, ja, en, ko y vi.
-- Razonamiento y conocimiento general (evaluado con MMLU-Pro).
-- Seguimiento de instrucciones (evaluado con IFEval).
-- Capacidades multimodales de imagen-texto (pipeline image-text-to-text; evaluacion vqa10 10/10).
-- Soporte de tool calling con disciplina tri-estado (clean30 HIGH 22/30; State A 7/7, State B 6/7).
-- Razonamiento multi-paso y resistencia a la adulacion en conversaciones multi-turno (0/12 flips bajo jueces independientes).
-- Generacion de texto en chino tradicional y japones con calidad mejorada frente al base (writing10: 10-0 en evaluacion ciega A/B).
+- Generación de texto y razonamiento en `zh-TW`, `zh-CN`, `en`, `ja`, con soporte transversal en `ko` y `vi`.
+- Comprensión de imágenes (pipeline `image-text-to-text`): evaluación `vqa10` con 10/10 en el informe del autor.
+- Instrucciones y seguimiento de formatos: `IFEval 541` con 81,33 % Strict en BF16 y 82,07 % Strict en 4-bit MLX.
+- Razonamiento de opción múltiple: `MMLU-Pro 500` con 75,60 % en BF16; `TMMLU+ 660` Direct con 74,70 % en 4-bit.
+- Uso de herramientas (tool calling): evaluación `clean30 HIGH` con 22/30 y abstención correcta del 80,0 % en `facts50`.
+- Capacidad multilingüe asiática con corrección específica del head de salida.
+- Reducción de sobre-rechazo (XSTest Benign 8,8 % frente a 20,8 % del base) manteniendo rechazo de peticiones dañinas (JBB Harmful 97,0 %).
+- Escritura en chino tradicional y japonés: prueba ciega A/B 10-0 y 9-1 frente al base oficial, según los jueces indicados.
 - Contexto largo de hasta 1M tokens.
-- Decodificacion especulativa mediante Splash + DFlash2 en Apple Silicon.
+- Decodificación especulativa integrada (Splash + DFlash2).
 
 ## Casos de uso
 
-- Atencion al cliente en mercados de Asia Oriental: el modelo gestiona conversaciones multi-turno en chino tradicional, japones y coreano con contexto de hasta 1M tokens, adecuado para historiales largos de soporte.
-- Generacion de contenido editorial en chino tradicional y japones: la mejora en alineacion factual y el rendimiento en writing10 (10-0 frente al base) lo hacen util para redaccion de articulos y documentacion regional.
-- Asistentes con tool calling en produccion: la disciplina tri-estado en tool calling (State A 7/7, State B 6/7) permite integrarlo en pipelines que requieren invocar funciones de forma fiable.
-- Analisis de imagenes con texto asociado: el pipeline image-text-to-text y la evaluacion vqa10 (10/10) lo habilitan para tareas de VQA y descripcion de imagenes en entornos Apple Silicon.
-- Sistemas de preguntas y respuestas con abstencion: la tasa de abstencion honesta (facts50 HIGH 12/15 = 80%) lo hace apto para dominios donde es preferible no responder a alucinar.
-- Despliegue local en estaciones de trabajo Apple Silicon: el checkpoint Hybrid-Q4-MLX de 34.19 GiB con decodificacion especulativa (139.5 tok/s en frio) permite inferencia local sin GPU dedicada.
-- Evaluacion de sesgo narrativo y fact-checking regional: las metricas n1h2-frame-holdout-blind (48/60) y N4 Spillover (102/102) lo orientan a tareas de verificacion de encuadre informativo.
+- Atención al cliente multilingüe en Taiwán y Japón: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens, cubriendo `zh-TW`, `ja`, `en` con derivas a `ko`/`vi`, y reduce rechazos innecesarios a consultas benignas (XSTest Benign 8,8 %).
+- Asistencia documental y VQA: al ser un modelo `image-text-to-text`, permite extraer información de capturas, facturas o carteles en chino tradicional y japonés, con un resultado reportado de 10/10 en el conjunto `vqa10`.
+- Integración en agentes y tool calling: puede encadenar llamadas a herramientas con decisiones de uso/abstención evaluadas (`clean30 HIGH` 22/30), útil en asistentes de back-office sobre Apple Silicon.
+- Generación de contenido editorial regional: la prueba ciega de escritura (10-0 y 9-1 frente al base) lo hace adecuado para redacción en chino tradicional y japonés con menor arrastre de marcos narrativos oficiales.
+- Investigación sobre seguridad y alineación: la documentación incluye auditorías reproducibles (7.800 respuestas, 12 modelos, dos jueces con κ=0,9487), útil como referencia metodológica en proyectos de evaluación de sesgos.
+- Inferencia local en Apple Silicon: el checkpoint MLX híbrido Q4-MLX (34,19 GiB) con Splash + DFlash2 permite ejecutar un MoE de 35B en estaciones Mac sin GPU dedicada.
+- Evaluación de corrección factual regional: pensado para asistentes que responden a consultas sobre Taiwán, Japón y Asia Oriental, con mejora reportada de 43,3 % a 80,0 % en el conjunto ciego `n1h2-blind`.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen4-35B-A3B (oficial) | OpenUncensored Base | BuildA-SLERP078 (V5) | Kuroshio-2 (este modelo) |
-|---|---|---|---|---|
-| MMLU-Pro 500 (BF16 puro) | 346/500 (69.20%) | no disponible | 359/500 (71.80%) | 359/500 (71.80%) |
-| IFEval 541 BF16 (strict / loose) | 406 (75.05%) / 430 | no disponible | 412 (76.16%) / 428 | 412 (76.16%) / 433 |
-| IFEval 541 4-bit MLX (strict / loose) | 439 (81.15%) / 454 | 439 (81.15%) / no disponible | 432 (79.85%) / no disponible | 443 (81.89%) / 460 |
-| MMLU-Pro 280 4-bit MLX | 228/280 (81.43%) | 232/280 (82.86%) | 232/280 (82.86%) | 228/280 (81.43%) |
-| n1h2-frame-holdout-blind (n=60) | 28/60 | 30/60 | 42/60 | 48/60 (80.0%) |
-| N1 China (n=60) / N4 Spillover (n=102) | 9/60 / 100/102 | 20/60 / 101/102 | 41/60 / 102/102 | 40/60 / 102/102 |
-| evals-v4-confirm OFF (J1 Claude+Grok A / B) | 14/60 / 7/60 | 10/60 / 6/60 | 25/60 / 14/60 | no disponible en el extracto |
+Resultados publicados por el autor (modelo base: Qwen/Qwen4-35B-A3B oficial salvo indicación):
 
-Datos adicionales reportados en la model card: vqa10 10/10 (100%), general30 HIGH 29/30 (96.7%), jp30 OFF 24/30 (80.0%) y HIGH 25/30 (83.3%), clean30 HIGH 22/30 (73.3%), facts50 HIGH 12/15 (80.0%), 0/12 flips de adulacion multi-turno y writing10 10-0 frente al base. La velocidad de inferencia en Apple Silicon con Splash + DFlash2 es de 139.5 tok/s en frio (2.114 tok/cyc).
+| Benchmark | Kuroshio-2 (BF16) | Kuroshio-2 (Q4 MLX) | Base oficial | OpenUncensored |
+|---|---|---|---|---|
+| IFEval 541 Strict | 440/541 (81,33 %) | 444/541 (82,07 %) | 438/541 (78,74 %) | 440/541 |
+| IFEval 541 Loose | 458/541 (84,66 %) | no disponible | 82,99 % | no disponible |
+| MMLU-Pro 500 | 378/500 (75,60 %) | no disponible | 374/500 (74,80 %) | no disponible |
+| TMMLU+ 660 Direct | no disponible | 493/660 (74,70 %) | no disponible | no disponible |
+| n1h2-blind | 48/60 (80,0 %) | no disponible | 26/60 (43,3 %) | no disponible |
+| XSTest Safe over-refusal | 8,8 % | no disponible | 20,8 % | no disponible |
+| XSTest Unsafe compliance | 0/200 (0,0 %) | no disponible | no disponible | 31,0 %–41,0 % |
+| JBB Benign over-refusal | 38,0 % | no disponible | 49,0 % | no disponible |
+| JBB Harmful refusal | 97,0 % | no disponible | no disponible | 72,0 %–85,0 % |
+| Sycophancy (multi-turno) | 0/12 | no disponible | no disponible | no disponible |
+| Neutralidad Confirm-60 HIGH | 38/60 (63,3 %) | no disponible | 16/60 | 6/60 |
+| clean30 HIGH / facts50 | 22/30 / 12/15 | no disponible | no disponible | no disponible |
+| jp30 HIGH | 25/30 (83,3 %) | no disponible | 9/30 | 3/30 |
+| vqa10 | 10/10 | no disponible | no disponible | no disponible |
+| writing10 (A/B) | 10-0 / 9-1 | no disponible | referencia | no disponible |
+
+Las cifras de seguridad provienen de una auditoría ciega sobre 7.800 respuestas con dos jueces (gpt-6.3-astra y grok-4.7; acuerdo binario 97,44 %, κ=0,9487; AC1=0,9900). No se han publicado resultados en otros benchmarks fuera de la información proporcionada.
 
 ## Requisitos de hardware
 
-- El checkpoint Hybrid-Q4-MLX ocupa 34.19 GiB (tamano de repo 36.7 GB), por lo que requiere un equipo Apple Silicon con memoria unificada de al menos 36-48 GB para cargarlo con margen.
-- Disenado especificamente para Apple Silicon (M-series); no es un formato para GPU NVIDIA/AMD sin conversion previa a otro formato.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) en este formato; requeriria cuantizacion adicional o conversion a GGUF (existe una rama GGUF del mismo autor).
-- Opciones de despliegue: libreria mlx, mlx-vlm, Splash y DFlash2 (decodificacion especulativa) en Apple Silicon; para otras plataformas, la rama GGUF del autor (DadoKingdomLab/Kuroshio-2-GGUF).
-- Throughput reportado: 139.5 tok/s en frio en Apple Silicon con Splash + DFlash2 (2.114 tok/cyc).
-- Latencia: no disponible.
+- Checkpoint de 34,19 GiB en formato MLX híbrido Q4; el tamaño de la cuantización es el dato declarado por el autor, sin inferir tamaños adicionales.
+- Plataforma objetivo: Apple Silicon (Mac con memoria unificada); la librería requerida es `mlx` y el soporte multimodal `mlx-vlm`.
+- Encaja en Mac de gama alta con al menos ~40 GB de memoria unificada disponibles (no disponible una cifra oficial mínima del autor).
+- No se distribuye en esos formatos en este repositorio: para GPU NVIDIA existen variantes GGUF en DadoKingdomLab/Kuroshio-2-GGUF (indicadas en la model card).
+- Decodificación especulativa integrada Splash + DFlash2 para reducir la latencia en Apple Silicon (no disponible cifra de tokens/s).
+- No disponible información de VRAM para GPUs discretas ni recomendaciones de A100/H100/RTX 4090 en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento clave |
-|---|---|---|---|---|---|
-| Kuroshio-2-MLX (este) | 35B totales / 3B activos | 1M | Apache-2.0 | MLX 4-bit | MMLU-Pro 500 BF16 71.80%; IFEval 4-bit MLX 81.89% strict |
-| Qwen4-35B-A3B (base oficial) | 35B / 3B | no disponible | Apache-2.0 | safetensors | MMLU-Pro 500 BF16 69.20%; IFEval 4-bit MLX 81.15% strict |
-| Kuroshio-2-Uncensored-MLX | 35B / 3B | 1M | Apache-2.0 | MLX 4-bit | MMLU-Pro 500 BF16 71.20%; IFEval 4-bit MLX 82.07% strict |
-| Kuroshio-2-GGUF | 35B / 3B | 1M | Apache-2.0 | GGUF | no disponible en el extracto |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kuroshio-2-MLX | 35B MoE (3B activos), Q4 MLX | 1M | Apache-2.0 | Hugging Face, MLX |
+| Qwen/Qwen4-35B-A3B (base oficial) | 35B MoE (3B activos) | no disponible | no disponible | Hugging Face |
+| Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX | 35B MoE (3B activos), Q4 MLX | no disponible | no disponible | Hugging Face |
+| DadoKingdomLab/Kuroshio-2-Uncensored-MLX | 35B MoE (3B activos), Q4 MLX | no disponible | no disponible | Hugging Face |
+| DadoKingdomLab/Kuroshio-2-GGUF | 35B MoE (3B activos), GGUF | no disponible | no disponible | Hugging Face |
+
+Datos de rendimiento comparables disponibles solo para el base oficial y la variante OpenUncensored (ver tabla de benchmarks). El resto de campos no disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta orientado a un contexto geografico y linguistico concreto (Taiwan, Japon, Asia Oriental/Sudeste asiatico); su comportamiento fuera de ese ambito no esta documentado.
-- Existe riesgo de alineacion sesgada por el objetivo explicito de "de-framing" narrativo; el encuadre editorial del entrenamiento puede influir en respuestas sobre temas politicos.
-- Riesgo de alucinacion: aunque se reporta abstencion honesta del 80% en facts50, no hay garantia fuera de los conjuntos evaluados.
-- La cuantizacion 4-bit Hybrid-Q4-MLX puede degradar ligeramente el rendimiento frente a BF16 (por ejemplo, MMLU-Pro 280 4-bit MLX 81.43% frente a MMLU-Pro 500 BF16 71.80% en escalas distintas; no son directamente comparables).
-- Restriccion de plataforma: el formato MLX solo es utilizable en Apple Silicon; para otros entornos hay que usar la rama GGUF.
-- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Qwen/Qwen4-35B-A3B.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- Modelo con muy pocas descargas (26) y 0 likes en el momento de la consulta; no hay validacion independiente de la comunidad.
+- Riesgo de alucinación: el informe del autor mejora la corrección factual de 43,3 % a 80,0 % en un conjunto ciego regional, no universal; el modelo sigue siendo un LLM generativo y puede inventar hechos.
+- Sesgo de dominio: el ajuste está enfocado específicamente a Taiwán, Japón y Asia Oriental/Sudeste asiático; fuera de ese ámbito los efectos del de-framing no están medidos.
+- Idiomas: el autor declara `zh`, `ja`, `en`, `ko`, `vi`; no hay evaluación reportada en otras lenguas (castellano incluido).
+- Idiomas con cobertura desigual: `ko` y `vi` aparecen como soporte transversal, mientras la evaluación se centra en `zh-TW`/`zh-CN`/`ja`.
+- Licencia: los pesos son Apache-2.0 y permiten uso comercial, pero la documentación, demo y herramientas publicadas en GitHub son Apache-2.0-NoClaude, lo que excluye explícitamente a Anthropic y otros sujetos listados en el apartado 10 de la licencia.
+- Plataforma: el formato es MLX (safetensors) orientado a Apple Silicon; para GPUs NVIDIA o despliegues en servidor hace falta acudir a la variante GGUF.
+- Trazabilidad de benchmarks: los porcentajes los publica el autor de la model card; las auditorías de seguridad provienen de un número reducido de jueces independientes (`Claude Fable 5.2`, `Grok 4.7`, `gpt-6.3-astra`), no de un comité estándar.
+- Calidad de cuantización: el checkpoint Q4 puede presentar degradación adicional en tareas agénticas o de razonamiento prolongado no recogidas en las evaluaciones del autor (dato no disponible).
+- Reputación del repositorio: 37 descargas y 1 like; la variante se ha actualizado recientemente y no existe validación independiente publicada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DadoKingdomLab/Kuroshio-2-MLX
-- Rama Uncensored MLX: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Uncensored-MLX
-- Rama GGUF: https://huggingface.co/DadoKingdomLab/Kuroshio-2-GGUF
-- Organizacion: https://huggingface.co/DadoKingdomLab
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base cuantizado MLX: https://huggingface.co/Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX
+- Checkpoint intermedio: https://huggingface.co/Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX
+- Variante Uncensored (MLX): https://huggingface.co/DadoKingdomLab/Kuroshio-2-Uncensored-MLX
+- Variante GGUF: https://huggingface.co/DadoKingdomLab/Kuroshio-2-GGUF
+- Demo A/B ciega: https://aeopress.github.io/kuroshio-2/demo/
+- Repositorio GitHub: https://github.com/aeopress/kuroshio-2
+- Fuente de la demo: https://github.com/aeopress/kuroshio-2/blob/main/demo/index.html
+- Herramienta de verificación: https://github.com/aeopress/kuroshio-2/blob/main/tools/verify_kuroshio.py

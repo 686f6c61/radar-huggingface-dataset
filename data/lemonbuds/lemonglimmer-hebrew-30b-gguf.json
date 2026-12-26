@@ -5,7 +5,7 @@
   "author": "Lemonbuds",
   "url": "https://huggingface.co/Lemonbuds/LemonGlimmer-Hebrew-30B-GGUF",
   "created_at": "2026-12-25T12:02:17.000Z",
-  "updated_at": "2026-12-25T12:05:47.000Z",
+  "updated_at": "2026-12-25T13:25:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

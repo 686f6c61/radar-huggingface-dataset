@@ -2,84 +2,90 @@
 
 ## Resumen
 
-Goofyix 1.0 es un ajuste fino (fine-tune) de tipo LoRA del modelo Qwen3.5-0.8B, desarrollado por el equipo Convergent. Se trata de un experimento deliberadamente informal: un modelo de chat pequeno entrenado para responder con el estilo de una persona concreta en conversaciones de grupo en ingles, con mensajes cortos, lenguaje coloquial y sin el tono servil habitual de los asistentes. El autor lo describe explicitamente como un juguete y advierte de que no debe emplearse para fines serios.
+Goofyix 1.0 es un ajuste fino (fine-tune) de Qwen3.5-0.8B, el modelo pequeno del equipo Qwen de Alibaba Cloud, desarrollado por Convergent, un laboratorio independiente de IA con sede en Suiza. El modelo pertenece a la linea de experimentos de Convergent bajo la marca Goofyix, orientada a pruebas informales y poco convencionales.
 
-El modelo parte de la arquitectura de Qwen3.5-0.8B (familia Qwen del equipo de Alibaba Cloud), con 852.985.920 parametros totales y capacidad multimodal image-text-to-text en su version original. El fine-tune se aplico unicamente sobre el modelo de lenguaje: LoRA de rango 16 en las proyecciones de atencion y MLP, fusionado despues en los pesos. El codificador de vision del modelo base se conserva sin modificar ni entrenar.
+Goofyix 1.0 es un modelo de chat en ingles que busca imitar el estilo de conversacion de una persona real en un grupo de mensajeria: respuestas cortas, lenguaje informal y sin las formalidades tipicas de un asistente. No se ha entrenado desde cero: parte de los pesos de Qwen3.5-0.8B, con una arquitectura y longitud de contexto hereditarias del modelo base, y se ha adaptado mediante LoRA sobre las proyecciones de atencion y MLP.
 
-Su relevancia es limitada y de caracter experimental: sirve como ejemplo de ajuste de estilo conversacional con muy pocos datos (128 respuestas de una sola persona) y como demostracion de que un modelo de menos de mil millones de parametros puede adaptarse a un registro muy concreto con un coste de entrenamiento minimo. No aporta mejoras en razonamiento, codigo ni capacidades generales respecto al modelo base.
+Es relevante por ser un ejemplo de adaptacion de estilo extremadamente ligera (128 respuestas de una sola persona, unas 2.500 tokens aprendidos) ejecutable en hardware muy modesto, incluido un GGUF cuantizado Q8_0 de 812 MB para llama.cpp y Ollama. El propio autor lo describe como un juguete: no esta pensado para uso serio ni como fuente fiable de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-0.8B), fine-tune LoRA fusionado |
-| Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (812 MB, solo texto); safetensors en el repo |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer derivado de Qwen3.5-0.8B (tipo `qwen3_5`, imagen-texto-a-texto en el base; se conserva el codificador de vision sin entrenar) |
+| Parametros totales | 0,8B segun la denominacion del modelo base (Qwen3.5-0.8B); recuento exacto no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3.5-0.8B) |
+| Tipos de cuantizacion | GGUF Q8_0 (812 MB, solo texto); safetensors en precision original (`dtype="auto"`) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen. Sobre esa base se aplico un ajuste fino con LoRA de rango 16 en las proyecciones de atencion y MLP del modelo de lenguaje, con los adaptadores fusionados en los pesos finales. El entrenamiento consistio en dos epocas con una tasa de aprendizaje de 2e-4, sobre aproximadamente 2.500 tokens aprendidos, y la perdida de validacion paso de 3.94 a 2.90. Se probaron primero cuatro epocas, pero se descartaron por sobreajuste.
+El modelo hereda la arquitectura de Qwen3.5-0.8B, un transformer pequeno de 0,8B parametros con soporte multimodal (image-text-to-text) en su version original. Sobre esa base, Convergent aplico un ajuste fino supervisado con LoRA de rango 16 sobre las proyecciones de atencion y MLP del modelo de lenguaje, fusionando despues los adaptadores en los pesos finales. El codificador de vision del modelo base se mantiene sin cambios en los safetensors y no fue entrenado ni probado; el GGUF distribuido es solo texto.
 
-Los datos de entrenamiento son 128 respuestas de una sola persona extraidas de cinco conversaciones de grupo en ingles, usando los mensajes anteriores como contexto. Solo se aprendieron las respuestas; los enlaces, direcciones de correo, telefonos y menciones con arroba se enmascararon. Los chats se procesaron unicamente con scripts y no se leyeron durante el trabajo. El dataset de entrenamiento no se ha publicado. No se menciona uso de RLHF ni DPO, ni innovaciones tecnicas adicionales mas alla del ajuste de estilo.
+Los datos de entrenamiento consisten en 128 respuestas escritas por una unica persona en cinco conversaciones de grupo en ingles, con los mensajes previos como contexto. Solo se aprendieron las respuestas; los enlaces, direcciones de correo, telefonos y menciones (@) fueron enmascarados. Se entrenaron dos epocas, aproximadamente 2.500 tokens aprendidos y tasa de aprendizaje de 2e-4; la perdida de validacion paso de 3,94 a 2,90. Se probaron cuatro epocas primero, pero sobreajustaron, por lo que se conservo la version de dos epocas. Los chats fueron procesados unicamente por scripts y no se libera el dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con registro coloquial y mensajes cortos.
-- Estilo de chat de grupo: respuestas breves, sin formalismos de asistente.
-- Capacidad de continuar una conversacion multi-turno usando el historial como contexto.
-- El modelo base Qwen3.5-0.8B es image-text-to-text, pero el codificador de vision no se entreno ni se probo en este fine-tune.
-- Soporte de plantilla de chat de Qwen3.5 con opcion de desactivar el modo de razonamiento (enable_thinking=False en el ejemplo del autor).
-- No se documentan capacidades de tool calling, function calling, agentes ni modo thinking especificas para este fine-tune.
+- Generacion de texto conversacional en ingles con un estilo casual y breve de grupo de chat.
+- Mantiene el chat template y el pipeline `text-generation` de Transformers, con soporte de `apply_chat_template`.
+- Hereda el soporte de etiquetas think del modelo base (parametro `enable_thinking`), aunque el ajuste no se ha orientado a razonamiento.
+- Los safetensors conservan el codificador de vision del base, pero no hay evidencia de que funcione adecuadamente tras el ajuste.
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta produccion multilingue fuera del ingles.
+- Compatible con Ollama (renderer y parser de Qwen3.5 integrados) y llama.cpp mediante el GGUF.
 
 ## Casos de uso
 
-- Prototipos de chatbots informales: el modelo puede generar respuestas con un tono desenfadado y coloquial en ingles, util para demos de estilo conversacional sin pretension de precision factual.
-- Experimentos de personalidad y estilo: sirve como referencia para estudiar como un LoRA de rango 16 con muy pocos datos modifica el registro de un modelo pequeno.
-- Generacion de mensajes cortos para simulaciones de chat de grupo: adecuado para entornos de prueba donde se necesita un interlocutor con jerga informal.
-- Investigacion sobre sobreajuste en fine-tuning: el caso documenta el paso de cuatro a dos epocas para evitar sobreajuste, util como ejemplo metodologico.
-- Despliegue local ligero con Ollama: el GGUF Q8_0 de 812 MB permite ejecutar el modelo en equipos modestos para pruebas de estilo.
-- Educacion y talleres: ejemplo practico de pipeline LoRA sobre un modelo base pequeno con licencia Apache 2.0.
-- No se recomienda para atencion al cliente, generacion de codigo en produccion, analisis de datos ni tareas que requieran exactitud.
+- Bot de chat informal para un servidor de Discord o grupo privado: el modelo responde en numero reducido de tokens con un tono casual coherente con el estilo aprendido, adecuado para espacios recreativos donde la precision factual no es prioritaria.
+- Prueba de concepto de fine-tune de estilo en local: con 2.500 tokens aprendidos se convierte en una referencia practica para estudiar cuanto estilo se puede inyectar con LoRA de rango 16 sobre un modelo de 0,8B.
+- Prototipado rapido de asistentes minimalistas: su GGUF Q8_0 de 812 MB permite ejecutar el modelo en portatiles o Raspberry Pi mediante Ollama y llama.cpp sin GPU dedicada.
+- Juguete de demostracion en demos y talleres: ilustra el pipeline completo de un fine-tune (dataset, LoRA, fusion, exportacion a GGUF) para audiencias educativas.
+- Generacion de avatares con personalidad fija: puede integrarse en juegos, bots tematicos o compañeros de chat con una voz reconocible, asumiendo su escasa fiabilidad factual.
+- Base de partida para experimentos adicionales: al ser Apache 2.0 y heredar de Qwen3.5-0.8B, sirve como punto de partida para otros ajustes de estilo o dominio en entornos personales.
+- Filtro o generador de respuestas cortas en prototipos de interfaces conversacionales: por su tamano reducido puede correr junto a otros procesos en un portatil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion durante el entrenamiento: de 3.94 a 2.90 tras dos epocas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF Q8_0 ocupa 812 MB, por lo que la inferencia cabe en GPUs consumer con 2-4 GB de VRAM; los safetensors en precision completa rondan los 1,7 GB en pesos (repo de 2,5 GB).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien funciona en CPU mediante llama.cpp u Ollama.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 4 GB de VRAM.
-- Opciones de despliegue: Ollama (con el Modelfile incluido, usando el renderer y parser de Qwen3.5), Transformers con `AutoModelForCausalLM`, llama.cpp para el GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el GGUF Q8_0 ocupa 812 MB en disco y en torno a 1 GB en memoria; los safetensors en precision original requieren aproximadamente 1,6-2 GB de VRAM o memoria unificada, calculado a partir del tamano del modelo base (0,8B parametros).
+- GPU recomendadas: no requiere GPU; funciona en CPU en portatiles. En GPU, cualquier tarjeta con >= 2 GB de VRAM (RTX 3050, RTX 3060, GTX 1660) es suficiente.
+- Cabe en practicamente cualquier GPU de consumo; incluso en CPU se obtiene un rendimiento interactivo.
+- Opciones de despliegue: Ollama (Modelfile incluido, renderer de Qwen3.5 integrado), llama.cpp y Transformers con `device_map="auto"`.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Goofyix 1.0 | 852.985.920 | no disponible | apache-2.0 | Fine-tune de estilo sobre Qwen3.5-0.8B, solo ingles, uso experimental |
-| Qwen3.5-0.8B (base) | no disponible | no disponible | apache-2.0 | Modelo base multimodal image-text-to-text, capacidades generales superiores |
-| Otros fine-tunes de estilo de menos de 1B | no disponible | no disponible | variable | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Goofyix 1.0 | 0,8B (base Qwen3.5-0.8B) | No disponible | Fine-tune informal de estilo chat | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen3.5-0.8B | 0,8B | No disponible | Base generalista multimodal de Alibaba Cloud | Apache 2.0 | Hugging Face |
+| SmolLM2-135M / 360M | 0,135B / 0,36B | No disponible | Modelo pequeno generalista | Apache 2.0 | Hugging Face |
 
-La comparacion cuantitativa con alternativas no esta disponible. Frente a su modelo base, Goofyix 1.0 sacrifica capacidades generales y precision factual a cambio de un estilo conversacional concreto.
+Goofyix 1.0 no pretende competir en calidad generalista; frente a su base Qwen3.5-0.8B sacrifica utilidad factual a cambio de un estilo conversacional concreto. No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento muy escasos (128 respuestas, unos 2.500 tokens aprendidos): el estilo solo se aprende de forma aproximada.
-- Riesgo de repetir frases literales de las conversaciones de entrenamiento.
-- Hereda las limitaciones de Qwen3.5-0.8B, incluida la tendencia a afirmar hechos incorrectos con seguridad.
-- El GGUF es solo texto; el codificador de vision de los safetensors se conserva sin entrenar ni probar, por lo que la multimodalidad no esta validada.
-- Solo soporta ingles; no se documenta soporte multilingue.
-- El autor declara explicitamente que no es apto para ningun uso serio.
-- Sesgos conocidos: no documentados, pero el estilo esta modelado a partir de una unica persona en un contexto concreto.
-- Licencia Apache 2.0 permite uso comercial, pero las limitaciones tecnicas desaconsejan cualquier despliegue en produccion.
+- Datos de entrenamiento extremadamente escasos (128 respuestas); el estilo solo se aprende de forma aproximada.
+- Riesgo alto de alucinacion: hereda las limitaciones de Qwen3.5-0.8B y afirma hechos incorrectos con seguridad.
+- Puede repetir frases literales de las conversaciones usadas en el entrenamiento (no publicadas).
+- El GGUF es solo texto; el codificador de vision presente en los safetensors no ha sido entrenado ni probado.
+- Idioma limitado al ingles; no hay soporte documentado para castellano.
+- Longitud de contexto heredada del base y no documentada de forma explicita.
+- El autor lo declara explicitamente como un modelo de juguete, no apto para uso serio ni produccion.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo no es recomendable como componente de produccion dada su fiabilidad.
+- Riesgo de sesgos: se deriva de una unica persona y de un conjunto de conversaciones pequeno, por lo que puede reproducir jerga y opiniones especificas de ese contexto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Goofyix-1.0
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Sobre Convergent: https://convergent-web.vercel.app/about
+- Pagina del modelo en Convergent: https://convergent-web.vercel.app/models/goofyix
+- Ejecucion local segun Convergent: https://convergent-web.vercel.app/run-locally
+- Catalogo de modelos de Convergent: https://convergent-web.vercel.app/models

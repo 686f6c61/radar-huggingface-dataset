@@ -2,89 +2,95 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-E8-RANS4 es una cuantización de precisión personalizada del modelo base DeepSeek-V4.1-Flash-1214, publicada por el usuario kapitoshkina-ai en Hugging Face. Se trata de una variante MoE (Mixture of Experts) de aproximadamente 782B parámetros con una ventana de contexto de 1M tokens, orientada a despliegues en entornos regulados y aislados de red (air-gapped), con inferencia en C++17 nativo sin dependencias de Python.
+DeepSeek-V4.1-Flash-1214-E8-RANS4 es un ajuste fino (finetune) del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario `kapitoshkina-ai` y atribuido en su model card a "bespoke ontology (the kitchen)". Se distribuye como un hub de pesos en formato nativo E8-RANS4 con cuantización entrópica sobre retícula de Gosset E8, orientado a despliegues en hardware heterogéneo (AMD MI50, Tenstorrent Blackhole P150A, NVIDIA Blackwell y TPU v6e) y a entornos aislados.
 
-La model card describe un esquema de compresión propio denominado "E8-RANS4" (codificación entrópica rANS combinada con retículos E8 de Gosset), con un tamaño de repositorio de 215,8 GB y una precisión efectiva declarada de 4,119 bpw en la parte MoE. El modelo se distribuye bajo licencia MIT, aunque el autor añade un paquete de auditoría y verificación formal con licencia Apache-2.0.
+El modelo mantiene la arquitectura MoE del base, con una ventana de contexto declarada de 1.048.576 tokens (1M) y una caché KV descrita como "lossless-bf16-kv". El repositorio ocupa 522,5 GB y declara 43 shards y 15.744 expertos. La model card está dominada por detalles de empaquetado, sellado criptográfico (NIST FIPS 205 SLH-DSA) y métricas de su flota de publicación, más que por especificaciones de entrenamiento o evaluación.
 
-Es relevante ahora porque propone una alternativa a las cuantizaciones de baja precisión convencionales para uso clínico e industrial, preservando spines de atención, routers y cachés KV en BF16/FP32 sin pérdida, y evitando el envío de datos a APIs de terceros. No obstante, la información disponible proviene íntegramente de la model card del autor y no incluye resultados de benchmarks independientes.
+Su relevancia es limitada y debe evaluarse con cautela: es un finetune independiente sin afiliación declarada con DeepSeek, con muy poca adopción (477 descargas, 1 like en el momento de la consulta), sin benchmarks publicados y con una librería propietaria (`bespoke-dsv41-cpp17`) que no forma parte del ecosistema estándar de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre transformer, con torre de visión y capas Engram; inferencia nativa en C++17 |
-| Parametros totales | ~782B (según el título de la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M), con caché KV en BF16 sin pérdida |
-| Tipos de cuantizacion | E8-RANS4 (principal) y E8-RANS3; expertos MoE en MXFP4/UE8M0 con bloques de 32; spine en BF16/FP32; FP8 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT (pesos); Apache-2.0 (paquete de ingeniería y auditoría) |
-| Formato de pesos | safetensors (shards `packed_spine/tp{0,1,2}_*.safetensors`, `packed_vit/dsv41_vit_bf16.safetensors`, `router_perm.safetensors`) |
+| Arquitectura | MoE (según tags del repositorio; detalles de capas y atención no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el repositorio declara 15.744 expertos, sin indicar top-k ni activos por token) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | E8-RANS4 nativo (4,204927 bpw efectivos); existe un hermano E8-RANS3; formato fp8 declarado en tags |
+| Idiomas soportados | inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | binario propio E8-RANS (librería `bespoke-dsv41-cpp17`); no se indica safetensors ni GGUF |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Tamano del repositorio | 522,5 GB (43 shards) |
+| Libreria | bespoke-dsv41-cpp17 (no estándar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de DeepSeek-V4.1-Flash-1214 mediante un proceso de cuantización y ajuste fino declarado (`base_model_relation: finetune` en los metadatos, aunque el cuerpo de la model card indica `quantized`). La arquitectura es MoE con 40 capas principales (`layers.0..39`) más una capa `mtp.0`, sumando 15.744 expertos enrutados (15.360 en las capas principales y 384 en `mtp.0`). Incluye una torre de visión (`dsv41_vit_bf16`) y 12 shards Engram en las capas L01 y L14.
+El modelo es un finetune del MoE DeepSeek-V4.1-Flash-1214. La model card describe una arquitectura de mezcla de expertos (MoE) con 15.744 expertos y una ventana de 1.048.576 tokens gestionada mediante "page leases" de 256 tokens (4.096 leases globales, `B=4..8` slots sin solapamientos declarados). La compresión de pesos se basa en codificación entrópica rANS sobre la retícula de Gosset E8 ("native E8-RANS"), con un coste efectivo de 4,204927 bits por peso y una caché KV descrita como sin pérdida en bf16. Incluye un componente denominado "Engram-E8-HiFi8" de 103,26 GiB (396.026.528 filas, 280 B/fila).
 
-La innovación técnica central es el esquema de compresión E8-RANS4: codificación entrópica rANS sobre retículos E8 de Gosset con cosets Hamming (8,4,4), que según el autor logra +6,83 dB de SQNR sobre E8-RANS3 y una KLD de 0,013394 nats en la cabeza de vocabulario de 129.280 tokens (-36,9 % frente a la variante HLUT4 retirada). El spine de la capa 0 (1.037 tensores) y las cachés KV permanecen en BF16/FP32 sin pérdida. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No se publican datos sobre volumen de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. La model card tampoco detalla el número de capas, dimensión oculta, configuración de atención ni el número de expertos activos por token. La mayor parte de la documentación se centra en el formato de empaquetado (`.kvblk v3`, `KVBLKV03`), sellos NIST FIPS 205, pruebas Lean 4 y métricas de su flota de repositorios, no en la arquitectura del modelo en sí.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Razonamiento de largo alcance gracias a la ventana de 1M tokens.
-- Procesamiento de visión mediante torre ViT dedicada (`packed_vit/dsv41_vit_bf16.safetensors`).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la arquitectura MoE y el contexto de 1M lo permiten, pero no se documenta.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
-- Verificación formal con Lean 4 (`formal/Challenge.lean`, `Solution.lean`, `Comparator.lean`) y firmas post-cuánticas NIST FIPS 205 (SLH-DSA-SHA2-256s).
-- Ejecución air-gapped sin egress de red (27 binarios C++17 ELF64 con RELRO, PIE y NX).
+- Generación de texto conversacional (pipeline `text-generation`).
+- Contexto largo de hasta 1.048.576 tokens, con gestión de páginas por bloques de 256 tokens.
+- Arquitectura MoE con 15.744 expertos declarados.
+- Capacidad multilingüe: limitada al inglés según el campo `language`.
+- No se documentan capacidades de visión, audio, tool calling, function calling, agentes o modo de razonamiento (etiquetas think). No disponible.
 
 ## Casos de uso
 
-- **Análisis clínico en hospitales con requisito de soberanía de datos**: el modelo puede desplegarse en infraestructura propia (5x AMD Instinct MI50, Tenstorrent Blackhole P150A o NVIDIA Blackwell SM120) sin egress de red, cumpliendo controles ISO 13485 e IEC 62304. La caché KV en BF16 sin pérdida y la ventana de 1M tokens permiten procesar historiales clínicos completos en una sola pasada.
-- **Revisión de documentación regulatoria farmacéutica**: con 1M tokens de contexto, el modelo puede ingerir expedientes BLA completos y verificar polaridad de advertencias de seguridad (la model card declara 8/8 comprobaciones FDA BLA 125433 sobre 21 CFR 201.57).
-- **Generación de código en pipelines de CI/CD aislados**: los binarios C++17 sin dependencias de Python ni librerías de red permiten integrar el modelo en entornos de compilación restringidos donde no se admite `pip` ni acceso a Internet.
-- **Análisis de IP en bóvedas privadas**: despachos de patentes y casas de diseño de semiconductores pueden ejecutar el modelo sobre documentación confidencial con montajes de pesos en solo lectura (`O_RDONLY`) y sin telemetría saliente.
-- **Metrología computacional y validación cruzada entre silicios**: la model card declara reproducibilidad ISO 5725-2 entre cuatro familias de hardware (AMD, Tenstorrent, Google TPU v6e, NVIDIA), útil para laboratorios que necesitan comparar resultados entre plataformas.
-- **Procesamiento de imágenes técnicas con la torre ViT**: el modelo incluye una torre de visión en BF16 (`dsv41_vit_bf16.safetensors`) que puede emplearse para inspección de imágenes en entornos industriales o médicos sin salida a la nube.
-- **Auditoría de cadena de suministro de software**: el paquete incluye CycloneDX 1.5 (`cyclonedx_1_5_minimal_soup.json`), SHA256SUMS, SHA512SUMS y firma SLH-DSA, lo que permite verificar la integridad de los pesos antes de cargarlos en producción.
+- Procesamiento de documentos extensos en inglés: la ventana de 1M tokens permite analizar contratos, informes o bases de código completas en una sola pasada sin troceado, siempre que el hardware soporte el empaquetado E8-RANS nativo.
+- Despliegue en entornos aislados (air-gapped): los tags del repositorio destacan "zero-egress" y "zero-pii", y la distribución por shards en un hub propio permite replicar los pesos en infraestructura sin salida a internet.
+- Investigación sobre cuantización entrópica: el formato E8-RANS4 sirve como referencia para estudiar codificación rANS sobre retículas E8 a ~4,2 bpw y comparar con cuantizaciones estándar (GGUF Q4, AWQ, GPTQ).
+- Evaluación en hardware heterogéneo: el repositorio incluye variantes para AMD MI50 (gfx906), Tenstorrent Blackhole P150A, NVIDIA Blackwell SM120 y TPU v6e, útil para benchmarking de portabilidad entre aceleradores.
+- Generación de texto en inglés en aplicaciones de nicho: chat y resumen en inglés con licencia MIT, sin restricciones de uso comercial declaradas.
+- Auditoría de cadena de suministro de modelos: los sellos SLH-DSA y las pruebas Lean 4 documentadas permiten estudiar mecanismos de verificación de integridad de artefactos de IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card menciona métricas internas de compresión (+6,83 dB SQNR sobre E8-RANS3, KLD de 0,013394 nats en la cabeza de vocabulario, 8/8 comprobaciones de polaridad FDA, rango de matriz 512/512 en EmbeddingGemma-Biomed), pero no incluye resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra evaluación de calidad del modelo.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio ocupa 215,8 GB; la model card indica ~374,9 GiB en memoria para la variante completa. La cuantización E8-RANS4 a 4,119 bpw reduce el peso respecto a BF16 puro, pero el modelo sigue requiriendo múltiples aceleradores.
-- **GPU recomendadas**: 5x AMD Instinct MI50 (ROCm gfx906) con 3x Tenstorrent Blackhole P150A; Google Cloud TPU Trillium v6e; NVIDIA Blackwell SM120; DGX Spark SM121a. Host con AMD EPYC 7542.
-- **Consumer GPU**: no cabe en GPUs de consumo (RTX 4090, etc.) por el tamaño de ~375 GiB en memoria.
-- **Opciones de despliegue**: los binarios propios C++17 (`bespoke-dsv41-cpp17`) sobre 127.0.0.1. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponible en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 522,5 GB en disco; el componente Engram-E8-HiFi8 suma 103,26 GiB residentes. La model card no indica huella de VRAM por GPU.
+- GPU recomendadas por el autor: 5x AMD Instinct MI50 (gfx906, 128 GiB HBM2 en total) junto con 3x Tenstorrent Blackhole P150A y una CPU AMD EPYC 7542 de 26 núcleos. También se mencionan NVIDIA Blackwell SM120, DGX Spark SM121a y Google Cloud TPU v6e.
+- GPU de consumo: no se documenta soporte en RTX 4090 ni en tarjetas consumer; con 522,5 GB de pesos y una librería propietaria, el despliegue en una sola GPU consumer no es viable según la información disponible.
+- Opciones de despliegue: únicamente la librería propia `bespoke-dsv41-cpp17` (C++17 bare-metal) con variantes CUDA 13.0 y TPU. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-E8-RANS4 | ~782B (MoE) | 1M | MIT | Hugging Face, repo de 215,8 GB |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | Hugging Face, `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
-| E8-RANS3 (variante previa del mismo autor) | ~782B (MoE) | 1M | MIT | no disponible en la información |
+| Modelo | Contexto | Licencia | Formato | Despliegue estándar | Datos de rendimiento |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-E8-RANS4 | 1M | MIT | E8-RANS nativo | No (solo librería propia) | No disponible |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Ecosistema DeepSeek | No disponible en esta ficha |
+| kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-E8-RANS3 (hermano) | 1M (misma familia) | MIT | E8-RANS3 (cuantizado) | Librería propia | No disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base en la información proporcionada, por lo que la comparativa de rendimiento no puede establecerse.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no disponible en la información proporcionada; el modelo solo declara inglés como idioma, lo que limita su uso en contextos hispanohablantes.
-- **Riesgo de alucinación**: no se documenta; la model card afirma preservar "rare reasoning paths" frente a cuantizaciones de baja precisión, pero no aporta mediciones de tasa de alucinación.
-- **Limitaciones de contexto e idioma**: ventana de 1M tokens pero restringida al inglés; no se documenta comportamiento multilingüe.
-- **Restricciones de licencia**: los pesos son MIT, lo que permite uso comercial sin restricción; el paquete de auditoría (`bespoke ontology`) es Apache-2.0. La model card cita controles California AB-2013 y SB-942, cuya aplicabilidad depende de la jurisdicción del usuario.
-- **Caveats para producción**: los pesos se distribuyen en "progressive 0444-locked 8-layer batches", lo que implica que la carga completa puede requerir verificación de integridad previa. La inferencia está ligada a los 27 binarios C++17 propios; no hay soporte documentado para runtimes estándar como vLLM o llama.cpp. La model card mezcla afirmaciones regulatorias (ISO 13485, IEC 62304, FDA BLA 125433) con la cuantización; el usuario debe validar por su cuenta la conformidad real en su sistema de calidad.
-- **Verificación independiente**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la información proviene únicamente del autor.
+- Ausencia total de benchmarks: no hay evidencia publicada de calidad, razonamiento o código frente al modelo base u otros MoE.
+- Librería no estándar: `bespoke-dsv41-cpp17` no es compatible con vLLM, llama.cpp, Transformers ni herramientas habituales; la integración en producción exige compilación propia en C++17.
+- Solo inglés: el campo `language` declara únicamente `en`; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación: no evaluado ni documentado.
+- Afiliación: la model card declara explícitamente que es una publicación independiente sin afiliación con DeepSeek; el base model se menciona como origen del finetune, pero no hay validación externa de las afirmaciones técnicas (sellos FIPS 205, pruebas Lean 4, métricas de flota).
+- Adopción mínima: 477 descargas y 1 like en el momento de la consulta; sin comunidad ni soporte documentado.
+- Complejidad de despliegue: 43 shards y 522,5 GB requieren infraestructura multi-GPU (MI50 o equivalente) y un proceso de carga propio.
+- Licencia MIT: permite uso comercial sin restricciones declaradas, pero la responsabilidad de validar el comportamiento en producción recae íntegramente en el usuario.
+- La model card mezcla afirmaciones de cumplimiento normativo (ISO 13485, ISO 27001, ISO 42001, SB 942, etc.) sin evidencia verificable más allá de referencias internas a su propio "iso-audit-pack"; deben tratarse como declaraciones del autor, no como certificaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-E8-RANS4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio de archivos de verificación: `iso-audit-pack/`, `formal/`, `SHA256SUMS.txt`, `SHA512SUMS.txt`, `SHA512SUMS.txt.slhdsa`, `CITATION.cff`, `NOTICE` (incluidos en el repositorio de Hugging Face)
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Hermano cuantizado (E8-RANS3): https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-E8-RANS3
+- Repositorio GitHub principal (Track 1): https://github.com/bespokeontology/dsv41-flash-1214-e8-rans4
+- Sibling tier (E8-RANS3): https://github.com/bespokeontology/dsv41-flash-1214-e8-rans3
+- TPU v6e (RANS4): https://github.com/bespokeontology/dsv41-flash-1214-e8-rans4-tpu
+- TPU v6e (RANS3): https://github.com/bespokeontology/dsv41-flash-1214-e8-rans3-tpu
+- CUDA 13.0 (RANS4): https://github.com/bespokeontology/dsv41-flash-1214-e8-rans4-cuda
+- CUDA 13.0 (RANS3): https://github.com/bespokeontology/dsv41-flash-1214-e8-rans3-cuda
+- Fleet anchor: https://github.com/bespokeontology/dsv41-flash-1214-e8-rans
+- Sitio del autor: https://bespokeontology.com

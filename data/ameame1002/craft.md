@@ -2,98 +2,91 @@
 
 ## Resumen
 
-CRAFT es una familia de checkpoints de ajuste fino (GRPO) construida sobre Qwen2.5-Instruct, publicada por el autor Ameame1002 y asociada al articulo "Does Faithfulness-Guided Alignment Hurt Accuracy? Unlocking Accurate and Faithful Post-Retrieval Reasoning" (EMNLP 2026 Main Conference, arXiv:2602.01348). El modelo aborda el razonamiento posterior a la recuperacion (post-retrieval reasoning) en preguntas de varios saltos (multi-hop QA), un escenario en el que un modelo debe razonar sobre documentos recuperados fijos y producir respuestas verificables.
+CRAFT es una adaptación de Qwen2.5-Instruct orientada a responder preguntas de múltiples saltos (multi-hop question answering) sobre documentos recuperados. Lo desarrolla Ameame1002 y se publica en el repositorio de Hugging Face `Ameame1002/CRAFT`. El problema que ataca es concreto: combinar recuperación (RAG) con razonamiento encadenado sobre varios fragmentos de evidencia, pidiendo al modelo que cite las fuentes en las variantes v1 a v4 o que devuelva solo la respuesta en v5.
 
-La propuesta tecnica central es un marco GRPO que entrena una politica para generar trazas de razonamiento estructuradas y auditables por maquina, combinando en la recompensa el cumplimiento de formato, la correccion de la respuesta, la validez de las citas y una auditoria semantica de fidelidad evaluada por un juez. Se publican 20 checkpoints que cubren cuatro escalas de Qwen2.5-Instruct (0.5B, 1.5B, 3B y 7B) y cinco variantes de traza (v1 a v5), con distinto grado de estructura y auditabilidad.
+La publicación agrupa 20 checkpoints: cuatro tamaños (0.5B, 1.5B, 3B y 7B parámetros) por cinco variantes de prompt (v1 a v5), todos derivados por fine-tuning de instructivos Qwen2.5-Instruct. El entrenamiento emplea GRPO (Group Relative Policy Optimization), una técnica de ajuste por refuerzo con recompensas grupales. El repositorio está vinculado al paper arXiv:2602.01348 y a la conferencia EMNLP 2026 (Main).
 
-Su relevancia radica en que expone de forma empirica el compromiso entre auditabilidad y capacidad de aprendizaje: las variantes mas estructuradas (v1, con plan, documentos oro, razonamiento y respuesta) mejoran la exactitud y la fidelidad frente al modelo base en 1.5B, 3B y 7B, mientras que en 0.5B la variante solo-respuesta (v5) obtiene el mejor EM entre las variantes GRPO. El repositorio ocupa 132,8 GB y contiene pesos en formato safetensors.
+Es relevante ahora porque ofrece una familia de modelos pequeños ajustados específicamente para RAG multi-hop con requisito de citación, con licencias permisivas en tres de los cuatro tamaños (Apache 2.0) y una alternativa no comercial para el 3B (Qwen Research License). El tamaño total del repo (132.8 GB) refleja los 20 checkpoints en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2.5-Instruct), ajustado con GRPO |
-| Parametros totales | 0,5B / 1,5B / 3B / 7B (cuatro escalas publicadas) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Instruct) |
+| Parametros totales | 0.5B, 1.5B, 3B y 7B (cuatro tamaños; segun checkpoint) |
+| Parametros activos | No es MoE; no disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible en la informacion proporcionada; la model card remite a los ficheros de licencia incluidos por checkpoint y a una seccion "License" con terminos por tamano |
-| Formato de pesos | safetensors (junto con shard index, configuracion, tokenizer y chat template) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors) |
+| Idiomas soportados | Ingles (tag `en`) |
+| Licencia | Apache 2.0 para 0.5B, 1.5B y 7B; Qwen Research License (no comercial) para 3B |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-CRAFT no introduce una arquitectura nueva: parte de checkpoints Qwen2.5-Instruct en cuatro escalas (0.5B, 1.5B, 3B y 7B) y los ajusta mediante GRPO (Group Relative Policy Optimization) para razonamiento estructurado sobre documentos recuperados fijos. La recompensa se descompone en cuatro componentes: cumplimiento de formato, correccion de la respuesta, validez de las citas y fidelidad semantica evaluada por un juez local. Las variantes v1 y v2 incluyen recompensa de citas y juez; v3 y v4 mantienen formato, respuesta y fidelidad; v5 solo usa formato y respuesta.
+CRAFT parte de Qwen2.5-Instruct en cuatro tamaños y aplica fine-tuning supervisado/por refuerzo. El tag `grpo` indica que el entrenamiento utiliza Group Relative Policy Optimization, un método de RL aplicable a modelos de lenguaje que optimiza recompensas calculadas sobre grupos de respuestas generadas. El objetivo declarado es multi-hop QA sobre documentos recuperados, lo que implica entrenar al modelo para componer información de varios fragmentos y (en v1–v4) emitir citas en la respuesta.
 
-Las cinco variantes de traza definen el formato de salida: v1 produce plan + gold_docs + reason + answer; v2, gold_docs + reason + answer; v3, plan + reason + answer; v4, reason + answer; y v5, unicamente answer. El marco incluye plantillas de prompt (src/templates), recompensas deterministas y basadas en juez (src/rewards), lanzadores de SFT y GRPO, servidores de inferencia y evaluacion de respuestas y fidelidad. El entorno de entrenamiento apunta a Linux, Python 3.12, CUDA 12.8 y GPUs NVIDIA compatibles, con flash-attn 2.8.3. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO adicionales.
+Las cinco variantes (v1–v5) difieren en el prompt de entrenamiento: v1–v4 piden razonamiento con citas, mientras que v5 pide únicamente la respuesta. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó DPO adicional. La notebook técnica apunta al paper arXiv:2602.01348 para los detalles de método.
 
 ## Capacidades
 
-- Razonamiento posterior a la recuperacion sobre documentos fijos en tareas de multi-hop QA.
-- Generacion de trazas de razonamiento estructuradas y auditables por maquina, con cinco formatos seleccionables (v1 a v5).
-- Emision de citas a documentos recuperados y verificacion de su validez (variantes v1 y v2).
-- Planificacion explicita de la respuesta (variantes v1 y v3).
-- Salida solo-respuesta para escenarios de baja capacidad computacional (v5).
-- Evaluacion de fidelidad semantica mediante juez local durante el entrenamiento.
-- Capacidades generales heredadas de Qwen2.5-Instruct (generacion de texto, codigo, matematicas) no documentadas de forma especifica en la informacion disponible.
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto en inglés con foco en QA multi-hop sobre contexto recuperado.
+- Razonamiento encadenado con citación de evidencia en las variantes v1–v4.
+- Modo respuesta directa (sin razonamiento ni citas) en la variante v5.
+- Integración en pipelines RAG (retrieval-augmented generation): el modelo espera documentos recuperados como contexto.
+- Capacidad multilingüe: limitada al inglés según los tags; otras lenguas no están declaradas.
+- Tool calling, function calling, agentes, visión o audio: no disponibles en la información publicada.
+- Modo "thinking" o etiquetas think: no disponibles en la información publicada.
 
 ## Casos de uso
 
-- Busqueda aumentada con generacion (RAG) auditable en dominios regulados: el modelo produce trazas con citas verificables (v1/v2), lo que permite a un auditor comprobar que cada afirmacion de la respuesta se apoya en un documento recuperado concreto.
-- Asistentes de soporte tecnico sobre documentacion interna: con documentos recuperados fijos, el modelo responde preguntas de varios saltos y expone el plan y el razonamiento intermedio para depuracion.
-- Evaluacion de sistemas de recuperacion: al fijar los documentos y medir exactitud y fidelidad de las trazas, el modelo sirve como banco de pruebas para comparar pipelines de retrieval.
-- Analisis de literatura cientifica o legal: preguntas que requieren combinar informacion de varios documentos, con citas explicitas que reducen el riesgo de afirmaciones no sustentadas.
-- Despliegue en entornos con recursos limitados: los checkpoints de 0.5B y 1.5B permiten ejecutar razonamiento estructurado en GPUs de consumo, usando v5 cuando la capacidad es critica y v1 cuando prima la auditabilidad.
-- Generacion de conjuntos de datos de razonamiento fiel: las trazas estructuradas pueden usarse como datos de entrenamiento o evaluacion para otros modelos de RAG.
-- Investigacion en alineamiento: el marco y las variantes permiten reproducir el estudio del compromiso entre fidelidad y exactitud en distintos tamanos de modelo.
+- Responder preguntas multi-hop sobre corpus documentales: el modelo combina evidencia de varios fragmentos recuperados y, en v1–v4, cita las fuentes, lo que facilita la verificación por parte del usuario.
+- Asistentes de búsqueda corporativa: integrado detrás de un retriever (BM25 o denso), el modelo sintetiza respuestas citadas sobre manuales internos o políticas, con la ventaja de los tamaños 0.5B–3B para despliegue de bajo coste.
+- Evaluación de sistemas RAG: las variantes v1–v4 permiten medir fidelidad de citación y corrección mientras la v5 sirve de baseline para evaluar la respuesta directa.
+- Fine-tuning posterior: al estar los pesos en safetensors y bajo licencias permisivas (0.5B/1.5B/7B), sirven como punto de partida paraadaptaciones específicas de dominio en tareas de QA con citas.
+- Análisis documental en pipelines offline: los tamaños 0.5B y 1.5B se pueden ejecutar en CPU o GPU consumer para procesar lotes de QA sobre artículos o informes.
+- Prototipos de agentes de investigación: encadenar búsqueda, recuperación y respuesta multi-hop con un modelo pequeño reduce la latencia y el coste frente a modelos 7B–70B.
+- Generación de respuestas verificables en contextos regulados: la variante con citas encaja en flujos donde la trazabilidad de la fuente es un requisito.
 
 ## Benchmarks y rendimiento
 
-La model card remite a las Tablas 1 y 2 del articulo publicado (EMNLP 2026) para los resultados experimentales, pero no incluye cifras concretas en la informacion proporcionada. Los unicos datos cualitativos disponibles son:
-
-| Observacion | Detalle |
-|---|---|
-| Variante v1 frente al modelo base | Mejora EM y Faithfulness en los tres benchmarks a 1.5B, 3B y 7B (Tabla 1 del articulo) |
-| Escala 0.5B | La variante solo-respuesta v5 obtiene el mayor EM entre las variantes GRPO (Apéndice B.7) |
-| Correspondencia resultado-fichero | La lista de modelos no asigna cada resultado a un checkpoint concreto |
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card apunta a la página del proyecto y al paper arXiv:2602.01348 para resultados detallados, pero no se incluyen cifras en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; como referencia por tamano de los checkpoints Qwen2.5-Instruct, 0.5B y 1.5B caben en GPUs de consumo, 3B requiere al menos 8-12 GB en precision completa y 7B en torno a 16 GB en fp16 (estimaciones orientativas, no confirmadas en la informacion).
-- GPU recomendadas: el entorno de entrenamiento apunta a GPUs NVIDIA compatibles con CUDA 12.8; no se especifican modelos concretos (A100, H100, RTX 4090).
-- Cabe en GPU de consumo: previsiblemente los checkpoints de 0.5B, 1.5B y 3B; el de 7B depende de la cuantizacion, no documentada.
-- Opciones de despliegue: el repositorio incluye configuraciones para vLLM y DeepSpeed, servidores de inferencia y scripts de evaluacion; no se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada (inferencia, sin cuantizar): ~1 GB para 0.5B, ~3 GB para 1.5B, ~6–7 GB para 3B y ~14–16 GB para 7B (estimación aproximada basada en el número de parámetros; no publicada por el autor).
+- GPU recomendadas: RTX 3060/4060 Ti (8–16 GB) para 0.5B–3B; RTX 4090, A100 o H100 para 7B con contexto largo.
+- Consumer GPU: sí caben 0.5B, 1.5B y 3B en GPUs consumer de 6–8 GB o más; el 7B requiere 16 GB o cuantización, que no está publicada.
+- Opciones de despliegue: Transformers y vLLM según la model card; no se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Nota: el repo ocupa 132.8 GB, por lo que descargar todos los checkpoints requiere espacio considerable; la card recomienda preparar solo el checkpoint deseado con `scripts/prepare_checkpoint.py`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | RAG multi-hop | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CRAFT (0.5B-7B) | 0.5B / 1.5B / 3B / 7B | No disponible | GRPO para razonamiento post-retrieval auditable sobre Qwen2.5-Instruct | No disponible | Hugging Face (20 checkpoints, 132,8 GB) |
-| Qwen2.5-Instruct | 0.5B / 1.5B / 3B / 7B | No disponible en esta ficha | Modelo base generalista de instrucciones | Licencia Qwen (no confirmada aqui) | Hugging Face |
-| Modelos RAG con citas (genericos) | Variable | Variable | Respuestas con atribucion a documentos | Variable | Variable |
+| CRAFT (0.5B–7B) | 0.5B / 1.5B / 3B / 7B | no disponible | Sí, ajustado específicamente | Apache 2.0 y Qwen Research (3B) | Hugging Face, 20 checkpoints |
+| Qwen2.5-Instruct (base) | 0.5B / 1.5B / 3B / 7B | hasta 128K en la familia | No especializado | Apache 2.0 / Qwen Research | Hugging Face |
+| Otros modelos RAG multi-hop de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el articulo compara CRAFT con el modelo base del mismo tamano en tres benchmarks de multi-hop QA.
+La comparación más directa es con el modelo base Qwen2.5-Instruct: CRAFT añade ajuste GRPO para QA multi-hop con citas; el resto de alternativas específicas no están descritas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar de Qwen2.5-Instruct, es previsible que arrastre los sesgos del modelo base.
-- Riesgo de alucinacion: el marco esta disenado para reducir afirmaciones no sustentadas mediante recompensas de citas y fidelidad, pero no se documenta una tasa de alucinacion medida.
-- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados; la evaluacion se realiza sobre tres benchmarks de QA, sin detalle de su composicion linguistica.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada; la model card indica que hay terminos por tamano de modelo y ficheros de licencia que deben mantenerse junto a los pesos, por lo que es imprescindible revisarlos antes de cualquier uso comercial.
-- Caveats para produccion: los checkpoints estan especializados en razonamiento post-retrieval con documentos fijos y trazas estructuradas; su uso fuera de ese regimen (por ejemplo, generacion abierta sin documentos) no esta evaluado. La correspondencia entre resultados publicados y ficheros concretos no esta mapeada, y los modelos SFT y las ablaciones v1-v4 sin recompensa de juez no forman parte de la release.
-- El repositorio es muy grande (132,8 GB) por incluir 20 checkpoints; conviene descargar solo el checkpoint necesario.
+- Solo inglés: los idiomas distintos del inglés no están soportados según la información disponible.
+- La licencia Qwen Research del checkpoint 3B restringe el uso a investigación y evaluación no comerciales; verificar antes de un despliegue productivo.
+- Riesgo de alucinación en citas: aunque el modelo esté entrenado para citar, los modelos de este tamaño pueden fabricar referencias; se recomienda validación posterior de citas en producción.
+- Sin datos publicados de benchmarks ni de longitud de contexto en la información disponible; es necesario consultar el paper y la página del proyecto antes de fijar expectativas de rendimiento.
+- `inference: false` en la cabecera indica que el repositorio no configura inferencia automática; hace falta el script `prepare_checkpoint.py` del repositorio de código para montar el checkpoint.
+- El tamaño del repo (132.8 GB) implica que la descarga completa de los 20 checkpoints no es práctica; seleccionar el checkpoint concreto.
+- No hay información sobre sesgos, entrenamiento con RLHF/DPO adicional ni evaluación de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ameame1002/CRAFT
-- Articulo (arXiv): https://arxiv.org/abs/2602.01348
-- ACL Anthology (EMNLP 2026 Main): https://aclanthology.org/2026.emnlp-main.1447/
-- PDF del articulo: https://aclanthology.org/2026.emnlp-main.1447.pdf
-- DOI: https://doi.org/10.18653/2026.emnlp-main.1447
-- Pagina del proyecto: https://ameame1.github.io/CRAFT/
-- Codigo: https://github.com/Ameame1/CRAFT
+- Repositorio en Hugging Face: https://huggingface.co/Ameame1002/CRAFT
+- Checkpoints (20): https://huggingface.co/Ameame1002/CRAFT/tree/main
+- Paper (arXiv): https://arxiv.org/abs/2602.01348
+- Página del proyecto: https://ameame1.github.io/CRAFT/
+- Código fuente: https://github.com/Ameame1/CRAFT
+- Licencia Qwen2.5 (familia, referencia de licencia): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Licencia Apache 2.0 (0.5B, 1.5B, 7B): https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
+- EMNLP 2026 (Main): https://aclanthology.org/2026.emnlp-main.1447/

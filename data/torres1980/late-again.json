@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "Torres1980/late-again",
+  "slug": "torres1980-late-again",
+  "author": "Torres1980",
+  "url": "https://huggingface.co/Torres1980/late-again",
+  "created_at": "2026-12-26T02:19:42.000Z",
+  "updated_at": "2026-12-26T02:20:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "sklearn",
+  "languages": [],
+  "tags": [
+    "sklearn",
+    "finance",
+    "retirement",
+    "erisa",
+    "401k",
+    "government-data",
+    "tabular",
+    "tabular-classification",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Predict a new late deposit next year",
+      "dataset": "DOL Form 5500-SF, 2023 filings predicting 2024",
+      "metric": "Average precision (gradient boosting)",
+      "value": 0.247
+    },
+    {
+      "task": "Predict a new late deposit next year",
+      "dataset": "DOL Form 5500-SF, 2023 filings predicting 2024",
+      "metric": "Precision in the riskiest 1% (gradient boosting)",
+      "value": 0.443
+    }
+  ],
+  "sources": []
+}

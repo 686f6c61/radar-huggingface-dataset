@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "k3scat/Llama-3-ARDY-Lite-ModernBERT",
+  "slug": "k3scat-llama-3-ardy-lite-modernbert",
+  "author": "k3scat",
+  "url": "https://huggingface.co/k3scat/Llama-3-ARDY-Lite-ModernBERT",
+  "created_at": "2026-12-25T22:28:29.000Z",
+  "updated_at": "2026-12-25T22:41:45.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "ardy",
+    "text-to-motion",
+    "text-encoder",
+    "distillation",
+    "feature-extraction",
+    "en",
+    "dataset:nvidia/SEED-Timeline-Annotations",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:llama3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 166853376,
+  "parameters_human": "166.9M",
+  "storage_bytes": 384498527,
+  "storage_human": "384 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

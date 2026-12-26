@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Stichtag e5-large es un modelo de embeddings de frases (sentence-transformers) especializado en recuperación de párrafos de derecho de la Unión Europea en alemán. Lo desarrolla UtkarshMidha como un fine-tuning de `intfloat/multilingual-e5-large` (arquitectura XLM-RoBERTa), orientado a la tarea de búsqueda semántica sobre textos legales: dado un enunciado en alemán, localizar el párrafo normativo relevante.
+Stichtag e5-large es un modelo de embeddings de frases especializado en la recuperación de párrafos de legislación de la Unión Europea en alemán. Lo desarrolla UtkarshMidha como un ajuste fino (fine-tuning) del conocido `intfloat/multilingual-e5-large`, una arquitectura XLM-RoBERTa de aproximadamente 560 millones de parámetros. El modelo resuelve un problema concreto de los sistemas RAG jurídicos: encontrar el párrafo exacto de una norma a partir de una pregunta en lenguaje natural, algo que los embeddings genéricos multilingües resuelven con precisión moderada.
 
-El modelo se entrenó sobre 18.133 preguntas sintéticas generadas a partir de tres reglamentos y directivas (CRR, REACH y DSGVO), durante 3 épocas con una tasa de aprendizaje de 5e-5. Su relevancia radica en que mejora la recuperación sobre el modelo base sin entrenar (74% de Recall@1 frente a 81% del modelo ajustado) en un dominio donde los sistemas genéricos fallan por la terminología técnica y la estructura fragmentada de los textos legales.
-
-Con 559,9 millones de parámetros, ventana máxima de 512 tokens y licencia MIT, es un modelo ligero y de uso libre pensado para integrarse en pipelines de búsqueda documental jurídica en alemán, no para generación de texto.
+Su relevancia actual radica en que demuestra que un ajuste fino relativamente ligero (18.133 preguntas sintéticas, 3 épocas, learning rate 5e-5) sobre normas concretas como CRR, REACH y DSGVO mejora de forma medible la recuperación frente a modelos mucho más grandes sin entrenar, como Qwen3-Embedding-8B. La ventana de contexto está limitada a 512 tokens, suficiente para párrafos legales pero no para documentos completos. Se publica bajo licencia MIT, con pesos en safetensors y compatibilidad con `sentence-transformers` y Text Embeddings Inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer), empaquetado con sentence-transformers |
+| Arquitectura | XLM-RoBERTa (encoder transformer, familia e5) |
 | Parametros totales | 559.890.432 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no documentada) |
-| Idiomas soportados | alemán (de) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible via herramientas externas) |
+| Idiomas soportados | de (alemán); el modelo base es multilingüe, pero el ajuste solo se evaluó en alemán |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño del repo: 2,3 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `intfloat/multilingual-e5-large`, un encoder XLM-RoBERTa de 559,9 millones de parámetros entrenado originalmente para embeddings multilingües. Sobre esa base se realizó un fine-tuning de similitud de frases (sentence-similarity) específico para el dominio jurídico alemán, manteniendo la convención E5 de prefijos obligatorios `query: ` y `passage: ` en las entradas.
+El modelo es un fine-tuning de `intfloat/multilingual-e5-large`, un encoder transformer basado en XLM-RoBERTa con normalización de embeddings y prefijos obligatorios `query: ` y `passage: ` para tareas de recuperación asimétrica. El ajuste se realizó durante 3 épocas con learning rate 5e-5 sobre un conjunto de 18.133 preguntas sintéticas generadas sobre tres reglamentos europeos: CRR (requisitos de capital), REACH (sustancias químicas) y DSGVO (protección de datos). El texto de entrenamiento proviene de EUR-Lex (© Unión Europea, CC BY 4.0), segmentado en párrafos.
 
-Los datos de entrenamiento proceden de EUR-Lex (© Unión Europea, CC BY 4.0), dividido en párrafos, y de 18.133 preguntas sintéticas sobre los reglamentos CRR, REACH y DSGVO. El entrenamiento duró 3 épocas con learning rate 5e-5. No se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa; al ser un modelo de embeddings, no genera texto. La innovación principal es la especialización por dominio: el ajuste con pares pregunta-párrafo legales desplaza la representación hacia la terminología normativa alemana.
+No se documentan innovaciones arquitectónicas propias; la contribución es el ajuste de dominio y el uso de un pipeline de recuperación en dos etapas (embedding + reranker). El autor no indica uso de RLHF/DPO, degradación de contexto ni técnicas de atención lineal: es un fine-tuning supervisado estándar de embeddings.
 
 ## Capacidades
 
-- Generación de embeddings de frases y párrafos para similitud semántica y recuperación (retrieval).
-- Búsqueda de párrafos de derecho de la UE en alemán a partir de preguntas en lenguaje natural.
-- Recuperación de pasajes (passage retrieval) con prefijos `query: ` y `passage: ` obligatorios.
-- Integración con la librería `sentence-transformers` y con text-embeddings-inference (endpoints compatibles).
-- Compatible con pipelines de búsqueda híbrida combinada con BM25.
-- Capacidad de combinarse con un reranker del mismo autor (Stichtag reranker) para mejorar el ranking.
-- No soporta generación de texto, tool calling, agentes, visión ni audio.
+- Generación de representaciones densas (embeddings) para similitud de frases y búsqueda semántica de párrafos legales en alemán.
+- Recuperación asimétrica con prefijos `query: ` y `passage: `.
+- Búsqueda de párrafos concretos de leyes de la UE: CRR, REACH, DSGVO y, según el autor, cinco leyes europeas en alemán.
+- Integración con `sentence-transformers`, text-embeddings-inference y endpoints-compatible.
+- Uso como primera etapa de un pipeline de RAG, combinable con un reranker propio (Stichtag reranker).
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda normativa para despachos jurídicos: el modelo indexa párrafos de normativa alemana de la UE y devuelve el fragmento más relevante ante una consulta como "¿en cuánto tiempo debo notificar una brecha de datos?", usando los prefijos E5 y la ventana de 512 tokens.
-- Asistentes de cumplimiento (compliance) en alemán: integrado en un sistema RAG, permite localizar artículos de DSGVO o REACH antes de que un LLM redacte la respuesta, reduciendo alucinaciones al anclar la respuesta en párrafos recuperados.
-- Recuperación híbrida en portales regulatorios: combinado con BM25 sobre el mismo corpus, mejora el Recall@1 del 49% (BM25 solo) al 81% en el conjunto de evaluación del autor.
-- Sistemas de soporte a la revisión documental: dado un borrador contractual o una descripción de proceso químico, recupera los requisitos aplicables de REACH o CRR para su verificación manual.
-- Búsqueda interna en bases de conocimiento jurídico: indexación de miles de párrafos de EUR-Lex con embeddings de 1024 dimensiones (heredadas de multilingual-e5-large) para búsqueda semántica en intranet.
-- Filtrado previo en pipelines de clasificación regulatoria: el modelo puntúa la similitud entre una consulta y candidatos normativos para descartar los irrelevantes antes de un reranker o de un LLM.
-- Evaluación de cobertura normativa: comparar preguntas frecuentes de usuarios con el corpus de párrafos para detectar lagunas en la base de conocimiento.
+- Asistente RAG para cumplimiento normativo: se indexan los párrafos de CRR, REACH y DSGVO como `passage:` y se consulta cada pregunta del usuario como `query:`; el modelo devuelve el párrafo pertinente, que luego se pasa a un LLM generador.
+- Búsqueda interna en despachos jurídicos: empleados que preguntan en lenguaje natural por obligaciones concretas (p. ej. plazos de notificación de brechas de datos) obtienen el artículo aplicable en lugar de una lista de documentos.
+- Primera etapa de un pipeline de dos niveles: Stichtag e5-large recupera el top-10 de párrafos y el reranker de Stichtag reordena; el autor reporta 90 % Recall@1 frente al 81 % del modelo solo.
+- Sistemas de auditoría y compliance técnico: indexación de fragmentos legales para que un equipo de producto consulte si una funcionalidad cumple REACH o DSGVO antes de desplegarla.
+- RAG multibase con endpoint compatible con TEI: despliegue junto con un LLM local en arquitecturas tipo vLLM + Text Embeddings Inference, sin depender de APIs externas.
+- Base para fine-tuning especializado en otras jurisdicciones: al ser XLM-RoBERTa y estar bajo MIT, se puede reentrenar sobre normativa alemana nacional o de otros países de la UE.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en 1.413 preguntas sobre dos leyes no vistas en entrenamiento (MDR y LMIV), métrica Recall@1 (párrafo correcto en primera posición):
+Datos reportados por el autor sobre 1.413 preguntas de dos leyes no vistas en el entrenamiento (MDR y LMIV), métrica Recall@1 con el párrafo correcto en primer lugar:
 
 | Sistema | Recall@1 |
 |---|---|
-| BM25 | 49% |
-| multilingual-e5-large, sin entrenar | 74% |
-| Qwen3-Embedding-8B, sin entrenar | 79% |
-| Stichtag e5-large | 81% |
-| Stichtag e5-large + Stichtag reranker | 90% |
+| BM25 | 49 % |
+| multilingual-e5-large sin entrenar | 74 % |
+| Qwen3-Embedding-8B sin entrenar | 79 % |
+| Stichtag e5-large | 81 % |
+| Stichtag e5-large + Stichtag reranker | 90 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB) en la información disponible.
+No se han publicado otros resultados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo para pesos (559,9 M de parámetros); el repo ocupa 2,3 GB.
-- En fp16/bf16: aproximadamente 1,1 GB de pesos, más overhead de activaciones y tokenizador; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090); en servidor, A100, H100 o L4 son suficientes y quedan sobredimensionadas para el tamaño del modelo.
-- Cabe en GPU consumer y también en CPU para cargas por lotes moderadas.
-- Opciones de despliegue: `sentence-transformers`, text-embeddings-inference (endpoints compatibles), integración vía Hugging Face Inference Endpoints. No se documenta soporte GGUF ni Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: ~2,2 GB en FP32 (559,89 M parámetros × 4 bytes); ~1,1 GB en FP16; ~0,6 GB en INT8 y ~0,3 GB en INT4 aproximados, además del overhead de runtime.
+- GPU recomendadas: cualquier GPU consumer moderna con ≥ 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090) para FP16; GPU de datacenter (A100, H100) solo para indexación masiva o alta concurrencia.
+- Cabe en GPU consumer: sí, en casi cualquier GPU dedicada de los últimos años; también en CPU (con mayor latencia).
+- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TEI), vLLM (embeddings), FastEmbed / ONNX si se exporta, y Hugging Face Inference Endpoints.
+- Latencia y throughput: no publicados por el autor. Al ser un encoder de ~560 M parámetros con contexto fijo de 512 tokens, la latencia en GPU consumer es del orden de decenas de milisegundos por lote pequeño, pero es una estimación, no un dato medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Recall@1 (test del autor) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| Stichtag e5-large | 559,9 M | 512 tokens | 81% (90% con reranker) | MIT | Hugging Face |
-| multilingual-e5-large (base) | 559,9 M | 512 tokens | 74% | MIT | Hugging Face |
-| Qwen3-Embedding-8B (sin entrenar) | ~8 B | no disponible | 79% | no disponible | Hugging Face |
-| BM25 (línea base léxica) | no aplica | no aplica | 49% | no aplica | no aplica |
+| Stichtag e5-large | ~560 M | 512 | MIT | 81 % Recall@1 (+ reranker: 90 %) | Hugging Face, safetensors |
+| intfloat/multilingual-e5-large | ~560 M | 512 | MIT | 74 % Recall@1 en la misma prueba | Hugging Face, muy usado |
+| Qwen3-Embedding-8B | ~8 B | mayor (no disponible en la info) | no disponible | 79 % Recall@1 en la misma prueba | Hugging Face |
+| BM25 (baseline léxico) | — | — | — | 49 % Recall@1 | bibliotecas estándar |
 
-La comparativa se limita al conjunto de evaluación del propio autor (1.413 preguntas sobre MDR y LMIV); no hay datos de terceros ni evaluación en MTEB.
+El dato clave es que un modelo de 560 M ajustado supera en 2 puntos a un modelo de 8 B sin entrenar en este dominio concreto, a un coste de inferencia mucho menor. No hay datos de otros embeddings legales alemanes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las preguntas de entrenamiento y de test fueron generadas por el mismo modelo de IA (Qwen3.8-27B, revisadas por Gemma 4 31B), por lo que el rendimiento con preguntas reales de usuarios puede ser inferior al 81% reportado.
-- Solo se ha evaluado en cinco leyes de la UE en alemán (CRR, REACH, DSGVO en entrenamiento; MDR y LMIV en test); la generalización a otros dominios jurídicos o a otros idiomas no está verificada.
-- El modelo solo declara soporte de alemán, pese a derivar de un base multilingüe.
-- Ventana máxima de 512 tokens: los artículos o considerandos largos deben dividirse en párrafos, lo que puede fragmentar el contexto normativo.
-- Los prefijos `query: ` y `passage: ` son obligatorios; omitirlos degrada la calidad de la recuperación.
-- No es asesoramiento jurídico; los resultados deben validarse por un profesional.
-- Riesgo de sesgo derivado del corpus EUR-Lex y de las preguntas sintéticas; no se documenta análisis de sesgos.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero el texto fuente EUR-Lex está bajo CC BY 4.0 y requiere atribución.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta; no hay evidencia de uso en producción ni mantenimiento continuado.
+- Sobreajuste al dominio: entrenado solo con CRR, REACH y DSGVO, y evaluado solo en cinco leyes de la UE en alemán; el rendimiento fuera de ese conjunto no está garantizado.
+- Sesgo de datos sintéticos: las preguntas de entrenamiento y test las escribió el mismo modelo (Qwen3.8-27B, revisadas por Gemma 4 31B), por lo que con preguntas reales de usuarios el Recall puede ser inferior al reportado.
+- Límite de contexto: 512 tokens, insuficiente para recuperar pasajes largos o artículos completos; requiere trocear en párrafos.
+- Prefijos obligatorios: omitir `query: ` o `passage: ` degrada severamente el rendimiento silenciosamente.
+- Una sola lengua: los tags declaran solo `de`; el modelo base es multilingüe pero el ajuste no se evaluó en otros idiomas.
+- No es asesoramiento legal: el propio autor lo advierte explícitamente.
+- Licencia MIT permisiva, sin restricción de uso comercial; los datos de entrenamiento provienen de EUR-Lex bajo CC BY 4.0, por lo que conviene revisar atribución si se redistribuyen derivados.
+- Riesgo de alucinación: al ser un modelo de embeddings no genera texto, pero sí puede devolver párrafos incorrectos con alta confianza; se recomienda reranker o verificación posterior.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/UtkarshMidha/stichtag-e5-large
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large
-- Corpus fuente: EUR-Lex (© Unión Europea, CC BY 4.0), https://eur-lex.europa.eu
-- Librería sentence-transformers: https://www.sbert.net
+- Código y aplicación en GitHub: https://github.com/UtkarshMidha/stichtag
+- Vídeo demo: https://huggingface.co/UtkarshMidha/stichtag-app
+- EUR-Lex (fuente de texto legal): https://eur-lex.europa.eu/
+- Qwen3-Embedding-8B (referencia comparativa): https://huggingface.co/Qwen/Qwen3-Embedding-8B

@@ -1,102 +1,116 @@
 # Xylolabs/Muse-Glimmer-1.5-30B-MLX-4bit
 
 ## Resumen
+Muse-Glimmer-1.5-30B-MLX-4bit es una cuantizacion a 4 bits del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicada por Xylolabs con la libreria MLX para ejecucion en Apple Silicon. El modelo base es un transformer causal denso de aproximadamente 29.6B parametros (incluido un codificador de percepcion ViT-G/14 de unos 1.8B), con una ventana de contexto de mas de 1M de tokens y capacidad nativa para entrada de texto, imagen y video.
 
-Muse-Glimmer-1.5-30B-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo multimodal Muse-Glimmer-1.5-30B, desarrollado originalmente por Meta Superintelligence Labs y cuantizado por Xylolabs. El modelo base es un transformer causal denso de aproximadamente 29,6B parámetros que combina un decodificador de lenguaje con un codificador de percepción ViT-G/14 de unos 1,8B parámetros, lo que le permite procesar entradas de texto, imagen y vídeo y generar texto.
+La version cuantizada emplea cuantizacion MLX de 4 bits con group size 64 y escalas BF16, manteniendo los 809 pesos del codificador visual, adaptador y proyeccion en BF16 para preservar la calidad perceptiva. Segun la model card, el checkpoint ocupa 19.514 GB y obtiene una divergencia KL media de 0.036091 y una concordancia top-1 del 93.13% frente al modelo BF16, lo que lo hace util para despliegue local en equipos con memoria unificada limitada.
 
-La relevancia de esta variante concreta reside en su orientación a despliegue local en Apple Silicon: la cuantización de 4 bits reduce el peso de los checkpoints a 19,514 GB, manteniendo el codificador de visión, el adaptador y las proyecciones en BF16. Según la model card, el modelo está optimizado para flujos agénticos y de programación, con ventana de contexto de 1M+ tokens, razonamiento más conciso y decodificación especulativa para acelerar la inferencia en hardware de consumo.
+Su relevancia actual radica en combinar capacidades agenticas, de codigo y multimodales con un formato optimizado para hardware de consumo Apple, reduciendo la barrera de entrada para ejecutar un modelo de 30B sin GPU dedicada. La licencia Apache-2.0 del modelo base facilita su adopcion en entornos comerciales y de investigacion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepción (ViT-G/14) |
-| Parametros totales | ~29,6B (incluye codificador de visión de ~1,8B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer causal denso con codificador de percepcion ViT-G/14 |
+| Parametros totales | ~29.6B (incluye codificador visual de ~1.8B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1M+ tokens |
-| Tipos de cuantizacion | 4 bits MLX (group size 64, escalas BF16); existen variantes de 3, 6 y 8 bits del mismo autor |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | 4 bits MLX, group size 64, escalas BF16; pesos de vision en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (19,514 GB en 4 bits) |
+| Formato de pesos | safetensors (MLX) |
+
+Especificaciones adicionales del modelo base:
+| Parametro | Valor |
+|---|---|
+| Dimension oculta | 6656 |
+| Capas | 52 |
+| Patron de atencion | [Local, Local, Local, Global] repetido |
+| Ventana deslizante | 2048 |
+| Atencion condicionada (gated) | Si |
+| Cabezas de atencion (Q/KV) | 32 / 2 (GQA 16:1) |
+| Dimension por cabeza | 128 |
+| Tipo de FFN | SwiGLU |
+| Dimension intermedia FFN | 19,968 |
+| Codificacion posicional | RoPE (theta = 500,000), solo en capas locales |
+| Codificador visual | ViT-G/14, 50 capas, ancho 1536, patch size 14 |
+| Vocabulario | 202,048 (200,000 BPE + 2,048 special) |
+| Tokens visuales max por imagen | 4,096 |
+| Modalidades | Entrada: texto + imagen + video; salida: texto |
+| Tamano del repo cuantizado | 19.5 GB |
 
 ## Arquitectura y entrenamiento
+El modelo base sigue una arquitectura de transformer causal denso con atencion hibrida local-global: cada bloque de cuatro capas alterna tres capas de atencion local con ventana deslizante de 2048 tokens y una capa de atencion global. Este diseno reduce el coste computacional de la atencion en contextos largos —de mas de 1M de tokens— sin sacrificar el alcance global de la informacion. Incluye atencion condicionada, GQA con ratio 16:1 (32 cabezas de consulta y 2 de clave-valor) y FFN SwiGLU con dimension intermedia de 19,968.
 
-El modelo sigue la arquitectura Muse Glimmer 1.0: un transformer causal denso de 52 capas con dimensión oculta de 6656, patrón de atención [Local, Local, Local, Global] repetido con ventana deslizante de 2048 tokens, atención con compuerta (gated attention) y GQA con 32 cabezas de consulta y 2 de clave/valor (ratio 16:1). La dimensión de cabeza es 128 y el FFN es SwiGLU con dimensión intermedia de 19.968. El codificador de posición es RoPE con θ = 500.000, aplicado solo en las capas locales. El vocabulario es de 202.048 tokens (200.000 BPE más 2.048 especiales) y admite hasta 4.096 tokens visuales por imagen.
-
-El entrenamiento combina contenido multimodal de fuentes públicas, datos de terceros e información de productos de Meta, curado por proveedores externos y personal de Meta; el corte de conocimiento es el 28 de febrero de 2026. La versión 1.5 incorpora entrenamiento extendido en contexto largo, destilación con conciencia de cuantización y decodificación especulativa para acelerar la inferencia local. No se detallan en la información disponible el número exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+La percepcion multimodal se delega en un codificador ViT-G/14 de 50 capas que procesa imagenes y video, con un maximo de 4,096 tokens visuales por imagen. La cuantizacion MLX de 4 bits actua unicamente sobre el transformer de lenguaje, mientras que el codificador visual, el adaptador y la proyeccion permanecen en BF16. Segun la model card, el entrenamiento del modelo base se realizo con datos multimodales de fuentes publicas y de terceros, aunque no se detalla el numero total de tokens ni la composicion exacta del dataset. El modelo incorpora destilacion con conocimiento de cuantizacion y decodificacion especulativa para acelerar la inferencia local, y el entrenamiento extendido de contexto permite manejar secuencias de mas de 1M de tokens.
 
 ## Capacidades
-
-- Generación de texto en modo conversacional y multimodal (entrada de texto, imagen y vídeo; salida de texto).
-- Razonamiento y resolución de tareas de programación de varios pasos, con trazas de razonamiento más cortas que la versión 1.0.
-- Uso de herramientas (tool calling) con secuencias de llamadas más concisas.
-- Flujos agénticos de larga duración gracias a la ventana de 1M+ tokens.
-- Comprensión de imágenes y vídeo mediante el codificador ViT-G/14.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento extendido: la model card menciona etiquetas think en el contexto del modelo base, aunque no se detalla su funcionamiento en esta cuantización.
+- Generacion de texto y razonamiento de multiples pasos con trazas de pensamiento mas concisas que la version 1.0, segun la model card.
+- Codigo y tareas agenticas: el modelo esta optimizado para completar tareas complejas de programacion y flujos agenticos.
+- Capacidad multimodal: entradas de texto, imagen y video; salida exclusivamente de texto.
+- Uso de herramientas: la model card menciona uso de herramientas (tool use) con secuencias de llamadas mas concisas.
+- Razonamiento de contexto largo gracias a la ventana de mas de 1M de tokens y al entrenamiento extendido de contexto.
+- Inferencia local acelerada mediante destilacion con conocimiento de cuantizacion y decodificacion especulativa.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Asistente de programación local: el modelo puede completar tareas de código multi-archivo y mantener contexto de repositorios extensos gracias a la ventana de 1M+ tokens, ejecutándose en un Mac con 24 GB o más de memoria unificada.
-- Agentes autónomos de varios pasos: su soporte de tool calling y su contexto largo permiten encadenar llamadas a APIs y herramientas en flujos de trabajo que duran minutos u horas sin perder el hilo.
-- Análisis de documentación técnica con imágenes: al aceptar imágenes y vídeo, puede interpretar diagramas de arquitectura, capturas de pantalla de errores o esquemas junto con texto explicativo.
-- Revisión de código asistida por visión: útil para analizar capturas de interfaces, diagramas de flujo o documentación escaneada y generar parches o explicaciones.
-- Automatización de soporte técnico con contexto largo: gestiona conversaciones multi-turno con historial extenso y puede consultar herramientas internas mediante function calling.
-- Prototipado de aplicaciones multimodales en local: al ser una cuantización de 4 bits en MLX, permite iterar sobre pipelines de visión-lenguaje sin depender de la nube, con un coste de memoria contenido.
-- Investigación en agentes de código: su combinación de razonamiento conciso y contexto de 1M+ tokens lo hace adecuado para experimentos de planificación y ejecución de tareas de programación.
+- Agente de programacion autonomo: el modelo puede resolver tareas de codigo de gran envergadura con trazas de razonamiento y secuencias de llamadas a herramientas reducidas, lo que disminuye el coste computacional y acelera los ciclos de iteracion en repositorios locales.
+- Asistente de desarrollo en Apple Silicon: su cuantizacion MLX permite ejecutar el modelo en Macs con 24 GB o mas de memoria unificada, integrandolo en editores y entornos de desarrollo sin dependencia de la nube.
+- Analisis de imagenes y video en local: el codificador ViT-G/14 y su ventana de contexto permiten procesar documentos visuales, capturas de pantalla o fotogramas de video junto con instrucciones de texto.
+- Gestion de conversaciones de contexto largo: con mas de 1M de tokens, puede mantener conversaciones multi-turno o procesar documentos extensos y mantener coherencia entre secciones.
+- Automatizacion de tareas agenticas con herramientas: el soporte de tool use permite encadenar llamadas a APIs y acciones externas en flujos multi-paso.
+- Investigacion en inferencia local de modelos de 30B: la disponibilidad de checkpoints de 3, 4, 6 y 8 bits con metricas de divergencia KL frente a BF16 facilita estudiar el compromiso entre tamano y calidad.
 
 ## Benchmarks y rendimiento
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los unicos datos cuantitativos disponibles comparan los checkpoints cuantizados con el modelo BF16 en WikiText-2, chat y texto reservado (fragmentos de 512 tokens, medidos en NVIDIA GB10):
 
-La model card publica métricas de fidelidad de la cuantización frente al modelo BF16 (medidas en NVIDIA GB10 sobre WikiText-2, chat y texto reservado, en fragmentos de 512 tokens):
-
-| Build | Pesos (GB) | KL media | Top-1 medio | Verificación de 7 prompts |
+| Build | Pesos (GB) | KL media | Top-1 medio | Verificacion de 7 prompts |
 |---|---:|---:|---:|---:|
-| MLX 3-bit | 16,033 | 0,124522 | 87,11% | 7/7 |
-| **MLX 4-bit (este repo)** | 19,514 | 0,036091 | 93,13% | 7/7 |
-| MLX 6-bit | 26,478 | 0,004168 | 97,79% | 7/7 |
-| MLX 8-bit | 33,441 | 0,001223 | 98,26% | 7/7 |
+| Xylolabs MLX 3-bit | 16.033 | 0.124522 | 87.11% | 7/7 |
+| Xylolabs MLX 4-bit (este repo) | 19.514 | 0.036091 | 93.13% | 7/7 |
+| Xylolabs MLX 6-bit | 26.478 | 0.004168 | 97.79% | 7/7 |
+| Xylolabs MLX 8-bit | 33.441 | 0.001223 | 98.26% | 7/7 |
 
-No se han publicado en la información disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) para el modelo base ni para esta cuantización.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: alrededor de 19,5 GB solo para los pesos en 4 bits; con overhead de ejecución se recomienda Apple Silicon con 24 GB o más de memoria unificada, según la model card.
-- GPU recomendadas: Apple Silicon (M-series) con 24 GB+ de memoria unificada; la evaluación de precisión se realizó en NVIDIA GB10, pero el formato MLX está orientado a Apple Silicon.
-- Compatibilidad con GPU de consumo: sí, en equipos Apple Silicon de gama alta con 24 GB o más; no está pensado para GPUs NVIDIA de consumo en formato MLX.
-- Opciones de despliegue: `mlx-vlm` y `mlx-lm` (comando `python -m mlx_vlm.generate`); el ecosistema MLX es el soporte principal.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card menciona decodificación especulativa y destilación con conciencia de cuantización para acelerar la inferencia local, sin cifras concretas.
+- Memoria unificada recomendada: 24 GB o mas en Apple Silicon, segun la model card. El checkpoint de 4 bits ocupa 19.514 GB en disco.
+- GPU recomendadas: Apple Silicon con 24 GB o mas de memoria unificada. La medicion de precisión se realizo en NVIDIA GB10, pero el formato MLX esta pensado para Apple Silicon.
+- Version de 3 bits: 16.033 GB de pesos, para configuraciones con memoria mas limitada (por debajo de 4.5 bpw).
+- Version de 6 bits: 26.478 GB; version de 8 bits: 33.441 GB, que requieren equipos con mas memoria unificada.
+- Opciones de despliegue: mlx-vlm y mlx-lm (libreria mlx). No se mencionan vLLM, llama.cpp ni Ollama para este checkpoint.
+- Latencia y throughput: no disponibles. La model card indica aceleracion mediante decodificacion especulativa, pero no aporta cifras.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-MLX-4bit | ~29,6B | 1M+ | Apache-2.0 | MLX 4-bit | Este repo; 19,5 GB |
-| Muse-Glimmer-1.5-30B-MLX-3bit | ~29,6B | 1M+ | Apache-2.0 | MLX 3-bit | 16,0 GB; KL 0,1245 |
-| Muse-Glimmer-1.5-30B-MLX-6bit | ~29,6B | 1M+ | Apache-2.0 | MLX 6-bit | 26,5 GB; KL 0,0042 |
-| Muse-Glimmer-1.5-30B (BF16) | ~29,6B | 1M+ | Apache-2.0 | Safetensors BF16 | Modelo base sin cuantizar |
+| Muse-Glimmer-1.5-30B-MLX-4bit (este) | ~29.6B | 1M+ | 4 bits MLX (19.5 GB) | Apache-2.0 | Hugging Face, Xylolabs |
+| Muse-Glimmer-1.5-30B BF16 (base) | ~29.6B | 1M+ | BF16 | Apache-2.0 | Hugging Face, meta-models |
+| Xylolabs MLX 3-bit (mismo modelo) | ~29.6B | 1M+ | 3 bits MLX (16.0 GB) | Apache-2.0 | Hugging Face, Xylolabs |
+| Xylolabs MLX 6-bit (mismo modelo) | ~29.6B | 1M+ | 6 bits MLX (26.5 GB) | Apache-2.0 | Hugging Face, Xylolabs |
+| Xylolabs MLX 8-bit (mismo modelo) | ~29.6B | 1M+ | 8 bits MLX (33.4 GB) | Apache-2.0 | Hugging Face, Xylolabs |
 
-No se dispone en la información proporcionada de comparativas con modelos de otras familias (por ejemplo, otros modelos multimodales de tamaño similar); por tanto, la comparación se limita a las variantes del mismo modelo.
+La model card referencia comparaciones contra otras construcciones publicas MLX en BENCHMARKS.md, pero no se detallan en la informacion disponible. No se han identificado modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se detallan en la información disponible; al entrenarse con datos de productos de Meta y fuentes públicas, es previsible que herede sesgos de esas fuentes, pero no hay documentación específica.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de razonamiento largo.
-- Limitaciones de contexto o idioma: el contexto es de 1M+ tokens, pero no se especifican idiomas soportados ni su calidad relativa.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card incluye un archivo USAGE_POLICY.md que conviene revisar antes de producción.
-- Caveats de producción: esta es una cuantización de 4 bits con pérdida de fidelidad respecto a BF16 (KL media 0,036091, top-1 93,13%); para tareas sensibles a la precisión puede ser preferible la variante de 6 u 8 bits. El soporte nativo de Muse Glimmer 1.5 en motores upstream es temporalmente limitado según la model card, y el formato MLX restringe el despliegue a entornos Apple.
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el entrenamiento con datos publicos y de terceros puede introducir sesgos no documentados.
+- Riesgo de alucinacion: no cuantificado; como todo modelo de lenguaje generativo, puede producir contenido incorrecto, especialmente en tareas de razonamiento complejo o con contexto muy extenso.
+- Limitaciones de idioma: los idiomas soportados no se detallan en la informacion disponible, por lo que no se puede garantizar calidad multilingue.
+- Restricciones de licencia: los pesos originales son Apache-2.0, pero el repositorio incluye un archivo USAGE_POLICY.md que debe revisarse antes de uso comercial. Los derechos de los checkpoints cuantizados pertenecen a Jiyong Youn (hletrd) y Xylolabs Inc.
+- Dependencia de MLX: el checkpoint esta en formato MLX y requiere mlx-vlm/mlx-lm; no es directamente compatible con motores basados en CUDA o llama.cpp.
+- Soporte de motores: la model card advierte de que el soporte nativo de Muse Glimmer 1.5 en motores upstream aun no esta disponible y remite a una guia de inicio temporal.
+- La cuantizacion de 4 bits introduce una perdida de precision medible (KL media 0.036091 y top-1 del 93.13% frente a BF16); para tareas sensibles a la precision puede ser preferible 6 u 8 bits.
+- El codificador visual permanece en BF16, por lo que el consumo de memoria asociado a vision no se reduce con la cuantizacion.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-4bit
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Colección Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Guía de inicio del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-1.5-30b-mlx-4bit/
+- Coleccion Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
+- Guia de inicio del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
 - Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
-- Variante 3-bit: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-3bit
-- Variante 6-bit: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-6bit
-- Variante 8-bit: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-8bit
-- Paper del codificador de percepción: https://arxiv.org/abs/2504.13181
-- Paper adicional citado en los tags: https://arxiv.org/abs/2609.19969
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Guia Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/muse-glimmer-1.5-30b-mlx-4bit/
+- Checkpoint 3 bits: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-3bit
+- Checkpoint 6 bits: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-6bit
+- Checkpoint 8 bits: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-MLX-8bit
+- Paper del codificador de percepcion: https://arxiv.org/abs/2504.13181
+- Paper adicional (arxiv:2609.19969): https://arxiv.org/abs/2609.19969
+- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-context-1.5b-merged-v2",
   "created_at": "2026-07-30T10:46:30.000Z",
-  "updated_at": "2026-12-24T12:37:45.000Z",
+  "updated_at": "2026-12-26T00:18:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -68,19 +68,19 @@
       "task": null,
       "dataset": "SakThai Bench v2",
       "metric": "Selection Accuracy",
-      "value": 34.9
+      "value": 48
     },
     {
       "task": null,
       "dataset": "SakThai Bench v2",
       "metric": "Arguments Accuracy",
-      "value": 44.2
+      "value": 6
     },
     {
       "task": null,
       "dataset": "SakThai Bench v2",
       "metric": "Strict Accuracy",
-      "value": 34.2
+      "value": 6
     },
     {
       "task": null,

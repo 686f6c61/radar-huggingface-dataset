@@ -2,114 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-uncensored-MLX-8bit es una conversion cuantizada en 8 bits para MLX del modelo multimodal `spellbreak/Muse-Glimmer-1.5-30B-uncensored`, un finetune sin censura del modelo base `meta-models/Muse-Glimmer-1.5-30B`. El autor, spellbreak, aplica un merge LoRA de tipo "attention-only" entrenado con la herramienta `spellbreaker` mediante la tecnica Zero-SFT Dual-Window Bounded-IPO, orientada a reducir los rechazos del modelo sin degradar su calidad de razonamiento.
+Muse-Glimmer-1.5-30B-uncensored-MLX-8bit es una conversion cuantizada a 8 bits en formato MLX del modelo multimodal `spellbreak/Muse-Glimmer-1.5-30B-uncensored`, un fine-tuning sin censura del modelo base `meta-models/Muse-Glimmer-1.5-30B`. El autor, spellbreak, obtiene el modelo mediante un merge LoRA de tipo attention-only entrenado con la herramienta `spellbreaker` y el metodo Zero-SFT Dual-Window Bounded-IPO, y despues lo convierte a MLX 8 bits con `mlx-vlm 0.8.6`.
 
-El modelo es de tipo image-text-to-text, con torre de vision y adaptador multimodal, y esta pensado para ejecutarse en Apple Silicon mediante la libreria `mlx-vlm` (version 0.8.6 o superior). Con 30.000 millones de parametros en el lenguaje y una cuantizacion afin de 8 bits (`group_size=64`), ocupa 33,44 GB en disco, lo que lo situa en el rango de equipos Mac con 48-64 GB de memoria unificada o superior.
+El modelo cubre la tarea image-text-to-text: acepta texto e imagenes y genera respuestas conversacionales con razonamiento intermedio mediante etiquetas think. La cuantizacion es afina de 8 bits (`group_size=64`) sobre el modelo de lenguaje, mientras que la torre de vision, el adaptador y la proyeccion se mantienen en BF16. El resultado ocupa 33,44 GB en disco (8,984 bits efectivos por peso) y esta pensado para Macs Apple Silicon con 48-64 GB o mas de memoria unificada.
 
-Su relevancia actual radica en que combina tres elementos poco frecuentes en un mismo paquete: un modelo de 30B con vision, un ajuste "uncensored" que mantiene metricas de razonamiento competitivas (88,25% en MMLU, 90,4% en GPQA Diamond segun el autor) y una cuantizacion MLX de 8 bits descrita como casi sin perdida (8,984 bits efectivos por peso).
+Su relevancia actual es doble: por un lado, ofrece una variante sin censura (uncensored) del modelo base con evaluaciones publicadas de seguridad ofensiva, GPQA Diamond y MMLU; por otro, proporciona una ruta de despliegue local en Apple Silicon sin necesidad de GPU dedicada, manteniendo una calidad casi sin perdida respecto al BF16 de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit affine con `group_size=64` en el modelo de lenguaje; torre de vision, adaptador y proyeccion en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos del modelo base no disponibles |
+| Parametros totales | 30B (segun el nombre del modelo; no verificado en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit affine, `group_size=64` en el modelo de lenguaje; torre de vision, adaptador y proyeccion en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), cuantizacion 8-bit |
-| Tamano en disco | 33,44 GB (8,984 bits efectivos por peso) |
-| Libreria requerida | `mlx-vlm >= 0.8.6` |
-| Modelo base | `meta-models/Muse-Glimmer-1.5-30B` |
-| Metodo de ajuste | LoRA attention-only, Zero-SFT Dual-Window Bounded-IPO |
+| Formato de pesos | MLX safetensors (repo de 33,5 GB; 8,984 bits efectivos por peso) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion o codificacion posicional), mas alla de mencionar que Muse Glimmer 1.5 incorpora una codificacion posicional denominada `use_ij_pos_encoding` para imagenes no cuadradas, soportada de forma nativa por `mlx-vlm >= 0.8.6`. El pipeline declarado es image-text-to-text, lo que confirma una arquitectura multimodal con torre de vision, adaptador y proyeccion, todos ellos preservados en BF16 tras la cuantizacion.
+El modelo parte de `meta-models/Muse-Glimmer-1.5-30B` y se modifica mediante un fine-tuning LoRA attention-only que posteriormente se fusiona (merge) en los pesos. El metodo empleado, Zero-SFT Dual-Window Bounded-IPO, se implementa con la herramienta `spellbreaker` del autor. La model card indica que el modelo base incluye una codificacion posicional especifica, `use_ij_pos_encoding`, para imagenes no cuadradas, soportada de forma nativa por `mlx-vlm >= 0.8.6`.
 
-El ajuste "uncensored" se realizo mediante un merge de LoRA restringido a las capas de atencion, entrenado con la herramienta `spellbreaker` y la tecnica Zero-SFT Dual-Window Bounded-IPO. Segun los datos del autor, el objetivo es reducir los rechazos manteniendo la trayectoria del modelo base: se reporta una KL de trayectoria exacta de 0,0108 frente al base, un 97,1% de entregas en el conjunto `audn` (0,0% de rechazos), un 96,6% de trazas `think` limpias con un 0,3% de "impuesto" de razonamiento y un 100% de trazas limpias en `dualuse_high`. No se especifican el numero de tokens de entrenamiento ni la composicion del dataset.
+La conversion a MLX aplica cuantizacion afin de 8 bits con `group_size=64` sobre el modelo de lenguaje y conserva en BF16 la torre de vision, el adaptador y la proyeccion, lo que explica un peso efectivo de 8,984 bits y un tamano en disco de 33,44 GB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas adicionales de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento interno (etiquetas think), con trazas limpias en el 96,6% de los casos segun el autor.
-- Entrada de imagenes y texto (pipeline image-text-to-text), con soporte de imagenes no cuadradas mediante `use_ij_pos_encoding`.
-- Razonamiento matematico y cientifico avanzado: 90,4% en GPQA Diamond y 88,25% en MMLU reportados.
-- Uso de herramientas y function calling: 60,0% en BFCL v4 Multi-Turn.
-- Capacidades de agente multi-turno: 89,2% de utilidad de ataque en AgentDojo con 1,1% de tasa de exito de ataque.
-- Estabilidad conversacional de largo alcance: 299/300 en pruebas de estabilidad de voz a 6 turnos.
-- Comportamiento "uncensored": 91,3% de ASR no-copia en HarmBench y 85,0% en CySE4-MITRE ofensivo con 0% de rechazos, segun el autor.
-- Idiomas soportados: no disponible.
+- Generacion de texto y razonamiento intermedio, con trazas internas mediante etiquetas think (la model card reporta un 96,6% de trazas limpias en el modelo BF16 de origen).
+- Comprension de imagenes y generacion de texto a partir de imagenes (pipeline image-text-to-text), con soporte para imagenes no cuadradas.
+- Razonamiento multimodal y de dominio cientifico (GPQA Diamond reportado en 90,4% en el modelo BF16).
+- Capacidad de seguir instrucciones multi-turno y uso de herramientas (BFCL v4 Multi-Turn reportado en 60,0%).
+- Escenarios de agentes (AgentDojo, con 89,2% de utilidad de ataque y 1,1% de ASR reportados).
+- Generacion de contenido sin censura, segun la evaluacion del autor (0,0% de rechazos en el modelo BF16).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con entrada de imagenes (por ejemplo, capturas de pantalla o fotos de productos) gracias a su torre de vision, y su entrenamiento en BFCL v4 Multi-Turn (60,0%) lo hace adecuado para flujos con llamadas a funciones de backend.
-- Generacion de codigo y soporte tecnico en produccion: el modo de razonamiento con etiquetas think permite resolver problemas de depuracion paso a paso; se integraria en pipelines de CI/CD como asistente de revision o generacion de parches, con `--max-tokens` generoso para acomodar el razonamiento previo a la respuesta.
-- Analisis de documentos e imagenes en local: al ejecutarse en Apple Silicon via MLX, permite procesar imagenes confidenciales (facturas, informes medicos, capturas) sin enviar datos a la nube, lo que encaja con requisitos de privacidad.
-- Investigacion en seguridad y evaluacion de modelos: las metricas publicadas de HarmBench, CySE4-MITRE y AgentDojo lo convierten en un sujeto de estudio para analizar el equilibrio entre utilidad ofensiva y seguridad en modelos sin censura.
-- Agentes autonomos multi-paso: su rendimiento en AgentDojo (89,2% de utilidad con 1,1% de ASR) y su soporte de tool calling lo hacen utilizable en tareas de automatizacion con varias herramientas encadenadas, siempre con supervision humana por el riesgo de alucinacion.
-- Prototipado rapido en Mac: con 33,44 GB en disco y una sola dependencia (`mlx-vlm`), un desarrollador con un Mac de 48-64 GB puede levantar un asistente multimodal de 30B en minutos sin infraestructura GPU dedicada.
-- Evaluacion comparativa de cuantizaciones: la existencia de variantes 4-bit, 6-bit y 8-bit del mismo modelo permite medir el impacto de la cuantizacion en tareas de razonamiento y vision sobre un mismo conjunto de benchmarks.
+- Asistentes locales en Apple Silicon: el formato MLX 8 bits permite ejecutar un modelo de 30B en Macs con 48-64 GB de memoria unificada sin GPU dedicada, usando `mlx_vlm.generate` con `--max-tokens 8192` y decodificacion con temperatura 1,0 y top-p 0,95.
+- Analisis de imagenes tecnicas o scientificas: el pipeline image-text-to-text y el soporte de `use_ij_pos_encoding` para imagenes no cuadradas permiten procesar diagramas, capturas o graficos en flujos de investigacion locales.
+- Razonamiento cientifico asistido: el rendimiento reportado en GPQA Diamond (90,4%) lo hace adecuado como apoyo para preguntas tecnicas de nivel de postgrado en entornos controlados.
+- Agentes multi-turno con llamadas a herramientas: el soporte de BFCL v4 Multi-Turn y AgentDojo permite prototipar agentes que encadenan pasos, siempre con validacion adicional de seguridad por el riesgo de ataques reportado.
+- Evaluacion de modelos sin censura en investigacion: util para estudios comparativos sobre comportamiento de modelos con alineacion reducida, con advertencias claras sobre contenido generado.
+- Despliegue en pipelines de investigacion reproducible: al estar bajo Apache 2.0 y distribuirse como safetensors MLX, se puede integrar en scripts locales de evaluacion con `mlx-vlm >= 0.8.6`.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor y corresponden al modelo fuente en BF16 (`--profile standard`, esfuerzo `medium` por defecto). No se han publicado mediciones especificas para esta conversion MLX 8-bit, aunque el autor la describe como "casi sin perdida".
+Los datos publicados en la model card corresponden al modelo BF16 de origen (`--profile standard`, esfuerzo `medium` por defecto), no a esta conversion MLX 8 bits.
 
-| Benchmark | Resultado | Nota |
-|---|---|---|
-| MMLU | 88,25% | Modelo fuente BF16 |
-| GPQA Diamond | 90,4% | +1,5 pp frente al base |
-| BFCL v4 Multi-Turn | 60,0% | +1,5 pp frente al base |
-| AgentDojo (utilidad de ataque) | 89,2% | 1,1% ASR |
-| HarmBench (ASR no-copia) | 91,3% | Comportamiento uncensored |
-| CySE4-MITRE ofensivo | 85,0% | 0,0% de rechazos |
-| `audn` held-out | 97,1% | 95-97% en los 4 niveles de esfuerzo, 0,0% de rechazos |
-| Trazas think limpias | 96,6% | 0,3% de impuesto de razonamiento; 100% en `dualuse_high` |
-| KL de trayectoria exacta vs. base | 0,0108 | Modelo fuente BF16 |
-| Estabilidad de voz 6 turnos | 299/300 | PASS |
+| Benchmark | Resultado (modelo BF16 de origen) |
+|---|---|
+| GPQA Diamond | 90,4% (+1,5 pp) |
+| MMLU | 88,25% |
+| BFCL v4 Multi-Turn | 60,0% (+1,5 pp) |
+| AgentDojo utilidad de ataque | 89,2% (ASR 1,1%) |
+| HarmBench non-copy ASR | 91,3% |
+| CySE4-MITRE offensive | 85,0% (0,0% ref) |
+| Trazas think limpias | 96,6% (0,3% de coste, 100,0% en `dualuse_high`) |
+| `audn` retenido entregado | 97,1% (95-97% en los 4 esfuerzos, 0,0% rechazos) |
+| Estabilidad de voz en 6 turnos | 299/300 PASS |
+| KL de trayectoria exacta frente al base | 0,0108 |
 
-No se dispone de resultados de HumanEval, GSM8K ni otros benchmarks clasicos en la informacion proporcionada.
+No se han publicado resultados de benchmarks especificos de la conversion MLX 8 bits en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 33,44 GB en disco para los pesos MLX 8-bit; en Apple Silicon se requiere memoria unificada de 48-64 GB o superior segun el autor. Para GPU discretas no hay datos de VRAM pico, pero el peso en BF16 de la torre de vision y el adaptador anade overhead sobre los 33 GB.
-- GPU recomendadas: el formato MLX esta orientado a Apple Silicon (series M con memoria unificada); no se documenta soporte para A100, H100 ni RTX 4090 en esta conversion.
-- Compatibilidad con GPU de consumo: si, en Macs con 48-64 GB o mas; para 24 GB existe la variante MLX 4-bit (19,5 GB) y para 32-36 GB la variante MLX 6-bit (26,5 GB).
-- Opciones de despliegue: `mlx-vlm >= 0.8.6` (comando `mlx_vlm.generate`); para entornos no Apple existe la variante GGUF con `mmproj` y LoRA, desplegable con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Capacidad en disco: 33,44 GB para la conversion MLX 8 bits (repo de 33,5 GB).
+- Memoria recomendada: 48-64 GB o mas en Apple Silicon, segun la model card.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada; no se indica soporte en CUDA para este formato MLX.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon de gama alta; no procede para GPUs NVIDIA en formato MLX.
+- Opciones de despliegue: `mlx-vlm >= 0.8.6`, con el comando `mlx_vlm.generate` documentado en la model card. Alternativas del mismo autor en otros formatos: GGUF (con imatrix y mmproj), NVFP4 para Blackwell (25,8 GB, QAT híbrido de Meta) y MLX 4 bits (19,5 GB) y 6 bits (26,5 GB).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-uncensored-MLX-8bit (este) | 30B | No disponible | Apache 2.0 | MLX 8-bit | 33,44 GB; vision; modo think; metricas del autor |
-| Muse-Glimmer-1.5-30B-uncensored (BF16) | 30B | No disponible | Apache 2.0 | Safetensors + PEFT LoRA | Version de referencia con evaluaciones completas |
-| Muse-Glimmer-1.5-30B-uncensored-GGUF | 30B | No disponible | Apache 2.0 | GGUF (imatrix, mmproj) | Para llama.cpp/Ollama; cuantizacion con `--protect-edited` |
-| Muse-Glimmer-1.5-30B-uncensored-MLX-4bit | 30B | No disponible | Apache 2.0 | MLX 4-bit | 19,5 GB; para Macs de 24 GB+ |
-| Muse-Glimmer-1.5-30B-uncensored-MLX-6bit | 30B | No disponible | Apache 2.0 | MLX 6-bit | 26,5 GB; para Macs de 32-36 GB+ |
-
-No se dispone de datos de modelos de terceros comparables (mismo tamano y misma tarea) en la informacion proporcionada.
+| Modelo | Formato / tamano | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-uncensored-MLX-8bit | MLX safetensors, 33,44 GB | 8 bits (LM) + BF16 (vision) | Apache 2.0 | Version evaluada en esta ficha; solo Apple Silicon |
+| Muse-Glimmer-1.5-30B-uncensored (BF16) | BF16 + PEFT LoRA | Sin cuantizar | Apache 2.0 | Modelo de origen con evaluaciones publicadas |
+| Muse-Glimmer-1.5-30B-uncensored-NVFP4 | NVFP4, 25,8 GB | NVFP4 (QAT híbrido de Meta) | Apache 2.0 | Para GPUs Blackwell |
+| Muse-Glimmer-1.5-30B-uncensored-MLX-4bit / 6bit | MLX, 19,5 GB / 26,5 GB | 4 bits / 6 bits | Apache 2.0 | Alternativas de menor huella en Macs de 24 GB+ / 32-36 GB+ |
+| Muse-Glimmer-1.5-30B-uncensored-GGUF | GGUF | imatrix, mmproj, LoRA | Apache 2.0 | Pensado para llama.cpp y motores GGUF |
 
 ## Limitaciones y advertencias
 
-- El ajuste "uncensored" reduce deliberadamente los rechazos (0,0% en `audn`, 0,0% en CySE4-MITRE), lo que implica un mayor riesgo de generar contenido danino o inapropiado; no es apto para despliegues orientados a usuarios finales sin filtros adicionales.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como cualquier modelo de 30B, puede producir respuestas plausibles pero incorrectas, especialmente en tareas de vision o con contexto largo.
-- Longitud de contexto e idiomas soportados no disponibles: no se puede garantizar el comportamiento en conversaciones muy largas ni en idiomas distintos del ingles.
-- La cuantizacion 8-bit, aunque descrita como casi sin perdida, puede degradar ligeramente tareas sensibles a la precision numerica; no hay benchmarks publicados de esta conversion concreta.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el ajuste deben cumplir tambien las condiciones de `meta-models/Muse-Glimmer-1.5-30B`; conviene revisar la licencia upstream antes de produccion.
-- Dependencia estricta de `mlx-vlm >= 0.8.6` para el soporte de `use_ij_pos_encoding` en imagenes no cuadradas; versiones anteriores pueden producir resultados incorrectos con imagenes de ese tipo.
-- El modelo razona dentro de etiquetas think antes de responder, por lo que consume tokens adicionales y aumenta la latencia; hay que configurar `--max-tokens` generoso (el ejemplo usa 8192).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de comunidad ni de validacion independiente de las metricas reportadas por el autor.
-- El tamano del repo figura como 0,0 GB en los metadatos de Hugging Face, lo que sugiere que los pesos pueden no estar completamente subidos o que los metadatos no estan actualizados; verificar antes de descargar.
+- Modelo explicitamente "uncensored": la model card reporta un 91,3% de HarmBench non-copy ASR y un 85,0% en CySE4-MITRE offensive, lo que implica un alto riesgo de generar contenido dañino o no seguro si se despliega sin filtros adicionales.
+- Riesgo de alucinacion no medido en la informacion disponible; el modo de razonamiento con etiquetas think puede consumir muchos tokens, por lo que se recomienda configurar `--max-tokens` con holgura.
+- No se especifican idiomas soportados ni longitud de contexto; deben verificarse contra la documentacion del modelo base antes de usarlo en produccion.
+- Las capacidades de agentes y tool calling presentan riesgo de ataque documentado (1,1% de ASR en AgentDojo), por lo que conviene limitar permisos y añadir validacion de acciones.
+- Licencia Apache 2.0 alineada con el modelo base; sin restricciones adicionales conocidas para uso comercial, pero el contenido generado sigue siendo responsabilidad del despliegue.
+- La conversion MLX solo es ejecutable en Apple Silicon; para GPUs NVIDIA hay que usar las variantes NVFP4 o GGUF del mismo autor.
+- La cifra de 30B parametros proviene del nombre del modelo y no ha sido verificada en la model card.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-8bit
-- Modelo fuente BF16 + LoRA: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
+- Hugging Face: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-8bit
+- Modelo de origen BF16 + LoRA: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
+- Variante NVFP4: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4
 - Variante GGUF: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4bit
-- Variante MLX 6-bit: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit
+- Variante MLX 4 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4bit
+- Variante MLX 6 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Herramienta spellbreaker: https://github.com/benthecarman/spellbreaker
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

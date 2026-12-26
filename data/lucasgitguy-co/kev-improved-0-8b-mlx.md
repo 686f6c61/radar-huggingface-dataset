@@ -2,82 +2,88 @@
 
 ## Resumen
 
-Kev-Improved-0.8B-MLX es la conversión al formato MLX del modelo Kev-Improved-0.8B, desarrollado por el usuario Lucasgitguy-co. No se trata de un modelo de lenguaje generativo convencional, sino de un "decision model" (modelo de decisión) con arquitectura propia y un adaptador LoRA entrenado sobre el checkpoint base. El repositorio contiene únicamente los tensores entrenados en contenedores sin pérdida, con nombres, formas y dtypes originales, y con el SHA-256 de cada tensor verificado tras la escritura.
+Kev-Improved-0.8B-MLX es la conversion al formato MLX del checkpoint original Kev-Improved-0.8B, un modelo de clasificacion de texto de autor unico (Lucasgitguy-co) orientado a decisiones binarias o multiclase. No es un modelo de lenguaje generativo al uso: se etiqueta como `text-classification` y con la etiqueta `decision-model`, y su arquitectura es personalizada, no basada en un transformer estandar compatible con las herramientas habituales.
 
-La relevancia de esta ficha es doble: por un lado, documenta una conversión MLX de un modelo de nicho con muy poca tracción (31 descargas, 0 likes); por otro, ejemplifica un caso de empaquetado de pesos que no es directamente ejecutable con las herramientas estándar del ecosistema. La model card advierte explícitamente de que, al ser una arquitectura personalizada, llama.cpp, Ollama y mlx-lm no pueden ejecutar estos pesos directamente: hay que cargarlos con el script `tensor_export.py` incluido y el código del proyecto.
+La relevancia de esta version MLX es que contiene los mismos 376 tensores que el checkpoint original (verificados valor a valor el 2026-12-08 frente al commit `09c5cc0`), empaquetados como contenedores sin perdida con nombres, formas y dtypes originales, y con el SHA-256 de cada tensor en `parameters.json`. Se publica para ejecucion en Apple Silicon mediante MLX, aunque el autor advierte que ni llama.cpp, ni Ollama, ni mlx-lm pueden ejecutarlo directamente: hay que cargarlo con `tensor_export.py` y el codigo del proyecto.
 
-El modelo base es Kev-Improved-0.8B, con aproximadamente 0,8 mil millones de parámetros según su nombre, licencia Apache 2.0 y etiquetas que lo identifican como modelo de decisión con LoRA y con un "failed-gate" (puerta fallida) en su pipeline de entrenamiento. Los detalles de arquitectura, contexto, idiomas y datos de entrenamiento no están disponibles en la información proporcionada.
+El modelo tiene 0.8B de parametros segun su nombre, licencia Apache 2.0 y un uso previsto restringido a tareas de clasificacion/decision en ingles. El repositorio ocupa 0.0 GB segun Hugging Face, lo que sugiere un peso muy bajo o un empaquetado incompleto en la plataforma; no se proporcionan datos de contexto, cuantizacion ni benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada (no compatible con llama.cpp, Ollama ni mlx-lm); adaptador LoRA sobre el checkpoint base Kev-Improved-0.8B |
-| Parametros totales | Aproximadamente 0,8B (inferido del nombre del modelo; cifra exacta no disponible) |
-| Parametros activos | No aplica (no es un modelo MoE según la informacion disponible) |
+| Arquitectura | Personalizada (custom; no compatible con llama.cpp, Ollama ni mlx-lm) |
+| Parametros totales | 0.8B (segun denominacion del modelo) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo MLX contiene tensores en sus dtypes originales, sin cuantizar) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuye como tensores sin perdida con dtypes originales) |
+| Idiomas soportados | Ingles (`language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedores MLX (arrays MLX) y state dict de PyTorch mediante `tensor_export.py`; existe tambien una version GGUF en otro repo |
-| Tamano del repo | 0,0 GB (2 archivos, 376 tensores) |
-| Libreria | mlx |
-| Modelo base | Lucasgitguy-co/Kev-Improved-0.8B |
+| Formato de pesos | MLX (contenedores sin perdida; carga via `tensor_export.py`; existe variante GGUF y checkpoint original) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es personalizada y no se detalla en la información disponible. La model card indica que los pesos son contenedores sin pérdida de los tensores entrenados, con los nombres, formas y dtypes originales preservados, y que cada tensor tiene su SHA-256 registrado en `parameters.json` y verificado tras la escritura. El modelo se distribuye como un adaptador LoRA (etiqueta `lora`) sobre el checkpoint base Kev-Improved-0.8B, y las etiquetas incluyen `decision-model` y `failed-gate`, lo que sugiere un modelo orientado a tareas de decisión y un fallo en alguna puerta de validación del proceso de entrenamiento.
+La model card indica que la arquitectura es personalizada y que los tensores se distribuyen con nombres, formas y dtypes originales, acompanados de un `parameters.json` con el SHA-256 de cada uno. El modelo deriva de un proceso de ajuste con LoRA sobre el checkpoint Kev-Improved-0.8B (etiquetas `lora`, `base_model:Lucasgitguy-co/Kev-Improved-0.8B` y `base_model:adapter:Lucasgitguy-co/Kev-Improved-0.8B`), y se describe como un `decision-model` con la etiqueta `failed-gate`, lo que sugiere que el entrenamiento incluyo una compuerta de evaluacion que no se supero.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. La model card remite a `training/` en el repositorio de GitHub para explicar cómo se entrenó el modelo y cómo hacer fine-tuning, y a `calibration/README.md` para la calibración aplicable a este repo. El repositorio de herramientas de calibración es `lvw-calibrate`.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas como RLHF o DPO. El autor remite a `training/` dentro del repositorio para los detalles de entrenamiento y ajuste fino, y a `calibration/README.md` para la calibracion aplicable. La verificacion de integridad publicada confirma que los 376 tensores de esta copia MLX son identicos valor a valor a los del checkpoint original, por lo que el comportamiento numerico debe coincidir con el de aquel.
 
 ## Capacidades
 
-- Modelo de decisión: las etiquetas `decision-model` y `lora` indican que el modelo está orientado a tomar decisiones sobre entradas, no a generación de texto libre, aunque la naturaleza exacta de la tarea no está documentada.
-- Carga programática: los pesos se cargan mediante `load_weights` (arrays MLX) o `torch_state` (state dict de PyTorch) desde `tensor_export.py`, lo que permite integrarlos en el código del proyecto original.
-- Verificación de integridad: cada tensor incluye su SHA-256 en `parameters.json`, lo que permite comprobar la integridad de los pesos tras la descarga.
-- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes y capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles.
+- Clasificacion de texto y toma de decisiones (pipeline `text-classification`, etiqueta `decision-model`).
+- Procesamiento en ingles exclusivamente, segun el campo `language`.
+- Ejecucion en Apple Silicon mediante MLX, cargando los tensores con `tensor_export.py` y el codigo del proyecto.
+- Conversion a state dict de PyTorch mediante `torch_state` para reutilizar la red original.
+- No se documentan capacidades de generacion de texto libre, razonamiento multi-paso, codigo, matematicas, vision, audio, tool calling ni function calling.
+- No se documenta soporte de agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Integración en el pipeline del proyecto original: cargar los pesos con `tensor_export.py` y `torch_state` para reproducir el comportamiento del checkpoint base Kev-Improved-0.8B en PyTorch, útil para quien ya trabaja con el código de Gitguy268/kev-improved.
-- Verificación de integridad de pesos en producción: usar los hashes SHA-256 de `parameters.json` para auditar que los tensores desplegados coinciden con el checkpoint original en el commit `09c5cc0`, un requisito habitual en entornos regulados.
-- Evaluación comparativa de formatos: al existir versiones Original, GGUF y MLX del mismo modelo, sirve para comparar el comportamiento de los mismos pesos en distintos runtimes (MLX frente a GGUF) sin cambios numéricos.
-- Investigación sobre modelos de decisión personalizados: el repo documenta un caso de arquitectura no estándar con adaptador LoRA y un fallo de validación (`failed-gate`), útil como referencia metodológica.
-- Desarrollo de herramientas de exportación: el par `tensor_export.py` / `verify_container.py` / `verify_pair.py` sirve como base para construir utilidades de conversión y verificación de contenedores de pesos.
-- Reproducción de calibración: aplicar la calibración descrita en `calibration/README.md` con `lvw-calibrate` para ajustar el modelo a un dominio concreto antes de desplegarlo.
+- Filtrado binario de contenido en pipelines de datos: el modelo puede actuar como clasificador de aceptacion/rechazo sobre textos en ingles, integrándose antes de un paso de entrenamiento o indexacion.
+- Moderacion preliminar en aplicaciones web: al ser un modelo de 0.8B, puede ejecutarse en local en un Mac con Apple Silicon para etiquetar entradas de usuario antes de enviarlas a un LLM mayor.
+- Enrutado de consultas en un sistema multi-modelo: usar la salida de clasificacion para decidir que modelo o herramienta atiende cada peticion.
+- Evaluacion de calidad en anotacion humana: servir como segundo arbitro automatico sobre etiquetas asignadas manualmente en ingles.
+- Pruebas de investigacion sobre modelos de decision de autor unico: el repositorio incluye scripts de entrenamiento, calibracion y verificacion de integridad, utiles para reproducir experimentos.
+- Verificacion de integridad de checkpoints en MLOps: el esquema de SHA-256 por tensor y los scripts `verify_container.py` / `verify_pair.py` permiten auditar que los pesos desplegados coinciden con el original.
+- Prototipado local en macOS: al estar en formato MLX, permite experimentar en un portatil Apple sin GPU dedicada, siempre que se use el codigo del proyecto.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks propios; indica que, al ser los pesos idénticos valor a valor al checkpoint original en el commit `09c5cc0`, los resultados de la tarjeta de Kev-Improved-0.8B se aplican sin cambios a esta copia MLX. No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la tarjeta del modelo original Kev-Improved-0.8B, indicando que sus resultados se aplican sin cambios a esta copia MLX porque los pesos son identicos, pero no se incluyen cifras (MMLU, HumanEval, GSM8K u otras) en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; para un modelo de aproximadamente 0,8B en fp16 se puede estimar en torno a 1,6 GB solo de pesos, más overhead de activaciones y del runtime MLX, pero esta cifra es una estimación general y no un dato del autor.
-- GPU recomendadas: MLX está diseñado para Apple Silicon (M1, M2, M3, M4 y superiores); no se documentan requisitos para GPU NVIDIA o AMD.
-- GPU de consumo: por tamaño, un modelo de 0,8B cabría en cualquier GPU de consumo moderna, pero la arquitectura personalizada impide ejecutarlo con llama.cpp, Ollama o mlx-lm, por lo que la compatibilidad práctica depende de portar el código del proyecto.
-- Opciones de despliegue: carga mediante `tensor_export.py` y el código del proyecto en GitHub; existe una versión GGUF en un repo separado; vLLM, llama.cpp, Ollama, TGI y mlx-lm no pueden ejecutar estos pesos directamente según la model card.
+- VRAM estimada: no disponible de forma explicita. Con 0.8B de parametros, una estimacion orientativa en fp16 seria del orden de 1.6 GB de pesos, pero no se confirma el dtype ni la arquitectura real.
+- GPU recomendadas: no disponibles; el formato MLX esta pensado para Apple Silicon (series M1/M2/M3/M4), no para GPU NVIDIA.
+- Cabe en hardware de consumo: si, previsiblemente en cualquier Mac con chip Apple Silicon y memoria unificada suficiente (8 GB o mas), aunque no se publican requisitos oficiales.
+- Opciones de despliegue: MLX con el codigo del proyecto y `tensor_export.py`; existe variante GGUF en Kev-Improved-0.8B-GGUF, pero el autor advierte que llama.cpp, Ollama y mlx-lm no pueden ejecutar esta arquitectura directamente.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría (modelo de decisión personalizado de 0,8B con LoRA), y las alternativas estándar de 0,8B (por ejemplo, modelos generativos pequeños) no son directamente comparables por arquitectura y tarea.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kev-Improved-0.8B-MLX | 0.8B | No disponible | Clasificacion / decision | Apache 2.0 | Hugging Face (MLX) |
+| Kev-Improved-0.8B | 0.8B | No disponible | Clasificacion / decision | Apache 2.0 | Hugging Face (original) |
+| Kev-Improved-0.8B-GGUF | 0.8B | No disponible | Clasificacion / decision | Apache 2.0 | Hugging Face (GGUF) |
+
+No se han identificado en la informacion disponible modelos comparables de terceros de la misma categoria y tamano; las unicas alternativas documentadas son las otras dos distribuciones del mismo checkpoint, con pesos identicos y distinto formato.
 
 ## Limitaciones y advertencias
 
-- Arquitectura personalizada: llama.cpp, Ollama y mlx-lm no pueden ejecutar estos pesos directamente; es necesario usar el código del proyecto y `tensor_export.py`.
-- El repositorio contiene solo los tensores del adaptador, no un modelo listo para inferencia con herramientas estándar.
-- La etiqueta `failed-gate` sugiere que el entrenamiento no superó alguna validación; conviene revisar `training/` y `calibration/` antes de usarlo en producción.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un adaptador sobre un modelo base conviene verificar también la licencia del checkpoint base.
-- Tracción muy baja (31 descargas, 0 likes): no hay evidencia de uso en producción ni comunidad que valide el modelo.
-- El tamaño del repo figura como 0,0 GB, lo que puede indicar que los pesos no están completamente subidos o que el tamaño se redondea; verificar antes de confiar en la descarga.
+- Arquitectura personalizada: no es ejecutable con llama.cpp, Ollama ni mlx-lm; requiere el codigo del proyecto y `tensor_export.py`.
+- Solo ingles: el campo `language` declara unicamente `en`; no hay soporte multilingue documentado.
+- Etiqueta `failed-gate`: el propio autor marca el modelo como fallido en alguna compuerta de evaluacion, lo que sugiere que no alcanzo los criterios de calidad previstos.
+- Sin benchmarks publicados en esta tarjeta: el rendimiento real no esta cuantificado aqui; hay que consultar la tarjeta del modelo original.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados; al ser un modelo de clasificacion de autor unico con datos de entrenamiento desconocidos, el riesgo de sesgo no esta caracterizado.
+- Longitud de contexto desconocida: no se puede planificar su uso en textos largos sin verificar experimentalmente el limite.
+- Repositorio de 0.0 GB: el tamano reportado por Hugging Face es anormalmente bajo para un modelo de 0.8B, por lo que conviene verificar la descarga completa y la integridad con `parameters.json` antes de usarlo.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de un checkpoint de autor unico conviene revisar tambien las condiciones del modelo base y del codigo asociado en GitHub.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B-MLX
+- Hugging Face (este modelo): https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B-MLX
 - Modelo original: https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B
-- Version GGUF: https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B-GGUF
+- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Kev-Improved-0.8B-GGUF
 - Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/kev-improved
-- Scripts de verificacion: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Scripts de verificacion de integridad: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
 - Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate

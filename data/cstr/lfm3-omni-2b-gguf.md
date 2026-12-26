@@ -2,87 +2,81 @@
 
 ## Resumen
 
-`cstr/lfm3-omni-2b-GGUF` es una conversión a formato GGUF del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por el usuario cstr para su uso con el runtime CrispASR (backend `lfm3-audio`). El modelo original lo desarrolla Liquid AI y combina un codificador de audio, un proyector de audio y un modelo de lenguaje LFM3 de 24 capas, con un total de 1.977.574.160 parámetros. Esta conversión está orientada exclusivamente al reconocimiento automático del habla (ASR): transcripción de audio a texto.
+LFM3-Omni-2B es un modelo multimodal de Liquid AI (2.000 millones de parametros) orientado a reconocimiento automatico del habla y otras modalidades. Esta ficha documenta la conversion a GGUF realizada por el usuario cstr para el runtime CrispASR (backend `lfm3-audio`), que permite ejecutar la parte de voz-a-texto del modelo en entornos CPU/GPU sin depender de PyTorch.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo ASR multilingüe de casi 2.000 millones de parámetros en local mediante GGUF, con dos niveles de cuantización disponibles (F16 y Q8_0) y validación de paridad frente a la implementación original en `transformers`. No obstante, la conversión elimina la torre de visión y no implementa salida de voz, por lo que sus capacidades quedan restringidas a voz a texto en 18 idiomas.
-
-La licencia LFM Open License v1.0 permite uso no comercial e investigación sin coste, y uso comercial solo a entidades con ingresos anuales inferiores a 10 millones de dólares, lo que condiciona su adopción en producción.
+La conversion conserva el codificador de voz, el proyector de audio y el modelo de lenguaje LFM3, pero elimina la torre de vision y no implementa la salida de voz (TTS). Por tanto, solo funciona como ASR en 18 idiomas, con dos cuantizaciones publicadas (F16 y Q8_0) y sin Q4_K por divergencias detectadas en coreano. Es relevante porque ofrece una via ligera y verificada (paridad con el modelo original en tres clips de prueba) para integrar ASR multilingue en pipelines locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo multimodal LFM3 (codificador de audio + proyector de audio + backbone de lenguaje de 24 capas) |
-| Parametros totales | 1.977.574.160 |
-| Parametros activos | no disponible |
+| Arquitectura | LFM3-Omni: codificador de voz (17 capas) + proyector de audio + backbone de lenguaje LFM3 (24 capas), con decodificador de profundidad para salida de voz (no usado en esta conversion) |
+| Parametros totales | 2B (según denominacion del modelo base; alcance del recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 y Q8_0 (no se publica Q4_K) |
+| Tipos de cuantizacion | F16 (3,96 GB) y Q8_0 (2,12 GB); Q4_K no publicado |
 | Idiomas soportados | ar, da, de, el, en, fi, fr, he, it, ja, ko, nl, pl, pt, es, sv, tr, zh (18 idiomas) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | GGUF (ggml), compatible con CrispASR; no intercambiable con los GGUF de llama.cpp de Liquid |
+| Licencia | LFM Open License v1.0 |
+| Formato de pesos | GGUF (GGML), compatible con el backend `lfm3-audio` de CrispASR |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo original LFM3-Omni-2B integra un codificador de audio de 17 capas, un proyector de audio y un backbone de lenguaje LFM3 de 24 capas. En esta conversión GGUF se conservan el codificador de voz, el proyector de audio y el modelo de lenguaje, además de tensores del decodificador de profundidad para salida de voz que no se utilizan. Las normas, sesgos, kernels de convolución, el downsampler convolucional, las compuertas de atención por cabeza y el proyector de audio permanecen en F16/F32 en todos los ficheros.
+La model card de esta conversion no aporta detalles sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO). Lo que si se documenta es la arquitectura de la conversion: el codificador de voz mantiene sus 17 capas, seguido de un proyector de audio y un backbone de lenguaje de 24 capas, con un decodificador de profundidad para codigos de voz que aqui se incluye pero no se utiliza. En todos los ficheros GGUF, las normalizaciones, sesgos, kernels de convolucion, el downsampler convolucional, las puertas de atencion por cabeza y el proyector de audio permanecen en F16/F32.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card de esta conversión no documenta detalles de entrenamiento; remite a la model card original de LiquidAI/LFM3-Omni-2B para uso previsto, evaluación y limitaciones. La validación realizada por el autor es una comprobación de paridad numérica frente a la implementación original en `transformers` (float32, `Lfm3OmniForConditionalGeneration` + `Lfm3OmniProcessor`), no un benchmark de precisión.
+La conversion elimina la torre de vision y no implementa la salida de voz, de modo que el modelo resultante solo realiza transcripcion de voz a texto. Los ficheros estan disenados para el runtime de CrispASR y no son intercambiables con los GGUF de llama.cpp publicados por Liquid. La cuantizacion Q4_K no se publica porque provocaba una divergencia en un particulo coreano (token 108033 en lugar de 13362) en el clip `ko-369`, aunque ingles y aleman eran identicos.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) de audio a texto en 18 idiomas: árabe, danés, alemán, griego, inglés, finés, francés, hebreo, italiano, japonés, coreano, neerlandés, polaco, portugués, español, sueco, turco y chino.
-- Prompt de transcripción documentado: `Perform ASR in <language>.`; la interfaz CrispASR requiere el parámetro `-l` para indicar el idioma.
-- Uso de etiquetas think en el formato de prompt del modelo Omni (la respuesta se abre con etiquetas think vacías).
-- Envoltorio del audio con los tokens `<|vision_start|>` y `<|vision_end|>` en el layout de prompt propio de Omni.
-- No soporta visión: la torre de visión no está incluida, por lo que las entradas de imagen y vídeo no funcionan.
-- No soporta salida de voz: TTS y voz a voz no están implementados.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en esta conversión.
+- Reconocimiento automatico del habla (voz a texto) en 18 idiomas.
+- Uso de la plantilla de prompt `Perform ASR in <language>.` mediante el parametro `-l` de CrispASR.
+- Compatibilidad con el layout de prompt especifico de Omni, con el audio envuelto en etiquetas de vision y respuesta iniciada con etiquetas think vacias.
+- Decodificacion codiciosa (greedy) con `max_new_tokens=1024` y `generation_mode="text"` en el modelo original.
+- Companion opcional `lfm3-liquid-codec-f16.gguf` para decodificar codigos de voz a audio de 24 kHz (TTS), aunque la salida de voz en CrispASR esta en desarrollo.
+- No soporta entrada de imagen ni video (torre de vision eliminada) ni salida de voz en esta conversion.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el modelo convierte audio de reuniones en texto en cualquiera de los 18 idiomas soportados, ejecutándose en local mediante CrispASR con el fichero Q8_0 de 2,12 GB.
-- Subtitulado de contenido audiovisual: generación de transcripciones para vídeo y podcast en múltiples idiomas, con la ventaja de no requerir servicios en la nube ni conexión a internet.
-- Dictado por voz en aplicaciones de escritorio: integración del backend `lfm3-audio` en herramientas de productividad para convertir voz en texto en tiempo real con latencia reducida al ejecutarse en hardware local.
-- Atención al cliente con transcripción de llamadas: conversión de grabaciones de llamadas a texto para su posterior análisis, clasificación o archivado, aprovechando el soporte multilingüe para entornos con clientes de distintos idiomas.
-- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en contenidos de audio y vídeo, con despliegue local que evita el envío de datos sensibles a terceros.
-- Investigación en ASR: uso como modelo de referencia para experimentos de reconocimiento del habla en 18 idiomas, con la ventaja de disponer de una versión F16 de precisión de referencia (3,96 GB) validada frente a la implementación original.
-- Procesamiento de archivos de audio en lote: transcripción masiva de grabaciones (entrevistas, notas de voz, archivos históricos) mediante scripts que invocan `crispasr` con el backend `lfm3-audio`.
+- Transcripcion de reuniones multilingues: el modelo procesa audio en cualquiera de los 18 idiomas soportados y genera transcripcion con un prompt explicito de idioma, adecuado para entornos locales sin conexion.
+- Subtitulado y actas de audio en produccion: integrable via CLI de CrispASR (`crispasr --backend lfm3-audio`) en pipelines de procesamiento por lotes.
+- Asistentes de voz locales: al ejecutarse en GGUF con Q8_0 (2,12 GB), puede desplegarse en equipos modestos como paso ASR previo a un LLM de texto.
+- Analisis de grabaciones de atencion al cliente: transcripcion de llamadas en varios idiomas con un unico modelo de 2B y huella de memoria reducida.
+- Accesibilidad: generacion de subtitulos en tiempo cuasi real para contenido hablado en europeo (es, de, fr, it, pt, nl, sv, da, fi, el) y otros idiomas.
+- Investigacion en ASR comparativo: util como baseline reproducible frente al modelo original, con verificacion de paridad documentada (F16 y Q8_0 identicos en tres clips).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La validación documentada por el autor es una comprobación de paridad frente al modelo original en tres clips (`jfk.wav` en inglés, `ko-369.wav` en coreano y un clip FLEURS en alemán), con transcripciones idénticas en F16 y Q8_0, pero no constituye una evaluación de precisión (WER u otras métricas).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta una verificacion de paridad (`crispasr-diff`) contra el modelo original ejecutado con el codigo de transformers de Liquid: transcripciones identicas en los clips `jfk.wav` (en), `ko-369.wav` (ko) y un clip FLEURS en aleman, con F16 y Q8_0. Se trata de una comprobacion de equivalencia, no de una evaluacion de precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4 GB para el fichero F16 (3,96 GB) y unos 2,2 GB para el fichero Q8_0 (2,12 GB), más el overhead del runtime.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, el modelo cabe en GPUs de consumo con 4-6 GB de VRAM.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM para Q8_0 (por ejemplo, RTX 3050, RTX 3060, RTX 4060) y 6 GB para F16.
-- Opciones de despliegue: CrispASR con el backend `lfm3-audio` (único runtime documentado). Los ficheros no son intercambiables con los GGUF de llama.cpp de Liquid.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: aproximadamente 2,1 GB para Q8_0 y 4 GB para F16 en inferencia, mas overhead del runtime (no confirmado en la informacion disponible).
+- GPU recomendadas: no disponible; al ser un modelo de 2B en GGUF, cabe con holgura en GPUs consumer de 6-8 GB o superiores.
+- Compatible con CPU mediante el runtime CrispASR.
+- Despliegue: backend `lfm3-audio` de CrispASR (CLI `crispasr`); no es compatible con los GGUF de llama.cpp de Liquid. Soporte vLLM, Ollama o TGI no disponible para esta conversion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo base LiquidAI/LFM3-Omni-2B es la alternativa directa en formato nativo (no GGUF), con soporte completo de visión y salida de voz, a diferencia de esta conversión.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| cstr/lfm3-omni-2b-GGUF | 1.977.574.160 | no disponible | LFM Open License v1.0 | GGUF (CrispASR) | Solo ASR; sin visión ni TTS |
-| LiquidAI/LFM3-Omni-2B | no disponible | no disponible | LFM Open License v1.0 | pesos originales | Modelo base completo (visión, voz) |
-| Otros modelos ASR | no disponible | no disponible | no disponible | no disponible | Sin datos en la información disponible |
+| LFM3-Omni-2B (GGUF CrispASR) | 2B | no disponible | 18 | LFM Open License v1.0 | Solo ASR; vision y TTS removidos |
+| LFM3-Audio-2B | no disponible | no disponible | no disponible | LFM Open License v1.0 | Variante de audio de la misma familia; prompt `Perform ASR.` |
+| LFM3-Omni-2B original (Liquid AI) | 2B | no disponible | 18 | LFM Open License v1.0 | Incluye vision y salida de voz |
+| Otros modelos ASR open source | no disponible | no disponible | no disponible | no disponible | Sin datos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta voz a texto: la torre de visión está eliminada y la salida de voz (TTS, voz a voz) no está implementada.
-- Los ficheros no son intercambiables con los GGUF de llama.cpp de Liquid; están diseñados para el runtime CrispASR.
-- No se publica cuantización Q4_K: el autor documenta que cambia una partícula en coreano (`내일 오전의 회의 자료를 보내 주세요.` frente a `내일 오전에 …`) en el clip ko-369.
-- Es obligatorio pasar `-l` en CrispASR: sin ese parámetro se envía el prompt `Perform ASR.`, documentado para LFM3-Audio-2B y no para LFM3-Omni-2B.
-- Riesgo de alucinación: no se documenta en la información disponible, pero es un riesgo inherente a los modelos generativos de ASR; no hay evaluación de WER publicada.
-- Sesgos conocidos: no se documentan en la información disponible.
-- Restricciones de licencia: LFM Open License v1.0 permite uso no comercial e investigación; el uso comercial solo se licencia a entidades con ingresos anuales inferiores a 10 millones de dólares (las organizaciones sin ánimo de lucro cualificadas están exentas para uso no comercial).
-- Los pesos son una versión modificada (convertida de formato, sin torre de visión y cuantizada) de los pesos originales de Liquid AI.
-- La validación de paridad se limita a tres clips; no hay evaluación exhaustiva de precisión ni de rendimiento en producción.
+- La conversion no incluye la torre de vision: imagen y video no funcionan.
+- La salida de voz (TTS, speech-to-speech) no esta implementada en el runtime; el codec companion esta en desarrollo y puede cambiar.
+- No es compatible con los GGUF de llama.cpp de Liquid; el formato esta ligado al runtime CrispASR.
+- La cuantizacion Q4_K no se publica por divergencias observadas en coreano.
+- Es obligatorio pasar `-l` con el idioma; sin el, CrispASR envia un prompt documentado para LFM3-Audio-2B, no para LFM3-Omni-2B.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; se remite a la model card original.
+- Restricciones de licencia: LFM Open License v1.0 permite uso no comercial y de investigacion; el uso comercial solo se licencia a entidades con ingresos anuales inferiores a 10 millones de USD (organizaciones sin animo de lucro exentas para uso no comercial).
+- Los pesos son versiones modificadas (convertidas, sin vision, cuantizadas) de los originales de Liquid AI.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cstr/lfm3-omni-2b-GGUF
+- Repositorio GGUF: https://huggingface.co/cstr/lfm3-omni-2b-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
 - Runtime CrispASR: https://github.com/CrispStrobe/CrispASR

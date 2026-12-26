@@ -2,85 +2,97 @@
 
 ## Resumen
 
-Bayaan-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo Bayaan-4B, desarrollado por Asadbuilds y entrenado sobre el conjunto de datos Ganjina-Urdu (Asadbuilds/GanjinaUrdu). El modelo esta orientado a generacion de texto conversacional en urdu y en ingles, con especial atencion a la escritura nastaliq del urdu, que presenta retos particulares de tokenizacion y representacion en modelos multilingues.
+Bayaan-4B-GGUF es la version cuantizada en formato GGUF de Bayaan-4B, un modelo de lenguaje bilingue urdu-ingles de 4.022.468.096 parametros publicado por Asad (Asadbuilds) bajo licencia Apache-2.0. El modelo original esta disenado para fluidez en urdu Nastaliq canonico, traduccion ingles-urdu, preguntas y respuestas generales y poesia urdu en el formato Mushaira, y esta entrenado sobre el corpus Ganjina-Urdu del mismo autor.
 
-El repositorio contiene cuatro variantes cuantizadas (IQ4_XS, Q4_K_M, Q5_K_M y Q8_0) generadas con una matriz de importancia (imatrix) especifica para urdu nastaliq e ingles, lo que segun el autor busca preservar la fidelidad del urdu en cuantizaciones de 4 bits. El modelo base cuenta con 4.022.468.096 parametros (aproximadamente 4,02 mil millones) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en entornos locales mediante Ollama o llama.cpp.
+Este repositorio no contiene los pesos originales, sino cuatro variantes cuantizadas (IQ4_XS, Q4_K_M, Q5_K_M y Q8_0) generadas con una importance matrix (imatrix) calibrada especificamente con datos de urdu Nastaliq e ingles, lo que preserva la fidelidad en 4 bits mejor que una cuantizacion estandar. Incluye ademas un Modelfile listo para Ollama y es compatible con LM Studio y llama.cpp mediante plantilla ChatML.
 
-Su relevancia actual radica en que cubre un nicho poco atendido: modelos conversacionales de tamano medio (4B) con soporte explicito de urdu en escritura nastaliq, un idioma con cobertura limitada en los modelos abiertos mainstream. La disponibilidad en GGUF con cuantizaciones de 4 a 8 bits permite ejecutarlo en hardware de consumo.
+Su relevancia practica es doble: por un lado, cubre un nicho poco atendido por los modelos abiertos (urdu de alta calidad tipografica y poetica); por otro, ofrece un peso de 4B que cabe en portatiles y GPUs de consumo, con descarga directa mediante `ollama run hf.co/Asadbuilds/Bayaan-4B-GGUF:Q4_K_M`. El repositorio acumula 790 descargas desde su creacion el 18 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer de 4,02B parametros; detalles de arquitectura no publicados en la informacion disponible) |
-| Parametros totales | 4.022.468.096 (aproximadamente 4,02B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (detalle de capas, atencion y activaciones: no disponible) |
+| Parametros totales | 4.022.468.096 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q8_0 (GGUF con imatrix de urdu nastaliq + ingles) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q8_0 (con imatrix urdu-ingles) |
 | Idiomas soportados | urdu (ur), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base Asadbuilds/Bayaan-4B no especifica formato en la informacion disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (pesos originales del modelo base en bf16, segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Bayaan-4B (tipo de transformer, atencion, capas, dimensiones). Se sabe que cuenta con 4.022.468.096 parametros y que fue entrenado sobre el dataset Ganjina-Urdu (Asadbuilds/GanjinaUrdu). No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion.
+La model card no detalla la arquitectura interna del modelo base (numero de capas, cabezas de atencion, tipo de normalizacion, funcion de activacion ni si emplea alguna tecnica de atencion eficiente); solo indica que Bayaan-4B es un modelo de lenguaje bilingue urdu-ingles de 4.022 millones de parametros con pesos originales en bf16 y que usa plantilla de chat ChatML (`<|im_start|>` / `<|im_end|>`). No se especifica si hubo RLHF, DPO u otra fase de alineacion posterior al preentrenamiento.
 
-La innovacion tecnica destacable de esta distribucion es el proceso de cuantizacion: se empleo una matriz de importancia (imatrix) construida especificamente con texto en urdu nastaliq e ingles, en lugar de una imatrix generica. Esto busca reducir la perdida de calidad en la representacion del urdu al comprimir a 4 bits, un aspecto critico porque los scripts nastaliq tienen una alta variabilidad de glifos y ligaduras que suelen degradarse en cuantizaciones agresivas. La model card menciona tambien compatibilidad con endpoints y uso conversacional.
+El entrenamiento se apoya en el corpus Ganjina-Urdu (Asadbuilds/GanjinaUrdu), descrito en la model card como un corpus de preentrenamiento e instrucciones de urdu Nastaliq canonico, con DOI 10.5281/zenodo.25624359. No se publica el numero de tokens, la composicion del dataset ni la mezcla entre urdu e ingles.
+
+La innovacion tecnica destacable de este repositorio concreto es el proceso de cuantizacion: las matrices de importancia se calcularon con datos de urdu Nastaliq e ingles, de modo que las capas mas sensibles a la morfologia y la caligrafia urdu reciben mas precision en los niveles de 4 bits. La model card recomienda `Q4_K_M` como opcion por defecto, `Q5_K_M` para poesia, traduccion y textos largos en urdu, y `Q8_0` como opcion casi sin perdida respecto a bf16.
 
 ## Capacidades
 
-- Generacion de texto conversacional en urdu y en ingles.
-- Soporte de escritura nastaliq en urdu, con cuantizacion optimizada para preservar su fidelidad.
-- Conversaciones multi-turno (etiqueta "conversational" en los metadatos).
-- Compatibilidad con Ollama y con el ecosistema GGUF (llama.cpp y derivados).
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional bilingue urdu-ingles, con foco en fluidez en urdu Nastaliq canonico.
+- Traduccion ingles-urdu.
+- Preguntas y respuestas generales en ambos idiomas.
+- Composicion y continuacion de poesia urdu en el formato Mushaira.
+- Plantilla de chat ChatML y soporte de despliegue en Ollama, LM Studio y llama.cpp.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente, razonamiento multi-paso, vision o audio: no disponible en la informacion proporcionada; las etiquetas del Hub no indican vision ni audio.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en urdu: el modelo puede gestionar conversaciones multi-turno en urdu e ingles, adecuado para servicios dirigidos a comunidades urduparlantes donde otros modelos abiertos tienen cobertura limitada.
-- Asistentes locales en dispositivos de consumo: al distribuirse en GGUF con cuantizaciones Q4_K_M e IQ4_XS, puede ejecutarse en portatiles o equipos sin GPU dedicada mediante Ollama o llama.cpp.
-- Traduccion y redaccion bilingue urdu-ingles: util para generar borradores, resumir o reformular textos entre ambos idiomas en entornos editoriales o administrativos.
-- Educacion y tutoria en urdu: generacion de explicaciones y material didactico en urdu nastaliq, aprovechando la imatrix especifica que preserva la calidad del script.
-- Prototipado de chatbots en investigacion: modelo de 4B con licencia Apache 2.0 que permite experimentar con tecnicas de cuantizacion por idioma y evaluar su impacto en idiomas de bajos recursos.
-- Despliegue en entornos con requisitos de privacidad: la ejecucion local via GGUF evita enviar datos a APIs externas, relevante para organismos que manejan contenido en urdu de forma confidencial.
-- Evaluacion comparativa de cuantizaciones: las cuatro variantes publicadas permiten medir el compromiso entre tamano y calidad en un mismo modelo e imatrix.
+- Traduccion ingles-urdu en produccion editorial: el modelo traduce textos manteniendo registro y ortografia Nastaliq; la variante `Q5_K_M` es la recomendada por el autor para traduccion.
+- Generacion de poesia urdu para aplicaciones culturales: composicion de versos y continuacion de ghazal en el formato Mushaira, tarea para la que el corpus Ganjina-Urdu fue construido.
+- Chatbot de atencion al usuario en urdu para mercados de Pakistan y comunidades de la diaspora: despliegue en Ollama con el Modelfile incluido, con un footprint de 4B apto para servidores modestos.
+- Asistente de escritura para periodismo o redes sociales en urdu: correccion de estilo y reformulacion de borradores con la variante `Q8_0` cuando se busca maxima fidelidad.
+- Inferencia local en portatiles de bajos recursos: la variante `IQ4_XS` es la mas ligera de las cuatro y esta calibrada con imatrix urdu.
+- Evaluacion e investigacion sobre modelos abiertos de bajo recurso: el par modelo + dataset (Ganjina-Urdu) permite reproducir estudios de cuantizacion y de calidad linguistica en urdu.
+- Integracion en pipelines de aplicaciones de escritorio mediante LM Studio o llama.cpp con plantilla ChatML, `temperature=0.6` y `repeat_penalty=1.08` (valores recomendados por el autor).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni evaluaciones especificas de urdu; solo ofrece una guia cualitativa de que cuantizacion elegir segun el caso de uso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto): IQ4_XS y Q4_K_M en torno a 2,5-3,5 GB; Q5_K_M en torno a 3,5-4,5 GB; Q8_0 en torno a 4,5-5,5 GB. El repo completo ocupa 11,9 GB porque incluye las cuatro variantes.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM o mas puede ejecutar las variantes de 4 y 5 bits; para Q8_0 se recomienda 8 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB) o RTX 4090 (24 GB); tambien en CPU con llama.cpp u Ollama, aunque con menor throughput.
-- Opciones de despliegue: Ollama (`ollama run hf.co/Asadbuilds/Bayaan-4B-GGUF:Q4_K_M`), llama.cpp y servidores compatibles con GGUF; la etiqueta endpoints_compatible sugiere soporte en plataformas de inferencia gestionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible como cifra publicada. Como referencia por tamano de parametros (4.022 millones), Q8_0 requiere aproximadamente 4-5 GB de memoria; Q4_K_M ronda 2,5-3 GB; IQ4_XS es la variante mas pequena. Estas estimaciones son orientativas y no las proporciona el autor.
+- El propio autor indica que `IQ4_XS` esta pensado para portatiles de bajos recursos y que `Q4_K_M` es el equilibrio recomendado entre velocidad, tamano y fluidez en urdu.
+- GPU recomendadas (A100, H100, RTX 4090, etc.): no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no confirmado por el autor, pero por tamano de pesos las variantes de 4 bits estan dentro del rango tipico de GPUs de consumo; no se dan modelos concretos.
+- Opciones de despliegue: Ollama (`ollama run hf.co/Asadbuilds/Bayaan-4B-GGUF:Q4_K_M`), LM Studio y llama.cpp (`llama-cli`, plantilla ChatML).
+- Latencia y throughput: no disponible.
+- Tamano total del repositorio: 23,9 GB (incluye las cuatro cuantizaciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Bayaan-4B-GGUF | 4,02B | no disponible | ur, en | Apache 2.0 | GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q8_0) |
-| Gemma 2 2B | 2,6B | 8K | multilingue (no urdu destacado) | Gemma Terms | safetensors, GGUF |
-| Qwen2.5 3B | 3,1B | 32K | multilingue (incluye urdu) | Apache 2.0 | safetensors, GGUF |
-| Llama 3.2 3B | 3,2B | 128K | multilingue (cobertura de urdu limitada) | Llama 3.2 Community | safetensors, GGUF |
+No se dispone en la informacion proporcionada de modelos comparables del mismo autor ni de evaluaciones frente a alternativas bilingues urdu-ingles. La comparativa se limita a las propias variantes del repositorio:
 
-La comparativa se basa en caracteristicas generales conocidas de esos modelos; no hay datos de benchmarks de Bayaan-4B en la informacion disponible para comparar rendimiento real. La diferencia principal de Bayaan-4B es su enfoque explicito en urdu nastaliq con imatrix especifica, frente a modelos multilingues generalistas.
+| Variante | Uso recomendado segun el autor | Notas |
+|---|---|---|
+| IQ4_XS | Portatiles de bajos recursos / RAM reducida | Menor huella, calibrada con imatrix urdu |
+| Q4_K_M | Opcion por defecto | Mejor equilibrio velocidad, tamano y fluidez en urdu |
+| Q5_K_M | Mayor precision | Para poesia, traduccion y textos largos en urdu |
+| Q8_0 | Inferencia local casi sin perdida | Lo mas cercano a los pesos bf16 originales |
+
+Frente a modelos genericos multilingues de 4B (por ejemplo, familias orientadas a 100+ idiomas): no disponible, no hay datos de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre Ganjina-Urdu, los sesgos del dataset se trasladan al modelo.
-- Riesgo de alucinacion: no evaluado; como todo modelo de 4B sin benchmarks publicados, debe validarse antes de uso en produccion.
-- Limitaciones de contexto o idioma: solo se declaran urdu e ingles; la longitud de contexto no esta publicada. La calidad fuera de esos idiomas no esta garantizada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no impone restricciones adicionales conocidas.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado y actualizado el mismo dia (18 de diciembre de 2026), por lo que no hay evidencia de uso en produccion ni validacion comunitaria. No se han publicado benchmarks ni evaluaciones independientes de la calidad de las cuantizaciones con imatrix. La model card no detalla la arquitectura ni el contexto del modelo base.
+- Sesgos conocidos: no se documentan en la model card.
+- Riesgo de alucinacion: no se cuantifica; al ser un modelo de 4B, conviene validar hechos en usos de produccion.
+- Cobertura de idiomas restringida a urdu e ingles; no hay informacion sobre castellano ni otros idiomas.
+- Longitud de contexto no publicada, lo que impide planificar usos con prompts largos o conversaciones multi-turno extensas.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso; no asumirlo en produccion.
+- Licencia Apache-2.0: permite uso comercial con atribucion y cumplimiento de los terminos de la licencia; no obstante, el autor pide citar tanto Bayaan-4B como el dataset Ganjina-Urdu, lo que constituye una peticion academica, no una restriccion legal de la licencia.
+- Los pesos publicados aqui son cuantizaciones de tercer nivel de precision; para tareas criticas de calidad linguistica el autor recomienda `Q5_K_M` o `Q8_0` en lugar de los niveles de 4 bits.
+- Los parametros recomendados de muestreo (`temperature=0.6`, `repeat_penalty=1.08`) son indicaciones del autor sin justificacion empirica publicada.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/Asadbuilds/Bayaan-4B-GGUF
+- Repositorio GGUF: https://huggingface.co/Asadbuilds/Bayaan-4B-GGUF
 - Modelo base: https://huggingface.co/Asadbuilds/Bayaan-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/Asadbuilds/GanjinaUrdu
-- Ejecucion con Ollama: `ollama run hf.co/Asadbuilds/Bayaan-4B-GGUF:Q4_K_M`
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Dataset Ganjina-Urdu: https://huggingface.co/datasets/Asadbuilds/GanjinaUrdu
+- DOI del dataset: https://doi.org/10.5281/zenodo.25624359
+- Perfil del autor: https://huggingface.co/Asadbuilds

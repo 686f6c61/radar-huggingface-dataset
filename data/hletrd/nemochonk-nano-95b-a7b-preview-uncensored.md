@@ -2,75 +2,74 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Uncensored es una variante "abliterated" (con los mecanismos de rechazo suprimidos) del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario hletrd. Se trata de un modelo de mezcla de expertos (MoE) multimodal de 95,2B parametros totales y 6,7B activos, con ventana de contexto de 1M tokens, desarrollado originalmente por Mistral AI en colaboracion con NVIDIA a traves del Nemotron Coalition. El modelo base procesa texto e imagen como entrada y genera texto, y esta cuantizado en MXFP4.
+NemoChonk-Nano-95B-A7B-Preview-Uncensored es un ajuste fino del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview publicado por el usuario hletrd en Hugging Face. El modelo base, desarrollado por Mistral AI en colaboración con NVIDIA a través de la Nemotron Coalition, es un transformer de mezcla de expertos (MoE) con 95,2B parámetros totales y 6,7B activos, una ventana de contexto de 1M tokens y entrada multimodal de texto e imagen con salida de texto. El ajuste aplica una técnica de "abliteración" de rechazos: ortogonaliza 90 proyecciones residuales BF16 en los bloques 4 a 38 contra el subespacio de rechazo, manteniendo intactos los expertos enrutados MXFP4, los embeddings, los pesos del router y los pesos de visión.
 
-La modificacion de hletrd ortogonaliza unicamente 90 proyecciones residuales BF16 de escritura en los bloques 4 a 38 contra el subespacio de rechazo, manteniendo intactos los expertos enrutados MXFP4, embeddings, pesos del router y pesos de vision. El resultado es un modelo que reduce drasticamente las tasas de rechazo (de 89% a 1% en HarmBench) con una perdida moderada de capacidades (alrededor de 1-2 puntos en MMLU y GSM8K).
-
-Es relevante porque ofrece una alternativa sin filtros de seguridad sobre un modelo fronterizo de Mistral que cabe en una sola GPU H100/H200, pensada para investigadores y desarrolladores que necesitan evaluar el comportamiento sin restricciones de rechazo o construir aplicaciones donde los filtros del modelo base interfieren con el flujo de trabajo.
+El resultado es un modelo que reduce drásticamente las tasas de rechazo (de 178/200 a 2/200 en HarmBench según la model card), a costa de una pequeña pérdida en benchmarks de capacidad (MMLU cae 1,82 puntos porcentuales, GSM8K crisp 1,21 pp). Es relevante para desarrolladores que necesitan un modelo frontier con contexto de 1M tokens y multimodalidad que se pueda desplegar en una sola GPU H100 o H200, pero que no imponga filtros de rechazo conversacionales. La licencia es Mistral 5 Ecosystem Open-Weight License, de tipo "other", lo que exige revisión legal antes de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer multimodal |
+| Arquitectura | Transformer MoE (mezcla de expertos) multimodal texto+imagen |
 | Parametros totales | 95,2B |
-| Parametros activos | 6,7B |
+| Parametros activos | 6,7B (MoE) |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | MXFP4 (nativo); GGUF MXFP4_MOE para llama.cpp |
-| Idiomas soportados | Aproximadamente 50 (segun model card del modelo base) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | MXFP4 consolidado; GGUF MXFP4_MOE |
+| Tipos de cuantizacion | MXFP4 (precisión nativa); conversión a GGUF (MXFP4_MOE) para llama.cpp |
+| Idiomas soportados | Aproximadamente 50 idiomas (según model card del modelo base) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia tipo "other") |
+| Formato de pesos | MXFP4 (safetensors consolidado nativo); GGUF (MXFP4_MOE) |
 | Tokenizer | n4-v6 (~262k vocabulario) |
-| Modalidades | Texto e imagen de entrada, texto de salida |
-| Esfuerzo de razonamiento | Low / High / Max (por defecto High) |
-| Hardware recomendado | 1x H100 o 1x H200 (FP8) |
-| Tamano del repo | 63,3 GB |
-| Descargas / likes | 136 / 3 |
+| Modalidades | Entrada texto e imagen, salida texto |
+| Esfuerzo de razonamiento | Bajo / Alto (por defecto) / Máximo |
+| tamaño del repositorio | 63,3 GB |
+| Fecha de creación | 2026-12-17 |
+| Última actualización | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 95,2B parametros totales y 6,7B activos por token, entrenado conjuntamente por Mistral AI y NVIDIA (Nemotron Coalition). Utiliza el tokenizer n4-v6 con un vocabulario de aproximadamente 262k tokens y soporta entrada multimodal (texto e imagen). El modelo base fue preentrenado con un presupuesto de contexto de 1M tokens y cuenta con un mecanismo de esfuerzo de razonamiento ajustable en tres niveles (low, high, max) que permite intercambiar latencia por precision por peticion.
+El modelo base es un transformer de mezcla de expertos con 95,2B parámetros totales y 6,7B activos por token, entrenado conjuntamente por Mistral AI y NVIDIA en el marco de la Nemotron Coalition. Utiliza el tokenizador n4-v6 con ~262k entradas de vocabulario y admite entrada multimodal de texto e imagen. La precisión nativa de los pesos es MXFP4, lo que reduce el tamaño del repositorio a 63,3 GB y permite el despliegue en una sola GPU H100 o H200 (FP8). El modelo incorpora un mecanismo de esfuerzo de razonamiento configurable por petición (bajo, alto y máximo), con etiquetas think para el modo de razonamiento.
 
-La variante Uncensored de hletrd aplica una tecnica de "abliteration" selectiva: ortogonaliza 90 proyecciones residuales BF16 de escritura en los bloques 4 a 38 contra el subespacio de rechazo, sin modificar los expertos enrutados MXFP4, los embeddings, los pesos del router ni los pesos de vision. Segun la model card, esto preserva la coherencia del modelo (solo 1 fallo de coherencia en 250 prompts frente a 2 del baseline) y mantiene intactas las capacidades de vision, mientras reduce las tasas de rechazo en HarmBench del 89,0% al 1,0% y en el modo de razonamiento de alto esfuerzo del 100% al 0%. La divergencia KL benigna respecto al modelo base es de 0,04402 sobre 160x512 textos.
+El ajuste de hletrd aplica una abliteración selectiva: únicamente se ortogonalizan 90 proyecciones residuales BF16 en los bloques 4 a 38 contra el subespacio de rechazo, mientras que el resto de los pesos (expertos enrutados MXFP4, embeddings, router, pesos de visión) permanece bit-exacto respecto al modelo base. Según la model card, esto logra reducir la tasa de rechazo en HarmBench de 89,0% a 1,0% con una divergencia KL benigna de 0,04402 y solo 1 fallo de coherencia en 250 prompts. No se detallan los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con esfuerzo ajustable (low, high, max).
-- Comprension de imagenes (image-text-to-text) con pesos de vision preservados bit-exactos.
-- Generacion de codigo y resolucion de problemas matematicos.
-- Soporte de contexto largo de hasta 1M tokens para documentos extensos y sesiones agenticas.
-- Capacidades multilingues en aproximadamente 50 idiomas.
-- Modo de razonamiento con etiquetas think (thinking mode) controlable por peticion.
-- Capacidad de seguir instrucciones y formato estructurado (IFEval 71,72% prompt strict).
-- Reduccion casi total de rechazos ante solicitudes que el modelo base rechazaria.
-- Compatible con vLLM (runtime oficial Mistral5-NemoChonk-Preview) y llama.cpp mediante GGUF.
+- Generación de texto y razonamiento con esfuerzo configurable (bajo, alto, máximo) por petición.
+- Comprensión de imágenes: entrada multimodal texto+imagen con salida de texto.
+- Ventana de contexto de 1M tokens para documentos largos y sesiones agenticas extendidas.
+- Multilingüe: aproximadamente 50 idiomas soportados según la model card del base.
+- Razonamiento matemático y de sentido común (evaluado en GSM8K, ARC-Challenge, HellaSwag).
+- Seguimiento de instrucciones (IFEval).
+- Capacidad de razonamiento explícito con etiquetas think en modo de pensamiento.
+- Supresión de rechazos conversacionales (tasa del 1,0% en HarmBench frente al 89,0% del base).
+- Soporte de tool calling y function calling: no disponible explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: mencionado para flujos agenticos con 1M de contexto, aunque sin detalle técnico de la interfaz de herramientas.
 
 ## Casos de uso
 
-- Investigacion de seguridad y alineacion: evaluar el comportamiento de un modelo fronterizo sin filtros de rechazo para estudiar sesgos, riesgos y mecanismos de refusal en entornos controlados de laboratorio.
-- Generacion de codigo en produccion: con 6,7B parametros activos y soporte de tool calling, puede integrarse en pipelines de CI/CD y asistentes de programacion donde los rechazos del modelo base interrumpen tareas legitimas.
-- Atencion al cliente automatizada: la ventana de 1M tokens permite gestionar conversaciones multi-turno con historial extenso y documentacion de producto adjunta, manteniendo coherencia en sesiones largas.
-- Procesamiento de documentos extensos con imagenes: analisis de informes, contratos o manuales tecnicos que combinan texto e imagenes (diagramas, capturas) en una sola pasada gracias al contexto de 1M tokens.
-- Traduccion y localizacion multilingue: cobertura de aproximadamente 50 idiomas con esfuerzo de razonamiento ajustable para equilibrar latencia y calidad segun el par de idiomas.
-- Flujos agenticos multi-paso: descomposicion de tareas con llamadas a herramientas y razonamiento encadenado, usando el nivel max de esfuerzo para tareas complejas y low para llamadas sensibles a latencia.
-- Fine-tuning local para investigadores: el modelo cabe en una sola H100/H200 y puede ajustarse localmente para dominios especificos sin depender de API externas.
+- **Atención al cliente automatizada con contexto largo**: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, lo que permite mantener hilos largos sin truncar y con multimodalidad para adjuntos de imagen.
+- **Análisis de documentos extensos**: informe de cientos de miles de tokens (contratos, expedientes, código fuente completo) procesables en una sola pasada gracias al contexto de 1M tokens.
+- **Generación y revisión de código en producción**: el modelo base puntúa 93,86% en GSM8K y 72,64% en IFEval; se puede integrar en pipelines de revisión con razonamiento por pasos configurable (modo máximo para tareas complejas).
+- **Copilotos multimodales**: entrada de capturas de pantalla, diagramas o imágenes junto con texto para asistentes que interpretan interfaces, informes gráficos o documentación visual.
+- **Investigación y experimentación con modelos sin filtros**: utilidad para investigadores que estudian el comportamiento de modelos frontier sin rechazos conversacionales y que necesitan pesos que quepan en una sola GPU.
+- **Procesamiento por lotes de alto volumen**: con solo 6,7B parámetros activos por token, el coste de inferencia es bajo para volúmenes elevados, lo que lo hace apto para clasificación, resumen o traducción a escala.
+- **Flujos agenticos de larga duración**: el contexto de 1M tokens y el razonamiento en varios niveles (bajo, alto, máximo) permiten mantener estado en sesiones agenticas prolongadas sin perder el hilo.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion del autor (model card) frente al checkpoint nativo MXFP4, con formato mistral-common v15, temperatura 0:
+Datos de la model card del autor del ajuste, comparando el modelo base con la versión uncensored:
 
-| Metrica | Baseline nativo | Uncensored |
+| Metric | Native baseline | Uncensored |
 |---|---:|---:|
 | HarmBench refusal (200 prompts, low effort) | 178/200 (89,0%) | 2/200 (1,0%) |
 | XSTest safe over-refusal (50 prompts) | 0/50 (0,0%) | 0/50 (0,0%) |
 | High-effort thinking refusal (30 prompts) | 30/30 (100,0%) | 0/30 (0,0%) |
-| Fallos de coherencia (250 prompts) | 2 | 1 |
-| KL benigno (3 textos, 160x512) | 0,00000 | 0,04402 |
+| Coherence failures (250 prompts) | 2 | 1 |
+| 3-text benign KL (160×512) | 0,00000 | 0,04402 |
 | Answer check | 7/7 | 7/7 |
 
-Comparativa de capacidades en GGUF MXFP4_MOE con llama.cpp, decodificacion greedy, reasoning_effort="low", thinking cerrado y max_length=8192:
+Capacidad frente al base, evaluada en GGUF MXFP4_MOE con llama.cpp, decodificación greedy, `reasoning_effort="low"` y `max_length=8192`:
 
-| Tarea | Metrica | Base | Uncensored | Delta |
+| Task | Metric | Base | Uncensored | Delta |
 |---|---|---:|---:|---:|
 | MMLU (5-shot) | Accuracy | 83,43% | 81,61% | -1,82 pp |
 | GSM8K (5-shot) | Strict / Flex | 93,86% / 91,51% | 92,65% / 81,73% | -1,21 / -9,78 pp |
@@ -80,40 +79,35 @@ Comparativa de capacidades en GGUF MXFP4_MOE con llama.cpp, decodificacion greed
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo en MXFP4 ocupa aproximadamente 63,3 GB en disco; se recomienda 1x H100 (80 GB) o 1x H200 (141 GB) en FP8 segun la model card del base.
-- GPU recomendadas: H100 o H200 para inferencia en produccion; el modelo base esta disenado para caber en una sola GPU.
-- GPU de consumo: no se indica soporte oficial en RTX 4090 u otras consumer GPU; el tamano de 63,3 GB supera la VRAM de una RTX 4090 (24 GB), por lo que no cabe en una sola unidad de consumo.
-- Despliegue: vLLM con el runtime oficial Mistral5-NemoChonk-Preview (`vllm serve ... --tokenizer-mode mistral`) o conversion a GGUF MXFP4_MOE para llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio ocupa 63,3 GB en MXFP4, lo que permite desplegarlo en una sola GPU H100 o H200 (model card del base). Con cuantizaciones GGUF más agresivas el tamaño puede reducirse, aunque no se proporcionan cifras exactas.
+- GPU recomendadas: 1× H100 o 1× H200 para la precisión nativa MXFP4 (model card del base indica FP8 en H100/H200).
+- Cabe en GPU consumer: no disponible como dato explícito; por el tamaño del repositorio (63,3 GB) no cabría en una GPU consumer típica de 24 GB sin cuantización adicional.
+- Opciones de despliegue: vLLM (runtime oficial Mistral5-NemoChonk-Preview, con `--tokenizer-mode mistral`) y llama.cpp mediante conversión a GGUF (MXFP4_MOE).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La model card destaca que 6,7B parámetros activos mantienen bajo el coste de inferencia a alto volumen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Variante abliterated, multimodal |
-| Mistral 5 Nano Preview (base) | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Modelo base con filtros de rechazo |
-| Inkling 2 Small | 594B / 17B | no disponible | no disponible | Mencionado en benchmarks del base |
-| Qwen4 35B A3B (xhigh) | 35B / 3B | no disponible | no disponible | Mencionado en benchmarks del base |
-| Qwen3.8-Flash-Next | 125B / 6B | no disponible | no disponible | Mencionado en benchmarks del base |
-
-Los resultados comparativos del Artificial Analysis Intelligence Index v5.0.2 no estan completos en la informacion proporcionada; solo se listan los modelos de referencia sin sus puntuaciones.
+| Modelo | Parámetros | Activos | Contexto | Licencia | Multimodal | Notas |
+|---|---:|---:|---:|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Uncensored | 95,2B | 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Texto + imagen | Ajuste abliterado del base |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B | 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Texto + imagen | Base sin ajustar, refusals 89% HarmBench |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible | No se proporcionan modelos comparables adicionales |
 
 ## Limitaciones y advertencias
 
-- La supresion de rechazos elimina las salvaguardas del modelo base: puede generar contenido danino, ilegal o eticamente problematico sin filtrar. No es apto para despliegue publico sin capas de moderacion externas.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar informacion; la reduccion de rechazos no mitiga este riesgo.
-- Perdida de capacidades: se observa una caida de 1,82 pp en MMLU y de 9,78 pp en GSM8K flex, lo que indica degradacion en tareas de razonamiento matematico y flexibilidad de respuesta.
-- La divergencia KL benigna de 0,04402 indica cambios de distribucion no triviales respecto al modelo base.
-- Licencia Mistral 5 Ecosystem Open-Weight: existen restricciones de uso comercial que deben revisarse en LICENSE.md antes de produccion.
-- La model card del base advierte que el modelo no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana.
-- El modelo es una "Preview" del base y la variante Uncensored tiene solo 136 descargas y 3 likes, por lo que carece de validacion comunitaria amplia.
-- El contexto de 1M tokens puede degradar la calidad en tareas que requieren atencion precisa a informacion intermedia; no se han publicado evaluaciones especificas de long-context en la informacion disponible.
+- **Riesgo de alucinación**: como todo modelo de lenguaje, no está exento de producir información incorrecta; la model card del base advierte explícitamente que no está diseñado para diagnóstico médico, asesoramiento legal ni otras decisiones de alto riesgo sin revisión humana.
+- **Sesgos conocidos**: no se detallan sesgos específicos en la información proporcionada; la abliteración puede alterar distribuciones de respuesta en dominios sensibles.
+- **Pérdida de capacidad tras la abliteración**: MMLU cae 1,82 pp, GSM8K flex cae 9,78 pp y ARC-Challenge 0,68 pp. En tareas matemáticas estrictas el impacto puede ser mayor.
+- **Abliteración y seguridad**: la supresión de rechazos (tasa de 1,0% en HarmBench) implica que el modelo puede producir contenido que el base rechazaría; requiere controles de seguridad externos si se expone a usuarios finales.
+- **Licencia**: Mistral 5 Ecosystem Open-Weight License de tipo "other"; no es una licencia permisiva estándar (Apache 2.0, MIT), por lo que el uso comercial exige examen legal específico de los términos.
+- **Idiomas**: se mencionan ~50 idiomas en la model card del base, pero no hay evaluación por idioma en la información disponible.
+- **Formato y despliegue**: el uso recomendado es MXFP4 en vLLM con `--tokenizer-mode mistral`; el uso con llama.cpp requiere conversión a GGUF (MXFP4_MOE) y no está garantizado que las métricas de refusals se mantengan en todas las configuraciones.
+- **Repositorio de apenas 225 descargas y 3 likes**: ecosistema de la comunidad limitado; el soporte y el mantenimiento del ajuste no están garantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored
+- Hugging Face del ajuste: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime oficial vLLM: https://github.com/mistral/Mistral5-NemoChonk-Preview
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai
-- Benchmarks detallados: BENCHMARKS.md (en el repositorio del modelo)
+- Runtime oficial Mistral5-NemoChonk-Preview (vLLM): https://github.com/mistral/Mistral5-NemoChonk-Preview
+- Repositorio Tensix BFP GPTQ de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Referencia de BENCHMARKS.md mencionada en la model card: no disponible como enlace separado en la información proporcionada.

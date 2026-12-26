@@ -2,101 +2,109 @@
 
 ## Resumen
 
-Nemotron-Labs Cascade-3 30B-A3B es un modelo de mezcla de expertos (MoE) desarrollado por NVIDIA, orientado a programación agéntica: ingeniería de software, uso de terminal y llamadas a herramientas. El modelo combina capas Mamba, capas de atención y capas de expertos, con 30.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, y admite hasta 1 millón de tokens de contexto. Es un modelo solo de texto.
+Cuantizacion en formato MLX, generada con GPTQ y el esquema de bits por componente JANG, del modelo NVIDIA Nemotron-Labs Cascade-3 30B-A3B. El autor del repositorio es roman220220 (IPSupport LLC), que parte del checkpoint BF16 original de NVIDIA y lo reduce a un paquete de 16,7 GB de pesos en 3 bits efectivos para ejecucion local en Apple Silicon. El modelo base es un transformer hibrido con mezcla de expertos (MoE) de 30.000 millones de parametros totales y unos 3.000 millones activos por token, disenado para codigo agentico, uso de terminal y llamadas a herramientas.
 
-La ficha corresponde a una conversión cuantizada de terceros: roman220220 ha aplicado cuantización GPTQ con bits por componente (denominada JANG) y la ha convertido al formato MLX para su ejecución en Apple Silicon. El resultado ocupa 16,7 GB de pesos y está pensado para Macs con 24 GB de memoria unificada, aunque el propio autor advierte de que el margen es ajustado y recomienda una build alternativa de 22 GB si el equipo lo permite.
+La relevancia de esta ficha esta en que permite ejecutar un modelo MoE de 30B en Macs de 24 GB de memoria unificada, algo inviable con los pesos BF16 (unos 60 GB). El coste medido es un aumento de perplejidad del 7,4 % en codigo y del 7,8 % en wikitext-2 frente al BF16, con una coincidencia del token top-1 del 82,5-88,0 %. Es una version "small" de dos builds publicadas por el mismo autor; la de 22 GB conserva mas calidad.
 
-Su relevancia radica en que permite ejecutar localmente un MoE de 30B con contexto muy largo en hardware de consumo de Apple, a cambio de una pérdida de calidad medible (aumento de perplejidad de en torno al 7-8 % frente al modelo en BF16).
+El modelo es solo texto, admite hasta 1M de tokens de contexto y utiliza etiquetas de razonamiento (modo "thinking") por defecto, desactivable mediante `enable_thinking: false` en `chat_template_kwargs`. La licencia es OpenMDW 1.1, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba + atención + mezcla de expertos (tipo `nemotron_h`) |
-| Parametros totales | 30B (según el nombre del modelo base; recuento no verificado) |
-| Parametros activos | Aproximadamente 3B por token (MoE) |
-| Longitud de contexto | Hasta 1M tokens (modelo base) |
-| Tipos de cuantizacion | GPTQ con bits por componente (JANG), grupo de 64: atención, expertos compartidos y cabeza de salida a 8 bits; capas Mamba y embeddings a 6 bits; expertos enrutados up/down a 4/3 bits |
-| Idiomas soportados | No disponible |
-| Licencia | OpenMDW License Agreement 1.1 (etiquetada como `other`) |
-| Formato de pesos | MLX (`safetensors`), librería `mlx` |
-| Tamano del repositorio | 16,8 GB (pesos: 16,7 GB) |
-| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
-| Pipeline | text-generation |
-| Fecha de creacion | 2026-12-23 |
+| Arquitectura | Transformer hibrido con capas Mamba, atencion y expertos (MoE); tipo declarado `nemotron_h` |
+| Parametros totales | 30B (aprox., segun la model card) |
+| Parametros activos | 3B (aprox., segun la model card, formato A3B) |
+| Longitud de contexto | Hasta 1M de tokens |
+| Tipos de cuantizacion | GPTQ con bits por componente (JANG), group size 64: 8 bits en atencion, expertos compartidos y cabeza de salida; 6 bits en capas Mamba y embeddings; 3-4 bits en expertos enrutados (up 4 bits, down 3 bits); redondeo simple en cabeza de salida y embeddings. 3-bit efectivo declarado en tags |
+| Idiomas soportados | No disponible (solo se indica que es un modelo de texto) |
+| Licencia | OpenMDW License Agreement 1.1 (`other`, `openmdw-1.1`) |
+| Formato de pesos | Safetensors para MLX (`mlx`, `safetensors`), repositorio de 16,8 GB con 16,7 GB de pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido que intercala capas Mamba (modelo de espacio de estados), capas de atención y capas de expertos en una configuración MoE. Con 30B parámetros totales y unos 3B activos por token, el coste de inferencia por token es comparable al de un modelo denso de 3B, mientras que la capacidad representacional se acerca a la de un modelo de 30B. El contexto máximo declarado es de 1M tokens, lo que lo hace adecuado para tareas sobre repositorios completos o sesiones largas de agente.
+El modelo base es un MoE hibrido de NVIDIA que combina capas de espacio de estado (Mamba), capas de atencion y capas de expertos enrutados. Con 30B de parametros totales y unos 3B activos por token, el coste de inferencia por token es comparable al de un modelo denso de 3B, pero la capacidad representacional es la de un 30B. Admite un contexto declarado de hasta 1 millon de tokens y esta orientado a tareas de ingenieria de software, uso de terminal y tool calling.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización de esta ficha se realizó con GPTQ y asignación de bits por componente (JANG) con grupo de 64, calibrada con 64 secuencias de 512 tokens (mitad de wikitext-2 de entrenamiento, mitad código Python). La cabeza de salida y los embeddings usan redondeo simple. El pipeline de cuantización está publicado en el repositorio `quant-ternary` del autor.
+De los datos de entrenamiento del modelo base no se dispone informacion en el material consultado: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si esta documentado es el proceso de cuantizacion realizado por roman220220: GPTQ con asignacion de bits por componente (JANG), group size 64, calibrado con 64 secuencias de 512 tokens, mitad de `wikitext-2` train y mitad codigo Python de la libreria estandar. La cabeza de salida y los embeddings usan redondeo simple en lugar de GPTQ. El pipeline de cuantizacion esta publicado en el repositorio `quant-ternary`, carpeta `nemotron-extreme-quant`.
+
+Las mediciones publicadas frente al BF16 en MLX, sobre 20 secuencias de 512 tokens de `wikitext-2` test y de codigo de la libreria estandar de Python, son las siguientes: perplejidad 6,904 frente a 6,404 en wikitext-2 (+7,8 %, KL 0,153, coincidencia de token top-1 del 82,5 %) y 4,019 frente a 3,742 en codigo (+7,4 %, KL 0,124, top-1 del 88,0 %).
 
 ## Capacidades
 
-- Generación de texto en modo conversacional.
-- Razonamiento con modo de pensamiento: el modelo piensa antes de responder y puede desactivarse pasando `enable_thinking: false` en `chat_template_kwargs`.
-- Programación agéntica: ingeniería de software, uso de terminal y llamadas a herramientas (tool use), según la descripción del modelo base.
-- Soporte de tool calling / function calling (etiquetado como `tool-use`).
-- Contexto de hasta 1M tokens en el modelo base, útil para agentes multi-paso y repositorios grandes.
-- Modelo solo de texto: no hay capacidades de visión ni audio.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y conversacion multi-turno con plantilla de chat.
+- Modo de razonamiento activado por defecto (etiquetas think), desactivable con `enable_thinking: false` en `chat_template_kwargs`.
+- Codigo: generacion, depuracion y correccion de errores; en la model card el build resolvio un bug de tipo off-by-one y dos prompts aritmeticos sencillos en una prueba de humo.
+- Tool calling y function calling, con una llamada a herramienta correcta verificada en la prueba de humo.
+- Uso de terminal y flujos agenticos de varios pasos por encima del prompting: el modelo base esta etiquetado como `agentic-coding` y `tool-use`.
+- Contexto largo de hasta 1M de tokens, utiles para repositorios completos o sesiones prolongadas.
+- Solo texto: no hay soporte de vision ni audio.
+- Multilingue: no hay lista de idiomas disponible en la informacion consultada.
 
 ## Casos de uso
 
-- Agente de programación local en macOS: el modelo puede analizar repositorios, proponer parches y ejecutar comandos de terminal mediante tool calling, con la ventaja de que todo el procesamiento ocurre en el equipo del desarrollador sin enviar código a servicios externos.
-- Asistente de refactorización con contexto largo: gracias al contexto de hasta 1M tokens del modelo base, puede cargar varios ficheros de un proyecto y razonar sobre dependencias entre ellos en una sola sesión.
-- Automatización de tareas de terminal: integrado como agente que interpreta instrucciones en lenguaje natural y genera llamadas a herramientas para operaciones de shell, adecuado por su entrenamiento específico en uso de terminal.
-- Chat técnico con API compatible con OpenAI: mediante `mlx_lm.server` se expone un endpoint local que puede conectarse a clientes existentes, útil para prototipos y pruebas sin coste de API.
-- Revisión de código y detección de errores: el autor verificó que la build corrige un error off-by-one, lo que indica capacidad para tareas de depuración acotadas; encaja en pipelines de revisión previa a commit.
-- Educación y experimentación con MoE cuantizados: sirve para estudiar el impacto de la cuantización por componentes en un MoE de 30B, con métricas de perplejidad y KL publicadas frente al BF16.
-- Asistente personal offline en Apple Silicon: para usuarios que priorizan privacidad, la build cabe en Macs de 24 GB y no requiere conexión a red.
+- Agente de codigo en local sobre Apple Silicon: el modelo puede analizar, parchear y probar repositorios usando tool calling y un contexto de hasta 1M de tokens, sin enviar codigo a la nube.
+- Automatizacion de terminal: tareas encadenadas de shell donde el modelo interpreta la salida de comandos y decide el siguiente paso, con la ventaja de que la inferencia ocurre en el propio Mac.
+- Asistente de depuracion interactivo: sesiones multi-turno en las que se pega un stack trace y el fragmento relevante del codigo, aprovechando el contexto largo para no truncar archivos enteros.
+- Servidor compatible con OpenAI en macOS: `mlx_lm.server` expone una API HTTP con la que conectar clientes existentes (editores, scripts, agentes) apuntando a `localhost`.
+- Generacion de codigo en pipelines de CI locales: scripts que llaman al servidor MLX para generar tests o documentacion en pre-commit, con coste marginal cero y sin dependencia de red.
+- Prototipado de agentes con razonamiento visible: el modo thinking permite inspeccionar la traza de razonamiento durante el desarrollo de prompts y herramientas, y desactivarlo despues para reducir latencia.
+- Evaluacion de cuantizaciones: por sus metricas de perplejidad y KL publicadas frente al BF16, sirve como referencia para comparar esquemas de cuantizacion en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de degradación de la cuantización frente al modelo BF16 en MLX, medidas sobre 20 × 512 tokens de wikitext-2 test y de código de la biblioteca estándar de Python:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este build cuantizado. Las unicas metricas disponibles son las mediciones de degradacion de la cuantizacion frente al BF16 en MLX:
 
-| Texto | PPL BF16 | PPL esta build | KL | Mismo token top |
-|---|---|---|---|---|
-| wikitext | 6,404 | 6,904 (+7,8 %) | 0,153 | 82,5 % |
-| código | 3,742 | 4,019 (+7,4 %) | 0,124 | 88,0 % |
+| Metrica | BF16 | Este build (3-bit JANG small) | Diferencia |
+|---|---|---|---|
+| Perplejidad, wikitext-2 test | 6,404 | 6,904 | +7,8 % |
+| Perplejidad, codigo Python | 3,742 | 4,019 | +7,4 % |
+| KL divergencia, wikitext-2 | — | 0,153 | — |
+| KL divergencia, codigo | — | 0,124 | — |
+| Coincidencia token top-1, wikitext-2 | — | 82,5 % | — |
+| Coincidencia token top-1, codigo | — | 88,0 % | — |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para esta build cuantizada. Las puntuaciones de NVIDIA corresponden al modelo en BF16. El autor indica que no se ha medido la velocidad en Mac. Como prueba de humo, la build resolvió dos problemas aritméticos pequeños, corrigió un error off-by-one e hizo una llamada a herramienta correcta.
+Medido sobre 20 secuencias de 512 tokens por conjunto. Las puntuaciones publicadas por NVIDIA corresponden al modelo BF16, no a este build. La velocidad en Mac no esta medida.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan 16,7 GB; en un Mac de 24 GB el margen es ajustado, por lo que se recomienda cerrar aplicaciones y mantener el contexto corto.
-- GPU recomendadas: Apple Silicon con al menos 24 GB de memoria unificada. No hay builds para CUDA en esta ficha; para GGUF existen builds de la comunidad del mismo modelo base.
-- Cabe en GPU de consumo: sí, en Macs de 24 GB o superiores; no está pensado para GPUs NVIDIA de consumo en este formato.
-- Despliegue: `mlx-lm` (`mlx_lm.server`) y la aplicación LLMTray para macOS, que ofrece API compatible con OpenAI. No aplica vLLM, TGI ni llama.cpp para este formato MLX.
-- Latencia y throughput: no medidos por el autor.
+- Memoria: los pesos ocupan 16,7 GB, por lo que el modelo cabe en Macs con 24 GB de memoria unificada, aunque de forma ajustada; el autor recomienda cerrar otras aplicaciones y mantener el contexto corto.
+- GPU: disenado para Apple Silicon via MLX. No esta pensado para CUDA y no se ha validado en GPUs NVIDIA.
+- Consumer GPU: no aplica directamente; para tarjetas NVIDIA habria que usar el build GGUF del mismo autor (`Nemotron-Labs-Cascade-3-30B-A3B-GGUF-jang-imatrix`), con memoria estimada no disponible en la informacion consultada.
+- Despliegue: `mlx-lm` (`mlx_lm.server --model roman220220/Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang-small --temp 1.0 --top-p 0.95`), o la aplicacion LLMTray en macOS con API compatible con OpenAI.
+- Alternativa de mayor calidad: el build de 22 GB (`Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang`) si la memoria del equipo lo permite.
+- Latencia y throughput: no disponibles; no se han medido en Mac.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| Esta build (Cascade-3 30B-A3B JANG small) | 30B totales / ~3B activos | Hasta 1M (base) | GPTQ JANG 3-8 bits, 16,7 GB | OpenMDW 1.1 | MLX |
-| Cascade-3 30B-A3B JANG (build de 22 GB) | 30B totales / ~3B activos | Hasta 1M (base) | GPTQ JANG, 22 GB | OpenMDW 1.1 | MLX |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (BF16) | 30B totales / ~3B activos | Hasta 1M | BF16 | OpenMDW 1.1 | Safetensors |
+| Modelo | Parametros | Activos/token | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Este build (Cascade-3 30B-A3B, GPTQ JANG small, MLX) | 30B | 3B | 1M | OpenMDW 1.1 | Safetensors MLX, 16,7 GB | PPL +7,4-7,8 % frente a BF16 |
+| Cascade-3 30B-A3B, GPTQ JANG, MLX | 30B | 3B | 1M | OpenMDW 1.1 | Safetensors MLX, 22 GB | Build mas grande del mismo autor, menor perdida |
+| Cascade-3 30B-A3B, GGUF JANG imatrix | 30B | 3B | 1M | OpenMDW 1.1 | GGUF | Orientado a llama.cpp, no validado aqui |
+| Nemotron-Labs Cascade-3 30B-A3B (BF16 original) | 30B | 3B | 1M | OpenMDW 1.1 | Safetensors BF16 | Referencia de calidad, licencia de NVIDIA |
 
-La build de 22 GB del mismo autor reduce la pérdida de calidad respecto a esta build de 17 GB; el modelo BF16 es la referencia de calidad pero no cabe en Macs de 24 GB. No se dispone de comparación con modelos de otras familias en la información proporcionada.
+No se comparan con modelos de otros fabricantes porque no hay datos de benchmarks en la informacion disponible que permitan una comparacion rigurosa; las unicas cifras publicadas son de perplejidad frente al BF16.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad medible: la perplejidad aumenta un 7,8 % en wikitext y un 7,4 % en código frente al BF16, con una coincidencia del token top del 82,5 % y 88,0 % respectivamente. El autor recomienda la build de 22 GB si el equipo lo permite.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni de tasas de alucinación para esta build; al ser una cuantización agresiva (expertos enrutados a 3-4 bits), el riesgo puede ser mayor que en el modelo original.
-- Contexto: aunque el modelo base admite hasta 1M tokens, en un Mac de 24 GB el margen de memoria es muy reducido y el contexto práctico será mucho menor.
-- Idiomas: no se especifican los idiomas soportados; no hay garantía de buen rendimiento en castellano.
-- Licencia: OpenMDW 1.1, la misma del modelo base; es responsabilidad del usuario verificar las condiciones de uso comercial y cumplir con los términos del modelo original.
-- Garantía: el repositorio es una conversión de terceros proporcionada "tal cual", sin garantía; IPSupport LLC no entrenó el modelo y no se responsabiliza de sus salidas.
-- Rendimiento en producción: no se ha medido la velocidad de inferencia en Mac; las pruebas realizadas son una prueba de humo, no una evaluación exhaustiva.
-- Requiere código personalizado (`custom_code`) y la librería `mlx`; no es directamente portable a otros runtimes sin reconversión.
+- La perdida por cuantizacion es apreciable: +7,8 % de perplejidad en texto y +7,4 % en codigo, con una coincidencia de token top-1 del 82,5 % en wikitext-2. Para tareas sensibles a la precision, el build de 22 GB o el BF16 son preferibles.
+- En Macs de 24 GB de memoria unificada el margen es muy estrecho: el contexto largo de 1M de tokens no sera practicable con este build, ya que la cache KV consume memoria adicional.
+- Riesgo de alucinacion presente como en cualquier LLM; el modo thinking no lo elimina y aumenta el consumo de tokens.
+- Comportamiento agentico y tool calling verificado solo con una prueba de humo (una llamada correcta); no hay evaluacion sistematica de fiabilidad en agentes.
+- Solo texto: no hay capacidades multimodales.
+- Idiomas soportados no documentados; el rendimiento fuera del ingles no esta verificado.
+- Licencia OpenMDW 1.1: es una licencia con terminos propios, no una licencia permisiva tipo Apache o MIT. Conviene revisar el fichero `LICENSE` y los terminos del modelo base antes de uso comercial.
+- El repositorio es una conversion de terceros, distribuida "as is" y sin garantias; el autor no ha entrenado el modelo ni responde por sus salidas.
+- La infraestructura de la model card incluye promocion de productos del autor (LLMTray, IPSupport Code); no afecta al funcionamiento del modelo, pero conviene separar el contenido tecnico de la promocion.
+- Codigo personalizado: el repo usa `custom_code`, por lo que la ejecucion requiere confiar en el codigo del repositorio (MLX lo carga con `trust_remote_code` segun el caso).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/roman220220/Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang-small
+- Repositorio Hugging Face: https://huggingface.co/roman220220/Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang-small
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Build alternativa de 22 GB: https://huggingface.co/roman220220/Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang
-- Builds GGUF de la comunidad: https://huggingface.co/models?other=base_model:quantized:nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Pipeline de cuantización: https://github.com/rromenskyi/quant-ternary/tree/main/nemotron-extreme-quant
-- LLMTray (aplicación macOS): https://www.ipsupport.us/llmtray/
+- Build MLX de 22 GB: https://huggingface.co/roman220220/Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang
+- Build GGUF: https://huggingface.co/roman220220/Nemotron-Labs-Cascade-3-30B-A3B-GGUF-jang-imatrix
+- Pipeline de cuantizacion: https://github.com/rromenskyi/quant-ternary/tree/main/nemotron-extreme-quant
+- LLMTray (aplicacion macOS): https://www.ipsupport.us/llmtray/
+- LLMTray (repositorio): https://github.com/ipsupport-llc/llmtray
 - IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/

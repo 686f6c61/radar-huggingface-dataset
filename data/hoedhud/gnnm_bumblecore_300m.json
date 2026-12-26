@@ -5,7 +5,7 @@
   "author": "Hoedhud",
   "url": "https://huggingface.co/Hoedhud/GNNM_bumblecore_300m",
   "created_at": "2026-11-27T21:18:08.000Z",
-  "updated_at": "2026-12-24T23:51:57.000Z",
+  "updated_at": "2026-12-26T03:09:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 6522,
+  "downloads_30d": 6750,
   "trending_score": 0,
   "parameters": 336118784,
   "parameters_human": "336.1M",

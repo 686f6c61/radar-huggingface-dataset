@@ -2,111 +2,102 @@
 
 ## Resumen
 
-seatbelt-pii-tagger 2026.12.1 es un etiquetador de tokens (token classification) de 35 millones de parámetros desarrollado por el usuario CJHwong, pensado para detectar datos personales (PII) y secretos en texto. Está afinado a partir del modelo base microsoft/Multilingual-MiniLM-L12-H384 y soporta inglés, chino simplificado (zh-Hans) y chino tradicional (zh-Hant).
+seatbelt-pii-tagger 2026.12 es un modelo de etiquetado de tokens (token classification) de 35,4 millones de parametros desarrollado por CJHwong, derivado de microsoft/Multilingual-MiniLM-L12-H384. Su proposito es detectar datos personales (PII) y secretos —contrasenas, claves API, tokens de acceso, numeros de tarjeta, identificadores nacionales— en texto generado o procesado por agentes de codigo: prompts, respuestas de agentes, llamadas a herramientas y salida de herramientas. El autor lo describe como un proyecto personal de aprendizaje, no como un producto.
 
-El modelo se orienta específicamente a texto de desarrolladores: prompts, respuestas de agentes, llamadas a herramientas y salidas de herramientas de agentes de programación. Se distribuye en dos formatos de despliegue principales: un grafo ONNX int8 de 35,6 MB para CPU y un paquete Core ML fp16 de 69 MB para la Apple Neural Engine. Además, incluye un segundo modelo pequeño ("judge", `judge.int8.onnx`) que revisa los secretos que ninguna regla ha detectado.
+El modelo etiqueta 18 tipos de entidades con esquema BIOES (73 clases en la cabeza de clasificacion) y cubre ingles, chino simplificado y chino tradicional. Se distribuye principalmente en formatos optimizados para inferencia local: un grafo ONNX int8 de 35,6 MB para CPU y un paquete Core ML fp16 de 69 MB para Apple Neural Engine, acompanados de un segundo modelo auxiliar ("judge") en ONNX int8. Los pesos PyTorch en safetensors tambien estan disponibles para su uso con `transformers`.
 
-Su relevancia práctica radica en su uso como hook por prompt que marca datos personales y secretos antes de que el texto salga de la máquina. Con 35 millones de parámetros y latencias de milisegundos en CPU, es una alternativa ligera frente a modelos de PII de mayor tamaño, con una licencia permisiva Apache 2.0.
+Su relevancia actual radica en que aborda la fuga de datos sensibles en flujos de agentes de IA, un riesgo creciente en despliegues de coding agents. Con un contexto de ventana de 400 caracteres por fragmento y latencias de 0,4 ms (ANE) a 1,4 ms (CPU int8), esta disenado como un hook ligero por prompt, no como un sistema de anonimizacion completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (base: microsoft/Multilingual-MiniLM-L12-H384) con cabeza de clasificación de tokens BIOES de 73 clases |
-| Parametros totales | 35.449.033 (35M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de hasta 400 caracteres; el paquete Core ML rellena (pad) a 64, 128, 256 o 512 tokens |
-| Tipos de cuantizacion | int8 (ONNX), fp16 (Core ML), fp32 (ONNX y safetensors) |
-| Idiomas soportados | Inglés (en), chino simplificado (zh-Hans), chino tradicional (zh-Hant) |
+| Arquitectura | BERT (Multilingual-MiniLM-L12-H384), token classification con cabeza de 73 clases (18 tipos BIOES) |
+| Parametros totales | 35.449.033 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas de hasta 400 caracteres por fragmento; Core ML rellena a 64, 128, 256 o 512 tokens |
+| Tipos de cuantizacion | int8 (ONNX), fp16 (Core ML), fp32 (PyTorch/ONNX completo) |
+| Idiomas soportados | Ingles, chino simplificado (zh-Hans), chino tradicional (zh-Hant) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (model.int8.onnx, model.onnx), Core ML (model.mlpackage), judge.int8.onnx |
+| Formato de pesos | safetensors, ONNX (int8 y fp32), Core ML (mlpackage fp16), ONNX int8 del modelo judge |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de tokens basado en un transformer tipo BERT, construido sobre microsoft/Multilingual-MiniLM-L12-H384. La cabeza de clasificación usa el esquema BIOES (Begin, Inside, End, Single, Outside) sobre 18 tipos de entidad, lo que da 73 clases en total (18 tipos × 4 etiquetas BIOES + Outside). Los 18 tipos cubren: `person`, `email`, `phone`, `address`, `date` (solo fecha de nacimiento), `url`, `account_number`, `secret`, `national_id`, `passport`, `license_plate`, `username`, `nhi_card`, `company_id`, `driver_license`, `medical_license`, `military_id` y `household_no`.
+El modelo se basa en Multilingual-MiniLM-L12-H384 (arXiv:1611.04234), una variante destilada de BERT con 12 capas y dimension oculta 384, adaptada para etiquetado de secuencias. Sobre ella se anade una cabeza de token classification con 73 clases que codifican 18 tipos de entidad en formato BIOES (Begin, Inside, End, Single, Outside). El pipeline de inferencia divide el texto en ventanas de hasta 400 caracteres, ejecuta cada una de forma independiente y decodifica las puntuaciones de tokens en spans de caracteres.
 
-Los datos de entrenamiento provienen de varios conjuntos publicados: nvidia/Nemotron-PII, ai4privacy/pii-masking-openpii-1.5m, Wismut/nym-pii-multilingual-data, gretelai/synthetic_pii_finance_multilingual, gretelai/gretel-pii-masking-en-v1 y un conjunto propio del autor (CJHwong/seatbelt-pii-tagger-data). No se especifica en la información disponible el número exacto de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. El autor indica que el código permite reconstruir el modelo mediante `reproduce.sh`.
-
-Como innovación destacable, el pipeline de inferencia no usa solo la red: divide el texto en ventanas de hasta 400 caracteres, decodifica las puntuaciones de tokens en spans de caracteres, aplica una cadena de reglas que descarta figuras públicas, lugares, URLs de documentación, buzones compartidos e identificadores de código, y finalmente un modelo "judge" independiente (ONNX int8, ~3 ms por valor) revisa los secretos que ninguna regla detectó.
+El entrenamiento utiliza una combinacion de datasets PII publicos y propietarios: nvidia/Nemotron-PII, ai4privacy/pii-masking-openpii-1.5m, Wismut/nym-pii-multilingual-data, gretelai/synthetic_pii_finance_multilingual, gretelai/gretel-pii-masking-en-v1 y CJHwong/seatbelt-pii-tagger-data. El informe tecnico publicado indica que el metodo y los resultados de la revision 2026.10 estan documentados en su repositorio. No se especifica el numero total de tokens de entrenamiento ni si hubo RLHF o DPO. La revision 2026.12 introduce mejoras en deteccion de contrasenas cortas en codigo (59 % frente a 47 % en 2026.10) y una reduccion marcada de falsos positivos en identificadores benignos (19 % frente a 77 %).
 
 ## Capacidades
 
-- Detección de PII en texto con 18 tipos de entidad mediante etiquetado BIOES.
-- Detección de secretos en prosa: contraseñas, PIN, códigos de un solo uso, claves de API, tokens de acceso y códigos de seguridad de tarjeta.
-- Detección de identificadores regionales de Taiwán: número de tarjeta del seguro nacional de salud (健保卡號), número de negocio (統一編號), número de hogar (戶號) y número de identidad nacional (身分證字號).
-- Soporte multilingüe limitado a inglés, chino simplificado y chino tradicional.
-- Procesamiento por ventanas de hasta 400 caracteres, con inferencia independiente por ventana.
-- Ejecución en CPU (ONNX int8) y en Apple Neural Engine (Core ML fp16).
-- Integración como hook por prompt en el proyecto agent-seatbelt.
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo generativo.
+- Deteccion de 18 tipos de PII y secretos: persona, email, telefono, direccion, fecha de nacimiento, URL, numero de cuenta, secreto (contrasena, PIN, OTP, clave API, token, codigo de seguridad), identificador nacional, pasaporte, matricula de vehiculo, nombre de usuario, tarjeta NHI de Taiwan, numero de empresa taiwanes, permiso de conducir, licencia medica, identificacion militar y numero de hogar de Taiwan.
+- Etiquetado BIOES a nivel de token con 73 clases.
+- Procesamiento multilingue limitado a ingles, chino simplificado y chino tradicional.
+- Ejecucion optimizada en CPU (ONNX int8) y Apple Neural Engine (Core ML fp16).
+- Capacidad de dicotomia PII / no-PII: distingue personas privadas de figuras publicas, buzones compartidos y direcciones de referencia.
+- Soporte de post-procesado mediante cadena de reglas y un modelo auxiliar "judge" para secretos no detectados por reglas.
+- Sin soporte de vision, audio, tool calling ni agentes; es un componente de filtrado pasivo.
 
 ## Casos de uso
 
-- Hook de privacidad en agentes de programación: el modelo se ejecuta como paso previo al envío de prompts, respuestas de agente, llamadas a herramientas y salidas de herramientas, marcando PII y secretos antes de que el texto abandone la máquina. Es adecuado por su baja latencia (0,4 ms por ventana en Neural Engine, 1,4 ms en CPU) y su tamaño reducido.
-- Protección de secretos en texto libre: detecta contraseñas, claves de API y tokens de acceso escritos en frases naturales (por ejemplo, "pegué X en el chat"), un caso que la versión 2026.12 no cubría bien y que la 2026.12.1 recupera hasta un 94 % de detección en prueba ciega.
-- Filtrado de datos personales en documentación técnica y registros: al procesar ventanas de hasta 400 caracteres y aplicar una cadena de reglas que descarta figuras públicas y URLs de documentación, reduce falsos positivos en textos con identificadores de código.
-- Cumplimiento en flujos de desarrollo con datos de usuarios: puede integrarse en pipelines internos para marcar correos, teléfonos, direcciones y números de cuenta antes de almacenar o compartir registros.
-- Despliegue en portátiles Apple: el paquete Core ML fp16 se ejecuta en la Neural Engine con 0,4 ms por ventana, lo que permite usarlo en local sin GPU dedicada.
-- Despliegue en servidores sin GPU: el grafo ONNX int8 de 35,6 MB funciona en CPU, lo que facilita su inclusión en contenedores ligeros o entornos con recursos limitados.
-- Detección de identificadores taiwaneses en aplicaciones localizadas: cubre tarjeta NHI, número de negocio, número de hogar y número de identidad nacional, útil para flujos de atención al cliente en Taiwán.
+- Hook de protector de privacidad en agentes de codigo: se integra como paso previo al envio de prompts y salidas de herramientas para bloquear o redactar PII antes de que el texto salga de la maquina, con latencias de 0,4–1,4 ms por ventana.
+- Deteccion de secretos en repositorios y logs: identifica claves API, tokens de acceso y contrasenas embebidas en codigo o trazas de ejecucion, bloqueandolas antes de su commit o envio a servicios externos.
+- Redaccion de datos en herramientas de depuracion: filtra numeros de tarjeta, identificadores nacionales y telefonos en salidas de herramientas de agentes de soporte.
+- Cumplimiento de privacidad en pipelines locales de texto: actua como primera capa de sanitizacion en flujos con datos en ingles o chino antes de almacenar o reenviar contenido.
+- Analisis de texto financiero sintetico: detecta cuentas y numeros de tarjeta en datos de entrenamiento o validacion de modelos con datasets tipo gretelai.
+- Filtrado selectivo en servidores de agentes: el servidor elige automaticamente entre Core ML y ONNX segun el hardware, permitiendo desplegar un mismo filtro en Mac con Apple Silicon y en Linux con CPU.
+- Revision de permisos y credenciales en documentacion interna: marca contrasenas, handles y tokens en textos multilingues (ingles, chines simplificado y tradicional).
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan el modelo con OpenAI Privacy Filter, Redact model, Redact hook y NVIDIA GLiNER-PII. "Ours" indica un conjunto construido para este modelo; "Public" indica un conjunto publicado.
+| Conjunto | Metric | Raw | + cadena y judge | OpenAI Privacy Filter | Redact model | Redact hook | NVIDIA GLiNER-PII |
+|---|---|---:|---:|---:|---:|---:|---:|
+| tw_bench | typed F1 (mayor mejor) | 0,834 | **0,843** | 0,684 | 0,336 | 0,376 | 0,593 |
+| zh_bench | any overlap F1 (mayor mejor) | **1,000** | 0,993 | 0,937 | 0,717 | 0,717 | 0,596 |
 
-| Conjunto | Origen | Métrica | Raw | + chain y judge | OpenAI Privacy Filter | Redact model | Redact hook | NVIDIA GLiNER-PII |
-|---|---|---|---|---|---|---|---|---|
-| tw_bench | público | typed F1 (mayor es mejor) | **0.845** | 0.844 | 0.684 | 0.336 | 0.376 | 0.593 |
-| zh_bench | público | any overlap F1 (mayor es mejor) | **0.999** | **0.999** | 0.937 | 0.717 | no disponible | no disponible |
-
-Además, la model card reporta métricas de la prueba ciega de detección de secretos en prosa entre versiones:
-
-| Versión | Secretos detectados en prueba ciega (mayor es mejor) | IDs inocuos marcados (menor es mejor) |
-|---|---|---|
-| 2026.10 | 93 % | 75 % |
-| 2026.12 | 82 % | 32 % |
-| 2026.12.1 | 94 % | 11 % |
-
-La model card también indica que los spans del paquete Core ML coinciden con los de la red PyTorch fp32 en todas las filas menos 93 de 33.479 comparadas (medido sobre 2026.10, con la misma forma de red).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; este es un modelo de clasificacion de tokens, no generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en CPU; el grafo ONNX int8 ocupa 35,6 MB y el paquete Core ML fp16 ocupa 69 MB. El modelo completo en fp32 (safetensors) ronda los 142 MB de pesos (35,4M parámetros).
-- GPU recomendadas: no requiere GPU. En Apple Silicon usa la Neural Engine; en el resto de entornos se ejecuta en CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin aceleración, dado su tamaño.
-- Opciones de despliegue: ONNX Runtime (model.int8.onnx o model.onnx con `PII_TAGGER_FP32=1`), Core ML en Apple Silicon, y PyTorch/transformers con `BertForTokenClassification.from_pretrained` usando `model.safetensors` y `config.json`. El servidor del hook se arranca con `bash hooks-pii/hook/run-server.sh tagger --port 9123`.
-- Latencia: 0,4 ms por ventana en Neural Engine (mediana) y 1,4 ms por ventana en CPU con el grafo int8 (Apple M5 Pro, 400 ventanas de benchmark). El modelo judge tarda aproximadamente 3 ms por valor en CPU.
-- Throughput: no disponible.
+- Inferencia en CPU: ONNX int8 de 35,6 MB; latencia aproximada de 1,4 ms por ventana en Apple M5 Pro (400 ventanas de benchmark).
+- Inferencia en Apple Neural Engine: Core ML fp16 de 69 MB; latencia aproximada de 0,4 ms por ventana mediana en Apple M5 Pro.
+- Recurso de memoria: el modelo cabe en cualquier GPU consumer; con 35,4 millones de parametros, el uso de VRAM/rAM es del orden de decenas de MB segun cuantizacion (no se publican cifras exactas).
+- GPU recomendadas: no se especifican GPU dedicadas; el diseno prioriza CPU y Apple Neural Engine.
+- Opciones de despliegue: servidor de agent-seatbelt (`bash hooks-pii/hook/run-server.sh tagger --port 9123`), `transformers` con `BertForTokenClassification` (safetensors), ONNX Runtime y Core ML.
+- Modelo auxiliar judge: `judge.int8.onnx` siempre en CPU, aproximadamente 3 ms por valor.
+- Throughput: no disponible de forma agregada; latencias por ventana de 0,4–1,4 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | tw_bench typed F1 | zh_bench any overlap F1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| seatbelt-pii-tagger 2026.12.1 | 35M | Ventanas de 400 caracteres | 0.845 (raw) / 0.844 (+ chain y judge) | 0.999 | Apache 2.0 | Hugging Face y GitHub |
-| OpenAI Privacy Filter | no disponible | no disponible | 0.684 | 0.937 | no disponible | no disponible |
-| Redact model | no disponible | no disponible | 0.336 | 0.717 | no disponible | no disponible |
-| Redact hook | no disponible | no disponible | 0.376 | no disponible | no disponible | no disponible |
-| NVIDIA GLiNER-PII | no disponible | no disponible | 0.593 | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / metodo | Resultado tw_bench | Resultado zh_bench | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| seatbelt-pii-tagger 2026.12 | 35,4 M | 400 caracteres por ventana | **0,843** | 0,993 | Apache 2.0 | Hugging Face, GitHub |
+| OpenAI Privacy Filter | no disponible | no disponible | 0,684 | 0,937 | no disponible | no disponible |
+| Redact model | no disponible | no disponible | 0,336 | 0,717 | no disponible | no disponible |
+| Redact hook | no disponible | no disponible | 0,376 | 0,717 | no disponible | no disponible |
+| NVIDIA GLiNER-PII | no disponible | no disponible | 0,593 | 0,596 | no disponible | no disponible |
+
+Los valores de la comparativa corresponden a los benchmarks publicados en la model card; no se dispone de detalles adicionales (tamano, contexto, licencia) de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés, chino simplificado y chino tradicional. Cualquier otro idioma queda fuera de alcance.
-- Tipos de entidad: solo cubre los 18 tipos listados. No detecta identificadores de empleado, direcciones IP, números de historia clínica, nombres de empresa, ocupaciones, edades ni otros cuasi-identificadores.
-- No apto para usos que requieran recall completo, como anonimización legal. El propio autor lo declara fuera de alcance.
-- Es un proyecto personal de aprendizaje, no un producto; no hay garantías de soporte ni de mantenimiento.
-- Riesgo de falsos positivos y falsos negativos: en la prueba ciega de secretos en prosa, la versión 2026.12.1 marca un 11 % de IDs inocuos y detecta un 94 % de secretos; en código detecta algo menos de secretos que la versión 2026.12 y menos nombres que la 2026.10.
-- La cadena de reglas descarta figuras públicas, lugares, URLs de documentación, buzones compartidos e identificadores de código, lo que puede eliminar entidades legítimas en algunos contextos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni asume responsabilidad.
-- El modelo no es generativo: no soporta razonamiento, tool calling ni conversación multi-turno.
-- El pipeline depende de ventanas de 400 caracteres; entidades que crucen el límite de una ventana podrían no detectarse correctamente.
+- Fuera de alcance: idiomas distintos del ingles, chino simplificado y chino tradicional.
+- No detecta identificadores fuera de los 18 tipos definidos, como numeros de empleado, IP o numeros de historia clinica.
+- No detecta nombres de empresa, ocupaciones, edades ni cuasi-identificadores.
+- Advertencia explicita: no es apto para usos que requieran recall completo, como anonimizacion legal.
+- Regresiones conocidas en 2026.12: un 18 % mas de marcas en texto periodistico chino y una perdida de hasta 0,005 F1 en tw_bench y zh_bench frente a 2026.10.
+- La deteccion de PII se limita a personas privadas; figuras publicas, buzones compartidos, lineas publicas y direcciones de referencia se excluyen por diseno.
+- Las fechas solo se marcan si son fechas de nacimiento.
+- Es un proyecto personal de aprendizaje, no un producto; sin garantias de soporte ni de exactitud en produccion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si la ventana de 400 caracteres provoca perdida de contexto en entidades largas no cubiertas por las reglas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cjhwong/seatbelt-pii-tagger
 - Repositorio GitHub: https://github.com/CJHwong/seatbelt-pii-tagger
-- Notas de versión 2026.12.1: https://github.com/CJHwong/seatbelt-pii-tagger/blob/main/docs/release_2026.12.1.md
-- Informe técnico: https://github.com/CJHwong/seatbelt-pii-tagger/blob/main/docs/technical_report.md
+- Notas de version 2026.12: https://github.com/CJHwong/seatbelt-pii-tagger/blob/main/docs/release_2026.12.md
+- Informe tecnico: https://github.com/CJHwong/seatbelt-pii-tagger/blob/main/docs/technical_report.md
 - Tablas de resultados: https://github.com/CJHwong/seatbelt-pii-tagger/experiments/compare/runs/tables.md
-- Proyecto agent-seatbelt: https://github.com/CJHwong/agent-seatbelt
+- Repositorio del hook: https://github.com/CJHwong/agent-seatbelt
+- Dataset propio: https://huggingface.co/datasets/CJHwong/seatbelt-pii-tagger-data
 - Modelo base: https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384
-- Conjunto de datos propio: https://huggingface.co/datasets/CJHwong/seatbelt-pii-tagger-data
+- Paper de referencia (arXiv): https://arxiv.org/abs/1611.04234

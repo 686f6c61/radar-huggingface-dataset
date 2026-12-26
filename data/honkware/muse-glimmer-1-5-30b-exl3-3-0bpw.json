@@ -5,7 +5,7 @@
   "author": "Honkware",
   "url": "https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-3.0bpw",
   "created_at": "2026-12-18T23:06:22.000Z",
-  "updated_at": "2026-12-24T20:54:00.000Z",
+  "updated_at": "2026-12-25T07:49:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 482,
+  "downloads_30d": 579,
   "trending_score": 0,
   "parameters": 7300811136,
   "parameters_human": "7.30B",

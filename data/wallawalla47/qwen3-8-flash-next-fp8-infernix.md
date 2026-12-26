@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8-Infernix es un artefacto de cuantizacion y empaquetado del modelo Qwen3.8-Flash-Next-FP8 de Qwen, preparado por el usuario wallawalla47 para el motor de inferencia Infernix, un runtime en C++/CUDA. El modelo base es un transformer MoE multimodal (image-text-to-text) con 48 capas, 512 expertos enrutados por capa con top-10, un drafter MTP y torre de vision. El artefacto reorganiza los pesos para que el modelo pueda ejecutarse en una unica GPU RTX 5090 de 32 GB mediante una arquitectura de tiers que combina VRAM, RAM fijada en host, CPU y SSD.
+Qwen3.8-Flash-Next-FP8-Infernix es un artefacto de conversion y empaquetado, publicado por el usuario wallawalla47, del checkpoint oficial Qwen/Qwen3.8-Flash-Next-FP8 de Qwen para el motor de inferencia Infernix, un runtime escrito en C++/CUDA. No es un modelo entrenado desde cero: es una redistribucion bit-exacta del modelo FP8 original, con los pesos reorganizados en cinco ficheros propietarios `.infernix` de 32 GB cada uno (mas una quinta parte de 4,69 GB) y con la tabla PLE de n-gramas separada en volumenes externos.
 
-La relevancia de este repositorio radica en que demuestra una via practica para ejecutar un MoE de gran tamano (24.576 expertos FP8 enrutados, 112,6 GiB) en hardware de consumo, manteniendo los pesos del modelo principal y de la torre de vision bit-exactos respecto al checkpoint original de Qwen. El autor advierte explicitamente que es trabajo de aficionado, generado en gran parte con asistencia de IA, y que puede estar incompleto o contener imprecisiones. El repositorio ocupa 324,1 GB e incluye el modelo dividido en cinco partes, volumenes de tablas n-gram PLE y un adaptador de bucle opcional.
+El modelo subyacente es un transformer MoE multimodal (image-text-to-text) de 48 capas con 512 expertos enrutados por capa y top-10 de activacion, un drafter MTP integrado y una torre de vision. El objetivo declarado es ejecutar el modelo en una unica RTX 5090 de 32 GB mediante el tiering de expertos por SSD de Infernix: los 24.576 expertos FP8 enrutados (112,6 GiB) no caben en 96 GB de RAM, de modo que el motor mantiene en RAM fijada los que caben, lee el resto del artefacto y cachea en VRAM los mas usados, con calculo parcial en CPU de los fallos de cada capa.
+
+Es relevante porque demuestra una via practica de inferencia de un MoE de gran tamano en hardware de consumo con precision FP8 y resultados identicos bit a bit al checkpoint original en el modelo principal y en la torre de vision. El propio autor advierte que es trabajo hobby, generado en gran parte con asistencia de IA, y que es el artefacto mas preciso pero tambien el mas lento de la familia Infernix.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con MTP drafter y torre de vision |
+| Arquitectura | Transformer MoE multimodal con drafter MTP y torre de vision; 48 capas, 512 expertos enrutados por capa (top-10) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (top-10 de 512 expertos enrutados por capa; 48 capas) |
+| Parametros activos | no disponible (top-10 de 512 expertos enrutados por capa) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (E4M3FN con escalas BF16 128x128); MTP drafter cuantizado adicionalmente |
+| Tipos de cuantizacion | FP8 E4M3FN con escalas de tile BF16 128x128 en los expertos; BF16/FP32 sin cambios en el resto; MTP drafter cuantizado adicionalmente; tabla PLE en FP8, BF16, BF16 P12 o NVFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (license_name: qwen-community-1.0) |
-| Formato de pesos | `.infernix` (5 partes), `.ngram` (volumenes PLE), `config.json` solo como metadatos |
+| Licencia | Qwen Community License 1.0 (`license_name: qwen-community-1.0`, campo Hub `license: other`) |
+| Formato de pesos | `.infernix` (5 partes, formato propietario del motor Infernix); tabla PLE en `.ngram` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal de 48 capas con 512 expertos enrutados por capa y seleccion top-10, acompanado de un drafter MTP (multi-token prediction) y una torre de vision, lo que le permite procesar entradas image-text-to-text. El artefacto Infernix conserva bit-exactos los codigos E4M3FN de cada experto y las escalas BF16 128x128, asi como los tensores BF16 y FP32, respecto al checkpoint original de Qwen. Infernix ejecuta los expertos con activaciones BF16 en aritmetica entera exacta y un unico redondeo, de modo que el resultado produce los mismos bits independientemente de donde se ejecute el experto (VRAM, PCIe, CPU o SSD). Solo el drafter MTP, que propone tokens para que el modelo completo los verifique, se cuantiza adicionalmente.
+La arquitectura corresponde al checkpoint Qwen3.8-Flash-Next en FP8: 48 capas, 512 expertos enrutados por capa con top-10, un drafter MTP (multi-token prediction) para decodificacion especulativa y una torre de vision que lo habilita para tareas image-text-to-text. El repositorio no entrena el modelo, sino que preserva exactamente sus tensores: los 24.576 expertos enrutados (112,6 GiB en FP8) conservan sus codigos E4M3FN y sus escalas de tile BF16 128x128, y el resto de tensores BF16 y FP32 mantienen sus valores.
 
-El modelo base Qwen3.8-Flash-Next-FP8 es el checkpoint oficial de Qwen del que deriva este artefacto. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Como innovacion tecnica destacable, el artefacto incorpora el mecanismo de decodificacion especulativa mediante DFlash2 (drafter de 776 MB de Inco AI, empaquetado para Infernix), que acelera la decodificacion entre un 8 y un 11 % respecto al drafter MTP propio, y hasta un 26 % en codigo con muestreo. Tambien se incluye un adaptador de bucle (Loop Adapter, de Jason Titus, licencia MIT) con cuatro archivos.
+La innovacion tecnica esta en el runtime y en el empaquetado. Infernix calcula los expertos con activaciones BF16 en aritmetica entera exacta y redondea una sola vez, de forma que la salida tiene los mismos bits independientemente de donde se ejecute el experto (VRAM, PCIe, CPU o SSD). Solo el drafter MTP, que propone tokens para que el modelo completo los verifique, se cuantiza de forma adicional. La tabla PLE de n-gramas (320.001.536 filas) es un volumen aparte que se lee en bloques aleatorios de 4 KiB desde un NVMe o se mantiene en RAM si cabe.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline tag: image-text-to-text, tag conversational).
-- Procesamiento de imagenes mediante torre de vision, con soporte de entradas image-text-to-text.
-- Razonamiento y generacion de codigo (el autor reporta ganancias de decodificacion especulativa en tareas de codigo con muestreo).
-- Decodificacion especulativa con MTP drafter y con DFlash2 drafter externo.
-- Ejecucion en hardware Blackwell (RTX 5090) mediante el motor Infernix en C++/CUDA.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en un solo turno y multiturno (tag `conversational`).
+- Procesamiento multimodal de entrada imagen y texto (`pipeline_tag: image-text-to-text`).
+- Razonamiento y generacion de codigo, segun la categoria del modelo base.
+- Decodificacion especulativa con el drafter MTP propio y soporte opcional del drafter externo DFlash2 de Inco AI, con `--draft-tokens auto`.
+- Ejecucion en hardware Blackwell de consumo (RTX 5090) mediante tiering SSD, cache VRAM y calculo parcial en CPU.
+- Salida bit-exacta respecto al checkpoint Qwen en modelo principal y torre de vision.
+- Soporte de idiomas: no disponible.
+- No se menciona soporte de tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en una RTX 5090 de 32 GB: el artefacto esta disenado para ejecutar un MoE de gran tamano en una sola GPU de consumo mediante el tier de expertos en SSD, la cache de VRAM y el computo parcial en CPU. Es adecuado para desarrolladores que quieren ejecutar un modelo multimodal de Qwen sin acceso a GPUs de 96 GB o superiores.
-- Investigacion sobre decodificacion especulativa: el repositorio permite comparar el drafter MTP propio con el drafter DFlash2 externo (776 MB) usando `--spec dflash2 --draft-model`, con ganancias reportadas del 8-11 % y hasta el 26 % en codigo con muestreo.
-- Evaluacion de cuantizacion bit-exacta: al conservar los codigos E4M3FN y las escalas BF16 128x128, el artefacto sirve para validar si la aritmetica entera exacta de Infernix reproduce los bits del checkpoint de Qwen en distintos backends (VRAM, PCIe, CPU, SSD).
-- Aplicaciones de vision-lenguaje en local: al incluir torre de vision y pipeline image-text-to-text, puede emplearse para tareas de descripcion de imagenes, VQA o extraccion de informacion de documentos, siempre que el hardware cumpla los requisitos del tier de expertos.
-- Prototipado de asistentes conversacionales con contexto largo: el tag conversational y el diseno MoE con 512 expertos por capa lo hacen adecuado para prototipos de chat, aunque la longitud de contexto no esta documentada.
-- Despliegue mediante servidor Infernix: el comando `infernix-serve` permite servir el modelo como servicio, util para entornos de investigacion que necesitan una API local sin depender de servicios en la nube.
+- Inferencia multimodal local en hardware de consumo: el reparto entre VRAM, RAM fijada, SSD y CPU permite ejecutar un MoE de 48 capas con vision en una unica RTX 5090 de 32 GB, algo inviable con el checkpoint completo en memoria.
+- Investigacion sobre precision numerica en motores de inferencia: el paquete sirve para validar que un runtime C++/CUDA reproduce bit a bit la salida del modelo FP8 oficial, incluidos los codigos E4M3FN y las escalas de tile.
+- Desarrollo y benchmark de tecnicas de decodificacion especulativa: el repositorio permite comparar el drafter MTP nativo con el drafter DFlash2 de 776 MB pasando `--spec dflash2 --draft-model`, con ganancias declaradas del 8-11 % y del 26 % en codigo muestreado.
+- Prototipado de asistentes visuales en local: con la torre de vision bit-exacta se pueden construir flujos de descripcion de imagenes, extraccion de texto y pregunta-respuesta sobre imagenes sin enviar datos a la nube.
+- Evaluacion de estrategias de cacheo de expertos: los ficheros separados de 32 GB y el tiering por SSD permiten estudiar tasas de acierto de cache VRAM y coste de lectura NVMe en MoE de 512 expertos por capa.
+- Experimentacion con tablas PLE de n-gramas: el autor publica cinco volumenes con distintos formatos de fila (FP8 recomendado, BF16, BF16 P12, NVFP4) para medir el compromiso entre espacio, ancho de banda de NVMe y calidad de salida.
+- Integracion de Looping: el repositorio incluye `loop-adapter/`, el adaptador de bucle Looped Qwen3.8-Flash-Next de Jason Titus (licencia MIT), lo que permite probar tecnicas de looped transformers sobre el mismo checkpoint.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El autor reporta unicamente datos de rendimiento de decodificacion especulativa: el drafter DFlash2 decodifica entre un 8 y un 11 % mas rapido que el drafter MTP propio con `--draft-tokens auto`, y hasta un 26 % en codigo con muestreo. No se proporcionan cifras de throughput absoluto, latencia ni resultados de MMLU, HumanEval, GSM8K u otros.
+Los unicos datos de rendimiento aportados son de decodificacion: el drafter DFlash2 decodifica entre un 8 y un 11 % mas rapido que el drafter MTP propio con `--draft-tokens auto`, y un 26 % en codigo muestreado. El autor indica que este artefacto FP8 es el mas preciso de la serie para Infernix y el mas lento, y que las conversiones a 4 bits decodifican varias veces mas rapido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo esta disenado para una RTX 5090 de 32 GB; los 24.576 expertos FP8 enrutados (112,6 GiB) exceden lo que una maquina de 96 GB puede fijar en memoria, por lo que Infernix usa un tier de expertos en SSD con cache en VRAM y computo parcial en CPU.
-- GPU recomendadas: RTX 5090 (32 GB, arquitectura Blackwell) es el objetivo declarado. No se documentan otras GPU.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB, con el esquema de tiers descrito.
-- Opciones de despliegue: motor Infernix (C++/CUDA) mediante `infernix-serve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: se recomienda NVMe para el volumen n-gram (`--ngram-volume`); el repo ocupa 324,1 GB.
-- Latencia y throughput estimados: no disponibles; solo se reportan mejoras relativas del 8-11 % y hasta 26 % con DFlash2.
+- VRAM: el objetivo de diseno es una unica RTX 5090 de 32 GB; no se publica un minimo de VRAM concreto.
+- Memoria host: los 24.576 expertos FP8 enrutados ocupan 112,6 GiB, cantidad que el autor señala como superior a lo que una maquina de 96 GB puede fijar en RAM; el excedente se lee del artefacto en SSD.
+- Almacenamiento: minimo 132,69 GB para las cinco partes `.infernix` (4 x 32.000.000.000 bytes mas 4.689.672.704 bytes) y, aparte, un volumen `.ngram` en NVMe; el recomendado FP8 pesa 52.429.058.048 bytes.
+- GPU: RTX 5090 (Blackwell) como plataforma de referencia; no se documentan otras GPU.
+- Cabe en GPU de consumo: si, en RTX 5090, segun el diseño del motor; no hay datos para otras tarjetas de consumo.
+- Despliegue: exclusivamente con el motor Infernix (`infernix-serve`), con `--ngram-volume` para la tabla PLE y opcionalmente `--spec dflash2 --draft-model`. No usa vLLM, llama.cpp, Ollama ni TGI; la model card marca `inference: false` en el Hub y el `config.json` del repositorio es solo metadato.
+- Latencia y throughput: no disponibles; solo los porcentajes relativos del drafter DFlash2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8-Infernix (este) | no disponible (MoE, 512 expertos/capa, top-10) | no disponible | solo mejoras relativas de decodificacion especulativa | Qwen Community License 1.0 | Hugging Face, formato `.infernix` |
-| Qwen/Qwen3.8-Flash-Next-FP8 (base) | no disponible | no disponible | no disponible | Qwen Community License 1.0 | Hugging Face, checkpoint oficial |
-| Qwen3.8-Flash-Next-DFlash2-Infernix (drafter) | 776 MB | no disponible | drafter de decodificacion especulativa | no disponible | Hugging Face |
-| Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix | no disponible | no disponible | no disponible | no disponible | Hugging Face (variante NVFP4) |
+| wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix | Pack bit-exacto FP8 para Infernix | no disponible (48 capas, 512 expertos top-10) | no disponible | Qwen Community License 1.0 | Hub, 165 descargas |
+| Qwen/Qwen3.8-Flash-Next-FP8 | Checkpoint oficial FP8 de Qwen | no disponible | no disponible | Qwen Community License 1.0 | Hub |
+| Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix | Pack NVFP4 para Infernix | no disponible | no disponible | Qwen Community License 1.0 | Hub; comparte volumen `.ngram` FP8 |
+| Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix | Drafter DFlash2 (776 MB) | no disponible | no disponible | no disponible en la informacion | Hub |
 
-Los modelos comparables disponibles en la informacion son variantes del mismo modelo base empaquetadas por el mismo autor para Infernix (NVFP4, Dense8, FP4-Local) y el drafter DFlash2. No se dispone de datos de benchmarks para establecer una comparativa de rendimiento con alternativas de otros desarrolladores.
+No hay datos de benchmarks ni de parametros totales o activos en la informacion proporcionada que permitan comparar rendimiento numerico entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que es trabajo de aficionado, generado en gran parte con IA (Claude Opus 5.5), y que es probable que este incompleto o no sea del todo preciso.
-- Este es el artefacto mas preciso para Infernix pero tambien el mas lento: las conversiones a 4 bits decodifican varias veces mas rapido.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K u otros), por lo que no hay evidencia cuantitativa de rendimiento en tareas.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma o contexto.
-- La licencia Qwen Community License 1.0 puede imponer restricciones para uso comercial; debe revisarse el archivo LICENSE y NOTICE antes de produccion.
-- El formato `.infernix` es especifico del motor Infernix y no es compatible con vLLM, llama.cpp, Ollama ni TGI; requiere compilar Infernix y disponer de una GPU Blackwell (RTX 5090).
-- El repositorio ocupa 324,1 GB y requiere NVMe para el volumen n-gram; el despliegue exige gestionar cinco partes del modelo en un mismo directorio.
-- El drafter MTP se cuantiza adicionalmente, por lo que no es bit-exacto respecto al checkpoint original.
-- La inferencia depende de la version de Infernix: las funciones `--draft-model` y `--ngram-volume` requieren builds concretos.
+- El autor declara explicitamente que el artefacto, la receta de conversion, el motor y buena parte de la model card se hicieron con IA (principalmente Claude Opus 5.5) y que es trabajo hobby, probablemente incompleto y no del todo exacto.
+- Licencia Qwen Community License 1.0 (campo Hub `license: other`): conviene revisar sus condiciones antes de cualquier uso comercial.
+- Dependencia total del motor Infernix: los pesos `.infernix` y los volumenes `.ngram` no son compatibles con otras herramientas; `inference: false` en el Hub y el `config.json` no lo lee Infernix.
+- Uso de disco y ancho de banda intensivos: la tabla PLE se lee en bloques aleatorios de 4 KiB desde NVMe y los expertos que no caben en RAM fijada se leen del SSD, lo que penaliza la latencia.
+- La tabla PLE no esta incluida en los ficheros del modelo; sin `--ngram-volume` el modelo no dispone de ella.
+- El drafter MTP no es bit-exacto (se cuantiza adicionalmente); las salidas son exactas respecto a Qwen siempre que la verificacion del modelo completo confirme los tokens propuestos.
+- Sesgos conocidos y riesgo de alucinacion: no se documentan en la informacion disponible.
+- Idiomas soportados: no disponibles.
+- Longitud de contexto: no disponible, lo que impide valorar escenarios de contexto largo.
+- Es el artefacto mas lento de la serie; el autor recomienda las conversiones de 4 bits para mayor velocidad si la fidelidad bit-exacta no es requisito.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Drafter DFlash2 para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
-- Drafter DFlash2 original (Inco AI): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Repositorio Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Variante NVFP4 (volumen n-gram FP8 recomendado): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
-- Variante NVFP4 Dense8: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix
-- Variante FP4-Local: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix
+- Drafter DFlash2 empaquetado para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
+- Drafter DFlash2 original (Inco AI): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Variante NVFP4 con el volumen `.ngram` FP8 recomendado: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
+- Variante NVFP4 Dense8 con copia identica del volumen FP8: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix
+- Variante NVIDIA FP4-Local con volumen NVFP4: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix

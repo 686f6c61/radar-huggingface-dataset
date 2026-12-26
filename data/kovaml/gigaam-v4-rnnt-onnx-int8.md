@@ -2,111 +2,109 @@
 
 ## Resumen
 
-GigaAM-v4-RNNT-ONNX-INT8 es una exportación cuantizada del modelo de reconocimiento automático del habla ai-sage/GigaAM-v4 (revisión `rnnt`), publicada por KovaML. Convierte el encoder a ONNX y aplica cuantización dinámica INT8 a 138 capas `MatMul`, con el objetivo de ejecutar ASR local en CPU con bajo consumo de memoria y sin dependencias de PyTorch ni de Transformers.
+GigaAM-v4-RNNT-ONNX-INT8 es una exportación a ONNX con cuantización dinámica INT8 del encoder del modelo de reconocimiento automático del habla ai-sage/GigaAM-v4 (revisión `rnnt`), publicada por KovaML. El objetivo es ejecutar ASR local en CPU con bajo consumo de memoria sin depender de PyTorch ni de Transformers. El paquete incluye el encoder RNN-T de doble cabeza (`rnnt_encoder_int8.onnx`) y el módulo `rnnt_advance.onnx`, junto con los tokenizadores SentencePiece `e2e` y `raw`.
 
-El modelo mantiene la arquitectura dual-head RNN-T (dos cabezas de salida: `e2e` con puntuación y normalización de números, y `raw` en minúsculas sin formato) y está orientado a ruso e inglés. Su relevancia radica en el equilibrio entre tamaño y precisión: reduce el repositorio a 254 MB, el pico de RAM a 820 MB y mantiene un WER de 4,63 % en Golos (ruso) y 2,51 % en LibriSpeech clean (inglés), con una velocidad de 55,3× tiempo real sobre 4 hilos de CPU.
+El modelo base es un RNN-T de contexto completo orientado a ruso e inglés. Frente a la versión original en PyTorch (486 MB de safetensors) y a la exportación ONNX FP32 (966 MB), esta build reduce el tamaño en disco a 254 MB, el pico de RAM de proceso de 1.499 MB a 820 MB y el tiempo de carga de 2,72 s a 0,43 s, con un coste de +0,10–0,20 puntos porcentuales de WER en ruso y prácticamente sin cambios en inglés.
 
-Es una opción práctica para despliegues en dispositivos sin GPU, entornos embebidos o servicios donde el coste de memoria y la ausencia de dependencias pesadas son críticos.
+Es relevante para despliegues en entornos sin GPU, contenedores ligeros o aplicaciones de escritorio donde el coste de instalar el stack de PyTorch no es viable. El repositorio ocupa 0,3 GB y declara licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN-T dual-head (encoder + predictor + joint), exportada a ONNX |
+| Arquitectura | RNN-T (transducer) de doble cabeza, encoder exportado a ONNX con cuantización dinámica INT8 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; inferencia de un solo paso hasta 30 s de audio (el runner divide a partir de 26 s) |
-| Tipos de cuantizacion | INT8 dinámico (ONNX Runtime `quantize_dynamic`); también disponible la variante FP32 en el flujo de exportación |
-| Idiomas soportados | Ruso (ru) e inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; inferencia de paso único hasta 30 s de audio (el runner divide grabaciones mayores de 26 s en pausas de RMS) |
+| Tipos de cuantizacion | INT8 dinámico (ONNX Runtime `quantize_dynamic`; 138 capas `MatMul` del encoder convertidas a `DynamicQuantizeLinear` + `MatMulInteger`) |
+| Idiomas soportados | ruso (ru) e inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`rnnt_encoder_int8.onnx`, `rnnt_advance.onnx`) |
-| Tamano del repositorio | 0,3 GB (254 MB de pesos efectivos) |
-| Entrada de audio | Log-Mel HTK de 64 bins, 16 kHz PCM16 WAV |
-| Tokenizadores incluidos | SentencePiece `e2e` y `raw` |
-| Hilos de CPU de referencia | 4 |
+| Modelo base | ai-sage/GigaAM-v4 (revisión `rnnt`) |
+| Entrada de audio | WAV PCM16 a 16 kHz; espectrograma Log-Mel HTK de 64 bins calculado en NumPy |
+| Tamaño del repositorio | 0,3 GB (peso en disco de la build: 254 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original ai-sage/GigaAM-v4 emplea una arquitectura RNN-T (Recurrent Neural Network Transducer) con dos cabezas de decodificación que comparten encoder: una salida `e2e` que produce texto capitalizado, con puntuación y números en dígitos, y una salida `raw` en minúsculas que preserva los números tal como se pronuncian. La exportación ONNX mantiene el modelo de contexto completo (full-context), es decir, sin modo streaming.
+La build es una conversión de inferencia, no un entrenamiento nuevo. Se parte de la revisión `rnnt` de ai-sage/GigaAM-v4, un modelo transducer con dos cabezas de salida: `e2e`, que produce texto con mayúsculas, puntuación y números en dígitos, y `raw`, que devuelve texto en minúsculas sin formato y con los números escritos como palabras. El encoder se exportó a ONNX y se cuantizó dinámicamente a INT8, mientras que `rnnt_advance.onnx` permanece en el grafo de avance del decodificador.
 
-La cuantización se aplica únicamente al encoder: 138 capas `MatMul` se convierten a `DynamicQuantizeLinear` + `MatMulInteger` mediante `onnxruntime.quantization.quantize_dynamic`. El runner `transcribe.py` calcula el espectrograma Log-Mel de 64 bins en NumPy y desactiva la arena de memoria de ONNX Runtime (`enable_cpu_mem_arena=False`) para devolver los buffers temporales al sistema operativo tras cada transcripción. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens vistos ni si hubo etapas de RLHF o DPO.
+El runner `transcribe.py` calcula el espectrograma Log-Mel de 64 bins en NumPy, evita cargar `torch` y `transformers` en el proceso y desactiva el arena de memoria de ONNX Runtime en CPU (`enable_cpu_mem_arena=False`) para devolver los búferes temporales al sistema operativo tras cada transcripción. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en ruso e inglés con dos formatos de salida simultáneos (`e2e` y `raw`).
-- Salida `e2e` con capitalización, puntuación y normalización de números a dígitos.
-- Salida `raw` en minúsculas con números escritos como palabras.
-- Inferencia de un solo paso para audios de hasta 30 segundos.
-- Segmentación automática de audios largos en pausas de RMS bajo (a partir de 26 s) en el runner incluido.
-- Ejecución en CPU sin PyTorch ni Transformers, solo con ONNX Runtime.
-- Modos de salida por CLI: texto plano, `--mode both` y `--json`.
-- API Python mediante la clase `GigaAMOnnx`.
-- No incluye VAD neuronal, timestamps a nivel de palabra ni modo streaming.
+- Reconocimiento automático del habla en ruso e inglés con dos modos de salida: `e2e` (puntuado, con mayúsculas y números normalizados) y `raw` (texto plano en minúsculas con números como palabras).
+- Transcripción de audio de hasta 30 s por pasada; el runner parte grabaciones de más de 26 s en silencios detectados por RMS.
+- Inferencia solo en CPU, sin PyTorch ni Transformers, mediante ONNX Runtime.
+- API de Python (`GigaAMOnnx`) y CLI (`transcribe.py`) con salida en texto o JSON y opción `--mode both`.
+- Doble tokenizador SentencePiece (`e2e` y `raw`) incluido en el repositorio.
+- No dispone de streaming (`future_context_ms`), VAD neuronal (`vad.safetensors`) ni marcas de tiempo a nivel de palabra: esas funciones del paquete PyTorch no están incluidas en los ficheros ONNX.
+- Soporte de tool calling, agentes, visión, audio de otra naturaleza o razonamiento multilingüe ampliado: no disponible.
 
 ## Casos de uso
 
-- Transcripción local en portátiles sin GPU: el modelo carga en 0,43 s y usa 406 MB de RAM tras la carga, por lo que puede ejecutarse en equipos con 8 GB de memoria mientras se realizan otras tareas.
-- Servicios de subtitulado en ruso e inglés: con 55,3× tiempo real sobre 4 hilos, un audio de 10 minutos se transcribe en torno a 11 segundos, adecuado para pipelines de generación de subtítulos por lotes.
-- Atención al cliente con grabaciones de llamadas: la salida `e2e` con puntuación y números en dígitos facilita el análisis posterior (extracción de importes, fechas, identificadores) sin postprocesado adicional.
-- Procesamiento en dispositivos embebidos o edge: el repositorio de 254 MB y la ausencia de dependencias de PyTorch permiten integrarlo en imágenes Docker pequeñas o en dispositivos con recursos limitados.
-- Pipelines de datos en servidores sin GPU: la velocidad de 1,5× respecto a PyTorch CPU y el menor pico de RAM (820 MB frente a 1.499 MB) reducen el coste por hora de transcripción masiva.
-- Investigación y evaluación de ASR: al incluir las dos cabezas (`e2e` y `raw`) y tokenizadores SentencePiece, permite comparar normalización de texto y evaluación con referencias en palabras o dígitos.
-- Integración en aplicaciones de escritorio: el runner CLI con salida `--json` simplifica la invocación desde procesos externos sin cargar un runtime de deep learning completo.
+- Transcripción de voz en aplicaciones de escritorio: el modelo ocupa 254 MB en disco y 820 MB de pico de RAM, por lo que puede integrarse en aplicaciones de escritorio sin GPU ni dependencias de PyTorch.
+- Servicios de transcripción en contenedores ligeros: sirve para desplegar un endpoint de ASR en CPU con una imagen mínima que solo requiere `onnxruntime` y `huggingface_hub`, con 55,3× de tiempo real en 4 hilos.
+- Procesamiento por lotes de grabaciones de atención al cliente en ruso o inglés: el runner divide audios largos en pausas de RMS y devuelve JSON, lo que facilita la ingestión en pipelines de análisis.
+- Subtitulado y generación de actas internas: la salida `e2e` incluye mayúsculas, puntuación y números en dígitos, por lo que reduce el trabajo de edición posterior en documentos y notas.
+- Normalización previa de voz a texto para pipelines de búsqueda o indexación: el modo `raw` entrega texto plano en minúsculas con números en palabras, adecuado para indexar sin reglas adicionales.
+- Evaluación y benchmarking de ASR en entornos sin GPU: al compararse directamente con la build PyTorch sobre las mismas condiciones y permitir el mismo protocolo en CPU, sirve para validar degradación tras cuantización.
+- Transcripción embebida en equipos con memoria limitada (por ejemplo, portátiles o dispositivos edge con Apple Silicon o CPU x86): la liberación de búferes deja la memoria física del proceso en 644 MB al finalizar el lote.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 800 clips (400 de `SberDevices/Golos` en ruso, 26,9 min, 2.029 palabras; 400 de `LibriSpeech test-clean` en inglés, 53,8 min, 8.710 palabras), medidos en un MacBook Pro con Apple M5 Pro, 4 hilos de CPU:
+Rendimiento medido en un MacBook Pro con Apple M5 Pro (64 GB de memoria unificada, macOS 27.3, Python 3.12.10, `onnxruntime 1.32.0`), en procesos limpios con 4 hilos de CPU sobre 800 clips WAV PCM16 a 16 kHz (80,7 minutos de audio):
+
+| Build (4 hilos de CPU) | Tamaño en disco | Tiempo de carga | RAM tras carga | Pico de RAM | Velocidad (80,7 min) |
+|---|---:|---:|---:|---:|---:|
+| PyTorch original (`ai-sage/GigaAM-v4`, `rnnt`) | 486 MB | 2,72 s | 1.228 MB | 1.499 MB | 36,8× (RTF 0,0272) |
+| ONNX FP32 (sin PyTorch) | 966 MB | 0,54 s | 1.316 MB | 1.891 MB | 62,8× (RTF 0,0159) |
+| ONNX INT8 (esta build) | 254 MB | 0,43 s | 406 MB | 820 MB | 55,3× (RTF 0,0181) |
+
+Calidad de transcripción (400 clips de `SberDevices/Golos` y 400 clips de `LibriSpeech test-clean`):
 
 | Build | RU Golos `e2e` WER | RU Golos `raw` WER | EN LibriSpeech `clean` `e2e` WER | EN LibriSpeech `clean` `raw` WER |
 |---|---:|---:|---:|---:|
-| PyTorch CPU | 4,44 % (90/2.029) | 3,99 % (81/2.029) | 2,58 % (225/8.710) | 2,20 % (192/8.710) |
-| ONNX FP32 | 4,44 % (90/2.029) | 3,99 % (81/2.029) | 2,58 % (225/8.710) | 2,20 % (192/8.710) |
-| ONNX INT8 | 4,63 % (94/2.029) | 4,09 % (83/2.029) | 2,51 % (219/8.710) | 2,19 % (191/8.710) |
+| PyTorch CPU | 4,44 % (90 / 2.029) | 3,99 % (81 / 2.029) | 2,58 % (225 / 8.710) | 2,20 % (192 / 8.710) |
+| ONNX FP32 | 4,44 % (90 / 2.029) | 3,99 % (81 / 2.029) | 2,58 % (225 / 8.710) | 2,20 % (192 / 8.710) |
+| ONNX INT8 | 4,63 % (94 / 2.029) | 4,09 % (83 / 2.029) | 2,51 % (219 / 8.710) | 2,19 % (191 / 8.710) |
 
-| Build (4 hilos CPU) | Disco | Carga | RAM tras carga | Pico RAM | Velocidad (80,7 min) |
-|---|---:|---:|---:|---:|---:|
-| PyTorch original | 486 MB | 2,72 s | 1.228 MB | 1.499 MB | 36,8× (RTF 0,0272) |
-| ONNX FP32 | 966 MB | 0,54 s | 1.316 MB | 1.891 MB | 62,8× (RTF 0,0159) |
-| ONNX INT8 | 254 MB | 0,43 s | 406 MB | 820 MB | 55,3× (RTF 0,0181) |
-
-Coincidencia entre builds: ONNX FP32 igualó a PyTorch CPU en 800/800 clips; ONNX INT8 coincidió con PyTorch CPU en 755/800 (94,4 %) en modo `raw` y 684/800 (85,5 %) en modo `e2e`, con diferencias mayoritariamente de puntuación o mayúsculas.
+Coincidencia entre builds: ONNX FP32 reproduce a PyTorch CPU en 800 de 800 clips (100 %) en ambos modos; ONNX INT8 coincide con PyTorch y ONNX FP32 en 755 de 800 clips (94,4 %) en modo `raw` y en 684 de 800 (85,5 %) en modo `e2e`, donde la mayoría de las diferencias son puntuación o mayúsculas.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es una build orientada a CPU. En GPU podría ejecutarse con ONNX Runtime, pero no hay datos publicados.
-- RAM: 406 MB tras la carga y 820 MB de pico medido en el benchmark; se recomienda al menos 1 GB libre para holgura.
-- CPU: el benchmark usa 4 hilos; con más hilos el throughput debería aumentar, aunque no se publican cifras.
-- GPU recomendadas: no disponible; el diseño es explícitamente CPU-first.
-- Cabe en cualquier portátil o equipo de escritorio moderno con 1 GB de RAM disponible, incluidos equipos sin GPU dedicada.
-- Despliegue: ONNX Runtime (incluido en `requirements.txt`), con CLI `transcribe.py` o clase Python `GigaAMOnnx`. No es compatible con `transformers.AutoModel`.
-- Latencia y throughput: 55,3× tiempo real (RTF 0,0181) sobre 4 hilos de CPU; carga del modelo en 0,43 s.
+- Inferencia solo en CPU: la build está cuantizada a INT8 para CPU y no se documenta ejecución en GPU en la información disponible.
+- Pico de RAM de proceso de 820 MB y 406 MB inmediatamente tras la carga; al término del lote de 800 clips la memoria física del proceso baja a 644 MB.
+- CPU de referencia con resultados publicados: Apple M5 Pro con 4 hilos activos; no se especifican requisitos mínimos de CPU ni de instrucciones (AVX2, AVX-512 o NEON).
+- Despliegue: ONNX Runtime directo, el runner incluido `transcribe.py` (CLI o clase `GigaAMOnnx`) o integración manual con `onnxruntime`. No se carga mediante `AutoModel` de Transformers.
+- Velocidad de referencia: 55,3× tiempo real (RTF 0,0181) en 4 hilos de CPU; la cuantización INT8 es aproximadamente un 12 % más lenta que la build ONNX FP32 (62,8×) por la cuantización dinámica de activaciones.
+- No cabe plantear despliegue con vLLM, llama.cpp, Ollama o TGI: no son rutas de ejecución de este artefacto.
+- Tiempo de carga medido: 0,43 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KovaML/GigaAM-v4-RNNT-ONNX-INT8 | no disponible | hasta 30 s por paso | WER 4,63 % RU / 2,51 % EN | MIT | Hugging Face |
-| ai-sage/GigaAM-v4 (PyTorch, `rnnt`) | no disponible | hasta 30 s (incluye streaming y VAD) | WER 4,44 % RU / 2,58 % EN | no disponible en la información | Hugging Face |
-| ONNX FP32 de GigaAM-v4 | no disponible | hasta 30 s | WER 4,44 % RU / 2,58 % EN | MIT (derivada) | exportación del mismo autor |
-| Whisper (familia) | no disponible en la información | 30 s por ventana | no disponible en la información | MIT (variantes abiertas) | Hugging Face |
-
-La comparativa con Whisper se incluye como referencia de categoría ASR multilingüe, pero no se dispone de cifras directas en la información proporcionada para establecer una comparación cuantitativa fiable.
+| Modelo | Formato | Tamaño en disco | Idiomas | Licencia | Observaciones |
+|---|---|---:|---|---|---|
+| GigaAM-v4-RNNT-ONNX-INT8 (esta build) | ONNX INT8 | 254 MB | ru, en | MIT | Pico de RAM de 820 MB, 55,3× tiempo real en 4 hilos de CPU |
+| ai-sage/GigaAM-v4 (`rnnt`, PyTorch) | safetensors | 486 MB | ru, en | MIT | 1.499 MB de pico de RAM, 36,8× tiempo real, requiere PyTorch y Transformers |
+| ONNX FP32 del mismo modelo | ONNX FP32 | 966 MB | ru, en | MIT | 1.891 MB de pico de RAM, 62,8× tiempo real; WER idéntico a PyTorch |
+| Otros modelos ASR comparables | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de alternativas adicionales en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Solo exportación full-context: no incluye modo streaming (`future_context_ms`), VAD neuronal (`vad.safetensors`) ni timestamps a nivel de palabra del paquete PyTorch.
-- Inferencia de un solo paso limitada a 30 segundos; audios más largos se dividen en pausas de RMS bajo, lo que puede fragmentar palabras si no hay silencios claros.
-- Idiomas evaluados únicamente ruso e inglés; no hay datos de rendimiento en otros idiomas.
-- La cuantización INT8 introduce una degradación de +0,10–0,20 puntos porcentuales de WER en ruso y cambios mínimos en inglés; en modo `e2e` el 14,5 % de los clips difieren del original, principalmente en puntuación y mayúsculas.
-- No es cargable con `transformers.AutoModel`; requiere el runner incluido o ONNX Runtime directamente.
-- Los benchmarks se midieron en un Apple M5 Pro con macOS; el rendimiento en otras CPU (x86, ARM) puede variar y no se publican cifras.
-- Licencia MIT: permite uso comercial con atribución, pero conviene revisar la licencia del modelo base ai-sage/GigaAM-v4, no detallada en la información disponible.
-- Riesgo de alucinación en ASR: como todo modelo de reconocimiento, puede generar texto plausible en segmentos con ruido o silencio; no se documentan mecanismos de confianza por palabra.
+- Exportación solo de contexto completo en CPU: no incluye el modo streaming (`future_context_ms`), el VAD neuronal (`vad.safetensors`) ni las marcas de tiempo a nivel de palabra del paquete PyTorch.
+- Inferencia de paso único limitada a 30 s; las grabaciones de más de 26 s se parten en pausas de RMS, no con detección neuronal de actividad vocal, lo que puede degradar la segmentación en audio con ruido o música de fondo.
+- Idiomas: solo se ha evaluado en ruso e inglés, los idiomas objetivo de GigaAM-v4; el rendimiento en otros idiomas no está disponible.
+- La cuantización INT8 introduce una degradación medida de +0,10–0,20 puntos porcentuales de WER en ruso y diferencias de formato (puntuación y mayúsculas) en el 14,5 % de los clips en modo `e2e`.
+- No es compatible con `transformers.AutoModel`; la integración requiere ONNX Runtime o el runner incluido.
+- Riesgo de alucinación y sesgos: no se documentan análisis específicos en la información disponible; conviene validar manualmente transcripciones de dominios especializados (nombres propios, jerga técnica, acentos no cubiertos por Golos o LibriSpeech).
+- Licencia MIT declarada en el repositorio: no se documentan restricciones comerciales adicionales, pero la build hereda el comportamiento del modelo base y debe verificarse la licencia y las condiciones de `ai-sage/GigaAM-v4` antes de su uso en producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria adicional de la build.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/KovaML/GigaAM-v4-RNNT-ONNX-INT8
-- Modelo base: https://huggingface.co/ai-sage/GigaAM-v4
-- Documentación de uso detallada: USAGE.md dentro del repositorio
-- Dataset Golos: SberDevices/Golos (referenciado en la model card)
-- Dataset LibriSpeech test-clean (referenciado en la model card)
+- Repositorio en Hugging Face: https://huggingface.co/KovaML/GigaAM-v4-RNNT-ONNX-INT8
+- Modelo base ai-sage/GigaAM-v4: https://huggingface.co/ai-sage/GigaAM-v4
+- Documentación de uso, API de Python y licencias: USAGE.md dentro del repositorio anterior
+- Dataset SberDevices/Golos (evaluación rusa): no se ha incluido enlace en la información disponible
+- Dataset LibriSpeech test-clean (evaluación inglesa): no se ha incluido enlace en la información disponible
+- Paper, blog o demo adicionales: no disponible

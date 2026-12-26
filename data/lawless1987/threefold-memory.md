@@ -2,98 +2,89 @@
 
 ## Resumen
 
-Threefold Memory no es un modelo de lenguaje, sino un repositorio de datos de memoria persistente para agentes de IA. Lo publica el autor Lawless1987 bajo licencia Apache 2.0 como parte del ecosistema Threefold, un conjunto de herramientas centradas en observabilidad y trazabilidad de sistemas multiagente. El repositorio almacena memorias de agente en formato Markdown junto con un libro mayor (ledger) encadenado por hashes que registra cada escritura, lo que permite auditar el origen y la integridad de cada recuerdo.
+Threefold Memory no es un modelo de lenguaje, sino un repositorio de datos que actua como memoria persistente para agentes de IA. Lo mantiene el autor Lawless1987 y forma parte de un conjunto de repositorios (covenant, threefold, contradiction-probe, entre otros) orientados a construir y auditar sistemas multiagente con trazabilidad. El repositorio almacena memorias de agentes en formato Markdown y un registro de escrituras en `audit.jsonl` encadenado por hashes.
 
-El problema que aborda es la falta de trazabilidad en la memoria de agentes: en lugar de borrados silenciosos, cada entrada se versiona mediante commits de Git y se registra en `audit.jsonl`, un fichero JSONL con encadenamiento criptografico. Las memorias se organizan en tres tipos: `task-<task_id>.md` (qué se hizo o decidió), `jlens-<task_id>.md` (instantánea completa del Jacobian-lens) y entradas en `.trash/` para memorias marcadas como eliminadas. El código asociado vive en el repositorio threefold del mismo autor.
+Cada tarea ejecutada por el agente deja tres artefactos: un fichero `task-<task_id>.md` con lo que se hizo o decidio, un fichero `jlens-<task_id>.md` con una instantanea completa de Jacobian Lens, y una linea en el registro de auditoria. Las memorias descartadas no se borran de forma silenciosa, sino que se mueven a `.trash/`.
 
-Es relevante para desarrolladores que construyen agentes que necesitan memoria auditable: el propio autor documenta un fallo conocido en el ledger (bifurcación en la línea 1008, registrada como A419) y ha incorporado una verificación automática en cada push mediante `.github/verify_ledger.py`. No se dispone de información sobre arquitectura de modelo, parámetros ni contexto, porque este repositorio no contiene pesos de modelo.
+El interes actual del repositorio reside en la documentacion de su propio estado de integridad: el registro de auditoria tiene una bifurcacion conocida en la linea 1008 (la 1007 y la 1008 apuntan ambas a la 1006), documentada como issue #1 y registrada en covenant como A419. A fecha de 22 de diciembre de 2026 el registro contiene 1.418 entradas, con 1.360 ficheros comprobados, 1 con deriva y 0 ausentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de datos, no de modelo) |
+| Arquitectura | no disponible (repositorio de datos, no modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no aplica; memorias en Markdown (`.md`) y ledger en JSONL (`audit.jsonl`) |
+| Formato de pesos | no disponible (ficheros Markdown y JSONL) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: este repositorio no contiene un modelo entrenado ni pesos. Su "arquitectura" es un esquema de almacenamiento con tres artefactos por tarea: un fichero `task-<task_id>.md` con la decisión o acción registrada, un fichero `jlens-<task_id>.md` con una instantánea del Jacobian-lens (etiquetada `type:jlens` en el cuerpo o la descripción) y una línea en `audit.jsonl`. El ledger está encadenado por hashes y se versiona mediante Git; las memorias descartadas se mueven a `.trash/` en lugar de eliminarse.
+No aplica: el repositorio no contiene pesos de un modelo neuronal, sino datos de memoria de agentes. La estructura de ficheros es la siguiente: `task-<task_id>.md` para el registro de decisiones, `jlens-<task_id>.md` para la instantanea de Jacobian Lens, `audit.jsonl` para el registro de escrituras encadenado por hashes, y `.trash/` para memorias retiradas. El punto de montaje se configura mediante la variable de entorno `AI_MEMORY_ROOT`.
 
-El flujo de escritura lo ejecuta `put_covenant_memory.sh`, que tras cada operación de escritura hace commit y push al remoto configurado. La verificación de integridad se realiza con `verify_integrity` del sistema covenant y con `.github/verify_ledger.py`, que en cada push comprueba que el ledger extiende el del tip anterior de la rama, detecta reescrituras de líneas antiguas y falla ante cualquier ruptura no registrada. Según la model card, en la verificación del 2026-11-18 sobre el commit `89ad290` se encontraron 1.043 de 1.047 memorias coincidentes, 1 desviada y 0 ausentes.
+La integridad se controla con `verify_integrity` del sistema covenant y con `.github/verify_ledger.py`, que se ejecuta en cada push. El verificador admite la bifurcacion conocida (listada en `.github/ledger_known_breaks.json` con linea y hash), falla ante cualquier otra ruptura y falla tambien si el registro deja de extender la punta anterior de la rama, lo que detecta reescrituras de lineas antiguas reencadenadas. Esta comprobacion no verifica que cada fichero de memoria coincida con su linea del registro; eso lo hace `verify_integrity` de covenant. No consta informacion sobre entrenamiento, datasets ni tecnicas de optimizacion porque no es un modelo entrenado.
 
 ## Capacidades
 
-- Almacenamiento persistente de memorias de agente con identidad de tarea (`task_id`).
-- Registro de procedencia mediante ledger JSONL encadenado por hashes.
-- Conservación de instantáneas Jacobian-lens completas por tarea.
-- Borrado reversible: las memorias descartadas pasan a `.trash/` en lugar de eliminarse.
-- Verificación automática de integridad del ledger en cada push (`.github/verify_ledger.py`).
-- Detección de reescrituras de líneas antiguas y re-encadenados.
-- Composición con el resto del stack: covenant, threefold, contradiction-probe, flinch-observability, spiking-experiments y Sentinel-Witness.
-- No ofrece generación de texto, razonamiento, código, visión ni tool calling: es infraestructura de datos.
+- Almacenamiento persistente de memorias de agentes en Markdown, una pareja de ficheros por tarea (`task-` y `jlens-`).
+- Trazabilidad de procedencia mediante un registro de escrituras encadenado por hashes (`audit.jsonl`).
+- Retirada no destructiva de memorias: los ficheros descartados pasan a `.trash/` en lugar de eliminarse.
+- Verificacion automatica de la cadena de hashes en cada push mediante `.github/verify_ledger.py`.
+- Deteccion de reescrituras reencadenadas al exigir que el registro extienda la punta previa de la rama.
+- Integracion con el ecosistema threefold/covenant mediante la variable de entorno `AI_MEMORY_ROOT`.
+- No ofrece generacion de texto, razonamiento, codigo, vision ni tool calling: es una capa de datos.
 
 ## Casos de uso
 
-- Auditoría de decisiones de agentes: cada decisión queda en `task-<task_id>.md` con su línea correspondiente en `audit.jsonl`, lo que permite reconstruir qué hizo un agente y cuándo, y detectar manipulaciones posteriores del registro.
-- Trazabilidad en sistemas multiagente: al compartir un `AI_MEMORY_ROOT` común, varios agentes escriben memorias bajo una misma identidad de tarea y el ledger conserva el orden y la autoría de cada escritura.
-- Depuración de comportamiento anómalo: las instantáneas `jlens-<task_id>.md` permiten comparar el estado interno registrado por el Jacobian-lens en el momento de una acción con el resultado observado.
-- Cumplimiento y gobernanza: el encadenamiento por hashes y la verificación en CI proporcionan evidencia verificable de que el historial no se ha reescrito, útil en entornos regulados.
-- Análisis forense de fallos: la bifurcación documentada en la línea 1008 y el registro A419 sirven como caso de estudio reproducible de cómo detectar y localizar una ruptura de cadena.
-- Integración en pipelines de agentes: exportando `AI_MEMORY_ROOT` y ejecutando `put_covenant_memory.sh`, el agente persiste memoria entre sesiones sin depender de una base de datos externa.
-- Investigación en observabilidad de IA: combinado con threefold y flinch-observability, permite correlacionar memorias, mediciones y puntuaciones ciegas de comportamiento.
+- Auditoria forense de sesiones de agentes: el registro encadenado por hashes permite reconstruir el orden de escritura de una memoria y detectar manipulaciones posteriores, siempre que la linea afectada no sea la bifurcacion conocida.
+- Reproduccion de decisiones de un agente: el fichero `task-<task_id>.md` registra que se decidio en cada tarea y sirve como acta para revisar por que el agente tomo un camino concreto.
+- Analisis de comportamiento mediante Jacobian Lens: la instantanea `jlens-<task_id>.md` permite correlacionar una decision concreta con la activacion interna registrada en el momento de la tarea.
+- Comprobacion continua de integridad en CI: el script `.github/verify_ledger.py` se ejecuta en cada push y bloquea el merge si aparece una ruptura nueva o una reescritura reencadenada.
+- Archivado no destructivo de memoria: al mover entradas descartadas a `.trash/` en lugar de borrarlas se conserva la historia completa para cumplimiento o analisis posterior.
+- Montaje compartido entre agentes: configurando `AI_MEMORY_ROOT` en varias instancias se comparte el mismo espacio de memoria, con el riesgo de escritura desde copias obsoletas que ya se materializo en la bifurcacion de la linea 1008.
+- Publicacion de un corpus de memorias para investigacion sobre procedencia de agentes: el repositorio es publico bajo Apache 2.0 y puede clonarse para estudiar el formato y las inmediaciones de integridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta métricas de integridad del propio ledger: 1.102 entradas con una ruptura (bifurcación en la línea 1008) y, en la verificación del 2026-11-18, 1.043 de 1.047 memorias coincidentes con su línea de ledger, 1 desviada y 0 ausentes.
+No se han publicado resultados de benchmarks en la informacion disponible. No es un modelo de lenguaje y no procede evaluar MMLU, HumanEval ni similares. El unico dato de "rendimiento" publicado es el estado de verificacion del registro: 1.102 entradas con una ruptura el 18 de noviembre de 2026, y 1.418 entradas con la misma ruptura el 22 de diciembre de 2026; en esa segunda fecha, de 1.360 ficheros comprobados, 1 con deriva, 3 no verificables y 0 ausentes. En la verificacion del 18 de noviembre en el commit `89ad290`, 1.043 de 1.047 ficheros coincidian con su linea del registro.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no hay inferencia de modelo.
-- GPU: no aplica.
-- CPU y RAM: suficiente para clonar el repositorio y ejecutar los scripts de verificación en Python; el coste depende del tamaño del ledger y de las memorias.
-- Almacenamiento: el repositorio crece con cada escritura, ya que cada memoria y cada línea de ledger se versionan en Git.
-- Despliegue: clonar el repositorio y exportar `AI_MEMORY_ROOT=/ruta/a/threefold-memory`; opcionalmente configurar un remoto Git para que `put_covenant_memory.sh` haga push automático.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; no hay inferencia de modelo, solo almacenamiento de ficheros de texto y JSONL.
+- GPU recomendadas: ninguna; no aplica.
+- Cabe en GPU de consumo: no aplica.
+- Despliegue: clonar el repositorio con Git y exportar `AI_MEMORY_ROOT` a la ruta del clon. No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no hay pesos.
+- Latencia y throughput: no disponibles; las operaciones son de sistema de ficheros (escritura de Markdown, append a `audit.jsonl` y comprobacion de hashes).
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Trazabilidad | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Threefold Memory | Repositorio de memoria de agente | Ledger JSONL encadenado por hashes, verificación en CI | Apache 2.0 | Hugging Face y GitHub |
-| covenant (mismo autor) | Núcleo multiagente gobernado | Registros de ejecución firmados | no disponible en la información | Hugging Face y GitHub |
-| threefold (mismo autor) | Capa de observabilidad L-lens | Medición por tarea | no disponible en la información | Hugging Face y GitHub |
-| Memorias de agente en frameworks genéricos | Almacén vectorial o base de datos | Habitualmente sin cadena de hashes ni auditoría de borrados | Variable | Variable |
-
-No se dispone de información sobre alternativas de terceros con funcionalidad equivalente verificable.
+No disponible. No se conocen repositorios comparables en la informacion proporcionada con el mismo esquema de memoria persistente y registro encadenado por hashes para agentes. Como referencia interna del mismo autor, threefold aporta la capa de observabilidad L-lens sobre Jacobian Lens y covenant aporta el nucleo con puerta etica y registros de ejecucion firmados, pero ninguno de los dos es un deposito de memorias equivalente.
 
 ## Limitaciones y advertencias
 
-- El ledger tiene una ruptura conocida y no resuelta: las líneas 1007 y 1008 apuntan ambas a la 1006, lo que bifurca la cadena; la causa es indeterminada según el autor.
-- La verificación en CI comprueba la continuidad del ledger, pero no que cada fichero de memoria coincida con su línea; eso requiere `verify_integrity` de covenant, que en la última comprobación registrada detectó 1 memoria desviada.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face, y el ecosistema es de un único autor; no hay validación externa publicada.
-- No es un modelo de IA: no genera texto ni razona; quien busque capacidades de lenguaje debe acudir a otro recurso.
-- Idiomas soportados no disponibles; las memorias son texto libre en Markdown.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte.
-- El esquema depende de convenciones de nombres (`task-<task_id>.md`, `jlens-<task_id>.md`) y de scripts concretos (`put_covenant_memory.sh`); cambios en ellos pueden romper la trazabilidad.
-- La fecha de creación del repositorio (2026-10-26) y la de actualización (2026-12-13) son posteriores a la fecha actual de muchos entornos, lo que conviene verificar antes de integrarlo.
+- El registro de auditoria no verifica como cadena unica: las lineas 1007 y 1008 apuntan ambas a la 1006, bifurcacion documentada en la issue #1 y registrada como A419 en covenant. Cualquier analisis de provenance debe tener en cuenta ese corte.
+- El verificador de push solo valida la cadena y que extienda la punta previa; no valida que cada fichero de memoria coincida con su linea. Esa comprobacion corresponde a `verify_integrity` de covenant y conviene ejecutarla antes de confiar en una entrada concreta.
+- Hay deriva documentada: 1 fichero de 1.047 no coincidia el 18 de noviembre de 2026 y 1 de 1.360 el 22 de diciembre de 2026, ademas de 3 ficheros no verificables en la segunda fecha.
+- El modelo de escritura del sistema permite escribir desde copias obsoletas del registro; la causa de la bifurcacion fue precisamente un escritor sobre una copia obsoleta. No hay bloqueo documentado que impida repetir el problema en escrituras concurrentes.
+- Es una capa de datos, no un modelo: no genera texto, no razona y no puede invocarse como servicio de inferencia. No se le puede pedir una tarea de lenguaje.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso externo ni de despliegues en produccion.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y con la conservacion del aviso de licencia. No hay restricciones adicionales documentadas en la model card.
+- Los ficheros de memoria pueden contener informacion sensible o de contexto operativo; aunque el repositorio sea publico bajo Apache 2.0, su contenido debe revisarse antes de reutilizarlo o exponerlo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Lawless1987/threefold-memory
-- Código en GitHub: https://github.com/LAWLESS1987/threefold
-- Issue del ledger: https://github.com/LAWLESS1987/threefold-memory/issues/1
-- covenant: https://huggingface.co/Lawless1987/covenant
-- signed-run-records: https://github.com/LAWLESS1987/signed-run-records
-- threefold: https://huggingface.co/Lawless1987/threefold
-- contradiction-probe: https://huggingface.co/Lawless1987/contradiction-probe
-- flinch-observability: https://huggingface.co/Lawless1987/flinch-observability
-- flinch-record: https://huggingface.co/Lawless1987/flinch-record
-- grokflinch: https://huggingface.co/Lawless1987/grokflinch
-- spiking-experiments: https://huggingface.co/Lawless1987/spiking-experiments
+- Repositorio de datos en Hugging Face: https://huggingface.co/Lawless1987/threefold-memory
+- Codigo del sistema threefold: https://github.com/LAWLESS1987/threefold
+- Issue con la bifurcacion del registro: https://github.com/LAWLESS1987/threefold-memory/issues/1
+- Covenant (nucleo gobernado): https://huggingface.co/Lawless1987/covenant
+- Threefold (capa de observabilidad): https://huggingface.co/Lawless1987/threefold
+- Contradiction-probe: https://huggingface.co/Lawless1987/contradiction-probe
+- Flinch-observability: https://huggingface.co/Lawless1987/flinch-observability
+- Flinch-record: https://huggingface.co/Lawless1987/flinch-record
+- Grokflinch: https://huggingface.co/Lawless1987/grokflinch
+- Spiking-experiments: https://huggingface.co/Lawless1987/spiking-experiments
 - Sentinel-Witness: https://huggingface.co/Lawless1987/Sentinel-Witness
+- Signed-run-records: https://github.com/LAWLESS1987/signed-run-records

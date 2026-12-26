@@ -5,7 +5,7 @@
   "author": "GreenBitAI",
   "url": "https://huggingface.co/GreenBitAI/Ternary-Bonsai-2.5-27B-gbx",
   "created_at": "2026-12-09T12:48:18.000Z",
-  "updated_at": "2026-12-09T12:48:50.000Z",
+  "updated_at": "2026-12-25T12:43:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 309,
+  "downloads_30d": 318,
   "trending_score": 0,
   "parameters": 27359638768,
   "parameters_human": "27.36B",

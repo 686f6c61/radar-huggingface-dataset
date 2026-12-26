@@ -2,109 +2,97 @@
 
 ## Resumen
 
-`steampunque/gemma-4-26B-A4B-it-MP-GGUF` es una cuantización GGUF de precisión mixta del modelo `google/gemma-4-26B-A4B-it`, un modelo MoE (mixture of experts) de Google con capacidad de visión e instrucción (it). El autor, steampunque, aplica una estrategia de cuantización por capas con niveles K (Q3_K, Q4_K, Q5_K, Q6_K) para reducir el tamaño de los pesos manteniendo la calidad, evitando cuantizaciones IQ que penalizan el rendimiento en CPU u GPU antiguas.
+`steampunque/gemma-4-26B-A4B-it-MP-GGUF` es una cuantizacion en GGUF de precision mixta del modelo `google/gemma-4-26B-A4B-it`, un modelo MoE (mixture of experts) multimodal y con capacidades de razonamiento publicado por Google. El autor del repositorio, steampunque, aplica una cuantizacion por capas con niveles K en lugar de IQ, con el objetivo de mantener el rendimiento del modelo original reduciendo el tamano de los pesos, y ofrece varias variantes (Q4_E_H, Q4_P_H, Q6_K_H) con distintos compromisos de tamano y calidad.
 
-El repositorio ofrece varias variantes (Q4_E_H, Q4_P_H, Q6_K_H y un asistente MTP para decodificación especulativa) con tamaños que van de aproximadamente 16,1e9 a 22,6e9 bytes de pesos efectivos, según los datos del autor. La variante Q6_K_H se dimensiona para caber en 24 GB de VRAM con el mayor contexto posible, lo que la hace relevante para despliegue local en GPU de consumo.
+El modelo base combina una arquitectura MoE con capas recurrentes/SSM (el mapeo de nombres de tensores incluye `ssm`, `attn_q`, `ffn_gate_up_exps`, entre otros), cuenta con capacidades de vision y emplea RL para entrenar sus capacidades de razonamiento. El repositorio incluye tambien el proyector multimodal (`mmproj`) y referencias a asistentes MTP para decodificacion especulativa, lo que reduce la latencia de generacion en entornos de inferencia local.
 
-La licencia declarada es Apache 2.0 y el repositorio incluye el archivo `mmproj` necesario para el procesamiento de imágenes. La información sobre arquitectura interna, idiomas y benchmarks proviene exclusivamente de la model card del cuantizador.
+La relevancia de esta cuantizacion radica en que permite ejecutar un modelo de 26B de parametros totales (con un numero menor de parametros activos en cada paso por su naturaleza MoE) en tarjetas consumer de 24 GB de VRAM, manteniendo tamaños de contexto amplios gracias a las variantes de menor tamano como Q6_K_H o Q4_P_H.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) híbrido con capas SSM y atención; modelo base Gemma 4 26B A4B |
-| Parámetros totales | 26B (según el nombre del modelo base) |
-| Parámetros activos | A4B (aproximadamente 4B activos, según el nombre del modelo base) |
+| Arquitectura | MoE hibrida con capas SSM/recurrentes y atencion; multimodal (vision) |
+| Parametros totales | 26B (segun nombre del modelo); "A4B" indica ~4B activos |
+| Parametros activos | ~4B (interpretado del sufijo A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF con precisión mixta por capas: Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, F16, F32; variantes Q4_E_H, Q4_P_H, Q6_K_H y asistente MTP Q4_E_H |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_E_H, Q4_P_H, Q6_K_H, Q4_K_M, Q6_K (variantes GGUF), MTP assistant Q4_E_H |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
-Tamaños de pesos declarados por el autor:
-
-| Variante | Tamaño (bytes de pesos) | PPL modificada |
-|---|---|---|
-| Q4_K_M (referencia) | 16,8e9 | 15,1 |
-| Q4_E_H | 16,1e9 | 14,5 |
-| Q4_P_H | 16,7e9 | 14,5 |
-| Q6_K (referencia) | 22,6e9 | 13,7 |
-| Q6_K_H | 17,5e9 | 14,2 |
-
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Google con capas de atención y capas SSM (state space model), según los tipos de capa declarados en la receta de cuantización (`attn_q`, `attn_k`, `attn_v`, `attn_o`, `ssm`, `ffn_g`, `ffn_u`, `ffn_d`). El nombre indica 26B parámetros totales con aproximadamente 4B activos. El autor menciona que el modelo es de tipo RL (refuerzo/razonamiento) y con capacidad de visión, y que debe usarse junto con las capas del proyector multimedia (`mmproj`) para procesar imágenes y texto.
+El modelo base `google/gemma-4-26B-A4B-it` es un modelo MoE con componentes de vision, disenado para procesar imagenes y texto y generar respuestas textuales. El mapeo de tensores presente en la cuantizacion confirma la existencia de capas de atencion (`attn_q`, `attn_k`, `attn_v`, `attn_o`), capas SSM (`ssm`), y bloques feed-forward compuestos (`ffn_gate_up_exps`, `ffn_down_exps`, `ffn_gate`, `ffn_up`, `ffn_down`), lo cual indica una arquitectura hibrida entre atencion y mecanismos recurrentes/state space, con expertos en las capas FFN. La dimension de los expertos (`expert_feed_forward_length: 768`) y del FFN denso (`feed_forward_length: 2304`) se deduce de los flags de cuantizacion proporcionados por el autor.
 
-La cuantización emplea niveles K por capa con definiciones extendidas (`Q4_K_554`, `Q5_K_665`, etc.), embeddings en Q5_K o Q6_K y tensor de salida en Q6_K. La variante Q4_P_H aplica padding a los tensores FFN para eliminar por completo las cuantizaciones Q3_K, con longitudes de experto ajustadas a 768 y de FFN a 2304. El autor también publica un asistente MTP (multi-token prediction) que comparte contexto con el modelo principal, sin sobrecarga de KV cache, y ocupa aproximadamente 0,3B de VRAM adicionales para habilitar decodificación especulativa.
-
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El autor indica que el modelo base usa RL para razonamiento. La cuantizacion aqui presentada aplica una asignacion de niveles K por capa (Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, F16) sin usar cuantizaciones IQ, con el objetivo de evitar ralentizaciones en CPU o GPUs antiguas. No se detallan en la model card el numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo DPO o RLHF especifico, salvo la mencion al uso de RL para el razonamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento opcional: el modelo emite por defecto un bloque de razonamiento vacío y solo lo rellena si el prompt de sistema incluye el token especial de pensamiento como primer token.
-- Procesamiento de imágenes y texto con salida de texto, mediante el archivo `mmproj` incluido en el repositorio.
-- Generación de código, según las pruebas del autor con prompts de generación de código.
-- Razonamiento multi-paso con el bloque de pensamiento activado.
-- Decodificación especulativa mediante el asistente MTP publicado en el mismo repositorio.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto y razonamiento: el modelo puede producir cadenas de razonamiento usando un bloque de "think" si se activa mediante el token especial `<|think|>` en el prompt de sistema.
+- Vision: admite entradas multimodales (imagen y texto) usando el proyector multimodal (`mmproj`) incluido en el repositorio.
+- Codigo: el autor indica buen rendimiento en generacion de codigo en sus pruebas con la variante Q6_K_H.
+- Tool calling / funcion calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Multilingue: no disponible; la model card no detalla idiomas concretos.
+- Capacidad de razonamiento activable mediante el token especial `<|think|>` en el prompt de sistema.
+- Decodificacion especulativa: existe un asistente MTP para el modelo (Q4_E_H) que comparte contexto con el modelo principal sin sobrecarga de KV cache, con ~0.3B de parametros.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo de 24 GB: la variante Q6_K_H (17,5e9 bytes de pesos) está dimensionada por el autor para caber en 24 GB de VRAM con el mayor contexto posible, lo que permite ejecutar un MoE de 26B con calidad cercana a Q6_K en una RTX 4090 o similar.
-- Asistente multimodal en local: combinando el GGUF con el `mmproj` del repositorio, se pueden procesar imágenes y texto para tareas de descripción, extracción de información o preguntas sobre documentos escaneados sin enviar datos a la nube.
-- Generación de código asistida: el autor reporta buen rendimiento en generación de código con las variantes Q6_K_H y Q4_P_H, adecuadas para integrarse en editores o pipelines locales con llama.cpp.
-- Razonamiento con modo de pensamiento: para tareas que requieren cadenas de razonamiento, se activa el bloque de pensamiento mediante el token especial en el prompt de sistema, útil en problemas matemáticos o de lógica.
-- Inferencia acelerada con decodificación especulativa: cargando el asistente MTP (aproximadamente 0,3B de VRAM adicional) junto al modelo principal, se reduce la latencia de generación sin sobrecarga de KV cache.
-- Evaluación y benchmarking de cuantizaciones: el repositorio documenta recetas completas de capas y métricas de perplejidad modificada, lo que permite reproducir y comparar variantes Q4_E_H, Q4_P_H y Q6_K_H en hardware propio.
-- Servidores compatibles con endpoints: el tag `endpoints_compatible` indica que el GGUF puede servirse en infraestructuras de inferencia compatibles con endpoints, útil para pruebas de integración.
+- Inferencia local en tarjetas de 24 GB: las variantes Q6_K_H o Q4_P_H, de aproximadamente 17.5 GB, caben en una RTX 3090/4090 con offload completo y permiten contextos amplios, adecuadas para desarrolladores que quieran ejecutar el modelo sin GPU de datacenter.
+- Asistente multimodal en escritorio: combinando los pesos GGUF con el `mmproj`, se puede construir un asistente que responda preguntas sobre capturas de pantalla o imagenes en aplicaciones de escritorio, aprovechando la capacidad de vision.
+- Generacion de codigo asistida: la cuantizacion Q6_K_H, segun el autor, obtiene buenos resultados en generacion de codigo, lo que permite integrarla en editores o terminales para autocompletado y generacion de scripts.
+- Razonamiento con cadena de pensamiento: usando `<|think|>` en el prompt de sistema se obtiene un bloque de razonamiento, util para depuracion logica, resolucion de problemas matematicos o analisis de datos.
+- Prototipado de agentes con decodificacion especulativa: usando el asistente MTP disponible en el repositorio se reduce la latencia, algo relevante para aplicaciones interactivas y pipelines con muchas llamadas.
+- Evaluacion de cuantizaciones: para investigadores interesados en el efecto de la precision mixta por capas en modelos MoE hibridos, el repositorio ofrece datos comparativos (tamano y PPL) entre variantes Q4 y Q6.
+- Clasificacion y descripcion de imagenes: el modelo puede generar descripciones textuales de imagenes o extraer informacion de documentos escaneados, utilizando el proyector multimodal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta perplejidad modificada (PPL) para las variantes:
+El autor proporciona una comparativa de perplexity (PPL) entre variantes de cuantizacion, aunque advierte que es una "modified PPL" (detalles en la discusion del repositorio):
 
-| Variante | Tamaño (bytes de pesos) | PPL modificada |
-|---|---|---|
-| Q4_K_M | 16,8e9 | 15,1 |
-| Q4_E_H | 16,1e9 | 14,5 |
-| Q4_P_H | 16,7e9 | 14,5 |
-| Q6_K | 22,6e9 | 13,7 |
-| Q6_K_H | 17,5e9 | 14,2 |
+| Variante | Tamano (e9) | PPL modificada | Comentario |
+|---|---:|---:|---|
+| Q4_K_M | 16.8 | 15.1 | PPL modificada |
+| Q4_E_H | 16.1 | 14.5 | PPL modificada, 0.7B menor que Q4_K_M |
+| Q4_P_H | 16.7 | 14.5 | PPL modificada, tamano similar a Q4_K_M, todos los tensores K |
+| Q6_K | 22.6 | 13.7 | PPL modificada |
+| Q6_K_H | 17.5 | 14.2 | PPL modificada, 5 GB menor que Q6_K |
 
-El autor indica que la PPL es modificada y remite a una discusión no incluida en la información proporcionada. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks.
+El autor senala ademas que la variante Q6_K_H "supero toda la bateria de prompts de evaluacion" con el bloque think desactivado (excepto una pregunta trampa que requirio think activado) y que Q4_P_H mejora a Q4_E_H en algunos prompts. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: según los tamaños de pesos declarados, Q4_E_H requiere aproximadamente 16,1 GB solo para pesos; Q4_P_H, unos 16,7 GB; Q6_K_H, unos 17,5 GB; Q6_K, unos 22,6 GB. A esto hay que sumar KV cache y buffers de contexto, no cuantificados en la información disponible.
-- GPU recomendadas: el autor dimensiona Q6_K_H para 24 GB de VRAM (por ejemplo, RTX 4090 o A5000). Las variantes Q4 caben en GPU de 24 GB con margen para contexto.
-- GPU de consumo: sí, las variantes Q4 y Q6_K_H están pensadas para GPU de 24 GB; no hay datos para GPU de 16 GB o menos.
-- Opciones de despliegue: llama.cpp y servidores compatibles con GGUF y endpoints; el autor evita cuantizaciones IQ para no penalizar CPU o GPU antiguas.
-- Latencia y throughput: no disponible. El asistente MTP permite decodificación especulativa con aproximadamente 0,3B de VRAM adicional y sin sobrecarga de KV cache, pero no se publican cifras de velocidad.
+- VRAM estimada: las variantes Q4_E_H (~16.1e9) y Q4_P_H (~16.7e9) ocupan en torno a 16-17 GB de pesos; Q6_K_H (~17.5e9) alrededor de 17-18 GB; Q4_K_M (~16.8e9) en torno a 17 GB; Q6_K (~22.6e9) por encima de 22 GB solo para pesos.
+- GPU recomendadas: RTX 3090/4090 de 24 GB pueden alojar con holgura Q6_K_H, Q4_P_H o Q4_E_H, dejando espacio para KV cache y contexto amplio (el autor indica que Q6_K_H fue disenado para offload completo en 24 GB). Para Q6_K (~22.6e9) se recomienda una GPU de 32 GB o superior (A6000, A100 40 GB, H100) o bien multiples GPU.
+- Cabe en consumer GPU: si, en modelos de 24 GB como RTX 3090, RTX 4090; tambien podria ejecutarse en GPUs de 32 GB del mercado consumer/workstation si la cuantizacion es menor.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), llama-cpp-python, y servidores compatibles GGUF. El repositorio etiqueta el modelo como `endpoints_compatible`. Para vLLM o TGI no se ha indicado soporte especifico en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor menciona que el asistente MTP habilita especulacion para reducir latencia, pero no aporta cifras de throughput o tokens/segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-4-26B-A4B-it-MP-GGUF (Q6_K_H) | 26B totales / ~4B activos | no disponible | Apache 2.0 | GGUF | Cuantización mixta; 17,5e9 bytes de pesos; PPL 14,2 |
-| gemma-4-26B-A4B-it (base) | 26B totales / ~4B activos | no disponible | Apache 2.0 | safetensors (presumible) | Modelo original de Google; sin cuantizar |
-| Q4_K_M del mismo modelo | 26B totales / ~4B activos | no disponible | Apache 2.0 | GGUF | Referencia estándar; 16,8e9 bytes; PPL 15,1 |
-| Q6_K del mismo modelo | 26B totales / ~4B activos | no disponible | Apache 2.0 | GGUF | 22,6e9 bytes; PPL 13,7; mayor tamaño |
+| gemma-4-26B-A4B-it (original) | 26B totales, ~4B activos | no disponible | referencial (base del quant) | Apache 2.0 | HF google/gemma-4-26B-A4B-it |
+| steampunque/gemma-4-26B-A4B-it-MP-GGUF | 26B totales, ~4B activos | no disponible | PPL modificada 13.7-15.1 segun variante | Apache 2.0 | HF steampunque |
+| Otras cuantizaciones GGUF del mismo modelo base | similares | no disponible | no disponible | Apache 2.0 | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se proporcionan datos comparativos frente a otros modelos MoE de tamano similar (por ejemplo, alternativas de otros autores o familias). La comparativa mas directa disponible es la PPL entre variantes de cuantizacion ofrecida por el propio autor.
 
 ## Limitaciones y advertencias
 
-- La información sobre el modelo base (contexto, idiomas, datos de entrenamiento) no está disponible en esta ficha; debe consultarse la model card de `google/gemma-4-26B-A4B-it`.
-- El modo de pensamiento requiere el token especial de pensamiento como primer token del prompt de sistema, tokenizado correctamente; sin él, el modelo emite un bloque de razonamiento vacío.
-- Las métricas de calidad son perplejidad modificada sobre un conjunto reducido de prompts curados por el autor, no benchmarks estandarizados; el rendimiento en producción puede diferir.
-- La variante Q4_E_H emplea capas Q3_K en varias capas intermedias, lo que puede degradar tareas sensibles a precisión; el autor recomienda Q4_P_H o Q6_K_H cuando el margen de VRAM lo permite.
-- La cuantización Q4_P_H aplica padding a tensores FFN, lo que aumenta el tamaño hasta aproximadamente el de Q4_K_M.
-- El asistente MTP añade aproximadamente 0,3B de VRAM y debe cargarse como modelo separado para la decodificación especulativa.
-- Licencia Apache 2.0 declarada por el cuantizador; deben verificarse las condiciones de uso del modelo base de Google antes de uso comercial.
-- No hay información sobre sesgos, riesgo de alucinación ni restricciones idiomáticas específicas.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- La "modified PPL" que reporta el autor no es una metrica estandar; los valores no son directamente comparables con PPL publicadas por otros autores o con evaluaciones de benchmarks habituales.
+- Las variantes Q4 usan cuantizaciones que degradan gradualmente la calidad respecto a Q6; el autor indica que Q4_E_H y Q4_P_H superan evaluaciones de razonamiento, pero la PPL es peor que Q6_K_H en 0.5-0.8 puntos.
+- La model card no especifica idiomas soportados ni el rendimiento multilingue del modelo; el uso en idiomas distintos del ingles no esta documentado en la informacion proporcionada.
+- El modelo razona solo si se inserta el token especial `<|think|>` en el prompt de sistema como primer token; de lo contrario solo emite las etiquetas think vacias al inicio de la generacion, lo cual puede confundir a los usuarios.
+- Riesgo de alucinacion: no se documenta en la model card; en modelos generativos de este tamano es habitual y conviene validar salidas en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario debe cumplir las condiciones del modelo base de Google (la model card del original no se incluye en la informacion proporcionada), que puede incluir politicas de uso adicionales.
+- El repositorio pesa 83.7 GB en total, lo que puede complicar el almacenamiento y la descarga si se requieren todas las variantes; conviene descargar solo la variante necesaria.
+- La cuantizacion Q4_P_H requiere padding de tensores FFN y flags adicionales de `--override-kv`, lo que incrementa la complejidad de despliegue frente a GGUF estandar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/steampunque/gemma-4-26B-A4B-it-MP-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Modelo en Hugging Face: https://huggingface.co/steampunque/gemma-4-26B-A4B-it-MP-GGUF
+- Modelo base original: https://huggingface.co/google/gemma-4-26B-A4B-it

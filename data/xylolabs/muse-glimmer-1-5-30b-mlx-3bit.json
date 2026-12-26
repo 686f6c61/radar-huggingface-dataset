@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "NVIDIA RTX Pro 6000 Blackwell local LLM performance - llamaperf",
+      "url": "https://llamaperf.com/gpu/rtx-pro-6000-blackwell",
+      "snippet": "User reports Muse Glimmer 30B at 74.7 tok/s on an RTX PRO 6000 Blackwell ... Setup is vLLM with BF16 weights and the model's own MTP head, one model on ..."
+    }
+  ]
 }

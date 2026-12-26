@@ -2,100 +2,111 @@
 
 ## Resumen
 
-Quasar 3.2-20M es un modelo de lenguaje conversacional en inglés de 20,4 millones de parámetros desarrollado por Convergent-ch. Se trata de un fine-tune de Tavik-1.3, el modelo base de 20M de parámetros entrenado desde cero por el mismo autor, y constituye la variante reducida de la familia Quasar 3.2. Su interés radica en su extrema ligereza: el archivo GGUF en F16 ocupa 41,1 MB, lo que permite ejecutarlo en dispositivos de muy bajos recursos como una Raspberry Pi.
+Quasar 3.2-20M es un modelo de lenguaje conversacional en ingles de 20.405.376 parametros desarrollado por Convergent, un laboratorio independiente de IA con sede en Suiza. Se trata de un ajuste fino de Tavik-1.3 (modelo base del mismo autor) y esta entrenado desde cero en lugar de derivar de un modelo preentrenado de terceros. Su propuesta de valor es el despliegue en dispositivos extremadamente limitados: el archivo GGUF en F16 ocupa 41,1 MB, suficiente para ejecutarse en una Raspberry Pi.
 
-El modelo emplea una arquitectura decoder de estilo Llama con 9 capas, tamaño oculto de 384, 6 cabezas de atención y 6 cabezas KV, activación SwiGLU de 1152 y RoPE. La ventana de contexto es de 1.024 tokens y el vocabulario de 8.192 tokens, reutilizando el tokenizador de Tavik-1.3. Se distribuye bajo licencia Apache 2.0 en formatos safetensors (bf16) y GGUF.
+El modelo sigue una arquitectura estilo Llama (decoder-only) con 9 capas, dimension oculta de 384, 6 cabezas de atencion y 6 cabezas KV, SwiGLU de 1152 y RoPE. La ventana de contexto es de 1.024 tokens y el vocabulario de 8.192 tokens, heredado del tokenizer de Tavik-1.3.
 
-La relevancia de este lanzamiento es acotada pero clara: demuestra que es posible realizar un ajuste conversacional completo sobre un modelo de 20M de parámetros con resultados comparables a su base, mejorando la identidad propia y reduciendo los bucles de repetición, aunque a costa de perder capacidad en matemáticas y seguimiento de instrucciones. No está pensado para uso en producción ni para tareas críticas.
+La relevancia de esta publicacion radica en el interes creciente por los modelos de menos de 100M de parametros para inferencia local en CPU. La model card reporta resultados mixtos frente a Tavik-1.3: mejora en identidad y en la tasa de respuestas con bucles repetitivos, pero pierde rendimiento en aritmetica de problemas verbales y en seguimiento de instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo Llama: 9 capas, hidden size 384, 6 cabezas / 6 cabezas KV, SwiGLU 1152, RoPE |
-| Parametros totales | 20.405.376 (embeddings de entrada y salida atados) |
+| Arquitectura | Decoder-only estilo Llama, 9 capas, hidden size 384, 6 cabezas de atencion y 6 cabezas KV, SwiGLU 1152, RoPE |
+| Parametros totales | 20.405.376 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | F16 (GGUF); pesos safetensors en bf16 |
-| Idiomas soportados | Inglés |
+| Tipos de cuantizacion | F16 en GGUF (41,1 MB); bf16 en safetensors; el repo se distribuye en 0,1 GB |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), GGUF (F16, 41,1 MB) |
+| Formato de pesos | safetensors (bf16) y GGUF (F16) |
+| Vocabulario | 8.192 tokens (tokenizer compartido con Tavik-1.3) |
+| Embeddings | Entrada y salida enlazados (tied) |
+| Fecha de publicacion | 2026-12-08 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder de estilo Llama con 9 capas, dimensión oculta de 384, 6 cabezas de atención y 6 cabezas KV (atención multi-cabeza sin GQA), feed-forward SwiGLU de 1152 y embeddings posicionales rotatorios (RoPE). Los embeddings de entrada y salida están atados, lo que reduce el recuento total a 20.405.376 parámetros. El vocabulario es de 8.192 tokens, idéntico al de Tavik-1.3, y la ventana de contexto máxima es de 1.024 tokens.
+La arquitectura es un transformer decoder-only convencional de inspiracion Llama: 9 bloques, dimension oculta de 384, 6 cabezas de atencion con 6 cabezas KV, MLP con activacion SwiGLU de 1152 unidades y codificacion posicional rotatoria RoPE. Los embeddings de entrada y salida estan enlazados (tied), lo que explica que los 20.405.376 parametros incluyan el vocabulario de 8.192 tokens sin duplicarlo. No es un modelo MoE ni incorpora mecanismos hibridos SSM.
 
-El entrenamiento parte de Tavik-1.3 como punto de inicialización. Los datos de chat de Quasar 3.2 (conversaciones, instrucciones, matemáticas paso a paso, código y ejemplos de búsqueda web usados para Quasar 3.2 Max de 800M) se decodificaron a texto y se re-tokenizaron con el tokenizador propio de este modelo. Los chats de identidad se reescribieron con el nombre, tamaño y capacidades del modelo. Se actualizaron todos los pesos, con la pérdida calculada únicamente sobre las respuestas del modelo. Para este tamaño, la mezcla se limitó a conversaciones y explicaciones cortas. El ajuste conversacional constó de 1.922 pasos, 50,0 millones de tokens y secuencias de 1.024 tokens, con una pérdida de validación que bajó de 1,625 a 0,996.
+El entrenamiento parte de Tavik-1.3. Los datos conversacionales de Quasar 3.2 (las conversaciones, instrucciones, matematicas paso a paso, codigo y ejemplos de busqueda web empleados para Quasar 3.2 Max) se decodificaron de vuelta a texto y se re-tokenizaron con el tokenizer propio del modelo. Las conversaciones de identidad se reescribieron con el nombre, tamano y capacidades de Quasar 3.2-20M, y para este tamano la mezcla se limito a conversaciones y explicaciones cortas. El ajuste fino cubrio todos los pesos con la perdida calculada unicamente sobre las respuestas del modelo. Duracion: 1.922 pasos, 50,0M de tokens con secuencias de 1.024 tokens. La perdida de validacion paso de 1,625 a 0,996. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat propia.
-- Conversación multi-turno dentro de una ventana de 1.024 tokens.
-- Identidad propia correcta: el modelo reconoce su nombre y características (6/6 en las comprobaciones de identidad del test del autor).
-- Explicaciones cortas y respuestas de conocimiento básico (8/36 en las comprobaciones de conocimiento del test del autor).
-- Redacción y edición de texto sencillo (9/15 en las comprobaciones de edición del test del autor).
-- No dispone de soporte documentado de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso documentadas.
-- No dispone de modo de pensamiento, visión ni audio.
-- Multilingüismo limitado al inglés.
+- Generacion de texto conversacional en ingles, con soporte de plantilla de chat (`apply_chat_template`) y formato de roles.
+- Identidad propia: el modelo reconoce su nombre (6/6 comprobaciones en el test del autor, frente a 3/6 de Tavik-1.3).
+- Explicaciones cortas y edicion basica de texto (9/15 comprobaciones en la categoria de edicion).
+- Resolucion de problemas verbales simples y aritmetica elemental, aunque con regresion respecto al modelo base (9/24 frente a 11/24).
+- Seguimiento de instrucciones con restricciones verificables, limitado (3/30 comprobaciones).
+- Capacidad multilingue: no disponible; solo ingles.
+- Tool calling / function calling: no disponible.
+- Uso en agentes y razonamiento multi-paso: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Experimentación educativa sobre ajuste fino: sirve para estudiar cómo un fine-tune conversacional sobre un modelo de 20M altera el comportamiento (identidad, bucles, pérdida de capacidades) con un coste computacional mínimo.
-- Prototipado de chatbots en dispositivos embebidos: el GGUF de 41,1 MB permite desplegar un chat básico en una Raspberry Pi o en hardware con pocos cientos de MB de RAM, útil para demos de concepto.
-- Pruebas de pipelines de inferencia: al ser tan pequeño, es adecuado para validar integraciones con Ollama, llama.cpp o transformers antes de pasar a modelos mayores.
-- Generación de respuestas cortas en entornos con restricciones de memoria: con una media de 106 palabras por respuesta en el test del autor, encaja en escenarios donde se esperan salidas breves.
-- Investigación sobre repetición y degeneración en modelos pequeños: los 39 de 180 respuestas con bucles documentados lo convierten en un caso de estudio para técnicas de penalización de repetición.
-- Base para fine-tunes específicos de dominio muy acotado: su licencia Apache 2.0 y su tamaño permiten reentrenarlo por completo con presupuestos mínimos.
+- Chatbasico en Raspberry Pi o dispositivos SBC: con 41,1 MB en GGUF F16 y una ventana de 1.024 tokens, el modelo puede atender conversaciones de asistente personal de corta duracion sin conexion a internet y sin GPU.
+- Prototipado de interfaces conversacionales en CPU: permite levantar un endpoint de texto sin coste de infraestructura, util para validar plantillas de chat, prompts y flujos de UI antes de pasar a modelos mayores.
+- Educacion y demos de modelos de lenguaje: sirve como ejemplo didactico de un modelo entrenado desde cero, con vocabulario de 8.192 tokens y arquitectura Llama completa en 20M de parametros, para clases de NLP o talleres de inferencia local con Ollama y llama.cpp.
+- Generacion de respuestas breves y empaticas en aplicaciones embebidas: la evaluacion del autor indica que el modelo produce respuestas mas cortas (106 palabras de media frente a 138) y con menos bucles repetitivos, lo que reduce el coste de depurar salidas en entornos con memoria muy limitada.
+- Suite de pruebas de regresion de tokenizers y plantillas: al compartir tokenizer con Tavik-1.3, se puede usar para validar el comportamiento de prompts y del formato de chat en pipelines propios sin consumir recursos.
+- Experimentos academicos de ajuste fino a bajo coste: con 20M de parametros en bf16 y licencia Apache 2.0, es viable reentrenarlo o hacer fine-tuning completo en una unica GPU de consumo, sirviendo de base para estudiar el efecto del tamano y de la mezcla de datos en modelos minimos.
+
+Advertencia de idoneidad: la propia model card recomienda no emplearlo para nada importante; los casos anteriores han de entenderse como escenarios de prototipado, demostracion o aprendizaje, no de produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados del test de chat propio de Convergent (60 prompts escritos a mano, cada uno respondido tres veces con semillas 7, 1 y 2; 37 prompts con comprobación automática, 111 comprobaciones en total). Un bucle se define como una secuencia de 6 palabras que aparece al menos tres veces en una misma respuesta.
+Resultados del test de chat interno de Convergent: 60 prompts escritos a mano (conversacion cotidiana, empatia, conocimiento, instrucciones con restriccion verificable, problemas verbales, escritura, edicion, identidad y consejo), cada uno respondido tres veces con las semillas 7, 1 y 2. 37 prompts tienen comprobacion automatica, con 111 comprobaciones en total. Se considera bucle cuando una secuencia de 6 palabras aparece al menos tres veces en una misma respuesta. Ambos modelos se ejecutaron con el mismo script y ajustes.
 
 | Metrica | Tavik-1.3 | Quasar 3.2-20M |
 |---|---:|---:|
 | Comprobaciones superadas (de 111) | 37 | 35 |
 | Respuestas con bucles (de 180) | 44 | 39 |
 | Conocimiento | 8/36 | 8/36 |
-| Problemas de palabras | 11/24 | 9/24 |
+| Problemas verbales | 11/24 | 9/24 |
 | Instrucciones | 5/30 | 3/30 |
-| Edición | 10/15 | 9/15 |
+| Edicion | 10/15 | 9/15 |
 | Identidad | 3/6 | 6/6 |
-| Media de palabras por respuesta | 138 | 106 |
+| Palabras medias por respuesta | 138 | 106 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bf16 (20,4M de parámetros); el GGUF F16 ocupa 41,1 MB, por lo que cabe en cualquier GPU con al menos unos pocos cientos de MB libres.
-- GPU recomendadas: cualquier GPU moderna, incluida una GTX 1050 o superior; también funciona en CPU sin problema.
-- Cabe en GPU de consumo: sí, en todas las GPU de consumo actuales e incluso en iGPU y en placas como Raspberry Pi.
-- Opciones de despliegue: Ollama (el autor proporciona un Modelfile con plantilla de chat, temperature 0.3, top_k 40, repeat_penalty 1.0 y num_ctx 1024), llama.cpp mediante el GGUF, transformers con AutoModelForCausalLM, y text-generation-inference (etiqueta endpoints_compatible en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: unos 41 MB en GGUF F16; aproximadamente 40-80 MB en bf16 con los tensores y el conjunto de ejecucion de transformers. El repo completo ocupa 0,1 GB.
+- GPU recomendadas: no requiere GPU. Funciona en CPU; cualquier GPU de consumo, incluso integrada, es mas que suficiente.
+- Cabida en GPU de consumo: si, en todas las GPU actuales e incluso en placas integradas y SBC como Raspberry Pi. El caso de uso declarado es la inferencia en CPU.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`), llama.cpp, Ollama (la model card incluye comando `ollama run hf.co/Convergent-ch/Quasar-3.2-20M` y un Modelfile con `temperature 0.3`, `top_k 40`, `repeat_penalty 1.0`, `num_ctx 1024`), text-generation-inference (tag) y endpoints compatibles.
+- Latencia y throughput estimados: no disponible. La model card no publica mediciones de tokens por segundo ni latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Rendimiento/notas |
 |---|---:|---:|---|---|---|
-| Quasar 3.2-20M | 20,4M | 1.024 | Inglés | Apache 2.0 | Fine-tune de Tavik-1.3; 35/111 comprobaciones, 39/180 bucles |
-| Tavik-1.3 | 20M | 1.024 | Inglés | Apache 2.0 (según repo base) | Modelo base; 37/111 comprobaciones, 44/180 bucles, identidad 3/6 |
-| Quasar 3.2 Max | 800M | No disponible | Inglés | Apache 2.0 | Variante mayor de la misma familia; datos de entrenamiento compartidos |
+| Quasar 3.2-20M | 20,4M | 1.024 tokens | Ingles | Apache 2.0 | 35/111 comprobaciones; 39/180 respuestas con bucles |
+| Tavik-1.3 | no disponible en la informacion (modelo base de 20M segun la card) | no disponible | Ingles | no disponible | 37/111 comprobaciones; 44/180 con bucles; mejor en matematicas e instrucciones |
+| Quasar 3.2 Max 800M | no disponible (nombre sugiere 800M) | no disponible | no disponible | no disponible | Referenciado como modelo mayor con el mismo mix de datos; no se detallan metricas |
 
-No se dispone de datos de benchmarks estándar para establecer comparaciones con modelos de otras familias de tamaño similar.
+No se dispone de comparas con modelos de terceros del mismo rango de tamano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Resultado mixto: mejora en identidad (6/6 frente a 3/6) y reduce bucles (39/180 frente a 44/180), pero empeora en problemas de palabras (9/24 frente a 11/24) e instrucciones (3/30 frente a 5/30). Si se necesita la capacidad matemática de Tavik-1.3, conviene usar Tavik-1.3.
-- Tamaño mal conocido: al preguntarle cuántos parámetros tiene, a veces responde "800 millones"; en realidad tiene unos 20 millones.
-- Conocimiento muy limitado: solo supera 8 de 36 comprobaciones de conocimiento e inventa hechos con frecuencia.
-- Bucles: 39 de 180 respuestas del test se repiten.
-- Solo inglés: no soporta otros idiomas de forma fiable.
-- Advertencia explícita del autor: no usarlo para nada importante.
-- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento provienen de la mezcla de chat de Quasar 3.2, cuyas fuentes se listan en la model card de Quasar 3.2 Max y se usan bajo sus propias licencias; conviene revisarlas antes de un uso comercial.
-- Ventana de contexto de solo 1.024 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Resultado mixto frente al modelo base: mejora en identidad (6/6 frente a 3/6) y reduce bucles (39 frente a 44 de 180), pero empeora en problemas verbales (9/24 frente a 11/24) y en instrucciones (3/30 frente a 5/30). El autor recomienda Tavik-1.3 si se necesita capacidad matematica.
+- Conocimiento muy limitado: 8/36 comprobaciones de conocimiento; el modelo inventa hechos con frecuencia.
+- Bucles repetitivos: 39 de 180 respuestas evaluadas contienen repeticiones.
+- Confusion sobre su tamano: al preguntarle cuantos parametros tiene, a veces responde "800 million" cuando tiene unos 20 millones.
+- Solo ingles; no usar para otros idiomas.
+- Ventana de contexto muy corta: 1.024 tokens limita conversaciones multi-turno prolongadas y documentos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datos de entrenamiento provienen del mix de Quasar 3.2 y cada fuente se usa bajo su propia licencia, lo que conviene revisar para despliegues comerciales.
+- Advertencia directa del autor: "Do not use it for anything important". Apta como maximo para prototipos, demos o pruebas.
+- No dispone de tool calling, agentes, vision ni otras capacidades avanzadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.2-20M
+- Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.2-20M
 - Modelo base Tavik-1.3: https://huggingface.co/Convergent-ch/Tavik-1.3
-- Model card de Quasar 3.2 Max (fuentes de datos): https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
+- Quasar 3.2 Max 800M: https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
+- Pagina del modelo en Convergent: https://convergent-web.vercel.app/models/quasar-3-2-20m
+- Ejecucion local: https://convergent-web.vercel.app/run-locally
+- Todos los modelos: https://convergent-web.vercel.app/models
+- Sobre Convergent: https://convergent-web.vercel.app/about
+- Descarga de Ollama: https://ollama.com/download

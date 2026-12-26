@@ -2,86 +2,112 @@
 
 ## Resumen
 
-Virgo es una familia de modelos de lenguaje en formato GGUF desarrollada por TonyTheWizard, pensada para ejecucion local y offline en GPU de consumo y portatiles mediante `llama.cpp` y `Ollama`. El repositorio agrupa tres variantes cuantizadas con `imatrix` en `IQ4_XS`: Virgo-1-Pro (2,2 GB), Virgo-1 (964 MB) y Virgo-Coder (633 MB), todas orientadas a generacion de codigo, razonamiento y conversacion en italiano e ingles.
+Virgo es una familia de modelos de lenguaje en formato GGUF distribuida por el usuario TonyTheWizard bajo licencia MIT, pensada para ejecución 100 % local en GPU de consumo. La ficha del Hub agrupa variantes de distinto tamaño (Virgo 1, Virgo 1 Pro, Virgo Coder y Virgo 1 Ultra) con un total de 4.022.468.096 parámetros declarados en los metadatos del repositorio, lo que sitúa a la variante principal en el rango de los 4B parámetros. El modelo está orientado a generación de código, ingeniería de CLI, matemáticas y conversación en italiano e inglés.
 
-El modelo esta disenado con una filosofia de cero dependencias de nube y cero telemetria, priorizando el rendimiento por megabyte en hardware modesto. Segun los datos del autor, la variante Pro alcanza 154,5 tok/s y un 81,10% en HumanEval 164 (1-shot) sobre una RTX 3070 Ti de 8 GB de VRAM, mientras que Virgo-Coder supera los 500 tok/s en el mismo equipo.
+La propuesta de valor es la relación inteligencia por gigabyte: las variantes van desde 964 MB hasta 5,8 GiB cuantizadas con `imatrix`, con soporte nativo para `llama.cpp`, Ollama y LM Studio, y decodificación especulativa por búsqueda de n-gramas (`--spec-type ngram-simple`) que el autor reporta como sin pérdida. El autor declara un "auto-router" de dos capas y modos manuales por barra (`/fast`, `/deep`, `/c11`, `/check`, `/optimize`, `/break`, `/forge`, `/build`) para alternar entre respuestas rápidas sin razonamiento y tareas de programación de sistemas.
 
-Su relevancia actual radica en la demanda creciente de asistentes de codigo y chat ejecutables integramente en local, con licencia MIT permisiva y compatibilidad directa con el ecosistema `llama.cpp`, `Ollama` y `LM Studio`. Los metadatos del Hub indican 4.022.468.096 parametros de pesos completos y un tamano de repositorio de 3,9 GB.
+La relevancia actual es acotada pero clara: es un modelo pequeño, de licencia permisiva y con una model card muy detallada en cifras de benchmark, lo que facilita evaluarlo rápido para despliegues en portátil o GPU de 8 GB. Conviene tratar las cifras con cautela, ya que proceden exclusivamente del autor y no se han publicado resultados independientes en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla la variante concreta en la model card) |
+| Arquitectura | transformer (tipo no detallado en la model card) |
 | Parametros totales | 4.022.468.096 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8192 tokens (configuracion recomendada en `Modelfile` y ejemplos de `llama.cpp`) |
-| Tipos de cuantizacion | IQ4_XS con calibracion `imatrix` |
-| Idiomas soportados | Italiano (it) e ingles (en) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (valor recomendado en el Modelfile de ejemplo) |
+| Tipos de cuantizacion | Q4_K_XL con imatrix (Ultra), cuantizacion asimetrica con imatrix (Coder), IQ4_XS con imatrix (Pro y Virgo 1) |
+| Idiomas soportados | italiano, ingles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tres ficheros: Virgo-1-Pro.gguf, Virgo-1.gguf, Virgo-Coder.gguf) |
+| Formato de pesos | GGUF |
+
+| Variante | Fichero | Tamano | Cuantizacion | Contexto recomendado |
+|---|---|---|---|---|
+| Virgo 1 Ultra | `Virgo-1-Ultra.gguf` | 5,8 GiB | Q4_K_XL (imatrix) | 8192 |
+| Virgo Coder | `Virgo-Coder.gguf` | 4,7 GiB | asimetrica de codigo (imatrix) | no disponible |
+| Virgo 1 Pro | `Virgo-1-Pro.gguf` | 2,2 GB | IQ4_XS (imatrix) | no disponible |
+| Virgo 1 | `Virgo-1.gguf` | 964 MB | IQ4_XS (imatrix) | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna mas alla de tratarse de un modelo de lenguaje de tipo transformer empaquetado en GGUF. Tampoco detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Los metadatos del Hub reflejan 4.022.468.096 parametros de pesos completos.
+La model card no describe la arquitectura interna más allá de etiquetar el pipeline como generación de texto y el formato como GGUF. Los metadatos del Hub declaran 4.022.468.096 parámetros de pesos completos, lo que corresponde a la variante principal; el repositorio ocupa 38,8 GB en total porque contiene las cuatro variantes cuantizadas y material gráfico. No se especifica si hay atención completa o lineal, ni mecanismos como MoE o modelos de estado (SSM).
 
-La innovacion tecnica destacable es el uso de calibracion `imatrix` para la cuantizacion `IQ4_XS`, que segun el autor maximiza la fluidez en codigo, razonamiento e italiano/ingles por megabyte. Los tres ficheros son pesos GGUF autocontenidos, listos para `llama.cpp`, `Ollama`, `LM Studio` y runners locales compatibles. El autor recomienda `repeat_penalty` de 1,08 y contexto de 8192 tokens.
+Tampoco se documentan datos de entrenamiento: no hay número de tokens, composición del dataset, ni si se empleó RLHF, DPO u otro método de alineamiento. Lo único que sí aparece es el procedimiento de cuantización, con matrices de importancia (`imatrix`) para las cuatro variantes, y un "auto-router" de dos capas de 0 MB que, según el autor, alterna de forma automática entre saludos instantáneos sin razonamiento, código de sistemas en C11/Linux, depuración con predicción antes de reparar e ingeniería de CLI. Esa capa de enrutado no viene acompañada de descripción técnica ni de código en la información disponible, por lo que no es posible verificar cómo se implementa. La model card menciona etiquetas think para el modo de razonamiento, aunque no detalla su formato.
 
 ## Capacidades
 
-- Generacion de texto conversacional en italiano e ingles.
-- Generacion de codigo en C y Python (segun la model card).
-- Razonamiento y resolucion de problemas de programacion en modo 1-shot y agentico (evaluado con HumanEval 164).
-- Ejecucion 100% offline, sin dependencias de nube ni telemetria.
-- Compatibilidad con API local estilo OpenAI mediante `llama-server`.
-- Integracion directa con `Ollama` (version >= 0.4) y `llama.cpp`.
-- No se menciona soporte explicito de tool calling, function calling, vision, audio ni modo thinking en la informacion disponible.
+- Generación de texto conversacional en italiano e inglés, con fluencia declarada de 80,0 % en la variante Ultra y 50,0 % en Virgo 1 (medición propia del autor).
+- Generación de código, con foco declarado en C11 y programación de sistemas en Linux.
+- Matemáticas: resolución de problemas aritméticos y de competición (GSM8K y MATH-500 en la tabla de benchmarks).
+- Modo de razonamiento con etiquetas think, activado o desactivado por el auto-router o mediante los modos manuales por barra.
+- Modos manuales de operación: `/fast`, `/deep`, `/c11`, `/check`, `/optimize`, `/break`, `/forge` y `/build`.
+- Depuración de código con una estrategia declarada de "predecir antes de reparar".
+- Ingeniería de CLI y tareas multi-paso de terminal, con resultados declarados en Terminal-Bench 2.1 y 4.1.
+- Decodificación especulativa por búsqueda de n-gramas (`--spec-type ngram-simple`) en llama.cpp, descrita como sin pérdida.
+- Compatibilidad con Ollama, llama.cpp y LM Studio; la etiqueta `endpoints_compatible` del Hub sugiere compatibilidad con endpoints tipo OpenAI, aunque la model card no lo detalla.
+- No se declaran capacidades de visión, audio, tool calling explícito ni function calling en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores: Virgo-1-Pro (2,2 GB) permite autocompletar y generar funciones en C y Python sin conexion, con 81,10% en HumanEval 164 (1-shot) y 154,5 tok/s en una RTX 3070 Ti.
-- Autocompletado ultrarrápido en IDE: Virgo-Coder (633 MB) supera los 500 tok/s, adecuado para sugerencias en tiempo real donde la latencia es critica.
-- Chat conversacional en portatiles sin GPU dedicada: Virgo-1 (964 MB) cabe en CPU y GPU integradas, ofreciendo un asistente sub-1 GB con 254,7 tok/s en GPU de consumo.
-- Servidor de API local compatible con OpenAI: `llama-server -m Virgo-1-Pro.gguf -ngl 99 -c 8192 --port 8080` expone un endpoint que aplicaciones existentes pueden consumir sin cambiar el cliente.
-- Entornos con requisitos de privacidad o air-gapped: al ejecutarse con `HF_HUB_OFFLINE=1` y sin telemetria, es apto para entornos donde los datos no pueden salir de la maquina.
-- Prototipado rapido de agentes de codigo en italiano: la fluidez bilingue it/en y el modo agentico evaluado en HumanEval permiten construir asistentes para equipos italoparlantes.
-- Despliegue en contenedores ligeros: los ficheros de 633 MB a 2,2 GB facilitan imagenes Docker pequenas con `Ollama` o `llama.cpp`.
+- Asistente de programación en estación local: con 5,8 GiB de peso y 8192 tokens de contexto, Virgo 1 Ultra permite autocompletar y revisar código en un portátil con 8 GB de VRAM sin enviar fuentes a la nube. El énfasis declarado en C11 encaja en proyectos de sistemas y embebidos.
+- Generación de scripts de shell y tuberías de CLI: los modos `/build` y `/forge`, junto con los resultados declarados en Terminal-Bench, apuntan a un uso específico para redactar y depurar comandos de terminal en un entorno aislado.
+- Tutoría de matemáticas en italiano: la combinación de 94,5 % declarado en GSM8K y fluencia en italiano lo hace apto para explicar paso a paso problemas de secundaria y bachillerato en un despliegue sin conexión, por ejemplo en un aula con equipos modestos.
+- Atención a usuarios en italiano y inglés: como modelo conversacional de bajo coste, puede gestionar diálogos multi-turno dentro de la ventana de 8192 tokens, con la ventaja de que los datos no salen del equipo.
+- Evaluación de código en pipelines de integración: la variante Virgo Coder, de 4,7 GiB, puede usarse para revisar diferencias y proponer correcciones en un runner con GPU, siempre que se acepte la ausencia de informes de benchmarks independientes.
+- Prototipado en portátiles sin GPU dedicada: Virgo 1 (964 MB) y Virgo 1 Pro (2,2 GB) corridos con llama.cpp en CPU permiten asistentes de completado rápido, documentación o resúmenes en máquinas de 8 a 16 GB de RAM.
+- Herramienta de análisis de incidencias en sistemas embebidos: el sesgo hacia C11 y Linux lo hace adecuado para explicar errores de compilación y proponer parches sobre código de sistemas en entornos sin acceso a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card, medidos 100% offline (`HF_HUB_OFFLINE=1`) sobre una NVIDIA RTX 3070 Ti (8 GB VRAM) con `llama.cpp` CUDA (`sm_86`):
+Todas las cifras siguientes proceden del autor, medidas según su model card en una única NVIDIA RTX 3070 Ti de 8 GB con llama.cpp CUDA (`sm_86`). No hay resultados de terceros en la información disponible.
 
-| Modelo | Tamano | Cuantizacion | Velocidad (RTX 3070 Ti) | HumanEval 164 (1-shot) | HumanEval 164 (agentico) |
-|---|---:|---|---:|---:|---:|
-| Virgo-1-Pro.gguf | 2,2 GB | IQ4_XS (imatrix) | 154,5 tok/s | 81,10% | 86,59% |
-| Virgo-1.gguf | 964 MB | IQ4_XS (imatrix) | 254,7 tok/s | 64,02% | 65,85% |
-| Virgo-Coder.gguf | 633 MB | IQ4_XS (imatrix) | 500,8 tok/s | 37,20% | 54,88% |
+| Modelo | HumanEval 164 (1-shot / agéntico) | MBPP (100) | GSM8K (200) | MATH-500 (50) | Terminal-Bench 2.1 / 4.1 | Fluencia IT / EN | Velocidad (tok/s) |
+|---|---|---|---|---|---|---|---|
+| Virgo 1 Ultra (5,8 GiB) | 87,80 % / 93,90 % | 80,0 % | 94,5 % | 62,0 % | 75,0 % / 56,2 % | 80,0 % (73,3 / 86,7) | 80,6 / 152,4 con especulativa |
+| Virgo Coder (4,7 GiB) | 84,15 % / 90,24 % | no disponible | no disponible | no disponible | 75,0 % / 56,2 % | 80,0 % (66,7 / 93,3) | 84,0 (ingesta 1848,7 tok/s) |
+| Virgo 1 Pro (2,2 GB) | 77,44 % / 89,02 % | 76,0 % | 87,0 % | 38,0 % | 6,2 % / no disponible | 70,0 % (66,7 / 73,3) | 154,5 / 512,1 con especulativa |
+| Virgo 1 (964 MB) | 60,98 % / 83,54 % | no disponible | 70,0 % | no disponible | 6,2 % / no disponible | 50,0 % (33,3 / 66,7) | 254,7 |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks en la informacion disponible.
+El autor compara sus resultados con cifras de modelos publicadas por terceros: HumanEval 93,9 % frente a 93,0 % de Claude 3.7 Sonnet, 92,7 % de Qwen2.5-Coder-32B, 91,6 % de DeepSeek-V3 y 90,2 % de GPT-4o; MATH-500 62,0 % frente a 60,1 % de Claude 3 Opus y 52,9 % de GPT-4. Estas comparaciones no están acompañadas de la misma metodología de evaluación en todos los casos y deben leerse con reservas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB para Virgo-1-Pro (2,2 GB de pesos), 1,2-1,5 GB para Virgo-1 (964 MB) y 0,8-1 GB para Virgo-Coder (633 MB), considerando overhead de contexto de 8192 tokens.
-- GPU recomendadas: cualquier GPU con >= 4 GB de VRAM para la variante Pro; RTX 3060, RTX 3070 Ti (equipo de referencia del autor), RTX 4060 y superiores funcionan con holgura. Para las variantes menores basta con 2 GB de VRAM.
-- Cabe en GPU de consumo: si, las tres variantes caben en GPUs consumer de gama media y en portatiles con GPU integrada para las versiones de 964 MB y 633 MB.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`), `Ollama` (>= 0.4, con `ollama run hf.co/TonyTheWizard/Virgo:...`), `LM Studio` y runners compatibles con GGUF.
-- Latencia y throughput estimados: 154,5 tok/s (Pro), 254,7 tok/s (Virgo-1) y 500,8 tok/s (Virgo-Coder) en RTX 3070 Ti con CUDA; no hay datos para CPU u otras GPU.
+- Virgo 1 Ultra: 5,8 GiB de pesos en Q4_K_XL; cabe en GPU de 8 GB (RTX 3070 Ti, RTX 4060 Ti 8 GB, RTX 4070) dejando margen para la caché KV con contexto de 4096 a 8192.
+- Virgo Coder: 4,7 GiB; cabe en GPU de 6 a 8 GB.
+- Virgo 1 Pro: 2,2 GB en IQ4_XS; cabe en GPU de 4 GB (GTX 1650, RTX 3050) y funciona en CPU con AVX2.
+- Virgo 1: 964 MB; ejecutable en CPU y en iGPU, apto para portátiles sin GPU dedicada.
+- GPU de centro de datos (A100, H100) no son necesarias; para estas variantes el cuello de botella es la VRAM y no el cómputo. No se han publicado cifras para esas GPU.
+- Despliegue: llama.cpp (nativo, con soporte de `--spec-type ngram-simple`), Ollama (>= 0.4, con `ollama run hf.co/TonyTheWizard/Virgo:<fichero>`), LM Studio. vLLM y TGI no se mencionan en la información disponible y el formato GGUF no es su formato nativo.
+- Rendimiento declarado en RTX 3070 Ti: de 80,6 tok/s (Ultra, sin especulativa) a 254,7 tok/s (Virgo 1); con decodificación especulativa por n-gramas, hasta 152,4 tok/s en Ultra y 512,1 tok/s en Pro. Ingesta de prompt declarada de 1848,7 tok/s en Coder.
+- Ajuste recomendado por el autor en Ollama: `repeat_penalty 1.08` y `num_ctx 8192`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la informacion proporcionada. La model card solo reporta resultados propios entre las tres variantes de la familia Virgo. Como referencia de categoria, los modelos GGUF cuantizados de 1-4B orientados a codigo local (por ejemplo, variantes Qwen2.5-Coder o Llama 3.2 en GGUF) compiten en el mismo nicho, pero no se han facilitado metricas comparativas que permitan una tabla rigurosa.
+| Modelo | Parametros | Contexto | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Virgo 1 Ultra | 4.022.468.096 (variante principal) | 8192 (recomendado) | 93,90 % agéntico (autor) | MIT | GGUF en HF, Ollama, llama.cpp, LM Studio |
+| Qwen2.5-Coder-32B | 32B | no disponible aqui | 92,7 % (cifra citada por el autor) | no disponible aqui | pesos abiertos en HF |
+| Llama-3.3-70B | 70B | no disponible aqui | 88,4 % (cifra citada por el autor) | no disponible aqui | pesos abiertos en HF |
+| DeepSeek-V3 | MoE de gran tamano | no disponible aqui | 91,6 % (cifra citada por el autor) | no disponible aqui | pesos abiertos en HF |
+
+La comparación es desigual: Virgo compite en la categoría de modelos de 4B cuantizados a 4 bits, mientras que las referencias que cita el autor son modelos de 32B a varios cientos de miles de millones de parámetros. La ventaja declarada de Virgo es el tamaño en disco y la velocidad en GPU de 8 GB; la desventaja es la falta de verificación independiente y de documentación sobre entrenamiento.
 
 ## Limitaciones y advertencias
 
-- La model card no detalla sesgos conocidos ni evaluaciones de seguridad; se recomienda auditoria propia antes de uso en produccion.
-- Riesgo de alucinacion no cuantificado: no hay datos de benchmarks de fidelidad o tasas de alucinacion.
-- Cobertura linguistica limitada a italiano e ingles; el rendimiento en otros idiomas no esta documentado.
-- Contexto maximo recomendado de 8192 tokens; no se indica soporte de ventanas mayores.
-- Rendimiento en HumanEval de Virgo-Coder notablemente inferior (37,20% 1-shot) frente a Virgo-1-Pro (81,10%), por lo que no es adecuado para tareas de codigo complejas.
-- Los benchmarks proceden del propio autor y de un unico equipo (RTX 3070 Ti); no hay validacion independiente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- Licencia MIT: permisiva para uso comercial, pero sin garantias ni soporte del autor.
+- Los benchmarks son autoinformados por el autor, medidos en un único equipo y sin réplica independiente; las comparaciones con Claude, GPT-4o o DeepSeek-V3 mezclan metodologías distintas.
+- No hay información sobre datos de entrenamiento, alineamiento ni filtrado, por lo que no se puede evaluar el riesgo de sesgo ni de contaminación de benchmarks.
+- El modelo solo declara italiano e inglés; no hay soporte documentado de español ni de otros idiomas, y la fluencia en italiano baja al 50 % en la variante de 964 MB.
+- La ventana de contexto recomendada es de 8192 tokens; no se documenta comportamiento más allá de ese límite ni si el modelo fue entrenado para contextos mayores.
+- El "auto-router" y los modos por barra se describen en la model card sin especificación técnica ni código, por lo que su comportamiento real en producción no es verificable.
+- Riesgo de alucinación no cuantificado: no se han publicado tasas de error en tareas abiertas ni evaluaciones de calibración.
+- La licencia MIT permite uso comercial sin restricciones declaradas, pero conviene verificar los términos de los modelos base si Virgo deriva de pesos de terceros, dato que no se indica.
+- El repositorio ocupa 38,8 GB por incluir cuatro variantes; para desplegar una sola hay que descargar únicamente el fichero GGUF correspondiente.
+- No se documenta soporte de tool calling, function calling ni agentes con llamadas a herramientas; los modos de CLI descritos son de generación de texto, no de ejecución.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TonyTheWizard/Virgo
+- Modelo en Hugging Face: https://huggingface.co/TonyTheWizard/Virgo
+- Ficheros GGUF y árbol del repositorio: https://huggingface.co/TonyTheWizard/Virgo/tree/main
+- Licencia MIT del repositorio: https://huggingface.co/TonyTheWizard/Virgo/blob/main/LICENSE
+- Ejecución con Ollama: `ollama run hf.co/TonyTheWizard/Virgo:Virgo-1-Ultra.gguf` (y equivalentes para `Virgo-Coder.gguf`, `Virgo-1-Pro.gguf` y `Virgo-1.gguf`)
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

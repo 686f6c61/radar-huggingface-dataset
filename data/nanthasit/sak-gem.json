@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/Sak-Gem",
   "created_at": "2026-08-12T03:23:50.000Z",
-  "updated_at": "2026-12-24T12:37:22.000Z",
+  "updated_at": "2026-12-25T23:58:33.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -55,6 +55,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Sak-Gem live inference self-check 2026-12-23",
+      "metric": "Cosine similarity, semantically near EN pair (self-check)",
+      "value": 0.8641
+    },
+    {
+      "task": null,
+      "dataset": "Sak-Gem unrelated-pair control 2026-12-23",
+      "metric": "Cosine similarity, deliberately unrelated EN pair (control)",
+      "value": 0.1825
+    },
+    {
+      "task": null,
+      "dataset": "Sak-Gem cross-lingual smoke 2026-12-23",
+      "metric": "Cross-lingual TH↔EN cosine",
+      "value": 0.6885
+    }
+  ],
   "sources": []
 }

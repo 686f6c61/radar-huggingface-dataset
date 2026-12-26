@@ -2,90 +2,90 @@
 
 ## Resumen
 
-kitten-oxide es una conversión independiente de los modelos de síntesis de voz KittenTTS 2 (variantes nano y pico) de KittenML, empaquetada en un formato propietario (`ktw`/`ktv`/`ktf`) diseñada para funcionar exclusivamente con la librería Rust del mismo nombre. El objetivo es ejecutar text-to-speech en inglés de forma completamente offline sobre la CPU de un teléfono (Android e iOS, arquitecturas ARM64), sin red ni GPU, orientado a despliegues en el borde (edge) y dispositivos móviles.
+Kitten Oxide es un paquete de conversión, no un modelo entrenado desde cero, publicado por el usuario gareeeb el 22 de diciembre de 2026. Empaqueta los pesos originales de la familia KittenTTS 2 (variantes nano, pico y mini) de KittenML y de Kokoro-82M de hexgrad en un formato propietario (`.ktw`, `.ktv`, `.ktf`) consumible directamente desde disco por la biblioteca Bokbok, escrita en Rust y con bindings para Swift, Kotlin y C. El objetivo es síntesis de voz en inglés completamente offline en dispositivos móviles (Android e iOS) y en CPU/ARM64, sin red ni servidores.
 
-Los pesos son los originales de KittenML en 32 bits, reorganizados para que la librería los lea directamente desde disco; no se ha reentrenado ni cuantizado nada. El paquete nano ocupa unos 95 MB en disco y ofrece diez voces (Eleanor, Martha, Serena, Iris, Grace, Edith, Otis, Vincent, Max y Danny); el paquete pico ocupa unos 55 MB y ofrece cuatro voces (Eleanor, Edith, Otis y Frank). La licencia es Apache-2.0, heredada de los modelos base.
+La relevancia es práctica: los pesos mantienen la precisión original en 32 bits y solo se reorganizan; no se cuantizan ni se reentrenan. Esto permite reutilizar el modelo en aplicaciones móviles nativas con un runtime ligero, pero limita el uso a esa biblioteca concreta. El paquete incluye además un frontend de texto en inglés (`en_frontend.ktf`) que reúne diccionarios y modelos auxiliares para fonetizar.
 
-Es relevante para desarrolladores móviles que necesitan TTS local con requisitos de privacidad estrictos (los datos nunca salen del dispositivo) y sin dependencias de servicios en la nube, a cambio de aceptar el formato propietario y la dependencia de una librería Rust concreta.
+Las variantes difieren en tamaño y calidad: nano ocupa 95 MB con 10 voces, pico 55 MB con 4 voces, mini 355 MB con 11 voces y Kokoro 364 MB con 28 voces en inglés. mini y Kokoro requieren aproximadamente ocho veces más cómputo que nano, lo que condiciona su viabilidad en hardware móvil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base KittenTTS 2 nano/pico; arquitectura interna no detallada en la información proporcionada) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No aplica / no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | Ninguna: pesos originales en 32 bits, sin cuantizar |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | No disponible (el paquete es una reorganización de pesos; no se describe la arquitectura interna) |
+| Parametros totales | No disponible (tamaños de ficheros: nano 95 MB, pico 55 MB, mini 355 MB, Kokoro 364 MB) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (modelo de texto a voz, no de texto generativo) |
+| Tipos de cuantizacion | Ninguno (los pesos son los 32 bits originales reorganizados; no se cuantiza) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Propietario de kitten-oxide: `.ktw`, `.ktv`, `.ktf` (no safetensors ni GGUF) |
+| Formato de pesos | `.ktw`, `.ktv`, `.ktf` (formato propietario de Bokbok); checksums en `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna de KittenTTS 2 nano y pico en la información proporcionada. Lo que sí se indica es que kitten-oxide no introduce cambios en el entrenamiento: los pesos son los de KittenML en 32 bits, simplemente reorganizados para que la librería Rust los lea directamente desde disco. No hubo reentrenamiento ni cuantización.
+No hay información sobre la arquitectura interna de los modelos subyacentes en la documentación disponible. El paquete no entrena ni afina: los pesos son los originales en 32 bits de KittenML/kitten-tts-2-nano, pico y mini (KittenML) y hexgrad/Kokoro-82M (hexgrad), reorganizados para que la biblioteca Bokbok los consuma directamente desde disco sin copia intermedia ni conversión.
 
-El fichero `en_frontend.ktf` agrupa los diccionarios y modelos auxiliares que convierten texto en inglés a representaciones fonéticas o de sonido; es común a las variantes nano y pico. Los datos de texto empleados en el desarrollo original provienen de varios proyectos con licencias Apache-2.0, MIT y BSD, detallados en el fichero `NOTICE.md` del repositorio.
+El único artefacto adicional es `en_frontend.ktf`, que agrupa diccionarios y modelos pequeños para convertir texto en inglés a fonemas. No se menciona RLHF, DPO, número de tokens de entrenamiento, composición del dataset ni innovaciones como decodificación especulativa o atención lineal. Los modelos base de los que parte el paquete (KittenTTS 2 y Kokoro 82M) son modelos compactos de síntesis de voz orientados a ejecución en CPU.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés, ejecutada íntegramente en CPU, sin conexión de red.
-- Diez voces en la variante nano (Eleanor, Martha, Serena, Iris, Grace, Edith, Otis, Vincent, Max, Danny) y cuatro en pico (Eleanor, Edith, Otis, Frank).
-- Manejo de números, fechas, horas y símbolos monetarios en la entrada (según los ejemplos de audio de la model card: "Dec. 22nd, 2026 at 3:45 pm, the price rose 12.5% to $1,299.99").
-- Salida en WAV mediante la API de la librería (`write_wav`) o la herramienta de línea de comandos `kitten-say`.
-- Ejecución en Android e iOS sobre ARM64, y en general en CPU.
-- No se indica soporte de tool calling, agentes, visión, audio de entrada ni modo de razonamiento; es exclusivamente un modelo TTS.
+- Síntesis de voz en inglés completamente offline, sin conexión a red ni envío de texto a servidores.
+- Ejecución en CPU y ARM64, pensada para Android e iOS mediante los paquetes Swift y Kotlin de Bokbok.
+- Voces seleccionables por variante: nano con 10 voces (Eleanor, Martha, Serena, Iris, Grace, Edith, Otis, Vincent, Max, Danny); pico con 4 (Eleanor, Edith, Otis, Frank); mini con 11 (las anteriores más Diana); Kokoro con las 28 voces en inglés de Kokoro 1.0, empezando por `af_heart`.
+- Manejo de números, horas, decimales y símbolos en lectura (documentado en ejemplos con fechas, horas y precios).
+- Llamada desde Rust (`bokbok::BokbokTts::open`, `synthesize`, `write_wav`) y desde línea de comandos (`bokbok-say`).
+- No soporta: generación de texto, razonamiento, código, tool calling, agentes, visión, audio de entrada, ni idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Lectura de notificaciones y mensajes en aplicaciones móviles: la librería sintetiza texto a WAV en la CPU del teléfono, de modo que el contenido de las notificaciones no requiere enviarse a ningún servidor externo.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o apps de asistencia que necesitan TTS local con baja dependencia de red y consumo moderado de almacenamiento (55-95 MB).
-- Asistentes de voz offline en vehículos o entornos sin cobertura: el modelo funciona sin red, por lo que es adecuado para navegadores o sistemas embebidos que deben locutar instrucciones sin conectividad.
-- Aplicaciones de privacidad estricta (sanidad, banca, legal): el procesamiento local garantiza que el texto del usuario nunca abandona el dispositivo, cumpliendo requisitos de residencia de datos.
-- Contenido educativo o de idiomas en inglés: generación de audios de práctica con voces variadas (diez en nano) para ejercicios de pronunciación o lectura.
-- Prototipado y demos en Rust: el ejemplo de API (`KittenTts::open` + `synthesize`) y la CLI `kitten-say` permiten integrar TTS en herramientas de escritorio o scripts de generación de audio por lotes.
-- Sistemas de megafonía o kioscos embebidos con CPU ARM: el paquete pico (55 MB, cuatro voces) reduce huella de almacenamiento y es adecuado para dispositivos con recursos limitados.
+- Aplicaciones móviles de lectura en voz alta: integrar Bokbok con `nano` (95 MB) en una app Android o iOS para leer artículos, correos o notas en inglés sin red, manteniendo el texto en el dispositivo.
+- Asistentes de accesibilidad: transcribir a voz indicaciones de navegación o pantalla para usuarios con discapacidad visual, usando `pico` (55 MB) para minimizar el peso del paquete y el consumo de batería.
+- Lectura de datos estructurados: convertir fechas, horas y precios a voz natural aprovechando el manejo documentado de números y símbolos, por ejemplo en confirmaciones de pedidos o alertas de cartera.
+- Aprendizaje de idiomas: practicar comprensión auditiva en inglés con las 28 voces de Kokoro para contrastar acentos y métricas de habla.
+- Prototipado rápido con CLI: generar archivos WAV con `bokbok-say` para audiolibros, guiones o pruebas de UX antes de integrar en la app.
+- Privacidad en entornos sensibles: leer mensajes de salud o financieros en voz alta en un dispositivo médico sin enviar datos a servidores externos.
+- Material educativo offline en aulas con baja conectividad: usar `mini` en tabletas para narrar lecciones en inglés sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor enlaza mediciones de velocidad en Android del proyecto Bokbok (`docs/results.md`), pero no se han reproducido cifras concretas en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia se ejecuta en CPU.
-- Almacenamiento: 95 MB para el paquete nano (tres ficheros: `nano.ktw`, `nano_en.ktv`, `en_frontend.ktf`) y 55 MB para pico (`pico.ktw`, `pico_en.ktv`, `en_frontend.ktf`).
-- CPU objetivo: ARM64 en Android e iOS; no se especifican requisitos mínimos de núcleos ni frecuencia.
-- GPU: no requerida; no se menciona aceleración GPU.
-- Despliegue: exclusivamente mediante la librería Rust `kitten-oxide` (API `KittenTts::open`/`synthesize`) o la CLI `kitten-say`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia (según tamaño de ficheros): `nano` 95 MB, `pico` 55 MB, `mini` 355 MB, `Kokoro` 364 MB, más el frontend `en_frontend.ktf`.
+- GPU recomendadas: no se especifica ningún modelo de GPU concreto; el enfoque es CPU y ARM64 en móviles, y GPU móvil opcional para `mini` y Kokoro en Android.
+- Compatibilidad con GPU de consumo: no disponible (no se documenta soporte en RTX 4090, A100, H100 ni similares).
+- Opciones de despliegue: biblioteca Bokbok con bindings Swift, Kotlin, Rust y C; comando `bokbok-say`; librería `kittentts` en Hugging Face. No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la información proporcionada; el autor remite a las mediciones del repositorio de Bokbok.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano en disco | Voces | Idiomas | Licencia | Formato / runtime |
-|---|---|---|---|---|---|---|
-| kitten-oxide (nano) | TTS | 95 MB | 10 | Inglés | Apache-2.0 | `.ktw`/`.ktv`/`.ktf`, librería Rust propia |
-| kitten-oxide (pico) | TTS | 55 MB | 4 | Inglés | Apache-2.0 | `.ktw`/`.ktv`/`.ktf`, librería Rust propia |
-| KittenML/kitten-tts-2-nano | TTS (base) | No disponible | No disponible en la información | Inglés | Apache-2.0 | Formato original de KittenML |
-| KittenML/kitten-tts-2-pico | TTS (base) | No disponible | No disponible en la información | Inglés | Apache-2.0 | Formato original de KittenML |
+| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Kitten Oxide (nano/pico/mini) | No disponible; ficheros 55-355 MB | Inglés | Apache-2.0 | Hugging Face (gareeeb/kitten-oxide) | Conversión propietaria; requiere Bokbok |
+| KittenML/kitten-tts-2-mini | No disponible | Inglés | Apache-2.0 (según model card) | Hugging Face (KittenML) | Base original del paquete |
+| hexgrad/Kokoro-82M | 82 M | Inglés | Apache-2.0 (según model card) | Hugging Face (hexgrad) | Base original con 28 voces; aquí empaquetado como `kokoro` |
+| Piper TTS | No disponible | Múltiples | MIT (según proyecto) | Repositorios del proyecto | Alternativa offline ampliamente usada; no se compara en benchmarks en esta ficha |
 
-La comparación con otros motores TTS (Piper, Coqui, etc.) no está disponible en la información proporcionada.
+Los datos de rendimiento no permiten una comparación cuantitativa entre opciones; la diferencia principal está en el formato de empaquetado y la biblioteca objetivo.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay soporte multilingüe.
-- Los ficheros funcionan únicamente con la librería Rust `kitten-oxide`; no son compatibles con otros runtimes TTS.
-- Es una conversión independiente, no una publicación oficial de KittenML; la autoría del empaquetado es de `gareeeb`.
-- No se han publicado métricas objetivas de calidad (MOS, WER, latencia) en la información disponible.
-- Al ser pesos de 32 bits sin cuantizar, el tamaño en disco (55-95 MB) es mayor que el de alternativas cuantizadas; no se ofrece versión cuantizada.
-- La licencia Apache-2.0 obliga a distribuir `NOTICE.md` y la carpeta `licenses` junto con la aplicación, según indica la model card; los datos de texto provienen de proyectos con licencias Apache-2.0, MIT y BSD.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia pública de uso en producción.
-- No se detallan sesgos de las voces ni comportamiento ante texto fuera de dominio (siglas, idiomas mezclados, caracteres no ingleses).
+- El paquete solo funciona con la biblioteca Bokbok; no se puede cargar directamente con transformers, llama.cpp u otros runtimes sin conversión.
+- Solo soporta inglés. No admite otros idiomas ni texto mixto en otros alfabetos.
+- Las voces británicas de Kokoro (ocho voces) leen con pronunciación estadounidense según el autor.
+- No está cuantizado: los ficheros son más grandes que una versión cuantizada del mismo modelo.
+- `mini` y Kokoro requieren aproximadamente ocho veces más cómputo que `nano`, lo que puede hacerlos inviables sin GPU móvil.
+- El frontend de texto puede cometer errores de pronunciación en nombres propios, siglas o tecnicismos no cubiertos por el diccionario.
+- Se debe distribuir `NOTICE.md` y la carpeta `licenses` con la app: los datos de texto provienen de varios proyectos con licencias Apache-2.0, MIT y BSD.
+- No es un lanzamiento oficial de KittenML ni de hexgrad; para producción conviene revisar la trazabilidad y las actualizaciones del proyecto Bokbok.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gareeeb/kitten-oxide
-- Modelo base nano: https://huggingface.co/KittenML/kitten-tts-2-nano
-- Modelo base pico: https://huggingface.co/KittenML/kitten-tts-2-pico
-- Ficheros TTS: https://huggingface.co/gareeeb/kitten-oxide/tree/main/tts
-- Checksums: https://huggingface.co/gareeeb/kitten-oxide/blob/main/SHA256SUMS
-- Aviso de licencias: https://huggingface.co/gareeeb/kitten-oxide/blob/main/NOTICE.md
+- Repositorio Bokbok: https://github.com/whyisitworking/bokbok
+- Mediciones de Bokbok: https://github.com/whyisitworking/bokbok/blob/main/docs/results.md
+- Modelo base KittenTTS 2 nano: https://huggingface.co/KittenML/kitten-tts-2-nano
+- Modelo base KittenTTS 2 pico: https://huggingface.co/KittenML/kitten-tts-2-pico
+- Modelo base KittenTTS 2 mini: https://huggingface.co/KittenML/kitten-tts-2-mini
+- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M

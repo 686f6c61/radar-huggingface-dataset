@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "takmal/GLM-5.4-Uncensored-MXFP4-FP8-edited-tensors",
+  "slug": "takmal-glm-5-4-uncensored-mxfp4-fp8-edited-tensors",
+  "author": "takmal",
+  "url": "https://huggingface.co/takmal/GLM-5.4-Uncensored-MXFP4-FP8-edited-tensors",
+  "created_at": "2026-12-26T03:11:01.000Z",
+  "updated_at": "2026-12-26T03:11:11.000Z",
+  "license": "glm-5.4",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "fp8",
+    "mxfp4",
+    "moe",
+    "glm_loop",
+    "sglang",
+    "abliterated",
+    "uncensored",
+    "partial-weights",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:OpenUncensored/GLM-5.4-Uncensored",
+    "base_model:quantized:OpenUncensored/GLM-5.4-Uncensored",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2127232848,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": "OpenUncensored/GLM-5.4-Uncensored, RadixArk/GLM-5.4-MXFP4-FP8",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    }
+  ]
+}

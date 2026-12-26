@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "VanModers114/East_Frisian_Whisper_Tiny",
+  "slug": "vanmoders114-east_frisian_whisper_tiny",
+  "author": "VanModers114",
+  "url": "https://huggingface.co/VanModers114/East_Frisian_Whisper_Tiny",
+  "created_at": "2026-12-26T00:33:45.000Z",
+  "updated_at": "2026-12-26T00:54:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "frs"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "east-frisian-low-saxon",
+    "frs",
+    "base_model:openai/whisper-tiny",
+    "base_model:quantized:openai/whisper-tiny",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37761024,
+  "parameters_human": "37.8M",
+  "storage_bytes": 194861374,
+  "storage_human": "195 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-tiny",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

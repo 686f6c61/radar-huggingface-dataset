@@ -1,101 +1,95 @@
 # dots-studio/dots.scribe-mini
 
 ## Resumen
+dots.scribe-mini es un modelo de reconocimiento automático del habla (ASR) con diarización de hablantes y marcas temporales, desarrollado por dots-studio. Está afinado a partir de Qwen/Qwen3-ASR-1.7B y transcribe reuniones en mandarín e inglés devolviendo, por cada turno de palabra, una etiqueta de hablante local a la grabación, tiempos de inicio y fin en segundos y el texto pronunciado. No identifica personas: las etiquetas solo distinguen voces dentro de una misma grabación.
 
-dots.scribe-mini es un modelo de reconocimiento automático del habla (ASR) con diarización de hablantes y marcas temporales, desarrollado por Dots Studio. Está especializado en transcribir reuniones en mandarín e inglés, devolviendo por cada turno una etiqueta de hablante, tiempos de inicio y fin en segundos y el texto pronunciado. Las etiquetas de hablante son locales a cada grabación y no identifican personas.
+Con unos 2,35 B de parámetros totales (incluido el codificador de audio) y pesos BF16 de 4,70 GB, el modelo se sitúa en el segmento ligero frente al resto de la familia dots.scribe, que incluye variantes de 30 B en BF16 y FP8. Se obtuvieron destilando conocimiento desde dots.scribe 30B y aplicando después el mismo enfoque de aprendizaje por refuerzo usado en el modelo grande.
 
-El modelo es un fine-tuning de Qwen/Qwen3-ASR-1.7B, con unos 2.349 millones de parámetros en el checkpoint completo (incluido el codificador de audio) y un tamaño de repositorio de 4,7 GB en BF16. Su ventana de contexto es de 81.920 tokens, que incluye audio, marcadores temporales, prompt y salida. Se distribuye bajo licencia Apache 2.0.
-
-Su relevancia radica en que combina transcripción, diarización y timestamps en una única pasada con salida JSON estructurada, lo que simplifica pipelines de actas de reuniones. No obstante, el repositorio solo contiene pesos BF16 y requiere un runtime TM2S compatible con Mini que no se incluye en la release.
+Su relevancia actual reside en que combina ASR multi-hablante, diarización y marcas temporales en una sola pasada de extremo a extremo, con licencia Apache 2.0 y despliegue factible en CPU, GPU de consumo y vLLM. El repositorio declara una ventana práctica de hasta 20 minutos por llamada con speech.cpp y hasta 40 minutos con vLLM offline, aunque la evaluación a esa longitud todavía es incompleta.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR-1.7B (modelo base adaptado para transcripción con atribución de hablante); arquitectura exacta del backbone no disponible |
-| Parametros totales | 2.349.217.408 (aprox. 2,35B, incluye codificador de audio) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 81.920 tokens (audio, marcadores temporales, prompt y salida) |
-| Tipos de cuantizacion | BF16 únicamente en este repositorio; no se incluyen pesos GGUF |
-| Idiomas soportados | chino (zh) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | no disponible (modelo de audio basado en Qwen3-ASR-1.7B; el codificador de audio está incluido en el total de parámetros) |
+| Parametros totales | 2.349.217.408 (aproximadamente 2,35 B, codificador de audio incluido) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; en la práctica se documentan ventanas de audio de hasta 20 minutos (speech.cpp) y hasta 40 minutos (vLLM offline) |
+| Tipos de cuantizacion | BF16 (pesos oficiales, 4,70 GB); FP32 en inferencia local en CPU; conversión a GGUF documentada por el autor |
+| Idiomas soportados | chino (mandarín) e inglés |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16); GGUF tras conversión |
 
 ## Arquitectura y entrenamiento
+dots.scribe-mini parte de Qwen/Qwen3-ASR-1.7B y se afina mediante destilación de conocimiento desde dots.scribe 30B, seguida de una fase de aprendizaje por refuerzo idéntica en enfoque a la empleada en el modelo de 30 B. El resultado es un modelo de extremo a extremo que, a partir de audio, emite directamente turnos estructurados con etiqueta de hablante, marcas temporales en segundos y texto transcrito, en lugar de encadenar un ASR y un sistema de diarización independientes.
 
-dots.scribe-mini se basa en Qwen/Qwen3-ASR-1.7B, al que Dots Studio adaptó mediante fine-tuning para transcripción con atribución de hablante. El checkpoint completo tiene unos 2,35B de parámetros, incluyendo el codificador de audio. La entrada se construye con un input builder TM2S compatible con Mini, con marcadores cada dos segundos, y la salida es un objeto JSON con `speaker_count` y una lista `segments`, donde cada segmento incluye `speaker`, `start_s`, `end_s` y `text`.
-
-El modelo se evaluó con decodificación JSON restringida y anti-repetición; sin esas restricciones, el error aumenta (de 15,01% a 16,40% cpWER/cpCER y de 6,17% a 7,63% DER en las seis particiones bilingües de reuniones). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá del formato de salida estructurado y los marcadores temporales de dos segundos.
+El pipeline de inferencia recomendado por el autor incorpora dos mecanismos de control: XGrammar para forzar la estructura JSON de salida y AntiRep para limitar repeticiones. Además, la integración con vLLM inserta automáticamente los marcadores temporales TM2S. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF o DPO.
 
 ## Capacidades
-
-- Transcripción automática de voz en chino mandarín e inglés.
-- Diarización de hablantes: asigna una etiqueta de hablante a cada turno (local a la grabación, no identifica personas).
-- Marcas temporales: inicio y fin en segundos por segmento.
-- Salida estructurada en JSON con `speaker_count` y `segments`.
-- Manejo de solapamiento de habla (overlap), con F1 de 78,25% en las seis particiones bilingües.
-- Contexto largo de 81.920 tokens, adecuado para reuniones de decenas de minutos.
-- Decodificación JSON restringida y anti-repetición (recomendadas para reducir errores).
-- No se mencionan soporte de tool calling, agentes, visión ni audio más allá de la propia transcripción.
+- Transcripción automática de voz en mandarín e inglés con salida estructurada por turnos.
+- Diarización de hablantes integrada: etiquetas de hablante locales a cada grabación (no identifican personas).
+- Marcas temporales de inicio y fin en segundos para cada turno.
+- Manejo de solapamiento de voz (los benchmarks evalúan eventos de solapamiento de al menos 600 ms con al menos 50 % de cobertura).
+- Reconocimiento de habla multi-hablante en reuniones cortas y largas.
+- Salida JSON garantizada mediante XGrammar en vLLM y control de repeticiones con AntiRep.
+- Despliegue en CPU (FP32) y en GPU con soporte BF16 (CUDA), además de vLLM offline y speech.cpp.
 
 ## Casos de uso
-
-- Actas automáticas de reuniones bilingües (chino-inglés): el modelo transcribe cada turno con etiqueta de hablante y timestamps, lo que permite generar actas estructuradas sin post-procesado de diarización separado.
-- Generación de subtítulos con atribución de hablante: los campos `start_s` y `end_s` permiten construir ficheros de subtítulos que distinguen quién habla en cada intervención.
-- Análisis de reuniones largas: con 81.920 tokens de contexto, puede procesar grabaciones de 31-40 minutos en una sola pasada (en la prueba del autor, 12 de 12 generaciones se completaron y 10 de 12 recuentos de hablantes coincidieron con la referencia).
-- Indexación y búsqueda de conversaciones: la salida JSON estructurada facilita almacenar segmentos en bases de datos para búsqueda posterior por hablante o intervalo temporal.
-- Transcripción de llamadas o entrevistas en centros de atención: permite separar interlocutor y cliente en grabaciones de dos o más participantes.
-- Pipelines de cumplimiento y auditoría: la salida con marcas temporales y hablante facilita la revisión de conversaciones registradas.
-- Evaluación de solapamiento de voz: su recall sostenido de solapamiento (93,10% en NOTSOFAR-1 single-channel) lo hace útil en escenarios con interrupciones frecuentes.
+- Actas de reuniones internas en empresas bilingües mandarín-inglés: el modelo produce un JSON con hablante, inicio, fin y texto por turno, listo para generar resúmenes y actas sin pasar por un diarizador externo.
+- Subtitulado con marcas de hablante: los tiempos en segundos por turno permiten generar subtítulos con identificación de quién habla, útil en grabaciones de AMI, AliMeeting o AISHELL-4.
+- Análisis de llamadas de atención al cliente: procesando segmentos de hasta 20 minutos con vLLM offline se obtienen transcripciones etiquetadas que alimentan métricas de tiempo de palabra, solapamiento y calidad de conversación.
+- Investigación en ASR multi-hablante: el modelo sirve como línea base reproducible (checkpoint BF16 en Hugging Face y ModelScope) sobre NOTSOFAR-1 y los seis splits bilingües, con métricas de tcp@5s, DER@0.25s y SOR@0.6s publicadas.
+- Despliegue en portátiles o equipos sin GPU: la inferencia en CPU con FP32 (alrededor de 9,4 GB de pesos más memoria de carga y decodificación) permite transcribir grabaciones en local sin subir el audio a la nube.
+- Pipeline de transcripción en servidor con vLLM: para grabaciones de 20 a 40 minutos, el comando offline amplía automáticamente la caché de audio y el presupuesto de salida hasta 44.000 tokens, integrándose en procesos por lotes.
+- Segmentación previa a modelos de lenguaje: al entregar turnos con hablante y tiempos, se pueden construir bases de datos de conversaciones etiquetadas para búsqueda y análisis posteriores sin postprocesado de diarización.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (Mini con vLLM BF16 + XGrammar + AntiRep). Seis splits bilingües de AMI, AliMeeting y AISHELL-4 (2.359 clips) y NOTSOFAR-1 (160 sesiones ciegas de canal único):
 
-| Metrica | dots.scribe-mini | dots.scribe 30B | Contexto |
-|---|---|---|---|
-| cpWER/cpCER (6 particiones bilingües) | 15,01% | no disponible en la información | Con decodificación JSON restringida y anti-repetición |
-| cpWER/cpCER (sin restricciones) | 16,40% | no disponible | Mismas 6 particiones |
-| DER (6 particiones, collar 0,25 s) | 6,17% | no disponible | Con restricciones |
-| DER (sin restricciones) | 7,63% | no disponible | Mismas 6 particiones |
-| Overlap F1 (6 particiones) | 78,25% | no disponible | — |
-| NOTSOFAR-1 single-channel blind: cpWER | 25,20% | 22,50% | Evaluación ciega |
-| NOTSOFAR-1 single-channel blind: recall sostenido de solapamiento | 93,10% | 91,90% | Evaluación ciega |
-| Reuniones de 31-40 min: generaciones completadas | 12/12 | no disponible | Prueba separada del autor |
-| Reuniones de 31-40 min: recuento de hablantes correcto | 10/12 | no disponible | Prueba separada del autor |
+| Evaluacion | Modelo | tcp@5s ↓ | DER@0.25s ↓ | SOR@0.6s ↑ |
+|---|---|---:|---:|---:|
+| Seis splits bilingües | dots.scribe 30B | 14,62 % | 6,28 % | 84,57 % |
+| Seis splits bilingües | dots.scribe-mini | 15,23 % | 6,26 % | 81,42 % |
+| NOTSOFAR-1 | dots.scribe 30B | 23,25 % | 5,43 % | 91,90 % |
+| NOTSOFAR-1 | dots.scribe-mini | 25,56 % | 6,26 % | 93,02 % |
+
+Notas de evaluación: tcp@5s puntúa palabras en inglés y caracteres en mandarín con una restricción temporal de 5 segundos; SOR cuenta eventos de solapamiento de al menos 600 ms con al menos 50 % de cobertura; DER usa normalización `final600` en los seis splits y la referencia oficial sin modificar en NOTSOFAR-1, con un collar de ±250 ms. Los resultados con Transformers local pueden diferir de los obtenidos con vLLM.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint BF16 ocupa 4,70 GB, por lo que se requiere al menos esa cantidad más overhead del runtime y del codificador de audio.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño de pesos BF16 (4,7 GB) sugiere que podría caber en GPUs de consumo con 8 GB o más, pero no hay dato oficial.
-- Opciones de despliegue: requiere un runtime TM2S compatible con Mini, que no se incluye en el repositorio. No se incluyen pesos GGUF, por lo que llama.cpp/Ollama no están soportados de serie según la model card.
-- Latencia y throughput: no disponibles.
+- Inferencia en GPU con BF16: pesos de 4,70 GB, más memoria de activaciones y decodificación; se recomienda una GPU NVIDIA con soporte BF16. El autor no publica una cifra de VRAM total ni un listado de GPU concretas.
+- Inferencia en CPU: FP32, alrededor de 9,4 GB solo para los pesos, más memoria de carga y decodificación.
+- Despliegue: vLLM 0.35.0 en entorno propio (Python 3.12) para inferencia offline; Transformers local en CPU o CUDA; speech.cpp para conversión a GGUF y ejecución en Metal o CPU.
+- Latencia y throughput: no disponible.
+- Ventana práctica: hasta 20 minutos por llamada con speech.cpp; hasta 40 minutos con vLLM offline (presupuesto de salida de 44.000 tokens); 22.000 tokens de salida reservados para grabaciones de hasta 20 minutos.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto / ventana de audio | Diarizacion | Marcas temporales | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| dots.scribe-mini | 2,35 B | hasta 20 min (speech.cpp) / 40 min (vLLM offline) | Si (etiquetas locales) | Si (inicio y fin en segundos) | Apache 2.0 | Hugging Face y ModelScope |
+| dots.scribe 30B | 30 B (BF16) | no disponible en la informacion proporcionada | Si | Si | no disponible | Hugging Face (BF16 y FP8) |
+| Qwen3-ASR-1.7B | 1,7 B | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
 
-| Modelo | Parametros | Contexto | cpWER/cpCER (6 particiones) | DER | Overlap F1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| dots.scribe-mini | ~2,35B | 81.920 tokens | 15,01% | 6,17% | 78,25% | Apache 2.0 | Pesos BF16 en HF; runtime TM2S no incluido |
-| dots.scribe 30B | no disponible (30B según nombre) | no disponible | no disponible | no disponible | no disponible | no disponible | HF (enlace en la model card) |
-| Qwen/Qwen3-ASR-1.7B | 1,7B (base) | no disponible | no disponible | no disponible | no disponible | no disponible | HF |
-
-En NOTSOFAR-1 single-channel blind, dots.scribe-mini obtiene peor cpWER que dots.scribe 30B (25,20% frente a 22,50%) pero mejor recall sostenido de solapamiento (93,10% frente a 91,90%). No hay más datos comparativos disponibles.
+dots.scribe-mini se sitúa por encima de su base Qwen3-ASR-1.7B en la tarea específica de transcripción de reuniones con hablante y tiempos, y muy cerca del modelo de 30 B en DER@0.25s (6,26 % frente a 6,28 % en los seis splits bilingües) y en SOR@0.6s de NOTSOFAR-1 (93,02 % frente a 91,90 %), con una brecha mayor en tcp@5s.
 
 ## Limitaciones y advertencias
-
-- Solo soporta chino mandarín e inglés; no hay soporte declarado para otros idiomas.
-- Las etiquetas de hablante son locales a cada grabación y no identifican personas.
-- Las etiquetas de hablante pueden derivar en reuniones largas (drift).
-- Es necesario validar que la salida JSON esté completa antes de usarla en producción.
-- La salida empeora sin decodificación JSON restringida y anti-repetición (cpWER/cpCER sube de 15,01% a 16,40%).
-- El repositorio solo contiene pesos BF16; no incluye el runtime TM2S compatible con Mini ni pesos GGUF, lo que limita el despliegue directo.
-- La duración del audio, la memoria, los límites de salida y la configuración del runtime afectan a la finalización de la generación (en la prueba de 31-40 minutos, 2 de 12 recuentos de hablantes no coincidieron con la referencia).
-- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento fuera de los idiomas declarados.
-- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de sus términos; consultar ATTRIBUTION.md para modificaciones.
+- Solo cubre mandarín e inglés; no se declara soporte para otras lenguas.
+- Las etiquetas de hablante son locales a cada grabación y no identifican a las personas; no deben usarse para biometría de identidad.
+- Riesgo de repetición, parada temprana o truncado en diálogos densos o con silencios largos; el autor recomienda segmentos de 20 minutos y reintentar cuando ocurra.
+- La evaluación con vLLM a 40 minutos está incompleta, por lo que el rendimiento a esa longitud no está validado.
+- Los resultados con Transformers local pueden diferir de las cifras publicadas con vLLM BF16 + XGrammar + AntiRep.
+- El repo ocupa 9,4 GB y los pesos BF16 4,70 GB; la ejecución en CPU en FP32 exige alrededor de 9,4 GB solo para los pesos.
+- No se detallan datos de entrenamiento, sesgos, ni si hubo RLHF/DPO, lo que dificulta auditar la composición del corpus.
+- Riesgo de alucinación y errores de transcripción propio de los sistemas ASR, especialmente en solapamiento y ruido; no se publican tasas de error por segmento.
+- La combinación de hablantes con nombres reales no está prevista; cualquier vinculación a personas requiere un sistema externo y revisión legal.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dots-studio/dots.scribe-mini
+- Checkpoint en ModelScope: https://modelscope.ai/models/dots-studio/dots.scribe-mini
+- dots.scribe 30B (BF16): https://huggingface.co/dots-studio/dots.scribe
+- dots.scribe-fp8 30B (FP8): https://huggingface.co/dots-studio/dots.scribe-fp8
 - Colección dots.scribe: https://huggingface.co/collections/dots-studio/dotsscribe-6b23c70afeaa16e8424cd0a4
-- Modelo base Qwen/Qwen3-ASR-1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- dots.scribe 30B: https://huggingface.co/dots-studio/dots.scribe
-- Resultados de búsqueda web: los enlaces encontrados (openai.com/index/introducing-dots/, dotsactive.com, 01net.com, chatgpt.com/dots/) corresponden a productos y marcas distintas sin relación con este modelo y no se consideran fuentes relevantes.
+- Modelo base Qwen3-ASR-1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Repositorio de inferencia: https://github.com/studio-dots-ai/dots.scribe
+- Documentación de inferencia Mini: https://github.com/studio-dots-ai/dots.scribe/blob/main/docs/MINI.md
+- Resultados completos: https://github.com/studio-dots-ai/dots.scribe/blob/main/docs/MINI.md#results
+- Repositorio en el commit documentado: https://github.com/studio-dots-ai/dots.scribe/commit/eece12870cecc3bc68911c2dde66edd39a48ae8c
+- Informe técnico: https://arxiv.org/pdf/2612.37240

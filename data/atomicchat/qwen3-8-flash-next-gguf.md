@@ -1,119 +1,101 @@
 # AtomicChat/Qwen3.8-Flash-Next-GGUF
 
 ## Resumen
+AtomicChat/Qwen3.8-Flash-Next-GGUF es la publicacion de cuantizaciones GGUF (formato para llama.cpp) de Qwen3.8-Flash-Next, el primer lanzamiento con pesos abiertos de la arquitectura que Qwen emplea en Qwen4. El modelo base lo desarrolla Qwen y las cuantizaciones las firma AtomicChat, con matriz de importancia (imatrix) propia y un corpus de calibracion publicado. El modelo es un MoE multimodal de aproximadamente 177.000 millones de parametros (176.943.899.520 segun los metadatos del Hub), orientado a generacion de texto y vision.
 
-Qwen3.8-Flash-Next es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 176.943.899.520 parámetros totales, desarrollado por Qwen (Alibaba) y publicado como pesos abiertos. Según la model card del cuantizador, se trata de la primera release de pesos abiertos de la arquitectura que hay detrás de Qwen4, lo que lo convierte en una referencia relevante para investigadores que quieren estudiar y desplegar localmente arquitecturas de próxima generación sin depender de APIs propietarias.
+La relevancia de esta ficha es doble. Por un lado, abre a equipos sin cluster la ejecucion local de un modelo de ~177B con vision: la cuantizacion `AD-4.27bpw` ocupa 94,5 GB en disco con solo 56,1 GB en memoria. Por otro, introduce un mecanismo poco habitual en el ecosistema abierto: 51B de los 177B de parametros son una tabla de busqueda n-gram que reside en SSD y se lee en cada pasada, lo que el autor reporta como ejecucion con vision a 36 tok/s en un portatil MacBook con 64 GB de memoria (chip M5 Max). Con 1.063.607 descargas y 208 likes a 26 de diciembre de 2026, es una de las cuantizaciones mas descargadas de su semana. Licencia `qwen-community-1.0`, que conviene revisar con detalle antes de uso comercial.
 
-El repositorio analizado, `AtomicChat/Qwen3.8-Flash-Next-GGUF`, no contiene el modelo original sino cuantizaciones GGUF generadas por AtomicChat a partir de los pesos oficiales de Qwen, empleando una importance matrix propia y un corpus de calibración público. La innovación más destacable que documenta el autor es la presencia de una tabla de lookup n-gram de aproximadamente 51B parámetros (de los 177B totales) que se lee desde SSD en lugar de residir en memoria, lo que permite ejecutar el modelo en una máquina con 64 GB de RAM unificada.
-
-El modelo es multimodal (texto e imagen), está etiquetado como compatible con endpoints, y su licencia es `qwen-community-1.0`. Con más de 700.000 descargas y un tamaño de repositorio de 242,7 GB, se posiciona como una opción para despliegue local de alta capacidad en hardware de gama alta, no en equipos de consumo convencionales.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con tabla de lookup n-gram; multimodal |
-| Parámetros totales | 176.943.899.520 (176,9B) |
-| Parámetros activos | no disponible (la model card indica ~6B de parámetros de expertos tocados por token, dato no confirmado como cifra oficial de activos) |
-| Longitud de contexto | no disponible (las mediciones del autor usan 4096 tokens de contexto) |
-| Tipos de cuantización | GGUF: `AD-3.84bpw-IQ4_XS-M64`, `AD-4.27bpw-Q4_K_M-M64`, `AD-5.00bpw-Q5_K_M-M64` |
-| Idiomas soportados | no disponible (la model card menciona pruebas en inglés y ruso) |
-| Licencia | qwen-community-1.0 (`license: other`) |
-| Formato de pesos | GGUF (tres shards por build; safetensors en el modelo base) |
+| Arquitectura | MoE (mixture of experts) multimodal con tabla de busqueda n-gram; arquitectura heredada de Qwen4, segun el autor |
+| Parametros totales | 176.943.899.520 (~177B) |
+| Parametros activos | no disponible (el autor indica que los expertos tocan ~6B por token) |
+| Longitud de contexto | no disponible (las mediciones citadas usan 4096 tokens; el preset por defecto menciona 1.024 tokens de configuracion) |
+| Tipos de cuantizacion | GGUF con imatrix propia: `AD-3.84bpw-IQ4_XS-M64`, `AD-4.27bpw-Q4_K_M-M64`, `AD-5.00bpw-Q5_K_M-M64` |
+| Idiomas soportados | no disponible |
+| Licencia | `qwen-community-1.0` (licencia del modelo base; contenida en el repo de Qwen/Qwen3.8-Flash-Next) |
+| Formato de pesos | GGUF, repartido en tres ficheros por build (`-00001-of-00003`, `-00002-of-00003` y `-00003-of-00003.gguf` solo para la tabla n-gram) |
+| Tamano del repositorio | 242,7 GB |
+| Cuantizado por | AtomicChat |
 
 ## Arquitectura y entrenamiento
+El informe del cuantizador describe una arquitectura MoE híbrida con dos componentes diferenciados. Los pesos propiamente dichos suman unos 126B parametros y se reparten en expertos que, por token, activan del orden de 6B parametros, con el trafico de memoria que ello implica. El bloque restante, 51B parametros, no son pesos en sentido estricto sino una tabla de busqueda n-gram: el modelo aplica un hash a los ultimos tres tokens y obtiene un punter do a 16 filas de 160 valores cada una, es decir, unos 2,7 KB por token, leidos una vez por pasada sobre una tabla de 39 GB on SSD. La ratio de lectura es de 1 entre 13 millones, a direccion determinista, lo que a 36 tok/s equivale a unos 3 MB/s de lecturas aleatorias: algo que NVMe resuelve en menos de 100 microsegundos frente a un presupuesto de 28 ms por token. El autor subraya que esta tabla es la que permite hacer offload a disco sin colapsar, a diferencia de los expertos, que se moverian a trafico de gigabytes.
 
-La arquitectura es un transformer con mezcla de expertos (MoE) al que se añade un componente poco habitual: una tabla de lookup n-gram de aproximadamente 51B parámetros. El modelo aplica un hash sobre los últimos tres tokens y ese hash apunta a 16 filas de 160 valores cada una, lo que supone unos 2,7 KB por token leídos una vez por forward pass desde una tabla de 39 GB. Los expertos convencionales tocan alrededor de 6B parámetros por token, con un tráfico de gigabytes por token, mientras que la tabla n-gram genera lecturas aleatorias deterministas de aproximadamente 3 MB/s a 36 tok/s, compatibles con NVMe (menos de 100 µs de latencia frente a un presupuesto de 28 ms por token).
-
-El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Sí se documenta que las cuantizaciones se generaron con una importance matrix propia sobre un corpus de calibración público, y que las mediciones de calidad se hicieron contra las logits del modelo BF16 de referencia sobre un conjunto neutral reservado de 87 chunks a 4096 de contexto, con una perplejidad BF16 de 4,0445 ± 0,0216. También se menciona un preset de inferencia "Adaptive v2" que ajusta parámetros de decodificación y que, según el autor, mejora la precisión en problemas de aritmética multi-paso a costa de mayor latencia en peticiones cortas.
+Un detalle de implementacion importante: en Apple Silicon la tabla debe ir en su propio shard GGUF, porque llama.cpp entrega a Metal el mmap completo de cualquier shard que contenga tensores de GPU. Por eso los builds se recortaron el 29 de octubre de 2026 a tres ficheros por cuantizacion (pesos en dos, cortados a 45 GB, y tabla en el tercero). Requiere una build de llama.cpp con soporte de Qwen3.8-Flash-Next. Sobre los datos de entrenamiento del modelo base, la composicion del dataset, el uso de RLHF o DPO y las innovaciones de decodificacion, la informacion disponible no detalla nada: no disponible. La model card solo menciona un preset "Adaptive v2" de inferencia, orientado a mejorar el resultado en problemas aritmeticos manteniendo un contexto de trabajo corto.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno (etiqueta `conversational`).
-- Razonamiento aritmético multi-paso: el preset Adaptive v2 resuelve problemas GSM8K con cuatro a ocho cálculos en la solución de referencia.
-- Procesamiento multimodal: la model card indica explícitamente ejecución "with vision" en el build de 85 GB.
-- Capacidad de ejecución local offline mediante llama.cpp y la aplicación Atomic Chat.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración tras una API compatible con OpenAI.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso genérico: no disponible en la información proporcionada (solo se documenta el razonamiento aritmético).
-- Capacidades multilingües: no disponible; las pruebas documentadas cubren inglés y ruso en peticiones cortas mixtas.
-- Existe una variante sin rechazos (`Qwen3.8-Flash-Next-Uncensored-GGUF`) con builds y un adaptador LoRA sobre estas mismas cuantizaciones.
+- Generacion de texto conversacional multi-turno (`pipeline_tag: text-generation`, conversacional).
+- Vision: el autor reporta ejecucion "con vision" en el MacBook M5 Max, coherente con la etiqueta `multimodal`.
+- Razonamiento y matematicas: se citan 192/200 aciertos en 200 problemas GSM8K en ingles con el preset Adaptive v2.
+- Razonamiento multi-paso: el preset v2 actua sobre problemas con cuatro a ocho calculos en la solucion de referencia.
+- Uso como backend en llama.cpp y en Atomic Chat, con ejecucion local y offline.
+- Variante sin rechazos por separado: `AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF`, con builds propios y un adaptador LoRA para los quants de este repositorio.
+- Ids en el tag: `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia tipo OpenAI (no se detalla el alcance).
+- Tool calling, function calling y soporte explicito de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue local de un modelo de 177B en estaciones de trabajo Apple Silicon: con el build `AD-4.27bpw` (56,1 GB en memoria y 38,4 GB en SSD) se puede ejecutar el modelo completo en un equipo con 64 GB de memoria unificada, manteniendo la tabla n-gram en disco y aprovechando que los n-gramas frecuentes permanecen en page cache.
-- Asistente conversacional con visión en entornos sin conectividad: al ejecutarse íntegramente offline mediante llama.cpp y Atomic Chat, encaja en escenarios con requisitos de confidencialidad donde no se puede enviar datos a una API externa.
-- Razonamiento aritmético y resolución de problemas verificables: con el preset Adaptive v2 el autor reporta 192/200 aciertos en GSM8K con soluciones de cuatro a ocho pasos, adecuado para pipelines de validación de cálculos donde la precisión prima sobre la latencia.
-- Evaluación e investigación de arquitecturas MoE de próxima generación: al ser la primera release abierta de la arquitectura subyacente a Qwen4, sirve para estudiar el comportamiento de la tabla n-gram y comparar con MoE convencionales.
-- Servicio backend con API compatible: la etiqueta `endpoints_compatible` permite exponerlo tras un endpoint estilo OpenAI para aplicaciones existentes, siempre que el hardware soporte el peso en memoria.
-- Experimentación con cuantizaciones de bajo bit: los tres builds (3,84, 4,27 y 5,00 bpw) permiten estudiar la degradación de calidad medida como KLD, top-1 coincidente y ratio de perplejidad frente al BF16, útil para calibrar metodologías de cuantización.
-- Ajuste fino ligero sobre cuantizaciones: la existencia de un adaptador LoRA en la variante Uncensored demuestra la viabilidad de aplicar LoRA sobre estos GGUF para modificar el comportamiento del modelo sin reentrenar.
+- Ejecucion local en portatil Apple Silicon: cargar la cuantizacion `AD-4.27bpw` (56,1 GB en memoria, 94,5 GB en SSD) en un equipo con 64 GB de memoria unificada, dejando la tabla n-gram en el tercer shard. Es el escenario disenado por el autor y el unico con cifras publicadas de throughput (36 tok/s).
+- Asistente multimodal offline: analisis de imagenes y conversacion sobre ellas sin salida a red, apoyandose en las capacidades de vision y en el backend llama.cpp; interesante para entornos con datos sensibles o sin conectividad.
+- Copiloto de calculo y resolucion de problemas aritmeticos: el preset Adaptive v2 reporta 192/200 en GSM8K, con un mecanismo pensado para contextos cortos (1.024 tokens), adecuado para asistentes de formulacion paso a paso en educacion o para tareas de estimacion.
+- Escritorio de IA con memoria limitada: maquinas donde no cabe el modelo completo (la suma de pesos supera la RAM disponible) pero si el subconjunto de pesos mas la pagina en disco. Requiere NVMe y una build con soporte de la arquitectura.
+- Backend de pruebas A/B entre cuantizaciones: usar los tres builds publicados (`IQ4_XS` 3,84 bpw, `Q4_K_M` 4,27 bpw y `Q5_K_M` 5,00 bpw) para medir el impacto en KLD o perplejidad antes de desplegar en produccion, dado que el autor publica la metrica de referencia.
+- Despliegue de generacion de texto en un endpoint compatible con el servicio: el tag `endpoints_compatible` permite encajar el GGUF en un endpoint propio para tareas internas de generacion y resumen; no hay documentacion sobre tool calling, asi que el alcance queda acotado a generacion y chat.
+- Investigacion sobre arquitecturas con tabla n-gram: el caso del bloque de 51B parametros leido desde disco interesa a quien evalua diseños de memoria computacional en modelos abiertos, especialmente comparando latencia de tabla frente a expertos.
 
 ## Benchmarks y rendimiento
+El autor publica metricas de fidelidad de la cuantizacion frente al BF16 del modelo base. Se midieron sobre un unico conjunto de referencia, un unico corpus (87 fragmentos a 4096 de contexto) y una sola maquina, con perplejidad BF16 de 4,0445 ± 0,0216. El autor advierte de que las cifras no son comparables si cambian la referencia, el texto o la longitud de contexto.
 
-| Métrica | AD-3.84bpw-IQ4_XS | AD-4.27bpw-Q4_K_M | AD-5.00bpw-Q5_K_M |
-|---|---|---|---|
-| Memoria en GPU | 45,8 GB | 56,1 GB | 56,1 GB |
-| Tamaño en SSD | 39,1 GB | 38,4 GB | 54,4 GB |
-| Total | 84,9 GB | 94,5 GB | 110,5 GB |
-| KLD medio | 0,2277 | 0,0842 | 0,0837 |
-| Coincidencia top-1 | 82,68% | 89,49% | 89,55% |
-| Ratio de perplejidad | 1,102 | 1,026 | 1,026 |
+| Build | En memoria | En SSD | Total | KLD media | Igual top-1 | Ratio PPL |
+|---|---|---|---|---|---|---|
+| `AD-3.84bpw-IQ4_XS-M64` | 45,8 GB | 39,1 GB | 84,9 GB | 0,2277 | 82,68% | 1,102 |
+| `AD-4.27bpw-Q4_K_M-M64` | 56,1 GB | 38,4 GB | 94,5 GB | 0,0842 | 89,49% | 1,026 |
+| `AD-5.00bpw-Q5_K_M-M64` | 56,1 GB | 54,4 GB | 110,5 GB | 0,0837 | 89,55% | 1,026 |
 
-Referencia de comparación: logits del modelo BF16 sobre un conjunto neutral reservado de 87 chunks a 4096 de contexto, con perplejidad BF16 de 4,0445 ± 0,0216.
-
-Resultados del preset Adaptive v2 (build AD-4.27bpw):
-
-| Prueba | Configuración stock (1024 tokens) | Preset v2 |
-|---|---|---|
-| GSM8K, 200 problemas en inglés (4-8 cálculos) | 185/200 en 632,2 s | 192/200 en 448,5 s |
-| 200 peticiones cortas mixtas inglés/ruso | 41,1 s | 56,9 s |
-
-Throughput medido: 36 tok/s en un Apple M5 Max con 64 GB de memoria, con visión activada, usando el build de 85 GB.
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval ni otros benchmarks estándar del modelo base.
+Dato adicional de razonamiento: con el preset Adaptive v2, `AD-4.27bpw` respondio 192/200 problemas GSM8K (en ingles, con cuatro a ocho calculos de referencia) en 448,5 segundos, frente a 185/200 en 632,2 segundos con la configuracion estandar de 1.024 tokens. El texto de la model card se corta en ese punto, por lo que no hay mas cifras disponibles.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: 45,8 GB (build 3,84 bpw), 56,1 GB (builds 4,27 y 5,00 bpw) solo para los pesos en memoria; hay que sumar contexto y buffers de cómputo (en la medición del M5 Max, 256 MiB de contexto y 148 MiB de cómputo).
-- Almacenamiento: entre 84,9 GB y 110,5 GB totales en SSD según el build, incluyendo la tabla n-gram.
-- GPU recomendadas: el autor valida Apple M5 Max con 64 GB de memoria unificada. Para GPUs discretas no hay datos publicados; por capacidad de memoria, un build de 56 GB en memoria requeriría GPUs de 80 GB (A100/H100) o múltiples GPUs de menor tamaño, pero esto no está confirmado en la información disponible.
-- ¿Cabe en GPU de consumo? No para el modelo completo: los builds requieren entre 45,8 y 56,1 GB de memoria, por encima de los 24 GB de una RTX 4090. El autor no documenta configuraciones con offloading parcial a GPU de consumo.
-- Opciones de despliegue: llama.cpp con soporte para Qwen3.8-Flash-Next (imprescindible una build actualizada), la aplicación Atomic Chat, y cualquier runtime compatible con GGUF que soporte la arquitectura. vLLM, TGI y Ollama no están mencionados en la información disponible.
-- Requisito crítico en Apple Silicon: la tabla n-gram debe residir en su propio shard GGUF (`-00003-of-00003.gguf`); si se intercala con tensores de GPU, Metal mapea toda la región y el primer decode falla con `kIOGPUCommandBufferCallbackErrorOutOfMemory`.
-- Latencia y throughput: 36 tok/s en M5 Max de 64 GB con el build de 85 GB; lecturas aleatorias de aproximadamente 3 MB/s a ese ritmo, con latencias NVMe inferiores a 100 µs por lectura.
+- VRAM o memoria unificada: 45,8 GB para `AD-3.84bpw-IQ4_XS`, 56,1 GB para `AD-4.27bpw-Q4_K_M` y 56,1 GB para `AD-5.00bpw-Q5_K_M` (el autor excluye la tabla n-gram, que permanece en SSD).
+- Almacenamiento: 84,9 GB, 94,5 GB y 110,5 GB de ficheros respectivamente; se recomienda NVMe por la latencia de lectura aleatoria de la tabla (menos de 100 microsegundos frente a 28 ms por token).
+- Equipos confirmados: Apple M5 Max con 64 GB de memoria, ejecutando `AD-4.27bpw` con vision a 36 tok/s; el desglose de memoria reportado es 57.344 MiB totales, con 43.720 MiB de modelo en MTL0 y 37.265 MiB en host.
+- GPU dedicadas recomendadas: no disponible; el autor no publica una lista de tarjetas verificadas. Con 56 GB de memoria para los pesos, encajan en tarjetas de 80 GB (A100/H100) con margen, pero no hay cifras de prueba para confirmarlo.
+- Consumer GPU: no hay datos publicados. Los 45,8 GB minimos en memoria descartan tarjetas de 24 GB y de 32 GB unitarias.
+- Despliegue: llama.cpp con soporte de Qwen3.8-Flash-Next y la aplicacion Atomic Chat. No se documentan recetas para vLLM, Ollama ni TGI.
+- Restriccion especifica de Apple Silicon: la tabla necesita su propio shard. Si se intercala con tensores de GPU, llama.cpp asigna el mmap completo a Metal y el primer decode falla con `kIOGPUCommandBufferCallbackErrorOutOfMemory`.
+- Throughput reportado: 36 tok/s en M5 Max con 64 GB. No se publican cifras para GPU dedicada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (base) | 176,9B | no disponible | qwen-community-1.0 | safetensors | Pesos originales de Qwen |
-| Qwen3.8-Flash-Next-GGUF (esta ficha) | 176,9B | no disponible | qwen-community-1.0 | GGUF (3 shards) | Cuantizado por AtomicChat con imatrix propia; 3 builds |
-| Qwen3.8-Flash-Next-Uncensored-GGUF | 176,9B | no disponible | no disponible | GGUF + LoRA | Variante sin rechazos del mismo autor |
+| Qwen3.8-Flash-Next (base, BF16) | ~177B (MoE) | no disponible | PPL 4,0445 ± 0,0216 en el corpus de referencia | `qwen-community-1.0` | Hugging Face: Qwen/Qwen3.8-Flash-Next |
+| AtomicChat/Qwen3.8-Flash-Next-GGUF (este) | ~177B (MoE) | no disponible | KLD 0,0842 con `Q4_K_M`; 192/200 en GSM8K | `qwen-community-1.0` | Hugging Face y Atomic Chat |
+| AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF | ~177B (MoE) | no disponible | no disponible | no disponible | Hugging Face y Atomic Chat |
+| AtomicChat/Qwen3.8-27B-GGUF | no disponible | no disponible | no disponible | no disponible | Hugging Face y Atomic Chat |
 
-No se dispone en la información proporcionada de datos de benchmarks estándar ni de especificaciones de contexto que permitan una comparación cuantitativa con modelos de otros desarrolladores de tamaño o categoría similar.
+No hay en la informacion disponible resultados de otros modelos abiertos de tamano comparable (misma categoria, ~150-200B MoE multimodal) con los que hacer una comparativa numerica; la tabla cubre los artefactos de la misma familia.
 
 ## Limitaciones y advertencias
-
-- Requiere una build de llama.cpp con soporte específico para Qwen3.8-Flash-Next; versiones anteriores no cargarán el modelo.
-- En Apple Silicon, el sharding incorrecto de la tabla n-gram provoca fallo de memoria en el primer decode; es obligatorio usar los ficheros tal como se distribuyen.
-- El build de 3,84 bpw degrada notablemente la calidad (KLD 0,2277 y solo 82,68% de coincidencia top-1 frente al BF16), por lo que no es recomendable para tareas sensibles a la fidelidad.
-- El preset Adaptive v2 mejora la precisión aritmética pero penaliza la latencia en peticiones cortas (56,9 s frente a 41,1 s en el conjunto de prueba), lo que exige elegir configuración según la carga.
-- Los datos de calidad solo son comparables entre sí: fueron medidos contra un único corpus neutral de 87 chunks a 4096 de contexto; cifras obtenidas con otra referencia o longitud de contexto no son equiparables.
-- No hay información publicada sobre sesgos, tasas de alucinación ni cobertura idiomática oficial; las pruebas documentadas se limitan a inglés y ruso.
-- La licencia `qwen-community-1.0` es una licencia comunitaria con condiciones específicas; debe revisarse el texto completo antes de uso comercial.
-- El tamaño del repositorio (242,7 GB) y de cada build (hasta 110,5 GB) imponen requisitos de almacenamiento y tiempos de descarga considerables.
-- Existe una variante "Uncensored" del mismo autor; su uso en producción conlleva riesgos adicionales de contenido no filtrado y su licencia no está detallada en la información disponible.
-- El rendimiento en GPUs discretas no está documentado; las cifras de 36 tok/s corresponden exclusivamente a un Apple M5 Max.
+- Requiere una version reciente de llama.cpp con soporte de Qwen3.8-Flash-Next. Builds sin ese soporte no cargaran la arquitectura.
+- En Apple Silicon, un shard mal construido provoca OOM en el primer decode; hay que usar los tres ficheros oficiales sin re-encarpetar la tabla.
+- El modelo necesita SSD NVMe. La guia de disco excede la memoria de la maquina en el caso de 64 GB (94,5 GB totales frente a 56,1 GB en memoria), asi que el rendimiento depende de la latencia de almacenamiento.
+- La cuantizacion `AD-4.27bpw` es preferible a la de 5,00 bpw segun el propio autor (KLD 0,0842 frente a 0,0837) por ser 16,0 GB mas pequena; la de 3,84 bpw degrada notablemente (KLD 0,2277 y ratio de PPL 1,102) y solo se recomienda cuando la memoria es critica.
+- Las metricas de fidelidad no son comparables fuera del corpus, referencia y longitud de contexto empleados (87 fragmentos, 4096 tokens, BF16 PPL 4,0445).
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion ni evaluaciones de seguridad del modelo base en la informacion disponible.
+- Sesgos e idiomas: el campo de idiomas figura como no disponible y la evaluacion GSM8K se hizo en ingles, por lo que el rendimiento en castellano no esta medido.
+- Licencia: `qwen-community-1.0` es una licencia propietaria de comunidad, no Apache-2.0 ni MIT; debe revisarse antes de cualquier uso comercial, redistribucion o despliegue en producto.
+- La variante Uncensored elimina los rechazos, lo que traslada al operador la responsabilidad sobre el contenido generado.
+- La model card de este repositorio esta truncada en su parte final, de modo que el ultimo apartado con resultados no esta completo.
+- Tool calling y agentes no documentados: no asumir su funcionamiento en produccion sin valida.
 
 ## Enlaces
-
-- Repositorio GGUF en Hugging Face: https://huggingface.co/AtomicChat/Qwen3.8-Flash-Next-GGUF
+- Repositorio GGUF: https://huggingface.co/AtomicChat/Qwen3.8-Flash-Next-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Variante sin rechazos: https://huggingface.co/AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF
-- Corpus de calibración: https://huggingface.co/datasets/AtomicChat/calib-corpora
-- Aplicación Atomic Chat: https://atomic.chat/?utm_source=huggingface&utm_medium=referral&utm_campaign=hf_qwen3_8_flash_next&utm_content=btn_atomic
-- Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- Corpus de calibracion: https://huggingface.co/datasets/AtomicChat/calib-corpora
+- Variante Uncensored: https://huggingface.co/AtomicChat/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Repositorio hermano 27B GGUF: https://huggingface.co/AtomicChat/Qwen3.8-27B-GGUF
+- Aplicacion Atomic Chat: https://atomic.chat/
+- Codigo fuente Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
 - Discord: https://discord.gg/8wGSsvmg4V
-- X (Twitter): https://x.com/atomic_chat_hq
+- X (antes Twitter): https://x.com/atomic_chat_hq
+- API en AIMLAPI: https://aimlapi.com/models/qwen3-8-flash

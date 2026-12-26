@@ -5,7 +5,7 @@
   "author": "CCmTim",
   "url": "https://huggingface.co/CCmTim/Cobijada_H3_Hybrid_Uncensored_Tela_INT8",
   "created_at": "2026-12-25T02:41:34.000Z",
-  "updated_at": "2026-12-25T02:46:01.000Z",
+  "updated_at": "2026-12-25T07:31:25.000Z",
   "license": "minimax-h3-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,7 +41,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

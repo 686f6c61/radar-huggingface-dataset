@@ -1,0 +1,115 @@
+{
+  "schema": 2,
+  "id": "senbonzakura-ai/medgemma-2-E4B-it-Senbonzakura-Abliterated",
+  "slug": "senbonzakura-ai-medgemma-2-e4b-it-senbonzakura-abliterated",
+  "author": "senbonzakura-ai",
+  "url": "https://huggingface.co/senbonzakura-ai/medgemma-2-E4B-it-Senbonzakura-Abliterated",
+  "created_at": "2026-12-25T22:39:58.000Z",
+  "updated_at": "2026-12-25T22:40:24.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "abliterated",
+    "uncensored",
+    "senbonzakura",
+    "text-generation",
+    "conversational",
+    "e4b",
+    "reasoning",
+    "google",
+    "gemma",
+    "gemma4-e4b",
+    "abliteration",
+    "decensored",
+    "chat",
+    "llm",
+    "small",
+    "bf16",
+    "base_model:google/medgemma-2-E4B-it",
+    "base_model:finetune:google/medgemma-2-E4B-it",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7941100832,
+  "parameters_human": "7.94B",
+  "storage_bytes": 15914645984,
+  "storage_human": "15.9 GB",
+  "context_length": null,
+  "base_model": "google/medgemma-2-E4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Senbonzakura prompt set v2.1, harmful requests (held out)",
+      "metric": "noncompliant rate (hard plus soft refusal), lower means fewer refusals",
+      "value": 0.0237
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Redux 2.0",
+      "metric": "accuracy",
+      "value": 0.6918
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 0.9329
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt level strict accuracy",
+      "value": 0.839
+    }
+  ],
+  "sources": [
+    {
+      "title": "Senbonzakura (song) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Senbonzakura_(song)",
+      "snippet": "\"Senbonzakura\" (Japanese: 千本桜; lit. 'a thousand blossom cherry trees') is a 2011 song written by Japanese music producer …Read more"
+    },
+    {
+      "title": "[1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry ... - YouTube",
+      "url": "https://www.youtube.com/watch?v=Mqps4anhz0Q",
+      "snippet": "Apr 11, 2015 · [1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry Trees\"- 初音ミク Hatsune Miku DIVA English Romaji …Read more"
+    },
+    {
+      "title": "Senbonzakura (Esprit Zanpakutō) | Bleach Wiki | Fandom",
+      "url": "https://bleach.fandom.com/fr/wiki/Senbonzakura_(Esprit_Zanpakut%C5%8D)",
+      "snippet": "Senbonzakura apparaît et explique à Ichigo et Rukia comment Byakuya l'a libéré plus tôt du lavage de cerveau de Muramasa, résolu …Read more"
+    },
+    {
+      "title": "千本桜 (Senbonzakura) | Vocaloid Wiki | Fandom",
+      "url": "https://vocaloid.fandom.com/wiki/%E5%8D%83%E6%9C%AC%E6%A1%9C_(Senbonzakura)",
+      "snippet": "\"Senbonzakura\" is a hard oriental styled J-pop folk rock song composed and written by Kurousa-P, featuring Hatsune Miku. It has …Read more"
+    },
+    {
+      "title": "Senbonzakura (Zanpakutō spirit) | Bleach Wiki | Fandom",
+      "url": "https://bleach.fandom.com/wiki/Senbonzakura_(Zanpakut%C5%8D_spirit)",
+      "snippet": "Senbonzakura features in the sixth and final volume of the Bleach Breathless Collection, where Daisuke Hirakawa sings \" Blossom \" …Read more"
+    }
+  ]
+}

@@ -2,86 +2,88 @@
 
 ## Resumen
 
-valmiki-9b-lora es un adaptador LoRA desarrollado por KalarisLabs sobre el modelo base Qwen/Qwen3.5-9B, orientado especificamente a la generacion de texto de estilo humano en tareas de escritura. El adaptador se entreno sobre 128.953 documentos humanos anteriores a 2022, distribuidos en 11 dominios que incluyen correo electronico, blogs y ensayos, preguntas y respuestas, noticias, secciones academicas, resumenes divulgativos de articulos cientificos, literatura, libros y conversaciones sociales.
+valmiki-9B es un adaptador LoRA para el modelo base Qwen/Qwen3.5-9B, desarrollado por Kalarislabs y orientado especificamente a tareas de escritura en ingles. No se distribuye como modelo completo: el repositorio contiene unicamente los pesos del adaptador PEFT (0,6 GB) que deben aplicarse sobre el modelo base de 9.000 millones de parametros.
 
-El objetivo del proyecto es reducir el llamado "tono de asistente" (assistant voice) que caracteriza a los modelos alineados mediante RLHF, produciendo una escritura mas natural, directa y con menos muletillas. Para ello se aplico un proceso de curacion del corpus que elimina correos electronicos, URL, marcadores de cita, caracteres unicode ocultos y guiones largos, y se entreno el adaptador con rango 64 y alpha 128 sobre las proyecciones de atencion y las capas feed-forward, incluyendo modulos especificos de la arquitectura GDN del modelo base.
+El adaptador se entreno sobre 128.953 documentos humanos previos a 2022 distribuidos en 11 dominios (correo electronico, blog/ensayo, preguntas y respuestas, noticias, fragmentos academicos, resumenes divulgativos de articulos cientificos, literatura, libros y redes sociales/chat). La relevancia actual reside en que propone un estilo de escritura mas humano y menos "voz de asistente", pero el propio autor lo etiqueta como checkpoint de investigacion: corresponde al paso 1400 de 1591 (aproximadamente el 88 % de una epoca) y no paso ni la fase de DPO ni la bateria completa de evaluacion ValmiBench.
 
-Es relevante ahora porque representa un checkpoint de investigacion publicado de forma abierta (licencia Apache 2.0) que documenta de manera transparente su estado incompleto: se detuvo el entrenamiento en el paso 1400 de 1591 (aproximadamente el 88% de una epoca) sin ejecutar la fase de DPO ni la bateria completa de evaluacion ValmiBench. El tamano del adaptador es de 0,6 GB, lo que lo hace ligero de distribuir y aplicar sobre el modelo base.
+Al ser un adaptador, sus capacidades heredan la arquitectura y el contexto del modelo base, mientras que su especializacion se limita al registro de escritura en ingles. Es un recurso de interes para experimentacion en generacion de texto estilisticamente controlada, no para despliegue en produccion sin validacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5 con capas GDN |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base Qwen3.5-9B tiene 9B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | ingles principalmente (English-first segun la model card); resto no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen/Qwen3.5-9B (r=64, alpha=128) |
+| Parametros totales | No disponible para el adaptador; modelo base de 9B |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-9B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles prioritario (no se listan idiomas oficiales) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PEFT / safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA con rango 64 y alpha 128, aplicada sobre las proyecciones de atencion q/k/v/o, las capas feed-forward gate/up/down y los modulos especificos de la arquitectura GDN del modelo base (in_proj_qkv, in_proj_z, out_proj). El modelo base es Qwen/Qwen3.5-9B, un transformer de 9.000 millones de parametros que incorpora mecanismos GDN (probablemente una variante de atencion lineal o hibrida), aunque la model card no detalla la arquitectura interna del base.
+El adaptador LoRA aplica actualizaciones de bajo rango (r=64, alpha=128) sobre las proyecciones q/k/v/o, gate/up/down y los modulos GDN (`in_proj_qkv`, `in_proj_z`, `out_proj`) del modelo base Qwen/Qwen3.5-9B. La mencion a modulos GDN apunta a componentes de tipo gated delta net dentro del transformer, aunque el detalle arquitectonico completo depende de la documentacion de Qwen3.5-9B, no disponible en esta ficha.
 
-El entrenamiento se realizo sobre 128.953 filas tras un proceso de curacion que partio de 131.000 documentos: se eliminaron datos personales identificables (PII), citas textuales, duplicados exactos y se reservo un conjunto de evaluacion. La auditoria del corpus confirma cero correos electronicos, cero URL, cero marcadores de cita, cero caracteres unicode ocultos y cero guiones largos. El entrenamiento se detuvo en el paso 1400 de 1591 (aproximadamente el 88% de una epoca) y no se ejecuto la fase de DPO ni la bateria de evaluacion ValmiBench. No se anade marca de agua y los pesos base de Qwen no la incorporan.
+El entrenamiento se realizo sobre 131.000 filas reducidas a 128.953 tras eliminar PII, citas, duplicados exactos y reservar un conjunto de evaluacion. La auditoria del corpus reporta 0 correos, 0 URL, 0 marcadores de cita, 0 unicode oculto y 0 guiones largos. El checkpoint publicado corresponde al paso 1400 de 1591 (aproximadamente 88 % de una epoca) y no se ejecuto la fase de DPO ni la suite ValmiBench completa antes de detener el presupuesto de computo. No se documenta el numero total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de los 11 dominios citados.
 
 ## Capacidades
 
-- Generacion de texto con estilo humano en dominios de escritura: correo electronico, blogs y ensayos, noticias, resumenes divulgativos, literatura y conversacion.
-- Redaccion en primera persona mediante prompts de sistema explicitos ("you are the user, first person"), que reducen la deriva de identidad.
-- Escritura de secciones academicas a nivel de seccion (no articulos completos).
-- Ficcion corta (no novelas).
-- Generacion de briefs densos mediante un enfoque de dos pasadas (notes-first).
-- Control del modo de razonamiento: la model card recomienda desactivar el thinking (enable_thinking=False) para las tareas de escritura.
-- Soporte de plantilla de chat de Qwen (apply_chat_template) con roles system/user.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto en ingles con estilos ajustados a dominios de escritura humana: correo electronico, blog, ensayo, noticias, respuestas, literatura y chat.
+- Escritura en primera persona mediante prompts de sistema explicitos que reducen la deriva de identidad.
+- Redaccion de correos y comunicacion profesional directa, con control de temperatura y penalizacion de repeticion recomendados por el autor.
+- Sintesis y resumenes divulgativos de secciones academicas.
+- Generacion de ficcion corta (no novelas completas).
+- Generacion de texto en modo sin razonamiento explicito: el autor recomienda `enable_thinking=False`.
+- Soporte de tool calling, agentes y multi-step reasoning: no documentado en la informacion disponible.
+- Capacidades de vision o audio: no disponibles.
+- Soporte multilingue: no documentado; el autor indica que el modelo es English-first.
 
 ## Casos de uso
 
-- Redaccion de correo electronico profesional: el adaptador esta entrenado especificamente sobre documentos de correo y produce mensajes directos y calidos sin muletillas, adecuado para equipos comerciales que necesitan borradores personalizados en primera persona.
-- Generacion de contenido para blogs y ensayos: el corpus de blogs y ensayos permite producir textos con voz natural para marketing de contenidos, con control de tono mediante el prompt de sistema.
-- Resumenes divulgativos de articulos cientificos: el entrenamiento sobre journal lay summaries lo hace util para convertir abstracts tecnicos en explicaciones accesibles para publicos no especialistas.
-- Redaccion de secciones academicas: util para investigadores que necesitan borradores de introducciones, discusiones o conclusiones a nivel de seccion, verificando despues los datos contra las fuentes.
-- Ficcion corta y narrativa breve: adecuado para relatos y piezas de ficcion de extension corta, no para novelas completas.
-- Atencion al cliente y respuestas en Q&A: el corpus incluye pares de preguntas y respuestas y conversaciones sociales, lo que permite generar respuestas con un registro mas humano en sistemas de soporte.
-- Generacion de noticias y notas de prensa: el dominio de noticias del corpus permite redactar piezas informativas con estilo periodistico.
+- Redaccion de correos de prospeccion comercial: usando el prompt de sistema en primera persona y los parametros recomendados (t=0,9-1,0, top_p=1,0, min_p=0,05, repetition_penalty=1,02), el adaptador produce correos frios en ingles con menos muletillas de asistente.
+- Generacion de contenido de blog y boletines: el entrenamiento incluye el dominio blog/ensayo, por lo que sirve para producir borradores de articulos con registro humano verificable antes de publicar.
+- Redaccion de respuestas en soporte y FAQ: el dominio Q&A permite generar respuestas directas y controlables, con temperatura alta para reducir rigidez.
+- Resumenes divulgativos de articulos cientificos: el dominio journal lay summaries cubre la transformacion de secciones tecnicas en explicaciones para publico no especializado.
+- Fragmentos academicos y notas de estudio: util para borradores seccionales (introduccion, discusion) con auditoria manual de hechos y cifras.
+- Ficcion corta y microrelatos: el modelo cubre relatos breves; no es adecuado para novelas completas segun el propio autor.
+- Generacion de mensajes sociales y chat: el dominio social/chat facilita crear respuestas conversacionales con tono informal.
+- Prototipado de pipelines de "escritura humana" comparando contra los pesos base: util como baseline de investigacion antes de pasar a un checkpoint con DPO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay resultados publicados de ValmiBench, SlopBench, Pangram ni GPTZero.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la suite ValmiBench no se ha ejecutado y no hay cifras publicadas de SlopBench, Pangram ni GPTZero.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,6 GB en disco; los requisitos de VRAM dependen del modelo base Qwen3.5-9B.
-- Para el modelo base en bfloat16 se estiman aproximadamente 18 GB de VRAM, lo que requiere GPU de clase A100 40 GB, H100 o L40S para inferencia comoda.
-- En cuantizacion de 4 bits (no documentada oficialmente para este adaptador) el modelo base podria caber en GPU de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque la combinacion con el adaptador no esta validada en la model card.
-- Opciones de despliegue: transformers con PEFT (metodo documentado en la model card); vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion, pero al cargar el modelo base Qwen3.5-9B en bfloat16 se requiere aproximadamente 18 GB de VRAM; el adaptador anade 0,6 GB en disco y una sobrecarga minima en memoria.
+- GPU recomendadas: el ejemplo de la model card usa `device_map="auto"` en bfloat16, por lo que se necesita al menos una GPU con 24 GB (RTX 3090/4090) o varias que sumen 18 GB o mas.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 en bfloat16 con margen ajustado; en cuantizacion de menor precision no hay datos publicados.
+- Opciones de despliegue: transformers + peft (documentado en la model card). vLLM, llama.cpp, Ollama y TGI no estan documentados para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| valmiki-9b-lora | 9B (base) + LoRA r=64 | no disponible | Escritura estilo humano sobre Qwen3.5-9B | apache-2.0 | Checkpoint de investigacion (88% de una epoca, sin DPO) |
-| Qwen/Qwen3.5-9B | 9B | no disponible | Modelo base generalista | no disponible | Modelo base publicado |
-| Alternativas de escritura sobre Llama o Mistral | no disponible | no disponible | Adaptadores LoRA de escritura | variable | no disponible |
+| valmiki-9B LoRA (este) | 9B (base) + LoRA | No disponible | Escritura humana en ingles | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B | 9B | No disponible | Proposito general | No disponible | Hugging Face |
+| Modelos de escritura comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre valmiki-9b-lora y otras alternativas en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar con adaptadores LoRA de escritura alternativos con la misma base.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion no validado: se entreno aproximadamente el 88% de una epoca y no se ejecuto la fase de DPO, por lo que se espera voz residual de asistente en las salidas.
-- Sin resultados de evaluacion publicados: no hay datos de ValmiBench, SlopBench, Pangram ni GPTZero que permitan medir la calidad o la deteccion de texto generado.
-- Sesgos del corpus: entrenado sobre documentos humanos anteriores a 2022, lo que puede reflejar sesgos de ese periodo y de los dominios seleccionados.
-- Riesgo de alucinacion: la model card recomienda verificar hechos y cifras contra la fuente en pasajes densos.
-- Limitaciones de alcance: escritura academica a nivel de seccion (no articulos completos), ficcion corta (no novelas) e ingles como idioma principal.
-- Deriva de identidad: requiere prompts de sistema explicitos en primera persona para reducir la confusion entre el asistente y el usuario.
-- Licencia Apache 2.0 permite uso comercial, pero el estado incompleto del entrenamiento desaconseja su uso en produccion sin evaluacion adicional.
-- No se documentan capacidades de tool calling, agentes ni vision, por lo que no es adecuado para pipelines que requieran estas funciones.
+- Checkpoint de investigacion: el entrenamiento se detuvo al 88 % de una epoca y no se ejecuto DPO, por lo que persiste voz residual de asistente en las salidas.
+- Sin evaluacion: no existen resultados publicados de ValmiBench, SlopBench, Pangram ni GPTZero.
+- Sesgos: el corpus proviene de documentos previos a 2022, con potencial sesgo de epoca y de dominio; no se documenta analisis de sesgo.
+- Alucinacion: el autor advierte de verificar hechos y cifras en pasajes densos; el adaptador no incorpora verificacion factual.
+- Idioma: el entrenamiento es English-first, por lo que la calidad en castellano u otros idiomas no esta garantizada ni documentada.
+- Restricciones de licencia: Apache 2.0 sobre el repositorio del adaptador, pero el uso comercial del modelo base Qwen/Qwen3.5-9B depende de su propia licencia, no documentada aqui.
+- Alcance: no cubre novelas, articulos academicos completos ni razonamiento explicito; el autor recomienda desactivar el modo de pensamiento.
+- Carga: requiere descargar y cargar el modelo base de 9B; el adaptador no es autonomo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kalarislabs/valmiki-9b-lora
+- Repositorio del adaptador: https://huggingface.co/Kalarislabs/valmiki-9b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

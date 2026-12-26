@@ -5,7 +5,7 @@
   "author": "Multilingual-Multimodal-NLP",
   "url": "https://huggingface.co/Multilingual-Multimodal-NLP/Kernel-RSI-35B-A3B-Alpha",
   "created_at": "2026-12-10T00:34:46.000Z",
-  "updated_at": "2026-12-12T07:21:51.000Z",
+  "updated_at": "2026-12-25T15:49:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,8 +28,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 53,
+  "likes": 1,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 35107181936,
   "parameters_human": "35.11B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Multilingual-Multimodal-NLP/FlagOS-Coder-v1",
+  "renamed_at": "2026-12-26T04:40:17.226Z",
   "benchmarks": [],
   "sources": []
 }

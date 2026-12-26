@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Quasar 3.2-256K es un modelo de lenguaje conversacional en ingles desarrollado por Convergent-ch, un experimento de chat entrenado desde cero con tan solo 254.400 parametros. Se presenta como uno de los modelos de chat mas pequenos existentes: su version GGUF ocupa 572 KB. Deriva del modelo base Pico-1 mediante un ajuste fino completo sobre el mix de datos conversacionales de la familia Quasar 3.2.
+Quasar 3.2-256K es un modelo de chat en inglés desarrollado por Convergent, un laboratorio independiente con sede en Suiza. Es un ajuste fino de Pico-1, el experimento de chat de 254.000 parámetros entrenado desde cero por el mismo equipo, y se presenta como uno de los modelos de chat más pequeños disponibles: el archivo GGUF en formato F16 ocupa 572 KB. Su propósito no es responder con conocimiento factual, sino demostrar qué mínima capacidad de cómputo y qué mínima arquitectura bastan para sostener conversaciones muy breves.
 
-El modelo emplea una arquitectura decoder de estilo Llama con solo 3 capas, tamano oculto de 64, 2 cabezas de atencion y 2 cabezas KV, activacion SwiGLU de 128 y embeddings de entrada y salida compartidos. Su ventana de contexto es de 512 tokens y su vocabulario de 2.048 tokens, heredado de Pico-1.
+Técnicamente es un transformer decoder de estilo Llama con tan solo 3 capas, dimensión oculta de 64, 2 cabezas de atención y 2 cabezas KV, feed-forward SwiGLU de 128 y RoPE. Los embeddings de entrada y salida están vinculados (tied). El contexto declarado por el autor es de 512 tokens, aunque el nombre del modelo incluye "256K", que corresponde al número de parámetros y no a la ventana de contexto. El vocabulario es extremadamente reducido: 2.048 tokens, el mismo tokenizador que Pico-1.
 
-Su relevancia no es practica sino demostrativa: sirve para estudiar los minimos tecnicos necesarios para sostener una conversacion muy corta, medir el efecto de un ajuste fino sobre un modelo minusculo y experimentar con tecnicas de entrenamiento y cuantizacion en entornos de recursos extremadamente limitados. El autor advierte explicitamente que no debe esperarse conocimiento factual ni respuestas correctas.
+Es relevante ahora porque Convergent acaba de publicar una versión refinada de su línea Quasar 3.2 (incluyendo la variante de 800M, Quasar 3.2 Max, lanzada en diciembre de 2026) y este modelo de 254.000 parámetros sirve como referencia extrema de hasta dónde puede llegar el ajuste de instrucciones en un modelo entrenado desde cero, ejecutable en CPU y en dispositivos de borde sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo Llama (3 capas, hidden size 64, 2 cabezas / 2 cabezas KV, SwiGLU 128, RoPE) |
-| Parametros totales | 254.400 (embeddings de entrada y salida compartidos) |
+| Arquitectura | Transformer decoder de estilo Llama, 3 capas, hidden size 64, 2 cabezas / 2 cabezas KV, SwiGLU 128, RoPE |
+| Parametros totales | 254.400 (embeddings de entrada y salida vinculados) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | GGUF F16 (572 KB); safetensors en bf16 |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | 512 tokens (configurado en el Modelfile con `num_ctx 512`) |
+| Tipos de cuantizacion | bf16 (safetensors), F16 (GGUF de 572 KB); otras cuantizaciones no disponibles |
+| Idiomas soportados | en (inglés únicamente) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16), GGUF (F16) |
 
 ## Arquitectura y entrenamiento
 
-Quasar 3.2-256K es un transformer decoder de estilo Llama reducido a su minima expresion: 3 capas, dimension oculta de 64, 2 cabezas de atencion con 2 cabezas KV (atencion multi-head clasica con igual numero de cabezas de query y clave/valor), capa feed-forward SwiGLU de 128 unidades, embeddings de entrada y salida atados y codificacion posicional rotatoria (RoPE). El vocabulario es de 2.048 tokens, el mismo tokenizer que Pico-1.
+El modelo sigue una arquitectura transformer decoder convencional de estilo Llama, con solo tres capas y una dimensión oculta de 64. Usa atención con 2 cabezas de consulta y 2 cabezas KV (la misma cifra, sin MQA ni GQA), activación SwiGLU con dimensión intermedia de 128 y codificación posicional rotatoria (RoPE). Los embeddings de entrada y salida comparten pesos, de modo que los 254.400 parámetros incluyen esa tabla de vocabulario de 2.048 tokens. No hay innovaciones como atención lineal, decodificación especulativa ni mezcla de expertos.
 
-El entrenamiento parte de Pico-1. Los datos de chat de Quasar 3.2 (conversaciones, instrucciones, matematicas paso a paso, codigo y ejemplos de busqueda web empleados en Quasar 3.2 Max) se decodificaron a texto y se re-tokenizaron con el tokenizer propio del modelo. Los chats de identidad se reescribieron con el nombre, tamano y capacidades de este modelo. Se actualizaron todos los pesos con la perdida calculada unicamente sobre las respuestas del modelo, conservando solo conversaciones cortas por el tamano del modelo. El ajuste fino completo consto de 1.268 pasos y 17,6 millones de tokens, con una perdida de validacion que bajo de 4,94 a 2,40 sobre los nuevos datos.
+El entrenamiento parte de los pesos de Pico-1 y ajusta todos los parámetros. Los datos de chat de la línea Quasar 3.2 (las mismas conversaciones, instrucciones, matemáticas paso a paso, ejemplos de código y búsqueda web usados para Quasar 3.2 Max) se decodificaron a texto y se retokenizaron con el tokenizador propio de este modelo. Los diálogos de identidad se reescribieron con el nombre, tamaño y capacidades de este modelo. La pérdida se calculó solo sobre las respuestas del asistente y, en esta escala, se conservaron únicamente conversaciones cortas. El ajuste completo duró 1.268 pasos y consumió 17,6 millones de tokens, con una pérdida de validación que pasó de 4,94 a 2,40. No se han publicado detalles sobre uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles para intercambios muy breves (promedio de 18 palabras por respuesta).
-- Mantenimiento de identidad: responde correctamente sobre si mismo en 6 de 6 comprobaciones del test del autor.
-- Seguimiento basico de instrucciones con restricciones verificables (5 de 30 comprobaciones superadas).
-- Tareas elementales de edicion de texto (3 de 15 comprobaciones).
-- Ausencia total de conocimiento factual y de resolucion de problemas matematicos (0 de 36 y 0 de 24 respectivamente).
+- Generación de texto y conversación muy breve en inglés (media de 18 palabras por respuesta).
+- Capacidad de identidad: se presenta correctamente como Quasar 3.2-256K (6 aciertos de 6 en el test de identidad del autor).
+- Instrucciones simples con una restricción verificable: 5 de 30 comprobaciones superadas.
+- Tareas básicas de edición de texto: 3 de 15 comprobaciones superadas.
+- No tiene conocimiento factual: 0 de 36 en la categoría de conocimiento del test del autor.
+- No resuelve problemas matemáticos de enunciado: 0 de 24.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo de razonamiento (thinking), vision ni audio.
-- Multilingue: no, solo ingles.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene modo de pensamiento, visión, audio ni entrada multimodal.
+- No es multilingüe: solo inglés.
+- Su principal logro es la ausencia de bucles: 0 respuestas con repeticiones de 6 palabras en 180 contestaciones, frente a 10 en Pico-1.
 
 ## Casos de uso
 
-- Demostracion educativa de arquitectura de transformers: permite mostrar en un aula o tutorial el funcionamiento completo de un decoder Llama con solo 3 capas y 254.400 parametros, inspeccionando pesos y activaciones sin necesidad de hardware especializado.
-- Prueba de pipelines de inferencia: sirve como modelo de humo para validar integraciones con transformers, llama.cpp u Ollama antes de desplegar modelos mayores, gracias a su tamano de 572 KB en GGUF.
-- Investigacion sobre ajuste fino a muy baja escala: su historial de entrenamiento (1.268 pasos, 17,6 millones de tokens, perdida de 4,94 a 2,40) es un caso de referencia para estudiar como responde un modelo minusculo al ajuste completo de pesos.
-- Experimentos de tokenizacion: al compartir tokenizer con Pico-1 y usar un vocabulario de 2.048 tokens, permite analizar el impacto del vocabulario en modelos de capacidad extrema reducida.
-- Evaluacion de metodologias de test: el conjunto de 60 prompts y 111 comprobaciones del autor, con deteccion de bucles y comprobaciones automaticas, puede reutilizarse como banco de pruebas para modelos pequenos.
-- Pruebas de cuantizacion y formatos: su tamano permite generar y comparar variantes GGUF y safetensors de forma casi instantanea, util para validar herramientas de conversion y empaquetado.
-- Chat de identidad controlada: en entornos de demostracion donde solo se requiere que el modelo se presente y mantenga un rol definido, cumple las 6 de 6 comprobaciones de identidad del test del autor.
+- Demostración educativa de entrenamiento desde cero: sirve para ilustrar en cursos y tutoriales cuánto puede aprender un modelo con 254.000 parámetros y 17,6 millones de tokens de ajuste, y por qué el conocimiento factual requiere escalas muy superiores.
+- Prueba de pipelines de inferencia en CPU: con un GGUF de 572 KB, permite validar integraciones con llama.cpp, Ollama y transformers sin consumir recursos apreciables, antes de pasar a modelos reales.
+- Verificación de plantillas de chat y tokenizadores: el modelo expone una plantilla de chat funcional y un tokenizador de 2.048 tokens, útil como caso mínimo para probar herramientas de evaluación o scripts de conversión de formatos.
+- Experimentos de investigación en modelos ultra-pequeños: sirve como línea base para comparar técnicas de ajuste de instrucciones (curriculum, pérdida solo en respuestas, retokenización) en el régimen de menos de un millón de parámetros.
+- Pruebas de tolerancia a fallos de sistemas de generación: al ser un modelo sin conocimiento, es útil para testear filtros de salida, guardrails y evaluadores automáticos que deben detectar respuestas vacías de contenido sin gastar presupuesto de GPU.
+- Benchmark de herramientas de cuantización y serialización: su reducido tamaño facilita medir el sobrecoste de safetensors, GGUF, F16 y bf16, y validar conversores entre formatos en integración continua.
+- Diálogos de identidad y pruebas de personalidad: el hecho de que identifique correctamente su nombre y rol lo hace adecuado para testear cómo se propaga la identidad en ajustes finos de modelos base muy pequeños.
 
 ## Benchmarks y rendimiento
 
-El autor publica los resultados de su test de chat propio: 60 prompts escritos a mano (conversacion cotidiana, empatia, conocimiento, instrucciones con restriccion verificable, problemas verbales, redaccion, edicion, identidad y consejo), cada uno respondido tres veces con las semillas 7, 1 y 2. 37 prompts tienen comprobacion automatica, con 111 comprobaciones en total. Se considera bucle cuando una secuencia de 6 palabras aparece al menos tres veces en una misma respuesta.
+Convergent publica un test de chat propio: 60 prompts escritos a mano (conversación cotidiana, empatía, conocimiento, instrucciones con restricción verificable, problemas de enunciado, escritura, edición, identidad y consejo), cada uno respondido tres veces con las semillas 7, 1 y 2. 37 prompts tienen comprobación automática, con 111 comprobaciones en total. Se llama bucle a la aparición de una secuencia de 6 palabras al menos tres veces en una misma respuesta. Los dos modelos se ejecutaron con el mismo script y ajustes.
 
 | Metrica | Pico-1 | Quasar 3.2-256K |
 |---|---:|---:|
 | Comprobaciones superadas (de 111) | 2 | 14 |
 | Respuestas con bucles (de 180) | 10 | 0 |
 | Conocimiento | 0/36 | 0/36 |
-| Problemas verbales | 0/24 | 0/24 |
+| Problemas de enunciado | 0/24 | 0/24 |
 | Instrucciones | 2/30 | 5/30 |
-| Edicion | 0/15 | 3/15 |
+| Edición | 0/15 | 3/15 |
 | Identidad | 0/6 | 6/6 |
 | Palabras medias por respuesta | 41 | 18 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB en bf16 (254.400 parametros) y aproximadamente 572 KB en GGUF F16; cabe en cualquier GPU, CPU o incluso en entornos embebidos.
-- GPU recomendadas: cualquier GPU, incluida una GTX 1050 o integradas; tambien es viable en CPU pura.
-- Cabe en GPU de consumo: si, en todas, sin restricciones practicas de memoria.
-- Opciones de despliegue: transformers (AutoModelForCausalLM), llama.cpp, Ollama (mediante el Modelfile incluido con temperature 0.2, top_k 20, repeat_penalty 1.1 y num_ctx 512) y text-generation-inference segun los tags del repositorio.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, la latencia sera dominada por el overhead del runtime y no por el computo.
+- VRAM estimada para inferencia: inferior a 1 MB en F16 (el GGUF ocupa 572 KB), despreciable en cualquier GPU.
+- GPU recomendadas: no se necesita GPU; cualquier CPU moderna ejecuta el modelo. Si se emplea GPU, cualquier integrada o dedicada (RTX 4090, A100, H100) es sobrada.
+- Cabe en cualquier GPU de consumo y en dispositivos de borde, Raspberry Pi incluida, sin restricciones de memoria.
+- Opciones de despliegue: llama.cpp, Ollama (el autor incluye un Modelfile con `temperature 0.2`, `top_k 20`, `repeat_penalty 1.1` y `num_ctx 512`), transformers, text-generation-inference y endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput estimados: no disponibles como medidas publicadas; por el tamaño, la generación es prácticamente instantánea en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Quasar 3.2-256K | 254.400 | 512 tokens | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Pico-1 (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
-| Quasar 3.2 Max 800M | 800 millones (segun nombre) | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|
+| Quasar 3.2-256K | 254.400 | 512 tokens | Apache 2.0 | 14/111 en el test de chat de Convergent | Hugging Face (safetensors, GGUF) |
+| Pico-1 | 254.400 | no disponible | Apache 2.0 | 2/111 en el mismo test, 10 respiruestas con bucles de 180 | Hugging Face |
+| Quasar 3.2 Max | 800M (según el card del autor) | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparables entre estos modelos mas alla del test de chat del autor, que situa a Quasar 3.2-256K con 14 comprobaciones superadas frente a 2 de Pico-1. No se conocen otros modelos publicos de tamano y proposito equivalentes en la informacion disponible.
+No hay más modelos comparables en el mismo rango de tamaño y propósito con datos públicos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de conocimiento: no responde preguntas factuales ni resuelve matematicas (0 de 36 y 0 de 24 en el test del autor).
-- Solo ingles y respuestas muy cortas; no admite conversaciones largas ni contexto extenso (512 tokens).
-- Al preguntarle por si mismo, a veces declara tener "800 millones" de parametros cuando en realidad tiene unos 254 mil.
-- Riesgo de alucinacion y de respuestas sin sentido fuera de los patrones conversacionales aprendidos; el autor lo describe como demostracion, no como modelo de uso real.
-- No soporta tool calling, agentes ni razonamiento multi-paso, lo que limita su integracion en pipelines de produccion.
-- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento provienen del mix de chat de Quasar 3.2, cuyas fuentes se listan en la model card de Quasar 3.2 Max y se usan bajo sus propias licencias; conviene revisarlas antes de un uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de su comportamiento.
+- Sin conocimiento: no responde preguntas factuales ni resuelve matemáticas; el propio autor advierte de que no se esperen datos correctos.
+- Tamaño extremo: al ser preguntado por sí mismo, a veces declara tener "800 millones" de parámetros, cuando tiene unos 254.000.
+- Solo inglés, con respuestas muy cortas (18 palabras de media) y contexto máximo de 512 tokens.
+- Riesgo de alucinación elevado en cualquier pregunta que requiera hechos; no debe usarse en producción para tareas informativas.
+- Vocabulario de 2.048 tokens: puede fragmentar nombres propios, cifras y términos técnicos de forma agresiva.
+- Licencia Apache 2.0 permisiva para uso comercial, pero los datos de entrenamiento provienen de la mezcla de chat de Quasar 3.2, cuyas fuentes se listan en la ficha de Quasar 3.2 Max y se usan bajo la licencia de cada fuente; conviene revisar esas licencias antes de un uso comercial.
+- No está pensado como modelo de producción: el propio autor lo describe como una demostración de lo mínimo necesario para sostener una conversación muy breve.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.2-256K
 - Modelo base Pico-1: https://huggingface.co/Convergent-ch/Pico-1
-- Quasar 3.2 Max 800M (origen de los datos de chat): https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
+- Quasar 3.2 Max (800M) y fuentes de datos: https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
+- Página del modelo en Convergent: https://convergent-web.vercel.app/models/quasar-3-2-256k
+- Guía de ejecución local: https://convergent-web.vercel.app/run-locally
+- Catálogo de modelos de Convergent: https://convergent-web.vercel.app/models
+- Acerca de Convergent: https://convergent-web.vercel.app/about

@@ -5,7 +5,7 @@
   "author": "KalponicStudio",
   "url": "https://huggingface.co/KalponicStudio/Qwen4-35B-A3B-Heretic-Ojon-PQ25-GGUF",
   "created_at": "2026-12-06T02:55:17.000Z",
-  "updated_at": "2026-12-06T03:27:58.000Z",
+  "updated_at": "2026-12-26T01:15:55.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 734,
+  "downloads_30d": 738,
   "trending_score": 0,
   "parameters": 39037959340,
   "parameters_human": "39.04B",

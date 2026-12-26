@@ -2,129 +2,127 @@
 
 ## Resumen
 
-Este repositorio contiene dos cuantizaciones calibradas en formato Radiance (`.rad`) del modelo Nemotron-Labs-Cascade-3-30B-A3B en su variante Heretic, una version abliterada (sin mecanismos de rechazo) del modelo MoE de NVIDIA. El trabajo lo publica el usuario NeuralNotwerk y toma como base el checkpoint `synthetic0x/Nemotron-Labs-Cascade-3-30B-A3B-Heretic`, al que se le incorpora el drafter especulativo DFlash2 de `leventct`. Se ofrecen dos variantes: IQ4R-V4 (4 bits, 19,6 GB) e IQ8R-V4 (8 bits, 34,8 GB).
+Nemotron-Labs-Cascade-3-30B-A3B Heretic es la versión abliterada (sin mecanismos de rechazo) del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA Labs, publicado por el usuario synthetic0x en Hugging Face. NeuralNotwerk distribuye en este repositorio dos build cuantizados calibrados en formato Radiance (`.rad`), en 4 bits (IQ4R-V4) y 8 bits (IQ8R-V4), orientados específicamente a la AMD Radeon AI PRO R9700 de 32 GB, e integrando el drafter especulativo DFlash2 de leventct.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una cuantizacion de un modelo MoE hibrido de 30B parametros totales con 3B activos y contexto de 524.288 tokens. Por otro, es un caso practico de despliegue en hardware AMD RDNA4 (Radeon AI PRO R9700 de 32 GB) mediante ROCm, con decodificacion especulativa y tensor parallel 2, algo poco habitual frente al ecosistema dominado por CUDA.
+El modelo base es un MoE híbrido con arquitectura `nemotron_h` que combina capas Mamba-2 y atención, con 30.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token (denominación A3B). Está pensado para generación de texto con contexto muy largo (524.288 tokens) y decodificación especulativa, lo que lo hace relevante para cargas de trabajo de extracción de documentos largos y agentes en GPUs de consumo profesional con memoria limitada.
 
-El modelo es solo de texto. La licencia declarada es OpenMDW-1.1. El repositorio tiene 54,4 GB en total y no registra descargas ni likes en el momento de la consulta.
+Esta ficha documenta los artefactos cuantizados de NeuralNotwerk, no los pesos originales en BF16. La cuantización reduce el peso en VRAM hasta 8,9 GiB por tarjeta en TP2 para el build de 4 bits, permitiendo servir el modelo en dos R9700 con contexto completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida con capas Mamba-2 y proyecciones de atencion (tag `nemotron_h`) |
-| Parametros totales | 30B (segun nomenclatura del modelo) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 524.288 tokens (segun configuracion de los builds) |
-| Tipos de cuantizacion | IQ4R-V4 (4 bits, trellis + GPTQ en expertos enrutados) e IQ8R-V4 (8 bits, int8 + GPTQ); int8 en atencion, Mamba-2 y down del experto compartido; BF16 en `lm_head` y embeddings |
+| Arquitectura | MoE híbrido `nemotron_h` (Mamba-2 + atención), con drafter especulativo DFlash2 |
+| Parametros totales | ~30B (30B-A3B, según denominación del modelo base) |
+| Parametros activos | ~3B (A3B) |
+| Longitud de contexto | 524.288 tokens |
+| Tipos de cuantizacion | IQ4R-V4 (4-bit trellis GPTQ en expertos enrutados, int8 resto) e IQ8R-V4 (int8 GPTQ en expertos y proyección up del experto compartido, int8 resto); `lm_head` y embeddings en BF16; drafter DFlash2 en int8 |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | Radiance (`.rad`), libreria `radiance` |
-| Drafter especulativo | DFlash2 en int8 (incluido en ambos ficheros) |
-| Tamano de fichero | 19,6 GB (IQ4R-V4) / 34,8 GB (IQ8R-V4) |
-| Peso en VRAM por tarjeta (TP2) | 8,9 GiB (4-bit) / 16,3 GiB (8-bit) |
-| KV cache libre por tarjeta (TP2) | 20,7 GiB (4-bit) / 13,3 GiB (8-bit) |
-| Sesiones completas de 524.288 tokens en cache | 25,2 (4-bit) / 15,4 (8-bit) |
+| Licencia | openmdw-1.1 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | Radiance `.rad` (librería `radiance`), no safetensors ni GGUF |
+
+Detalles adicionales de los ficheros:
+
+| | IQ4R-V4 | IQ8R-V4 |
+|---|---:|---:|
+| Fichero | `cascade3-30b-a3b-heretic-iq4r-v4-df2.rad` | `cascade3-30b-a3b-heretic-iq8r-v4-df2.rad` |
+| Tamano | 19,6 GB (18,2 GiB) | 34,8 GB (32,4 GiB) |
+| Pesos en VRAM por tarjeta (TP2) | 8,9 GiB | 16,3 GiB |
+| KV cache disponible por tarjeta (TP2) | 20,7 GiB | 13,3 GiB |
+| Sesiones completas de 524.288 tokens en cache | 25,2 | 15,4 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es Nemotron-Labs-Cascade-3-30B-A3B, un modelo de mezcla de expertos (MoE) con 30B parametros totales y 3B activos por token, que combina capas Mamba-2 con proyecciones de atencion. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original de NVIDIA y no aparece en la informacion disponible.
+El modelo emplea la arquitectura `nemotron_h` del modelo base de NVIDIA Labs, un transformer híbrido que mezcla capas Mamba-2 (state space model) con capas de atención y un diseño MoE con expertos enrutados y un experto compartido. La variante Heretic es una versión abliterada, es decir, con las direcciones de activación asociadas al rechazo eliminadas mediante edición de pesos, lo que suprime los mecanismos de negativa del modelo original.
 
-Sobre el modelo base se aplican dos transformaciones. La primera es la variante Heretic, que corresponde a un proceso de abliteracion (eliminacion de direcciones de rechazo en los pesos) para reducir las negativas del modelo. La segunda es la incorporacion del drafter DFlash2 de leventct, que habilita decodificacion especulativa con ventana adaptativa (`draft-window: adaptive`). La cuantizacion se realiza con Radiance, con calibracion frente al contenedor BF16 del propio checkpoint: los expertos enrutados usan trellis 4-bit con GPTQ en la variante IQ4R y int8 con GPTQ en la IQ8R; atencion, proyecciones Mamba-2 y la proyeccion down del experto compartido se mantienen en int8; `lm_head` y embeddings permanecen en BF16.
-
-Un detalle operativo relevante: la version estandar de Radiance hasta la 2.12.0 rechaza este modelo, y es necesario el plugin `nemotronh` parcheado que se distribuye en el directorio `plugin/` del repositorio.
+Los artefactos de este repositorio no son un reentrenamiento: son cuantizaciones calibradas con GPTQ del modelo Heretic original, a las que se ha añadido el drafter especulativo DFlash2 de leventct para acelerar la decodificación mediante decodificación especulativa con ventana adaptativa (`draft-window: adaptive`). El proceso de calibración utiliza el contenedor BF16 del propio checkpoint como referencia, evaluado sobre 44 documentos y 4.963 posiciones con vocabulario completo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en un unico turno y en conversaciones multi-turno, con ventana de hasta 524.288 tokens.
-- Razonamiento: el autor indica explicitamente que se trata de un modelo de razonamiento, aunque los benchmarks publicados se midieron sin modo de razonamiento (MMLU zero-shot y GSM8K 5-shot sin plantilla de chat).
-- Generacion de codigo y matematicas: evaluado en GSM8K con 70,4-73,6% de acierto segun cuantizacion.
-- Extraccion estructurada de JSON sobre documentos largos con decodificacion restringida por gramatica (probado con prompts de ~85.400 tokens).
-- Decodificacion especulativa integrada mediante DFlash2, con ventana adaptativa; la velocidad depende de la previsibilidad del texto.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Tool calling / function calling: no probado por el autor.
-- Vision y audio: no soportados; el modelo es solo de texto.
-- Modo de razonamiento con etiquetas think: no disponible en la informacion proporcionada.
+- Generación de texto en modo chat y completado, con modelo de razonamiento (según la model card, "this is a reasoning model").
+- Razonamiento matemático (evaluado con GSM8K) y conocimiento general (evaluado con MMLU).
+- Contexto largo de hasta 524.288 tokens, validado en extracción JSON sobre documentos de ~85.400 tokens de entrada.
+- Extracción estructurada con gramáticas (grammar-constrained decoding), aplicada a tareas de extracción JSON en documentos largos.
+- Decodificación especulativa mediante el drafter DFlash2 integrado en los ficheros `.rad`.
+- Soporte de cuantización mixta con GPTQ y trellis en distintos subconjuntos de pesos.
+- Es un modelo solo de texto ("The model is text only"), sin visión ni audio.
+- Capacidad de tool calling: no verificada en esta versión cuantizada ("Not tested: refusal behaviour after quantization, tool calling, one-card serving, and prompts beyond about 118,000 tokens").
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo, y la cache de KV del build 4-bit en TP2 permite 25,2 sesiones simultaneas de 524.288 tokens, lo que facilita atender hilos largos con historial extenso sin truncar.
-- Extraccion de datos de documentos largos: el autor probo extraccion JSON con gramatica sobre documentos de ~85.400 tokens, con 3.183 tokens de salida media por documento en el build 4-bit; es adecuado para pipelines de ingestion documental con salida estructurada.
-- Evaluacion de razonamiento matematico en produccion: con 70,4-73,6% en GSM8K y decodificacion especulativa que acelera la generacion, sirve para tutoria o resolucion de problemas paso a paso en entornos donde se prioriza el throughput (626 tok/s estimados en el build 4-bit con 8 peticiones en paralelo).
-- Despliegue en hardware AMD: es uno de los pocos ejemplos documentados de un MoE de 30B corriendo en dos Radeon AI PRO R9700 de 32 GB con ROCm, tensor parallel 2 y limite de 210 W por tarjeta, util para equipos que quieren evitar CUDA.
-- Servicio de inferencia de alta concurrencia: en MMLU con 16 peticiones en paralelo el build 4-bit alcanza 89 peticiones por segundo y 13.470 tokens de prompt por segundo, cifras adecuadas para clasificacion o QA de respuesta corta a escala.
-- Generacion de codigo asistida: aunque no se probo tool calling, el modelo puede usarse como backend de autocompletado o generacion de codigo en editores, aprovechando el contexto largo para incluir varios ficheros del repositorio.
-- Investigacion sobre abliteracion y cuantizacion: el repositorio publica informes de KL, perplejidad y acuerdo top-1 frente a BF16, lo que lo convierte en material de referencia para estudiar el impacto de cuantizar modelos MoE hibridos.
+- Extracción estructurada de documentos largos: el modelo procesa entradas de ~85.400 tokens con salidas JSON restringidas por gramática, sirviendo como motor para pipelines de extracción de datos de contratos, informes o expedientes. Aprovecha la ventana de 524.288 tokens y la cache KV disponible para mantener documentos completos en contexto.
+- Servicio de chat o razonamiento con contexto muy largo en GPU AMD: desplegado en dos R9700 (32 GB) en TP2 con Radiance 2.12.0, permite hasta 25 sesiones completas de 524.288 tokens en el build de 4 bits o 15,4 en el de 8 bits, adecuado para asistentes con memoria extensa.
+- Evaluación de modelos abliterados y estudios de seguridad: al ser una versión sin mecanismos de rechazo, sirve para investigaciones sobre comportamiento de modelos sin alineación de seguridad, siempre respetando las condiciones de la licencia openmdw-1.1.
+- Generación de código y matemáticas con presupuesto de memoria reducido: el build de 4 bits ocupa 8,9 GiB de pesos por tarjeta en TP2, dejando 20,7 GiB para cache KV, lo que permite servir el modelo junto a otros procesos en la misma GPU.
+- Pipelines de razonamiento con decodificación especulativa: el drafter DFlash2 integrado acelera la generación en textos predecibles, útil para tareas de resumen o extracción repetitiva donde la estructura de salida es estable.
+- Despliegue en entornos ROCm/RDNA4: está optimizado para AMD Radeon AI PRO R9700 (RDNA4) con ROCm, descartando GPU NVIDIA, por lo que encaja en infraestructuras de cómputo AMD.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al contenedor BF16 de referencia (44 documentos, 4.963 posiciones, vocabulario completo):
+Calidad frente a la versión BF16 del propio checkpoint y benchmarks básicos:
 
 | Metrica | IQ4R-V4 | IQ8R-V4 |
 |---|---:|---:|
-| KL media vs BF16 | 0,0188 | 0,0101 |
-| KL mediana vs BF16 | 0,0087 | 0,0047 |
+| KL medio vs BF16 | 0,0188 | 0,0101 |
+| KL mediano vs BF16 | 0,0087 | 0,0047 |
 | Acuerdo top-1 con BF16 | 93,1% | 94,7% |
-| Perplejidad vs BF16 | x1,0033 | x0,9980 |
+| Perplejidad vs BF16 | ×1,0033 | ×0,9980 |
 | MMLU (14.042 preguntas) | 67,28% | 67,53% |
 | GSM8K (primeras 250, flexible / estricto) | 70,8 / 70,4 | 73,6 / 73,6 |
 
-Rendimiento medido en dos Radeon AI PRO R9700 de 32 GB limitadas a 210 W, tensor parallel 2, Radiance 2.12.0, KV cache int8, DFlash2 con ventana adaptativa y 32 slots de secuencia:
+Rendimiento medido en dos Radeon AI PRO R9700 de 32 GB a 210 W cada una, tensor parallel 2, Radiance 2.12.0, KV cache int8, contexto 524.288 y 32 slots:
 
-| Carga | Metrica | 4-bit | 8-bit |
+| Carga | Metrica | IQ4R-V4 | IQ8R-V4 |
 |---|---|---:|---:|
-| GSM8K, 250 peticiones, 8 en paralelo | Decodificacion mediana por stream | 85,6 tok/s | 72,2 tok/s |
-| GSM8K | Salida total estimada | 626 tok/s | 532 tok/s |
-| GSM8K | TTFT mediano | 0,11 s | 0,13 s |
-| MMLU, 14.042 peticiones, 16 en paralelo | Peticiones por segundo | 89 | 83 |
-| MMLU | Tokens de prompt por segundo | 13.470 | 12.520 |
-| Extraccion JSON, 24 documentos, 16 en paralelo | Decodificacion mediana por stream | 38,0 tok/s | 32,5 tok/s |
-| Extraccion JSON | Tokens de salida medios por documento | 3.183 | 2.843 |
-| Extraccion JSON | Tiempo total del conjunto | 285 s | 263 s |
+| GSM8K, 250 peticiones, 8 en paralelo, ~1.030 tok entrada / 107 salida | Decodificación mediana por stream | 85,6 tok/s | 72,2 tok/s |
+| | Salida total estimada | 626 tok/s | 532 tok/s |
+| | Tiempo mediano hasta primer token | 0,11 s | 0,13 s |
+| MMLU, 14.042 peticiones, 16 en paralelo, ~150 tok entrada / 1 salida | Peticiones por segundo | 89 | 83 |
+| | Tokens de prompt por segundo | 13.470 | 12.520 |
+| Extracción JSON de documentos largos, 24 documentos, 16 en paralelo, ~85.400 tok entrada, salida restringida por gramática | Decodificación mediana por stream (servidor cargado) | 38,0 tok/s | 32,5 tok/s |
+| | Tokens medios de salida por documento | 3.183 | 2.843 |
+| | Tiempo total del conjunto | 285 s | 263 s |
 
-Advertencias del autor sobre estas cifras: no hay mediciones limpias en un solo stream ni con una sola tarjeta; los resultados de MMLU y GSM8K no se compararon contra los pesos BF16, por lo que no aislan la perdida por cuantizacion; el tiempo total de extraccion JSON no es una comparacion limpia porque el build 8-bit genero un 11% menos de tokens; y no se probaron el comportamiento de rechazo tras cuantizar, el tool calling, el servicio con una tarjeta ni prompts por encima de ~118.000 tokens.
+Notas de los benchmarks: MMLU es zero-shot puntuado desde el primer token de respuesta (sin razonamiento); GSM8K usa lm-evaluation-harness con 5-shot, sin plantilla de chat, con un margen aproximado de ±2,8 puntos. La velocidad de DFlash2 depende de la predictibilidad del texto, y la model card indica que no hay cifra limpia de un solo stream ni de una sola tarjeta. No se midió el MMLU ni GSM8K sobre los pesos BF16, por lo que los scores no aíslan la pérdida de cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,9 GiB de pesos por tarjeta en el build 4-bit con TP2 y 16,3 GiB en el 8-bit; en una sola tarjeta el modelo completo ocupa 18,2 GiB (4-bit) o 32,4 GiB (8-bit).
-- GPU recomendadas: dos Radeon AI PRO R9700 de 32 GB (RDNA4) con ROCm, que es la configuracion probada. Para CUDA no hay datos: el formato `.rad` y la libreria Radiance estan orientados a ROCm.
-- Cabe en GPU de consumo: no hay datos para tarjetas de consumo; el build 4-bit de 18,2 GiB podria caber en tarjetas de 24 GB, pero no se ha probado ni documentado.
-- Opciones de despliegue: Radiance 2.12.0 en contenedor Docker (`stilldeadcode/radiance:2.12.0`) con el plugin `nemotronh` parcheado y `RADIANCE_HOME` apuntando al directorio de plugins. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT mediano de 0,11 s (4-bit) y 0,13 s (8-bit) en GSM8K; decodificacion de 85,6 tok/s por stream en 4-bit con 8 peticiones concurrentes; 89 peticiones por segundo en MMLU con 16 en paralelo.
-- Restriccion termica: todas las medidas se tomaron con cada tarjeta limitada a 210 W; a mayor limite de potencia los resultados pueden ser mejores, pero no se probo.
-- Memoria del sistema: el contenedor se lanza con `--ulimit memlock=-1:-1` y acceso a `/dev/kfd` y `/dev/dri`, lo que implica permisos de grupo `video` y `render` y `seccomp=unconfined`.
+- VRAM estimada: en el build de 4 bits, 8,9 GiB de pesos por tarjeta en TP2; en el de 8 bits, 16,3 GiB por tarjeta. Con una sola tarjeta el modelo completo pesa 18,2 GiB (4 bits) o 32,4 GiB (8 bits), antes de cache KV.
+- GPU objetivo: AMD Radeon AI PRO R9700 de 32 GB (RDNA4) es la plataforma validada, con dos tarjetas en tensor parallel 2.
+- GPU NVIDIA (A100, H100, RTX 4090): no disponibles ni validadas por el autor; el formato `.rad` y el plugin están orientados a ROCm/RDNA4.
+- Compatibilidad con GPU de consumo: no se ha validado en GPU de consumo; el modelo completo en 4 bits (18,2 GiB) podría caber en tarjetas de 24 GB en términos de pesos, pero la cache KV y el software no están probados en ese escenario ("one-card serving" figura como no probado).
+- Opciones de despliegue: Radiance 2.12.0 con el plugin `nemotronh` parcheado (`plugin/architectures/nemotronh.so`, apuntando `RADIANCE_HOME` para que preceda al plugin stock). Requiere contenedor `stilldeadcode/radiance:2.12.0` con `docker run` y `--ulimit memlock=-1:-1`. No hay soporte anunciado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 0,11 s (4-bit) y 0,13 s (8-bit) hasta primer token en GSM8K a 8 en paralelo; decodificación por stream de 85,6 tok/s (4-bit) y 72,2 tok/s (8-bit) en GSM8K; 89 peticiones/s (4-bit) y 83 (8-bit) en MMLU, todo con dos R9700 a 210 W.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este repositorio (Cascade-3-30B-A3B Heretic Radiance) | 30B totales / 3B activos | 524.288 | IQ4R-V4 e IQ8R-V4 | OpenMDW-1.1 | ROCm, RDNA4 (R9700) | Publicado, 0 descargas |
-| `synthetic0x/Nemotron-Labs-Cascade-3-30B-A3B-Heretic` | 30B / 3B | no disponible | BF16 (base) | no disponible | no disponible | Publicado |
-| `leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2` | 30B / 3B | no disponible | BF16 con drafter DFlash2 | no disponible | no disponible | Publicado |
-| `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` | 30B / 3B | no disponible | BF16 original | no disponible | no disponible | Publicado |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Rendimiento conocido |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B Heretic (este repo, IQ4R-V4) | ~30B totales / ~3B activos | 524.288 | 4-bit trellis GPTQ, `.rad` | openmdw-1.1 | KL 0,0188 vs BF16; MMLU 67,28%; GSM8K 70,8% |
+| Nemotron-Labs-Cascade-3-30B-A3B Heretic (este repo, IQ8R-V4) | ~30B totales / ~3B activos | 524.288 | int8 GPTQ, `.rad` | openmdw-1.1 | KL 0,0101 vs BF16; MMLU 67,53%; GSM8K 73,6% |
+| synthetic0x/Nemotron-Labs-Cascade-3-30B-A3B-Heretic | ~30B totales / ~3B activos | 524.288 (heredado) | BF16 original | no disponible | Referencia de calibración; sin benchmarks en la información disponible |
+| nvidia/Nemotron-Labs-Cascade-3-30B-A3B | ~30B totales / ~3B activos | 524.288 (heredado) | no disponible | no disponible | Base del modelo Heretic; sin datos en la información disponible |
+| leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2 | ~30B totales / ~3B activos | no disponible | no disponible | no disponible | Aporta el drafter especulativo DFlash2 |
 
-No se han publicado en la informacion disponible comparativas frente a modelos de otros fabricantes con arquitectura o tamano equivalente.
+No se dispone de datos de benchmarks de los modelos base ni de los pesos BF16 publicados en la información proporcionada, por lo que la comparación de rendimiento solo es posible entre los dos builds de este repositorio.
 
 ## Limitaciones y advertencias
 
-- La variante Heretic es una version abliterada: se ha eliminado el comportamiento de rechazo, lo que implica que el modelo puede responder a peticiones que el modelo original rechazaria. El autor no probo el comportamiento de rechazo tras la cuantizacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tasas de alucinacion en la informacion disponible.
-- Los benchmarks de MMLU y GSM8K se midieron sin modo de razonamiento y sin plantilla de chat, por lo que subestiman el rendimiento real en uso conversacional, segun el propio autor.
-- Las metricas de calidad KL se calcularon sobre un conjunto pequeno (44 documentos, 4.963 posiciones), lo que limita su representatividad.
-- No se probaron prompts por encima de ~118.000 tokens, pese a que el contexto nominal es de 524.288; el comportamiento en el extremo de la ventana no esta verificado.
-- No se probo tool calling ni function calling, por lo que no hay garantia de que funcionen en produccion.
-- No hay cifras de rendimiento con una sola tarjeta ni en un solo stream; todas las medidas son con TP2 y concurrencia.
-- La version estandar de Radiance hasta 2.12.0 rechaza el modelo: es obligatorio el plugin `nemotronh` parcheado, lo que anade una dependencia de mantenimiento.
-- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial; la model card no detalla restricciones adicionales.
-- El autor recomienda `temperature 1.0` y `top_p 0.95`; temperaturas bajas (0,3) degradan la calidad segun sus pruebas.
-- El modelo es solo de texto y no se informan idiomas soportados.
-- La velocidad de DFlash2 depende de la previsibilidad del texto generado, por lo que el throughput puede variar segun la tarea.
+- El modelo es una versión abliterada (Heretic): el autor indica que los mecanismos de rechazo han sido eliminados, lo que implica riesgo de contenido inapropiado o no filtrado. La model card señala que el comportamiento de rechazo tras la cuantización no se ha probado.
+- Riesgo de alucinación: como cualquier modelo de lenguaje de 30B, puede inventar datos, especialmente en contexto largo; los benchmarks MMLU y GSM8K se han medido en modo zero-shot y 5-shot sin plantilla de chat.
+- Restricciones de licencia: licencia openmdw-1.1, etiquetada como `other` en Hugging Face. No se especifican en la información disponible las condiciones de uso comercial; debe consultarse el fichero `LICENSE` del repositorio antes de producción.
+- Limitaciones de contexto: el contexto máximo validado es de unos 118.000 tokens en las pruebas del autor; la ventana de 524.288 tokens está configurada pero no se ha probado más allá de ese umbral.
+- Software específico: el plugin stock de Radiance (hasta 2.12.0) rechaza este modelo; es obligatorio aplicar el plugin `nemotronh` parcheado. El repositorio upstream de Radiance en Codeberg está caído, y los enlaces apuntan a una copia no oficial.
+- Plataforma restringida: solo validado en AMD Radeon AI PRO R9700 con ROCm y Radiance; no hay soporte probado en GPU NVIDIA ni en stacks estándar como vLLM o llama.cpp.
+- Rendimiento no medido: no hay cifras de un solo stream ni de una sola tarjeta; las mediciones se hicieron con las R9700 limitadas a 210 W, por lo que tarjetas a mayor potencia pueden rendir mejor.
+- Idiomas: no se especifican los idiomas soportados en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/NeuralNotwerk/Nemotron-Labs-Cascade-3-30B-A3B-Heretic-Radiance-IQ4R-IQ8R-DFlash2-R9700
+- Hugging Face: https://huggingface.co/NeuralNotwerk/Nemotron-Labs-Cascade-3-30B-A3B-Heretic-Radiance-IQ4R-IQ8R-DFlash2-R9700
 - Modelo base Heretic: https://huggingface.co/synthetic0x/Nemotron-Labs-Cascade-3-30B-A3B-Heretic
-- Modelo base con DFlash2: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2
-- Modelo original de NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Libreria Radiance: https://codeberg.org/StillDeadcode/radiance
-- Imagen Docker de Radiance: `stilldeadcode/radiance:2.12.0` (referenciada en la model card)
+- Modelo base DFlash2: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2
+- Modelo original NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Copia no oficial de Radiance: https://github.com/NeuralNotwerk/StillDeadcode-Radiance
+- Repositorio original de Radiance (inaccesible en la fecha de la model card): https://codeberg.org/StillDeadcode/radiance

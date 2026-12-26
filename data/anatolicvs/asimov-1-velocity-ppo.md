@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Asimov 1 velocity PPO es una política de control por refuerzo (reinforcement learning) para el robot humanoide open source Asimov 1, que cuenta con 25 articulaciones. La política recibe como entrada una velocidad comandada (avance, retroceso, lateral o giro) y devuelve como salida un objetivo de posición o par para cada articulación. Ha sido entrenada con PPO en el simulador mjlab (basado en MuJoCo) por el autor anatolicvs, y se distribuye bajo licencia Apache 2.0.
+Asimov 1 velocity PPO es una política de control para el robot humanoide open source Asimov 1 (25 articulaciones), desarrollada por el usuario anatolicvs y entrenada con refuerzo por proximidad de políticas (PPO) en el simulador mjlab, basado en MuJoCo. El modelo recibe como entrada una velocidad de referencia y devuelve una acción objetivo para cada articulación, es decir, resuelve la tarea de locomoción guiada por comandos: mantenerse de pie, caminar hacia delante, hacia atrás, desplazarse lateralmente y girar.
 
-El modelo es relevante porque proporciona una línea base reproducible y ligera (6,1 MB en total, con un actor ONNX de 853,9 KB y un checkpoint RSL-RL de 5,2 MB) para locomoción de humanoides en simulación. En las pruebas publicadas con 64 robots en paralelo durante 10 segundos, la política no sufre ninguna caída en los comandos evaluados (reposo, avance a 0,5 y 0,8 m/s, retroceso, desplazamiento lateral y giro), mientras que una acción nula provoca entre 56 y 61 caídas de 64. Es un artefacto de investigación en simulación: no se ha validado en el robot físico.
+El interés de esta publicación, más allá del propio controlador, reside en que demuestra la transferibilidad de una receta de entrenamiento de locomoción a un cuerpo humanoide nuevo: se usan los términos de recompensa de la tarea de velocidad del G1 de mjlab para entrenar una política válida sobre Asimov 1. El modelo es exclusivamente simulado: no ha sido probado en el robot físico. Tiene un tamaño de red reducido (852 KB en ONNX para el actor, 5,2 MB para el checkpoint completo de RSL-RL) y no incorpora contexto lingüístico ni arquitectura transformer propiamente dicha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de red neuronal para control motor (actor ONNX); entrenada con PPO mediante RSL-RL sobre mjlab/MuJoCo |
-| Parametros totales | No disponible (el actor ONNX ocupa 853,9 KB; el checkpoint completo con optimizador ocupa 5,2 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (política de control por paso de simulación, no modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal de control entrenada con PPO (actor-crítico; arquitectura exacta no disponible) |
+| Parámetros totales | No disponible (peso del actor: 853,9 KB en ONNX; checkpoint completo: 5,2 MB) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No aplicable (el modelo no procesa texto; ventana de observación de política no disponible) |
+| Tipos de cuantización | No disponible (no se documentan cuantizaciones; se distribuye un ONNX y un checkpoint PyTorch) |
+| Idiomas soportados | No disponible (no procesa lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (actor), PyTorch `.pt` (checkpoint RSL-RL con optimizador), YAML de configuración (`agent.yaml`, `env.yaml`) |
+| Formato de pesos | ONNX (actor) y PyTorch/RSL-RL (`model_2999.pt`, con optimizador) |
 
 ## Arquitectura y entrenamiento
 
-La política es un actor de red neuronal que mapea un comando de velocidad a objetivos por articulación para el humanoide Asimov 1 de 25 articulaciones. Se entrenó con Proximal Policy Optimization (PPO) en mjlab, el framework de entrenamiento de refuerzo sobre MuJoCo. El entrenamiento se ejecutó en una única NVIDIA L40S con 4096 robots en paralelo, 3000 iteraciones, semilla 42 y una duración de 1519 segundos. Los términos de recompensa son los de la tarea de velocidad del robot G1 de mjlab.
+El modelo es una política de locomoción entrenada con PPO sobre el robot humanoide Asimov 1 de 25 articulaciones, dentro de mjlab (simulador de robótica construido sobre MuJoCo). La observación de entrada es una velocidad comandada y la salida es una acción objetivo por articulación; los términos de recompensa empleados son los de la tarea de velocidad del G1 de mjlab. El entrenamiento se realizó en una NVIDIA L40S, con 4096 robots en paralelo, 3000 iteraciones, semilla 42 y una duración de 1519 segundos. No se documenta el número de tokens (no aplica), la composición del dataset (se simula en línea) ni técnicas de RLHF o DPO.
 
-El repositorio incluye el checkpoint `model_2999.pt` de RSL-RL con el estado del optimizador, lo que permite reanudar el entrenamiento, y un archivo ONNX que contiene únicamente el actor para inferencia. La configuración del entorno y del agente se distribuye en `params/env.yaml` (50,7 KB) y `params/agent.yaml` (1,3 KB), y `backup.json` lista el SHA-256 de cada archivo. No se aplicaron retrasos de acción, fricción de motor ni límites de par-velocidad durante el entrenamiento.
+Los detalles de arquitectura de la red actor-crítico, número de capas, dimensiones y funciones de activación no están disponibles. El archivo `model_2999.pt` contiene el checkpoint RSL-RL con el optimizador, lo que permite reanudar el entrenamiento, mientras que el archivo ONNX contiene únicamente el actor, pensado para inferencia. El modelo se entrenó sin retardo de acción, sin fricción de motor y sin límite par-velocidad.
 
 ## Capacidades
 
-- Control de locomoción bípeda en simulación para el humanoide Asimov 1 (25 articulaciones).
-- Seguimiento de comandos de velocidad: reposo, avance, retroceso, desplazamiento lateral y giro.
-- Salida de objetivos por articulación a partir de un comando de velocidad.
-- Inferencia mediante ONNX (solo actor) o carga del checkpoint RSL-RL para continuar entrenamiento.
-- No dispone de generación de texto, visión, tool calling, capacidades de agente ni multilingüismo, al no ser un modelo de lenguaje.
-- No se ha validado en el robot físico; el alcance es exclusivamente simulación.
+- Control de locomoción con comando de velocidad: posición de pie, avance, retroceso, desplazamiento lateral y giro.
+- Generación de objetivos por articulación para las 25 articulaciones del humanoide Asimov 1.
+- Robustez en simulación: 0 caídas de 64 robots en ventanas de 10 segundos en todos los comandos evaluados (stand, forward 0.5, forward 0.8, backward 0.5, left 0.5 y turn 0.5).
+- Superación de la línea base de acción nula: con acción cero caen entre 56 y 61 de 64 robots, frente a 0 con la política entrenada.
+- Rango de velocidad efectivo limitado: se alcanzan 0,425 m/s con comando de 0,5 m/s, 0,695 m/s con comando de 0,8 m/s, −0,417 m/s en retroceso, 0,390 m/s lateral y 0,330 rad/s de giro.
+- No soporta texto, visión, audio, tool calling ni razonamiento de múltiples pasos; es un controlador puramente numérico.
 
 ## Casos de uso
 
-- Investigación en locomoción de humanoides: servir como línea base reproducible para comparar algoritmos de RL (PPO, SAC, etc.) sobre el mismo robot y tarea de velocidad, gracias a la configuración completa incluida en el repositorio.
-- Reanudación y ajuste fino de entrenamiento: el checkpoint `model_2999.pt` incluye el optimizador, por lo que se puede continuar el entrenamiento con RSL-RL y modificar recompensas o dominio de simulación.
-- Despliegue de inferencia ligera en simulación: el actor ONNX de 853,9 KB permite ejecutar la política en bucles de control de tiempo real dentro de MuJoCo o mjlab sin dependencias de PyTorch.
-- Evaluación de robustez ante comandos: usar las pruebas publicadas (64 robots, 10 s) como protocolo para medir tasas de caída y velocidad alcanzada bajo distintos comandos.
-- Estudio de brechas sim-a-real: analizar las limitaciones conocidas (sin retraso de acción, sin fricción de motor, sin límite de par-velocidad) para diseñar experimentos de transferencia al robot físico Asimov 1.
-- Docencia y formación en RL para robótica: el tamaño reducido del artefacto y la disponibilidad de configuración y código facilitan reproducir el pipeline completo en una sola GPU.
+- Investigación en transferencia de recetas de locomoción: entrenar la política sobre Asimov 1 con los hiperparámetros de la tarea G1 permite cuantificar cuánto del recetario se transfiere a un cuerpo humanoide distinto, algo relevante para quienes desarrollan controladores de robots open source.
+- Línea base para futuros controladores: los resultados de 0 caídas en 64 robots y las velocidades alcanzadas sirven como referencia reproducible (semilla 42, configuración publicada) para comparar nuevas políticas de locomoción sobre el mismo banco MuJoCo.
+- Reanudación de entrenamiento con RSL-RL: el checkpoint `model_2999.pt` incluye el optimizador, de modo que se puede continuar el entrenamiento con modificaciones de recompensa, por ejemplo para corregir el fallo con comandos débiles (0,3 m/s).
+- Evaluación en bucle cerrado en simulación: integrar el actor ONNX en un pipeline de MuJoCo/mjlab para probar misiones de desplazamiento con comandos de velocidad variables, giros y cambios de dirección en 64 entornos paralelos.
+- Estudio de robustez ante limitaciones de actuación: al haberse entrenado sin retardo de acción, sin fricción y sin límite par-velocidad, este modelo sirve como punto de partida para medir la degradación al activar esas restricciones en simulación antes de pasar al robot físico.
+- Generación de datos de locomoción sintética: con 4096 robots en paralelo, la política puede usarse para grabar trayectorias de pie y caminata que alimenten el entrenamiento de modelos de imitación o de percepción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (64 robots en paralelo, 10 segundos de simulación):
+Resultados en simulación publicados por el autor (64 robots, 10 segundos por comando):
 
-| Comando | Caidas | Velocidad alcanzada | Caidas con accion nula |
+| Comando | Caídas | Velocidad alcanzada | Caídas con acción cero |
 |---|---|---|---|
-| stand | 0 de 64 | 0,0 m/s | 57 de 64 |
-| forward 0,5 m/s | 0 de 64 | 0,425 m/s | 61 de 64 |
-| forward 0,8 m/s | 0 de 64 | 0,695 m/s | 60 de 64 |
-| backward 0,5 m/s | 0 de 64 | -0,417 m/s | 60 de 64 |
-| left 0,5 m/s | 0 de 64 | 0,390 m/s | 59 de 64 |
-| turn 0,5 rad/s | 0 de 64 | 0,330 rad/s | 56 de 64 |
+| Stand | 0 de 64 | 0,0 m/s | 57 de 64 |
+| Avance 0,5 m/s | 0 de 64 | 0,425 m/s | 61 de 64 |
+| Avance 0,8 m/s | 0 de 64 | 0,695 m/s | 60 de 64 |
+| Retroceso 0,5 m/s | 0 de 64 | −0,417 m/s | 60 de 64 |
+| Lateral 0,5 m/s | 0 de 64 | 0,390 m/s | 59 de 64 |
+| Giro 0,5 rad/s | 0 de 64 | 0,330 rad/s | 56 de 64 |
 
-No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K, no aplicables a una política de control) en la información disponible.
+No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K y similares no aplican a este tipo de modelo).
 
 ## Requisitos de hardware
 
-- Inferencia: el actor ONNX ocupa 853,9 KB, por lo que la huella de memoria es mínima y puede ejecutarse en CPU; el coste real lo determina el simulador MuJoCo/mjlab, no la política.
-- Entrenamiento: se realizó en una única NVIDIA L40S con 4096 robots en paralelo durante 1519 segundos (3000 iteraciones).
-- GPU recomendadas: no disponible de forma explícita; el entrenamiento de referencia usó una NVIDIA L40S. No se especifican requisitos para A100, H100 o RTX 4090.
-- Cabe en GPU consumer: no disponible (no se publican requisitos mínimos de VRAM).
-- Opciones de despliegue: inferencia con ONNX Runtime (actor) o carga del checkpoint RSL-RL en PyTorch dentro de mjlab/MuJoCo. No se mencionan vLLM, llama.cpp, Ollama ni TGI, no aplicables a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- El actor ONNX ocupa 853,9 KB y el checkpoint completo 5,2 MB: la inferencia es muy ligera y cabe en CPU moderna o en cualquier GPU consumer.
+- GPU recomendadas para entrenamiento: el autor usó una NVIDIA L40S con 4096 robots en paralelo, 3000 iteraciones y 1519 segundos de cómputo. No se dispone de estimaciones para A100, H100 o RTX 4090.
+- Cabe en GPU consumer para inferencia; para reanudar entrenamiento a escala de 4096 entornos se requerirá una GPU de datos con memoria suficiente (dato concreto no disponible).
+- Opciones de despliegue: ONNX Runtime para el actor en inferencia, RSL-RL para reanudar el entrenamiento, y mjlab/MuJoCo como entorno de simulación. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, ya que no aplican a un controlador numérico.
+- Latencia y throughput de inferencia no disponibles; el coste está dominado por la física del simulador, no por la red.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otras políticas en la información disponible. Como referencia contextual, la model card indica que los términos de recompensa provienen de la tarea de velocidad del robot G1 de mjlab, pero no se ofrecen métricas comparativas entre ambas políticas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Comando evaluado | Licencia | Enlace |
 |---|---|---|---|---|---|
-| Asimov 1 velocity PPO | No disponible (actor ONNX 853,9 KB) | No aplica | 0 caídas de 64 en los 6 comandos evaluados | Apache-2.0 | Hugging Face |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Asimov 1 velocity PPO (este) | Política de locomoción humanoide | ONNX 853,9 KB / checkpoint 5,2 MB | Hasta 0,8 m/s y 0,5 rad/s; 0 caídas de 64 | Apache-2.0 | Hugging Face |
+| Digit V3 velocity flat PPO | Política de locomoción bípedo | No disponible | Sigue comando de velocidad | No disponible | https://huggingface.co/anatolicvs/digit-v3-velocity-flat-ppo |
+| G1 Dex3 walking policy | Política de caminata con carga | No disponible | Caminar y transportar carga | No disponible | https://huggingface.co/anatolicvs/g1-dex3-walking-policy |
+
+No se dispone de parámetros de contexto ni de comparativas detalladas de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: la política no se ha probado en el robot físico Asimov 1.
-- El entrenamiento no incluyó retraso de acción, fricción de motor ni límites de par-velocidad, lo que reduce la fidelidad respecto al hardware real.
-- La política permanece quieta cuando el comando es de solo 0,3 m/s.
-- La velocidad alcanzada es inferior a la comandada en todos los casos (por ejemplo, 0,425 m/s para un comando de 0,5 m/s y 0,695 m/s para 0,8 m/s).
-- No se han documentado sesgos, riesgos de alucinación ni limitaciones de idioma, al no ser un modelo de lenguaje.
-- Licencia Apache-2.0 para el artefacto, pero el modelo del robot Asimov 1 usado en el entrenamiento está bajo CERN-OHL-S-2.0 y mjlab bajo Apache-2.0; conviene revisar ambas licencias antes de un uso derivado.
-- No se especifican requisitos de VRAM ni latencias, lo que dificulta planificar despliegues en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario.
+- El modelo es exclusivamente simulado: no ha sido probado en el robot físico Asimov 1.
+- Fallo con comandos débiles: la política se queda quieta cuando el comando es solo de 0,3 m/s.
+- Condiciones de entrenamiento simplificadas: no se modelaron retardo de acción, fricción de motor ni límite par-velocidad, por lo que el rendimiento en el robot real puede degradarse.
+- No se documentan sesgos, pero tampoco mecanismos de seguridad ni límites de torque aplicados en inferencia.
+- Los idiomas no aplican: el modelo no procesa lenguaje.
+- Licencia Apache-2.0 para este modelo; el modelo del robot Asimov 1 usado en entrenamiento es CERN-OHL-S-2.0 y mjlab es Apache-2.0, por lo que cualquier redistribución del robot o del entorno debe respetar esas licencias.
+- El repositorio declara 0 descargas y 0 likes, por lo que no existe validación comunitaria externa.
+- El número de parámetros y la arquitectura detallada de la red no están documentados, lo que complica reproducir la configuración sin recurrir al código del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anatolicvs/asimov-1-velocity-ppo
-- Código de integración: https://github.com/anatolicvs/intelligentmachinevision/tree/main/integrations/asimov_1
+- Código y lección del autor: https://github.com/anatolicvs/intelligentmachinevision/tree/main/integrations/asimov_1
+- Réplica en Kaggle: https://www.kaggle.com/models/aytacozkan/asimov-1-velocity-ppo
 - Robot Asimov 1 (CERN-OHL-S-2.0): https://github.com/menloresearch/asimov-1
-- mjlab (Apache-2.0): https://github.com/mujocolab/mjlab
+- Simulador mjlab (Apache-2.0): https://github.com/mujocolab/mjlab
+- Modelo comparable Digit V3: https://huggingface.co/anatolicvs/digit-v3-velocity-flat-ppo
+- Modelo comparable G1 Dex3: https://huggingface.co/anatolicvs/g1-dex3-walking-policy

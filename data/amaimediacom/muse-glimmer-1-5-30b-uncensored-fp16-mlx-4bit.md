@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo Muse-Glimmer-1.5-30B-Uncensored, una variante "uncensored" (sin filtros de seguridad) del modelo base meta-models/Muse-Glimmer-1.5-30B. La ha empaquetado AMAImediacom, una organizacion que publica cuantizaciones de terceros como parte de su plataforma NOESIS de doblaje multilingue automatizado. El modelo esta pensado para ejecutarse en macOS sobre Apple Silicon (M1 y posteriores) mediante MLX y Metal.
+Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit es una cuantización en 4 bits para MLX del modelo Muse-Glimmer-1.5-30B en su variante "Uncensored", publicada por AMAImediacom (Ilia Bolotnikov) el 22 de diciembre de 2026. Se trata de un empaquetado derivado de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, que a su vez parte del modelo base meta-models/Muse-Glimmer-1.5-30B. El repositorio ocupa 19,8 GB y se distribuye en cuatro shards de safetensors, con pesos no cuantizados, escalas y sesgos almacenados en FP16 y pesos cuantizados en grupos afines de 4 bits.
 
-El repositorio contiene una conversion especifica en FP16 con pesos cuantizados a 4 bits en grupos de 64 (group_size=64), manteniendo los pesos no cuantizados, escalas y sesgos en FP16. El autor indica que esta configuracion preserva una calidad cercana al original con una huella de memoria reducida. El repo ocupa 19,8 GB repartidos en cuatro shards de safetensors.
+La relevancia de esta versión radica en que permite ejecutar un modelo de clase 30B en Apple Silicon (M1 Max y posteriores) mediante MLX y Metal, reduciendo el huella de memoria sin salir del ecosistema FP16. El autor la presenta como parte de su plataforma NOESIS de doblaje multilingüe, aunque la model card no documenta detalles de arquitectura interna, datos de entrenamiento ni evaluaciones de calidad más allá de un smoke test mencionado en el nombre de uno de los ficheros (MUSE_MLX_SMOKE_20261221.md).
 
-La relevancia de esta ficha es limitada: se trata de una cuantizacion derivada, no de un modelo original, y la informacion tecnica disponible es escasa. La model card no documenta el numero de parametros, la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks. La arquitectura declarada es MuseGlimmerForConditionalGeneration, y el autor menciona compatibilidad con pipelines de audio (mlx_audio) ademas de texto y traduccion (mlx_lm).
+El modelo está etiquetado con la arquitectura MuseGlimmerForConditionalGeneration, lo que sugiere una arquitectura condicional multimodal o de traducción, pero no se proporcionan confirmaciones técnicas adicionales. El idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MuseGlimmerForConditionalGeneration (transformer; detalles internos no disponibles) |
-| Parametros totales | no disponible (el nombre sugiere 30B, pero no se ha verificado) |
+| Arquitectura | MuseGlimmerForConditionalGeneration (según config.json; tipo exacto no documentado) |
+| Parametros totales | 30B nominales según el nombre del modelo; no verificado |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group_size=64, almacenamiento afino; pesos no cuantizados, escalas y sesgos en FP16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (heredada del repositorio original, segun la model card) |
-| Formato de pesos | safetensors (4 shards), MLX (mlx_lm / mlx_audio) |
-
-Datos adicionales del repo: tamano de 19,8 GB, 17 archivos en el nivel superior, 1854 tensores en F16 y 418 tensores en U32 segun las cabeceras de safetensors. Incluye config.json, generation_config.json, processor_config.json, tokenizer.json, tokenizer_config.json y chat_template.jinja.
+| Tipos de cuantizacion | 4 bits, group_size=64, almacenamiento afín (U32/U8); pesos no cuantizados, escalas y sesgos en FP16 |
+| Idiomas soportados | ingllés (en) según la model card |
+| Licencia | no disponible (existe fichero LICENSE en el repo, contenido no especificado) |
+| Formato de pesos | safetensors (4 shards) en formato MLX, dtype float16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es MuseGlimmerForConditionalGeneration, un modelo de tipo conditional generation (generacion condicionada), lo que encaja con el uso previsto en pipelines de audio y traduccion mencionados por el autor. No se dispone de informacion sobre el numero de capas, dimensiones de atencion, si emplea atencion lineal o mecanismos hibridos, ni sobre el esquema de atencion.
+La model card identifica la arquitectura como MuseGlimmerForConditionalGeneration y describe el proceso de cuantización: los pesos no cuantizados, las escalas y los sesgos se conservan en FP16 (1854 tensores F16 en las cabeceras de safetensors) y los pesos cuantizados se almacenan como grupos afines de 4 bits con group_size=64 (418 tensores U32). La desquantización se realiza al vuelo en el runtime de MLX, lo que según el autor preserva la calidad casi original manteniendo un uso bajo de memoria.
 
-No hay datos sobre el entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplico RLHF, DPO o tecnicas similares. El sufijo "Uncensored" indica que el modelo upstream ha sido ajustado para eliminar o reducir filtros de seguridad, pero no se documenta el metodo empleado. La cuantizacion MLX en 4 bits con group_size=64 es la unica innovacion tecnica documentada, y consiste en almacenar los pesos cuantizados en grupos afinos enteros (U32/U8) con descompresion al vuelo en MLX.
+No se documentan datos de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. Tampoco se describe la arquitectura interna (transformer, MoE, SSM o híbrida) ni se especifica la context window. El autor indica que la versión fue preparada para macOS en Apple Silicon (M1 Max y otros chips M-series) mediante MLX y Metal, y que el modelo se puede cargar directamente con `mlx_lm.load` o, para modelos de habla/TTS, con `mlx_audio`.
 
 ## Capacidades
 
-- Generacion de texto y traduccion, segun el uso previsto con mlx_lm.
-- Capacidades de audio y TTS, segun el autor, mediante mlx_audio y pipelines compatibles.
-- Generacion condicionada (conditional generation), segun el nombre de la clase de arquitectura.
-- Modo "uncensored": el modelo upstream esta ajustado para reducir rechazos y filtros de seguridad.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el nombre de la plataforma NOESIS menciona doblaje multilingue, pero no se detalla el soporte de idiomas del modelo).
-- Otras capacidades especiales (vision, thinking mode, audio nativo): no disponibles.
+- Generación de texto y modelos causales o de traducción (la card indica que `mlx_lm` sirve para modelos causales y de traducción).
+- Posible soporte de modelos condicionales (la arquitectura MuseGlimmerForConditionalGeneration sugiere como mínimo generación condicional; no documentado en detalle).
+- Posible soporte de speech/TTS mediante `mlx_audio` (mencionado por la card, no confirmado).
+- Idioma: inglés únicamente según la metadata.
+- La etiqueta "Uncensored" indica que la versión upstream elimina o relaja restricciones de contenido, pero no se documenta cómo.
+- Soporte de tool calling, agentes, thinking mode o vision: no disponible.
 
 ## Casos de uso
 
-- Doblaje y traduccion local en macOS: el modelo se integra en la plataforma NOESIS de doblaje multilingue automatizado y puede ejecutarse en Apple Silicon sin GPU dedicada, usando MLX para inferencia local de traduccion y generacion de voz.
-- Generacion de voz (TTS) en local: el autor indica compatibilidad con mlx_audio, lo que permite sintetizar voz en equipos Mac sin depender de servicios en la nube.
-- Prototipado de asistentes conversacionales sin filtros: al tratarse de una variante "uncensored", encaja en entornos de investigacion donde se necesita explorar respuestas sin rechazos, con la advertencia de que requiere revision humana.
-- Inferencia privada en portatiles Apple: al caber en memoria unificada de equipos M1 Max y posteriores, permite procesar texto y audio sin enviar datos a terceros.
-- Traduccion de contenido en pipelines de medios: el modelo puede usarse como etapa de traduccion dentro de un flujo de postproduccion de audio y video ejecutado localmente.
-- Investigacion sobre cuantizacion MLX: el repo sirve como referencia para evaluar el impacto de la cuantizacion 4-bit FP16 con group_size=64 frente a conversiones BF16, gracias a la verificacion de dtypes incluida.
+- Inferencia local en Mac: un desarrollador puede cargar el modelo con `mlx_lm` en un M1 Max o superior para generar texto sin conexión, aprovechando la cuantización 4-bit para reducir el uso de memoria.
+- Traducción o generación causal en inglés: la card menciona `mlx_lm` para modelos causales y de traducción, por lo que encaja en escenarios de traducción o generación textual en inglés en equipos locales.
+- Prototipado de pipeline de doblaje o locución: dado el contexto del autor (NOESIS, doblaje multilingüe) y la mención a `mlx_audio`, puede usarse como núcleo para experimentos de speech/TTS que requieran un modelo grande local, aunque no se documenta la integración exacta.
+- Evaluación comparativa en Apple Silicon: el fichero MUSE_MLX_SMOKE_20261221.md sugiere que el autor realizó una prueba de humo; investigadores pueden reproducir un benchmark local para validar la fidelidad frente al modelo en FP16/BF16.
+- Experimentos de investigación sobre versiones "uncensored": al ser una variante sin restricciones declaradas, puede utilizarse en estudios sobre sesgos, seguridad y comportamiento de modelos sin alineamiento, siempre con las cautelas legales correspondientes.
+- Despliegue sin dependencias CUDA: al estar empaquetado para MLX/Metal, permite pruebas en entornos donde no hay GPU NVIDIA, evitando la conversión a GGUF o a BF16 MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo pesa 19,8 GB en disco; en Apple Silicon se carga en memoria unificada, por lo que se recomienda al menos 24 GB de RAM unificada para dejar margen al runtime (estimacion basada en el tamano del repo, no verificada por el autor).
-- GPU recomendadas: Apple Silicon M1 Max o superior, segun la model card; no se mencionan GPU NVIDIA.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente; no esta pensado para GPU NVIDIA.
-- Opciones de despliegue: mlx_lm (texto y traduccion) y mlx_audio (audio y TTS) sobre macOS con Metal; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 19,8 GB; la model card indica "Folder size: 18G".
+- Al ser MLX 4-bit, el modelo está pensado para Apple Silicon (M1 y posteriores); el autor cita explícitamente M1 Max y "otros chips M-series" como objetivo.
+- La VRAM o memoria unificada mínima no está documentada; por el tamaño del repo, se necesita un Mac con al menos 24 GB de memoria unificada, y presumiblemente 32-64 GB para mayor margen.
+- GPU NVIDIA compatibles: no aplica directamente, al ser un paquete MLX; no se proporcionan datos de VRAM para ese caso.
+- Opciones de despliegue: `mlx_lm.load` / `generate`, o `mlx_audio` para modelos de speech/TTS. No hay versión GGUF en este repo.
+- Latencia y throughput estimados: no disponibles.
+- El autor menciona que cuantizaciones de 9B+ requieren alquilar H200/Blackwell en su flujo de trabajo; no es un requisito de este modelo MLX en sí, pero sí indica que el proceso de cuantización aguas arriba se hizo con hardware externo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit (este) | no disponible | no disponible | MLX 4-bit safetensors | apache-2.0 (heredada) | Hugging Face, 0 descargas |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face (upstream directo) |
-| meta-models/Muse-Glimmer-1.5-30B | no disponible | no disponible | no disponible | no disponible | Hugging Face (base original) |
+| AMAImediacom/Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit | 30B nominales | no disponible | no disponible | no disponible | MLX / Apple Silicon |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B nominales | no disponible | no disponible | no disponible | Hugging Face (formato no especificado) |
+| meta-models/Muse-Glimmer-1.5-30B | 30B nominales | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la procedencia y el formato.
+No se conocen modelos comparables adicionales con datos suficientes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion derivada, no un modelo original: la calidad final depende del modelo upstream y del proceso de cuantizacion, que no esta documentado en detalle.
-- La naturaleza "uncensored" implica que el modelo puede generar contenido sensible, ofensivo o inapropiado; no es apto para produccion sin moderacion adicional.
-- Licencia apache-2.0 heredada del repositorio original, pero la model card remite al archivo LICENSE incluido; conviene verificar los terminos antes de uso comercial.
-- Solo funciona en macOS con Apple Silicon mediante MLX; no hay versiones para CUDA, ROCm ni CPU generica.
-- No hay informacion sobre sesgos, idiomas soportados, longitud de contexto ni riesgo de alucinacion.
-- El repo tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (2026-12-22), lo que indica que no ha sido validado por la comunidad.
-- El autor incluye enlaces de donacion y un banner promocional en la model card; el contenido de la card no debe tratarse como documentacion tecnica verificada.
-- La fecha de creacion (2026-12-22) y la del modelo base (2026-12-10) son posteriores a la fecha actual de referencia habitual; conviene comprobar la vigencia del repositorio.
+- La model card no publica datos de entrenamiento, contexto, benchmarks ni arquitectura interna; la evaluación técnica se limita al proceso de cuantización.
+- Licencia no disponible: aunque existe un fichero LICENSE, no se especifica si permite uso comercial; hay que consultarlo antes de usar en producción.
+- Idioma declarado: solo inglés; no se garantiza soporte multilingüe.
+- La etiqueta "Uncensored" implica que la versión upstream elimina o relaja alineamiento; puede generar contenido sensible o no apropiado y suscitar problemas legales o éticos en aplicaciones públicas.
+- Riesgo de alucinación: no cuantificado; los modelos sin benchmarks publicados no permiten estimar su fiabilidad.
+- El modelo depende de MLX y Metal, por lo que no es portable directamente a CUDA o a servidores Linux sin conversión adicional.
+- El autor menciona que "9B+ y búsquedas" requieren hardware externo; no es una limitación del modelo en inferencia sobre Apple Silicon, pero sí del flujo de cuantización upstream.
+- La model card incluye banners de donaciones y publicidad; el material debe tratarse como información promocional y no como documentación técnica verificada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AMAImediacom/Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit
-- Repositorio upstream: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Web del autor: https://www.amaimedia.com
+- Hugging Face: https://huggingface.co/AMAImediacom/Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit
+- Repositorio upstream Uncensored: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Organización AMAImedia: https://www.amaimedia.com
 - X (Twitter): https://x.com/AMAImediacom
 - LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram: https://t.me/AMAImediacom
-- Enlaces de donacion presentes en la model card: https://boosty.to/amaimediacom, https://donatex.gg/widgets/donation-goal/89bc59e8-b69c-467a-9aa0-5e1c3f8842d6, https://www.donationalerts.com/r/djbionicl
+- Donaciones: https://boosty.to/amaimediacom, https://donatex.gg/widgets/donation-goal/89bc59e8-b69c-467a-9aa0-5e1c3f8842d6, https://www.donationalerts.com/r/djbionicl

@@ -2,89 +2,93 @@
 
 ## Resumen
 
-maschera-ch-v74b es un modelo de clasificación de tokens (token classification, esquema BIO) desarrollado por semprerudi para detectar datos personales en documentos suizos en alemán, francés, italiano e inglés. Está construido sobre el modelo base ModernBERT `jhu-clsp/mmBERT-base` (22 capas, unos 308 millones de parámetros) y etiqueta fragmentos de texto con 47 categorías de datos personales (nombres, direcciones, números AHV, IBAN, referencias QR, GLN, cargos, roles familiares, fechas y referencias administrativas) para poder sustituirlos por marcadores antes de enviar el texto a un servicio de IA.
+maschera-ch-v74b es un modelo de clasificación de tokens (etiquetado BIO) desarrollado por el autor semprerudi bajo el proyecto MASCHERA, una herramienta de escritorio local para anonimizar y seudonimizar datos personales en documentos suizos en alemán, francés, italiano e inglés antes de enviarlos a servicios de IA. Se construye sobre el modelo base jhu-clsp/mmBERT-base (arquitectura ModernBERT de 22 capas y 307.603.295 parámetros) y se publica con licencia MIT.
 
-El modelo es la etapa de reconocimiento de MASCHERA, una aplicación de escritorio gratuita (Windows, macOS, Linux y Docker) que anonimiza documentos suizos localmente, sin enviar datos a ningún servidor, en cumplimiento del marco suizo de protección de datos (revDSG/FADP). La versión 3.1.0 de MASCHERA incorporará este modelo, que sustituye a `maschera-ch-v71f` manteniendo exactamente el mismo conjunto de 47 etiquetas.
+El modelo resuelve la detección de entidades personales típicas de la administración y la documentación suiza: identificadores con dígito de control (AHV, UID, IBAN, referencias QR, GLN), direcciones, nombres, cargos, roles familiares, fechas y referencias administrativas. Genera 95 etiquetas BIO sobre 47 tags, lo que permite sustituir cada fragmento por marcadores como `[FULLNAME_1]`, `[AHVN13_1]`, `[STREET_1]` o `[JOBTITLE_1]`.
 
-Su relevancia radica en que está entrenado exclusivamente con datos sintéticos (nunca ha visto un documento real), se distribuye con pesos en safetensors y en ONNX (opset 18, precisión completa) para ejecutarse con onnxruntime sin PyTorch, y su licencia MIT permite uso comercial y modificación sin restricciones.
+Es relevante ahora porque el cumplimiento de la RevDSG/FADP obliga a tratar los datos personales antes de su procesamiento externo, y este modelo forma parte de un flujo local que no envía datos a terceros. Respecto a su predecesor maschera-ch-v71f, mantiene exactamente los mismos 47 tags y añade mejoras de reconocimiento para nombres de contacto junto a empresas, nombres en mayúsculas tras fórmulas de tratamiento, formatos con apellido primero y localidades pequeñas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder), 22 capas; base `jhu-clsp/mmBERT-base` |
-| Parametros totales | 307.603.295 (~308 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens; documentos más largos se dividen en ventanas solapadas por la herramienta |
-| Tipos de cuantizacion | No disponible; pesos en precisión completa (safetensors y ONNX) |
-| Idiomas soportados | Alemán (de), francés (fr), italiano (it), inglés (en). Romanche no soportado |
+| Arquitectura | ModernBERT (transformer encoder), 22 capas, modelo base jhu-clsp/mmBERT-base |
+| Parametros totales | 307.603.295 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (los documentos largos se dividen en ventanas superpuestas por la herramienta) |
+| Tipos de cuantizacion | no disponible; se publican pesos en precisión completa en safetensors y ONNX |
+| Idiomas soportados | de, fr, it, en (rumantsch no soportado) |
 | Licencia | MIT |
-| Formato de pesos | `model.safetensors` (1,2 GB) y ONNX opset 18 (`model.onnx` + `model.onnx.data`, ~1,2 GB) |
+| Formato de pesos | safetensors (model.safetensors, 1,2 GB) y ONNX (opset 18, model.onnx + model.onnx.data, 1,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT con 22 capas y 308 millones de parámetros, afinado para clasificación de tokens con esquema BIO: 95 etiquetas BIO sobre 47 categorías (contrato `6abcddcc`, que amplía las 45 etiquetas de `b7a96dc9` con `JOBTITLE` y `FAMILYROLE`). La salida es una etiqueta por token que después se agrupa en fragmentos (spans) mediante estrategias como `aggregation_strategy="simple"` en el pipeline de transformers o agrupación manual B-/I- en la ruta ONNX.
+El modelo es un clasificador de tokens de tipo encoder basado en ModernBERT (jhu-clsp/mmBERT-base), con 22 capas y 308 millones de parámetros. La cabeza de clasificación emite 95 etiquetas BIO sobre 47 tags con el contrato `6abcddcc`, formado por los 45 tags de `b7a96dc9` más `JOBTITLE` y `FAMILYROLE`. La ventana de entrada es de 512 tokens y los documentos más largos se gestionan mediante ventanas con solapamiento en la herramienta MASCHERA, que además antepone y pospone manualmente los tokens `<bos>` y `<eos>` en el flujo ONNX.
 
-El entrenamiento se realizó exclusivamente con datos sintéticos: el modelo nunca ha visto un documento real. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación destacable es la doble distribución de pesos (safetensors para PyTorch/transformers y ONNX para onnxruntime con solo `onnxruntime`, `tokenizers` y `numpy`), con verificación estricta de equivalencia entre ambas exportaciones en cada build y sumas de comprobación SHA-256 por archivo. La versión v74b mejora respecto a v71f en la detección de nombres junto a empresas («Contact: Anna Rossi / Muster AG»), nombres en mayúsculas tras una forma de tratamiento con apellido primero («Rossi Anna, single») y localidades pequeñas.
+Los datos de entrenamiento son únicamente sintéticos: el autor indica que el modelo no ha visto nunca un documento real. No se especifican en la información disponible el número de tokens ni la composición detallada del corpus, ni si hubo fases de RLHF o DPO (en una tarea de etiquetado no supervisado de esta naturaleza no se documenta ninguno). La conversión a ONNX se verifica de forma estricta frente al modelo PyTorch en cada compilación, de modo que las diferencias numéricas no alteran el resultado del enmascarado; el repositorio `packs/ch/modell.json` incluye un SHA-256 por cada fichero del directorio.
 
 ## Capacidades
 
-- Detección de datos personales (PII) en documentos suizos: nombres completos, direcciones (calle, número, código postal, ciudad), cargos, roles familiares, fechas y referencias administrativas.
-- Reconocimiento de identificadores suizos con dígito de control: número AHV (AVS/AVSN13), UID, IBAN, referencia QR y GLN.
-- Clasificación de tokens con 47 etiquetas y 95 etiquetas BIO.
-- Multilingüe en las tres lenguas nacionales suizas (alemán, francés, italiano) más inglés; el romanche no está soportado.
-- Integración con el pipeline `token-classification` de transformers y con onnxruntime para inferencia sin PyTorch.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento; es un modelo puramente de etiquetado de secuencias.
+- Clasificación de entidades personales (PII) con etiquetado BIO en alemán, francés, italiano e inglés.
+- Reconocimiento de identificadores suizos con dígito de control: AHV (AHVN13), UID, IBAN, referencia QR y GLN.
+- Detección de direcciones: calle, número de edificio, código postal y ciudad.
+- Detección de nombres completos, nombres de contacto junto a empresas, formatos con apellido primero y nombres en mayúsculas tras formas de tratamiento.
+- Detección de cargos (`JOBTITLE`), roles familiares (`FAMILYROLE`), fechas y referencias administrativas.
+- Seudonimización mediante sustitución por marcadores correlacionados del tipo `[TAG_n]`.
+- Inferencia con PyTorch/Transformers (`pipeline("token-classification", aggregation_strategy="simple")`) y con `onnxruntime` + `tokenizers` + `numpy` sin PyTorch.
+- No soporta tool calling, agentes ni modo de razonamiento: es un modelo puramente extractivo de secuencias etiquetadas.
+- Rumantsch no está soportado.
 
 ## Casos de uso
 
-- Anonimización previa al envío a servicios de IA: el modelo etiqueta nombres, direcciones e identificadores para sustituirlos por marcadores (`[FULLNAME_1]`, `[AHVN13_1]`, `[STREET_1]`) antes de pasar un documento a un LLM externo, evitando la fuga de datos personales.
-- Cumplimiento del revDSG/FADP en despachos y administraciones: procesamiento local de documentos suizos para redactar datos personales antes de compartirlos con terceros o almacenarlos en sistemas no certificados.
-- Redacción de expedientes administrativos: detección de números AHV, UID, IBAN y referencias administrativas con validación de dígito de control para enmascarar expedientes antes de su publicación o archivo.
-- Procesamiento por lotes de documentos Word, PDF, PowerPoint, Excel y OpenDocument: el modelo forma parte de MASCHERA, que devuelve los archivos enmascarados en su formato original, apto para flujos de trabajo documentales.
-- Integración en pipelines de Python: mediante el pipeline `token-classification` de transformers o la ruta ONNX ligera (`onnxruntime` + `tokenizers` + `numpy`), se puede incorporar la detección de PII en servicios backend con dependencias mínimas.
-- Preprocesado de corpus para investigación: etiquetado de conjuntos de documentos multilingües (de/fr/it/en) para construir datasets anonimizados o evaluar sistemas de privacidad.
-- Verificación de contratos y correspondencia: detección de nombres, cargos y roles familiares en cartas y contratos suizos antes de su revisión automatizada.
+- Enmascarado previo al envío a servicios de IA: se etiquetan los datos personales de un documento legal o administrativo suizo y se sustituyen por marcadores antes de pasar el texto a un LLM externo, de modo que la empresa permanece dentro de la RevDSG/FADP. Es el caso de uso principal para el que se diseñó el modelo.
+- Anonimización por lotes en despachos de abogados y administraciones: el modelo detecta nombres, direcciones, AHV e IBAN en expedientes alemanes, franceses e italianos; MASCHERA divide documentos largos en ventanas de 512 tokens y añade fases de comprobación de dígitos de control.
+- Tuberías de cumplimiento RGPD/RevDSG en procesos de ingesta de CV y expedientes de clientes: el modelo aporta la capa NER y la herramienta añade el análisis de patrones, lo que permite redactar campos antes de almacenar o exportar datos.
+- Integración en aplicaciones con ONNX Runtime en entornos sin PyTorch: el paquete `onnx/` (1,2 GB) permite ejecutar el modelo solo con `onnxruntime`, `tokenizers` y `numpy`, adecuado para despliegues ligeros de escritorio o contenedores.
+- Enmascarado de documentos de Office y PDF: desde MASCHERA 3.0.0 la herramienta devuelve Word, PDF, PowerPoint, Excel y OpenDocument con los datos ya sustituidos en su propio formato, usando este modelo como etapa de reconocimiento desde la versión 3.1.0.
+- Preprocesado de correos y correspondencia para asistentes internos: el modelo etiqueta nombres, cargos, direcciones y números suizos en correos multilingües (de/fr/it/en) antes de que el contenido llegue a un sistema de búsqueda o respuesta.
+- Seudonimización con trazabilidad: los marcadores numerados por tipo permiten reconstruir el texto original a partir de una tabla de mapeo local, útil cuando se necesita analizar datos sin exponer identidades reales.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa entre `ch-v71f` (predecesor) y `ch-v74b` medida con la herramienta MASCHERA alrededor del modelo (etapas de dígitos de control, patrones y reglas), en versión de desarrollo de 3.1.0 de diciembre de 2026, sobre 2000 documentos sintéticos. Los valores numéricos de esa tabla no están disponibles en la información proporcionada.
+La model card solo incluye una tabla comparativa con el predecesor ch-v71f, medida con la herramienta MASCHERA alrededor del modelo (checksums, patrones y reglas) a fecha de la versión 3.1.0 (23 de diciembre de 2026). El único dato visible en la información proporcionada es el tamaño del conjunto de evaluación (2.000 documentos sintéticos; la fila de ch-v71f queda truncada). Los resultados numéricos de esa tabla no están disponibles en la información proporcionada, por lo que no se reproducen cifras.
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB de pesos en precisión completa (safetensors u ONNX); con overhead de activaciones y runtime, del orden de 2-3 GB en GPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; modelos como RTX 3060, RTX 4090, A100 o H100 son suficientes y sobredimensionados para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con 4 GB o más de VRAM; también funciona en CPU con onnxruntime.
-- Opciones de despliegue: transformers (PyTorch), onnxruntime (ruta recomendada por el autor, sin PyTorch), y la aplicación MASCHERA como envoltorio con ventaneado, dígitos de control y patrones. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia por tamaño de pesos, los ficheros en precisión completa ocupan 1,2 GB (safetensors y ONNX), a lo que hay que sumar las activaciones para una ventana de 512 tokens.
+- GPU recomendadas: no especificadas por el autor. El modelo cabe con holgura en una GPU de consumo de gama media-alta (por ejemplo serie RTX 30/40); en uso de escritorio puede ejecutarse en CPU con ONNX Runtime.
+- Opciones de despliegue: `transformers` (pipeline de token-classification con `aggregation_strategy="simple"`) y `onnxruntime` + `tokenizers` + `numpy`; también está integrado en la aplicación MASCHERA (Windows, macOS, Linux y Docker).
+- Latencia y throughput estimados: no disponibles.
+- Gestión de documentos largos: la ventana es de 512 tokens; debe dividirse el texto en ventanas con solapamiento o usar MASCHERA, que lo hace e incorpora las etapas de checksum y patrones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| maschera-ch-v74b | ~308 M | 512 tokens | Token classification PII (suizo, 47 etiquetas) | MIT | Hugging Face, ONNX incluido |
-| maschera-ch-v71f | ~308 M | 512 tokens | Token classification PII (suizo, 47 etiquetas) | MIT | Hugging Face |
-| jhu-clsp/mmBERT-base | ~308 M | 8192 tokens (base ModernBERT) | Modelo base multilingüe | No disponible en la información | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones verificadas de otros modelos de detección de PII específicos para documentos suizos en la información proporcionada. La única comparación disponible es con el predecesor de la misma familia:
 
-El predecesor `ch-v71f` mantiene el mismo conjunto de 47 etiquetas y sigue disponible sin cambios; v74b mejora la detección de nombres junto a empresas, nombres con apellido primero y localidades pequeñas. El modelo base `mmBERT-base` es un encoder multilingüe generalista, no especializado en PII suiza. No se dispone de datos de benchmarks comparativos con otros modelos de detección de PII en la información proporcionada.
+| Modelo | Relación | Tags | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| maschera-ch-v74b | Sucesor directo | 47 tags (95 etiquetas BIO) | 512 tokens | MIT | Modelo actual de MASCHERA desde 3.1.0 |
+| maschera-ch-v71f | Predecesor | 47 tags (mismo conjunto) | 512 tokens | MIT (según la familia) | Modelo de MASCHERA 2.5.0 a 3.0.0, sigue en línea sin cambios |
+
+No se proporciona comparación cuantitativa de rendimiento entre ambos en la información disponible. Otros modelos genéricos de detección de PII no cuentan con datos verificables en esta ficha, por lo que se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con datos sintéticos: el rendimiento en documentos reales puede diferir del medido en documentos sintéticos.
-- Ventana de contexto de 512 tokens: los documentos largos deben dividirse en ventanas solapadas manualmente o mediante MASCHERA; el modelo no gestiona documentos completos por sí solo.
-- El romanche no está soportado; solo alemán, francés, italiano e inglés.
-- Riesgo de alucinación de etiquetas en texto ambiguo o fuera de dominio; el autor recomienda envolver el modelo con etapas de dígitos de control, patrones y reglas (como hace MASCHERA) para reducir falsos positivos y negativos.
-- Las etiquetas dependen del contrato `6abcddcc`; cambios en el conjunto de etiquetas requieren ajustar el postprocesado.
-- Licencia MIT: permite uso comercial, modificación y redistribución sin restricciones, siempre que se conserve el aviso de copyright.
-- No se han publicado métricas cuantitativas de precisión, recall o F1 en la información disponible; la comparativa con el predecesor solo indica que existe una tabla de resultados sin valores visibles.
-- El modelo no está pensado para otras tareas (generación, razonamiento, visión); su uso fuera de la clasificación de tokens no está soportado.
+- Entrenado solo con datos sintéticos: nunca ha visto documentos reales, por lo que puede fallar en formatos, jerga o disposiciones no representadas en el corpus sintético.
+- Ventana de 512 tokens: los documentos más largos requieren fragmentación manual con solapamiento o el uso de MASCHERA; los límites de las ventanas pueden cortar entidades.
+- Rumantsch no está soportado; solo de, fr, it, en.
+- Riesgo de alucinación de entidades: como todo modelo NER, puede etiquetar como dato personal texto que no lo es o dejar sin detectar entidades poco frecuentes; el autor recomienda el flujo con checksums y patrones de MASCHERA para mitigarlo.
+- Los datos de evaluación publicados son escasos en la información disponible y provienen de documentos sintéticos, no de un conjunto de test real.
+- Sesgos conocidos: no se documentan en la información proporcionada.
+- Licencia MIT: permite uso comercial, modificación y redistribución sin restricciones relevantes aparte de conservar el aviso decopyright y la licencia; no obstante, el cumplimiento normativo del enmascarado es responsabilidad del despliegue.
+- Si se integra manualmente, es necesario añadir `<bos>` y `<eos>` al flujo ONNX, aplicar correctamente la agregación `I-`/`B-` y recortar los offsets para no arrastrar espacios; un manejo incorrecto degrada el enmascarado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/semprerudi/maschera-ch-v74b
-- Predecesor: https://huggingface.co/semprerudi/maschera-ch-v71f
+- Predecesor maschera-ch-v71f: https://huggingface.co/semprerudi/maschera-ch-v71f
+- Web de MASCHERA: https://www.maschera.ch/
+- Repositorio y descargas de MASCHERA: https://github.com/semprerudi/maschera
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Aplicación MASCHERA: https://www.maschera.ch/
-- Código fuente y descargas: https://github.com/semprerudi/maschera

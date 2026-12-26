@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MDD-DMTP es un paquete de drafter (modelo borrador para decodificación especulativa) publicado por el usuario saddestmartian para el modelo objetivo Qwen4-35B-A3B-MDD, a su vez basado en Qwen4-35B-A3B-Abliterated-v3. No es un modelo generativo independiente, sino un conjunto de cabezas de predicción entrenadas on-policy para acelerar la inferencia del modelo objetivo mediante rechazo exacto (muestreo de Leviathan con TVD=0 respecto al modelo objetivo cargado).
+Qwen4-35B-A3B-MDD-DMTP es un conjunto de drafter models (modelos borrador) publicados por el usuario saddestmartian para el modelo objetivo Qwen4-35B-A3B-MDD, a su vez un fine-tune de Qwen4-35B-A3B-Abliterated-v3. No es un modelo de lenguaje completo, sino un componente auxiliar de decodificacion especulativa: un drafter de tipo MTP-T1 combinado con un bloque de 5 capas de difusion de bloques (DMTP) con tamano de bloque B=16, entrenado on-policy para proponer tokens que luego verifica el modelo objetivo mediante rejection sampling exacto (TVD=0 frente al modelo objetivo cargado en formato `.jane`).
 
-Técnicamente combina MTP-T1 con un bloque de difusión de 5 capas (DMTP, B=16) y se distribuye en formato propio `.jane`, con dos variantes verificadas: una orientada a contexto largo por defecto y otra optimizada para ráfagas máximas y contexto de hasta 1M. El repo ocupa 1,9 GB y cada fichero de drafter pesa 0,887 GiB. Su relevancia radica en que permite acelerar la decodificación del modelo objetivo sin degradar la distribución de salida, con métricas declaradas de hasta 532 t/s a 256K y 483,3 t/s a 1M.
+Su relevancia es acotada pero tecnica: los pesos se distribuyen en formato `.jane` (formato propio del framework Phylotic del mismo autor), con dos variantes de computed hash SHA-256 verificado, y estan disenados para acelerar la inferencia del modelo base en contextos muy largos (desde 1K hasta 2,09M de tokens) aprovechando atencion guiada por QSA en la capa 4 y verificacion de arbol K4V4/DEFECT. El repositorio ocupa 1,9 GB y cada fichero pesa 0,887 GiB.
+
+El modelo no declara idiomas, pipeline ni parametros propios: hereda la licencia Apache 2.0 del modelo base y su interes practico reside en las cifras de throughput reportadas por el autor (entre 851 y 1.464 t/s segun variante y longitud de contexto), que no han sido verificadas de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter especulativo: MTP-T1 + bloque de difusión de 5 capas (DMTP, B=16), formato `.jane` |
-| Parametros totales | no disponible |
+| Arquitectura | Drafter de decodificacion especulativa: MTP-T1 mas bloque de 5 capas de difusion de bloques (DMTP, B=16); atencion guiada por QSA en capa 4 (Phylotic v3) |
+| Parametros totales | no disponible (el modelo base declarado es Qwen4-35B-A3B, pero no se detallan parametros del drafter) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1M en la variante v1prefix (K4V4); 256K-512K documentado en la variante joint-longctx |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | hasta 2,09M tokens en verificacion de arbol DEFECT con la variante v1prefix; 512K recomendado por defecto con joint-longctx; 1M con K4V4 |
+| Tipos de cuantizacion | no disponible (pesos `.jane`; K8V8 y K4V4 se citan como configuraciones de cache/verificacion, no como cuantizacion del modelo en el sentido habitual) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.jane` (formato propio del runtime Phylotic) |
+| Formato de pesos | `.jane` (formato propio de Phylotic); tamano por variante 0,887 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter especulativo entrenado on-policy para el modelo objetivo Qwen4-35B-A3B-MDD. Combina una cabeza MTP-T1 con un bloque de difusión de 5 capas (DMTP con B=16), lo que sugiere una propuesta de tokens por bloque en lugar de una propuesta autoregresiva token a token. El entrenamiento se realizó en Phylotic, el runtime del autor, y el mecanismo de aceptación utiliza muestreo de rechazo de Leviathan matemáticamente exacto, con TVD=0 frente al modelo objetivo cargado; es decir, la salida final mantiene exactamente la distribución del modelo objetivo.
+El componente es un drafter de decodificacion especulativa compuesto por una cabeza MTP-T1 (multi-token prediction, un paso) y un bloque de 5 capas de difusion de bloques (DMTP) con tamano de bloque 16, entrenado on-policy contra el modelo objetivo Qwen4-35B-A3B-MDD. La verificacion se realiza con rejection sampling de Leviathan, que el autor describe como matematicamente exacto (divergencia total variation cero respecto al modelo objetivo cargado), garantizando que la aceleracion no altera la distribucion de salida del modelo base.
 
-Se publican dos variantes con checksum SHA-256: `joint-longctx` (0,887 GiB), orientada a contexto largo con 4,64 ms/r a 1K y 4,87 ms/r a 64K (+11,5%), y `v1prefix` (0,887 GiB), orientada a ráfagas máximas con 1.391-1.439 tokens de pico y 483,3 t/s a 1M en configuración K4V4. No se detallan el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO.
+En Phylotic v3, ambos drafters incorporan atencion de capa 4 guiada por QSA con coste O(1) documentado en 43,1-43,8 microsegundos desde 4K hasta 256K de contexto, un modulo Tree-WY GDN de 0 MiB y verificacion de arbol K4V4/DEFECT hasta 2,09M tokens sin repacking de pesos. Se ofrecen dos variantes con SHA-256 verificado: `joint-longctx` (recomendada por defecto para 1K-512K en K8V8) y `v1prefix` (orientada a rafagas maximas, 1M K4V4 y 2,09M DEFECT). No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Aceleración de decodificación especulativa exacta del modelo objetivo Qwen4-35B-A3B-MDD (sin cambio en la distribución de salida).
-- Propuesta de tokens por bloque mediante difusión (DMTP, B=16) combinada con MTP-T1.
-- Soporte de contexto largo: métricas declaradas a 1K, 64K, 256K, 512K y 1M.
-- Orientado a despliegue en hardware Blackwell según las etiquetas del repo.
-- No es un modelo de propósito general: no genera texto de forma autónoma ni ofrece tool calling, visión o capacidades multilingües propias.
-- No se documentan capacidades de agentes, razonamiento multi-paso ni modo thinking.
+- Generacion de borradores de tokens para decodificacion especulativa sobre Qwen4-35B-A3B-MDD, verificados de forma exacta contra el modelo objetivo.
+- Soporte de decodificacion especulativa con rejection sampling de Leviathan (TVD=0).
+- Verificacion de arbol K4V4 y DEFECT en contextos de hasta 2,09M tokens.
+- Atencion de capa 4 guiada por QSA con coste O(1) entre 4K y 256K de contexto.
+- Integracion con el framework Phylotic v3 en GPUs Blackwell (segun el tag `blackwell`).
+- No es un modelo autonomo: no realiza generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues por si mismo; requiere el modelo objetivo.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción del modelo Qwen4-35B-A3B-MDD: cargar el drafter `joint-longctx` junto al modelo objetivo en Phylotic para reducir la latencia por token manteniendo la distribución exacta, con 4,64 ms/r a 1K de contexto.
-- Servicio de chat con contexto largo: usar la variante `joint-longctx`, que solo degrada un 11,5% entre 1K y 64K, adecuada para conversaciones multi-turno con historial extenso.
-- Procesamiento de documentos largos (hasta 1M de tokens): emplear la variante `v1prefix` en configuración K4V4, con 483,3 t/s declarados y 3/3 needles recuperados en la prueba de aguja.
-- Generación en ráfagas para tareas de código o completado: la variante `v1prefix` alcanza 1.391-1.439 tokens de pico, útil en escenarios donde se prioriza el throughput máximo sobre la latencia media.
-- Evaluación de técnicas de decodificación especulativa: el paquete sirve como referencia reproducible (checksums SHA-256, TVD=0) para investigar drafters basados en difusión de bloques.
-- Despliegue en clústeres con GPU Blackwell: las etiquetas del repo indican compatibilidad con esta arquitectura, orientada a entornos de alto rendimiento.
+- Aceleracion de inferencia de Qwen4-35B-A3B-MDD en produccion: cargando el drafter `joint-longctx` junto al modelo objetivo en Phylotic v3 se obtiene un throughput reportado de 1.058-1.213 t/s (4,74 ms por peticion) en el rango 1K-512K con K8V8, sin modificar la distribucion de salida gracias al rejection sampling exacto.
+- Servicio de chat con contextos muy largos: el par drafter+modelo permite servir conversaciones de hasta 512K tokens con 851,0 t/s de media y 1.128,9 t/s maximas, lo que reduce el coste por token en escenarios de documentos extensos o historiales largos.
+- Procesamiento de documentacion masiva en una sola pasada: la variante `v1prefix` habilita 1M tokens en K4V4 con 601-759 t/s y hasta 2,09M tokens en verificacion DEFECT con 651,5 t/s de media y 824,1 t/s maximas, adecuado para analisis de repositorios o corpus completos.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: el usuario puede reproducir la verificacion de exactitud (TVD=0) y las metricas de tasa por contexto, comparando bloque B=16 con otras configuraciones de drafter.
+- Integracion en benchmarks de concatenacion multi-consulta con cache KV (c=2 y c=8): el autor reporta 733,5 y 1.889 en el indicador respectivo con la variante joint-longctx, util para dimensionar despliegues con peticiones concurrentes.
+- Investigacion en difusion de bloques para decodificacion especulativa: la combinacion MTP-T1 + DMTP de 5 capas y la verificacion de arbol K4V4/DEFECT sirven como caso de estudio reproducible en entornos Blackwell.
 
 ## Benchmarks y rendimiento
 
-| Metrica | joint-longctx | v1prefix |
-|---|---|---|
-| Latencia a 1K | 4,64 ms/r (1.053 media / 1.049 mediana) | no disponible |
-| Latencia a 64K | 4,87 ms/r (+11,5%) | no disponible |
-| Throughput a 256K | 532 t/s | no disponible |
-| Throughput a 512K | no disponible | 610,6 t/s |
-| Throughput a 1M (K4V4) | no disponible | 483,3 t/s (3/3 needles) |
-| Pico de ráfaga | no disponible | 1.391-1.439 tokens |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de rendimiento de la decodificacion especulativa:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son de rendimiento del drafter, no de calidad del modelo objetivo.
+| Variante | Tamano | SHA-256 | Rol y metricas reportadas |
+|---|---|---|---|
+| `qwen4-35b-a3b-mdd-dmtp-b16-joint-longctx.jane` | 0,887 GiB | `4fb0114b409ea9f120c1cfbb6574a66c849238ebafd52f7b36b1e92c0186b53a` | Recomendada por defecto (1K-512K K8V8): 1.058-1.213 t/s (4,74 ms/r); 851,0 t/s de media y 1.128,9 max a 512K; c=2 733,5 / c=8 1.889 |
+| `qwen4-35b-a3b-mdd-dmtp-b16-v1prefix.jane` | 0,887 GiB | `f71749f0400a441a1f79c023f2fefc60f3fb20370200429fddcd34afb405480e` | Rafaga maxima, 1M K4V4 y 2,09M DEFECT: 1.464 t/s de pico; 601-759 t/s a 1M K4V4; 651,5 t/s de media y 824,1 t/s max a 2,09M DEFECT |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo objetivo Qwen4-35B-A3B-MDD y del runtime Phylotic, no solo del drafter (0,887 GiB por fichero).
-- GPU recomendadas: hardware Blackwell según las etiquetas del repo; no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: runtime Phylotic (https://github.com/saddestmartian/phylotic); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 4,64 ms/r a 1K y 532 t/s a 256K (joint-longctx); 610,6 t/s a 512K y 483,3 t/s a 1M (v1prefix).
+- VRAM estimada: no disponible; el drafter pesa 0,887 GiB por variante, pero el consumo total depende del modelo objetivo Qwen4-35B-A3B-MDD y de la cache KV (K8V8 o K4V4).
+- GPU recomendadas: no disponible; el tag `blackwell` sugiere compatibilidad con GPUs Blackwell, sin listado de modelos concretos.
+- Cabida en GPU consumer: no disponible.
+- Opciones de despliegue: framework Phylotic v3 (repositorio del autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.jane` no es compatible con esos motores.
+- Latencia y throughput estimados: 4,74 ms por peticion y 1.058-1.213 t/s en 1K-512K (joint-longctx, K8V8); 1.464 t/s de pico y 651,5-824,1 t/s entre 1M y 2,09M con v1prefix segun contexto y configuracion de verificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-MDD-DMTP (joint-longctx) | Drafter DMTP + MTP-T1 | 256K+ | 4,64 ms/r @ 1K; 532 t/s @ 256K | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen4-35B-A3B-MDD-DMTP (v1prefix) | Drafter DMTP + MTP-T1 | 1M | 610,6 t/s @ 512K; 483,3 t/s @ 1M | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen4-35B-A3B-MDD | Modelo objetivo (base) | no disponible | no disponible | no disponible | Hugging Face (saddestmartian) |
-| Drafters EAGLE / Medusa | Drafter especulativo estándar | Depende del objetivo | no disponible | Variable | Amplia disponibilidad |
+No disponible: la informacion proporcionada no incluye resultados frente a otros drafters de decodificacion especulativa (por ejemplo, EAGLE, Medusa o variantes MTP) ni especificaciones de modelos comparables.
 
-No se dispone de datos comparativos de rendimiento frente a drafters estándar (EAGLE, Medusa) en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-MDD-DMTP (joint-longctx) | no disponible | 512K por defecto | 851,0 t/s media a 512K | Apache 2.0 | Hugging Face, formato `.jane` |
+| Qwen4-35B-A3B-MDD-DMTP (v1prefix) | no disponible | 2,09M en DEFECT | 1.464 t/s pico | Apache 2.0 | Hugging Face, formato `.jane` |
+| Alternativas EAGLE / Medusa / otros MTP | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo objetivo Qwen4-35B-A3B-MDD y el runtime Phylotic; no funciona en pipelines estándar de transformers, vLLM o llama.cpp.
-- Formato de pesos propietario (`.jane`), lo que limita la portabilidad y la inspección con herramientas habituales.
-- Repo con 0 descargas y 0 likes: sin validación comunitaria ni pruebas independientes de las métricas declaradas.
-- Las métricas de rendimiento (ms/r, t/s, needles) provienen únicamente del autor; no hay benchmarks de terceros.
-- La variante `joint-longctx` no documenta rendimiento más allá de 256K; la variante `v1prefix` no documenta latencia a 1K ni a 64K.
-- No se documentan sesgos, riesgos de alucinación ni comportamiento multilingüe del drafter (heredados del modelo objetivo, no evaluados aquí).
-- Licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime Phylotic y del modelo objetivo debe verificarse por separado.
-- El modelo objetivo se describe como basado en "Qwen4-35B-A3B-Abliterated-v3"; no se detalla el impacto de esa modificación en la calidad del modelo.
+- No es un modelo autonomo: sin el modelo objetivo y el runtime Phylotic no puede generar texto ni ejecutar tareas.
+- Formato de pesos propietario `.jane`: fuera de Phylotic no es cargable en motores estandar, lo que limita portabilidad y ciclo de vida.
+- Todas las cifras de rendimiento (t/s, ms/r, 43,1-43,8 us de atencion, 0 MiB Tree-WY GDN) provienen exclusivamente del autor y no se han verificado de forma independiente.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de uso en produccion.
+- El modelo base declarado es un fine-tune de Qwen4-35B-A3B-Abliterated-v3, lo que introduce posibles sesgos y degradaciones no documentadas en esta ficha.
+- No se declaran idiomas soportados, por lo que no puede asumirse cobertura multilingue especifica.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no documenta condiciones adicionales ni atribucion requerida mas alla de la licencia.
+- Riesgo de alucinacion: no aplica al drafter en si (su salida se verifica contra el modelo objetivo), pero si al modelo base al que acompania.
+- Las cifras de contexto extremo (2,09M) y las configuraciones K4V4/DEFECT dependen del runtime y de la GPU; no se documentan requisitos minimos ni degradaciones en caso de no cumplirse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD-DMTP
-- Modelo base: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD
-- Runtime Phylotic: https://github.com/saddestmartian/phylotic
+- Repositorio en Hugging Face: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD-DMTP
+- Modelo base declarado: https://huggingface.co/saddestmartian/Qwen4-35B-A3B-MDD
+- Framework Phylotic: https://github.com/saddestmartian/phylotic

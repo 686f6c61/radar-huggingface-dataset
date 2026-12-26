@@ -2,56 +2,55 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-ZenniAgent-GGUF es un ajuste fino del modelo google/gemma-4-26B-A4B-it, desarrollado por ASUS-OCIS, orientado a tareas de agente, uso de herramientas (tool use), analisis de archivos de gran tamano, codigo y matematicas. Se distribuye en formato GGUF, lo que facilita su despliegue en entornos de inferencia local y servidores compatibles con llama.cpp y derivados.
+Gemma-4-26B-A4B-ZenniAgent-GGUF es un ajuste fino del modelo google/gemma-4-26B-A4B-it desarrollado por ASUS-OCIS, distribuido en formato cuantizado GGUF. Se trata de un modelo de mezcla de expertos (MoE) con 25.233.142.046 parametros totales (aproximadamente 26B) y 4B parametros activos por token, segun indica el sufijo A4B del nombre, orientado a tareas de agente, uso de herramientas (_tool calling_), analisis de ficheros extensos, codigo y matematicas, con soporte adicional de entrada imagen-texto.
 
-El modelo parte de una arquitectura Gemma 4 de tipo Mixture of Experts (MoE) con 26B parametros nominales y aproximadamente 4B activos por token, segun la nomenclatura "A4B". El ajuste combina tecnicas de SFT, RL y GRPO, ademas de on-policy distillation (OPD) y fusion de modelos (model merging), segun las etiquetas del repositorio.
+El modelo parte del checkpoint instructivo oficial de Gemma 4 y anade fases de entrenamiento supervisado (SFT), refuerzo (RL) y destilacion _on-policy_, lo que lo convierte en una variante especializada para flujos conversacionales de agentes en lugar de un asistente generico. Su pipeline declarado en el Hub es `image-text-to-text`, y los idiomas soportados son ingles y chino.
 
-Su relevancia actual radica en que ofrece un agente multimodal (entrada de imagen y texto) con licencia propietaria de ASUS, acceso restringido en Hugging Face y soporte limitado a ingles y chino. El repositorio ocupa 36,0 GB y los pesos completos suman 25.233.142.046 parametros.
+Es relevante para desarrolladores porque ofrece un checkpoint multimodal y MoE de 26B con solo 4B parametros activos, empaquetado en GGUF, lo que reduce sustancialmente los requisitos de memoria y permitela inferencia en hardware consumer con llama.cpp u Ollama. No obstante, la distribucion es de acceso restringido y la licencia es propietaria (`asus-zenni-agent-proprietary`), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun etiquetas "gemma4" y "moe" |
-| Parametros totales | 25.233.142.046 (aprox. 26B, segun metadatos del Hub) |
-| Parametros activos | Aproximadamente 4B (segun nomenclatura "A4B") |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (repositorio en formato GGUF; cuantizaciones concretas no especificadas) |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | asus-zenni-agent-proprietary (licencia propietaria de ASUS) |
+| Arquitectura | mezcla de expertos (MoE) basada en google/gemma-4-26B-A4B-it |
+| Parametros totales | 25.233.142.046 (aproximadamente 26B) |
+| Parametros activos | 4B (segun el sufijo A4B del modelo base; cifra no confirmada en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas disponibles en el repo; no detalladas en la informacion) |
+| Idiomas soportados | en, zh |
+| Licencia | asus-zenni-agent-proprietary (pacote `other` en Hugging Face) |
 | Formato de pesos | GGUF |
 | Pipeline | image-text-to-text |
-| Modelo base | google/gemma-4-26B-A4B-it |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
-| Tamano del repositorio | 36,0 GB |
+| Tamano del repositorio | 36.0 GB |
+| Acceso | restringido (_gated_), requiere aceptar condiciones |
+| Fechas | creado 2026-12-17, actualizado 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts (MoE) de la familia Gemma 4, con 26B parametros totales y aproximadamente 4B activos por token. Esta configuracion reduce el coste computacional por token frente a un modelo denso equivalente, manteniendo una capacidad de representacion asociada al total de parametros. El pipeline declarado es image-text-to-text, lo que indica soporte multimodal de entrada (imagen y texto).
+El modelo es un _finetune_ del checkpoint `google/gemma-4-26B-A4B-it`. Por el sufijo A4B y los metadatos del Hub, corresponde a una arquitectura de mezcla de expertos (MoE) con unos 26B de parametros totales y 4B activos por token. La inferencia se sirve en formato GGUF, lo que indica que el checkpoint ha sido convertido para su uso con motores de decodificacion basados en ggml (llama.cpp, Ollama y derivados). El pipeline declarado es multimodal de imagen-texto (`image-text-to-text`), lo que apunta a un codificador visual acompanando al _backbone_ de lenguaje.
 
-El proceso de ajuste, segun las etiquetas del repositorio, incluye SFT (supervised fine-tuning), RL (reinforcement learning), GRPO (Group Relative Policy Optimization), on-policy distillation (OPD) y model merging. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni otros detalles del procedimiento. Tampoco se han publicado innovaciones tecnicas adicionales en la informacion disponible.
+Segun las etiquetas del repositorio, el entrenamiento posterior al modelo base incluye aproximaciones de ajuste supervisado (`sft`), refuerzo (`rl`) y destilacion _on-policy_ (`on-policy-distillation`). No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni detalles precisos de las fases de RL o de la innovacion concreta de la destilacion on-policy dentro del material disponible. El modelo esta especializado en agentes y uso de herramientas (`agent`, `tool-use`) y en analisis de ficheros extensos (`large-file-analysis`).
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal (entrada de imagen y texto).
-- Razonamiento y resolucion de problemas, orientado a tareas de agente.
-- Generacion y analisis de codigo.
-- Resolucion de problemas matematicos.
-- Tool calling / function calling y uso de herramientas.
-- Razonamiento multi-paso y flujos de agente.
-- Analisis de archivos de gran tamano (large-file-analysis).
-- Capacidades multilingues limitadas a ingles y chino.
-- Modo de razonamiento con etiquetas think (segun las etiquetas de agente del modelo; no se detalla su funcionamiento).
+- Generacion de texto conversacional multiturno con historial.
+- Razonamiento y resolucion de problemas matematicos (`math`).
+- Generacion de codigo (`code`).
+- Uso de herramientas y _function calling_ (`tool-use`).
+- Flujos de agente con razonamiento en varios pasos (`agent`).
+- Analisis de ficheros extensos (`large-file-analysis`).
+- Comprension de imagenes junto con texto (`image-text-to-text`).
+- Soporte multilingue limitado a ingles y chino.
 
 ## Casos de uso
 
-- Agente de automatizacion de tareas: el modelo puede encadenar llamadas a herramientas y razonamiento multi-paso, adecuado para orquestar flujos donde se requiera decidir acciones y ejecutar funciones externas.
-- Analisis de archivos de gran tamano: orientado a procesar documentos extensos o repositorios, resumiendo y extrayendo informacion relevante mediante su capacidad de agente.
-- Asistencia en programacion: generacion y revision de codigo en pipelines de desarrollo, con soporte de tool calling para integrarse en entornos de CI/CD.
-- Resolucion de problemas matematicos: tareas de calculo y razonamiento cuantitativo, aprovechando el ajuste con RL y GRPO.
-- Atencion al cliente en ingles y chino: conversaciones multi-turno en esos dos idiomas, con entrada de imagen para casos que requieran interpretar capturas o documentos.
-- Automatizacion de soporte tecnico con imagenes: el pipeline image-text-to-text permite interpretar capturas de pantalla o fotografias de errores y responder con instrucciones.
-- Despliegue local en entornos con recursos limitados: al ser MoE con ~4B activos y formato GGUF, puede ejecutarse en hardware de consumo o servidores modestos mediante llama.cpp y derivados.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multiturno con historial, aunque la longitud de contexto no se detalla en la informacion disponible y hay que validarla en el repositorio.
+- Generacion de codigo en pipelines de integracion continua: al soportar _tool calling_ y generacion de codigo, puede actuar como paso de revision o autocompletado dentro de un flujo CI/CD, ejecutando herramientas externas bajo una politica de permisos estricta.
+- Agentes de automatizacion de escritorio y sistemas operativos: el tag `agent` y `tool-use` permite encadenar acciones (escritura de ficheros, llamadas a APIs) en tareas de varios pasos.
+- Analisis de ficheros grandes (informes, codigo legado, registros): el tag `large-file-analysis` indica que fue entrenado para procesar documentos extensos, aunque conviene confirmar los limites de longitud de contexto en el repositorio.
+- Asistentes de analisis de imagenes y pantallas: al ser `image-text-to-text`, sirve para describir capturas, extraer texto de imagenes o responder preguntas sobre figuras.
+- Resolucion de problemas matematicos asistida: util como tutor o calculadora de apoyo en entornos educativos o de desarrollo.
+- Copilotos bilingues ingles-chino: para equipos que trabajen en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -59,36 +58,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta. Con 25.233.142.046 parametros, en cuantizacion de 4 bits los pesos ocuparian aproximadamente 12-13 GB; en 8 bits, aproximadamente 25 GB; en FP16, aproximadamente 50 GB. Estas cifras son estimaciones basadas en el numero de parametros y no en datos publicados del repositorio.
-- GPU recomendadas: no disponible. Por tamano, un despliegue en FP16 requeriria GPUs de clase A100/H100 de 80 GB; en cuantizacion de 4 bits podria caber en GPUs de consumo como RTX 4090 (24 GB) o similares.
-- Cabe en GPU de consumo: probablemente en cuantizaciones de 4 bits en GPUs con 16-24 GB de VRAM, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio, entre otros). No se confirma soporte de vLLM o TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- El repositorio completo ocupa 36.0 GB, lo que indica la existencia de varias cuantizaciones GGUF (supuestamente desde niveles bajos a altos) aunque no se detallan.
+- Para un modelo MoE de 26B totales con 4B activos, el cuello de botella es el peso total en memoria en lugar de los parametros activos: una cuantizacion de 4 bits rondaria los 13-15 GB, mientras que un GGUF Q8 o F16 supera los 26 GB.
+- GPU recomendadas: las variantes de 4 bits caben en GPU consumer de 24 GB (RTX 3090, RTX 4090); para cuantizaciones mayores o mayor contexto se recomiendan A100 40/80 GB, H100 o L40S.
+- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF (por ejemplo, llama.cpp server o compatibles con endpoints). Motores como vLLM o TGI requieren pesos originales en safetensors, no GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Gemma-4-26B-A4B-ZenniAgent-GGUF | ~26B totales / ~4B activos (MoE) | No disponible | Propietaria ASUS (asus-zenni-agent-proprietary) | Gated en Hugging Face |
-| google/gemma-4-26B-A4B-it (modelo base) | ~26B totales / ~4B activos (MoE) | No disponible | Licencia de Google (no detallada aqui) | Disponible en Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ASUS-OCIS/Gemma-4-26B-A4B-ZenniAgent-GGUF | 25.233.142.046 | 4B (A4B) | no disponible | asus-zenni-agent-proprietary | GGUF, acceso restringido |
+| google/gemma-4-26B-A4B-it (modelo base) | 25.233.142.046 | 4B (A4B) | no disponible | terminos de Google (acceso gestionado) | pesos originales y GGUF comunitarios |
+| Otros modelos MoE de 7-30B | no disponible | no disponible | no disponible | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos comparables en la informacion proporcionada.
+La comparativa se limita al modelo base, ya que no se han proporcionado datos de rendimiento ni de contexto para este checkpoint. No se dispone de informacion sobre modelos de terceros de la misma clase en la documentacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria de ASUS (asus-zenni-agent-proprietary): el uso comercial y la redistribucion estan sujetos a condiciones especificas que deben revisarse antes de produccion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- Idiomas limitados a ingles y chino; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- No se han publicado benchmarks, por lo que el rendimiento real frente al modelo base o a alternativas no esta verificado.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se dispone de datos especificos de mitigacion.
-- Sesgos conocidos: no disponible.
-- Longitud de contexto no especificada, lo que limita la planificacion de casos de uso con documentos extensos.
-- El repositorio ocupa 36,0 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
-- El modelo es un ajuste fino de un modelo base de Google; deben respetarse tambien las condiciones de la licencia del modelo base.
+- Licencia propietaria (`asus-zenni-agent-proprietary`): el uso comercial y la redistribucion estan sujetos a los terminos del titular, no a una licencia de codigo abierto.
+- Acceso restringido en Hugging Face: es necesario aceptar las condiciones antes de descargar los pesos.
+- Idiomas: solo ingles y chino; no hay soporte garantizado de castellano.
+- Contexto: no se ha documentado la longitud de contexto, lo que es critico para el caso de uso de analisis de ficheros extensos.
+- Sin benchmarks publicados: no existe evidencia cuantitativa de rendimiento frente al modelo base ni frente a alternativas.
+- Riesgo de alucinacion y sesgos: al ser un ajuste fino derivado de un modelo base de terceros, hereda los sesgos y tasas de alucinacion de Gemma 4, no evaluados en la informacion.
+- Uso de herramientas: las capacidades de _tool calling_ y agente implican riesgo de ejecucion de acciones no deseadas; en produccion deben aplicarse capas de validacion y permisos externas.
+- Cuantizacion: al distribuirse solo en GGUF cuantizado, puede haber perdida de precision frente a los pesos en punto flotante originales.
+- Fecha de creacion reciente (2026-12-17): el modelo es nuevo y cuenta con 70 descargas, sin evaluacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ASUS-OCIS/Gemma-4-26B-A4B-ZenniAgent-GGUF
-- Modelo base: google/gemma-4-26B-A4B-it (referenciado en los metadatos del Hub; no se proporciona URL directa)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/ASUS-OCIS/Gemma-4-26B-A4B-ZenniAgent-GGUF
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it

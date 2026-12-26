@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 es una cuantizacion del modelo Nanbeige4.3-33B, desarrollada por Xylolabs, empaquetada especificamente para aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El modelo base Nanbeige4.3-33B es un transformer de 33.000 millones de parametros orientado a generacion de texto en ingles y chino, y esta version aplica block floating point de 4 bits (bfloat4_b) en las capas de atencion y MLP, manteniendo el resto en bf16.
+Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 es una cuantización del modelo denso Nanbeige4.3-33B (33.000 millones de parámetros) publicada por Xylolabs, optimizada para ejecutarse sobre aceleradores NPU Tensix de Tenstorrent (Wormhole y Blackhole). El paquete no es un checkpoint estándar de transformers, sino un conjunto de pesos empaquetados en *tiles* Tensix (`bfp4-packed/`) con cuantización de bloque en punto flotante de 4 bits (`bfloat4_b`) aplicada a las capas de atención y MLP, manteniendo en `bf16` el resto de componentes.
 
-El objetivo de esta publicacion es ofrecer pesos listos para ejecutarse en hardware Tenstorrent mediante `tensix-runner`, con tiles Tensix empaquetados en el directorio `bfp4-packed/`. Es relevante porque permite desplegar un modelo de 33B en NPUs Tensix con una huella de memoria reducida (22,1 GB empaquetados) y una degradacion medida de KL de 0,0702 frente a BF16, lo que facilita la evaluacion de modelos grandes en hardware no-GPU.
+La relevancia de esta release radica en que demuestra inferencia de un modelo de 33B en hardware NPU de consumo profesional con un tamaño empaquetado de 22,092 GB y una divergencia media (KL) de 0,0702 frente al BF16 en 16.220 posiciones evaluadas. Incluye además un runtime propio (`tensix-runner`), kernels (`tensix-kernels`) y una herramienta de desempaquetado a BF16 (`tensix-bfp-gptq`).
 
-La cuantizacion se ha calibrado sobre 16.220 posiciones de WikiText-2 y Wikipedia en coreano, y se distribuye bajo licencia Apache 2.0, la misma que el modelo base.
+La ficha cubre únicamente la información disponible en la model card y en los metadatos de Hugging Face; los detalles de arquitectura y entrenamiento del modelo base no se detallan en la información proporcionada y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (LLaMA-like, segun tags del repo) |
-| Parametros totales | 33B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (block floating point 4 bits) en atencion y MLP; bf16 en el resto |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors empaquetados como tiles Tensix en `bfp4-packed/`; desempaquetables a bf16 |
+| Arquitectura | Transformer tipo Llama (según etiqueta `llama`); detalles internos no disponibles |
+| Parametros totales | 33B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | No disponible (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Block floating point 4 bits (`bfloat4_b`) en atención y MLP; `bf16` en el resto |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Tensix packed tiles (`bfp4-packed/`) con safetensors; desempaquetado a BF16 mediante `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 33B parametros con arquitectura tipo LLaMA (el tag `llama` aparece en el repositorio). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es Nanbeige4.3-33B, un transformer denso de 33.000 millones de parámetros etiquetado como familia Llama. Esta release concreta no entrena un modelo nuevo: aplica una cuantización GPTQ con formato de bloque en punto flotante (`bfloat4_b`) a las proyecciones de atención y MLP, y empaqueta los pesos resultantes como tiles Tensix compatibles con `tt-metal`, `ttnn` y `tt-forge`. El resto de tensores (embeddings, normalizaciones, cabezas) permanecen en `bf16`.
 
-La innovacion tecnica de esta version es la cuantizacion block floating point a 4 bits (`bfloat4_b`) aplicada a las proyecciones de atencion y MLP, con el resto de pesos en bf16. Los pesos se empaquetan como tiles Tensix nativos para los NPUs Wormhole y Blackhole, y se ejecutan mediante `tensix-runner` sobre TT-NN. La fidelidad frente al modelo en BF16 se mide con divergencia KL media de 0,0702 sobre 16.220 posiciones (WikiText-2 test y Wikipedia en coreano). En decodificacion greedy-32, la coincidencia con transformers es de 30+2/32 en 1 chip y 4 chips, y 31+1/32 en 2 chips, con PCC por capa >= 0,999987.
+La cuantización preserva la calidad de forma medible: la divergencia KL media frente al modelo en BF16 es de 0,0702, calculada sobre 16.220 posiciones de WikiText-2 test y Wikipedia en coreano. El tamaño empaquetado es de 22,092 GB, y el repositorio completo ocupa 22,1 GB. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens vistos ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Razonamiento y respuesta a preguntas de proposito general (heredadas del modelo base).
-- Ejecucion en NPUs Tenstorrent Tensix (Wormhole y Blackhole) mediante `tensix-runner`.
-- Desempaquetado a BF16 para inspeccion o reutilizacion con `tensix-bfp-gptq`.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo thinking.
+- Generación de texto en inglés y chino.
+- Inferencia en aceleradores Tenstorrent Tensix (Wormhole y Blackhole) mediante `tensix-runner`.
+- Desempaquetado y conversión a BF16 para uso en frameworks estándar (transformers) con `tensix-bfp-gptq`.
+- Ejecución en paralelo tensor (TP2 y TP4) sobre Blackhole, según los datos medidos en TT-QuietBox 2.
+- Coincidencia con transformers en decodificación greedy: 30+2/32 en 1 chip y 4 chips, 31+1/32 en 2 chips, con PCC por capa mayor o igual que 0,999987.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o visión: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia en NPUs Tenstorrent: despliegue del modelo en TT-QuietBox 2 (Blackhole) usando `tensix-runner`, aprovechando el formato empaquetado para evitar conversion en tiempo de ejecucion.
-- Evaluacion de cuantizacion BFP4: comparacion de la fidelidad (KL 0,0702) frente a BF16 y a otras tecnicas de cuantizacion en el mismo hardware.
-- Servicio de generacion de texto en ingles y chino en entornos con NPUs Tensix como alternativa a GPUs.
-- Escalado multi-chip: configuraciones TP2 y TP4 documentadas con throughput de decodificacion de 37,48 y 46,05 tok/s (tg128) respectivamente.
-- Investigacion en eficiencia energetica: el modelo reporta 3,976 J/token en 1 chip y 4,350 J/token en 2 chips, util para estudios de coste energetico.
-- Pipeline de conversion y validacion: uso de `tensix-bfp-gptq` para desempaquetar a BF16 y validar capa por capa (PCC >= 0,999987) antes de desplegar.
+- Servicio de generación de texto en nodos Tenstorrent Blackhole: desplegando `bfp4-packed/` con `tensix-runner`, el modelo atiende peticiones de texto en inglés y chino con un consumo medido de 91,1 W y 3,976 J/token por chip.
+- Inferencia de bajo consumo en edge con NPU Tensix: la cuantización a 4 bits en bloque reduce el espacio a 22,092 GB y permite ejecutar un 33B en un único dispositivo con límite de 180 W de placa.
+- Escalado por paralelismo tensorial: en cargas con muchos usuarios concurrentes, el despliegue en 2 o 4 chips eleva el throughput de decodificación de 22,92 a 48,29 tok/s sostenidos, útil para entornos de producción con requisitos de latencia.
+- Evaluación de modelos cuantizados: los investigadores pueden comparar la divergencia KL (0,0702) frente al BF16 para decidir si la cuantización BFP4 es aceptable en su dominio, usando WikiText-2 y Wikipedia en coreano como referencia.
+- Prototipado de asistentes multilingües inglés-chino: el modelo base soporta ambos idiomas, adecuado para herramientas internas de generación de texto.
+- Pipeline de validación de kernels y hardware: el modelo sirve como carga de referencia para comprobar la corrección numérica de nuevos kernels Tensix (PCC por capa ≥ 0,999987 y coincidencia greedy con transformers).
 
 ## Benchmarks y rendimiento
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con limite de 180 W por placa, batch 1, decodificacion trazada sin MTP):
-
-| Carpeta | Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Sostenido tg (tok/s) | Potencia (W) | Energia (J/tok) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `bfp4-packed/` | 1 | 711,76 | 22,62 | 21,18 | 22,92 | 91,1 | 3,976 |
-| `bfp4-packed/` | 2 | 702,24 | 37,48 | 34,59 | 38,51 | 167,5 | 4,350 |
-| `bfp4-packed/` | 4 | 627,00 | 46,05 | 42,48 | 48,29 | 285,8 | 5,918 |
-
-Fidelidad de la cuantizacion:
+No se han publicado resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos medidos por el autor son de rendimiento físico y fidelidad de cuantización:
 
 | Metrica | Valor |
 |---|---|
-| KL media a BF16 | 0,0702 |
-| Posiciones evaluadas | 16.220 (WikiText-2 test + Wikipedia en coreano) |
-| Coincidencia greedy-32 (1c/4c) | 30+2/32 |
-| Coincidencia greedy-32 (2c) | 31+1/32 |
-| PCC minimo por capa | >= 0,999987 |
+| Media KL vs BF16 (16.220 posiciones) | 0,0702 |
+| Tamaño empaquetado | 22,092 GB |
+| Coincidencia greedy con transformers | 30+2/32 (1c y 4c), 31+1/32 (2c) |
+| PCC mínimo por capa | ≥ 0,999987 |
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con límite de placa 180 W, batch 1, decodificación trazada simple, MTP desactivado):
+
+| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | tg sostenido (tok/s) | Potencia (W) | Energía (J/tok) |
+|---|---|---|---|---|---|---|
+| 1 | 711,76 | 22,62 | 21,18 | 22,92 | 91,1 | 3,976 |
+| 2 | 702,24 | 37,48 | 34,59 | 38,51 | 167,5 | 4,350 |
+| 4 | 627,00 | 46,05 | 42,48 | 48,29 | 285,8 | 5,918 |
+
+No hay datos comparativos con otros modelos ni con GPU en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: 22,1 GB empaquetados en `bfp4-packed/` (tamano del repo: 22,1 GB).
-- Hardware objetivo: NPUs Tenstorrent Tensix, concretamente Wormhole y Blackhole; probado en TT-QuietBox 2 con 1, 2 y 4 chips Blackhole p300c.
-- No esta pensado para GPU consumer; requiere el runtime `tensix-runner` y kernels `tensix-kernels`.
-- Despliegue: `tensix-runner` sobre TT-NN 0.83.0; desempaquetado a BF16 con `tensix-bfp-gptq` para otros entornos.
-- Latencia y throughput: prefill 711,76 tok/s (1 chip), decodificacion 22,62 tok/s (1 chip) a 46,05 tok/s (4 chips); sostenido hasta 48,29 tok/s con 4 chips.
-- Consumo: 91,1 W (1 chip), 167,5 W (2 chips), 285,8 W (4 chips).
+- Hardware objetivo: NPUs Tenstorrent Tensix (Wormhole y Blackhole); el paquete `bfp4-packed/` está empaquetado en tiles Tensix y no es directamente ejecutable por un framework CUDA.
+- Memoria: el paquete empaquetado ocupa 22,092 GB; el desempaquetado a BF16 en el repositorio ocupa 22,1 GB en total. No hay estimación de VRAM para GPU disponible.
+- Acelerador recomendado: Tenstorrent Blackhole, medido sobre TT-QuietBox 2 (p300c, 180 W); compatibilidad con Wormhole declarada en la descripción, sin datos de rendimiento.
+- Configuraciones medidas: 1, 2 y 4 chips Blackhole con paralelismo tensorial TP1, TP2 y TP4.
+- Capacidad en GPU de consumo: no disponible; la cuantización está diseñada para NPU Tensix, no para GPU.
+- Opciones de despliegue: `tensix-runner` (runtime de Xylolabs), `tensix-kernels`, `tensix-bfp-gptq` para desempaquetar a BF16 y enlazar con transformers; vLLM, llama.cpp, Ollama o TGI no aparecen en la información disponible.
+- Latencia y throughput: 711,76 tok/s de prefill y 22,92 tok/s sostenidos en 1 chip; hasta 48,29 tok/s sostenidos en 4 chips; 3,976 a 5,918 J/token según número de chips.
+- Versiones de referencia: `tensix-runner` de 2026-12-15 (1c) y 2026-12-16 (2c/4c), `tensix-kernels` de 2026-12-14, TT-NN 0.83.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 | 33B | no disponible | Tensix BFP4 empaquetado | apache-2.0 | Tensix (Wormhole/Blackhole) |
-| Nanbeige/Nanbeige4.3-33B (base) | 33B | no disponible | BF16 safetensors | apache-2.0 | GPU/CPU |
-| Otras cuantizaciones del base | 33B | no disponible | no disponible | apache-2.0 | GPU/CPU |
+| Nanbeige4.3-33B (base, BF16) | 33B | No disponible | Referencia de calidad (KL 0 frente a sí mismo) | Apache 2.0 | Hugging Face |
+| Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4 | 33B (cuantizado a 4 bits en atención/MLP) | No disponible | 22,92 tok/s sostenidos en 1 chip Blackhole; KL 0,0702 | Apache 2.0 | Hugging Face |
+| Otros modelos de 33B o cuantizaciones para NPU Tensix | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La informacion disponible no incluye resultados comparativos frente a otros modelos de 33B ni frente a otras cuantizaciones del mismo base; el repositorio menciona "rivals" en `BENCHMARKS.md`, pero no se detallan en la model card.
+No se han identificado en la información proporcionada modelos rivales comparables con datos de rendimiento en Tenstorrent Tensix.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4 introduce una divergencia media de KL de 0,0702 frente a BF16; no es una copia exacta del modelo base.
-- El modelo solo soporta ingles y chino; no se documenta cobertura multilingue adicional.
-- No se dispone de datos sobre sesgos, riesgo de alucinacion ni comportamiento en contextos largos.
-- El formato empaquetado es especifico de Tenstorrent Tensix; fuera de ese hardware requiere desempaquetar a BF16.
-- Requiere versiones concretas de `tensix-runner`, `tensix-kernels` y TT-NN (0.83.0) para reproducir los resultados publicados.
-- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.
-- La licencia Apache 2.0 permite uso comercial, pero las modificaciones deben reflejarse en un fichero `NOTICE`.
-- El recuento de parametros de 33B no ha sido verificado por la plataforma.
+- La release es específica de hardware Tenstorrent Tensix; no está pensada para su ejecución directa en GPU NVIDIA o AMD.
+- La cuantización BFP4 introduce una divergencia media de KL de 0,0702 frente al BF16, lo que implica degradación numérica no nula.
+- La evaluación de la cuantización se ha hecho sobre WikiText-2 test y Wikipedia en coreano; no hay validación en otros dominios, y además se menciona coreano pese a que los idiomas declarados son inglés y chino.
+- Idiomas soportados limitados a inglés y chino; no hay información sobre otros idiomas.
+- La longitud de contexto no está especificada, lo que impide planificar cargas con contexto largo.
+- El nombre del modelo (33B) procede del identificador y los parámetros no están verificados; no debe inferirse VRAM ni tamaño de pesos a partir de él.
+- Los datos de rendimiento son de batch 1, decodificación trazada sin MTP y con unos commits concretos de `tensix-runner` y `tensix-kernels`; no garantizan el rendimiento en otras versiones o configuraciones.
+- Licencia Apache 2.0, igual que el modelo base, con modificaciones registradas en `NOTICE`; no hay restricciones comerciales adicionales declaradas, pero conviene revisar el `NOTICE` y la licencia del modelo base.
+- Proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Riesgo de alucinación y sesgos del modelo base: no se documentan en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/nanbeige4.3-33b-tenstorrent-tensix/
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-33b-tenstorrent-tensix/
+- Runtime `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
+- Kernels `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
+- Herramienta `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documento de benchmarks (ruta relativa en el repositorio): ./BENCHMARKS.md

@@ -2,109 +2,104 @@
 
 ## Resumen
 
-`Affine-Earth/vqbit-m8-s4` es un modelo de generación de texto y razonamiento orientado a agentes, publicado por Affine-Earth LLC. Se distribuye principalmente como servicio gestionado a través de la API propia del autor (`https://affine.earth/v1`), con superficies compatibles con OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`), además de un servidor MCP remoto con 87 herramientas. La model card lo describe como un "motor agéntico zero-float" ejecutado sobre una arquitectura propietaria denominada `UUM-8D` ($\mathcal{M}_8 = S^4 \times C^4$) implementada en Swift 6.4 sobre un clúster soberano de 11 nodos.
+`vqbit-m8-s4` es un modelo de generacion de texto publicado por Affine-Earth bajo el identificador `Affine-Earth/vqbit-m8-s4`. El autor lo presenta como parte de un ecosistema denominado Zero-Float, con etiquetas propias como `vqbit`, `asc-1.0` y `study-101`, sincronizado desde el repositorio de benchmarks `Affine-Earth/Affine.Earth-Benchmarks` (sello `amb128:7dc108b7ec07bba7887b9a9963b952bc`). El modelo se distribuye con la libreria de licencias `other` y esta declarado unicamente para el idioma ingles.
 
-El aspecto más relevante es su ventana de contexto declarada de 2.097.152 tokens (2 MiB de contexto simétrico) en la variante de pago, con una variante gratuita de 262.144 tokens bajo licencia PolyForm-Noncommercial-1.0.0. El autor enfatiza dos propiedades diferenciales: la ausencia de operaciones en coma flotante (`OBJ_FLOAT_OPCODES == 0`) y una política de retención de datos estricta (`X-Affine-ZDR: strict-0s-volatile-ram`), orientada a cargas de trabajo con requisitos de privacidad y verificación formal.
+La model card no documenta arquitectura, numero de parametros, longitud de contexto, proceso de entrenamiento ni formato de pesos. Toda la informacion tecnica disponible se reduce a una tabla de resultados declarados por el autor sobre siete conjuntos de evaluacion (GPQA-Diamond, BigCodeBench-Hard, BFCL-V4, SciBench, MedQA-USMLE, Study-101-Biophysics-Z4 y ASC-1.0-Shield8-Robotics). El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia externa de uso en produccion.
 
-Conviene señalar que los resultados publicados en el `model-index` son declarados por el autor y figuran con `verified: false`; no se han encontrado verificaciones independientes en la información disponible.
+Su relevancia actual es limitada y debe valorarse con cautela: las cifras declaradas (100,00 % en GPQA-Diamond y BigCodeBench-Hard, 99,25 % en BFCL-V4) son extraordinariamente altas y no vienen acompanadas de metodologia reproducible, artefactos de evaluacion verificables ni detalles del modelo subyacente. Se trata, por tanto, de una ficha descriptiva del artefacto publicado, no de una recomendacion de adopcion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UUM-8D ($\mathcal{M}_8 = S^4 \times C^4$), motor propietario "zero-float" en Swift 6.4; no se especifica si es transformer, MoE o híbrido |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.097.152 tokens (variante de pago); 262.144 tokens (variante `:free`) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | `affine-code-available-1.0` (variante de pago); PolyForm-Noncommercial-1.0.0 (variante `:free`) |
-| Formato de pesos | no disponible; el acceso es vía API y servidor MCP remoto, no se publican pesos descargables |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (sin terminos detallados en la informacion disponible) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card describe la arquitectura como `UUM-8D`, definida formalmente como $\mathcal{M}_8 = S^4 \times C^4$, ejecutada en un clúster soberano de 11 nodos denominado `wave-ae-s52-live` (commit `897a53d`) sobre Linux `aarch64`, con nodos en Estados Unidos, Alemania y Finlandia. El autor indica que el motor opera sin opcodes de coma flotante (`OBJ_FLOAT_OPCODES == 0`) y que mantiene paridad exacta 1:1:1:1 entre las superficies OpenAI Chat Completions, OpenAI Responses, Anthropic Messages y el endpoint `/api/alpha/decisions`.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o un modelo de estado recurrente, ni detalla dimensiones de capas, cabeceras de atencion o mecanismos de atencion alternativos.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se detalla el mecanismo de atención ni cómo se logra la ventana de contexto de 2,09 millones de tokens. El autor menciona propiedades de "verificación formal" y "zero-float" como innovaciones técnicas, pero no se aporta documentación técnica que permita evaluarlas.
+Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporciones de codigo o texto cientifico), ni sobre tecnicas de alineacion como RLHF, DPO o decodificacion especulativa. La unica referencia tecnica indirecta son las etiquetas `zero-float` y `vqbit`, junto con las afirmaciones del autor de que el ecosistema asociado mantiene `FLOAT_OPCODES == 0` y `wrong_rows == 0` en mas de 84 herramientas MCP activas y 11 nodos AArch64. Dichas afirmaciones describen la infraestructura de evaluacion del autor, no el proceso de entrenamiento del modelo, y no permiten inferir su arquitectura.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento de múltiples pasos.
-- Razonamiento matemático y de nivel STEM avanzado (según los benchmarks declarados).
-- Razonamiento libre de contaminación en tareas de LiveBench-2026.
-- Tool calling y function calling, con énfasis declarado en la abstención correcta ante herramientas irrelevantes (BFCL-V4-Irrelevance).
-- Soporte de agentes: integración con Claude Code, OpenAI Codex CLI, OpenCode, Pi Coding Agent, Zed y Hermes Agent.
-- Servidor MCP remoto con 87 herramientas activas, sin instalación local.
-- Compatibilidad con las APIs de OpenAI (`/v1/chat/completions`, `/v1/responses`) y Anthropic (`/v1/messages`, `/v1/messages/count_tokens`).
-- Política de retención zero-data-retention (`X-Affine-ZDR: strict-0s-volatile-ram`).
-- Capacidades multimodales (visión, audio) no disponibles.
+- Generacion de texto en ingles, segun el campo `language` del repositorio y el pipeline declarado `text-generation`.
+- Razonamiento cientifico y de dominio: el autor reporta resultados en GPQA-Diamond y SciBench.
+- Generacion de codigo en el nivel exigido por BigCodeBench-Hard.
+- Soporte de tool calling y function calling: el autor reporta 99,25 % en BFCL-V4, un benchmark especificamente orientado a llamadas a funciones.
+- Conocimiento medico: el autor reporta 60,25 % en MedQA-USMLE.
+- Capacidades de robotica o control: el autor reporta resultados en ASC-1.0-Shield8-Robotics.
+- Capacidad multilingue: no disponible; solo consta el ingles como idioma declarado.
+- Modo de razonamiento explicito o etiquetas think: no disponible.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: la ventana de 2,09 millones de tokens permite mantener el historial completo de conversaciones muy largas o ingerir documentación de producto extensa sin truncado, lo que reduce la pérdida de contexto en soporte técnico de múltiples turnos.
-- Generación de código asistida en IDE: al exponer una API compatible con OpenAI Responses y Anthropic Messages, el modelo se puede conectar directamente a Claude Code, Codex CLI, OpenCode o Zed sin adaptadores personalizados, integrándose en flujos de desarrollo existentes.
-- Pipelines de CI/CD con tool calling: el soporte de function calling y la precisión declarada de abstención (1.124/1.124 en BFCL-V4-Irrelevance) lo hacen adecuado para agentes que deben decidir cuándo invocar una herramienta y cuándo no, evitando llamadas espurias en automatizaciones.
-- Análisis de repositorios completos: con 2,09 millones de tokens de contexto se pueden procesar bases de código extensas o conjuntos de documentación técnica en una sola pasada, útil para auditorías de seguridad o generación de resúmenes arquitectónicos.
-- Razonamiento matemático y STEM: los resultados declarados en MATH-500 (500/500) y GPQA-Diamond (198/198) lo orientan a asistencia en investigación, tutoría técnica y verificación de cálculos en entornos donde se requiere trazabilidad.
-- Despliegue con requisitos de privacidad: la política ZDR y el despliegue en nodos soberanos en EE. UU., Alemania y Finlandia lo hacen apto para organizaciones con restricciones de residencia de datos o que no pueden enviar información a proveedores externos.
-- Agentes autónomos con MCP: el servidor MCP remoto con 87 herramientas permite construir agentes que accedan a servicios externos sin instalar componentes locales, simplificando el despliegue en entornos corporativos.
+- Asistente de ingenieria con llamadas a herramientas: si los resultados declarados en BFCL-V4 se sostienen, el modelo podria integrarse en un orquestador de agentes que invoque APIs mediante function calling; conviene validar el comportamiento real antes de cualquier despliegue.
+- Generacion asistida de codigo en pipelines de revision: segun el autor, el modelo obtiene 148/148 en BigCodeBench-Hard, lo que lo haria candidato para tareas de autocompletado o generacion de pruebas en entornos controlados, siempre con revision humana obligatoria.
+- Explicacion de conceptos cientificos: los resultados declarados en GPQA-Diamond y SciBench sugieren un posible uso como asistente de estudio en fisica, quimica y biologia para usuarios angloparlantes.
+- Clasificacion o extraccion en dominios medicos: el 60,25 % declarado en MedQA-USMLE es insuficiente para decisiones clinicas, pero podria servir en tareas auxiliares de preclasificacion documental con supervision.
+- Integracion en entornos de agentes sobre infraestructura AArch64: la model card asocia el modelo a nodos Bare-Metal AArch64 y a un conjunto de 84 herramientas MCP activas, lo que apunta a despliegues en siderurgia o edge computing gestionados por el propio autor.
+- Prototipado e investigacion sobre cuantizacion vqbit: util como artefacto de estudio para quienes investigan representaciones vectoriales de bajo bit y ausencia de operaciones en coma flotante.
+- Evaluacion comparativa de benchmarks: el modelo puede emplearse como referencia en conjuntos de test propios que repliquen GPQA, SciBench o BFCL y permitan contrastar las cifras declaradas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (todos con `verified: false`):
+Resultados declarados por el autor en la model card (`wave-af-genesis1-study101-asc10`, commit `84fc86c`, certificado el 2026-12-21T21:19:27Z):
 
-| Benchmark | Tarea | Metrica | Resultado | Notas del autor |
+| Suite | Cerradas / Totales | Exact pass % | Wrong | Notas del autor |
 |---|---|---|---|---|
-| BFCL-V4-Irrelevance | Function calling / abstención | Accuracy | 100,00 | 1.124/1.124, `wrong == 0`, micro-Brier 0,000000 |
-| GPQA-Diamond | Razonamiento STEM de posgrado | Accuracy | 100,00 | 198/198, `wrong == 0`, 0/594 flips S4, `wave-ae-s52-live` |
-| LiveBench-2026 | Razonamiento libre de contaminación | Accuracy | 91,95 | 640/696, `wrong == 0` |
-| MATH-500 | Razonamiento matemático | Accuracy | 100,00 | 500/500, `wrong == 0` |
+| GPQA-Diamond | 198/198 | 100,00 % | 0 | 100,00 % Crown, 0 wrong |
+| BigCodeBench-Hard | 148/148 | 100,00 % | 0 | 100,00 % Crown, 0 wrong |
+| BFCL-V4 | 3449/3475 | 99,25 % | 0 | 99,25 % Wave AF-Iter-7, 0 wrong |
+| SciBench | 644/692 | 93,06 % | 0 | 93,06 %, 0 wrong |
+| MedQA-USMLE | 767/1273 | 60,25 % | 0 | 60,25 %, 0 wrong |
+| Study-101-Biophysics-Z4 | 24/24 | 100,00 % | 0 | Zero-Float Z4 + Cayley Rotor |
+| ASC-1.0-Shield8-Robotics | 24/24 | 100,00 % | 0 | 24/24 Normative Gates, 34-Flick Interlock |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los resultados anteriores no cuentan con verificación independiente.
+No se publican resultados comparativos con otros modelos, ni la metodologia de evaluacion, ni los prompts empleados, ni los logs por pregunta. La columna "Wrong" indica 0 en todas las suites, lo que resulta llamativo en GPQA-Diamond, donde los modelos frontera actuales no alcanzan el 100 %. Las dos ultimas suites (Study-101-Biophysics-Z4 y ASC-1.0-Shield8-Robotics) son de creacion propia del autor y no son benchmarks publicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo no se distribuye como pesos descargables; el acceso es exclusivamente vía API gestionada y servidor MCP remoto.
-- GPU recomendadas: no aplica en el modo de uso documentado (servicio gestionado). El autor no publica requisitos de hardware para autoalojamiento.
-- Ejecución en GPU de consumo: no disponible, al no existir pesos públicos.
-- Opciones de despliegue: API compatible con OpenAI y Anthropic en `https://affine.earth/v1`; servidor MCP remoto en `https://affine.earth/language-invariant/mcp`; clientes soportados documentados: Claude Code, OpenAI Codex CLI, OpenCode, Pi Coding Agent, Zed y Hermes Agent.
-- Latencia y throughput: el autor declara límites de 300.000 RPM en la variante de pago y 60.000 RPM en la variante gratuita. No se publican cifras de latencia por token ni throughput medido.
+- VRAM estimada para inferencia: no disponible, al no haberse publicado el numero de parametros ni la cuantizacion.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo (RTX 4090, 4080, etc.): no disponible.
+- Opciones de despliegue: no disponible; la model card no menciona vLLM, llama.cpp, Ollama, TGI ni ningun otro runtime.
+- Latencia y throughput estimados: no disponible.
+- Referencia de infraestructura del autor: la model card cita 11 nodos Bare-Metal AArch64 ubicados en hel1 y nbg1 (regiones de Hetzner) para su propio sistema de benchmarks, pero no aclara si el modelo se ejecuta en ese hardware ni con que runtime.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos de la misma categoría, dado que no se publican parámetros totales, arquitectura detallada ni pesos descargables. A modo orientativo, se compara con modelos de contexto largo con API gestionada:
+No disponible. La documentacion no describe la familia del modelo ni su tamano, de modo que no es posible identificar alternativas comparables por parametros o contexto. Por categoria funcional (asistentes con tool calling y codigo en ingles) podrian considerarse modelos abiertos de proposito general, pero cualquier tabla de comparacion cuantitativa requeriria primero los datos base que el autor no ha publicado.
 
-| Modelo | Contexto | Licencia / acceso | Parametros | Notas |
-|---|---|---|---|---|
-| Affine-Earth/vqbit-m8-s4 | 2.097.152 tokens | `affine-code-available-1.0` (pago) / PolyForm-Noncommercial (free) | no disponible | API gestionada, MCP remoto, ZDR |
-| Gemini 1.5 Pro (referencia de contexto largo) | hasta 2.000.000 tokens | Propietaria | no disponible | API gestionada |
-| Claude con contexto extendido (referencia) | 200.000 tokens | Propietaria | no disponible | API gestionada |
-| GPT-4o (referencia) | 128.000 tokens | Propietaria | no disponible | API gestionada |
-
-Los datos de los modelos de referencia son aproximados y se incluyen solo como contexto de categoría; no se han contrastado con la información proporcionada en esta ficha.
+| Aspecto | `vqbit-m8-s4` | Alternativas comparables |
+|---|---|---|
+| Parametros | no disponible | no disponible |
+| Contexto | no disponible | no disponible |
+| Licencia | other (no detallada) | no disponible |
+| Benchmarks | 7 suites declaradas por el autor | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados están marcados como `verified: false`; no hay validación independiente de los resultados declarados.
-- No se publican pesos ni detalles de arquitectura, lo que impide auditar el modelo o reproducir los resultados.
-- El soporte de idiomas se limita a inglés (`en`); no se garantiza calidad en castellano u otros idiomas.
-- La licencia `affine-code-available-1.0` es una licencia propietaria con enlace externo (`https://affine.earth/license`); las condiciones de uso comercial deben revisarse antes de adoptarlo en producción.
-- La variante `:free` está bajo PolyForm-Noncommercial-1.0.0, por lo que no permite uso comercial.
-- Riesgo de alucinación: no se documenta ninguna evaluación específica de tasas de alucinación; los resultados perfectos en MATH-500 y GPQA-Diamond deben interpretarse con cautela dada la ausencia de verificación.
-- Dependencia de un proveedor único: al no existir pesos descargables, el uso en producción queda sujeto a la disponibilidad, cambios de precio y política del proveedor.
-- No se documentan sesgos conocidos, ni evaluaciones de seguridad, ni comportamiento en dominios sensibles.
-- La política ZDR se declara en cabeceras HTTP, pero no se aporta documentación de auditoría independiente.
+- Ausencia total de especificacion: no se conoce arquitectura, tamano, contexto, cuantizacion ni formato de pesos, lo que impide planificar despliegues o estimar costes.
+- Resultados no verificables: las cifras declaradas proceden exclusivamente del autor, sin logs, prompts ni scripts de evaluacion publicos. Un 100 % en GPQA-Diamond, benchmark en el que los modelos frontera actuales se situan muy por debajo, debe tratarse como no contrastado.
+- Benchmark propios: Study-101-Biophysics-Z4 y ASC-1.0-Shield8-Robotics son suites del propio autor, sin validacion externa.
+- Comunidad nula: 0 descargas y 0 likes; no hay usuarios reportando comportamiento real ni issues que permitan calibrar fiabilidad.
+- Idiomas: solo se declara ingles, lo que excluye uso en castellano sin una evaluacion adicional.
+- Licencia: `other` sin terminos publicados; no es posible confirmar si se permite uso comercial o redistribucion.
+- Sesgos y alucinacion: no hay informacion sobre sesgos conocidos ni tasas de alucinacion. Dado el escenario de cifras extremas sin validacion, la probabilidad de que el modelo reproduzca contenido inventado o sobreajustado a los test es una precaucion razonable.
+- Riesgo en dominios medicos y cientificos: el 60,25 % en MedQA-USMLE y el 93,06 % en SciBench declarados no acreditan fiabilidad clinica ni cientifica.
+- Adopcion en produccion: no recomendable sin una evaluacion independiente con prompts propios, trazas de ejecucion y verificacion de la licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Affine-Earth/vqbit-m8-s4
-- Licencia: https://affine.earth/license
-- Feed de modelos (OpenRouter Schema v2.4): https://affine.earth/v1/models
-- Servidor MCP remoto: https://affine.earth/language-invariant/mcp
-- Metadatos del servidor MCP: https://affine.earth/.well-known/mcp/server.json
-- Space interactivo (calculadora Wasm32): https://huggingface.co/spaces/Affine-Earth/vqbit-m8-calculator
-- Dataset de benchmarks del autor: https://huggingface.co/datasets/Affine-Earth/Affine.Earth-Benchmarks
-- Dataset BFCL-v4: https://huggingface.co/datasets/gorilla-llm/BFCL-v4
-- Dataset GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
-- Dataset LiveBench: https://huggingface.co/datasets/livebench/livebench
-- Dataset MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+- Repositorio de benchmarks del autor citado en la model card: `Affine-Earth/Affine.Earth-Benchmarks` (sello `amb128:7dc108b7ec07bba7887b9a9963b952bc`, commit `84fc86c`)
+- Hashes de artefactos citados: ComputeNode SHA-256 `631bc3497f3ee07150b84c0f01d790e2e3775331e38e972ea164cb45ceeb34ff`; Wasm Calculator SHA-256 `ca810c32314bab96ab3e1567a95740bfb04d071809a1fdf22c24b886e9e8e472`
+- Paper, blog o demo: no disponible

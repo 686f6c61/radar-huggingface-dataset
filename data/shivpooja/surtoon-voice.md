@@ -1,104 +1,108 @@
 # shivpooja/surtoon-voice
 
 ## Resumen
-Surtoon Voice Studio es una aplicación Gradio de código abierto (licencia MIT) desarrollada por el usuario shivpooja, orientada a la generación y transformación de voz en hindi e inglés. No se trata de un modelo único, sino de un pipeline que orquesta varios modelos: Kokoro para síntesis de voz, voces de Piper, el convertidor de tono OpenVoice V2, faster-whisper para reconocimiento de voz, Demucs para separación de pistas y los modelos de traducción opus-mt de Helsinki-NLP. La aplicación expone más de 140 voces (120 en hindi derivadas de mezclas de voces de Kokoro, 23 en inglés y 2 de Piper) con mastering a 48 kHz.
+Surtoon Voice Studio es un Space de Gradio publicado por el usuario shivpooja bajo el ID `shivpooja/surtoon-voice`. No es un modelo de pesos liberado como repositorio de checkpoint, sino una aplicación de estudio de voz que integra y orquesta varios modelos (Kokoro, voces Piper, OpenVoice V2, faster-whisper, Demucs y Helsinki) para ofrecer generación de voz, clonación, conversión de voz, dubbing y separación de pistas. El autor la presenta como una alternativa gratuita a ElevenLabs, con 145 voces (120 en hindi, 23 en inglés y 2 de Piper), etiquetas de emoción en el texto, efectos pregrabados y un servidor MCP para invocar las herramientas desde Claude.
 
-El proyecto resuelve un problema práctico: ofrecer un estudio de voz gratuito sin créditos ni límites, con funcionalidades que en servicios comerciales como ElevenLabs están detrás de planes de pago: etiquetas de emoción, clonación instantánea de voz, cambio de voz, doblaje hindi-inglés, subtítulos SRT, alineación de letras y separación de voces. Además, expone todas las herramientas mediante un servidor MCP, lo que permite que un asistente como Claude las invoque directamente.
+La arquitectura subyacente no es una única red: la síntesis de habla recae en Kokoro y Piper, el convertidor de tono en OpenVoice V2, el reconocimiento de habla en faster-whisper, la separación de fuentes en Demucs y el alineado forzado de letras en Helsinki. El modelo card no ofrece especificaciones de parámetros, contexto ni licencia de un modelo único, sino la licencia MIT del propio proyecto y las licencias de sus componentes (Apache-2.0, MIT). La fecha de creación es 2026-12-23 y el registro acumula 0 descargas y 0 likes, por lo que se trata de una publicación muy reciente y sin tracción observada.
 
-Su relevancia actual radica en que demuestra cómo combinar modelos abiertos pequeños y especializados (TTS, ASR, separación de fuentes, traducción) en un producto funcional que se ejecuta en CPU básica y en un portátil, sin depender de infraestructura de GPU dedicada.
+Es relevante ahora por dos motivos: primero, porque empaqueta un conjunto completo de tareas de audio (TTS, clonación, dubbing, subtítulos, separación) en una sola aplicación bajo MIT; segundo, porque expone todas esas funciones como servidor MCP, lo que permite que un agente de Claude las ejecute de forma programática. La cara negativa es que no se publican benchmarks ni métricas objetivas, y el propio autor advierte de que la clonación no alcanza la calidad profesional de ElevenLabs y de que la emoción se implementa mediante ajustes de velocidad, tono y ecualización, no mediante síntesis emocional real.
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline multi-modelo (no es un único modelo): Kokoro (TTS), Piper (TTS), OpenVoice V2 (conversión de tono), faster-whisper (ASR), Demucs (separación de fuentes), Helsinki-NLP opus-mt en-hi/hi-en (traducción) |
-| Parámetros totales | No disponible (depende de cada componente del pipeline) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Hindi e inglés (120 voces hindi, 23 inglés, 2 Piper) |
-| Licencia | MIT (componentes: Kokoro Apache-2.0, OpenVoice V2 MIT, faster-whisper MIT, Demucs MIT, opus-mt Apache-2.0, voces Piper con sus licencias) |
-| Formato de pesos | No disponible (descarga automática en primera ejecución; ~3-4 GB de dependencias y modelos) |
+| Arquitectura | Aplicación de orquestación de modelos: Kokoro (TTS), voces Piper, OpenVoice V2 (conversión de tono), faster-whisper (ASR), Demucs (separación de fuentes), Helsinki (alineado forzado) |
+| Parametros totales | No disponible: el repositorio no publica un checkpoint propio ni recuento de parámetros |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No disponible: no es un modelo de lenguaje con ventana de contexto |
+| Tipos de cuantizacion | No disponible: no se documentan cuantizaciones del modelo |
+| Idiomas soportados | Hindi e inglés (dubbing Hindi ↔ inglés); no se documentan más idiomas |
+| Licencia | MIT (proyecto); componentes: Kokoro Apache-2.0, OpenVoice V2 MIT (MyShell), faster-whisper MIT, Demucs MIT, voces Piper con sus licencias propias |
+| Formato de pesos | No disponible: el Space descarga los modelos de sus fuentes originales en el primer uso |
+| Plataforma | Gradio 6.34.0, Python 3.12, MCP sobre `gradio_api/mcp/` |
+| Salida de audio | MP3 320 kbps, WAV, FLAC, OGG; 48 kHz en modo Studio Clear |
+| Voces incluidas | 145 en total: 120 en hindi (54 femeninas, 66 masculinas), 23 en inglés y 2 de Piper |
+| Efectos de voz | 37 efectos de voz; 32 efectos de sonido |
+| Formatos de subtítulos | SRT, JSON, LRC |
 
 ## Arquitectura y entrenamiento
-El proyecto no entrena un modelo propio de extremo a extremo, sino que ensambla componentes abiertos ya entrenados. La síntesis se apoya en Kokoro, del que se toman 4 voces nativas en hindi (2 femeninas y 2 masculinas) que se combinan con 41 voces adicionales para generar mezclas. Cada mezcla se validó con Whisper para comprobar la inteligibilidad del hindi y se conservaron 120 de las 168 candidatas, etiquetadas por tono y pitch (grave, normal, ligera, profunda, dulce).
+Surtoon Voice Studio no entrena una red «surtoon» propia. Lo que hace es combinar modelos preentrenados de terceros: Kokoro para la síntesis de voz, Piper para voces adicionales, OpenVoice V2 para la conversión de tono y la clonación instantánea, faster-whisper para la transcripción de audio y vídeo y Demucs para separar vocales y música. La capa de aplicación, escrita en Python y servida con Gradio 6.34.0, expone cada capacidad como una función de la interfaz y simultáneamente como herramienta MCP, de modo que un agente externo (Claude) puede invocarlas.
 
-Las etiquetas de emoción (`[sad]`, `[happy]`, `[angry]`, `[horror]`, `[whisper]`, `[laugh]`, `[pause 1.5]`, `[normal]`) no provienen de un modelo emocional entrenado, sino de ajustes de velocidad, pitch y ecualización aplicados sobre la salida del TTS. Los 32 efectos de sonido (whoosh, riser, impact, boom, trueno, lluvia, latido, puerta, drone de terror, glitch, etc.) se generan por código, no mediante un modelo generativo. La clonación de voz y el cambio de voz utilizan OpenVoice V2 como convertidor de tono. El doblaje combina ASR (faster-whisper), traducción automática (opus-mt) y resíntesis, con la posibilidad de editar las líneas antes de generar el audio final.
+El punto más peculiar es la creación de las 120 voces en hindi. Según el model card, se partió de las 4 voces indias originales de Kokoro (2 femeninas y 2 masculinas) y se combinaron con otras 41 voces para generar mezclas nuevas. Cada mezcla se validó con Whisper para comprobar la inteligibilidad en hindi, y solo se conservaron las que se acercaban a la calidad de las voces nativas: 120 de las 168 candidatas. Las voces se nombraron y clasificaron según su tono y registro (graves, normales, ligeras, profundas, dulces). No se documenta ningún proceso de entrenamiento adicional, número de tokens, dataset ni etapa de RLHF o DPO; la «emoción» real de la aplicación equivale a un conjunto de ajustes de velocidad, tono y ecualización, y los 32 efectos de sonido están generados por código, no por un modelo generativo.
 
 ## Capacidades
-- Síntesis de voz (texto a voz) en hindi e inglés con 145 voces seleccionables.
-- Etiquetas de emoción embebidas en el texto y selección de estado de ánimo (triste, feliz, enfadado, romántico, miedo, entusiasmo, narrador, suave).
-- 37 efectos de voz (fantasma, bruja, zombi, robot, alien, dibujo animado, ardilla, niño, anciano, radio, teléfono, cueva, etc.).
-- Diseño de voz mediante descripción en lenguaje natural ("bruja aterradora", "dibujo animado divertido") que fija efecto, estado de ánimo y género automáticamente.
-- Controles finos de pitch, volumen, velocidad, pausa y un diseñador de voz con sliders (tamaño, reverb, eco, distorsión, trémolo, coro, robot, susurro, teléfono).
-- Exportación en MP3 320 kbps, WAV, FLAC y OGG.
-- Música de fondo con atenuación automática (ducking) mientras habla la voz.
-- Generación de subtítulos SRT con marcas de tiempo.
-- Corrección de pronunciación mediante pares "incorrecto = correcto".
-- Diálogos de hasta 4 hablantes con voces distintas.
-- Clonación instantánea de voz a partir de una grabación de 15-60 segundos.
-- Cambio de voz (speech-to-speech) conservando el texto de la grabación.
-- Reconocimiento de voz (speech-to-text) con marcas de tiempo y traducción al inglés.
-- Diseño de 3 voces nuevas a partir de una descripción, guardables con nombre.
-- Doblaje hindi ↔ inglés conservando la música de fondo y con edición de líneas.
-- 32 efectos de sonido (SFX).
-- Alineación de letras de canciones con salida en JSON, SRT y LRC.
-- Separación de voces y música (voice isolator).
-- Historial de archivos generados.
-- Exposición de todas las herramientas mediante servidor MCP para invocación desde Claude.
+- Texto a voz en hindi e inglés con 145 voces predefinidas y una salida de 48 kHz en modo Studio Clear.
+- Etiquetas de emoción y pausa dentro del texto (`[sad]`, `[happy]`, `[angry]`, `[horror]`, `[whisper]`, `[laugh]`, `[pause 1.5]`, `[normal]`) traducidas a ajustes de sonido.
+- Presets de estado de ánimo: triste, feliz, enfadado, romántico, miedo, entusiasmo, narrador, lento.
+- Diseño de voz a partir de una descripción en lenguaje natural, que genera tres voces candidatas para guardar.
+- Clonación instantánea de voz a partir de una grabación de 15 a 60 segundos.
+- Conversión de voz (speech-to-speech): conserva el texto hablado pero cambia la voz.
+- Diálogo con hasta 4 hablantes, cada uno con voz y ajustes independientes.
+- Dubbing entre hindi e inglés con música de fondo preservada y edición de líneas.
+- Reconocimiento de habla a texto con marca de tiempo por palabra y traducción al inglés.
+- Generación de subtítulos SRT sincronizados y alineado forzado de letras de canciones en JSON, SRT y LRC.
+- Separación de vocales y música en canciones y vídeos (Demucs).
+- Mezcla con música de fondo que baja automáticamente durante la locución.
+- 37 efectos de voz (fantasma, bruja, zombi, robot, vecino, alienígena, dibujos animados, ardilla, anciano, radio, teléfono, cueva, dios, etc.) y 32 efectos de sonido.
+- Controles de tono, volumen, velocidad y pausa, más 9 deslizadores de diseño de voz (tamaño, reverb, eco, distorsión, trémolo, coro, robot, susurro, teléfono).
+- Diccionario de pronunciación mediante pares «incorrecta = correcta».
+- Exposición de todas las herramientas como servidor MCP para Claude.
+- Historial de archivos generados dentro de la sesión.
 
 ## Casos de uso
-- Creación de audiolibros y narraciones en hindi: el modelo ofrece 120 voces hindi etiquetadas por tono y género, con control de velocidad y pausa, adecuado para narrar capítulos largos con una voz coherente.
-- Doblaje de vídeos hindi ↔ inglés: el pipeline integra ASR, traducción opus-mt y resíntesis conservando la música de fondo, lo que permite localizar contenido divulgativo o educativo sin herramientas de pago.
-- Producción de contenido para redes sociales: la generación de SRT con marcas de tiempo y la exportación en MP3/WAV/FLAC permiten obtener vídeo con subtítulos sincronizados y audio listo para publicar.
-- Prototipado de asistentes de voz en hindi: el servidor MCP permite que Claude orqueste la generación de locuciones bajo demanda, útil para pruebas de concepto de interfaces conversacionales.
-- Accesibilidad y lectura de documentos: la función de speech-to-text con marcas de tiempo y la síntesis con voces claras permiten convertir texto en audio y transcribir grabaciones para personas con discapacidad visual o auditiva.
-- Postproducción de audio: la separación de voces y música (Demucs) y el cambio de voz (OpenVoice V2) permiten limpiar pistas y sustituir la voz de una grabación manteniendo el texto original.
-- Generación de efectos de sonido para vídeo y juegos: los 32 SFX predefinidos (whoosh, impact, trueno, drone de terror, glitch) cubren necesidades básicas de ambientación sin depender de bancos de sonido.
-- Karaoke y alineación de letras: la alineación forzada con salida LRC permite sincronizar letras con una canción para vídeos o reproductores.
+- **Locución de vídeos cortos en hindi y inglés**: el usuario pega el guion, elige una de las 120 voces en hindi o 23 en inglés y obtiene un MP3 a 320 kbps con hasta 48 kHz, sin cuotas ni créditos. Es adecuado porque la aplicación cubre directamente síntesis y subtítulos en un único flujo.
+- **Doblaje de vídeos entre hindi e inglés**: la herramienta de dubbing transcribe y traduce el audio, mantiene la música de fondo y permite editar líneas antes de regenerar la voz, lo que evita el corte entre pistas y la pista musical original.
+- **Creación de audiolibros y narración larga**: con las etiquetas de pausa (`[pause 1.5]`) y los presets de narrador, se pueden introducir pausas y mantener un registro constante sin partir el texto en llamadas separadas.
+- **Generación de contenido de terror o entretenimiento**: efectos como fantasma, bruja o zombi y 32 efectos de sonido permiten construir teasers y clips de audio sin herramientas de edición externas, algo aprovechable en podcast de ficción o ASMR.
+- **Localización de vídeos con subtítulos**: la transcripción con marca de tiempo por palabra y la exportación SRT permiten subir a una plataforma vídeos con subtítulos sincronizados en inglés o hindi sin intervención manual.
+- **Producción de anuncios con música de fondo y ducking**: se carga una pista musical y el modelo reduce su volumen mientras habla el locutor, de modo que una sola generación sustituye al montaje en un editor DAW.
+- **Integración agéntica vía MCP**: conectando el enlace `/gradio_api/mcp/` a Claude, un agente puede encadenar transcripción, traducción y síntesis de voz para generar automáticamente una versión localizada de un guion.
+- **Separación de pistas para remezclas o karaoke**: Demucs separa vocales y música de una canción o vídeo, útil para extraer instrumentales o limpiar una locución.
+- **Alineado de karaoke con letras**: la herramienta de alineado forzado genera JSON, SRT o LRC con tiempos por palabra y por línea, aplicable a plataformas de karaoke o vídeos con letra.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que, de 168 mezclas de voces hindi generadas, 120 superaron una comprobación de inteligibilidad con Whisper, pero no se aportan métricas objetivas (MOS, WER, latencia o throughput).
+No se han publicado resultados de benchmarks en la informacion disponible. El model card no incluye MMLU, HumanEval, GSM8K, MOS, WER ni latencias medidas. La única referencia cuantitativa es de proceso: de 168 voces candidatas en hindi se conservaron 120 tras la verificación de inteligibilidad con Whisper, el 71,4 %.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita; el proyecto está pensado para ejecutarse en CPU básica de Hugging Face Spaces y en portátiles.
-- GPU recomendadas: no se especifican; el diseño prioriza CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna, aunque no se documenta.
-- Opciones de despliegue: Hugging Face Spaces con SDK Gradio (requiere plan PRO, ~9 USD/mes), ejecución local en Windows mediante `start_windows.bat` y en macOS mediante `start_mac.sh`, con túnel gratuito de Cloudflare para exponer el servidor MCP.
-- Latencia y throughput: no disponibles. La model card indica que la primera ejecución local descarga ~3-4 GB y tarda 10-20 minutos en configurarse; las ejecuciones posteriores arrancan en 1-2 minutos. En Spaces, el primer build tarda 5-10 minutos.
-- Nota: los Spaces de CPU básica se suspenden tras 48 horas sin uso y tardan ~1 minuto en reactivarse; el disco se limpia en cada reinicio, por lo que las voces clonadas guardadas se pierden.
+- **VRAM estimada**: no disponible con exactitud; la aplicación no documenta el consumo. El pack de dependencias ronda los 3-4 GB y los modelos se descargan en el primer uso.
+- **Despliegue en Hugging Face Spaces**: el autor indica que el entorno Gradio gratuito exige plan PRO (aproximadamente 9 USD al mes) y recomienda hardware CPU basic, sin GPU.
+- **Ejecución local**: el repositorio incluye `start_windows.bat` para Windows y `start_mac.sh` para macOS; instalan automáticamente Python, ffmpeg y cloudflared si faltan. En la primera ejecución tarda entre 10 y 20 minutos; las siguientes, 1 o 2 minutos.
+- **Despliegue 24 horas**: el autor documenta un paso a paso para Oracle Cloud en `ORACLE_SETUP.md`, sin especificar el tipo de instancia.
+- **GPU dedicadas**: no se indica compatibilidad ni concreción con A100, H100, RTX 4090 u otras GPUs; el diseño está orientado a CPU.
+- **Latencia y throughput**: no disponibles; no se publican mediciones.
+- **Persistencia**: los Spaces en CPU basic se suspenden tras 48 horas sin uso y el disco se vacía al reiniciar; las voces clonadas deben volver a guardarse tras un reinicio.
 
 ## Comparativa con modelos similares
-
-| Aspecto | Surtoon Voice Studio | ElevenLabs | Kokoro (TTS base) |
+| Aspecto | Surtoon Voice Studio | ElevenLabs | Kokoro + Piper (stack manual) |
 |---|---|---|---|
-| Tipo | Pipeline multi-modelo con interfaz Gradio y MCP | Servicio comercial de TTS y clonación | Modelo TTS abierto |
-| Voces | 145 (120 hindi, 23 inglés, 2 Piper) | Biblioteca comercial amplia | 4 voces hindi nativas |
-| Clonación de voz | Instantánea con 15-60 s de audio (OpenVoice V2) | Clonación profesional | No incluida |
-| Emociones | Ajustes de velocidad, pitch y EQ | Etiquetas de audio v3 | No incluidas |
-| Doblaje | Hindi ↔ inglés con música de fondo | Dubbing Studio | No incluido |
-| Licencia | MIT (componentes con licencias abiertas) | Propietaria, por suscripción | Apache-2.0 |
-| Ejecución local | Sí (Windows y macOS) | No | Sí |
-| Coste | Gratuito (salvo PRO de HF Spaces si se usa en la nube) | Pago por uso/suscripción | Gratuito |
+| Tipo | Aplicación que integra varios modelos | Plataforma comercial SaaS | Modelos TTS de código abierto por separado |
+| Voces | 145 (120 hindi, 23 inglés, 2 Piper) | Biblioteca comercial amplia | Kokoro: 4 voces hindi; Piper: voces por idioma |
+| Idiomas | Hindi e inglés | Decenas de idiomas | Depende del modelo seleccionado |
+| Contexto | No aplica | No aplica | No aplica |
+| Licencia | MIT en el proyecto; componentes Apache-2.0/MIT | Propietaria, suscripción | Apache-2.0 / licencias por voz |
+| Coste | Gratuito, salvo el PRO de Spaces si se usa allí | Pago por crédito o plan | Gratuito |
+| Clonación | Básica, por conversión de tono (OpenVoice V2) | Clonación instantánea de calidad profesional según el autor | No integrada en Kokoro |
+| Emoción | Ajustes de velocidad, tono y ecualización | Etiquetas de audio en modelos recientes | Limitada |
+| Dubbing, subtítulos y separación | Incluidos en la misma aplicación | Dubbing Studio disponible en planes | Requiere combinación manual con Whisper y Demucs |
+| Integración con agentes | Servidor MCP para Claude | API REST comercial | Requiere desarrollo propio |
 
 ## Limitaciones y advertencias
-- No genera música ni canciones con IA; la función de alineación de letras solo sincroniza letras sobre un audio existente.
-- La clonación de voz no alcanza la calidad de servicios comerciales como ElevenLabs.
-- Las emociones son ajustes de velocidad, pitch y EQ, no emoción "actuada" real; los 32 efectos de sonido están predefinidos por código y no se generan por prompt.
-- El doblaje solo cubre hindi ↔ inglés (o resíntesis en el mismo idioma); la traducción es automática y conviene revisar las líneas tras "Transcribe + Translate".
-- Solo se deben clonar voces propias o con permiso explícito; el proyecto no incluye mecanismos de verificación de consentimiento.
-- En Hugging Face Spaces, el uso requiere plan PRO y los Spaces de CPU básica se suspenden tras 48 horas de inactividad.
-- Las voces clonadas guardadas se pierden al reiniciar el Space porque el disco se limpia.
-- Al ejecutarse en local con túnel de Cloudflare, el servicio solo está disponible mientras el equipo está encendido y la ventana abierta; el enlace cambia en cada arranque.
-- No se han publicado métricas objetivas de calidad (MOS, WER) ni datos de sesgo lingüístico o de pronunciación más allá de la validación con Whisper de las mezclas hindi.
-- Los idiomas soportados se limitan a hindi e inglés; no hay información sobre otros idiomas.
-- La licencia MIT del proyecto no exime de cumplir las licencias de los componentes subyacentes (Apache-2.0, MIT) ni las de las voces Piper utilizadas.
+- **No es un modelo propio**: el repositorio no publica pesos ni arquitectura de un modelo «surtoon»; es una aplicación sobre Kokoro, Piper, OpenVoice V2, faster-whisper, Demucs y Helsinki. Cualquier evaluación de rendimiento depende de esos modelos y no de un artefacto nuevo.
+- **Sin benchmarks**: no hay MOS, WER, latencias ni comparaciones objetivas; las afirmaciones de calidad del model card proceden del autor.
+- **Emoción simplificada**: el propio autor advierte de que la emoción equivale a velocidad, tono y ecualización, no a actuación emocional real.
+- **Efectos deterministas**: los 32 efectos de sonido están generados por código, no por un modelo de audio generativo, y no se pueden ampliar sin tocar el código.
+- **Clonación de baja fidelidad**: el autor indica que no alcanza la clonación profesional; además, las voces clonadas se pierden al reiniciar el Space porque el disco se vacía.
+- **Idiomas restringidos**: el dubbing solo funciona en hindi e inglés; no se documentan más idiomas y la traducción es automática, por lo que el autor recomienda revisar las líneas generadas.
+- **Alucinaciones y errores de transcripción**: la transcripción con faster-whisper y la traducción automática pueden contener errores, especialmente con nombre propios o audio con ruido; conviene verificarlas antes de publicar.
+- **Disponibilidad de hardware**: en Hugging Face, Gradio Spaces requiere plan PRO según el autor; en CPU basic la aplicación se suspende tras 48 horas sin uso.
+- **Uso local**: el acceso desde Claude exige que el portátil esté encendido y la ventana activa, y el enlace del túnel de Cloudflare cambia en cada arranque, obligando a actualizar el conector.
+- **Licencias de componentes**: aunque el proyecto es MIT, cada modelo heredado conserva su licencia (Apache-2.0 en Kokoro, MIT en OpenVoice V2, demucs, faster-whisper); hay que revisar las licencias de las voces Piper y de las grabaciones usadas para clonar.
+- **Ética y legalidad**: el autor indica que solo deben clonarse voces propias o con permiso; no hay filtros técnicos que lo impidan.
+- **Sin datos de popularidad ni uso**: 0 descargas y 0 likes; la aplicación es recién creada (2026-12-23) y su mantenimiento a medio plazo no está garantizado.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/shivpooja/surtoon-voice
-- Kokoro (Apache-2.0): no se proporciona URL en la información disponible
-- OpenVoice V2 (MIT, MyShell): no se proporciona URL en la información disponible
-- faster-whisper (MIT): no se proporciona URL en la información disponible
-- Demucs (MIT): no se proporciona URL en la información disponible
-- Helsinki-NLP opus-mt en-hi / hi-en (Apache-2.0): no se proporciona URL en la información disponible
-- Piper voices: no se proporciona URL en la información disponible
+- [Modelo y Space en Hugging Face](https://huggingface.co/shivpooja/surtoon-voice)
+- Enlace MCP del Space: `https://<usuario>-<nombre-del-space>.hf.space/gradio_api/mcp/` (el nombre exacto depende del despliegue del autor)
+- Documentación de despliegue en Oracle Cloud: archivo `ORACLE_SETUP.md` incluido en el repositorio
+- Scripts de arranque local: `start_windows.bat` y `start_mac.sh` incluidos en el repositorio
+- Dependencias citadas: Kokoro (Apache-2.0), voces Piper, OpenVoice V2 de MyShell (MIT), faster-whisper (MIT), Demucs (MIT) y Helsinki (alineado forzado)
+- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales enlazados por el autor

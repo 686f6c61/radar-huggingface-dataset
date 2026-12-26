@@ -1,96 +1,89 @@
 # FlagRelease/Xing4.0-29B-A4B-BF16-mthreads-FlagOS
 
 ## Resumen
+Xing4.0-29B-A4B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por China Telecom Artificial Intelligence Technology, presentado como la nueva generación de la familia Xingchen (TeleChat1-3) y orientado a escenarios de agentes de IA. El modelo anuncia 29.000 millones de parámetros totales con solo 4.000 millones activos por token, y un contexto nativo de 256K tokens extensible a 512K.
 
-Xing4.0-29B-A4B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por China Telecom Artificial Intelligence Technology Co., Ltd., presentado como la nueva generación de la familia Xingchen (Xingchen 4.0) y construido sobre la serie TeleChat1-3. Está disenado especificamente para escenarios de agentes de IA: tareas de horizonte largo, planificacion multi-paso, invocacion de herramientas y cadenas de razonamiento complejas. Con 29B parametros totales y solo 4B activos por token, busca ofrecer capacidades de agente a un coste computacional relativamente bajo.
+Esta publicación concreta, alojada en el repositorio FlagRelease, es una de las adaptaciones de precisión BF16 realizadas por la comunidad FlagOS sobre hardware Moore Threads (mthreads), con un stack preconfigurado basado en FlagTree, FlagGems y SGLang. El modelo se presenta como el primer modelo de decenas de miles de millones de parámetros entrenado íntegramente con cómputo y frameworks nacionales (chinos), y ha sido adaptado a nueve plataformas de chips distintas.
 
-La arquitectura combina mHC (multi-head compression, segun la nomenclatura del autor), MLA (Multi-head Latent Attention) y MTP (Multi-Token Prediction), y soporta de forma nativa una ventana de contexto de 256K tokens, extensible hasta 512K. El modelo se presenta como el primer modelo de decenas de miles de millones de parametros entrenado integramente en potencia de computo y frameworks domesticos chinos.
-
-La version concreta de esta ficha es el artefacto `Xing4.0-29B-A4B-BF16-mthreads-FlagOS`, publicado por la comunidad FlagOS: una adaptacion multi-chip verificada para las GPU Moore Threads (MTT S5000) en precision BF16, con scripts e imagen Docker listos para despliegue. La adaptacion cubre nueve plataformas de chips (T-Head, NVIDIA, Moore Threads, Huawei Ascend, MetaX, Hygon, Iluvatar CoreX, Tsingmicro y ARM), de las cuales siete operan en BF16 y ARM dispone de una variante cuantizada W4A8.
+Su relevancia ahora radica en la combinación de un tamaño de activación bajo (4B parámetros activos), un contexto muy amplio y un soporte explícito para planificación multi-paso e invocación de herramientas, lo que permite desplegar capacidades de agente en infraestructura no-NVIDIA sin renunciar a un contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con mHC + MLA + MTP (transformer con atencion latente y prediccion multi-token) |
-| Parametros totales | 31.215.031.088 (~29B, segun safetensors) |
-| Parametros activos | ~4B |
-| Longitud de contexto | 256K tokens nativo, extensible a 512K |
-| Tipos de cuantizacion | BF16 (esta variante); W4A8 disponible en la variante ARM |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con custom_code) |
+| Arquitectura | MoE con mHC + MLA + MTP (según la model card; detalles internos no disponibles) |
+| Parametros totales | 29B (dato de la model card; recuento del repo sin verificar) |
+| Parametros activos | 4B (MoE) |
+| Longitud de contexto | 256K nativo, extensible a 512K |
+| Tipos de cuantizacion | BF16 en esta variante; existe una variante W4A8 para ARM en el ecosistema FlagOS |
+| Idiomas soportados | chino (zh) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (custom_code) |
+| Tamaño del repositorio | 124,9 GB |
+| Entrada en pipeline HF | no disponible |
+| Descargas / likes | 54 / 1 |
 
 ## Arquitectura y entrenamiento
+La model card indica que Xing4.0-29B-A4B se construye sobre la serie TeleChat1-3 y emplea una arquitectura MoE con mHC, MLA (atención latente multi-cabeza) y MTP (multi-token prediction). Los datos de entrenamiento (número de tokens, composición del dataset, fases de RLHF o DPO) no están disponibles en la información proporcionada.
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) con 29B parametros totales y aproximadamente 4B activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. Sobre el backbone transformer incorpora tres componentes destacados por el autor: MLA (Multi-head Latent Attention), orientada a comprimir el estado KV y hacer viable el contexto largo; mHC, un mecanismo de compresion multi-cabeza con implementaciones especificas para entrada y salida (variables `XINGCHEN4_MHC_HIN_IMPL` y `XINGCHEN4_MHC_HOUT_IMPL` en el runtime); y MTP (Multi-Token Prediction), que permite predecir varios tokens por paso y suele aprovecharse para decodificacion especulativa.
-
-Segun la model card, el entrenamiento se realizo integramente sobre potencia de computo y frameworks domesticos chinos, partiendo de la serie TeleChat1-3. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La adaptacion FlagOS anade una capa de portabilidad: kernels propios (FlagGEMS), backend de comunicacion FlagCX y dispatcher por operador, con verificacion de consistencia de precision frente al stack nativo de NVIDIA (los resultados de Math-500 coinciden en un margen de 0,6 puntos).
+Se destaca que el modelo fue entrenado íntegramente con potencia de cómputo y frameworks domésticos (China), y que la comunidad FlagOS realizó una adaptación multi-chip el mismo día del lanzamiento, con alineación de precisión y validación de despliegue en nueve plataformas: T-Head, NVIDIA, Moore Threads, Huawei Ascend, MetaX, Hygon, Iluvatar CoreX, Tsingmicro y ARM. Siete de ellas operan en BF16 y ARM ofrece una versión cuantizada W4A8. Esta variante concreta corresponde a Moore Threads y utiliza un stack validado con FlagTree 0.6.0, FlagGems 5.x, plugin-FL sglang_fl 0.1.0, MUSA 4.3.5 y SGLang 0.5.18 sobre GPU MTT S5000.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento complejo, con soporte de cadenas de razonamiento largas (hasta 99.000 tokens de finalizacion configurados en el runtime).
-- Razonamiento matematico y cientifico de nivel avanzado (Math-500 y GPQA Diamond reportados por el autor).
-- Capacidades de agente: planificacion multi-paso, tareas de horizonte largo y ejecucion de cadenas de razonamiento complejas.
-- Invocacion de herramientas (tool calling / function calling) como capacidad de diseno central del modelo.
-- Contexto largo nativo de 256K tokens, extensible a 512K, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Multilinguee limitado a chino e ingles.
-- Capacidades de codigo e ingenieria: el autor indica optimizacion especifica para tareas de ingenieria complejas, aunque no se publican benchmarks de codigo en la informacion disponible.
-- No se documentan capacidades de vision, audio ni modo "thinking" explicito en la informacion disponible.
+- Generación de texto y razonamiento en chino e inglés.
+- Capacidad de agente: planificación multi-paso, invocación de herramientas (tool calling) y ejecución de cadenas de razonamiento complejas según la model card.
+- Gestión de tareas de largo horizonte gracias al contexto de 256K (hasta 512K).
+- Diseño orientado a tareas complejas de ingeniería.
+- Modo de predicción multi-token (MTP) en la arquitectura, según la nomenclatura de la model card.
+- Capacidades de visión, audio, matemáticas o código no están detalladas en la información disponible.
 
 ## Casos de uso
-
-- Agentes autonomos de ingenieria de software: el modelo puede planificar refactorizaciones o migraciones multi-paso, invocar herramientas de build y test, y mantener el estado a lo largo de tareas largas gracias a su contexto de 256K tokens y a su entrenamiento orientado a agentes.
-- Orquestacion de pipelines con tool calling: integrado como planificador central que decide que API, script o servicio invocar en cada paso, aprovechando la invocacion de funciones nativa y el razonamiento multi-paso.
-- Analisis de repositorios y documentacion extensa: con 256K-512K tokens de contexto puede procesar arboles de codigo, especificaciones e historiales de incidencias en una sola pasada, sin troceado agresivo.
-- Atencion al cliente automatizada en chino e ingles: conversaciones multi-turno con memoria larga, escalado a agentes humanos mediante tool calling y consulta a bases de conocimiento internas.
-- Asistencia en investigacion tecnica y matematica: resolucion de problemas de nivel competicion (Math-500) y preguntas cientificas de posgrado (GPQA Diamond), util en entornos educativos o de I+D.
-- Despliegue en infraestructura no-NVIDIA: la variante FlagOS para Moore Threads permite ejecutar el modelo en clusters MTT S5000 en BF16 con vLLM/SGLang, relevante para organizaciones con requisitos de soberania tecnologica o de cadena de suministro.
-- Procesamiento por lotes de documentos largos: clasificacion, extraccion y resumen de contratos o informes de decenas de miles de tokens con una sola llamada.
+- Agentes autónomos de múltiples pasos: el modelo puede mantener estado a lo largo de cadenas largas de acciones (llamadas a API, lectura de resultados, replanificación) gracias a la ventana de 256K tokens y al soporte explícito de tool calling.
+- Atención al cliente bilingüe chino/inglés: gestión de conversaciones multi-turno con historial extenso sin truncar, apto para sectores con documentación larga de referencia.
+- Automatización de tareas de ingeniería: el modelo se describe optimizado para tareas complejas de ingeniería; puede usarse para generar, revisar y transformar código con contexto de repositorios extensos.
+- Análisis de documentos largos: contratos, informes técnicos o expedientes que superan la ventana de modelos de 32K–128K, aprovechando la extensión a 512K.
+- Despliegue en infraestructura no-NVIDIA: la variante Moore Threads (MTT S5000) permite ejecutar inferencia sobre aceleradores nacionales con BF16 mediante el stack FlagOS y el contenedor FlagOS-MThreads.
+- Evaluación y arnés de benchmarking reproductible: el repositorio incluye los resultados de validación frente al stack nativo NVIDIA (Math_500 y MMLU), útil como caso de verificación de consistencia numérica al migrar de hardware.
+- Prototipado de copilotos de razonamiento en entornos con requisitos de contexto muy largo y presupuesto de cómputo por token reducido (4B parámetros activos).
 
 ## Benchmarks y rendimiento
 
-| Metrica | NVIDIA (stack nativo) | Moore Threads (FlagOS) |
-|---|---|---|
-| GPQA Diamond | 62,63 | en evaluacion |
-| Math-500 | 84,80 | 84,20 |
+| Metrica | Xing4.0-29B-A4B-Nvidia-Origin | Xing4.0-29B-A4B-MThreads-FlagOS |
+|---|---:|---:|
+| Math_500 | 97,4 | 95,8 |
+| MMLU | 85,72 | 84,24 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks de agente (por ejemplo, SWE-bench o tau-bench), a pesar de que el modelo se posiciona para escenarios de agente.
+La columna NVIDIA baseline remite a FlagEval (enlace en la sección de enlaces). No se han publicado más resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: aproximadamente 62,4 GB de pesos (el repositorio ocupa 62,4 GB), mas estado KV y overhead del runtime; en la practica requiere multiples GPU.
-- Configuracion de referencia del autor: 8x MTT S5000 (Moore Threads) con MUSA 4.3.5, driver MThreads 3.3.5 y contenedor Docker con vLLM 0.10.1 y SGLang 0.5.18.
-- En GPUs NVIDIA: variante BF16 desplegable en 8x A100 80 GB o 8x H100; no se documenta una configuracion minima oficial en la informacion disponible.
-- No cabe en GPU de consumo individual en BF16. La variante W4A8 (publicada para ARM) reduce el requisito, pero no se detalla su huella de memoria ni si existe una version GGUF para llama.cpp u Ollama.
-- Opciones de despliegue documentadas: SGLang con backend FlagCX y FlagGEMS, vLLM (incluido en la imagen FlagOS) y descarga via ModelScope. No se documentan integraciones con TGI, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles. El runtime fija `SGLANG_SAFE_MAX_COMPLETION_TOKENS=99000` y desactiva `TORCH_COMPILE_DISABLE=1`, lo que sugiere margen de optimizacion pendiente en el stack Moore Threads.
+- Esta variante está validada sobre 8 tarjetas Moore Threads MTT S5000 en BF16. El tamaño del repositorio (124,9 GB) permite estimar la huella de pesos en BF16; la VRAM adicional para KV cache depende de la longitud de contexto configurada (no disponible cifra concreta).
+- El ejemplo de despliegue usa `MUSA_VISIBLE_DEVICES=0,1,2,3`, cuatro dispositivos, aunque el entorno documentado especifica MTT S5000 x8.
+- GPU recomendadas: la documentación no detalla otras GPU; NVIDIA se menciona como stack de referencia ("Nvidia-Origin"), sin modelo concreto.
+- Encaje en GPU de consumo: no disponible en la información proporcionada (no se ofrecen cifras de VRAM por cuantización para esta variante BF16).
+- Opciones de despliegue: contenedor FlagOS-MThreads con SGLang 0.5.18 + plugin-FL sglang_fl 0.1.0 (backend flagcx) sobre MUSA; se mencionan también vLLM 0.10.1 y PyTorch 2.9 en la imagen. No se documentan llama.cpp u Ollama para esta variante.
+- Latencia y throughput: no disponibles; el repositorio no publica cifras de tokens/s.
 
 ## Comparativa con modelos similares
+La información proporcionada no incluye comparativas con modelos de terceros. Como alternativas de referencia de perfil MoE con ~30B totales y baja activación pueden considerarse Mixtral 8x7B, Qwen3-30B-A3B o DeepSeek-V2-Lite, pero no se dispone de datos en esta ficha para comparar rendimiento con ellos.
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Datos comparativos |
 |---|---|---|---|---|---|
-| Xing4.0-29B-A4B | ~29B | ~4B | 256K (512K ext.) | Apache 2.0 | Enfoque agente, entrenamiento en computo domestico chino |
-| Qwen3-30B-A3B | ~30B | ~3B | 128K (extensible) | Apache 2.0 | MoE comparable en escala; no disponible en la informacion proporcionada para comparar rendimiento |
-| DeepSeek-V3 | ~671B | ~37B | 128K | Licencia propia | Mucho mayor escala; no comparable directamente en coste |
-| TeleChat1-3 | no disponible | no disponible | no disponible | no disponible | Modelo base de la familia sobre la que se construye Xing4.0 |
-
-No se dispone de datos de benchmarks cruzados entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
+| Xing4.0-29B-A4B | 29B (4B activos) | 256K (512K) | Apache-2.0 | HF (FlagRelease) | Math_500 95,8; MMLU 84,24 (variante MThreads) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Idiomas: solo chino e ingles; el rendimiento en castellano y otras lenguas no esta documentado y previsiblemente sera inferior.
-- Riesgo de alucinacion: no se publican evaluaciones de factualidad ni de tasa de alucinacion; en tareas de agente con tool calling el riesgo se amplifica si el modelo invoca herramientas con argumentos incorrectos.
-- Sesgos: no se documenta ninguna evaluacion de sesgo, toxicidad o alineacion en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el artefacto incluye `custom_code`, por lo que conviene auditar el codigo remoto antes de desplegarlo en produccion.
-- Madurez del stack: la variante FlagOS para Moore Threads tiene verificacion de precision parcial (GPQA Diamond aun "en evaluacion") y depende de una imagen Docker concreta con vLLM 0.10.1 y SGLang 0.5.18; la compatibilidad con versiones futuras no esta garantizada.
-- Configuracion delicada: el arranque exige numerosas variables de entorno (FlagGEMS, FlagCX, blacklists de operadores, sanitizacion de NaN en logits), lo que incrementa el riesgo operativo.
-- Adopcion muy baja: 24 descargas y 1 like en Hugging Face en la fecha de consulta; no hay ecosistema comunitario consolidado ni versiones GGUF/AWQ ampliamente probadas.
-- Contexto largo: aunque se declaran 256K-512K tokens, no se publican resultados de pruebas tipo "needle in a haystack" que validen la recuperacion efectiva a esas longitudes.
+- Sesgos conocidos: no disponibles en la documentación; el entrenamiento íntegramente con cómputo doméstico chino y corpus zh/en sugiere posible sesgo hacia datos chinos y cobertura limitada fuera de esos dos idiomas.
+- Riesgo de alucinación: no evaluado en la documentación; en tareas de agente con tool calling y planificación, conviene validar las salidas con verificación externa.
+- Idiomas: solo chino e inglés están declarados; no hay soporte documentado para castellano u otros idiomas.
+- Restricciones de licencia: Apache-2.0, uso comercial permitido con obligación de conservar aviso de licencia. Los componentes del stack FlagOS y MUSA/MTT pueden tener licencias propias que deben revisarse por separado.
+- Caveat de despliegue: la variante está fuertemente acoplada al stack Moore Threads/MUSA y a variables de entorno específicas (SGLANG_FL_*, XINGCHEN4_MHC_*, MUSA_LAUNCH_BLOCKING, etc.); migrarla a otro hardware exige usar las variantes correspondientes publicadas en FlagRelease, no este repositorio.
+- El recuento de parámetros de 29B/4B proviene de la model card y no está verificado por la plataforma; no debe inferirse VRAM a partir de él.
+- El modelo usa `custom_code`, por lo que requiere confiar en código remoto (`trust_remote_code`) al cargarlo.
+- Algunas métricas de la model card aparecen truncadas en la información del repositorio (por ejemplo, variables de entorno relacionadas con mHC); consultar la model card original para el detalle completo.
+- No hay datos publicados de seguridad, latencia en producción ni de rendimiento fuera de Math_500 y MMLU.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/FlagRelease/Xing4.0-29B-A4B-BF16-mthreads-FlagOS
-- ModelScope (pesos, segun la model card): descarga via `modelscope download --model FlagRelease/Xing4.0-29B-A4B-BF16-mthreads-FlagOS`
-- Imagen Docker FlagOS: `harbor.baai.ac.cn/flagrelease-public/xing4.0-29b-a4b-mthreads001-gems0.0-tree0.6.0-cx0.13.0-pluginnone-vllm0.10.1-sglang0.5.18-sglangfl0.1.0-cp310-pt29-musa43-x64-3.3.5-server:202611031916`
-- Paper, blog o repositorio oficial de China Telecom: no disponibles en la informacion proporcionada.
+- FlagEval (evaluación de referencia del baseline NVIDIA): https://flageval.baai.ac.cn/#/eval/detail?id=3890
+- Contenedor FlagOS-MThreads (registro): harbor.baai.ac.cn/flagrelease-public/xing4.0-29b-a4b-mthreads001-gems0.0-tree0.6.0-cx0.13.0-pluginnone-vllm0.10.1-sglang0.5.18-sglangfl0.1.0-cp310-pt29-musa43-x64-3.3.5-server:xing4.0-29b-a4b-mthreads-20261217
+- Descarga vía ModelScope: `modelscope download --model FlagRelease/Xing4.0-29B-A4B-BF16-mthreads-FlagOS --local_dir /data/Xing4.0-29B-A4B`
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la información proporcionada.

@@ -2,57 +2,56 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-oQ2.5e-mtp es una cuantizacion en formato MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por VeryBoringDataCo. Se trata de una variante de pesos mixtos a nivel oQ2.5 en modo enhanced (con matriz de importancia) generada con el cuantizador oMLX v0.8.6rc2, que conserva la cabeza de prediccion multi-token (MTP) y el tower de vision del modelo base.
+NemoChonk-Nano-95B-A7B-Preview-oQ2.5e-mtp es una cuantizacion MLX del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, realizada por VeryBoringDataCo con el cuantizador de precision mixta oQ de oMLX en el nivel oQ2.5e. El modelo base pertenece a Mistral AI y esta disenado para tareas de image-text-to-text, es decir, entrada combinada de imagen y texto con generacion de texto, con soporte conversacional y una ventana de contexto de 32.768 tokens en la evaluacion publicada.
 
-El checkpoint ocupa 42,4 GB en disco (39,423 GiB de almacenamiento real) y tiene un promedio efectivo de 3,381 bits por peso sobre 100,162B de pesos logicos: 95,192B corresponden al modelo de lenguaje, 1,670B al modulo de vision y 3,300B a la cabeza MTP. Es un modelo multimodal image-text-to-text orientado a Apple silicon, con soporte para 49 idiomas, incluidos el castellano, el catalan y el euskera.
+La relevancia de esta version radica en que comprime un modelo de 100.162B parametros logicos a 39,423 GiB de almacenamiento (3,381 bits por peso efectivos), preservando la cabeza de prediccion multi-token (MTP) y la torre de vision. Esto permite ejecutar un modelo de gran escala en hardware Apple Silicon con memoria unificada, manteniendo un rendimiento competitivo en LiveCodeBench v6 (72,6% de mediana en tres ejecuciones).
 
-Su relevancia radica en que permite ejecutar un modelo de ~95B de parametros totales con ~7B activos (segun la nomenclatura A7B del nombre) en equipos Apple con memoria unificada, manteniendo la cabeza MTP para decodificacion especulativa y una evaluacion publicada en LiveCodeBench v6 del 72,6% (mediana de tres ejecuciones).
+El modelo esta orientado a desarrolladores que necesitan desplegar modelos de razonamiento y codigo de gran tamano en entornos locales con restricciones de memoria, aprovechando la cuantizacion mixta por importancia para asignar mas bits a las capas criticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con mezcla de expertos (MoE) segun la nomenclatura A7B; detalles internos no disponibles |
-| Parametros totales | 100,162B logicos en el checkpoint cuantizado (95,192B LM + 1,670B vision + 3,300B MTP); el recuento del modelo base no esta verificado |
-| Parametros activos | No disponible (la nomenclatura A7B sugiere ~7B, sin confirmar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | oQ2.5e (niveles oQ2e, oQ2.5e, oQ2.7e, oQ3e, oQ3.5e y oQ4e disponibles); mezcla de affine 2-bit, affine 3-bit, MXFP4, affine 8-bit y BF16 con grupo 64 (MXFP4 grupo 32) |
-| Idiomas soportados | 49: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
-| Licencia | mistral-5-ecosystem-open-weight-license |
+| Arquitectura | Transformer multimodal (lenguaje + vision) con cabeza MTP; no disponible el detalle exacto del backbone |
+| Parametros totales | 100.162B logicos (95.192B lenguaje, 1.670B vision, 3.300B cabeza MTP) |
+| Parametros activos | 7B (segun la nomenclatura A7B; no disponible el desglose oficial de expertos) |
+| Longitud de contexto | 32.768 tokens (usado como limite de salida en evaluacion); no disponible la longitud maxima de contexto de entrada |
+| Tipos de cuantizacion | oQ2.5e (precision mixta por importancia): affine 2-bit grupo 64, affine 3-bit grupo 64, MXFP4 grupo 32, affine 8-bit grupo 64, BF16 y FP32 residual; media efectiva de 3,381 bits/peso |
+| Idiomas soportados | 50 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other" en Hugging Face) |
 | Formato de pesos | MLX safetensors (Apple silicon) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, del que esta ficha solo documenta la cuantizacion. La arquitectura es un transformer multimodal de tipo image-text-to-text con mezcla de expertos: el checkpoint almacena 95,192B de pesos en el modelo de lenguaje, 1,670B en el tower de vision y 3,300B en una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa. Los pesos de los expertos enrutados del modelo base ya venian almacenados en formato MXFP4 de 4 bits, lo que limita los niveles de cuantizacion disponibles (oQ no ofrece niveles superiores a 4).
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo multimodal de arquitectura transformer con aproximadamente 100.162B parametros logicos, de los cuales 95.192B corresponden al modelo de lenguaje, 1.670B a la torre de vision y 3.300B a la cabeza de prediccion multi-token (MTP). La nomenclatura A7B indica que se activan aproximadamente 7B parametros por token, lo que sugiere una arquitectura de mezcla de expertos (MoE), aunque la model card no detalla el numero ni la configuracion exacta de expertos.
 
-La cuantizacion se realizo con oMLX v0.8.6rc2 en nivel oQ2.5e (modo enhanced con matriz de importancia), grupo 64, usando el conjunto de calibracion `oqe_code_multilingual` (128 muestras de 512 tokens, semilla por defecto). La asignacion de bits por tensor queda registrada en `config.json`. La distribucion resultante es: 61,203B en affine 2-bit (2,50 bits/peso efectivos), 28,991B en affine 3-bit (3,50), 3,221B en MXFP4 (4,25), 4,997B en affine 8-bit (8,50) y 1,750B en BF16 (16,00). El proceso es determinista: reconstruir el nivel oQ2.7e con la misma configuracion y version de oMLX produjo pesos identicos bit a bit. No se indica si el modelo base recibio RLHF, DPO ni datos de entrenamiento concretos.
+La cuantizacion oQ2.5e se realizo con oMLX v0.8.6rc2 en modo "enhanced", que emplea una matriz de importancia para decidir que pesos conservan mayor precision. Se uso el conjunto de calibracion integrado `oqe_code_multilingual` con 128 muestras de 512 tokens y una semilla por defecto. El grupo de cuantizacion es de 64 (32 en MXFP4) y la asignacion de bits por tensor esta registrada en `config.json`. La cuantizacion es determinista: reconstruir el nivel oQ2.7e-mtp con los mismos ajustes produjo pesos identicos bit a bit. La model card no aporta informacion sobre los datos de entrenamiento del modelo base, si hubo RLHF/DPO ni detalles del dataset original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal: el pipeline es image-text-to-text e incluye tower de vision, por lo que acepta imagenes junto con texto.
-- Razonamiento con modo thinking activable (etiquetas think), usado en la evaluacion de LiveCodeBench v6.
-- Generacion de codigo: evaluado en LiveCodeBench v6 con ejecucion contra tests publicos y ocultos.
-- Decodificacion especulativa mediante la cabeza MTP conservada en el checkpoint.
-- Multilingue: 49 idiomas declarados en la model card, con cobertura amplia de lenguas europeas, asiaticas y de la India.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Generacion de codigo, evaluada en LiveCodeBench v6 con resultados medidos (72,6% de mediana).
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text) con torre de vision incluida.
+- Modo de razonamiento extendido ("thinking on"), usado en la evaluacion publicada.
+- Soporte de 50 idiomas, incluidos espanol, ingles, frances, aleman, portugues, italiano, japones, coreano, ruso, chino, arabe, hindi, turco, vietnamita y muchos otros.
+- Cabeza de prediccion multi-token (MTP) preservada, orientada a decodificacion especulativa o aceleracion de generacion.
+- No hay informacion disponible sobre soporte de tool calling, function calling o capacidades de agentes en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple silicon: el checkpoint esta en MLX safetensors y se sirve con oMLX, por lo que encaja en flujos de trabajo sobre Mac con memoria unificada, incluido un Mac Studio M5 Ultra de 256 GB donde el modelo consume entre 45 y 60,5 GB de pico segun el nivel de cuantizacion.
-- Asistente de programacion con razonamiento: en LiveCodeBench v6 obtiene 72,6% en modo thinking con 32.768 tokens de salida maxima, lo que lo hace util para generar y validar funciones completas contra tests.
-- Analisis de documentos con imagenes: al ser image-text-to-text con tower de vision incluido, puede procesar capturas, diagramas o paginas escaneadas junto a instrucciones en texto.
-- Atencion al cliente multilingue: cubre 49 idiomas, incluidos castellano, catalan y euskera, lo que permite atender consultas en lenguas regionales sin modelos adicionales.
-- Despliegue con decodificacion especulativa: la cabeza MTP conservada acelera la generacion de secuencias largas, util en tareas de resumen o traduccion con salidas extensas.
-- Evaluacion comparativa de cuantizaciones: el autor publica seis niveles oQ con la misma configuracion, lo que permite medir el compromiso entre tamano (38,7 GB en oQ2e frente a 58,5 GB en oQ4e) y calidad (69,1% frente a 73,7% en LiveCodeBench v6).
-- Prototipado en entornos con memoria limitada: con 42,4 GB en disco y un pico medido de 48,0 GB en la evaluacion, es viable en estaciones con 64 GB o mas de memoria unificada.
+- Generacion de codigo asistida en entornos locales: con un 72,6% en LiveCodeBench v6, el modelo puede resolver problemas de programacion competitiva y tareas de generacion de codigo en un Mac con memoria unificada, sin depender de la nube.
+- Razonamiento en modo thinking para depuracion de codigo: el modo de razonamiento extendido permite analizar trazas de error y proponer correcciones en pipelines de desarrollo local.
+- Analisis de imagenes con descripcion textual: al incluir torre de vision, puede procesar capturas de pantalla, diagramas o documentos escaneados y generar descripciones o extraer informacion en texto.
+- Asistentes conversacionales multilingues: los 50 idiomas soportados permiten desplegar atencion al cliente o asistentes internos en castellano y otras lenguas europeas y asiaticas.
+- Prototipado de aplicaciones de IA en Apple Silicon: al estar en formato MLX safetensors, se integra directamente en el ecosistema de Apple para experimentacion e investigacion local.
+- Evaluacion de tecnicas de decodificacion especulativa: la preservacion de la cabeza MTP permite investigar y medir aceleraciones de generacion en entornos controlados.
+- Procesamiento de documentacion tecnica multilingue: con 32.768 tokens de salida y contexto amplio, puede resumir o traducir documentacion extensa en varios idiomas.
 
 ## Benchmarks y rendimiento
 
-LiveCodeBench v6 (175 problemas, ejecucion contra tests publicos y ocultos, harness local independiente, thinking activado, muestreo determinista, 32.768 tokens de salida maxima, 4 peticiones en paralelo, servido con oMLX). Mediana de tres ejecuciones:
+Los datos publicados corresponden a una evaluacion local propia con LiveCodeBench v6 (175 problemas), puntuados ejecutando cada programa contra pruebas publicas y ocultas. No es una entrada oficial de leaderboard.
 
-| Nivel | Tamano | LiveCodeBench v6 | Cortados por limite | Minutos por ejecucion | Memoria pico | Tokens de salida |
+| Nivel | Tamano | LiveCodeBench v6 | Cortes por limite | Minutos/ejecucion | Memoria pico | Tokens de salida |
 |---|---|---|---|---|---|---|
 | oQ2e-mtp | 38,7 GB | 69,1% | 46 de 175 | 184 | 45,0 GB | 2.603.539 |
 | oQ2.5e-mtp (este repo) | 42,4 GB | 72,6% | 35 de 175 | 162 | 48,0 GB | 2.278.574 |
@@ -61,52 +60,56 @@ LiveCodeBench v6 (175 problemas, ejecucion contra tests publicos y ocultos, harn
 | oQ3.5e-mtp | 52,4 GB | 72,6% | 39 de 175 | 151 | 55,1 GB | 2.265.703 |
 | oQ4e-mtp | 58,5 GB | 73,7% | 35 de 175 | 152 | 60,5 GB | 2.121.184 |
 
-Las tres ejecuciones de este repositorio dieron 73,1%, 72,6% y 72,6%. El autor advierte que diferencias de pocos puntos entre niveles estan dentro de la variacion entre builds: reconstruir oQ2.7e con otras semillas de calibracion dio 76,0% y 73,1% frente al 72,0% publicado. Solo oQ2e-mtp es claramente inferior.
+Las tres ejecuciones de este repo obtuvieron 73,1%, 72,6% y 72,6%. La model card advierte que diferencias de pocos puntos entre niveles estan dentro de la variacion entre builds (reconstruir oQ2.7e-mtp con otras semillas dio 76,0%, 73,1%, 76,0% y 76,6% frente al 72,0% del build por defecto); solo oQ2e-mtp es claramente inferior. No se han publicado resultados de MMLU, GSM8K ni HumanEval en la informacion disponible.
 
-Rendimiento medido en un Mac Studio (M5 Ultra, 256 GB) con oMLX v0.8.6rc2, prompt de 8K y generacion de 1.024 tokens por peticion:
+Metricas de velocidad en Mac Studio (M5 Ultra, 256 GB) con oMLX v0.8.6rc2, prompt de 8K y generacion de 1.024 tokens:
 
-| Prompt | Peticiones en paralelo | Prefill tok/s | Salida tok/s | Tiempo total | Memoria pico |
+| Prompt | Solicitudes paralelas | Prefill (tok/s) | Salida (tok/s) | Tiempo total | Memoria pico |
 |---|---|---|---|---|---|
 | 8K | 1 | 4.440 | 104 | 9,9 s | 47,7 GB |
 | 8K | 2 | 4.040 | 118 | 17,4 s | 48,8 GB |
 | 8K | 4 | 4.035 | 171 | 23,9 s | 53,4 GB |
-| 8K | 8 | 3.952 | 221 | no disponible | no disponible |
+| 8K | 8 | ~3.900 (dato truncado en la fuente) | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- Memoria: el checkpoint ocupa 42,4 GB en disco; en pruebas reales el pico de memoria fue de 47,7 GB con una peticion y de 53,4 GB con cuatro peticiones en paralelo. En la evaluacion de LiveCodeBench el pico fue de 48,0 GB.
-- GPU recomendadas: el formato es MLX safetensors para Apple silicon; el autor ha medido sobre un Mac Studio con M5 Ultra y 256 GB de memoria unificada.
-- GPU consumer: no es un checkpoint GGUF ni CUDA, por lo que no se puede ejecutar directamente en GPUs NVIDIA consumer con llama.cpp o vLLM segun la informacion disponible. En Apple silicon requiere equipos con al menos ~64 GB de memoria unificada para cubrir el pico medido.
-- Opciones de despliegue: oMLX v0.8.6rc2 es el runtime usado en las mediciones; no se documentan otros backends.
-- Latencia y throughput: 104 tok/s de salida con una peticion a 8K de prompt, 118 tok/s con dos, 171 tok/s con cuatro y 221 tok/s con ocho; el prefill se mantiene entre 3.952 y 4.440 tok/s.
+- VRAM/memoria unificada estimada: 42,4 GB en disco y entre 47,7 GB y 53,4 GB de memoria pico en inferencia segun la model card.
+- Hardware de referencia: Mac Studio con M5 Ultra y 256 GB de memoria unificada.
+- Formato MLX safetensors, disenado para Apple silicon; no hay informacion sobre ejecucion en GPUs NVIDIA o AMD.
+- Opciones de despliegue mencionadas: oMLX v0.8.6rc2 como servidor. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Rendimiento observado: prefill de 3.900-4.440 tok/s con prompt de 8K, salida de 104-171 tok/s segun paralelismo, con 47,7-53,4 GB de pico de memoria.
+- No cabe en GPUs de consumo convencionales de 24 GB; requiere equipos Apple con memoria unificada de al menos 64 GB (48 GB de pico observado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LiveCodeBench v6 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-oQ2.5e-mtp | 100,162B logicos (3,381 bits/peso) | No disponible | 72,6% | mistral-5-ecosystem-open-weight-license | MLX safetensors, 42,4 GB |
-| NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp | 100,162B logicos | No disponible | 69,1% | mistral-5-ecosystem-open-weight-license | MLX safetensors, 38,7 GB |
-| NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 100,162B logicos | No disponible | 73,7% | mistral-5-ecosystem-open-weight-license | MLX safetensors, 58,5 GB |
-| NemoChonk-Nano-95B-A7B-Preview (base) | No disponible | No disponible | No disponible | mistral-5-ecosystem-open-weight-license | Repositorio mistralai en Hugging Face |
+| oQ2.5e-mtp (este repo) | 100,162B logicos, ~7B activos | 32.768 tokens (salida evaluada) | LiveCodeBench v6: 72,6% | Mistral 5 Ecosystem Open-Weight License | MLX safetensors, 42,4 GB |
+| oQ2e-mtp | 100,162B logicos | igual | LiveCodeBench v6: 69,1% | igual | MLX safetensors, 38,7 GB |
+| oQ3e-mtp | 100,162B logicos | igual | LiveCodeBench v6: 73,7% | igual | MLX safetensors, 50,0 GB |
+| oQ4e-mtp | 100,162B logicos | igual | LiveCodeBench v6: 73,7% | igual | MLX safetensors, 58,5 GB |
 
-No se dispone de datos de modelos de otros fabricantes para una comparativa cruzada.
+No hay informacion disponible sobre comparativas con modelos de otros autores o familias.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion es agresiva: 61,1% de los pesos logicos estan en affine 2-bit y el promedio efectivo es de 3,381 bits/peso, lo que puede degradar tareas sensibles a precision numerica no cubiertas por LiveCodeBench.
-- Las diferencias de pocos puntos entre niveles oQ no son concluyentes: el propio autor documenta variacion de hasta 4 puntos al cambiar la semilla de calibracion.
-- El checkpoint solo es utilizable en Apple silicon con MLX; no hay versiones GGUF, AWQ ni GPTQ publicadas en la informacion disponible.
-- El recuento de parametros del modelo base no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- Riesgo de alucinacion y sesgos conocidos: no documentados en la model card.
-- La licencia es la Mistral 5 Ecosystem Open-Weight License, no una licencia open source estandar; las condiciones de uso comercial deben revisarse en LICENSE.md.
-- Longitud de contexto no disponible, lo que impide garantizar plazos de atencion en tareas de contexto largo.
-- El modelo base es un preview, por lo que su comportamiento puede cambiar en versiones posteriores.
-- En la evaluacion se cortaron 35 de 175 respuestas por alcanzar el limite de 32.768 tokens de salida; en produccion conviene prever ese caso como fallo.
+- La cuantizacion a 2,5 bits en la mayoria de pesos introduce perdida de precision frente al modelo base sin cuantizar; el propio autor senala variacion entre builds de hasta varios puntos en LiveCodeBench v6 segun las semillas de calibracion.
+- La evaluacion es local con un harness independiente, no una entrada oficial de leaderboard; los resultados no son directamente comparables con puntuaciones publicadas de terceros.
+- El modelo esta empaquetado en formato MLX safetensors para Apple silicon; su uso en GPUs NVIDIA u otros entornos puede requerir conversion y no esta documentado.
+- La licencia Mistral 5 Ecosystem Open-Weight License ("other") impone restricciones que deben revisarse en LICENSE.md antes de uso comercial; no se detallan en la informacion disponible los terminos concretos.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento en dominios fuera de codigo y multimodalidad.
+- La cabeza MTP preservada incrementa el tamano del checkpoint (3.300B parametros adicionales); si no se usa para decodificacion especulativa, representa un coste de memoria adicional.
+- La model card no documenta soporte de tool calling ni capacidades de agentes, por lo que no deben asumirse en produccion sin verificacion previa.
+- El benchmark de velocidad se midio con una configuracion concreta (M5 Ultra, 256 GB, oMLX v0.8.6rc2); el rendimiento en otros equipos Apple puede ser inferior.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/VeryBoringDataCo/NemoChonk-Nano-95B-A7B-Preview-oQ2.5e-mtp
+- Hugging Face: https://huggingface.co/VeryBoringDataCo/NemoChonk-Nano-95B-A7B-Preview-oQ2.5e-mtp
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Cuantizador oMLX: https://github.com/jundot/omlx
-- Licencia (LICENSE.md): https://huggingface.co/VeryBoringDataCo/NemoChonk-Nano-95B-A7B-Preview-oQ2.5e-mtp/blob/main/LICENSE.md
-- Otros niveles de cuantizacion enlazados en la model card: https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp, https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ2.7e-mtp, https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp, https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ3.5e-mtp, https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Hermano oQ2e-mtp: https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp
+- Hermano oQ2.7e-mtp: https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ2.7e-mtp
+- Hermano oQ3e-mtp: https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp
+- Hermano oQ3.5e-mtp: https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ3.5e-mtp
+- Hermano oQ4e-mtp: https://huggingface.co/allenfp20/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Licencia: LICENSE.md en el repositorio del modelo

@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF",
   "created_at": "2026-12-08T14:30:23.000Z",
-  "updated_at": "2026-12-18T11:42:47.000Z",
+  "updated_at": "2026-12-25T13:08:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

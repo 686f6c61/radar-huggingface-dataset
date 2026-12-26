@@ -5,7 +5,7 @@
   "author": "Drop-by-Drop",
   "url": "https://huggingface.co/Drop-by-Drop/Qwen2.5-14B-Instruct-DbyD-24W-2to4-FT",
   "created_at": "2026-12-01T05:31:18.000Z",
-  "updated_at": "2026-12-18T04:15:14.000Z",
+  "updated_at": "2026-12-19T19:37:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 103,
   "trending_score": 0,
   "parameters": 8171058176,
   "parameters_human": "8.17B",

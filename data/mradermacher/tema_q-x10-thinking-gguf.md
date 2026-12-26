@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Tema_Q-X10-Thinking-GGUF es la distribucion en formato GGUF de los pesos del modelo Tema_Q-X10-Thinking, publicada por el usuario mradermacher a partir del repositorio original temaq-org/Tema_Q-X10-Thinking. El modelo cuenta con aproximadamente 31.577.940.288 parametros (unos 31,6 mil millones) segun los metadatos del Hub, lo que lo situa en la categoria de modelos de razonamiento de gran tamano, y su nombre sugiere soporte de modo de razonamiento extendido mediante etiquetas think.
+Tema_Q-X10-Thinking-GGUF es la publicación de cuantizaciones en formato GGUF del modelo temaq-org/Tema_Q-X10-Thinking, distribuida por mradermacher (el mismo autor del ecosistema de cuantizaciones estáticas e imatrix de referencia en la comunidad). El modelo base es un transformer ajustado por instrucciones, etiquetado con capacidades de agente, multilingüe (japonés, inglés y chino) y sin censura o filtrado declarado. Cuenta con 31.577.940.288 parámetros de pesos completos (aproximadamente 31,6 mil millones), lo que lo sitúa en la franja de los 30B y lo convierte en una opción relevante para despliegues locales serios en GPU de consumo de gama alta o en servidores con una sola GPU.
 
-La relevancia de esta publicacion es practica: al tratarse de cuantizaciones GGUF estaticas, permite ejecutar un modelo de ~31,6B parametros en hardware de consumo y en entornos con llama.cpp u otros motores compatibles con GGUF, sin necesidad de GPU de datacenter. El repositorio ocupa 21,9 GB e incluye un conjunto amplio de niveles de cuantizacion, desde Q2_K hasta Q8_0 y F16, lo que ofrece un rango amplio de compromisos entre calidad y huella de memoria.
+Esta ficha se centra en el repositorio GGUF, que ofrece un abanico de cuantizaciones estáticas desde Q2_K hasta Q8_0 para ajustar el modelo a restricciones de memoria variadas. La relevancia práctica del artefacto reside en que permite ejecutar un modelo de 31,6B en entornos con llama.cpp y derivados (Ollama, LM Studio), sin necesidad de infraestructura cloud. La información pública disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y resultados de evaluación: el repositorio no detalla licencia, longitud de contexto ni benchmarks, por lo que la evaluación debe hacerse con cautela.
 
-La model card es minima: solo indica que se trata de cuantizaciones estaticas del modelo original y lista los niveles generados. No aporta informacion sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, segun el formato y el tamano; no confirmado en la informacion) |
-| Parametros totales | 31.577.940.288 (~31,6B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (inferida de los metadatos y de la family del modelo base) |
+| Parámetros totales | 31.577.940.288 (aprox. 31,6B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS (estáticas) |
+| Idiomas soportados | japonés (ja), inglés (en), chino (zh) según la model card |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas desde pesos Hugging Face) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos del Hub indican un total de 31.577.940.288 parametros y el proceso de conversion se realizo desde formato Hugging Face (convert_type: hf) con quantize_version 2 y output_tensor_quantised a 1, lo que confirma que se trata de cuantizaciones estaticas de un modelo original en safetensors.
+No se ha documentado en la información disponible la arquitectura interna específica (número de capas, dimensiones de atención, uso de GQA/MQA, normalización, etc.). Los metadatos del Hub y la model card lo identifican como un transformer ajustado por instrucciones, orientado a uso conversacional y de agente. No hay datos sobre el número de tokens de entrenamiento, composición del dataset ni sobre si se aplicó RLHF, DPO o una metodología de destilación con etiquetas think.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. El sufijo "Thinking" del nombre del modelo original sugiere la presencia de un modo de razonamiento extendido mediante etiquetas think, pero no se detalla su funcionamiento ni su entrenamiento.
+El modelo base pertenece a la organización temaq-org y se publica con la etiqueta "Thinking" (etiquetas think), lo que sugiere un modo de razonamiento explícito antes de la respuesta, pero no se detalla la implementación técnica de ese modo ni si emplea alguna forma de decodificación especulativa o atención lineal. Tampoco hay información sobre el proceso de ajuste fino (SFT, RL) ni sobre datos sintéticos o mezcla de corpus.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del Hub indica que el modelo esta orientado a dialogos multi-turno.
-- Razonamiento extendido: el nombre "Thinking" sugiere un modo de razonamiento con etiquetas think, aunque no se detalla su comportamiento.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse mediante APIs compatibles con el formato de endpoints de Hugging Face.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto conversacional y en formato instrucción.
+- Modo de razonamiento con etiquetas think (según la nomenclatura y las etiquetas del modelo).
+- Soporte declarado para uso agéntico y multi-step reasoning (etiqueta "agent").
+- Capacidades multilingües en japonés, inglés y chino.
+- Modelo explícitamente etiquetado como uncensored/non-censored/unfiltered, pensado para no aplicar rechazos de seguridad.
+- Compatibilidad con endpoints y librería transformers (metadatos del Hub).
 
 ## Casos de uso
 
-- Asistente conversacional autoalojado: el modelo puede desplegarse con llama.cpp u Ollama para gestionar conversaciones multi-turno en entornos donde no se permite enviar datos a APIs externas, aprovechando las cuantizaciones Q4_K_M o Q5_K_M para reducir requisitos de memoria.
-- Razonamiento en estaciones de trabajo con una sola GPU: con cuantizaciones Q4_K_M (~18-19 GB) o Q3_K_M (~14-15 GB) puede ejecutarse en GPUs de consumo de gama alta como la RTX 4090 (24 GB) o en configuraciones con descarga parcial a CPU.
-- Prototipado de aplicaciones de razonamiento: el modo "Thinking" (etiquetas think) permite experimentar con cadenas de razonamiento visibles antes de integrar el modelo en un pipeline de produccion.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 niveles de cuantizacion, lo que permite medir la degradacion de calidad frente a F16 en tareas concretas y elegir el nivel optimo para cada presupuesto de memoria.
-- Servicio de inferencia en CPU con llama.cpp: las cuantizaciones Q2_K y Q3_K_S permiten ejecutar el modelo en servidores sin GPU, con latencias mayores pero sin coste de acelerador.
-- Integracion en endpoints compatibles: el tag endpoints_compatible facilita exponer el modelo mediante APIs compatibles con el estandar de endpoints, util para integrarlo en herramientas de desarrollo existentes.
+- Atención al cliente multilingüe en japonés, inglés y chino: el modelo puede mantener conversaciones multi-turno en los tres idiomas y, dado su tamaño de 31,6B, ofrecer respuestas más matizadas que modelos de 7-8B, siempre que la longitud de contexto sea suficiente (dato no disponible).
+- Asistentes de razonamiento local con modo thinking: útil para tareas de análisis que requieren explictar pasos intermedios en entornos sin conexión externa.
+- Flujos agénticos en llama.cpp/LM Studio: la etiqueta "agent" sugiere integración con pipelines de tool calling, aunque no se documenta el formato de llamada.
+- Desarrollo de aplicaciones de usuario final en español o idiomas no declarados con cautela: dado que los idiomas listados son ja/en/zh, se desaconseja usar el modelo como primario en castellano.
+- Experimentación en investigación sobre modelos sin censura: permite estudiar comportamiento en dominios donde otros modelos aplican rechazos, siempre con salvaguardas de uso.
+- Servicios de generación offline en industria de contenidos (japonés y chino), dado que la cuantización Q4_K_M cabe en GPU de 24-32 GB.
+- Evaluación comparativa de calidad de cuantizaciones: el repositorio ofrece 11 tipos de cuantización para probar el compromiso calidad/memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de los ficheros GGUF; el repo completo ocupa 21,9 GB):
-  - F16: ~63 GB (no cabe en GPU de consumo).
-  - Q8_0: ~33-34 GB.
-  - Q6_K: ~26 GB.
-  - Q5_K_M: ~22 GB.
-  - Q4_K_M: ~18-19 GB.
-  - Q3_K_M: ~14-15 GB.
-  - Q2_K: ~11-12 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; A100 40 GB o RTX 6000 Ada para Q6_K y Q5_K_M; RTX 4090 (24 GB) para Q4_K_M con margen ajustado; RTX 3090/4080 para Q3_K_M o Q4_K_S.
-- Cabe en GPU de consumo: si, en RTX 4090 con Q4_K_M o inferiores, y en GPUs de 12-16 GB con Q2_K o Q3_K_S (con posible descarga parcial a CPU).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag endpoints_compatible sugiere soporte en infraestructura de endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 18 GB (Q2_K/Q3_K_S/IQ4_XS) y 33,7 GB (Q8_0); las cuantizaciones recomendadas Q4_K_S y Q4_K_M ocupan 22,0 y 24,6 GB respectivamente.
+- GPU recomendadas: una sola GPU con 24-48 GB de VRAM (RTX 3090/4090 24 GB para Q4_K_S, A6000/RTX A6000 48 GB o A100 40/80 GB para Q6_K y Q8_0).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 24 GB con cuantizaciones Q3_* o Q4_K_S (con margen limitado; Q4_K_M con 24,6 GB exige casi la totalidad de la VRAM); en tarjetas de 16 GB solo cabrían variantes Q2_K o IQ4_XS si el overhead lo permite.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores tipo vLLM/TGI (no testeado en esta información para GGUF).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo original que permitan una comparativa rigurosa con alternativas de la misma categoria. La unica referencia objetiva es el tamano (~31,6B parametros) y el formato GGUF.
+No se dispone de benchmarks ni datos de contexto para comparar de forma directa con modelos de 30B de la misma categoría; la tabla siguiente resume únicamente características conocidas y deja constancia de los campos no disponibles.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|
-| Tema_Q-X10-Thinking-GGUF | ~31,6B | no disponible | no disponible | GGUF | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formatos |
+|---|---|---|---|---|
+| Tema_Q-X10-Thinking (esta ficha) | 31,6B | no disponible | no disponible | GGUF |
+| temaq-org/Tema_Q-X10-Thinking (base) | 31,6B | no disponible | no disponible | pesos HF |
+| Alternativas 30B del ecosistema (nombre no especificado) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no proporciona informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo de ~31,6B sin benchmarks publicados, no hay evidencia de su fiabilidad en tareas factuales.
-- Limitaciones de contexto e idioma: no disponibles; se desconoce la ventana de contexto maxima y los idiomas soportados.
-- Restricciones de licencia: la licencia no esta indicada en la informacion proporcionada, por lo que no puede confirmarse el uso comercial; es imprescindible consultar el repositorio original temaq-org/Tema_Q-X10-Thinking antes de desplegarlo en produccion.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad, especialmente en tareas de razonamiento; se recomienda validar con Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no existe validacion comunitaria del modelo ni de sus cuantizaciones.
-- El modelo original no incluye informacion sobre tool calling ni capacidades de agente, por lo que no debe asumirse su soporte en pipelines de agentes.
+- Licencia no especificada en la información disponible: el uso comercial no puede validarse sin consultar el modelo base.
+- Etiqueta "uncensored/unfiltered": el modelo tiende a no aplicar salvaguardas, lo que exige moderación externa en producción.
+- Riesgo de alucinación no cuantificado: no hay benchmarks que lo sitúen frente a otros modelos.
+- Idiomas soportados: ja/en/zh; se desaconseja asumir calidad en castellano.
+- Longitud de contexto no publicada: hay que validar empíricamente si soporta ventanas largas en el flujo de integración.
+- Algunas cuantizaciones (Q2_K, Q3_K_S) están marcadas como de menor calidad; Q3_K_M aparece con nota "lower quality".
+- Sin información sobre licencia ni sobre actividad de la organización temaq-org que permita valorar soporte a largo plazo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Tema_Q-X10-Thinking-GGUF
-- Repositorio original del modelo: https://huggingface.co/temaq-org/Tema_Q-X10-Thinking
+- Modelo base: https://huggingface.co/temaq-org/Tema_Q-X10-Thinking
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Tema_Q-X10-Thinking-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Tema_Q-X10-Thinking-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gracias a nethype GmbH: https://www.nethype.de/

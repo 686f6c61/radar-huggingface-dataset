@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated es una variante "abliterated" del modelo instructivo Aion-1.0-Instruct-2.3B, publicado por el usuario 3MPER0RR en Hugging Face. El modelo original procede de Microsoft (microsoft/Aion-1.0-Instruct-2.3B) y pasa por un checkpoint intermedio de OpenIntelligenceNet antes de llegar a esta versión. La "abliteración" es una tecnica de edicion de pesos que elimina la direccion de rechazo del modelo, de modo que este deja de negarse a responder a determinadas peticiones.
+Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated es una derivacion del modelo instructivo Aion-1.0-Instruct-2.3B de Microsoft, publicada por el usuario 3MPER0RR en Hugging Face. Se trata de un checkpoint ya fusionado y listo para inferencia, obtenido aplicando una tecnica de "abliteration" en multiples rondas (20 ensayos registrados) sobre la version previamente abliterada de OpenIntelligenceNet. El objetivo de la abliteration es reducir los mecanismos internos de rechazo del modelo base para producir respuestas menos restrictivas, etiquetadas por el autor como "uncensured".
 
-El modelo tiene 2.288.831.488 parametros (2,3B) en formato safetensors, con un repositorio de 4,6 GB, y se distribuye bajo licencia MIT. Soporta ocho idiomas (ingles, aleman, espanol, portugues, italiano, frances, chino y japones) y esta orientado a generacion de texto conversacional. Es un modelo denso (no MoE) de tipo transformer, con pipeline de text-generation y compatibilidad con transformers y text-generation-inference.
+El modelo tiene 2.288.831.488 parametros (2,3B), es de solo texto, esta orientado a generacion conversacional y soporta ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones. Su relevancia practica es limitada pero clara: es un ejemplo de cadena de derivaciones (microsoft -> OpenIntelligenceNet -> 3MPER0RR) con licencia MIT, util para investigacion sobre edicion de pesos y para experimentar con modelos pequenos en GPU de consumo.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de modificacion de pesos (abliteration) aplicada sobre un modelo pequeno de proposito general; por otro, advierte de que se trata de una variante sin censura, con implicaciones eticas y de seguridad que deben tenerse en cuenta antes de cualquier uso en produccion. La model card no aporta datos sobre arquitectura interna, contexto ni entrenamiento, por lo que buena parte de las especificaciones quedan como "no disponible".
+El analisis diferencial incluido en la model card indica que solo se modificaron 14 de los 310 tensores (4,52%), sin discrepancias estructurales, lo que sugiere una intervencion quirurgica sobre las capas de atencion/MLP responsables del comportamiento de rechazo, manteniendo casi intacto el resto de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no MoE); detalles internos no disponibles |
+| Arquitectura | Transformer (arquitectura de Aion-1.0-Instruct-2.3B; detalles concretos no disponibles) |
 | Parametros totales | 2.288.831.488 (2,3B) |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; compatible con cuantizacion estandar via transformers/GGUF de terceros |
+| Tipos de cuantizacion | No disponible (el checkpoint se distribuye en safetensors; admite cuantizacion posterior con herramientas estandar como llama.cpp o bitsandbytes) |
 | Idiomas soportados | Ingles, aleman, espanol, portugues, italiano, frances, chino y japones |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (config.json + *.safetensors) |
+| Formato de pesos | safetensors (pesos fusionados, config.json incluido) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (numero de capas, dimensiones de atencion, tipo de activacion, etc.), solo que se trata de un transformer denso de 2,3B parametros con tokenizer propio y plantilla de chat. El modelo deriva de microsoft/Aion-1.0-Instruct-2.3B, un modelo instructivo de Microsoft, y pasa por el checkpoint OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Abliterated antes de llegar a esta version.
+No se dispone de detalles tecnicos de la arquitectura interna del modelo original de Microsoft Aion-1.0-Instruct: la informacion disponible no especifica si usa atencion estandar, atencion lineal, atencion por ventanas, ni el numero de capas, cabezas o dimension oculta. Tampoco se indica el corpus de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF, DPO o instruccion supervisada.
 
-La innovacion tecnica principal es la abliteracion: una edicion de pesos que identifica y elimina la direccion de activacion asociada al rechazo (refusal) y la resta de las matrices de pesos. La model card indica que se realizaron 20 rondas de abliteracion (multi-round abliteration trials) y que el resultado es un modelo fusionado listo para inferencia. El analisis diferencial de pesos reporta 310 tensores comparados, de los cuales 14 (4,52%) fueron modificados y 296 (95,48%) permanecen intactos, sin discrepancias estructurales. No se aportan datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+Lo que si documenta la model card es el proceso de derivacion: se parte del checkpoint de OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Abliterated (a su vez derivado de microsoft/Aion-1.0-Instruct-2.3B) y se aplica una abliteration en 20 rondas. Segun el analisis diferencial del autor, de 310 tensores en total se modificaron 14 (4,52%) y permanecieron intactos 296 (95,48%), con 310/310 formas y tipos de datos coincidentes y 0 discrepancias estructurales. La abliteration consiste en proyectar fuera del espacio de activaciones la direccion asociada al comportamiento de rechazo; el resultado es un modelo con la misma estructura que el original pero con menor probabilidad de negar peticiones. El checkpoint resultante es un modelo fusionado ("merged model"), listo para inferencia directa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat.
-- Razonamiento basico y respuesta a instrucciones propias de un modelo instructivo de 2,3B.
-- Capacidades multilingues en ocho idiomas (en, de, es, pt, it, fr, zh, ja).
-- Reduccion de rechazos gracias a la abliteracion: el modelo no aplica la direccion de refusal original.
-- Compatibilidad con text-generation-inference y transformers.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto y conversacion multi-turno con plantilla de chat (se usa `apply_chat_template` en el ejemplo de inferencia).
+- Soporte multilingue en 8 idiomas: en, de, es, pt, it, fr, zh, ja.
+- Comportamiento instructivo y de asistente, heredado del modelo base microsoft/Aion-1.0-Instruct-2.3B.
+- Inferencia compatible con `transformers` (con `trust_remote_code=True`) y con text-generation-inference, segun los tags del repositorio.
+- Capacidad reducida de rechazo de peticiones ("abliterated", "uncensured" segun los tags del autor).
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio para analizar como la abliteracion modifica el comportamiento de rechazo en modelos pequenos, comparando respuestas con el modelo base.
-- Experimentacion con tecnicas de edicion de pesos: util para reproducir y evaluar el impacto de la abliteracion sobre 14 tensores modificados y medir cambios en calidad y seguridad.
-- Generacion de texto creativo y conversacional en entornos controlados: el modelo puede producir dialogos y textos en varios idiomas, adecuado para prototipos de chatbot.
-- Evaluacion comparativa de modelos pequenos: sirve como referencia en estudios de rendimiento de modelos de 2,3B bajo licencia MIT.
-- Despliegue local en hardware modesto: por su tamano y licencia permisiva, puede ejecutarse en GPU de consumo para pruebas de inferencia.
-- Traduccion y generacion multilingue experimental: con soporte de ocho idiomas, puede usarse en tareas de generacion de texto entre idiomas, siempre con validacion humana.
+- Investigacion sobre abliteration: comparar las respuestas del checkpoint con el modelo original microsoft/Aion-1.0-Instruct-2.3B para medir el efecto de eliminar la direccion de rechazo sobre la tasa de negativas, la calidad de respuesta y la aparicion de artefactos.
+- Generacion de texto multilingue en entornos de laboratorio: el modelo cubre 8 idiomas y 2,3B parametros, lo que permite ejecutar experimentos de traduccion o generacion de texto en un solo modelo ligero y con licencia MIT.
+- Prototipado rapido de chatbots: al ser un checkpoint fusionado de 2,3B en safetensors, se puede cargar con `device_map="auto"` y usar en demos internas de generacion conversacional.
+- Evaluacion de riesgos y red-teaming: un modelo abliterated sirve como sujeto de pruebas para construir filtros de contenido y medir comportamientos no deseados antes de desplegar sistemas con guardrails.
+- Fine-tuning posterior: el checkpoint sirve de punto de partida para tareas de ajuste con licencia MIT y sin restricciones de uso comercial derivadas de la licencia, aunque el comportamiento del modelo base condiciona el punto de inicio.
+- Analisis de sensibilidad de pesos: la informacion del autor (14 tensores modificados de 310) permite a investigadores estudiar que capas concretas concentran la direccion de rechazo y replicar el proceso en otros modelos pequenos.
+- Aprendizaje y docencia sobre modificaciones de modelos: la model card incluye un ejemplo completo de carga con `torch`, `transformers` y `accelerate`, util como plantilla en talleres sobre inferencia y edicion de pesos.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en FP16, aproximadamente 4,6 GB de pesos, por lo que se recomiendan al menos 6-8 GB de VRAM para inferencia comoda; en cuantizacion de 8 bits, alrededor de 2,5-3 GB; en 4 bits, en torno a 1,5-2 GB (estimaciones segun tamano, no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: si, en modelos con 6 GB o mas de VRAM en FP16, y en GPUs de 4 GB con cuantizacion.
-- Opciones de despliegue: transformers (con trust_remote_code=True), text-generation-inference; llama.cpp/Ollama no estan documentados para este checkpoint, aunque al ser un transformer estandar podrian requerir conversion a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: con 2,3B parametros, en fp16/bf16 el peso ocupa aproximadamente 4,6 GB (coherente con el tamano del repositorio); en cuantizacion de 8 bits, unos 2,3-2,5 GB; en 4 bits, aproximadamente 1,3-1,5 GB, mas el espacio de cache KV.
+- GPU recomendadas: modelos con 8 GB de VRAM o mas pueden ejecutar el modelo en fp16; GPUs de consumo como RTX 3060 12 GB, RTX 4070 o superiores lo manejan sin cuantizacion. Para cuantizacion en 4 bits basta una GPU de 6-8 GB.
+- Cabe en consumer GPU: si, con cuantizacion o incluso en fp16 en GPUs de 8 GB o superiores.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (metodo documentado), text-generation-inference (tag declarado), aceleracion con `accelerate`. No se documentan recetas para llama.cpp, Ollama ni vLLM, aunque el formato safetensors permite convertirlo a GGUF con herramientas externas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| 3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated | 2,3B | No disponible | MIT | Variante abliterated, 8 idiomas |
-| microsoft/Aion-1.0-Instruct-2.3B | 2,3B | No disponible | MIT | Modelo base original, con rechazos |
-| OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Abliterated | 2,3B | No disponible | No disponible | Checkpoint intermedio abliterated |
-| Modelos comparables de 2-3B (p. ej. Qwen2.5-3B, Llama-3.2-3B) | 2-3B | 32K-128K | Apache-2.0 / Llama | Alternativas generalistas con benchmarks publicados |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| 3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated | 2,3B | No disponible | MIT | Hugging Face, safetensors, 465 descargas | Abliteration en 20 rondas sobre la version de OpenIntelligenceNet |
+| OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Abliterated | 2,3B | No disponible | MIT | Hugging Face | Base directa del modelo; una ronda previa de abliteration |
+| microsoft/Aion-1.0-Instruct-2.3B | 2,3B | No disponible | MIT | Hugging Face | Modelo original instructivo de Microsoft; referencia de comportamiento sin abliteration |
+| Otros modelos abliterated de ~2-3B | No disponible | No disponible | Variable | No disponible | No se han identificado comparadores concretos en la informacion disponible |
 
-No se dispone de datos de rendimiento del modelo para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks para ninguno de estos modelos en la informacion proporcionada, por lo que la comparativa de rendimiento no puede establecerse.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminacion de la direccion de rechazo implica que puede generar contenido inapropiado, ofensivo o danino; no es apto para uso en produccion sin filtros adicionales.
-- Riesgo elevado de alucinacion: al ser un modelo de 2,3B, su fiabilidad factual es limitada y puede inventar datos.
-- Sesgos conocidos: no documentados por el autor; cabe esperar los sesgos del dataset de entrenamiento original.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; el rendimiento en idiomas distintos del ingles puede ser irregular.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero la responsabilidad legal y etica del contenido generado recae en el usuario.
-- Requiere trust_remote_code=True, lo que implica ejecutar codigo remoto del repositorio; conviene auditar el codigo antes de usarlo.
-- No se documentan garantias de calidad, evaluaciones de seguridad ni procesos de red teaming.
+- Sesgos conocidos: al derivar de un modelo base de Microsoft, hereda los sesgos del corpus de entrenamiento original; no se documenta ninguna evaluacion de sesgo.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; al ser un modelo de 2,3B y con el comportamiento de rechazo atenuado, la probabilidad de generar afirmaciones incorrectas o contenido inapropiado sin aviso aumenta.
+- La abliteration reduce los mecanismos de seguridad del modelo; el propio autor lo etiqueta como "uncensured" y lo restringe a "research, experimentation and inference". No es recomendable su despliegue en produccion orientado a usuarios finales sin filtros adicionales.
+- Longitud de contexto e idiomas: el contexto maximo no esta documentado; los 8 idiomas declarados no implican calidad uniforme, y no hay evaluaciones por idioma.
+- Restricciones de licencia: la licencia MIT permite uso comercial, pero la ausencia de salvaguardas internas traslada al operador la responsabilidad sobre el contenido generado.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo remoto del repositorio; conviene auditar ese codigo antes de usarlo en entornos sensibles.
+- Datos incompletos: no se documentan arquitectura interna, ventana de contexto, cuantizaciones validadas, benchmarks ni recetas de despliegue en llama.cpp, Ollama o vLLM.
+- Repositorio con escasa traccion (465 descargas, 0 likes en el momento de la consulta) y actualizaciones recientes; se recomienda fijar una revision concreta para reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated
-- Modelo base original: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
-- Checkpoint intermedio: https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Abliterated
-- Licencia del modelo original: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated
+- Modelo base intermedio (OpenIntelligenceNet): https://huggingface.co/OpenIntelligenceNet/Aion-1.0-Instruct-2.3B-Abliterated
+- Modelo upstream (microsoft/Aion-1.0-Instruct-2.3B): https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
+- Licencia del modelo upstream: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/blob/main/LICENSE
+- Aviso de investigacion del autor: https://huggingface.co/3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated/blob/main/Disclaimer.md

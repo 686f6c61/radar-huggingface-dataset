@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "CognitusLab/SymbTokenizer",
+  "renamed_at": "2026-12-26T03:28:39.422Z",
   "benchmarks": [],
   "sources": []
 }

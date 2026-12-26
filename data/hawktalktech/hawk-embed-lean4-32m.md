@@ -2,110 +2,104 @@
 
 ## Resumen
 
-`hawk-embed-lean4-32m` es un modelo de embeddings de frases de 31,9 millones de parametros, desarrollado por hawktalktech y afinado a partir de `jhu-clsp/ettin-encoder-32m` (arquitectura ModernBERT con vocabulario BPE de 50.368 tokens). Su proposito es la recuperacion de premisas (premise retrieval) en demostracion automatica de teoremas con Lean 4 y Mathlib4, un nicho donde los embedders genericos basados en WordPiece destruyen los simbolos Unicode matematicos (`∀`, `∃`, `→`, `ℕ`, `ℝ`, `∑`) al convertirlos en tokens `[UNK]`.
+`hawk-embed-lean4-32m` es un modelo de embeddings de frases de 32 millones de parámetros, desarrollado por hawktalktech y publicado bajo licencia Apache 2.0, especializado en recuperación de premisas para demostración de teoremas en Lean 4 y Mathlib4. Parte de `jhu-clsp/ettin-encoder-32m`, un encoder de arquitectura ModernBERT con un vocabulario BPE de 50.368 tokens, y se ha ajustado sobre pares táctica-premisa del LeanDojo Benchmark 4 con negativos duros minados mediante BM25 y Matryoshka Representation Learning (dimensiones 384, 256 y 128).
 
-El modelo resuelve dos problemas concretos: la corrupcion de tokens Unicode de Lean 4 (0,000 % de `[UNK]` frente al 100 % de consultas corruptas en `bge-small-en-v1.5` y `all-MiniLM-L6-v2`) y el coste de inferencia en CPU. Empaquetado como ONNX FP16 de 64,32 MB, funciona sin PyTorch (solo `onnxruntime` + `tokenizers`) con 83,1 ms de latencia p50 en CPU, lo que lo hace viable para busqueda de pruebas en IDE y agentes locales.
+El problema que aborda es concreto: los embedders basados en WordPiece (`bge-small-en-v1.5`, `all-MiniLM-L6-v2`) sustituyen por `[UNK]` los símbolos Unicode matemáticos de Lean 4 (`∀`, `∃`, `→`, `⊢`, `ℕ`, `∑`, `≤`), corrompiendo la práctica totalidad de las consultas sobre Mathlib4. Este modelo reporta un 0,000 % de tokens `[UNK]` sobre 500 consultas de Mathlib4 (0 de 104.615 tokens).
 
-Se distribuye con embeddings Matryoshka de 384, 256 y 128 dimensiones, licencia Apache 2.0 y soporte dual: `SentenceTransformers` y ONNX Runtime. Es relevante ahora porque permite indexar Mathlib4 completo en portatil en horas en lugar de dias, sin GPU.
+Su relevancia actual estriba en la eficiencia en CPU: 64,32 MB en ONNX FP16, 83,1 ms de latencia p50 extremo a extremo en CPU y ejecución sin PyTorch (`onnxruntime` + `tokenizers`), lo que lo hace apto para asistentes de demostración locales en IDE y búsqueda agéntica de pruebas sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/ettin-encoder-32m`) |
-| Parametros totales | 31.883.136 (~31,9 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16 (ONNX de 64,32 MB); no se detallan otras |
-| Idiomas soportados | Ingles (`en`) y codigo (`code`), con cobertura de Unicode matematico de Lean 4 |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parametros totales | 31.883.136 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (truncado por la derecha en v1) |
+| Tipos de cuantizacion | FP16 ONNX (64,32 MB); no se detallan otras cuantizaciones |
+| Idiomas soportados | inglés y código (código Lean 4) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
-| Dimension de embedding | 384d / 256d / 128d (Matryoshka) |
-| Vocabulario | 50.368 tokens (BPE) |
-| Tamano del repo | 0,2 GB |
-| Libreria | sentence-transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 32 M de parametros heredado de `jhu-clsp/ettin-encoder-32m` (licencia MIT segun el fichero `NOTICE` del repo), con un vocabulario BPE de 50.368 tokens que evita la tokenizacion WordPiece y preserva los simbolos Unicode de Lean 4. Se afino sobre pares tactica-premisa de LeanDojo Benchmark 4, con negativos duros minados mediante BM25, y se entreno con Matryoshka Representation Learning para producir embeddings truncables a 384, 256 y 128 dimensiones sin reentrenar.
+El modelo es un encoder ModernBERT de 32 millones de parámetros derivado de `jhu-clsp/ettin-encoder-32m`, con un vocabulario BPE de 50.368 tokens que cubre de forma nativa los símbolos Unicode de Lean 4. Se entrena como modelo de embeddings de frases con Matryoshka Representation Learning, de modo que un único vector soporta dimensiones recortadas de 384, 256 y 128 sin reentrenamiento, además de una reducción del 33 % o 67 % en el consumo de RAM del índice.
 
-La innovacion principal es la combinacion de un tokenizador BPE compatible con Unicode matematico, un tamano muy reducido (32 M) y un pipeline de inferencia sin PyTorch. El modelo esta pensado para funcionar en modo hibrido con BM25 mediante Reciprocal Rank Fusion (RRF, k=60), donde el embedding aporta recuperacion semantica y BM25 cubre coincidencia lexica de identificadores de lemas. No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion completa del dataset ni si se aplico RLHF o DPO (no aplica a un modelo de embeddings).
+El ajuste se realiza sobre pares táctica-premisa de LeanDojo Benchmark 4, con negativos duros minados por BM25 y evaluación sobre `novel_premises/test.json` con pools de premisas accesibles por importación (N = 1.000 tácticas en 56 ficheros de Mathlib4 y 287 teoremas, con 46.030 premisas únicas codificadas y cero solapamiento de teoremas y de tuplas de táctica con entrenamiento y validación). La model card no detalla el número exacto de tokens de entrenamiento, la composición completa del dataset ni el uso de RLHF o DPO. El autor mantiene esta versión congelada por compatibilidad hacia atrás y recomienda migrar a `hawk-embed-lean4-32m-v2`.
 
 ## Capacidades
 
-- Generacion de embeddings de texto y codigo para recuperacion semantica (retrieval).
-- Recuperacion de premisas para Lean 4 / Mathlib4 con 0,000 % de tokens `[UNK]` en 500 consultas de tacticas (0 de 104.615 tokens).
-- Embeddings Matryoshka truncables a 384d, 256d y 128d para ajustar precision frente a uso de RAM del indice.
-- Funcionamiento en modo hibrido con BM25 mediante RRF.
-- Inferencia en CPU sin PyTorch (ONNX Runtime + tokenizers).
-- Compatibilidad con `SentenceTransformers`.
-- Soporte de ingles y codigo; no se declaran capacidades multilingues adicionales.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso por si mismo.
+- Generación de embeddings de texto y de código Lean 4 para recuperación densa de premisas.
+- Manejo nativo de Unicode matemático de Lean 4: 0,000 % de tokens `[UNK]` en 500 consultas sobre Mathlib4.
+- Matryoshka Representation Learning con salidas de 384, 256 y 128 dimensiones.
+- Recuperación híbrida: el modelo está diseñado para combinarse con BM25 mediante Reciprocal Rank Fusion (RRF), donde reporta las mayores ganancias.
+- Ejecución en CPU pura mediante ONNX Runtime con `CPUExecutionProvider` y tokenizadores, sin dependencia de PyTorch.
+- Compatibilidad con la librería `sentence-transformers` además del formato ONNX.
+- No se declaran capacidades de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Busqueda de premisas en IDE de Lean 4: el modelo indexa Mathlib4 y devuelve las premisas mas relevantes para una tactica dada en 83,1 ms p50 en CPU, permitiendo autocompletado local sin GPU.
-- Agentes de demostracion automatica de teoremas: integrado como retriever en un pipeline de prueba (por ejemplo, estilo ReProver) para seleccionar premisas candidatas antes de invocar un modelo generador de tacticas.
-- Indexacion de Mathlib4 en portatil: con 64,32 MB en disco y 18,2x-20,2x mas rapido que ReProver, permite construir el indice completo en horas en una maquina de desarrollo.
-- Servicio de recuperacion hibrida en produccion: combinado con BM25 (RRF, k=60) alcanza 47,4 % R@10 y 0,2491 MRR@10 en el cohorte de evaluacion, adecuado para APIs de busqueda de lemas.
-- Reduccion de memoria en indices grandes: usar 256d reduce un 33 % la RAM del indice con precision hibrida estadisticamente indistinguible (0,2489 vs 0,2491 MRR@10, p = 0,961); 128d reduce un 67 % con 0,2391 MRR@10.
-- Busqueda de codigo y documentacion tecnica en ingles: al soportar el tag `code`, puede usarse para recuperacion sobre repositorios y documentacion de Lean 4.
-- Entornos sin PyTorch: despliegue en contenedores minimos con solo `onnxruntime` y `tokenizers`, util en CI/CD o sistemas embebidos.
+- Autocompletado de tácticas en IDE: el modelo indexa las premisas de Mathlib4 y devuelve candidatos para la táctica en curso en menos de 100 ms p50 en CPU, plazo compatible con la respuesta interactiva en un editor.
+- Búsqueda de premisas en entornos sin GPU: al ejecutarse solo con `onnxruntime` y `tokenizers`, se despliega en portátiles y contenedores sin CUDA, con 64,32 MB de pesos.
+- Indexación de Mathlib4 en máquinas modestas: el autor reporta entre 18,2 y 20,2 veces menos tiempo de indexación que `ReProver` (byT5-small) en CPU, lo que permite reindexar en horas en lugar de días.
+- Recuperación híbrida densa + BM25 en pipelines de prueba: la combinación con RRF aporta +11,7 pp de R@10 frente a `bge-small-en-v1.5 + BM25 RRF` sobre N = 1.000 tácticas de LeanDojo Benchmark 4 (p = 1,39e-14).
+- Prototipos agénticos de demostración de teoremas: el modelo puede actuar como módulo de recuperación de bajo coste en un bucle de búsqueda de pruebas, entregando candidatos a un generador de tácticas separado.
+- Evaluación y anotación de corpus de tácticas: útil para agrupar y deduplicar pares táctica-premisa o localizar premisas relevantes en conjuntos de datos de Lean.
+- Despliegue con restricciones de memoria: el truncado a 256 dimensiones mantiene un MRR@10 estadísticamente indistinguible en modo híbrido (0,2489 frente a 0,2491, p = 0,961) con un 33 % menos de RAM.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre LeanDojo Benchmark 4 (`novel_premises/test.json`), N = 1.000 tacticas, pools de premisas por imports accesibles (media 27.894 premisas, 46.030 unicas), sin solapamiento con train/val. Hardware: Intel Core i7-1370P, 8 hilos, ONNX Runtime CPU.
+Resultados publicados en la model card sobre LeanDojo Benchmark 4 (`novel_premises/test.json`), con pools de premisas accesibles por importación y CPU Intel Core i7-1370P de 13.ª generación a 8 hilos:
 
-| Sistema (N = 1.000, hibrido + BM25 RRF) | R@1 | R@5 | R@10 | R@20 | R@32 | MRR@10 |
-|---|---|---|---|---|---|---|
-| hawk-embed-lean4-32m (384d) + BM25 RRF | 0,1530 | 0,3810 | 0,4740 | 0,5630 | 0,6420 | 0,2491 |
-| hawk-embed-lean4-32m (256d) + BM25 RRF | 0,1500 | 0,3780 | 0,4710 | 0,5660 | 0,6410 | 0,2489 |
-| hawk-embed-lean4-32m (128d) + BM25 RRF | 0,1460 | 0,3640 | 0,4570 | 0,5380 | 0,6090 | 0,2391 |
-| BM25 (Okapi code-aware) | 0,1250 | 0,2860 | 0,3510 | 0,4600 | 0,5140 | 0,1926 |
-| all-MiniLM-L6-v2 + BM25 RRF | 0,1200 | 0,2830 | 0,3680 | 0,4680 | 0,5320 | 0,1923 |
-| bge-small-en-v1.5 + BM25 RRF | 0,1090 | 0,2650 | 0,3570 | 0,4510 | 0,5200 | 0,1803 |
+| Benchmark | Metrica | hawk-embed-lean4-32m |
+|---|---|---|
+| N = 1.000 tácticas, híbrido + BM25 RRF | R@10 frente a bge-small + BM25 RRF | +11,7 pp (p = 1,39e-14) |
+| N = 1.000 tácticas, híbrido + BM25 RRF | MRR@10 frente a bge-small + BM25 RRF | +0,0688 |
+| N = 1.000 tácticas, híbrido + BM25 RRF | R@10 frente a all-MiniLM-L6-v2 + BM25 RRF | +10,6 pp (p = 8,51e-13) |
+| N = 1.000 tácticas, híbrido + BM25 RRF | R@10 frente a BM25 | +12,3 pp (p = 6,59e-17) |
+| N = 1.000 tácticas, 256d híbrido | MRR@10 | 0,2489 (frente a 0,2491 con 384d, p = 0,961) |
+| N = 1.000 tácticas, 128d híbrido | MRR@10 / R@10 | 0,2391 / 45,7 % |
+| Latencia de consulta individual en CPU | p50 / p95 | 64,87 ms / 87,62 ms (frente a 1.507,78 ms / 4.198,54 ms de ReProver) |
+| Tamaño en disco | FP16 ONNX | 64,32 MB (frente a 870,64 MB de ReProver FP32) |
 
-Diferencias significativas (McNemar, dos colas): frente a `bge-small-en-v1.5 + BM25`, +11,7 pp R@10 (p = 1,39e-14) y +0,0688 MRR@10; frente a `all-MiniLM-L6-v2 + BM25`, +10,6 pp R@10 (p = 8,51e-13); frente a BM25 solo, +12,3 pp R@10 (p = 6,59e-17).
-
-Rendimiento en CPU frente a ReProver (`byt5-small`, 217,7 M): 64,32 MB FP16 ONNX frente a 870,64 MB FP32 (13,5x menor en disco; ~6,8x menor a FP16 equivalente), latencia p50 de 64,87 ms frente a 1.507,78 ms (23,2x) y p95 de 87,62 ms frente a 4.198,54 ms (47,9x), e indexacion de Mathlib4 18,2x-20,2x mas rapida.
+El propio autor advierte que `ReProver` (byT5-small, 300 M parámetros) sigue siendo el techo específico de recuperación de tácticas (0,5245 MRR@10) y que, para consultas largas de prosa con múltiples premisas, `bge-small` supera al modelo denso aislado (0,3552 frente a 0,2889 en All-69 R@20).
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta disenado para CPU.
-- Huella en disco: 64,32 MB en FP16 ONNX; repo de 0,2 GB.
-- GPU recomendadas: no aplica; funciona en cualquier CPU x86 con 8 hilos (evaluado en Intel Core i7-1370P).
-- Cabe en consumer GPU y en CPU de portatil sin problema.
-- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`, sin PyTorch) y `SentenceTransformers`.
-- Latencia: 83,1 ms end-to-end p50 en CPU; 64,87 ms p50 / 87,62 ms p95 por consulta individual segun la evaluacion.
-- Throughput: no disponible de forma explicita; la indexacion de Mathlib4 es 18,2x-20,2x mas rapida que ReProver.
+- Inferencia en CPU sin GPU: 64,32 MB de pesos en FP16 ONNX, con 13.º Gen Intel Core i7-1370P y 8 hilos como referencia de los benchmarks.
+- Latencia p50/p95 de consulta individual en CPU: 64,87 ms / 87,62 ms; el modelo declara 83,1 ms p50 extremo a extremo.
+- No se publican requisitos de VRAM para GPU ni tampoco soporte verificado de CUDA; el diseño es CPU-first.
+- Despliegue mediante `onnxruntime` (`CPUExecutionProvider`) y la librería `tokenizers`, sin PyTorch, o mediante `sentence-transformers`.
+- No se publican datos de throughput de indexación en unidades absolutas, solo la mejora de 18,2 a 20,2 veces frente a `ReProver` al indexar Mathlib4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | R@10 (hibrido) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Manejo de Unicode Lean 4 | Licencia | Tamaño en disco |
 |---|---|---|---|---|---|
-| hawk-embed-lean4-32m | 31,9 M | No disponible | 0,4740 | Apache 2.0 | safetensors, ONNX |
-| bge-small-en-v1.5 | No disponible en la info | No disponible | 0,3570 | No disponible en la info | No disponible en la info |
-| all-MiniLM-L6-v2 | No disponible en la info | No disponible | 0,3680 | No disponible en la info | No disponible en la info |
-| ReProver (byt5-small) | 217,7 M | No disponible | No comparable (generativo) | No disponible en la info | PyTorch |
+| hawk-embed-lean4-32m | 31,9 M | 256 tokens | 0,000 % `[UNK]` | Apache 2.0 | 64,32 MB (FP16 ONNX) |
+| BAAI/bge-small-en-v1.5 | no disponible | no disponible | 100 % de consultas corrompidas segun el autor | MIT (indicado por el autor) | no disponible |
+| sentence-transformers/all-MiniLM-L6-v2 | no disponible | no disponible | 100 % de consultas corrompidas segun el autor | Apache 2.0 (indicado por el autor) | no disponible |
+| ReProver (byT5-small) | 217,7 M (300 M segun el autor) | no disponible | no disponible en la ficha | no disponible | 870,64 MB FP32 / ~435 MB FP16 |
+| hawk-embed-lean4-32m-v2 | no disponible | 512 tokens | 0,000 % `[UNK]` | no disponible en la ficha | 64,32 MB FP16 ONNX |
 
-La ventaja de `hawk-embed-lean4-32m` es especifica de dominio: frente a los embedders genericos gana 10-12 pp de R@10 en recuperacion de premisas Lean 4, y frente a ReProver reduce el tamano y la latencia en un orden de magnitud. Fuera del dominio Lean, no hay datos comparativos publicados.
+Frente a los modelos de propósito general, la ventaja declarada es el tratamiento de los símbolos Unicode de Lean 4 y el rendimiento híbrido con BM25; frente a `ReProver`, la ventaja es el tamaño y la velocidad en CPU (13,5 veces menos disco que el FP32 de ReProver, 23,2 veces menor latencia p50), con la contrapartida de una precisión inferior en recuperación de tácticas.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio especifico: entrenado para Lean 4 / Mathlib4; su rendimiento fuera de ese dominio no esta evaluado.
-- Solo ingles y codigo; no se declara soporte multilingue.
-- Longitud de contexto no disponible; consultas muy largas pueden truncarse.
-- Riesgo de alucinacion no aplica directamente (no genera texto), pero si puede recuperar premisas irrelevantes; se recomienda el modo hibrido con BM25.
-- La licencia Apache 2.0 permite uso comercial; el modelo base es MIT, pero conviene revisar el fichero `NOTICE` del repo.
-- El modelo base `ettin-encoder-32m` es de terceros (jhu-clsp); las condiciones de atribucion deben respetarse.
-- Los resultados de benchmarks provienen del propio autor y no se han replicado de forma independiente en la informacion disponible.
-- El cohorte de evaluacion (N = 1.000) es un subconjunto; el manifiesto y el script de reproduccion se incluyen en el repo.
+- Versión congelada: el autor mantiene `v1` solo por compatibilidad hacia atrás y recomienda migrar a `v2`, que corrige el límite de truncado a 256 tokens mediante un formato Goal-First de 512 tokens separado por saltos de línea.
+- Longitud de contexto limitada a 256 tokens con truncado por la derecha, insuficiente para consultas largas de prosa con múltiples premisas.
+- En esas consultas de prosa larga, el modelo denso aislado (0,2889 en All-69 R@20) queda por debajo de `bge-small` (0,3552), segun los propios datos del autor.
+- El modelo recupera premisas; no genera demostraciones ni tácticas, y el techo en generación de tácticas sigue estando en `ReProver`.
+- Idiomas: inglés y código Lean; no se declara soporte multilingüe.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero al tratarse de un modelo de recuperación entrenado sobre LeanDojo Benchmark 4, sus resultados fuera de ese dominio de premisas no están garantizados.
+- Las ganancias declaradas se miden sobre pools de premisas accesibles por importación y sin solapamiento con entrenamiento; los resultados en entornos reales con pools completos pueden diferir.
+- Licencia Apache 2.0 heredada del modelo base, que el autor indica como MIT en su fichero NOTICE; conviene verificar los términos aplicables del modelo base antes de un uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hawktalktech/hawk-embed-lean4-32m
+- Sucesor recomendado: https://huggingface.co/hawktalktech/hawk-embed-lean4-32m-v2
+- Variante ColBERT del sucesor: https://huggingface.co/hawktalktech/hawk-colbert-lean4-32m-v2
+- Colección cpu-native-retrieval: https://huggingface.co/collections/hawktalktech/cpu-native-retrieval-6b25759d78c9aad0a97a063a
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-32m
-- Paper de ModernBERT (referencia de arquitectura): https://arxiv.org/abs/2306.15626 (segun tag `arxiv:2306.15626`)
-- Fichero de manifiesto del cohorte: `eval_sub1000_cohort_ids.json` (en el repo)
-- Script de evaluacion: `eval_leandojo_sub1000.py` (en el repo)
-- Fichero de atribucion: `NOTICE` (en el repo)
+- Referencia citada en los tags (arXiv 2306.15626): https://arxiv.org/abs/2306.15626

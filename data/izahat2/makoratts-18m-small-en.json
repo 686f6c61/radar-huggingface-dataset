@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Izahat2/MakoraTTS-18M",
+  "renamed_at": "2026-12-26T03:53:20.178Z",
   "benchmarks": [],
   "sources": []
 }

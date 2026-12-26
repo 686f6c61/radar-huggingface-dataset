@@ -2,97 +2,119 @@
 
 ## Resumen
 
-`deryana/qwen3.5-9b-indo-ticketing` es un ajuste fino mediante LoRA de Qwen3.5-9B, desarrollado por el usuario deryana, especializado en convertir mensajes de trabajo en indonesio (formales, coloquiales, con jerga o erratas) en tickets estructurados en JSON. El modelo resuelve la tarea de enrutamiento y extracción de información: decide si crear un ticket, clasifica el intent, descompone la petición en elementos de trabajo, asigna dominio propietario, tipo de tarea y prioridad.
+Qwen3.5-9b-indo-ticketing es un modelo de lenguaje especializado en la conversion de mensajes de trabajo en indonesio (formales, coloquiales, con jerga o faltas de ortografia) en tickets estructurados en JSON. Lo desarrolla el usuario deryana como un fine-tune LoRA sobre Qwen3.5-9B, empleando el dataset sintetico indo-enterprise-ticketing-sft (5.200 muestras de entrenamiento, 650 de validacion y 650 de test).
 
-Es relevante porque aborda un caso de uso empresarial muy concreto (mesas de ayuda y sistemas de ticketing en indonesio) con un modelo de 9B parámetros ejecutable en GPU de consumo mediante cuantización de 4 bits. El repositorio incluye el adaptador LoRA en 16 bits, una versión GGUF Q4_K_M de 5,24 GB, el system prompt exacto usado en entrenamiento y métricas de evaluación sobre 650 muestras de test. El modelo está pensado para funcionar en modo no-thinking con un system prompt fijo.
+El problema que resuelve es la clasificacion y enrutado automatico de incidencias empresariales en indonesio: el modelo emite una decision (crear ticket o no), un intent, una descomposicion en work items con dominio propietario, tipo de tarea y prioridad, ademas de un nivel de confianza. Su relevancia actual radica en que los modelos generalistas rinden peor en este tipo de tarea con convenciones de etiquetado especificas y mensajes ruidosos: el autor reporta un 77,2 % de routing completo frente al 51,5-56,4 % de tres variantes de Gemini 2.5/3.x Flash-Lite en el mismo conjunto de prueba.
+
+El repositorio (5,8 GB) incluye el modelo completo cuantizado a Q4_K_M en GGUF (5,24 GB), un Modelfile de Ollama, el system prompt obligatorio, el adaptador LoRA en 16 bits y las metricas de evaluacion. La licencia es Apache-2.0 y el unico idioma declarado es el indonesio (id).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B, ajuste LoRA) |
-| Parametros totales | 9B (modelo base Qwen3.5-9B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (5,24 GB); adaptador LoRA en 16 bits |
-| Idiomas soportados | indonesio (id) |
+| Arquitectura | LoRA (r=16, alpha=16) sobre Qwen3.5-9B; arquitectura interna del base no disponible |
+| Parametros totales | Nombre del modelo indica 9B (valor no verificado en la model card) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); adaptador LoRA en 16 bits (bf16) |
+| Idiomas soportados | Indonesio (id) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter LoRA), GGUF (modelo completo cuantizado) |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF (modelo completo Q4_K_M) |
+
+Otros datos del repositorio: tamano total de 5,8 GB; dataset de entrenamiento deryana/indo-enterprise-ticketing-sft; pipeline text-generation; etiquetas ticketing, routing, information-extraction, indonesian, conversational, endpoints_compatible; 382 descargas y 0 likes en el momento de la consulta; creado y actualizado el 2026-12-23.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B y se ajusta con LoRA en bf16 (r=16, alpha=16) usando Unsloth. El conjunto de datos es `deryana/indo-enterprise-ticketing-sft`, con 5.200 muestras de entrenamiento, 650 de validación y 650 de test. Se entrenó durante 2 épocas (650 pasos) con batch efectivo de 16, learning rate 2e-4 con scheduler coseno, y la pérdida se calcula únicamente sobre las respuestas del asistente. La mejor pérdida de validación fue 0,2305. El entrenamiento se realizó en una NVIDIA L4 durante aproximadamente 6,7 horas.
+El modelo es un fine-tune LoRA en bf16 (rango 16, alpha 16) realizado con Unsloth sobre unsloth/Qwen3.5-9B. Se entreno durante 2 epocas (650 pasos) con batch efectivo de 16, learning rate 2e-4 con decaimiento cosine y calculo de loss unicamente sobre las respuestas del asistente. La mejor validation loss fue 0,2305. El entrenamiento se ejecuto en una NVIDIA L4 durante aproximadamente 6,7 horas.
 
-Una innovación operativa destacable es que el template dentro del GGUF está bloqueado al modo no-thinking, y que el system prompt debe coincidir exactamente con `system_prompt.txt` para reproducir el comportamiento de entrenamiento. Si se usa el adaptador LoRA directamente, hay que invocar `apply_chat_template(..., add_generation_prompt=True, enable_thinking=False)`.
+Los datos proceden del dataset sintetico deryana/indo-enterprise-ticketing-sft: 5.200 muestras de entrenamiento, 650 de validacion y 650 de test. El modelo debe usarse en modo non-thinking y con un system prompt identico al archivo system_prompt.txt; la plantilla embebida en el GGUF esta bloqueada a ese modo. Si se usa el adaptador LoRA directamente, hay que invocar apply_chat_template(..., add_generation_prompt=True, enable_thinking=False). La model card no proporciona el numero de tokens de entrenamiento ni la composicion detallada del dataset, y no se documenta uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en indonesio con salida estructurada en JSON.
-- Clasificación de decisión (por ejemplo, `create_ticket`) e intent (`issue_report`).
-- Descomposición de una sola petición en múltiples elementos de trabajo (`work_items`).
-- Asignación de dominio propietario (`domain`), dominios de apoyo (`supporting domains`), tipo de tarea (`task_type`) y prioridad.
-- Campo `confidence` y estado `ready_for_routing` en la salida.
-- Manejo de registros formales, coloquiales, jerga y erratas en indonesio.
-- Modo no-thinking obligatorio; no se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso.
+- Generacion de JSON estructurado a partir de un mensaje en indonesio, con campos decision, intent, confidence, status, summary y work_items.
+- Descomposicion de un unico mensaje en multiples work items, cada uno con title, domain, task_type y priority.
+- Clasificacion de intent y decision (por ejemplo, create_ticket) y enrutado a dominios propietarios y dominios de apoyo.
+- Tolerancia a ruido en la entrada: la model card indica que se ha probado con mensajes con faltas de ortografia, mayusculas, cortesia o frases de inyeccion.
+- Salida conversacional compatible con endpoints (etiqueta endpoints_compatible) para despliegue servido.
+- Modo non-thinking obligatorio; no se documentan capacidades de codigo, matematicas, vision, audio, tool calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada al indonesio segun el campo language de la model card.
 
 ## Casos de uso
 
-- Mesa de ayuda interna en indonesio: el modelo recibe un mensaje de empleado (por ejemplo, "laptop gw lemot bgt, sekalian minta akses vpn") y devuelve un JSON con los work items separados, dominio y prioridad, listo para enrutar al equipo correspondiente.
-- Enrutamiento automático de tickets: la salida incluye `decision`, `intent` y `domain`, lo que permite dirigir cada petición al equipo propietario sin intervención humana en los casos de alta confianza.
-- Extracción de información en pipelines de ingestión: el JSON estructurado se puede validar en servidor y persistir directamente en una base de datos de ticketing.
-- Preclasificación con revisión humana: dado que dominio y task type son los campos más débiles, el modelo sirve como primer paso que un agente corrige antes de procesar el ticket.
-- Normalización de mensajes informales: convierte mensajes con jerga o erratas en descripciones estructuradas y resúmenes (`summary`) aprovechables por sistemas posteriores.
-- Despliegue en entornos con GPU de consumo: la versión Q4_K_M de 5,24 GB permite ejecutar el modelo en Ollama o llama.cpp sobre GPUs de 8 GB, con unas 14 tokens/s en una AMD Radeon RX 6600 (Vulkan) y una mediana de 13,5 segundos por mensaje tras cargar el modelo.
+- Mesa de ayuda de TI: el modelo recibe el mensaje del empleado y devuelve un ticket con dominio technical_support y tipo malfunction_report o service_request, listo para abrir en el sistema de tickets.
+- Enrutado automatico de incidencias: con routing completo del 77,8 % en 16 bits sobre 650 muestras de test, puede preclasificar mensajes entrantes y enviar solo los de baja confianza a revision humana.
+- Descomposicion de peticiones compuestas: mensajes como el del ejemplo (laptop lenta y solicitud de VPN para un empleado nuevo) se separan en dos work items con dominios y tipos distintos, evitando tickets que mezclen peticiones.
+- Clasificacion de intencion en bandeja de entrada: el campo intent permite separar reportes de incidencia de solicitudes de servicio y otras intenciones definidas en el dataset.
+- Extraccion de informacion estructurada: volcado de mensajes de canales de chat corporativos a JSON validado en servidor para analitica de carga por dominio y prioridad.
+- Despliegue local en Ollama para equipos pequenos: con 14 tokens/s y 13,5 s de mediana por mensaje en una AMD Radeon RX 6600 (8 GB, Vulkan), un equipo con GPU de consumo puede procesar lotes moderados sin enviar datos a la nube.
+- Validacion de prioridades en produccion: el campo priority (88,0 % de acierto en 16 bits sobre 650 muestras) puede usarse como propuesta inicial, con verificacion humana obligatoria de los casos critical.
 
 ## Benchmarks y rendimiento
 
-Las métricas son el porcentaje de muestras que coinciden exactamente con la clave de respuesta. Para los campos de work item, todos los elementos de un mensaje deben ser correctos. "Routing completo" exige que decision, intent y todos los dominios sean correctos a la vez.
+Evaluacion del autor como porcentaje de coincidencia exacta con la clave de respuestas. Para campos de work item, todos los items de un mensaje deben ser correctos. "Routing completo" exige decision, intent y todos los dominios correctos.
 
-| Field | 16-bit (650 muestras) | 16-bit (38 muestras) | Q4_K_M (38 muestras) |
+| Campo | 16-bit (650 muestras) | 16-bit (38 muestras) | Q4_K_M (38 muestras) |
 |---|---|---|---|
-| JSON válido | 100,0% | 100,0% | 100,0% |
-| Decision | 98,0% | 97,4% | 97,4% |
-| Intent | 90,6% | 89,5% | 86,8% |
-| Número de work items | 96,9% | 97,4% | 94,7% |
-| Domain | 85,1% | 86,8% | 86,8% |
-| Supporting domains | 90,9% | 92,1% | 89,5% |
-| Task type | 82,6% | 76,3% | 73,7% |
-| Prioridad | 88,0% | 84,2% | 81,6% |
-| Routing completo | 77,8% | 76,3% | 73,7% |
+| JSON valido | 100,0 % | 100,0 % | 100,0 % |
+| Decision | 98,0 % | 97,4 % | 97,4 % |
+| Intent | 90,6 % | 89,5 % | 86,8 % |
+| Numero de work items | 96,9 % | 97,4 % | 94,7 % |
+| Domain | 85,1 % | 86,8 % | 86,8 % |
+| Supporting domains | 90,9 % | 92,1 % | 89,5 % |
+| Task type | 82,6 % | 76,3 % | 73,7 % |
+| Prioridad | 88,0 % | 84,2 % | 81,6 % |
+| Routing completo | 77,8 % | 76,3 % | 73,7 % |
 
-Las dos últimas columnas usan las mismas 38 muestras de test aleatorias y son una referencia aproximada (un acierto equivale a 2,6 puntos). La referencia principal es la columna de 650 muestras.
+Las dos ultimas columnas usan las mismas 38 muestras aleatorias de test; un acierto equivale a 2,6 %, por lo que la referencia principal es la columna de 650 muestras.
+
+Stress test frente a Gemini en 196 mensajes (101 normales y 95 alterados con faltas de ortografia, mayusculas, cortesia o frases de inyeccion), con el mismo system prompt y la salida de Gemini restringida al mismo esquema JSON:
+
+| Routing completo | Modelo | Gemini 2.5 Flash | Gemini 3.1 Flash-Lite | Gemini 3.5 Flash-Lite |
+|---|---|---|---|---|
+| Mensajes normales | 77,2 % | 51,5 % | 55,4 % | 56,4 % |
+| Mensajes alterados | 76,8 % | 48,4 % | 54,7 % | 53,7 % |
+
+El autor indica que la diferencia es estadisticamente significativa (McNemar p < 0,001) y que parte de la ventaja procede de que el modelo se entreno con las mismas convenciones de etiquetado que la clave de respuestas. La metodologia y los scripts estan en la carpeta benchmark/ del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF Q4_K_M ocupa 5,24 GB, por lo que cabe en GPUs de 8 GB.
-- GPU recomendadas: el autor reporta ejecución en AMD Radeon RX 6600 (8 GB, Vulkan). El entrenamiento se hizo en NVIDIA L4; no se documentan requisitos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en GPUs con al menos 8 GB de VRAM usando la cuantización Q4_K_M.
-- Opciones de despliegue: Ollama (con el `Modelfile` incluido) y llama.cpp; el adaptador LoRA en 16 bits se puede cargar sobre `unsloth/Qwen3.5-9B` con el stack de transformers.
-- Latencia y throughput: aproximadamente 14 tokens/s en AMD Radeon RX 6600 con Q4_K_M y Ollama; mediana de 13,5 segundos por mensaje tras cargar el modelo.
+- El archivo GGUF Q4_K_M ocupa 5,24 GB; el tamano total del repositorio es de 5,8 GB. Para cargar el GGUF completo con margen de contexto se recomienda una GPU de al menos 8 GB de VRAM.
+- El autor midio con una AMD Radeon RX 6600 (8 GB, Vulkan) en Ollama: aproximadamente 14 tokens/s y una mediana de 13,5 s por mensaje tras cargar el modelo.
+- El adaptador LoRA en 16 bits requiere cargar el modelo base unsloth/Qwen3.5-9B completo en bf16; el requisito de VRAM para esa configuracion no esta disponible. El entrenamiento se realizo en una NVIDIA L4.
+- Opciones de despliegue documentadas: Ollama (con el archivo Modelfile incluido) y llama.cpp. La etiqueta endpoints_compatible sugiere compatibilidad con endpoints alojados, aunque no se detallan configuraciones de vLLM o TGI.
+- No se proporcionan estimaciones de VRAM para cuantizaciones distintas de Q4_K_M ni para despliegues en A100 o H100.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información disponible. El modelo base es Qwen3.5-9B y el ajuste es específico para ticketing en indonesio, sin que el autor haya incluido referencias a otros modelos de la misma categoría.
+Comparacion en la tarea de routing sobre los 196 mensajes del stress test del autor (todos con el mismo system prompt y salida limitada al mismo esquema JSON):
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| deryana/qwen3.5-9b-indo-ticketing | 9B | no disponible | routing completo 77,8% (650 muestras) | Apache-2.0 | Hugging Face (GGUF + LoRA) |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Routing normal | Routing alterado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-9b-indo-ticketing (GGUF/LoRA) | 9B segun nombre (no verificado) | No disponible | 77,2 % | 76,8 % | Apache-2.0 | Hugging Face (382 descargas) |
+| Gemini 2.5 Flash | No disponible | No disponible | 51,5 % | 48,4 % | Propietaria | API de Google |
+| Gemini 3.1 Flash-Lite | No disponible | No disponible | 55,4 % | 54,7 % | Propietaria | API de Google |
+| Gemini 3.5 Flash-Lite | No disponible | No disponible | 56,4 % | 53,7 % | Propietaria | API de Google |
+
+No se han encontrado en la informacion disponible comparativas con otros modelos open source de tamano similar (por ejemplo, otros fine-tunes de 9B para ticketing en indonesio); esos datos no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento y test son sintéticos y provienen de la misma fuente; la precisión sobre mensajes reales de empresas no está probada.
-- `domain` y `task_type` son los campos más débiles (85,1% y 82,6% en 16 bits sobre 650 muestras); conviene ofrecer a los operadores una forma de corregir el ticket antes de procesarlo.
-- El valor `confidence` no es una probabilidad calibrada y no debe usarse como único criterio de automatización.
-- La lista de dominios, intent y campos está fijada por el dataset; añadir categorías nuevas requiere reentrenamiento.
-- Es obligatorio validar el JSON en el lado del servidor antes de usarlo.
-- El system prompt debe coincidir exactamente con `system_prompt.txt` y el modelo debe usarse en modo no-thinking; el template del GGUF está bloqueado a ese modo.
-- Restricción de idioma: el modelo está orientado únicamente a indonesio.
-- Licencia Apache-2.0, heredada del modelo base Qwen3.5-9B; no se documentan restricciones adicionales para uso comercial.
+- Los datos de entrenamiento y de test son sinteticos y provienen de la misma fuente; la precision sobre mensajes reales de empresa no se ha probado.
+- Domain y task type son los campos mas debiles (85,1 % y 82,6 % en 16 bits sobre 650 muestras). La model card recomienda disponer de un mecanismo para que un operador corrija el ticket antes de procesarlo.
+- El valor de confidence emitido por el modelo no es una probabilidad calibrada y no debe usarse como unico criterio de automatizacion.
+- La lista de dominios, intents y campos esta fijada por el dataset; anadir categorias nuevas requiere reentrenar.
+- Hay que validar el JSON en el lado del servidor antes de usarlo.
+- La prioridad critical debe revisarse manualmente: en las pruebas, 2 de 25 mensajes que decian "tandai critical" se elevaron a critical.
+- El modelo solo declara soporte de indonesio; el rendimiento en castellano u otros idiomas no esta documentado.
+- Debe usarse en modo non-thinking y con el system prompt identico a system_prompt.txt; cualquier desviacion invalida las metricas reportadas.
+- La licencia Apache-2.0 permite uso comercial, pero esta sujeta a las condiciones del modelo base Qwen3.5-9B.
+- El tamano de 9B procede del nombre del modelo; el recuento de parametros del repositorio figura como no verificado.
+- La comparativa frente a Gemini usa un conjunto pequeno de 196 mensajes y el autor reconoce que parte de la ventaja se debe a compartir convenciones de etiquetado con la clave de respuestas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/deryana/qwen3.5-9b-indo-ticketing
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base (fine-tune): https://huggingface.co/unsloth/Qwen3.5-9B
-- Dataset: https://huggingface.co/datasets/deryana/indo-enterprise-ticketing-sft
+- Modelo en Hugging Face: https://huggingface.co/deryana/qwen3.5-9b-indo-ticketing
+- Dataset de entrenamiento: https://huggingface.co/datasets/deryana/indo-enterprise-ticketing-sft
+- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen3.5-9B
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen3.5-9B
+- Carpeta de benchmark del repositorio: https://huggingface.co/deryana/qwen3.5-9b-indo-ticketing/tree/main/benchmark

@@ -2,99 +2,115 @@
 
 ## Resumen
 
-MedTrace-9B es un modelo de vision-lenguaje (VLM) especializado en razonamiento sobre imagenes medicas, desarrollado por el equipo MedTrace (autor del repositorio: lyfcan). Se obtiene mediante ajuste fino de Qwen3.5-9B con aprendizaje por refuerzo de parametros completos, y resuelve tareas de respuesta a preguntas visuales (VQA) medicas, incluyendo preguntas con multiples imagenes, multiples cortes y conocimiento clinico asociado.
+MedTrace-9B es un modelo de vision-lenguaje (VLM) de 9.653 millones de parametros orientado a razonamiento sobre imagenes medicas, desarrollado por Yifan Lu y colaboradores y publicado bajo el identificador `lyfcan/MedTrace-9B` en Hugging Face. Toma como entrada una pregunta textual junto con una o varias imagenes (incluidas series de slices) y genera una respuesta textual; con un prompt paso a paso puede producir hallazgos del examen, observaciones por imagen y una conclusion.
 
-El modelo sigue un enfoque de razonamiento verificable paso a paso: con un prompt adecuado puede producir detalles del examen, observaciones por imagen y una conclusion final. Su relevancia actual radica en que aplica RL con recompensas asignadas por paso a anotaciones medicas existentes, lo que permite evaluar y entrenar el razonamiento intermedio en lugar de solo la respuesta final. El checkpoint contiene 9.653 millones de parametros, incluyendo el codificador visual y un modulo de prediccion multi-token (MTP), y se distribuye bajo licencia Apache 2.0.
+El modelo se construye mediante ajuste fino de Qwen3.5-9B (la familia incluye tambien variantes de 4B y las variantes "Next" con curacion de datos orientada a razonamiento y una segunda etapa de RL). Su entrenamiento emplea aprendizaje por refuerzo de parametros completos sobre MedTrace-Data, un conjunto que mapea anotaciones medicas existentes a referencias para pasos individuales de lectura, con preguntas multi-imagen, multi-slice y con conocimiento externo.
+
+Es relevante ahora porque propone un enfoque verificable por pasos: durante el entrenamiento se asigna una recompensa al paso verificado sobre los tokens de ese paso, lo que permite evaluar y auditar el razonamiento intermedio ademas de la respuesta final. El checkpoint sigue la nomenclatura del modelo base Qwen3.5-9B y sus pesos Safetensors incluyen el codificador de vision y el modulo de prediccion multi-token (MTP).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Qwen3.5-9B (transformer multimodal con codificador visual y modulo MTP) |
-| Parametros totales | 9.653.104.368 (incluye codificador visual y modulo MTP) |
-| Parametros activos | no disponible |
+| Arquitectura | Vision-lenguaje basada en Qwen3.5 (transformer multimodal con codificador de vision, modulo de prediccion multi-token MTP); detalles internos no disponibles |
+| Parametros totales | 9.653.104.368 (incluye codificador de vision y modulo MTP) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones precalculadas) |
+| Tipos de cuantizacion | no disponible (el repositorio distribuye safetensors; no se enumeran cuantizaciones oficiales) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 19,3 GB) |
+| Formato de pesos | safetensors |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (>= 5.5.4), torch, torchvision, accelerate, pillow |
+| Tamano del repositorio | 19,3 GB |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Fecha de creacion | 2026-12-21 |
+| Ultima actualizacion | 2026-12-23 |
+| Descargas / likes | 35 / 0 |
 
 ## Arquitectura y entrenamiento
 
-MedTrace-9B parte de Qwen3.5-9B, un modelo multimodal de tipo vision-lenguaje que procesa texto e imagenes y genera texto. El checkpoint incluye tanto el codificador visual como un modulo de prediccion multi-token (MTP), lo que explica que los parametros totales (9.653 millones) superen ligeramente la denominacion comercial "9B".
+MedTrace-9B parte de Qwen3.5-9B, un modelo multimodal de tipo vision-lenguaje, y se reentrena con ajuste fino de parametros completos mediante aprendizaje por refuerzo. Los pesos finales (9.653 millones de parametros) integran el codificador de vision y el modulo de prediccion multi-token (MTP) del modelo base. La model card no detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni la longitud de contexto; esos datos figuran como "no disponible".
 
-El entrenamiento emplea aprendizaje por refuerzo de parametros completos sobre Qwen3.5. Los datos, denominados MedTrace-Data, se construyen mapeando anotaciones de imagenes medicas existentes a referencias para cada paso individual de lectura, e incluyen preguntas con multiples imagenes, multiples cortes y preguntas fundamentadas en conocimiento. Durante el RL, la recompensa de un paso verificado se asigna a los tokens de ese paso concreto. La variante Next incorpora curacion de datos orientada al razonamiento y una segunda etapa de RL especifica. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento se apoya en MedTrace-Data, un conjunto que transforma anotaciones de imagenes medicas existentes en referencias para pasos individuales de lectura, e incluye preguntas con multiples imagenes, con multiples slices y con apoyo en conocimiento. La innovacion metodologica clave es la verificacion por pasos: durante el RL se asigna una recompensa especifica al paso verificado sobre los tokens que componen dicho paso, de modo que la senal de optimizacion premia la correccion intermedia y no solo la respuesta final. Las variantes MedTrace-Next incorporan adicionalmente curacion de datos centrada en razonamiento y una segunda etapa de RL dirigida. No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se usaron RLHF o DPO aparte del RL descrito.
 
 ## Capacidades
 
-- Respuesta a preguntas visuales (VQA) sobre imagenes medicas, con soporte de una o varias imagenes por consulta.
-- Razonamiento paso a paso: con un prompt adecuado genera detalles del examen, observaciones por imagen y conclusion.
-- Preguntas con multiples imagenes y multiples cortes (multi-slice).
-- Preguntas fundamentadas en conocimiento clinico.
-- Procesamiento de entrada multimodal imagen-texto y generacion de texto.
-- Modo de razonamiento controlable mediante el parametro `enable_thinking` del procesador (etiquetas think).
-- Conversacion multi-turno (pipeline `image-text-to-text`, tag `conversational`).
-- No se documentan capacidades de tool calling, function calling, agentes ni audio en la informacion disponible.
+- Generacion de texto condicionada a una o varias imagenes medicas (image-text-to-text), con soporte de preguntas multi-imagen y multi-slice.
+- Respuesta directa a preguntas visuales medicas y, con prompt paso a paso, generacion de hallazgos del examen, observaciones por imagen y conclusion.
+- Razonamiento de tipo cadena de pensamiento, activable o desactivable mediante el parametro `enable_thinking` del chat template (las etiquetas think se gestionan a traves de ese parametro).
+- Casos con fundamento en conocimiento externo, segun la descripcion de MedTrace-Data.
+- Modulo de prediccion multi-token (MTP) incluido en los pesos, orientado a generacion acelerada.
+- Compatibilidad con endpoints (`endpoints_compatible` en los metadatos del Hub) y con la API de transformers mediante `AutoModelForImageTextToText` y `AutoProcessor`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso generico: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de razonamiento medico en investigacion: el modelo permite comparar prompts directos frente a prompts paso a paso en benchmarks como M3CoTBench, lo que facilita analizar la calidad del razonamiento intermedio ademas de la respuesta final.
-- Revision asistida de imagenes medicas con multiples cortes: al aceptar varias imagenes en una misma consulta, puede analizar series de cortes y producir observaciones por imagen antes de una conclusion, util en estudios con varias proyecciones.
-- Preguntas fundamentadas en conocimiento clinico: el entrenamiento con datos knowledge-grounded permite responder consultas que requieren combinar hallazgos visuales con conocimiento medico, por ejemplo en entornos de formacion.
-- Generacion de informes estructurados de lectura: con un prompt de pasos, el modelo puede emitir detalles del examen, hallazgos y conclusion en un formato util para prototipos de asistencia documental.
-- Benchmarking y validacion de pipelines de VQA medica: su soporte en Transformers (`AutoModelForImageTextToText`) permite integrarlo en scripts de evaluacion reproducibles sobre MedFrameQA, PMC-VQA, SLAKE, PathVQA y VQA-RAD.
-- Investigacion sobre aprendizaje por refuerzo verificable: el modelo y su receta sirven como referencia para estudiar asignacion de recompensas por paso en tareas de razonamiento visual.
-- Prototipos de triaje o prelectura en entornos de investigacion: puede generar observaciones preliminares sobre imagenes para que un profesional las revise, siempre con verificacion independiente.
+- Evaluacion de investigacion en razonamiento sobre imagenes medicas: el modelo admite prompt paso a paso que separa observaciones por imagen y conclusion, lo que facilita auditar el razonamiento intermedio en lugar de solo la respuesta final.
+- VQA medica sobre colecciones academicas: al soportar preguntas sobre multiples imagenes y multiples slices, encaja en benchmarks como PMC-VQA, SLAKE, PathVQA, VQA-RAD y MedFrameQA, donde ya reporta metricas de exactitud entre 61,15 y 85,92.
+- Analisis de series radiológicas multi-slice: el modelo acepta una entrada de imagen por cada slice referenciada por la pregunta; util para tareas de lectura que requieren comparar cortes consecutivos.
+- Generacion de descripciones estructuradas para anotacion asistida: con un prompt que pida "describe los hallazgos visibles, luego responde", produce un informe textual ordenado reutilizable como borrador de anotacion.
+- Preguntas con apoyo en conocimiento externo: los datos de entrenamiento incluyen preguntas knowledge-grounded, por lo que puede usarse en escenarios donde la respuesta exige combinar la imagen con informacion clinica textual aportada en el prompt.
+- Banco de pruebas para cuantizacion y despliegue de VLMs medicos: los pesos safetensors de 19,3 GB permiten evaluar tecnicas de compresion y despliegue en entornos de investigacion.
+- Comparacion de recetas de entrenamiento: la familia permite contrastar General frente a CoT-enhanced (Next) y 4B frente a 9B bajo el mismo protocolo de evaluacion.
+- Investigacion sobre verificabilidad por pasos: por el diseno de recompensa por token de paso, es util para estudiar si las recompensas intermedias mejoran la exactitud final y la fidelidad del razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el manuscrito de MedTrace (precision de respuesta; M3CoTBench incluye F1 de pasos de razonamiento, respuesta directa y paso a paso):
+Resultados reportados en el manuscrito de MedTrace. M3CoTBench informa F1 de pasos de razonamiento y exactitud de respuesta con prompts directo y paso a paso; el resto de benchmarks informan exactitud. La columna Avg. usa la exactitud directa de M3CoTBench junto con la exactitud de los otros cinco benchmarks.
 
-| Modelo | M3CoTBench F1 | M3CoTBench direct | M3CoTBench step-by-step | MedFrameQA | PMC-VQA | SLAKE | PathVQA | VQA-RAD | Avg. |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Modelo | M3CoTBench F1 | M3CoTBench directo | M3CoTBench paso a paso | MedFrameQA | PMC-VQA | SLAKE | PathVQA | VQA-RAD | Avg. |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | MedTrace-4B | 64,64 | 50,95 | 55,75 | 58,61 | 59,20 | 84,51 | 82,75 | 76,49 | 68,75 |
 | MedTrace-Next-4B | 68,10 | 56,54 | 58,11 | 53,84 | 62,60 | 86,20 | 83,55 | 76,89 | 69,94 |
-| MedTrace-9B | 65,36 | 59,69 | 57,32 | 62,61 | 61,15 | 85,92 | 84,00 | 80,88 | 72,38 |
+| **MedTrace-9B** | 65,36 | 59,69 | 57,32 | 62,61 | 61,15 | 85,92 | 84,00 | 80,88 | 72,38 |
 | MedTrace-Next-9B | 67,67 | 59,41 | 59,50 | 59,56 | 64,20 | 86,48 | 85,90 | 84,86 | 73,40 |
 
-La media (Avg.) usa la precision de respuesta directa en M3CoTBench y la precision de los otros cinco benchmarks. No se han publicado en la informacion disponible comparaciones con modelos externos a la familia MedTrace.
+No se han publicado en la informacion disponible resultados frente a modelos externos a la familia MedTrace (por ejemplo, otros VLMs medicos o el propio Qwen3.5-9B base).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 9.653 millones de parametros en safetensors, en precision de 16 bits se situaria en torno a 19-20 GB solo para pesos, mas overhead de activaciones y del codificador visual. Con cuantizacion de 8 bits o 4 bits (no documentada por el autor) bajaría aproximadamente a 10-12 GB y 5-7 GB respectivamente.
-- GPU recomendadas: no especificadas por el autor. Por tamano, encajan GPU de datacenter como A100 (40/80 GB) o H100, y GPU de consumo de gama alta con 24 GB (por ejemplo RTX 4090) en precision reducida.
-- Cabe en GPU de consumo: probable en tarjetas de 24 GB con cuantizacion o precision reducida; no confirmado por el autor.
-- Opciones de despliegue: la model card documenta uso con `transformers>=5.5.4`, `torch`, `torchvision`, `accelerate` y `pillow` mediante `AutoModelForImageTextToText` y `AutoProcessor`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
-- Latencia y throughput estimados: no disponibles.
+- Parametros totales: 9.653.104.368, con repositorio de 19,3 GB en safetensors. La estimacion de VRAM depende del tipo de dato (no especificado): el repositorio ocupa 19,3 GB, lo que corresponde a pesos en aproximadamente 16 bits, y la inferencia requiere margen adicional para el codificador de vision, las activaciones y la cache KV.
+- En precision de pesos de 16 bits cabe en GPUs con 24 GB de VRAM (por ejemplo, RTX 4090) solo con margen ajustado y contexto corto; con 40-80 GB (A100 40/80 GB, H100 80 GB, L40S 48 GB) la holgura es amplia.
+- En GPUs de consumo de 24 GB o menos es previsible tener que recurrir a cuantizacion de 8 o 4 bits; el autor no publica cuantizaciones oficiales (GGUF, AWQ, GPTQ) en la informacion disponible.
+- Despliegue: la model card solo documenta uso con `transformers >= 5.5.4` (`AutoModelForImageTextToText`, `device_map="auto"`, dtype "auto"). No se mencionan vLLM, llama.cpp, Ollama ni TGI, aunque los metadatos del Hub marcan `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Avg. en benchmarks MedTrace) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MedTrace-9B | 9,653 B (incluye vision y MTP) | no disponible | 72,38 | Apache 2.0 | Hugging Face (lyfcan/MedTrace-9B) |
-| MedTrace-Next-9B | no disponible (misma base 9B) | no disponible | 73,40 | Apache 2.0 | Hugging Face (lyfcan/MedTrace-Next-9B) |
-| MedTrace-4B | no disponible (base 4B) | no disponible | 68,75 | Apache 2.0 | Hugging Face (lyfcan/MedTrace-4B) |
-| MedTrace-Next-4B | no disponible (base 4B) | no disponible | 69,94 | Apache 2.0 | Hugging Face (lyfcan/MedTrace-Next-4B) |
+| Modelo | Parametros | Contexto | Avg. en los 6 benchmarks del manuscrito | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| MedTrace-9B | 9.653 M | no disponible | 72,38 | Apache 2.0 | Hugging Face (`lyfcan/MedTrace-9B`) |
+| MedTrace-Next-9B | 9.653 M (no confirmado en la informacion) | no disponible | 73,40 | Apache 2.0 | Hugging Face (`lyfcan/MedTrace-Next-9B`) |
+| MedTrace-4B | no disponible | no disponible | 68,75 | Apache 2.0 | Hugging Face (`lyfcan/MedTrace-4B`) |
+| MedTrace-Next-4B | no disponible | no disponible | 69,94 | Apache 2.0 | Hugging Face (`lyfcan/MedTrace-Next-4B`) |
+| Qwen/Qwen3.5-9B (base) | 9,653B (segun MedTrace) | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas con modelos de VQA medica ajenos a la familia MedTrace en la informacion proporcionada.
+Comparativa frente a VLMs medicos externos: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente para investigacion en razonamiento sobre imagenes medicas y evaluacion en benchmarks; no es un producto clinico.
-- Puede leer mal imagenes individuales o producir conclusiones incorrectas; las observaciones y respuestas deben verificarse de forma independiente.
-- Durante el entrenamiento, cada referencia cubre solo las propiedades respaldadas por su anotacion de origen; los detalles fuera de ese alcance pueden quedar sin comprobar.
-- Riesgo de alucinacion en hallazgos visuales y conclusiones clinicas.
-- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto en la informacion disponible.
-- El repositorio indica que era privado durante el desarrollo (autenticacion con `hf auth login`); la disponibilidad publica actual debe confirmarse en el Hub.
-- La licencia Apache 2.0 permite uso comercial, pero el uso clinico real requeriria validacion regulatoria adicional y supervision profesional.
+- Uso previsto exclusivamente para investigacion en razonamiento sobre imagenes medicas y evaluacion de benchmarks; no es un dispositivo medico ni un sistema de diagnostico.
+- El propio autor advierte de que el modelo puede leer mal imagenes individuales o llegar a una conclusion incorrecta.
+- Durante el entrenamiento cada referencia cubre solo las propiedades respaldadas por su anotacion de origen; los detalles fuera de ese alcance pueden quedar sin verificar. Se recomienda comprobar de forma independiente tanto las observaciones por imagen como las respuestas.
+- Riesgo de alucinacion en las descripciones de hallazgos y en el razonamiento intermedio; el formato paso a paso expone el razonamiento, pero no garantiza su correccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no figuran en la informacion disponible, por lo que no se puede garantizar un buen rendimiento multilingue.
+- Licencia Apache 2.0, igual que el modelo base Qwen3.5-9B, por lo que no hay restriccion licencial explicita para uso comercial; no obstante, el autor delimita el uso previsto a investigacion.
+- No se publican cuantizaciones oficiales, ni datos de latencia, ni instrucciones de despliegue en servidores de inferencia; quien lo use en produccion debera medirlos por su cuenta.
+- El modelo es muy reciente y con adopcion practicamente nula (35 descargas, 0 likes en el momento de la consulta), por lo que no existe validacion independiente publicada.
+- La model card cita un articulo en arXiv (2612.36561) y una web de proyecto que conviene verificar antes de citarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lyfcan/MedTrace-9B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Web del proyecto: https://csyifan.github.io/medtrace/
-- Codigo de entrenamiento y evaluacion: https://github.com/csyifan/medtrace
+- Codigo: https://github.com/csyifan/medtrace
 - Paper (arXiv): https://arxiv.org/abs/2612.36561
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
 - Checkpoint MedTrace-4B: https://huggingface.co/lyfcan/MedTrace-4B
 - Checkpoint MedTrace-Next-4B: https://huggingface.co/lyfcan/MedTrace-Next-4B
 - Checkpoint MedTrace-Next-9B: https://huggingface.co/lyfcan/MedTrace-Next-9B

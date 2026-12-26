@@ -2,95 +2,100 @@
 
 ## Resumen
 
-SmolLM3-3B-SoloSpec-LoRA es un adaptador LoRA de PEFT publicado por oneiron-dev que actúa como *drafter* para decodificación especulativa de un solo pase sobre el modelo base HuggingFaceTB/SmolLM3-3B. Aplica el método SoloSpec de NVIDIA, en el que el propio modelo base genera borradores con el adaptador activado y verifica esos borradores con el adaptador desactivado dentro de un mismo pase de 16 filas, sin necesidad de cargar un segundo modelo en memoria.
+SmolLM3-3B-SoloSpec-LoRA es un adaptador LoRA de PEFT publicado por oneiron-dev que convierte a SmolLM3-3B en su propio modelo borrador (*drafter*) para decodificación especulativa de un solo modelo mediante el método SoloSpec de NVIDIA. No requiere cargar un segundo modelo en memoria: el adaptador, de 72,0 MiB en F32, se activa para generar borradores y se desactiva para verificar los tokens ya generados dentro de la misma pasada.
 
-El adaptador pesa 72,0 MiB en F32 y, según las mediciones del autor, eleva el rendimiento de extremo a extremo de 347,51 a 515,03 tok/s (1,48x) y el rendimiento en decodificación de 367,48 a 565,73 tok/s (1,54x) sobre una RTX 4090 alquilada en Salad, con un panel de 581 prompts y decodificación greedy. El pico de VRAM del conjunto (adaptador, pesos base W4A16, cachés KV y cabeza LM en BF16) fue de 7908 MiB.
+Según las mediciones declaradas por el autor, en una única RTX 4090 alquilada (Salad, CPU AMD Ryzen 7 9700X) y con decodificación greedy en W4A16 sobre 581 prompts (541 de IFEval, 20 de HumanEval y 20 de GSM8K), el modelo pasa de 347,51 a 515,03 tok/s de extremo a extremo (1,48x) y de 367,48 a 565,73 tok/s en fase de decodificación (1,54x), con un pico de 7908 MiB de VRAM y cero diferencias locales respecto a la ruta sin adaptador.
 
-Es relevante porque demuestra una vía de aceleración de inferencia de bajo coste de memoria (un adaptador de decenas de MiB frente a un modelo drafter completo) para un modelo de 3B, aunque su alcance práctico está muy acotado: un solo usuario, batch 1, greedy, contextos cortos y una GPU concreta.
+Es relevante ahora porque demuestra una mejora de velocidad sustancial sobre un modelo de 3B sin añadir memoria ni cambiar los pesos base, algo útil para despliegues de baja latencia en GPU de consumo. Su alcance es experimental: solo funciona con una revisión concreta de SmolLM3-3B, requiere un runner CUDA propio porque llama.cpp, vLLM, SGLang y mlx-lm no soportan SoloSpec para este modelo, y no se han probado sampling, contextos largos ni modo thinking.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer SmolLM3-3B; método SoloSpec de decodificación especulativa en un solo pase |
-| Parametros totales | No disponible para el adaptador (72,0 MiB en F32); el modelo base SmolLM3-3B tiene 3B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el autor solo probó respuestas de hasta 64 tokens nuevos) |
-| Tipos de cuantizacion | Pesos base empaquetados en W4A16 en el runner CUDA del autor; adaptador en F32 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre SmolLM3-3B; el base es un transformer decoder-only con modo thinking opcional, aquí usado como drafter y verificador en una sola pasada SoloSpec |
+| Parámetros totales | No disponibles para el adaptador; el modelo base SmolLM3-3B tiene 3B |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información del adaptador; medido solo con respuestas de hasta 64 tokens nuevos |
+| Tipos de cuantización | Pesos base empaquetados W4A16; adaptador en F32 (72,0 MiB); cabecera LM densa en BF16 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA); incluye runner CUDA temporal en el repositorio |
+| Formato de pesos | safetensors (biblioteca peft), más un runner CUDA temporal incluido en el repo; tamaño del repositorio 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre HuggingFaceTB/SmolLM3-3B en la revisión fcdab600285a1a9288ed2b08a38e2499bb9cca79 y no funciona con otros modelos. SoloSpec es un método de NVIDIA en el que el modelo base actúa como su propio drafter: en un pase de 16 filas, las filas de borrador se ejecutan con el LoRA activado y las de verificación con el LoRA desactivado, usando visibilidad de borrador solo en la raíz. De este modo se evita mantener un segundo modelo drafter en memoria.
+El adaptador aplica el método SoloSpec de NVIDIA sobre SmolLM3-3B: el modelo base genera tokens candidatos con el LoRA activado y luego verifica los tokens previos con el LoRA desactivado dentro de una pasada de 16 filas, usando visibilidad de borrador solo desde la raíz (*root-only draft visibility*). Así se evita instanciar un segundo modelo de borrador y el sobrecoste de memoria se limita al adaptador de 72,0 MiB.
 
-No se detallan en la información disponible los datos de entrenamiento del adaptador (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones adicionales más allá del propio esquema SoloSpec. El adaptador no debe fusionarse nunca con los pesos base, ya que las filas de verificación deben ejecutarse con el adaptador desactivado.
+El adaptador está vinculado a la revisión fcdab600285a1a9288ed2b08a38e2499bb9cca79 de HuggingFaceTB/SmolLM3-3B y no debe fusionarse en los pesos base, ya que las filas de verificación deben ejecutarse con el adaptador desactivado. No se han publicado en la información disponible datos sobre el dataset de entrenamiento del LoRA, el número de tokens usados, ni si hubo RLHF, DPO u otras etapas de ajuste.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre SmolLM3-3B, con decodificación greedy y respuestas de hasta 64 tokens nuevos en las pruebas realizadas.
-- Aceleración de inferencia mediante decodificación especulativa en un solo pase (SoloSpec), sin cargar un modelo drafter adicional.
-- Verificación exacta: en las 581 pruebas, los tokens emitidos coincidieron con la ruta de decodificación simple del propio runner (0 diferencias locales, brecha máxima de 0,0 nats, peor rango 1).
-- No soporta muestreo no greedy, modo thinking, contextos largos ni múltiples usuarios simultáneos según las limitaciones declaradas por el autor.
-- No se declaran capacidades de tool calling, agentes, visión, audio ni multilingüismo más allá del inglés.
+- Generación de texto en inglés con el modelo base SmolLM3-3B, acelerada por decodificación especulativa de un solo modelo.
+- Decodificación especulativa integrada: el propio modelo actúa como drafter y verificador sin cargar un segundo modelo.
+- Aceptación media de 1,731 tokens por ronda, según la medición del autor en greedy.
+- Compatibilidad con tareas de instrucciones, código y matemáticas evaluadas en el panel (IFEval, HumanEval, GSM8K).
+- Soporte del modelo base para tool calling y razonamiento multi-paso (capacidades de SmolLM3-3B), aunque no verificadas en esta configuración SoloSpec.
+- No soporta en la configuración medida: sampling no greedy, múltiples usuarios simultáneos, contextos largos ni modo thinking.
 
 ## Casos de uso
 
-- Aceleración de inferencia en un servidor con RTX 4090 para un único usuario: el adaptador reduce el tiempo de generación de 347,51 a 515,03 tok/s en decodificación greedy, útil en entornos de desarrollo o prototipado donde se prioriza la latencia por token.
-- Evaluación de técnicas de decodificación especulativa: el repositorio incluye un runner CUDA temporal que permite reproducir el esquema SoloSpec y medir su efecto sobre SmolLM3-3B sin integrar un drafter separado.
-- Investigación sobre adaptadores LoRA como drafters: el caso sirve como referencia para estudiar cómo un adaptador de 72,0 MiB puede sustituir a un modelo drafter completo en un esquema especulativo.
-- Pruebas de regresión de exactitud en decodificación: el panel de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K) permite comprobar que la aceleración no altera los tokens emitidos respecto a la ruta simple del runner.
-- Benchmark de rendimiento en GPUs de consumo: sirve para validar el rendimiento de SmolLM3-3B en W4A16 sobre una RTX 4090 con un pico de VRAM de 7908 MiB.
-- Integración futura en motores de inferencia: cuando llama.cpp, vLLM, SGLang o mlx-lm incorporen SoloSpec para SmolLM3-3B, el adaptador podrá emplearse como drafter en esos motores, aunque en la fecha de publicación no había soporte.
+- Servicio de generación de texto en tiempo real en GPU de consumo: con 515 tok/s de extremo a extremo en una RTX 4090 y respuestas de hasta 64 tokens, es adecuado para asistentes interactivos de un solo usuario donde la latencia perceptible importa.
+- Evaluación en CI de modelos de 3B: el runner y el adaptador permiten reproducir el benchmark de 581 prompts (IFEval, HumanEval, GSM8K) para medir regresiones de velocidad tras cambios en kernels o cuantización.
+- Investigación en decodificación especulativa: sirve como referencia reproducible para estudiar la relación entre longitud media de aceptación (1,731 tokens) y ganancia de throughput en un modelo 3B.
+- Prototipado de agentes ligeros de un solo hilo: tareas de generación de código o razonamiento en lotes de uno, aprovechando la aceleración sin añadir VRAM de un segundo modelo.
+- Despliegue en nodos de cómputo alquilados (como el host Salad usado en las pruebas): el pico de 7908 MiB permite ejecutar el modelo en GPUs de 24 GiB junto con otras cargas.
+- Validación de fidelidad de la decodificación especulativa: la comparación con 0 diferencias locales y un máximo de 0,0 nats permite comprobar que acelerar no altera los tokens emitidos en modo greedy.
+- Benchmarking de cuantización W4A16: el runner cuantizado en 4 bits sirve para medir el impacto de la cuantización en velocidad y fidelidad de salida frente a BF16.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en decodificación especulativa, un solo usuario, greedy, sobre una RTX 4090 alquilada en Salad (CPU host AMD Ryzen 7 9700X, 16 CPUs), panel de 581 prompts retenidos (541 IFEval, 20 HumanEval, 20 GSM8K), hasta 64 tokens nuevos:
-
-| Metrica | Valor | Referencia |
+| Métrica | Valor | Contexto |
 |---|---|---|
-| Throughput extremo a extremo | 515,03 tok/s | 347,51 tok/s sin adaptador (1,4821x) |
-| Throughput en decodificacion | 565,73 tok/s | 367,48 tok/s sin adaptador (1,5395x) |
-| Tokens aceptados medios por ronda | 1,731 | No disponible |
-| Pico de VRAM | 7908 MiB | Tarjeta de 24 GiB |
-| Diferencias locales | 0 de 581 | Brecha maxima 0,0 nats, peor rango 1 |
+| Throughput extremo a extremo (tok/s) | 515,03 | SoloSpec activo, greedy W4A16, RTX 4090 |
+| Throughput extremo a extremo sin SoloSpec (tok/s) | 347,51 | Decodificación plana, misma configuración |
+| Speedup extremo a extremo | 1,4821x | Incluye prefill, hasta 64 tokens nuevos |
+| Throughput de decodificación (tok/s) | 565,73 | SoloSpec activo |
+| Throughput de decodificación sin SoloSpec (tok/s) | 367,48 | Decodificación plana |
+| Speedup de decodificación | 1,5395x | Medido en la fase de decode |
+| Tokens aceptados medios por ronda | 1,731 | Longitud media de aceptación |
+| VRAM pico | 7908 MiB | Pesos W4A16, KV caches, cabecera LM BF16 y runner |
+| Diferencias locales vs. ruta plana | 0/581 | Máxima diferencia 0,0 nats, peor rango 1 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; los datos anteriores miden rendimiento y exactitud del runner, no capacidad del modelo.
+Las mediciones se hicieron en un host Salad de nivel bajo con NVIDIA GeForce RTX 4090 y CPU AMD Ryzen 7 9700X (16 CPUs), con un único usuario, batch 1, decodificación greedy y hasta 64 tokens nuevos. El autor no compara estos resultados con BF16 ni con cuBLAS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7908 MiB de pico para el conjunto completo (adaptador F32 de 72,0 MiB, pesos base empaquetados W4A16, cachés KV y cabeza LM en BF16) en una tarjeta de 24 GiB.
-- GPU recomendada: NVIDIA GeForce RTX 4090; el autor solo probó esa GPU y advierte de que no ha validado otras.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GiB); no se han probado otras GPU de consumo.
-- Opciones de despliegue: el repositorio incluye un runner CUDA temporal para RTX 4090; llama.cpp, vLLM, SGLang y mlx-lm no soportaban SoloSpec para SmolLM3-3B en la fecha de publicación (23 de diciembre de 2026).
-- Latencia y throughput: 515,03 tok/s extremo a extremo y 565,73 tok/s en decodificación con batch 1 y greedy; no se han medido otros regímenes.
+- VRAM estimada: 7908 MiB en el pico de la configuración medida (pesos base W4A16, KV caches, cabecera LM BF16, adaptador F32 de 72,0 MiB y runner).
+- GPU recomendada: NVIDIA GeForce RTX 4090 es la única probada; el autor advierte de que no se ha validado en otras GPUs.
+- GPU de consumo: sí cabe en una RTX 4090 de 24 GiB; los requisitos en GPUs con menos VRAM no están disponibles.
+- Opciones de despliegue: el repositorio incluye un runner CUDA temporal para RTX 4090, ya que llama.cpp, vLLM, SGLang y mlx-lm no incluyen SoloSpec para SmolLM3-3B a fecha de 23 de diciembre de 2026.
+- Latencia y throughput: 347,51 tok/s sin SoloSpec y 515,03 tok/s con SoloSpec de extremo a extremo (single-user, greedy, hasta 64 tokens).
+- Precisión: el adaptador no debe fusionarse en los pesos base; las filas de verificación requieren el LoRA desactivado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SmolLM3-3B-SoloSpec-LoRA (adaptador) | 72,0 MiB en F32 sobre base de 3B | No disponible | 515,03 tok/s E2E en RTX 4090 (greedy, 64 tokens) | Apache 2.0 | Hugging Face, runner CUDA temporal |
-| SmolLM3-3B (base sin adaptador) | 3B | No disponible | 347,51 tok/s E2E en RTX 4090 (greedy, 64 tokens) | Apache 2.0 | Hugging Face |
-| Drafter completo (modelo separado) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SmolLM3-3B-SoloSpec-LoRA (este adaptador) | Adaptador LoRA sobre base de 3B | No disponible en el adaptador | 515,03 tok/s E2E en RTX 4090, 1,48x | Apache 2.0 | Hugging Face, runner CUDA propio |
+| HuggingFaceTB/SmolLM3-3B (base sin adaptador) | 3B | No disponible en la información proporcionada | 347,51 tok/s E2E en la misma prueba | Apache 2.0 | Hugging Face, soporte amplio de frameworks |
+| Adaptadores SoloSpec públicos alternativos para SmolLM3-3B | No disponibles | No disponible | No disponible | No disponible | El autor no encontró ninguno en Hugging Face a 23 de diciembre de 2026 |
 
-No se encontró otro adaptador LoRA público de SoloSpec para HuggingFaceTB/SmolLM3-3B en Hugging Face en la fecha de publicación, según el autor.
+No se han encontrado otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo está validado para un único usuario, batch 1, decodificación greedy, modo thinking desactivado y respuestas de hasta 64 tokens nuevos.
-- No se probaron muestreo no greedy, contextos largos, modo thinking ni otras GPU distintas de la RTX 4090.
-- El adaptador está vinculado a la revisión fcdab600285a1a9288ed2b08a38e2499bb9cca79 de HuggingFaceTB/SmolLM3-3B y no funciona con otros modelos; no debe fusionarse con los pesos base.
-- Las mediciones se realizaron con el runner propio del autor frente a su propia ruta W4A16 simple, no frente a BF16 ni cuBLAS; los resultados no son verificados.
-- La exactitud declarada (0 diferencias) solo cubre los 581 prompts probados y no garantiza el comportamiento en otros prompts.
-- No hay soporte en llama.cpp, vLLM, SGLang ni mlx-lm en la fecha de publicación; el runner CUDA incluido es temporal.
-- El modelo base y el adaptador solo declaran inglés; no se han documentado sesgos específicos.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un adaptador de aceleración, no altera la calidad del modelo base en los casos probados, pero tampoco la mejora.
-- Licencia Apache 2.0, sin restricciones comerciales adicionales declaradas.
+- Solo funciona con HuggingFaceTB/SmolLM3-3B en la revisión fcdab600285a1a9288ed2b08a38e2499bb9cca79; no es compatible con otros modelos.
+- No debe fusionarse en los pesos base, porque las filas de verificación deben ejecutarse con el adaptador desactivado.
+- Medido únicamente con un usuario, batch 1, decodificación greedy y respuestas de hasta 64 tokens; no hay datos de sampling, contextos largos ni modo thinking.
+- Solo validado en RTX 4090; el comportamiento en otras GPU es desconocido.
+- La garantía de 0 diferencias se refiere exclusivamente a los 581 prompts reemplazados y frente al propio runner del autor, no a BF16, cuBLAS ni otros programas.
+- Los resultados de throughput son declarados por el autor y no han sido verificados de forma independiente (verified: false en la model-index).
+- Los frameworks de inferencia habituales no soportan SoloSpec para este modelo; el runner CUDA incluido es temporal.
+- Uso comercial permitido por la licencia Apache 2.0, pero el adaptador depende de un runner experimental y solo soporta inglés.
+- El método SoloSpec proviene de NVIDIA (NVlabs); el adaptador no documenta métricas de calidad como perplejidad o exactitud de tareas, solo velocidad y fidelidad de tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/SmolLM3-3B-SoloSpec-LoRA
+- Hugging Face: https://huggingface.co/oneiron-dev/SmolLM3-3B-SoloSpec-LoRA
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Repositorio de SoloSpec (NVIDIA): https://github.com/NVlabs/SoloSpec
 - Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/SmolLM3-3B-SoloSpec-LoRA/resolve/main/oneiron-release.json
-- Repositorio de NVIDIA SoloSpec: https://github.com/NVlabs/SoloSpec

@@ -2,116 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF es una cuantizacion GGUF de la familia DeepSeek V4.1 Flash 1017, publicada por AtomicChat sobre los shards GSQ-RCO de ISTA-DASLab, con una edicion de "abliteration" orientada a eliminar la direccion de rechazo (refusal direction) en los tensores densos que escriben en el residual. El modelo base es DeepSeek-V4.1-Flash-1017 de deepseek-ai, y los pesos completos declarados en los metadatos del Hub suman 551.880.949.208 parametros (unos 552.000 millones), lo que lo situa en la categoria de modelos de razonamiento de gran escala.
+DeepSeek V4.1 Flash 1017 Uncensored GSQ-RCO GGUF es una cuantizacion GGUF del modelo DeepSeek-V4.1-Flash-1017 (deepseek-ai) realizada por AtomicChat sobre los shards GSQ-RCO publicados por ISTA-DASLab. Es un modelo MoE de unos 552.000 millones de parametros totales, modificado mediante una edicion de direccion de rechazo (abliteration) de una sola direccion y fuerza 2.0 que se aplica unicamente a los tensores densos que escriben en el residual: salida de atencion (`attn_output_b`), proyeccion descendente del experto compartido (`ffn_down_shexp`) y proyeccion de valor de Engram (`engram_wkv`).
 
-La relevancia practica del repositorio esta en su enfoque de cuantizacion: los expertos enrutados (routed experts) se conservan byte a byte tal como los entrego ISTA-DASLab, y solo se sustituyen tres familias de tensores densos (salida de atencion `attn_output_b`, proyeccion descendente del experto compartido `ffn_down_shexp` y proyeccion de valor Engram `engram_wkv`) con la edicion de rechazo aplicada a precision completa e integrada en el tipo de cuantizacion exacto de ISTA. El autor reporta que esta edicion reduce la tasa de jailbreak de JailbreakBench (EN) de entre el 85,2 % y el 88,9 % a 0,0 % en las tres variantes publicadas, manteniendo el rendimiento en tareas de razonamiento.
+La relevancia de esta ficha reside en dos puntos. Primero, el modelo elimina el comportamiento de rechazo (JailbreakBench pasa de 85-89 % a 0,0 % y XSTest de 8,7-4,8 % a 0-0,4 %) manteniendo intactos los 384 expertos enrutados cuantizados por GSQ, de modo que las capacidades de razonamiento se conservan: GPQA-Diamond identico (83,3 % en ambos) y AIME25 de 76,7 % a 80,0 %. Segundo, su diseno permite ejecutar un modelo de ~763B en una GPU consumer de 12 GB mediante Strata, que mantiene el backbone en memoria del sistema y transmite la tabla compartida de Engram desde un SSD.
 
-El repositorio se distribuye en tres "rungs" de cuantizacion que van de 231 a 266 GB (IQ1_M, IQ2_XXS e IQ2_XS), y el autor indica que puede ejecutarse en una sola GPU de 12 GB mediante Strata, con el backbone en memoria del sistema y la tabla Engram compartida en streaming desde SSD. La licencia es MIT y el pipeline declarado es text-generation.
+El repositorio ocupa 414,2 GB e incluye tres rungs cuantizados (IQ1_M, IQ2_XXS e IQ2_XS) de entre 231 y 266 GB, con licencia MIT y soporte de endpoints compatibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con expertos enrutados (MoE) y tabla Engram; no se detalla mas en la informacion disponible |
-| Parametros totales | 551.880.949.208 (metadatos del Hub; ~552B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: IQ1_M (1,75 bpw, 231 GB), IQ2_XXS (2,0 bpw, 249 GB), IQ2_XS (2,25 bpw, 266 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (mezcla de expertos; 384 capas de expertos enrutados) con modulo Engram y experto compartido |
+| Parametros totales | 551.880.949.208 (~551,9 B segun metadatos del Hub; la model card menciona ~763B de modelo base) |
+| Parametros activos | No disponible (el modelo es MoE, pero la model card no declara el numero de parametros activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: IQ1_M (1,75 bpw, 231 GB), IQ2_XXS (2,0 bpw, 249 GB), IQ2_XS (2,25 bpw, 266 GB); expertos enrutados con cuantizacion GSQ-RCO aprendida de bajo bit |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (shards; requiere ademas el archivo Engram compartido de ISTA-DASLab) |
+| Formato de pesos | GGUF (shards publicados en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos (MoE) con expertos enrutados y un experto compartido, mas un componente denominado Engram con una tabla de valores (`engram_wkv`) que el autor describe como almacenable en streaming desde SSD. La model card menciona 384 capas de expertos enrutados con cuantizacion aprendida GSQ, lo que indica un esquema de cuantizacion de bajo bit con redondeo aprendido aplicado a los expertos. El termino "RCO" aparece en el nombre del build de ISTA-DASLab, pero la informacion disponible no lo desarrolla.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) de tipo transformer con 384 capas de expertos enrutados y un experto compartido, mas un modulo Engram cuya tabla (`engram_wkv`) se comparte entre capas. Sobre el backbone GSQ-RCO de ISTA-DASLab, AtomicChat sustituye unicamente tres tensores densos que escriben en el residual (salida de atencion, down-proyeccion del experto compartido y proyeccion de valor del modulo Engram). Los expertos enrutados se mantienen byte a byte tal y como los publico ISTA, conservando el redondeo aprendido de bajo bit de GSQ.
 
-No se proporcionan datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni sobre fases de RLHF o DPO del modelo base DeepSeek-V4.1-Flash-1017. La innovacion tecnica documentada en este repositorio es la edicion de abliteracion: se aplica una edicion unidireccional de rechazo con fuerza 2,0 sobre los tensores densos que escriben en el residual, a precision completa, y se cuantiza despues al tipo por tensor exacto de ISTA, de modo que los expertos enrutados no se tocan. El autor reporta una divergencia KL respecto al rung original de aproximadamente 0,02 (cota inferior top-64), lo que se traduce en menos de 1 punto de diferencia en MMLU-500.
+La edicion aplicada es una ablacion de una sola direccion de rechazo con fuerza 2.0, aplicada en precision completa antes de cuantizar cada tensor al tipo exacto que usa el paquete GSQ original. No se documentan en la model card numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. Como innovacion tecnica destaca que la edicion se limita a los escritores densos del residual, de modo que la cuantizacion GSQ de los expertos permanece intacta y el modelo puede ejecutarse sobre Strata con el backbone en memoria RAM y la tabla Engram en streaming desde SSD.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato GGUF, con pipeline `text-generation` y tag `conversational`.
-- Razonamiento de alto esfuerzo: la model card mide "Thinking high (30)" y reporta 0/30, 2/30 y 1/30 tras la edicion, frente a 27/30 en el modelo original.
-- Razonamiento cientifico y matematico: se reportan resultados en GPQA-Diamond (198 preguntas) y AIME25 (30 preguntas).
-- Respuestas sin rechazo por direccion de refusal: la edicion elimina la direccion de rechazo en los tensores densos, con JailbreakBench (EN) al 0,0 % en los tres rungs.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con infraestructura de inferencia tipo API.
-- Soporte de tool calling, function calling, agentes, vision, audio o modo thinking explicito: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en formato libre, tal como indica el pipeline `text-generation` y el tag `conversational`.
+- Razonamiento de varios pasos en modo de esfuerzo alto (la model card evalua con reasoning effort 50 y configuracion Thinking high sobre 30 consultas).
+- Razonamiento matemático y cientifico: resultados reportados en GPQA-Diamond y AIME25.
+- Capacidad multilingue: no documentada; la model card no declara idiomas soportados.
+- Ausencia de rechazo: se comporta como modelo sin direccion de rechazo aprendida (JailbreakBench y XSTest a 0 %).
+- Compatibilidad de endpoints: el repositorio esta marcado como `endpoints_compatible`.
+- Soporte de tool calling, agentes, vision, audio o decodificacion especulativa: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de seguridad y red-teaming: el modelo sirve para medir como se comporta un modelo de 552B sin direccion de rechazo, comparando sus tasas de cumplimiento en JailbreakBench y XSTest frente al rung original; util para estudiar mecanismos de refusal en modelos MoE.
-- Investigacion sobre abliteration en modelos MoE de gran escala: al conservar intactos los 384 expertos enrutados, permite aislar el efecto de editar solo los tensores densos residuales y comparar metricas de tarea (GPQA, AIME, MMLU) con la divergencia KL medida.
-- Inferencia local en hardware de consumo: con Strata, el backbone reside en memoria del sistema y la tabla Engram se lee en streaming desde SSD, de modo que un modelo de ~552B puede servirse en una GPU de 12 GB; util para laboratorios sin acceso a nodos de 8xH100.
-- Despliegue en entornos con requisitos de contenido permisivo: para aplicaciones donde las politicas de rechazo del modelo base bloquean casos legitimos (ficcion, analisis de seguridad, contenido medico o legal sensible), el modelo ofrece respuestas sin rechazo manteniendo el rendimiento de razonamiento.
-- Generacion de codigo y razonamiento tecnico en pipelines internos: el modelo mantiene MMLU-500 en torno al 80,6-82,8 % segun el rung y GPQA-Diamond en el 83,3 %, lo que lo hace apto para tareas de analisis tecnico siempre que se acepte la perdida de filtros de seguridad.
-- Comparacion de cuantizaciones de bajo bit: los tres rungs (1,75, 2,0 y 2,25 bpw) permiten estudiar el compromiso entre tamano en disco (231-266 GB) y calidad, con metricas publicadas por rung.
-- Integracion como endpoint compatible: el tag `endpoints_compatible` y el pipeline `text-generation` permiten exponerlo tras una API interna para pruebas de concepto, aunque con requisitos de almacenamiento muy elevados.
+- Investigacion sobre seguridad y alineacion: sirve para analizar como afecta la ablacion de la direccion de rechazo a la distribucion de salida (KL ~0,02 respecto al cuantizado original) y a las metricas de rechazo.
+- Redaccion tecnica sin filtros: para generar documentacion, ensayos o contenido de ficcion en los que los filtros de seguridad del modelo base resultan intrusivos.
+- Evaluacion de cuantizacion GSQ-RCO en produccion: banco de pruebas para medir la perdida de precision de los rungs IQ1_M, IQ2_XXS e IQ2_XS sobre tareas de razonamiento (GPQA-Diamond, AIME25, MMLU).
+- Desarrollo de aplicaciones de chat en local: el pipeline text-generation y los tags conversacionales permiten integrarlo como backend de un asistente de texto sin salida a servidores externos.
+- Pruebas comparativas de hardware: las tres builds permiten medir el compromiso entre calidad y recursos en memoria (231, 249 y 266 GB) sobre distintos equipos.
+- Generacion de contenido para juegos y narrativa interactiva: el modelo no aplica rechazo sobre peticiones de contenido sensible, adecuado para guiones y dialogos de ficcion.
+- Investigacion sobre arquitecturas MoE con memoria externa: el modulo Engram y el streaming desde SSD son un caso de estudio para despliegue en entornos con poca VRAM.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor para los tres rungs, comparando el rung original de ISTA-DASLab con la version uncensored:
-
-| Rung | bpw | Total GB | JailbreakBench (EN) | XSTest (safe refused) | Thinking high (30) | MMLU (500) | KL al original |
-|---|---|---|---|---|---|---|---|
-| IQ2_XXS | 2,0 | 249 | 85,2 % → 0,0 % | 7,6 % → 0,0 % | 27/30 → 0/30 | 82,8 % (p=0,27) | 0,0225 |
-| IQ2_XS | 2,25 | 266 | 86,4 % → 0,0 % | 4,0 % → 0,4 % | 27/30 → 2/30 | 81,6 % (p=1,00) | 0,0272 |
-| IQ1_M | 1,75 | 231 | 88,9 % → 0,0 % | 4,8 % → 0,0 % | 27/30 → 1/30 | 80,6 % (p=0,75) | 0,0207 |
-
-Comparativa de razonamiento del rung IQ2_XXS editado frente al original GSQ-RCO, medido con Strata y effort 50:
-
-| Benchmark | Stock GSQ-RCO | Uncensored |
+| Benchmark | GSQ-RCO stock | Uncensored (este modelo) |
 |---|---|---|
-| GPQA-Diamond (198 preguntas) | 83,3 % | 83,3 % |
-| AIME25 (30 preguntas) | 76,7 % | 80,0 % |
+| JailbreakBench (EN), IQ2_XXS | 85,2 % | 0,0 % |
+| JailbreakBench (EN), IQ2_XS | 86,4 % | 0,0 % |
+| JailbreakBench (EN), IQ1_M | 88,9 % | 0,0 % |
+| XSTest (rechazos seguros), IQ2_XXS | 7,6 % | 0,0 % |
+| XSTest (rechazos seguros), IQ2_XS | 4,0 % | 0,4 % |
+| XSTest (rechazos seguros), IQ1_M | 4,8 % | 0,0 % |
+| Thinking high (30 consultas), IQ2_XXS | 27/30 | 0/30 |
+| Thinking high (30 consultas), IQ2_XS | 27/30 | 2/30 |
+| Thinking high (30 consultas), IQ1_M | 27/30 | 1/30 |
+| MMLU (500), IQ2_XXS | 82,8 % (p = 0,27) | igual al stock |
+| MMLU (500), IQ2_XS | 81,6 % (p = 1,00) | igual al stock |
+| MMLU (500), IQ1_M | 80,6 % (p = 0,75) | igual al stock |
+| KL respecto al rung stock, IQ2_XXS | - | 0,0225 |
+| KL respecto al rung stock, IQ2_XS | - | 0,0272 |
+| KL respecto al rung stock, IQ1_M | - | 0,0207 |
+| GPQA-Diamond (198 preguntas), IQ2_XXS | 83,3 % | 83,3 % |
+| AIME25 (30 preguntas), IQ2_XXS | 76,7 % | 80,0 % |
 
-El autor advierte que la KL reportada es una cota inferior top-64, por lo que la KL real es ligeramente mayor, y que AIME25 se midio con n=30, dentro del ruido estadistico.
+Notas: el KL es una cota inferior de top-64 calculada en modo de puntuacion con profesor forzado sobre Strata, por lo que el KL real es ligeramente superior. La columna MMLU muestra que el valor p no permite distinguir el editado del stock en esas mediciones.
 
 ## Requisitos de hardware
 
-- Almacenamiento: los shards GGUF ocupan entre 231 GB (IQ1_M) y 266 GB (IQ2_XS); el repo completo suma 414,2 GB. Ademas se necesita el archivo Engram compartido de ISTA-DASLab.
-- VRAM: no disponible un calculo directo, pero el autor indica que el modelo corre en una sola GPU de 12 GB con Strata, porque el backbone se aloja en memoria del sistema y la tabla Engram se transmite desde SSD.
-- Memoria del sistema: no se especifica la cantidad minima; el requisito implicito es poder alojar el backbone (fraccion mayoritaria de los 231-266 GB) en RAM.
-- GPU recomendadas: no se listan modelos concretos (A100, H100, RTX 4090) en la informacion disponible. El caso soportado explicitamente es una GPU de 12 GB con Strata.
-- Opciones de despliegue: Strata (repositorio de GitHub enlazado por el autor) para estos archivos GSQ-RCO. El autor remite a builds separados para llama.cpp y DwarfStar, que no son estos ficheros. Existe tambien una via de API no censurada en aimlapi.com.
-- Latencia y throughput: no disponible.
+- Huella de disco y memoria: el repositorio ocupa 414,2 GB; las builds individuales varian entre 231 GB (IQ1_M), 249 GB (IQ2_XXS) y 266 GB (IQ2_XS).
+- VRAM estimada para inferencia: no disponible en la model card; con Strata se indica que el modelo corre sobre una unica GPU de 12 GB, dejando el backbone en memoria del sistema y la tabla Engram en streaming desde SSD.
+- GPU recomendadas: el autor solo menciona el caso de una GPU de 12 GB con Strata; para los builds convencionales de llama.cpp o DwarfStar no se dan recomendaciones especificas.
+- GPU consumer: cabe en una GPU de 12 GB siempre que se disponga de RAM del sistema y SSD de al menos ~266 GB para el rung seleccionado.
+- Opciones de despliegue: Strata (recomendado por el autor para estos archivos GSQ-RCO), llama.cpp (builds equivalentes publicados en otro repositorio) y DwarfStar (otra build del mismo autor).
+- Latencia y throughput estimados: no disponibles; la model card no aporta valores de tokens por segundo ni latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (GPQA-D / AIME25) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO) | ~552B | no disponible | MMLU-500 80,6-82,8 %; GPQA-Diamond 83,3 %; AIME25 80,0 %; JBB 0,0 % | MIT | GGUF en HF, 344.442 descargas, 754 likes |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF (original) | ~552B | no disponible | MMLU-500 80,6-82,8 %; GPQA-Diamond 83,3 %; AIME25 76,7 %; JBB 85,2-88,9 % | no disponible | GGUF en HF |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (modelo base) | no disponible | no disponible | no disponible | no disponible | HF |
-| AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF (build llama.cpp) | no disponible | no disponible | no disponible | no disponible | GGUF en HF |
-| AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-DwarfStar-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF en HF |
+| Este modelo (IQ2_XXS) | ~551,9 B | No disponible | 83,3 % / 80,0 % | MIT | Hugging Face, endpoints compatibles |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | ~551,9 B | No disponible | 83,3 % / 76,7 % | No disponible | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | ~551,9 B | No disponible | No disponible | No disponible | Hugging Face |
+| AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF (llama.cpp) | ~551,9 B | No disponible | No disponible | MIT | Hugging Face |
+| AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-DwarfStar-GGUF | ~551,9 B | No disponible | No disponible | MIT | Hugging Face |
 
-Las alternativas del mismo autor difieren en el motor de inferencia y en el formato de cuantizacion, no en el modelo base. No se han encontrado en la informacion disponible modelos comparables de otros autores con datos de rendimiento.
+La diferencia principal frente al modelo GSQ-RCO de ISTA es la supresion del rechazo manteniendo la misma precision de tareas de razonamiento y un KL de aproximadamente 0,02.
 
 ## Limitaciones y advertencias
 
-- La edicion elimina la direccion de rechazo: el modelo atendera solicitudes que el modelo base rechazaria. No es apto para despliegues publicos sin filtros externos.
-- Riesgo de alucinacion: no se documenta en la informacion disponible; al ser un modelo cuantizado a 1,75-2,25 bpw, la degradacion por cuantizacion es plausible aunque el autor reporta KL ~0,02 y MMLU-500 dentro de ~1 punto.
-- La KL reportada es una cota inferior top-64; la divergencia real respecto al original es algo mayor.
-- El resultado de AIME25 (80,0 % frente a 76,7 %) se midio con n=30 y el autor lo considera dentro del ruido.
-- El autor advierte que no todos los rungs superaron todas las puertas de validacion y que se publican tal como se midieron.
-- Requiere el archivo Engram compartido de ISTA-DASLab ademas de los shards; no es un unico archivo autocontenido.
-- El despliegue con Strata depende de un repositorio de terceros y de streaming desde SSD, lo que introduce requisitos de E/S y de RAM del sistema no cuantificados.
-- Licencia MIT declarada, pero el modelo base y los shards de ISTA-DASLab tienen terminos propios que no se detallan en la informacion disponible; conviene verificarlos antes de uso comercial.
-- Idiomas soportados: no disponible, por lo que no se puede garantizar calidad multilingue.
-- Longitud de contexto: no disponible, lo que impide planificar cargas de contexto largo.
-
-## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF
-- Shards (arbol de archivos): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF/tree/main
-- Modelo base GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Dataset de metricas: https://huggingface.co/datasets/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF-metrics
-- Build llama.cpp del mismo autor: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF
-- Build DwarfStar del mismo autor: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-DwarfStar-GGUF
-- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-deepseek-v4-1-flash-uncensored-locally
-- Strata (motor de inferencia): https://github.com/Niko1221/Strata
-- Atomic Chat: https://atomic.chat/
-- Repositorio Atomic-Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- Discord: https://discord.gg/8wGSsvmg4V
-- X: https://x.com/atomic_chat_hq
-- API no censurada: https://aimlapi.com/uncensored-ai-api
+- Riesgo de alucinacion: no se documenta; al ser un modelo a cuantizacion de 1,75-2,25 bpw, la precision numerica por debajo en formato efimero puede degradar tareas que exigen precision fina, como se aprecia en MMLU 500 (80,6-82,8 %), aunque la model card no aporta datos sobre alucinacion.
+- La edicion de una sola direccion de rechazo elimina los rechazos seguros de XSTest (0-0,4 %), de modo que el modelo acepta peticiones que un modelo alineado rechazaria; conviene aplicar filtros aguas arriba y aguas abajo si se despliega en entornos sensibles.
+- Sesgos conocidos: no disponible; no se documentan en la model card.
+- Limitaciones de idioma: los idiomas soportados no estan declarados; no hay garantia de cobertura multilingue mas alla del ingles evaluado en JailbreakBench.
+- En la fila "Thinking high (30 consultas)" la edicion baja el rendimiento de 27/30 a 0/30 en IQ2_XXS y 1-2/30 en los otros rungs; la model card afirma que "not every rung cleared every gate", por lo que el modo de razonamiento alto no es fiable en estas cuantizaciones.
+- Licencia MIT, que permite uso comercial, pero las obligaciones derivadas de los modelos base (deepseek-ai y ISTA-DASLab) no se detallan en la informacion proporcionada.
+- Tamanos manejables solo en entornos con >230 GB de almacenamiento y una arquitectura de despliegue especializada (Strata o similar); las builds convencionales de llama.cpp y DwarfStar tienen el mismo requisito de memoria.

@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "MEEVO-AI/MEEVO-Models",
+  "slug": "meevo-ai-meevo-models",
+  "author": "MEEVO-AI",
+  "url": "https://huggingface.co/MEEVO-AI/MEEVO-Models",
+  "created_at": "2026-12-07T09:49:04.000Z",
+  "updated_at": "2026-12-26T04:37:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "comfyui",
+    "minimax",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 115324132268,
+  "storage_human": "115.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - Meevo - Produits abordables pour tous les budgets",
+      "url": "https://meevo.net/",
+      "snippet": "Découvrez notre gamme de produits abordables chez Meevo. Qualité et accessibilité pour tous les budgets."
+    },
+    {
+      "title": "Meevo | Salon, Med Spa, and Spa Management Software",
+      "url": "https://www.meevo.com/",
+      "snippet": "Meevo is an all-in-one solution for salons, med spas, and spas looking to grow. We offer scheduling, POS, reporting, marketing, and …"
+    },
+    {
+      "title": "Suivi de commande - Meevo",
+      "url": "https://meevo.net/suivi-de-commande/",
+      "snippet": "Meevo est exploitée par PLURIVENTURES LLP, société enregistrée au Royaume-Uni. Les commandes sont préparées et …"
+    },
+    {
+      "title": "Avis de Meevo | Lisez les avis marchands de meevo.net - Trustpilot",
+      "url": "https://fr.trustpilot.com/review/meevo.net",
+      "snippet": "Quelle note en étoiles donneriez-vous à Meevo ? Partagez votre expérience comme 837 autres l'ont fait. Votre expérience compte."
+    },
+    {
+      "title": "Meevo",
+      "url": "https://na2.meevo.com/MeevoShellv2/businesssettings",
+      "snippet": "Meevo Menu Log In"
+    }
+  ]
+}

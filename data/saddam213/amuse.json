@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "saddam213/Amuse",
+  "slug": "saddam213-amuse",
+  "author": "saddam213",
+  "url": "https://huggingface.co/saddam213/Amuse",
+  "created_at": "2026-02-20T22:59:49.000Z",
+  "updated_at": "2026-12-25T23:52:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "gguf",
+    "region:us"
+  ],
+  "likes": 21,
+  "downloads_30d": 310,
+  "trending_score": 0,
+  "parameters": 44305452,
+  "parameters_human": "44.3M",
+  "storage_bytes": 23851303506,
+  "storage_human": "23.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

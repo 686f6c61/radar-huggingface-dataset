@@ -2,85 +2,97 @@
 
 ## Resumen
 
-Alpie_seed-9B-FP16-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Alpie_seed, publicado por AMAImediacom a partir del repositorio original 169Pi/Alpie_seed. Se distribuye como un paquete listo para ejecutar en macOS sobre Apple Silicon (M1 y posteriores) mediante MLX/Metal, con pesos cuantizados en grupos de 128 y descompresion al vuelo durante la inferencia. El modelo base corresponde a la arquitectura Qwen3_5ForConditionalGeneration, segun se indica en la model card.
+Alpie_seed-9B-FP16-MLX-4bit es una cuantización en 4 bits del modelo Alpie_seed de 9B, empaquetada específicamente para inferencia local con MLX y Metal en Apple Silicon (M1 y posteriores). El modelo original, publicado por el usuario 169Pi/Alpie_seed el 23 de octubre de 2026, se distribuye aquí por AMAImediacom (Ilia Bolotnikov) como parte de la plataforma NOESIS Professional Multilingual Dubbing Automation Platform, un conjunto de herramientas de doblaje multilingüe automatizado.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de la familia de 9B parametros en memoria unificada de equipos Apple sin necesidad de convertirlo a GGUF ni mantener una segunda copia de los pesos. El paquete ocupa 5,3 GB en dos shards de safetensors y conserva en FP16 los tensores no cuantizados, escalas y sesgos, lo que reduce la perdida de calidad respecto a una conversion generica a BF16.
+La arquitectura declarada por el autor es Qwen3_5ForConditionalGeneration, lo que sugiere un modelo multimodal de la familia Qwen 3.5 con capacidad de procesamiento de texto y entrada audiovisual (el repositorio incluye preprocessor_config.json y video_preprocessor_config.json). El paquete pesa 5,7 GB en el repositorio, con 5,3 GB dentro de la carpeta, distribuidos en dos shards de safetensors.
 
-La informacion disponible es escasa en cuanto a rendimiento, idiomas y datos de entrenamiento: la model card se centra en el proceso de empaquetado y en la procedencia del modelo original, sin detallar los datos de entrenamiento ni resultados de evaluacion.
+Es relevante porque ilustra el flujo habitual de cuantización en formato MLX para ejecutar modelos de 9B en ordenadores Apple sin necesidad de GPU dedicada, manteniendo los tensores no cuantizados en FP16 y aplicando cuantización afín de 4 bits con group size 128 sobre los pesos cuantizables.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer condicional, segun config.json) |
-| Parametros totales | no disponible (el nombre del repositorio indica 9B, sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, presumiblemente texto y vídeo/audio) |
+| Parámetros totales | 9B según el nombre del modelo; no verificado en tarjeta |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group_size=128 (formato MLX) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (heredada del repositorio original 169Pi/Alpie_seed) |
-| Formato de pesos | safetensors (MLX), 2 shards; dtypes: F16=986, U32=250, BF16=24 |
+| Tipos de cuantización | 4 bits afín (group_size=128); tensores no cuantizados en FP16/BF16 |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 (heredada del repositorio original 169Pi/Alpie_seed) |
+| Formato de pesos | safetensors (2 shards), MLX |
+| Tamaño del repo | 5,7 GB (carpeta local 5,3 GB) |
+| Librería | mlx |
+| Precisión real de los tensores | BF16=24, F16=986, U32=250 (no exclusivamente FP16) |
+| Modelo base | 169Pi/Alpie_seed |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura como Qwen3_5ForConditionalGeneration, lo que sugiere un modelo de la familia Qwen 3.5 con capacidad condicional (posiblemente multimodal, dado que el paquete incluye `video_preprocessor_config.json` y `preprocessor_config.json`). No se proporcionan detalles sobre el numero de capas, dimensiones de atencion, mecanismo de atencion ni si emplea mezcla de expertos.
+La arquitectura declarada es Qwen3_5ForConditionalGeneration, una implementación de la familia Qwen 3.5 soportada por el runtime de MLX. El repo incluye preprocessor_config.json, processor_config.json y video_preprocessor_config.json, lo que apunta a capacidades multimodales (procesamiento de vídeo y audio además de texto), coherente con su uso como pieza de una plataforma de doblaje multilingüe automatizada.
 
-Respecto al entrenamiento, la informacion disponible no incluye numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar. La model card solo documenta el proceso de cuantizacion: los pesos cuantizados usan almacenamiento affine de 4 bits con grupo de 128 y descompresion al vuelo en MLX; los tensores no cuantizados, escalas y sesgos se mantienen en FP16 (con 24 tensores en BF16 y 250 en U32, probablemente indices o metadatos). No se realizo conversion silenciosa de dtypes.
+No se dispone de detalles de entrenamiento del modelo original: no se especifica el número de tokens, la composición del dataset, si hubo etapas de RLHF, DPO o post-entrenamiento. Tampoco se documenta ninguna innovación técnica como atención lineal, decodificación especulativa o mecanismos de razonamiento extendido.
+
+La cuantización aplicada por AMAImediacom es de 4 bits con group_size=128 para los pesos cuantizables, manteniendo en su precisión original (F16 o BF16) los pesos no cuantizados, las escalas y los sesgos. El autor advierte explícitamente que no se realizó conversión silenciosa de dtypes, de modo que los tensores del repo conservan la precisión del upstream donde esta existe.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante `mlx_lm.load` y `generate`.
-- Capacidad condicional (Qwen3_5ForConditionalGeneration) con preprocesadores de imagen y video incluidos en el paquete, lo que apunta a soporte multimodal (vision y video), aunque no se detalla en la model card.
-- Ejecucion local en Apple Silicon mediante MLX/Metal, con descompresion de pesos 4-bit al vuelo.
-- No se documentan capacidades de tool calling, agentes, modo de razonamiento ni multilingueismo en la informacion disponible.
+- Generación de texto en inglés al menos según los archivos de tokenizador y vocabulario presentes; no se documenta el conjunto completo de idiomas.
+- Procesamiento multimodal: el repositorio incluye configuraciones de preprocesado de vídeo y de audio, lo que indica capacidad de manejar entradas audiovisuales, coherente con un caso de uso de doblaje y transcripción.
+- Doblaje automatizado y traducción: es el uso previsto dentro de la plataforma NOESIS declarada por el autor.
+- No se documenta explícitamente soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se documenta modo de razonamiento extendido (no aparecen etiquetas think en la model card).
+- No se documenta capacidad de visión estática (solo configuración de vídeo; visión en imagen no confirmada).
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada: cargar el paquete directamente con `mlx_lm.load` en un M1 Max o posterior para generar texto sin convertir a GGUF ni duplicar pesos, aprovechando los 5,3 GB del paquete.
-- Prototipado de pipelines multimodales en macOS: los preprocesadores de imagen y video incluidos permiten experimentar con entradas visuales en local antes de desplegar en servidor.
-- Doblaje y automatizacion de audio: la model card vincula el modelo a la plataforma NOESIS Professional Multilingual Dubbing Automation Platform, por lo que el caso natural es la generacion de texto asociado a flujos de doblaje.
-- Evaluacion de cuantizaciones: util como referencia para comparar la calidad de una cuantizacion 4-bit MLX frente al modelo original en FP16/BF16.
-- Investigacion reproducible en equipos de sobremesa: al conservar FP16 en tensores no cuantizados y documentar los dtypes reales, facilita auditorias de precision en experimentos academicos.
-- Despliegue en entornos sin GPU dedicada: equipos Apple con memoria unificada de 16 GB o superior pueden ejecutar el modelo sin depender de CUDA.
+- Doblaje automatizado de vídeo: integración dentro del pipeline NOESIS para traducir y sincronizar audio o subtítulos, aprovechando que el repositorio incluye configuración de preprocesado de vídeo y está empaquetado para el runtime MLX que utiliza la plataforma.
+- Inferencia local en macOS con Apple Silicon: ejecutar un modelo de 9B en M1 Max o superior sin GPU dedicada, usando `mlx_lm.load` o el cargador `mlx_audio` correspondiente, con un peso en memoria de varios GB gracias a la cuantización 4-bit.
+- Prototipos de traducción y generación de texto en local: aprovechar la cuantización 4-bit para iterar rápido en equipos Apple sin costes de nube ni dependencia de servicios externos.
+- Evaluación de la cuantización MLX frente al original: comparar la calidad de las salidas del modelo cuantizado con el repositorio base 169Pi/Alpie_seed para validar el impacto de la cuantización 4-bit antes de desplegar.
+- Pipeline de investigación de modelos multimodales: servir como checkpoint ligero para experimentos con entradas de vídeo y audio en entornos donde solo hay hardware Apple.
+- Generación de subtítulos y pistas de audio en proyectos de accesibilidad: usar el procesador de vídeo y audio del modelo como primera etapa de transcripción y traducción antes de un postprocesado humano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el paquete de pesos ocupa 5,3 GB; con overhead de runtime MLX y cache KV, se recomienda al menos 8-10 GB de memoria unificada para inferencia basica, y 16 GB para contextos largos o entradas multimodales.
-- GPU recomendadas: Apple Silicon M1 Max y posteriores (M2/M3/M4 Max o Ultra) segun la model card; el autor menciona pruebas en M1 Max.
-- Compatibilidad con GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente; no esta pensado para GPU NVIDIA porque el formato es MLX, no GGUF ni safetensors estandar de PyTorch.
-- Opciones de despliegue: `mlx_lm` para modelos causales y `mlx_audio` para pipelines de audio/voz, segun la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: alrededor de 5,7 GB en disco; en memoria, aproximadamente entre 6 y 7 GB considerando pesos cuantizados 4-bit y overhead de runtime MLX. No hay mediciones concretas de pico en la información proporcionada.
+- GPU recomendadas: Apple Silicon con Metal (M1 Max o superior según el autor). En el ecosistema MLX no aplica el concepto de VRAM de GPU NVIDIA.
+- Cabe en Apple Silicon consumer: sí, en chips M1 o posteriores con al menos 8 GB de memoria unificada; el autor menciona M1 Max como objetivo.
+- No es compatible con GPU NVIDIA mediante MLX; para NVIDIA habría que buscar la versión GGUF o BF16 equivalente, que no se referencia en la información disponible.
+- Opciones de despliegue: `mlx_lm` (para carga y generación de modelos causales) y `mlx_audio` para arquitecturas de audio/TTS. El autor indica que la carpeta se carga directamente con `mlx_lm.load` sin necesidad de copia GGUF intermedia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Formato |
 |---|---|---|---|---|---|
-| Alpie_seed-9B-FP16-MLX-4bit | 9B (segun nombre, sin verificar) | no disponible | MLX safetensors 4-bit | apache-2.0 | Hugging Face (AMAImediacom) |
-| 169Pi/Alpie_seed (original) | no disponible | no disponible | safetensors (upstream) | apache-2.0 | Hugging Face (169Pi) |
-| Qwen3.5 (familia base) | no disponible | no disponible | safetensors | no disponible | Hugging Face (Qwen) |
+| AMAImediacom/Alpie_seed-9B-FP16-MLX-4bit | 9B (según nombre) | no disponible | Apache-2.0 | HF, 35 descargas | safetensors MLX 4-bit |
+| 169Pi/Alpie_seed (upstream) | 9B (según nombre) | no disponible | Apache-2.0 | HF | safetensors BF16 (probable) |
+| Qwen3.5 oficial (familia 9B) | no disponible en esta ficha | no disponible | no disponible en esta ficha | HF | safetensors |
 
-La comparativa se limita al modelo original y a la familia Qwen 3.5 referenciada en la arquitectura; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+La comparativa con otras cuantizaciones 4-bit de Qwen 3.5 (por ejemplo, GGUF Q4_K_M) no se puede establecer con datos concretos porque la información disponible solo documenta este repositorio y su modelo base.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, idiomas soportados ni evaluaciones de seguridad; no hay garantia de comportamiento en produccion.
-- Riesgo de alucinacion no evaluado: no se han publicado benchmarks ni analisis de fidelidad.
-- La cuantizacion 4-bit introduce perdida de precision frente al modelo original; aunque se conservan escalas y sesgos en FP16, no se cuantifica la degradacion.
-- El paquete incluye archivos no relacionados con la inferencia (`.DS_Store`, un `.mhtml` de la pagina de Hugging Face), lo que indica un empaquetado manual y no un pipeline automatizado.
-- La licencia apache-2.0 se hereda del repositorio original; conviene verificar el archivo `LICENSE` incluido y los terminos del modelo base Qwen 3.5 antes de uso comercial.
-- El formato MLX limita el despliegue a macOS/Apple Silicon; no es portable a CUDA sin reconversion.
-- El recuento de parametros del nombre del repositorio (9B) no esta verificado y no debe usarse para estimar VRAM.
-- La model card incluye llamadas a donaciones y enlaces externos; no afectan al uso tecnico pero conviene ignorarlos como fuente de especificaciones.
+- La cuantización 4-bit introduce degradación frente al modelo original en BF16; el autor sostiene que preserva "calidad casi original", pero no aporta métricas comparativas.
+- La precisión real de los tensores no es homogénea: hay 24 tensores BF16, 986 F16 y 250 U32, por lo que el nombre "FP16" del repositorio no debe interpretarse como una conversión completa a FP16.
+- Solo es ejecutable en macOS con Apple Silicon mediante MLX; no es portable a CUDA ni a `llama.cpp`.
+- No se declara el pipeline en la ficha de Hugging Face (`pipeline: no disponible`), lo que dificulta el uso automático en herramientas de la plataforma.
+- No hay información sobre sesgos, alucinaciones, idiomas soportados ni contexto máximo. Debe verificarse antes de cualquier despliegue en producción.
+- Es un modelo publicado hace dos días (22 de diciembre de 2026) con 35 descargas y 0 likes, sin validación de la comunidad.
+- El repositorio incluye archivos no técnicos (`.DS_Store`, un `.mhtml` de captura de la página de Hugging Face), lo que sugiere un empaquetado manual y no reproducido mediante script.
+- Aunque la licencia heredada es Apache-2.0, el modelo base Alpie_seed podría tener condiciones adicionales; conviene revisar el archivo LICENSE incluido.
+- El modelo base está fechado en octubre de 2026 y procede de un usuario no verificado; no hay evidencia independiente de su entrenamiento ni de sus datos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AMAImediacom/Alpie_seed-9B-FP16-MLX-4bit
-- Repositorio original: https://huggingface.co/169Pi/Alpie_seed
-- Organizacion: https://www.amaimedia.com
-- X (Twitter): https://x.com/AMAImediacom
+- Hugging Face: https://huggingface.co/AMAImediacom/Alpie_seed-9B-FP16-MLX-4bit
+- Modelo base: https://huggingface.co/169Pi/Alpie_seed
+- Web del autor/organización: https://www.amaimedia.com
+- X: https://x.com/AMAImediacom
 - LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram: https://t.me/AMAImediacom
+- Repositorios de MLX: no referenciados en la información disponible
+- Paper: no disponible

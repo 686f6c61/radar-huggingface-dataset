@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama-33B-instructed-GGUF",
+  "slug": "mradermacher-llama-33b-instructed-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama-33B-instructed-GGUF",
+  "created_at": "2025-04-08T11:01:07.000Z",
+  "updated_at": "2026-12-25T23:50:25.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Secbone/llama-33B-instructed",
+    "base_model:quantized:Secbone/llama-33B-instructed",
+    "license:gpl-3.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 141,
+  "trending_score": 0,
+  "parameters": 32528943616,
+  "parameters_human": "32.53B",
+  "storage_bytes": 221444235008,
+  "storage_human": "221.4 GB",
+  "context_length": 2048,
+  "base_model": "Secbone/llama-33B-instructed",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

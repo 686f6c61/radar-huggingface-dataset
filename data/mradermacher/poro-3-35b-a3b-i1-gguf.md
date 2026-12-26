@@ -2,83 +2,96 @@
 
 ## Resumen
 
-Poro-3-35B-A3B-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo Poro-3-35B-A3B, publicada por el usuario mradermacher en Hugging Face. El modelo base, alojado en el repositorio LumiOpen/Poro-3-35B-A3B, es un modelo de lenguaje de tipo Mixture of Experts (MoE) con aproximadamente 34.660 millones de parametros totales y un sufijo A3B que indica unos 3.000 millones de parametros activos por token, segun la nomenclatura habitual de este tipo de arquitecturas.
+Poro-3-35B-A3B-i1-GGUF es la coleccion de cuantizaciones GGUF, generadas con tecnicas de imatrix (tipo i1), del modelo Poro-3-35B-A3B de LumiOpen. El modelo original es un transformer de mezcla de expertos (MoE) con 34.660.610.688 parametros totales y aproximadamente 3B parametros activos por token, segun indica la nomenclatura A3B del identificador. Está orientado a razonamiento y conversacion, con entrenamiento que incluye refuerzo (reinforcement learning), segun los metadatos del repositorio.
 
-Se trata de una conversion a formatos GGUF generada con cuantizacion por imatrix (importance matrix), pensada para ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados como Ollama o LM Studio. El repositorio ocupa 13,4 GB e incluye un amplio conjunto de niveles de cuantizacion, desde IQ1_S e IQ2_XXS hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y huella de memoria.
+La relevancia practica de este repositorio es que permite ejecutar un MoE de ~35B en hardware modesto: las cuantizaciones van desde 7,7 GB (i1-IQ1_S) hasta 28,6 GB (i1-Q6_K), con las opciones recomendadas i1-Q4_K_M (21,3 GB) e i1-Q5_K_M (24,8 GB). Al activar solo una fraccion pequena de los parametros por token, el coste computacional por token es cercano al de un modelo de ~3B, lo que reduce la latencia frente a un denso de 35B.
 
-Su relevancia radica en que facilita el despliegue local de un modelo MoE de gran tamano con una huella de memoria reducida gracias a los parametros activos. No obstante, la informacion disponible sobre el modelo base es muy limitada: no se especifican licencia, idiomas, contexto ni datos de entrenamiento en la model card del repositorio GGUF.
+Los idiomas declarados en la model card del modelo base son ingles (en) y fines (fi), y la licencia es Apache 2.0, lo que facilita su uso comercial. El autor de la cuantizacion es mradermacher, que publica tanto quants dinamicos (este repositorio) como estaticos en un repositorio paralelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun la nomenclatura A3B del nombre; detalles de la arquitectura base no disponibles |
-| Parametros totales | 34.660.610.688 (aproximadamente 34,66 mil millones) |
-| Parametros activos | Aproximadamente 3 mil millones (inferido del sufijo A3B) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), segun el identificador y las etiquetas del modelo |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | aproximadamente 3B (derivado del sufijo A3B del nombre; dato no detallado en la ficha) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix); modelo base en formato Hugging Face |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (tambien se incluye el fichero imatrix) |
+| Idiomas soportados | ingles (en) y fines (fi) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (conversion desde Hugging Face; el repositorio admite transformers y llama.cpp-compatible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Poro-3-35B-A3B emplea una arquitectura de tipo Mixture of Experts, con 34,66 mil millones de parametros totales y aproximadamente 3 mil millones activos por token segun el sufijo A3B. Esta configuracion permite que cada inferencia solo active una fraccion de los parametros, reduciendo el coste computacional frente a un modelo denso del mismo tamano.
+El modelo base es un transformer de mezcla de expertos con 34,66 mil millones de parametros totales y una activacion aproximada de 3 mil millones por token, lo que lo clasifica como un MoE disperso de tipo 35B-A3B. La model card no detalla el numero de capas, cabezas de atencion, dimension del estado oculto ni el numero de expertos por capa, por lo que esos datos figuran como no disponibles. El entrenamiento incluye fases de reinforcement learning orientadas a razonamiento, segun las etiquetas del repositorio, aunque no se especifica el algoritmo (PPO, DPO, GRPO u otro) ni el numero de tokens de preentrenamiento.
 
-Los detalles concretos de la arquitectura (numero de capas, dimensiones, numero de expertos, mecanismo de enrutamiento) no estan disponibles en la informacion proporcionada. Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas.
-
-El repositorio de mradermacher aplica cuantizacion con importance matrix (imatrix) sobre los pesos del modelo base, un metodo que pondera la cuantizacion segun la relevancia de cada peso para reducir la perdida de calidad en niveles bajos de precision.
+Las cuantizaciones de este repositorio se han generado con el metodo imatrix (importancia ponderada por activaciones) y llevan el prefijo i1, lo que implica que los tensores se cuantizan de forma no uniforme para preservar mejor los pesos con mayor impacto. El autor indica que los quants IQ suelen ser preferibles a los no-IQ de tamano similar; como referencia, el fichero i1-Q6_K queda practicamente a nivel del Q6_K estatico. Los quants estaticos y, si existieran, los ficheros mmproj para vision estan en el repositorio paralelo mradermacher/Poro-3-35B-A3B-GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Razonamiento y generacion de codigo: no confirmado en la informacion disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles y fines (etiquetas conversational y language).
+- Razonamiento de multiples pasos, reforzado mediante entrenamiento con reinforcement learning (etiqueta reasoning).
+- Ejecucion como modelo MoE eficiente: solo se activa una fraccion de los parametros por token, lo que reduce el coste frente a modelos densos de igual tamano.
+- Compatibilidad con el ecosistema GGUF (llama.cpp y derivados como Ollama o LM Studio) y con la infraestructura `endpoints_compatible` declarada en los metadatos.
+- El modelo original es de vision segun la model card (menciona que es un "vision model" y remite los ficheros mmproj al repositorio estatico); la disponibilidad concreta de vision en las cuantizaciones de este repo requiere los ficheros mmproj del repo estatico.
+- Soporte de cuantizacion personalizada a partir del fichero imatrix (0,5 GB) para quien quiera ajustar calidad y tamano.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni capacidades de audio.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar un modelo MoE de 34,66 mil millones de parametros en una GPU de consumo con 24 GB de VRAM, activando solo unos 3 mil millones de parametros por token.
-- Prototipado de asistentes conversacionales: la etiqueta "conversational" sugiere uso en dialogos multi-turno, aunque el contexto maximo no esta documentado y debe verificarse antes de fijar ventanas largas.
-- Inferencia en CPU con llama.cpp: los formatos GGUF con cuantizaciones IQ2 e IQ3 permiten ejecutar el modelo en equipos sin GPU dedicada, a costa de una mayor degradacion de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de 20 niveles de cuantizacion, lo que permite medir el impacto de la precision en tareas concretas antes de elegir un nivel para produccion.
-- Integracion en pipelines de generacion de texto con Ollama o LM Studio: al ser GGUF, el modelo se importa directamente en estas herramientas sin conversion adicional.
-- Experimentacion en investigacion: util para estudiar el comportamiento de arquitecturas MoE cuantizadas en entornos con recursos limitados.
+- Asistencia conversacional en fines e ingles en servidores propios: el MoE activa ~3B parametros por token, por lo que las cuantizaciones i1-Q4_K_M o i1-Q5_K_M se pueden servir en una sola GPU de 24 GB y atender varias conversaciones con coste de computo reducido.
+- Prototipado de agentes de razonamiento de varios pasos en entornos de desarrollo local: con la cuantizacion i1-IQ4_XS (18,9 GB) se puede desplegar en una RTX 4090 o A10 para pruebas de cadenas de razonamiento, dado que el entrenamiento declara reinforcement learning para razonamiento.
+- Investigacion sobre dinamica de expertos en MoE: el fichero imatrix y los distintos niveles de cuantizacion (de IQ1 a Q6) permiten estudiar el efecto de la cuantizacion en un MoE de 35B activando solo ~3B por token, un caso de estudio interesante para la literatura de cuantizacion de MoE.
+- Despliegues en hardware sin GPU o con deteccion parcial: las variantes i1-Q2_K, i1-IQ3_XXS o i1-Q3_K_S (entre 12,3 y 15,3 GB) permiten ejecutar el modelo en placas con VRAM reducida o mediante llama.cpp en CPU, a cambio de mayor degradacion.
+- Inferencia privada: al ser pesos Apache 2.0 y ejecutarse localmente con llama.cpp, es adecuado para entornos que no pueden enviar texto a servicios en la nube, con los quants que caben en la GPU disponible.
+- Analisis de rendimiento y comparativas de cuantizacion en evaluaciones: se pueden cargar distintos quants del mismo modelo para medir perplejidad y calidad de salida, usando el fichero imatrix del repositorio y la grafica de comparacion enlazada.
+- Servicio multiusuario con `endpoints_compatible`: el modelo puede exponerse tras una capa compatible con la API de OpenAI (según el tag) para integrarlo en aplicaciones existentes sin reescribir clientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizacion no incluye metricas de MMLU, HumanEval, GSM8K ni de otros conjuntos para el modelo base ni para las versiones cuantizadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Las variantes IQ1_S e IQ2_XXS pueden ocupar del orden de 8 a 12 GB; Q4_K_M se situa aproximadamente entre 19 y 21 GB; Q6_K supera los 25 GB. Estas cifras son estimaciones basadas en el tamano de parametros y no estan confirmadas en la informacion disponible.
-- GPU recomendadas: para Q4_K_M o superiores, GPU con 24 GB de VRAM como RTX 4090, RTX 3090 o A6000; para cuantizaciones IQ2/IQ3, GPU de 12 a 16 GB como RTX 4070 Ti o RTX 4080. En entornos de servidor, A100 o H100 con holgura.
-- Cabe en GPU de consumo: si, en funcion de la cuantizacion elegida; las variantes de baja precision caben en GPU de 12 GB o menos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 7,7 GB y 8,4 GB con i1-IQ1_S/IQ1_M; entre 9,7 y 11,8 GB con i1-IQ2_*; entre 12,3 y 18,3 GB con Q2/Q3; entre 18,9 y 21,3 GB con i1-IQ4_XS/i1-Q4_K_M; entre 24,1 y 28,6 GB con Q5/Q6. Anadir margen de 2 a 4 GB para KV cache y buffer.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para las cuantizaciones Q5/Q6; A100 40 GB, L40S, RTX 6000 Ada (48 GB) o RTX 5090 para Q4_K_M; una sola GPU de 24 GB (RTX 4090, A10G, RTX 3090 Ti) para i1-Q4_K_M o Q5_K_S ajustando la ventana de contexto.
+- Consumer GPU: si cabe, en GPUs de 24 GB con i1-Q4_K_M o i1-IQ4_XS; en GPUs de 16 GB con i1-Q3_K_M (16,9 GB, ligeramente por encima, por lo que requiere offload）； en GPUs de 12 GB no cabe ningun quant fiable (el minimo de ~7,7 GB cabe en 12 GB solo en IQ1, con calidad muy degradada).
+- Opciones de despliegue: llama.cpp (binario principal), Ollama, LM Studio, KoboldCpp; `endpoints_compatible` sugiere compatibilidad con servidores tipo API compatible OpenAI; el repo de cuantizacion no incluye pesos safetensors originales, que estan en LumiOpen/Poro-3-35B-A3B.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia cualitativa, la activacion de ~3B parametros por token sitúa la velocidad en el rango de un modelo denso de ~3B mas el coste de enrutar los expertos.
+- Para vision, si se requiere: descargar los ficheros mmproj del repositorio estatico mradermacher/Poro-3-35B-A3B-GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Poro-3-35B-A3B (este) | 34,66 mil millones | Aproximadamente 3 mil millones | no disponible | no disponible | GGUF (cuantizado) |
-| Modelos MoE comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Poro-3-35B-A3B (este repo, cuantizados GGUF) | 34,66B / ~3B (MoE) | no disponible | Apache 2.0 | GGUF en Hugging Face | Ingles y fines; imatrix quants de 7,7 a 28,6 GB |
+| LumiOpen/Poro-3-35B-A3B (original) | 34,66B / ~3B | no disponible | Apache 2.0 | Pesos completos en HF | Mismo modelo sin cuantizar; es el base_model |
+| mradermacher/Poro-3-35B-A3B-GGUF (estaticos) | 34,66B / ~3B | no disponible | Apache 2.0 | GGUF sin imatrix | Incluye ficheros mmproj para vision |
+| Modelos MoE de tamano similar (p. ej. Qwen3-30B-A3B, Mixtral 8x7B) | datos no disponibles en la fuente | no disponible | distintos | HF | No se dispone de comparativa oficial en la informacion |
 
-No se dispone de informacion suficiente sobre modelos comparables de la misma familia o categoria para establecer una comparativa rigurosa. El modelo base pertenece al ecosistema LumiOpen, pero no se han proporcionado datos de rendimiento ni especificaciones detalladas de alternativas.
+No se han encontrado en la informacion proporcionada resultados de benchmarks que permitan comparar Poro-3-35B-A3B con otras alternativas; la comparativa se limita a datos estructurales.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio GGUF no incluye informacion sobre licencia, idiomas, contexto ni datos de entrenamiento; es imprescindible consultar el repositorio base LumiOpen/Poro-3-35B-A3B antes de cualquier uso en produccion.
-- Las cuantizaciones de baja precision (IQ1, IQ2) degradan la calidad de forma significativa; no se recomienda su uso en tareas sensibles a la precision.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia para uso comercial: desconocidas; no usar comercialmente sin verificar la licencia del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- La cuantizacion con imatrix requiere verificar que el archivo GGUF concreto elegido sea compatible con la version de llama.cpp utilizada.
+- Cobertura linguistica limitada: el modelo declara ingles y fines; el rendimiento en castellano no esta documentado y previsiblemente sera inferior al de modelos entrenados en espanol.
+- Riesgo de alucinacion: como cualquier modelo generativo de ~35B, puede producir contenido factualmente incorrecto; no hay evaluaciones publicadas que cuantifiquen este riesgo.
+- Cuantizaciones muy agresivas: i1-IQ1_S, i1-IQ1_M e i1-IQ2_XXS degradan la calidad de forma notable; el propio autor las describe como "for the desperate" o "mostly desperate". No se recomiendan para produccion.
+- La model card no documenta la longitud de contexto, lo que dificulta planificar aplicaciones que dependan de ventanas largas; se debe verificar en la documentacion del modelo base LumiOpen/Poro-3-35B-A3B.
+- El repositorio esta marcado como `endpoints_compatible` pero no se documenta una API concreta ni su version; la integracion en produccion requiere validacion.
+- El tag de vision proviene del modelo base y del repo estatico: para usar imagen es necesario descargar los ficheros mmproj del repositorio estatico, no de este.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar los terminos del modelo base por si impusiera condiciones adicionales (en la informacion disponible figura la misma licencia).
+- El autor es un cuantizador comunitario (mradermacher): la reproducibilidad bit a bit frente a los pesos originales no esta garantizada por el mantenedor del modelo base.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad; para usos sensibles se recomienda realizar pruebas propias.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Poro-3-35B-A3B-i1-GGUF
+- Repositorio Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Poro-3-35B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/LumiOpen/Poro-3-35B-A3B
+- Quants estaticos y ficheros mmproj: https://huggingface.co/mradermacher/Poro-3-35B-A3B-GGUF
+- Pagina de resumen y descargas del autor: https://hf.tst.eu/model#Poro-3-35B-A3B-i1-GGUF
+- Fichero imatrix: https://huggingface.co/mradermacher/Poro-3-35B-A3B-i1-GGUF/resolve/main/Poro-3-35B-A3B.imatrix.gguf
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de comparacion de calidad de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Empresa del autor: https://www.nethype.de/

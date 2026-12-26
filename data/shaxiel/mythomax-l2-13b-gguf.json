@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "Shaxiel/MythoMax-L2-13B-GGUF",
+  "slug": "shaxiel-mythomax-l2-13b-gguf",
+  "author": "Shaxiel",
+  "url": "https://huggingface.co/Shaxiel/MythoMax-L2-13B-GGUF",
+  "created_at": "2026-12-25T20:59:45.000Z",
+  "updated_at": "2026-12-25T20:59:45.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama",
+    "en",
+    "base_model:Gryphe/MythoMax-L2-13b",
+    "base_model:quantized:Gryphe/MythoMax-L2-13b",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13015864320,
+  "parameters_human": "13.02B",
+  "storage_bytes": 98686734848,
+  "storage_human": "98.7 GB",
+  "context_length": 4096,
+  "base_model": "Gryphe/MythoMax-L2-13b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

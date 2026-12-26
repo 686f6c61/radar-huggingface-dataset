@@ -2,106 +2,110 @@
 
 ## Resumen
 
-Zeg Smart Mode S1-mini LoRA es un adaptador LoRA de 20,2 MB entrenado por MirilAI sobre el modelo base superwhisper/s1-mini (a su vez un fine-tuning de Qwen3-0.6B para dictado). Su proposito no es generar texto libre, sino actuar como editor de dictado: recibe una transcripcion en bruto y una instruccion hablada de correccion (por ejemplo, "olvida la frase sobre la sopa" o "Maya tiene 43 cajas, no 26") y devuelve el texto corregido en una sola pasada.
+Zeg Smart Mode es un adaptador LoRA publicado por MirilAI sobre el modelo base `superwhisper/s1-mini-GGUF`, orientado a la edición de texto dictado por voz. El adaptador convierte una transcripción con marcas de voz, vacilaciones y correcciones sobre la marcha en una versión limpia y editada del mensaje, una tarea que el propio autor denomina "Smart Mode": el usuario dicta una versión inicial y añade una instrucción hablada para modificar lo dictado. El adaptador pesa aproximadamente 20 MB en formato GGUF compatible con `llama.cpp`, y se distribuye bajo la licencia `s1-mini-license`.
 
-El adaptador se distribuye en formato GGUF para su uso con llama.cpp y esta integrado en la aplicacion Zeg, que ejecuta todo el pipeline de forma local en Mac con Apple Silicon. Su relevancia radica en que resuelve un problema muy concreto del dictado por voz —editar lo ya dicho sin reescribir todo el texto— con un coste de almacenamiento minimo y soporte para 25 idiomas europeos.
+El interés del lanzamiento está en la combinación de un adaptador muy pequeño con un modelo base pensado para limpieza de dictado y con soporte de 25 idiomas europeos. La model card describe experimentos de evaluación interna sobre 1.584 mensajes no vistos, 720 casos de opciones reordenadas, 792 casos de reproducción de voz y 192 notas largas, donde la versión 0.1.5 mejora respecto a la 0.1.4 en coincidencia exacta de la edición (de 472 a 637 casos en mensajes no vistos), aunque también aumenta el número de elecciones incorrectas sin aviso (de 15 a 22 en 264 solicitudes de selección de alternativa). El modelo está pensado para ejecutarse en local y combinarse con reconocimiento de voz también local.
 
-El modelo se entreno sobre el mismo fichero Q4_K_M que se ejecuta en produccion, con pesos congelados, lo que reduce la discrepancia entre entrenamiento e inferencia.
+Es relevante porque muestra una tendencia práctica: adaptadores LoRA específicos para tareas de corrección en el post-procesado de la transcripción, desplegables en `llama.cpp` y orientados a privacidad, ya que la model card indica que el micrófono, el reconocimiento de voz y la limpieza permanecen en la máquina del usuario. No obstante, no se dispone de datos verificados de número de parámetros ni de tamaño exacto del modelo base en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adapter) sobre superwhisper/s1-mini, derivado de Qwen3-0.6B |
-| Parametros totales | No disponible (tamano del adaptador: 20,2 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (adaptador en GGUF; base en Q4_K_M) |
+| Arquitectura | LoRA sobre `superwhisper/s1-mini-GGUF` (arquitectura del base no disponible) |
+| Parametros totales | no disponible (tamaño de parámetros sin verificar; no inferir a partir del repo) |
+| Parametros activos | no aplica (no consta que el base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (adaptador); cuantizaciones concretas del base no disponibles |
 | Idiomas soportados | 25: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk |
 | Licencia | s1-mini-license (other) |
-| Formato de pesos | GGUF (SmartEditor.gguf) |
+| Formato de pesos | GGUF (`SmartEditor.gguf`); etiquetas de adapter y LoRA |
+| Tamaño del repositorio | 0,1 GB (adaptador de aproximadamente 20 MB según la model card) |
+| Base model | `superwhisper/s1-mini-GGUF` (relación: adapter) |
+| Dataset de entrenamiento | `MirilAI/Zeg-Smart-Mode-Training` |
+| Dataset de evaluación | `MirilAI/Zeg-Smart-Mode-Eval` |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA entrenado sobre los pesos congelados de s1-mini reconstruidos a partir del mismo fichero Q4_K_M usado en Zeg. El modelo base s1-mini es un fine-tuning de Qwen3-0.6B orientado a dictado. El adaptador se aplica en una unica pasada de edicion sobre la transcripcion original.
+El artefacto es un adaptador LoRA cuantizado en GGUF que se aplica sobre el modelo base `superwhisper/s1-mini-GGUF`. La arquitectura del base no se detalla en la información proporcionada; únicamente se indica su compatibilidad con `llama.cpp` y su orientación a dictado y edición de texto. El adaptador no es un modelo completo: no consta número de parámetros del base ni longitud de contexto.
 
-El conjunto de entrenamiento es MirilAI/Zeg-Smart-Mode-Training. La model card indica que se entreno con pares de peticiones casi identicas en las que un solo detalle cambia la respuesta correcta, para corregir errores de atribucion (por ejemplo, asignar un cambio de pedido a la persona equivocada). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-La evaluacion se publica en MirilAI/Zeg-Smart-Mode-Eval, con 12.035 filas de replay. En una repeticion de 384 ediciones sinteticas de cantidades, el modelo genero 369 borradores coincidentes; la version anterior de la aplicacion devolvia 186 y la nueva devuelve los 369 y retiene los 15 fallos. Estos datos corresponden a decisiones sobre texto guardado, no a inferencia en tiempo real.
+El entrenamiento se realizó sobre el dataset `MirilAI/Zeg-Smart-Mode-Training` y la evaluación sobre `MirilAI/Zeg-Smart-Mode-Eval`, con subconjuntos denominados "unseen stories", "shuffled choices", "speech replay" y "long notes". La tarea aprendida consiste en aplicar una instrucción hablada de edición sobre un texto dictado que contiene vacilaciones ("uh"), opciones alternativas y referencias por posición o por nombre, eliminando la instrucción repetida y conservando el resto del contenido. No se especifican en la model card el número de tokens de entrenamiento, la composición detallada del dataset, ni si se usó RLHF o DPO.
 
 ## Capacidades
 
-- Edicion de dictado en una sola pasada: aplica instrucciones habladas de correccion sobre una transcripcion previa.
-- Eliminacion selectiva de frases o fragmentos manteniendo el resto del texto intacto.
-- Correccion de atribuciones (reasignar un detalle a la persona correcta).
-- Edicion de cantidades y numeros sin renumerar listas de forma automatica.
-- Dictado continuado: permite anadir informacion olvidada a una nota ya dictada.
-- Soporte multilingue en 25 idiomas europeos.
-- Integracion con llama.cpp mediante adaptador GGUF.
-- Ejecucion local sin conexion en Apple Silicon a traves de Zeg.
-- No es un modelo de proposito general: no se documentan capacidades de generacion libre, codigo, matematicas avanzadas, vision, tool calling ni razonamiento multi-paso.
+- Edición de texto dictado: aplica una corrección hablada sobre una transcripción previa y devuelve la versión editada.
+- Selección entre alternativas: resuelve peticiones como "elige la intermedia" entre opciones presentadas en el texto dictado, aunque la model card documenta fallos en esta tarea.
+- Eliminación de instrucciones repetidas: retira la repetición de la instrucción de edición mientras conserva los detalles relevantes del mensaje.
+- Multilingüe: 25 idiomas europeos, incluidos español, inglés, alemán, francés, italiano, portugués, neerlandés, polaco, rumano, sueco, danés, finés, griego y ucraniano, entre otros.
+- Compatible con `llama.cpp` y formatos GGUF, lo que facilita ejecución local.
+- Orientado a privacidad: la model card indica que el micrófono, el reconocimiento de voz y la limpieza permanecen en el Mac del usuario.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión, audio o modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Edicion de notas dictadas: el usuario dicta una nota larga y despues una instruccion de correccion; el adaptador devuelve la nota corregida en una pasada, util para actas de reunion o apuntes rapidos.
-- Correccion de cantidades en entornos de logistica: cambiar cifras dictadas (por ejemplo, "Maya tiene 43 cajas") manteniendo el resto del texto, como se muestra en los ejemplos de la model card.
-- Eliminacion de fragmentos no deseados: quitar una frase concreta de una transcripcion sin reescribir el resto, util en borradores de correo o mensajes.
-- Dictado continuado en movilidad: anadir informacion olvidada a una nota ya insertada, con la aplicacion Zeg gestionando la sustitucion del texto previo.
-- Flujos de trabajo con privacidad estricta: al ejecutarse localmente en Mac con llama.cpp, permite editar dictado sin enviar audio ni texto a servicios en la nube.
-- Soporte multilingue en Europa: edicion de dictado en 25 idiomas, adecuado para equipos que trabajan en varios idiomas con un unico adaptador.
-- Integracion en pipelines de transcripcion: combinado con un reconocedor de voz (QVAC TranscribePsy2 en Zeg), forma un pipeline completo de voz a texto editado.
+- Dictado por voz con correcciones sobre la marcha: el usuario dicta un mensaje y añade una instrucción hablada para cambiar una opción o eliminar algo; el adaptador aplica la edición y deja el texto final.
+- Notas de reunión en varios idiomas: al soportar 25 idiomas europeos, permite limpiar transcripciones de reuniones en español, alemán o polaco manteniendo el mismo flujo de edición.
+- Edición local de texto sensible: al ejecutarse en `llama.cpp` junto con reconocimiento de voz local, es adecuado para entornos donde el audio y el texto no deben salir de la máquina.
+- Post-procesado de transcripciones de mensajes largos: la model card documenta mejoras en "long notes" (de 48 a 102 coincidencias en 192 casos), por lo que puede aplicarse a notas dictadas de más de 400 palabras, con la advertencia de que ningún editor acertó en los 89 casos complejos de ese tamaño.
+- Integración en aplicaciones de escritorio tipo Zeg: el adaptador se distribuye junto a la aplicación Zeg (macOS), que lo usa para el modo de edición inteligente tras pulsar Fn.
+- Selección de variantes en textos de trabajo: cuando el dictado incluye varias opciones (por ejemplo, acabados o materiales), el adaptador intenta resolver la elección, aunque con tasa de error documentada en los casos de selección.
+- Flujos de limpieza de dictado sin conexión: al ser un GGUF compatible con `llama.cpp`, se integra en pipelines locales de transcripción sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de evaluacion son los de la repeticion sintetica descrita en la model card:
+La model card publica resultados de evaluación interna sobre su propio conjunto `MirilAI/Zeg-Smart-Mode-Eval`, comparando las versiones 0.1.4 y 0.1.5. La métrica es "ediciones completas que coinciden con la referencia" (whole edits matching the reference):
 
-| Metrica | Resultado |
-|---|---|
-| Ediciones sinteticas de cantidades | 384 casos |
-| Borradores coincidentes con el modelo | 369 |
-| Borradores devueltos por la app anterior (0.1.2) | 186 |
-| Borradores devueltos por la app nueva (0.1.3/0.1.4) | 369 (15 fallos retenidos) |
+| Subconjunto | Casos | 0.1.4 | 0.1.5 | Nuevos aciertos | Perdidos |
+|---|---:|---:|---:|---:|---:|
+| Unseen stories | 1.584 | 472 | 637 | +201 | −36 |
+| Shuffled choices | 720 | 292 | 403 | +123 | −12 |
+| Speech replay | 792 | 159 | 142 | +9 | −26 |
+| Long notes | 192 | 48 | 102 | +63 | −9 |
 
-Estos resultados corresponden a decisiones sobre texto guardado con entradas sinteticas en hardware NVIDIA; la model card advierte de que el habla real y la decodificacion con Metal pueden dar resultados distintos.
+Además, la model card indica que en las 264 solicitudes de seleccionar una alternativa dentro de los mensajes no vistos, las elecciones incorrectas sin aviso subieron de 15 a 22, y que ninguno de los dos editores coincidió plenamente en ninguno de los 89 mensajes complejos de más de 400 palabras de ese conjunto. En una prueba con 144 ensayos de reordenación de tres objetos, el editor anterior acertó los tres mensajes en 20 ocasiones y Zeg 0.1.5 en 55.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es Qwen3-0.6B en Q4_K_M y el adaptador ocupa 20,2 MB, por lo que el consumo es bajo, pero no se publica una cifra concreta.
-- GPU recomendadas: no se especifican. La model card menciona ejecucion local en Apple silicon (Mac) con Metal y evaluacion en hardware NVIDIA.
-- Cabe en GPU de consumo: si, dado el tamano del modelo base (0.6B en Q4_K_M) y el adaptador de 20,2 MB, aunque no se documentan GPUs concretas.
-- Opciones de despliegue: llama.cpp (formato GGUF), aplicacion Zeg para Mac (build 0.1.4 arm64).
+- No disponible la VRAM estimada: la información indica explícitamente que el alcance del recuento de parámetros no está verificado y que no se infiera tamaño de pesos ni VRAM a partir de él.
+- El adaptador ocupa aproximadamente 20 MB (repo de 0,1 GB), pero el consumo total depende del modelo base `superwhisper/s1-mini-GGUF`, cuyos requisitos no se detallan.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del tamaño del base, que no consta.
+- Opciones de despliegue: `llama.cpp` con formato GGUF; la model card menciona ejecución local en macOS (aplicación Zeg), y no se documentan vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zeg Smart Mode S1-mini LoRA | Adaptador de 20,2 MB sobre s1-mini (Qwen3-0.6B) | No disponible | Edicion de dictado | s1-mini-license | Hugging Face, Zeg |
-| superwhisper/s1-mini | Base de 0.6B (Qwen3-0.6B fine-tuned) | No disponible | Dictado / limpieza de texto | No disponible | Hugging Face |
-| Qwen3-0.6B | 0.6B | No disponible | LLM generalista | No disponible | Hugging Face |
+No hay datos de modelos comparables en la información proporcionada. La model card sí compara dos versiones del propio adaptador (0.1.4 frente a 0.1.5) en la tabla de benchmarks anterior, pero no ofrece comparativas con otros modelos de la misma categoría.
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zeg Smart Mode S1-mini LoRA (0.1.5) | no disponible (base s1-mini-GGUF) | no disponible | 637/1.584 en unseen stories; 403/720 en shuffled choices | s1-mini-license | Hugging Face, GGUF |
+| Zeg Smart Mode S1-mini LoRA (0.1.4) | no disponible (base s1-mini-GGUF) | no disponible | 472/1.584; 292/720 | s1-mini-license | versión anterior |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo es un adaptador especializado en edicion de dictado; no esta pensado para generacion libre ni tareas generales.
-- Los resultados de evaluacion proceden de entradas sinteticas y decision sobre texto guardado; el habla real y la decodificacion con Metal pueden diferir.
-- La model card advierte de que, si el texto corregido modifica texto ya pegado, la aplicacion no puede sustituirlo automaticamente y el usuario debe reemplazarlo manualmente.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- La licencia es s1-mini-license (other); las condiciones de uso comercial no se detallan en la informacion disponible y deben consultarse en el fichero LICENSE del repositorio.
-- Requiere el modelo base superwhisper/s1-mini-GGUF para funcionar por separado.
-- El alcance del recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Sesgos conocidos: no están documentados en la información disponible.
+- Alucinación y errores silenciosos: la model card reporta un aumento de elecciones incorrectas sin aviso en solicitudes de selección de alternativa (de 15 a 22 en 264 casos); el modelo puede elegir mal sin avisar.
+- Casos largos y complejos: ninguno de los editores comparados acertó plenamente en los 89 mensajes complejos de más de 400 palabras del conjunto de evaluación.
+- Replay de voz: el subconjunto "speech replay" empeora en 0.1.5 respecto a 0.1.4 (de 159 a 142 coincidencias en 792 casos), lo que indica regresión en ese escenario.
+- Longitud de contexto: no disponible; no se puede garantizar el comportamiento en entradas muy largas más allá de lo reportado.
+- Idiomas: soporte declarado de 25 idiomas, pero las pruebas mostradas en la model card son en inglés; no hay evaluación pública por idioma.
+- Licencia: `s1-mini-license` (etiqueta `other`); no se detallan en la información las restricciones para uso comercial. Revisar el archivo `LICENSE` antes de usarlo en producción.
+- Dependencia del base: el rendimiento real del adaptador depende completamente de `superwhisper/s1-mini-GGUF`; no es un modelo autónomo.
+- No se documentan cuantizaciones específicas ni benchmarks estándar, por lo que la evaluación de calidad fuera de la tarea de edición de dictado es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MirilAI/Zeg-Smart-Mode-S1-mini-LoRA
-- Modelo base: https://huggingface.co/superwhisper/s1-mini
-- Modelo base GGUF: https://huggingface.co/superwhisper/s1-mini-GGUF
-- Modelo original Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Adaptador GGUF: https://huggingface.co/MirilAI/Zeg-Smart-Mode-S1-mini-LoRA/resolve/main/SmartEditor.gguf
+- Galería de ejemplos: https://huggingface.co/MirilAI/Zeg-Smart-Mode-S1-mini-LoRA/blob/main/GALLERY.md
 - Dataset de entrenamiento: https://huggingface.co/datasets/MirilAI/Zeg-Smart-Mode-Training
-- Dataset de evaluacion: https://huggingface.co/datasets/MirilAI/Zeg-Smart-Mode-Eval
-- Aplicacion Zeg: https://stephansturges.github.io/Zeg/
-- Repositorio fuente: https://github.com/stephansturges/Zeg
-- Descarga Zeg 0.1.4 para Mac: https://github.com/stephansturges/Zeg/releases/download/v0.1.4/Zeg-0.1.4-arm64.dmg
-- Demo de dictado continuado: https://stephansturges.github.io/Zeg/#continue
-- Comparativa de ediciones: https://stephansturges.github.io/Zeg/#edits
+- Dataset de evaluación: https://huggingface.co/datasets/MirilAI/Zeg-Smart-Mode-Eval
+- Demo de Zeg: https://stephansturges.github.io/Zeg/
+- Demo de rotaciones: https://stephansturges.github.io/Zeg/#rotation
+- Última release para Mac: https://github.com/stephansturges/Zeg/releases/latest
+- Código fuente: https://github.com/stephansturges/Zeg

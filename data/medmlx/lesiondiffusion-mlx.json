@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 154,
+  "downloads_30d": 166,
   "trending_score": 0,
   "parameters": 416464259,
   "parameters_human": "416.5M",
@@ -49,5 +49,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "lesiondiffusion-mlx · PyPI",
+      "url": "http://go/v1/AethV1gCOXUday72JAFXM3YVA-vL2sN-bLQXQNdUgUKAO12k8Bafd_8UPGdqfAYUFjmFyhuIsa8P3XNwqJJwmwi9YGr5C4bF0BwgRiv-sdQxznINrQP0sa00klrqFh_vJ46svck56jAP0JLJrpXxKRn-u9RT_0LfbvAMydDpIr-Paq03zuzieYEQeG874J5zcwUo0v3pMjuiI7qxOAtBkQpEYAxFAg",
+      "snippet": "Add synthetic lesions to CT with native MLX, with controls for organ, size, placement and phenotype."
+    },
+    {
+      "title": "lesiondiffusion-mlx · PyPI",
+      "url": "http://go/v1/AethV1gCOXUday72JAFXM3YVA-vL2sN-bLQXQNdUguU9KIesXSHGX756fCBf7ROnS2NoeosDaQOGWyRoszq2MnscfrIb01koOqi7bIWy2Qg-tK1zW2ayBI6gRea0pqXWr9-97t-uhcCONFsZv3M4UnbCEDvzaHg6342moCHHmSedtfW3N_I6E_z2y1JoFZ_fM56IzIBKmFb5_PiJUpXS_y72SQtZCw",
+      "snippet": "Add synthetic lesions to CT with native MLX, with controls for organ, size, placement and phenotype."
+    }
+  ]
 }

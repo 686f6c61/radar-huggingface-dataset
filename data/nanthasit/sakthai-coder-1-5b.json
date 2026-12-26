@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-coder-1.5b",
   "created_at": "2026-07-24T10:19:39.000Z",
-  "updated_at": "2026-12-24T15:31:16.000Z",
+  "updated_at": "2026-12-25T23:58:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,33 +16,18 @@
   "tags": [
     "gguf",
     "code",
-    "coder",
     "qwen2.5",
-    "qwen2.5-coder",
     "llama-cpp",
-    "llama.cpp",
-    "ollama",
-    "code-generation",
-    "tool-calling",
-    "conversational",
-    "cpu-inference",
-    "small-language-model",
-    "offline",
-    "sakthai",
     "house-of-sak",
     "text-generation",
     "en",
-    "dataset:Nanthasit/sakthai-combined-v6",
-    "dataset:Nanthasit/sakthai-combined-v7",
-    "dataset:Nanthasit/sakthai-bench-v2",
-    "dataset:Nanthasit/sakthai-irrelevance-supplement",
     "base_model:Qwen/Qwen2.5-Coder-1.5B-Instruct",
     "base_model:quantized:Qwen/Qwen2.5-Coder-1.5B-Instruct",
     "license:apache-2.0",
-    "model-index",
     "eval-results",
     "endpoints_compatible",
-    "region:us"
+    "region:us",
+    "conversational"
   ],
   "likes": 0,
   "downloads_30d": 2110,
@@ -64,25 +49,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Tool Calling (SakThai Bench v2)",
-      "dataset": "SakThai Bench v2",
-      "metric": "Tool Call Rate",
-      "value": 1
-    },
-    {
-      "task": "Tool Calling (SakThai Bench v2)",
-      "dataset": "SakThai Bench v2",
-      "metric": "JSON Validity Rate",
-      "value": 1
-    },
-    {
-      "task": "Code Generation (MBPP Reference)",
-      "dataset": "MBPP",
-      "metric": "pass@1 (base model reference)",
-      "value": 71.2
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

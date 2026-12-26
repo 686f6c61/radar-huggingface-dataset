@@ -2,103 +2,113 @@
 
 ## Resumen
 
-`paulccg/Qwen4-35B-A3B-mmproj-GGUF` es un repositorio comunitario que contiene unicamente el proyector de vision (mmproj) del modelo multimodal Qwen4-35B-A3B, convertido a GGUF con cuantizacion Q8_0 para su uso en llama.cpp. No es un modelo completo: incluye el codificador de vision y el proyector, y requiere el GGUF de texto correspondiente de Qwen4-35B-A3B para generar respuestas.
+`paulccg/Qwen4-35B-A3B-mmproj-GGUF` es un repositorio de cuantizacion que contiene unicamente el proyector multimodal (vision encoder y projector, en formato `mmproj`) del modelo Qwen/Qwen4-35B-A3B, empaquetado en GGUF para su uso con llama.cpp. El autor es paulccg, una cuenta de la comunidad, y el artefacto deriva del modelo base Qwen4-35B-A3B mediante cuantizacion Q8_0.
 
-La aportacion tecnica principal es una conversion que reduce el tamano del fichero a 469,09 MiB frente a los 585,74 MiB del Q8_0 de ggml-org y los 861,00 MiB del BF16 de Unsloth. Para lograrlo, el autor amplia las capas feed-forward de 4.304 a 4.352 canales, anadiendo 48 canales con pesos, sesgos y columnas inicializados a cero, de modo que las 110 matrices lineales puedan cuantizarse en Q8_0 sin dejar 27 matrices en F16. El modelo de lenguaje no se modifica y no hubo entrenamiento adicional.
+El archivo no es un modelo autonomo: hay que combinarlo con un GGUF de texto de Qwen4-35B-A3B para poder generar respuestas sobre imagenes. Su relevancia esta en el tamano: 469,09 MiB frente a los 585,74 MiB del Q8_0 de ggml-org y los 861,00 MiB del BF16 de Unsloth, gracias a un relleno de 48 canales en las capas feed-forward del encoder que evita dejar 27 matrices en F16.
 
-Es relevante para desarrolladores que ejecutan modelos multimodales en local con llama.cpp y quieren reducir el consumo de memoria del codificador de vision sin cambiar el modelo de texto.
+La pareja `pipeline_tag: image-feature-extraction` con `inference: false` indica que el repo proporciona la parte de extraccion de caracteristicas visuales mientras el modelo de lenguaje se descarga aparte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de vision y proyector (mmproj) para Qwen4-35B-A3B; transformador multimodal |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el fichero Q8_0 ocupa 469,09 MiB) |
-| Parametros activos | No disponible (el modelo base es Qwen4-35B-A3B, presumiblemente MoE, pero no se detalla en la informacion) |
-| Longitud de contexto | No disponible (depende del modelo de texto; el ejemplo usa 128 tokens de generacion) |
-| Tipos de cuantizacion | Q8_0 (110 matrices lineales); el repo incluye tambien referencias a BF16 y Q8_0 de terceros |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mmproj-Qwen4-35B-A3B-Q8_0.gguf) |
+| Arquitectura | Vision encoder y projector (mmproj) de un modelo base Qwen4-35B-A3B, convertido a GGUF para llama.cpp |
+| Parametros totales | no disponible (el repo solo contiene el proyector; el recuento de parametros del modelo base figura como no verificado) |
+| Parametros activos | no disponible (el modelo base es un MoE segun su nomenclatura A3B, pero no se proporciona el dato verificado) |
+| Longitud de contexto | 4.096 tokens en el protocolo de evaluacion publicado; el tamano final depende del modelo de texto |
+| Tipos de cuantizacion | Q8_0 en las 110 matrices lineales (frente a F16 en 27 de ellas en el original) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (archivo `mmproj-Qwen4-35B-A3B-Q8_0.gguf`, 469,09 MiB; checksum `SHA256SUMS`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente el proyector multimodal (mmproj) del modelo Qwen4-35B-A3B: el codificador de vision y la proyeccion que transforma las caracteristicas de imagen en vectores de 2.048 valores compatibles con el modelo de lenguaje. El modelo base es Qwen/Qwen4-35B-A3B, y esta conversion parte del BF16 GGUF de Unsloth.
+El artefacto es un proyector visual (`mmproj`) para el modelo multimodal Qwen4-35B-A3B: contiene el vision encoder y la proyeccion que adapta las caracteristicas visuales al espacio del modelo de lenguaje. No se ha entrenado ningun modelo nuevo; el texto nadie lo modifica y el autor indica que no hubo entrenamiento adicional. La modificacion consiste en ensanchar cada capa feed-forward a 4.352 canales (48 canales extra) para que cada fila aloje bloques completos de 32 valores y, por tanto, pueda cuantizarse a Q8_0; las filas, sesgos y columnas anadidas se inicializan a cero y no contribuyen a la salida antes de cuantizar. Se soportan 110 matrices lineales en Q8_0, incluidas las 27 que en el archivo original permanecian en F16.
 
-La innovacion tecnica es la ampliacion de 48 canales en las capas feed-forward del codificador de vision: las matrices originales tienen filas de 4.304 valores, que no encajan en los grupos de 32 de Q8_0 y obligaban a mantener 27 matrices en F16 (255,34 MiB). Al ampliar a 4.352 canales (multiplo de 32 y de 256), todas las matrices pueden cuantizarse en Q8_0. Los canales nuevos se inicializan a cero y no contribuyen a la salida antes de la cuantizacion. No hubo entrenamiento adicional; el modelo de lenguaje permanece sin cambios.
+El proyector usa el dataset ChartQA (HuggingFaceM4/ChartQA) como referencia de evaluacion, y el repositorio declara tambien el dataset paulccg/which-gguf asociado a la herramienta de comparacion. Para reproducir la conversion, el autor publica el script en el repositorio GitHub `paul-cch/which-gguf/tools/vision`.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de imagen (pipeline declarado: image-feature-extraction).
-- Entrada de imagen en llama.cpp combinada con el GGUF de texto de Qwen4-35B-A3B para generar respuestas multimodales.
-- Procesamiento de imagenes con hasta 2.116 tokens de imagen por defecto en llama.cpp b13638 con Flash Attention.
-- Reproduccion byte a byte de los 454 tokens proyectados de imagen respecto al control BF16 con los 48 canales extra (verificado con tres muestras de scikit-image).
-- Soporte de ejecucion en CPU con `--no-mmproj-offload` para entornos con poca VRAM.
-- No se documentan capacidades de tool calling, agentes, audio ni modo de razonamiento en la informacion disponible.
+- Extraccion de caracteristicas visuales y entrada de imagen en llama.cpp mediante la opcion `--mmproj`.
+- Generacion multimodal (preguntas sobre imagenes) solo cuando se combina con el GGUF de texto Qwen4-35B-A3B y `llama-cli`.
+- Comprension de graficos y tablas, evaluada especificamente sobre 100 preguntas de ChartQA (99 graficos).
+- Ejecucion de la parte visual en CPU con `--no-mmproj-offload` para ahorrar VRAM, o en backend de dispositivo.
+- Compatibilidad con llama.cpp b13638 o posterior y con Flash Attention.
+- Soporte de un limite configurable de tokens de imagen (el autor usa un maximo de 1.024 en la evaluacion y un limite por defecto de 2.116 tokens en llama.cpp b13638).
+- Lectura de preguntas escritas por humanos y generadas por maquina (dos subconjuntos evaluados).
+- Funcionamiento en modo razonamiento desactivado durante la evaluacion publicada.
 
 ## Casos de uso
 
-- Descripcion de imagenes en local: combinando este mmproj con el GGUF de texto de Qwen4-35B-A3B en llama.cpp, se puede pasar una imagen con `--image` y generar una descripcion en texto, reduciendo el consumo de memoria del codificador de vision respecto a las versiones BF16 o Q8_0 estandar.
-- Analisis de documentos escaneados: el codificador procesa paginas escaneadas (72 tokens en la prueba del autor) y permite extraer descripciones o responder preguntas sobre el contenido; conviene validar la fidelidad en texto pequeno por la caida de similitud coseno observada (0,72285 en el token mas bajo).
-- Clasificacion o filtrado de imagenes por caracteristicas: el pipeline de image-feature-extraction permite obtener vectores de 2.048 valores para busqueda por similitud o clustering de imagenes.
-- Despliegue en equipos con VRAM limitada: con `--no-mmproj-offload` el codificador corre en CPU (717,16 MiB de buffers planificados en CPU con Flash Attention) y libera VRAM para el modelo de lenguaje.
-- Integracion en pipelines de CI/CD o herramientas de linea de comandos: el uso con `llama-cli` y verificacion de checksum SHA256 permite automatizar pruebas de vision en entornos reproducibles.
-- Prototipado de asistentes multimodales locales: sirve como componente de vision para experimentar con Qwen4-35B-A3B en estaciones de trabajo sin GPU de gran memoria, aceptando la perdida de precision de la cuantizacion Q8_0.
+- Analisis de graficos en local: preguntar por valores, tendencias o porcentajes sobre una figura; el proyector reduce el coste de memoria del encoder en 116,65 MiB respecto al Q8_0 oficial, lo que facilita desplegar el par completo en una maquina de 32 GiB de RAM.
+- Pipeline de extraccion de caracteristicas de imagen para RAG multimodal: usar el archivo con llama.cpp para convertir imagenes en representaciones que alimentan un indice vectorial antes de razonar con el modelo de texto.
+- Lectura de capturas de paneles y dashboards: combinado con el GGUF de texto, responde preguntas sobre graficos de barras, lineas y tablas, tarea cubierta por la evaluacion en ChartQA.
+- Despliegue en portatiles o estaciones CPU: con `--no-mmproj-offload` el encoder corre en CPU con un plan de 717,16 MiB de búfers frente a 833,82 MiB del Q8_0 oficial y 1.109,08 MiB del BF16.
+- Evaluacion y trazabilidad de cuantizaciones: el repo publica `results.csv` con las 300 puntuaciones y scripts de reproduccion, util para equipos que auditan cambios en la cuantizacion de la vision de un modelo.
+- Prototipado local con llama.cpp en CI/CD o entornos sin GPU: verificar que una imagen se describe correctamente con el comando `llama-cli ... --image` y greedy decoding reproducible.
+- Educacion y divulgacion tecnica: sirve como ejemplo documentado de como ensanchar capas con canales a cero para mejorar la alineacion de bloques de cuantizacion sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones de similitud coseno de los vectores de imagen frente al codificador BF16 de Unsloth:
+Metricas sobre 100 preguntas de ChartQA (99 graficos, subconjunto del conjunto de test, 4 % del split), usando el modelo de texto Unsloth UD-Q3_K_XL, llama.cpp b13638 en Linux CPU, 4 hilos, contexto de 4.096 tokens, hasta 1.024 tokens de imagen, decodificacion greedy y razonamiento desactivado:
 
-| Imagen | Tokens | Coseno medio, Q8 ggml-org | Coseno medio, este Q8 | Coseno minimo, este Q8 |
-|---|---:|---:|---:|---:|
-| Pagina escaneada | 72 | 0,99593 | 0,99535 | 0,72285 |
-| Gato | 126 | 0,99955 | 0,99946 | 0,98350 |
-| Camara | 256 | 0,99882 | 0,99883 | 0,92144 |
+| Proyector | Coincidencias exactas | Coincidencias relajadas | Humano (relajado) | Maquina (relajado) | Respuestas cambiadas respecto a BF16 |
+|---|---:|---:|---:|---:|---:|
+| Unsloth BF16 | 81 | 87 | 40 / 50 | 47 / 50 | 0 |
+| ggml-org Q8 | 80 | 85 | 39 / 50 | 46 / 50 | 6 |
+| Este Q8 | 82 | 87 | 41 / 50 | 46 / 50 | 6 |
 
-El autor advierte que la prueba se ejecuto en CPU Linux x86-64 con la cabecera y vocabulario del modelo de texto, sin llegar a la generacion de texto, y que no establece precision de OCR, calidad de respuestas, rendimiento en video, velocidad ni compatibilidad con GPU.
+Se ignoran mayusculas y espacios sobrantes; la puntuacion relajada permite un 5 % de tolerancia en numeros no nulos y trata porcentajes como fracciones. En la comparacion directa entre los dos archivos Q8, las seis respuestas distintas corresponden a preguntas escritas por humanos. El autor advierte que la muestra es pequena y no permite establecer igualdad de precision. Resultados de benchmarks generales para el modelo base: no disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Tamano del fichero mmproj Q8_0: 469,09 MiB (descarga); buffers planificados en CPU: 717,16 MiB con el limite por defecto de 2.116 tokens de imagen, Flash Attention activado y llama.cpp b13638.
-- Comparativa de memoria: BF16 de Unsloth ocupa 861,00 MiB (1.109,08 MiB de buffers CPU); Q8_0 de ggml-org ocupa 585,74 MiB (833,82 MiB de buffers CPU).
-- Requiere ademas memoria para el modelo de lenguaje Qwen4-35B-A3B y su contexto; el autor no detalla VRAM del modelo de texto.
-- Opcion para poca VRAM: `--no-mmproj-offload` para ejecutar el codificador en CPU.
-- Despliegue: llama.cpp (build b13638 o reciente) con `llama-cli` y el parametro `--mmproj`; tambien descarga con la CLI de Hugging Face.
-- Latencia y throughput: no disponibles.
+- El archivo de vision ocupa 469,09 MiB en disco; no incluye el modelo de texto.
+- Pico de memoria por proyector segun el autor: 861,00 MiB de descarga y 1.109,08 MiB de búferes planeados en CPU para BF16; 585,74 / 833,82 MiB para Q8_0 de ggml-org; 469,09 / 717,16 MiB para este Q8_0. Las cifras incluyen pesos, búferes de trabajo y espacio de salida con el tope por defecto de 2.116 tokens de imagen, llama.cpp b13638 y Flash Attention.
+- La memoria adicional corresponde al modelo de lenguaje y su contexto; el repo no publica requisitos del LLM.
+- Ejemplos de presupuesto verificables: la herramienta `hf gguf unsloth/Qwen4-35B-A3B-GGUF:UD-Q3_K_XL -m 32 --reserve 2 -c 32K --vision` comprueba un presupuesto de 32 GiB de CPU con 2 GiB reservados.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Capacidad en GPU de consumo: no confirmada; el autor sugiere `--no-mmproj-offload` cuando hay poca VRAM.
+- Opciones de despliegue: llama.cpp (b13638 o posterior) con `-m` para el GGUF de texto y `--mmproj` para este archivo; CLI de Hugging Face para descarga y verificacion con `SHA256SUMS`. vLLM, Ollama y TGI no se mencionan.
+- Latencia y throughput: no disponibles; el protocolo de evaluacion empleo 4 hilos de CPU y las respuestas no alcanzaron el limite de 64 tokens, pero no se registran tiempos.
 
 ## Comparativa con modelos similares
 
-| Fichero mmproj | Tamano | Buffers CPU planificados | Notas |
-|---|---:|---:|---|
-| Unsloth BF16 | 861,00 MiB | 1.109,08 MiB | Maxima fidelidad, mayor consumo |
-| ggml-org Q8_0 | 585,74 MiB | 833,82 MiB | 27 matrices en F16 |
-| Este Q8_0 (paulccg) | 469,09 MiB | 717,16 MiB | 110 matrices en Q8_0 con 48 canales extra |
+| Proyector | Tamano de descarga | Búferes planificados en CPU | Matrices en F16 | Licencia | Notas |
+|---|---:|---:|---|---|---|
+| Unsloth BF16 | 861,00 MiB | 1.109,08 MiB | no disponible | no disponible | Referencia sin perdida; 87 coincidencias relajadas en ChartQA |
+| ggml-org Q8_0 | 585,74 MiB | 833,82 MiB | 27 matrices que este archivo pasa a Q8_0 | no disponible | 85 coincidencias relajadas |
+| Este Q8_0 (paulccg) | 469,09 MiB | 717,16 MiB | 0 | apache-2.0 | 87 coincidencias relajadas; 116,65 MiB menor que ggml-org |
 
-No se dispone de comparativa con proyectores de otros modelos multimodales (por ejemplo, de familias distintas) en la informacion proporcionada.
+Los tres archivos son intercambiables con el mismo GGUF de texto; la diferencia esta en tamano y en las seis respuestas distintas de este archivo frente al BF16. No se dispone de comparativas con proyectores de otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el GGUF de texto de Qwen4-35B-A3B no puede generar respuestas.
-- La cuantizacion Q8_0 introduce diferencias en los vectores de imagen; el coseno minimo en la pagina escaneada fue 0,72285, por lo que se recomienda validar con ejemplos propios en tareas de texto pequeno o coordenadas precisas.
-- Las pruebas del autor no cubren OCR, calidad de respuestas, video, velocidad ni GPU; no hay garantia de rendimiento en esos escenarios.
-- El recuento de parametros del repo no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos; al depender del modelo de texto, hereda sus limitaciones.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- La conversion anade 48 canales con pesos a cero; es un cambio estructural del codificador de vision, aunque el autor verifica reproduccion byte a byte en BF16 antes de cuantizar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una conversion comunitaria sin validacion externa.
+- No es un modelo autonomo: sin un GGUF de texto compatible de Qwen4-35B-A3B no genera respuestas.
+- La evaluacion se limita a 100 preguntas de ChartQA (4 % del test), con un unico modelo de texto cuantizado, greedy decoding y una sola configuracion de llama.cpp; el autor declara que la muestra no permite afirmar igual precision.
+- 6 de las respuestas cambiaron frente al BF16, todas correspondientes a preguntas escritas por humanos.
+- En etiquetas pequenas, numeros o coordenadas se recomienda probar ambos archivos sobre imagenes propias del usuario.
+- El ensanchado de canales y la cuantizacion Q8_0 alteran la salida numerica respecto al original en F16/BF16; no hay garantia de equivalencia.
+- Los datos de memoria y búferes son estimaciones de planificacion; el backend de dispositivo y el pico real pueden diferir.
+- No se declaran idiomas soportados ni evaluaciones multilingues.
+- La licencia apache-2.0 se declara en la model card; no se dispone de informacion sobre terminos adicionales del modelo base Qwen4-35B-A3B en el material proporcionado.
+- El recuento de parametros del repo figura como no verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El archivo es reciente (creado el 23 de diciembre de 2026) y cuenta con 291 descargas y 0 likes, por lo que su validacion por la comunidad es escasa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF
 - Descarga directa del GGUF: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-Q8_0.gguf
-- Calculadora de memoria Which GGUF?: https://huggingface.co/spaces/paulccg/which-gguf
-- Codigo de conversion: https://github.com/paul-cch/which-gguf/tree/main/tools/vision
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- BF16 GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Q8_0 de ggml-org: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Mediciones por imagen: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF/resolve/main/benchmark.csv
-- Aviso de cambios y atribucion: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF/blob/main/NOTICE
-- Licencia: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF/blob/main/LICENSE
-- llama.cpp: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
+- Resultados completos (300 puntuaciones): https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF/resolve/main/results.csv
+- Planificador de RAM para vision: https://paulccg-which-gguf.static.hf.space/vision.html
+- Comparativa por pregunta: https://paul-cch.github.io/which-gguf/qwen4-vision/#answers
+- Script de conversion: https://github.com/paul-cch/which-gguf/tree/main/tools/vision
+- Protocolo ChartQA: https://github.com/paul-cch/which-gguf/blob/fd85ed7/tools/vision/chartqa.md
+- Comparacion directa de los dos Q8: https://github.com/paul-cch/which-gguf/blob/main/data/qwen4-chartqa-q8.json
+- Extension hf gguf: https://github.com/paul-cch/hf-gguf#install
+- llama.cpp b13638: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
 - CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Q8_0 de ggml-org: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- BF16 de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Paper de ChartQA: https://aclanthology.org/2022.findings-acl.177/
 - Muestras de scikit-image: https://scikit-image.org/docs/stable/api/skimage.data.html
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

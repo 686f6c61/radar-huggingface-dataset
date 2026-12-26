@@ -2,104 +2,97 @@
 
 ## Resumen
 
-`Hooshaai/bert-fused-svd-kernel-sst2` es un checkpoint derivado de `google-bert/bert-base-uncased` en el que se han sustituido los bloques de atencion softmax cuadratica de las 12 capas del transformer por el mecanismo `fused_svd_kernel`, perteneciente a la libreria NeuralOps (attention zoo). El autor del modelo es Hooshaai y el codigo asociado se atribuye a Taha Majlesi en el repositorio NeuralOps. El objetivo es demostrar que un mecanismo de atencion subcuadratica puede igualar practicamente el rendimiento de BERT-Base en una tarea de clasificacion de sentimiento tras un proceso de destilacion de conocimiento.
+`Hooshaai/bert-fused-svd-kernel-sst2` es un checkpoint de clasificación de sentimiento en inglés derivado de `bert-base-uncased` (110 M de parámetros), en el que los bloques de atención softmax cuadrática de las 12 capas del transformer se han sustituido por el mecanismo `fused_svd_kernel` de la librería NeuralOps. El objetivo declarado es reducir la complejidad operativa de la atención de O(N²) a O(N) o O(N log N) manteniendo la precisión de la tarea GLUE SST-2.
 
-El modelo se ha entrenado y evaluado sobre la tarea SST-2 del benchmark GLUE (clasificacion binaria de sentimiento en ingles), alcanzando un 90,71 % de accuracy en el split de validacion, frente al 91,63 % del profesor original `bert-base-uncased`. La propuesta de valor es la eficiencia: el checkpoint distribuido contiene unicamente los pesos de atencion y la cabeza de clasificacion en FP16 (~55 MB), y la atencion opera con complejidad efectiva O(N) u O(N log N) en lugar de O(N^2).
+El modelo se ha entrenado y evaluado con el protocolo de destilación por representaciones en caché de NeuralOps sobre una única NVIDIA RTX 3090 de 24 GB: 276 pasos de optimización en 50,3 segundos a 44 992,8 tokens/s, con un pico de VRAM de 13 512 MB. La precisión reportada en la partición de validación de SST-2 (872 muestras binarias) es del 90,71 %, frente al 91,63 % del profesor `bert-base-uncased` y el 69,84 % del estudiante antes de destilación.
 
-Es relevante ahora como pieza de investigacion reproducible sobre atencion subcuadratica aplicada a modelos tipo BERT, con un protocolo de destilacion que evita cargar el profesor en VRAM (cached representation distillation) y que se ejecuto en una unica RTX 3090 en 50,3 segundos. No obstante, se trata de un artefacto muy especializado: una sola tarea, un solo idioma y una integracion que depende de codigo remoto y de la libreria NeuralOps.
+Su relevancia práctica es acotada pero interesante: no publica pesos completos, sino un fichero `attention_weights.safetensors` en FP16 de unos 55 MB con los pesos de atención y la cabeza de clasificación, que el código remoto combina con los pesos congelados de `bert-base-uncased`. El repositorio tiene 40 descargas, 0 likes y 0,5 GB de tamaño total, y se publicó en noviembre de 2026 con actualización en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-Base con atencion `fused_svd_kernel` (subcuadratica) en las 12 capas |
-| Parametros totales | 110 M (base BERT-Base); el repo distribuye solo pesos de atencion y cabeza (~55 MB en FP16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BERT-Base soporta 512 tokens; la model card no especifica el contexto del kernel) |
-| Tipos de cuantizacion | FP16 en los pesos de atencion distribuidos; no se documentan otras cuantizaciones |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer BERT-base (12 capas) con atención `fused_svd_kernel` en lugar de softmax cuadrática |
+| Parametros totales | No disponible de forma explícita; el modelo base es `bert-base-uncased` (110 M) y el repo pesa 0,5 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base BERT-base usa 512 tokens) |
+| Tipos de cuantizacion | Pesos de atención serializados en FP16; no se documentan otras cuantizaciones (GGUF, INT8, etc.) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, FP16, attention-only) |
+| Formato de pesos | `attention_weights.safetensors` (FP16, ~55 MB, solo atención y cabeza de clasificación) más pesos congelados de `bert-base-uncased` |
 
 ## Arquitectura y entrenamiento
 
-Se parte de `bert-base-uncased` (12 capas, 110 M de parametros, encoder bidireccional). En cada capa se reemplaza la atencion multi-cabeza estandar por `fused_svd_kernel`, un mecanismo de la familia de atencion subcuadratica que, segun la model card, reduce la complejidad operativa efectiva de O(N^2) a O(N) u O(N log N). El resto de la arquitectura (embeddings, feed-forward, normalizaciones) permanece congelado y se inicializa desde el modelo base original, de modo que el repositorio solo almacena los pesos de atencion entrenados y la cabeza de clasificacion, serializados en FP16 (~55 MB).
+El modelo parte de `bert-base-uncased` y sustituye en sus 12 capas la atención multi-cabeza estándar por `fused_svd_kernel`, un mecanismo de atención subcuadrática que la model card describe con complejidad efectiva O(N) u O(N log N). La serialización es modular: solo se almacenan los parámetros de atención entrenados y la cabeza de clasificación en `attention_weights.safetensors` (FP16, aproximadamente 55 MB), mientras que el código remoto (`modeling_neuralops_bert.py`) inicializa los pesos congelados del BERT base y aplica los parámetros destilados en tiempo de carga. La librería declarada es `neuralops`, con `trust_remote_code=True` requerido en Transformers.
 
-El entrenamiento sigue el protocolo NeuralOps Cached Representation Distillation, en dos etapas: primero una alineacion de representaciones ocultas en subespacio y despues una combinacion de KL sobre logits del profesor y entropia cruzada de la tarea. El profesor no se mantiene en VRAM durante el entrenamiento porque las representaciones se cachean offline. La ejecucion se realizo en una NVIDIA GeForce RTX 3090 (24 GB), con 276 pasos de optimizacion, 50,3 segundos de duracion, throughput efectivo de 44.992,8 tokens/s y un pico de VRAM de 13.512 MB. El resultado: el estudiante pasa de un 69,84 % de accuracy antes de la destilacion a un 90,71 % despues, con una entropia cruzada de validacion de 0,3001.
+El entrenamiento emplea el protocolo de destilación en dos etapas de NeuralOps ("Cached Representation Distillation"): primero alineación de subespacios ocultos y después KL sobre logits más entropía cruzada de la tarea, sin asignar VRAM al modelo profesor gracias a la caché offline de representaciones. El proceso se ejecutó en un clúster HPC (Sharif HPC Cluster) sobre una RTX 3090 de 24 GB, con 276 pasos totales, 50,3 segundos de duración, 44 992,8 tokens/s y un pico de 13 512 MB de VRAM. No se documentan el número total de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion binaria de sentimiento (positivo/negativo) en ingles, tarea SST-2 de GLUE.
-- Clasificacion de secuencias de texto en general mediante la cabeza `AutoModelForSequenceClassification` (entrenada especificamente para SST-2).
-- Inferencia con atencion subcuadratica, lo que en teoria permite manejar secuencias largas con menor coste asintotico que la atencion cuadratica estandar.
-- Integracion con `transformers` mediante `trust_remote_code=True` y con la API de carga de la libreria NeuralOps (`load_pretrained_bert`, `load_surgeried_model`).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, codigo, matematicas, vision ni audio.
-- Capacidad multilingue: no disponible; el modelo esta entrenado y evaluado solo en ingles.
+- Clasificación binaria de sentimiento en inglés (etiquetas 0 = negativo, 1 = positivo) sobre el conjunto GLUE SST-2.
+- Sustitución de atención cuadrática por un mecanismo subcuadrático (`fused_svd_kernel`) en las 12 capas.
+- Carga modular de pesos de atención sobre el BERT base congelado, sin duplicar el modelo completo.
+- Uso mediante `AutoModelForSequenceClassification` con `trust_remote_code=True` y mediante la API de alto nivel `load_pretrained_bert` de NeuralOps.
+- No se documenta soporte de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio, modo pensamiento ni generación de texto libre.
 
 ## Casos de uso
 
-- Analisis de sentimiento en resenas de producto o comentarios de usuarios en ingles: el modelo clasifica directamente polaridad positiva o negativa con una accuracy de validacion del 90,71 % en SST-2, suficiente para tareas de moderacion o priorizacion de quejas.
-- Clasificacion de tickets de soporte: se puede usar como primera etapa de un pipeline para separar feedback positivo de negativo y enrutar automaticamente a los equipos correspondientes.
-- Investigacion sobre atencion subcuadratica: sirve como checkpoint de referencia reproducible para comparar `fused_svd_kernel` con atencion softmax estandar en tareas de comprension de lenguaje.
-- Destilacion de conocimiento: el protocolo y los pesos permiten reproducir el experimento de destilacion con cache offline de representaciones en una sola GPU de 24 GB.
-- Experimentos de eficiencia en produccion: al distribuir solo ~55 MB de pesos de atencion, es util para probar el reemplazo de atencion en un BERT congelado sin reentrenar el modelo completo.
-- Benchmarking de kernels de atencion: sirve para medir latencia y throughput de `fused_svd_kernel` frente a MHA en hardware consumer como la RTX 3090.
-- Filtrado de datos en pipelines de NLP: clasificacion rapida de grandes volumenes de texto en ingles para etiquetado de sentimiento previo a etapas mas costosas.
+- Clasificación de reseñas de producto o comentarios de usuario en inglés: el modelo recibe una frase o párrafo y devuelve una etiqueta positiva o negativa; es adecuado porque la cabeza de clasificación está entrenada específicamente sobre SST-2 y reporta el 90,71 % de precisión en validación.
+- Moderación ligera de tono en foros o comentarios: se puede desplegar como clasificador binario de polaridad en un pipeline de filtrado previo, aprovechando su tamaño de descarga reducido (~55 MB de pesos de atención más el BERT base).
+- Integración en pipelines de análisis de opiniones a escala: el mecanismo `fused_svd_kernel` está pensado para reducir el coste O(N²) de la atención, lo que permite procesar lotes más largos en GPU con menos memoria de atención que un BERT estándar.
+- Investigación en atención subcuadrática y destilación: el repo sirve como punto de partida reproducible para comparar `fused_svd_kernel` con la atención softmax de `bert-base-uncased` sobre GLUE SST-2, con las métricas de destilación publicadas (90,71 % frente a 91,63 % del profesor).
+- Banco de pruebas de carga modular de pesos: útil para validar flujos que reconstruyen un modelo base y superponen únicamente adaptadores de atención, un patrón habitual en entornos con presupuesto de almacenamiento o de ancho de banda limitado.
+- Clasificación de sentimiento en entornos con una sola GPU de gama alta para consumidor: el entrenamiento completo se ejecutó en una RTX 3090 de 24 GB con 13 512 MB de pico, lo que indica que inferencia y ajustes ligeros caben en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el split de validacion de GLUE SST-2 (872 muestras de clasificacion binaria):
+Evaluación declarada en la model card sobre la partición de validación de GLUE SST-2 (872 muestras binarias):
 
-| Metrica | Profesor (`bert-base-uncased`) | Estudiante pre-destilacion (`fused_svd_kernel`) | Modelo destilado | Delta |
+| Metric | Profesor (`bert-base-uncased`) | Estudiante antes de destilación | Modelo destilado | Delta |
 |---|---|---|---|---|
-| Accuracy SST-2 | 91,63 % | 69,84 % | 90,71 % | +20,87 pp |
-| Entropia cruzada de validacion | 0,2428 | no calibrada | 0,3001 | no disponible |
+| GLUE SST-2 Accuracy | 91,63 % | 69,84 % | 90,71 % | +20,87 % |
+| Validation Cross-Entropy | 0,2428 | No calibrada | 0,3001 | Convergida |
 
-Telemetria de entrenamiento (RTX 3090 24 GB):
+Telemetría de entrenamiento (clúster HPC, RTX 3090 de 24 GB): 50,3 s de duración, 276 pasos de optimización, 44 992,8 tokens/s efectivos y 13 512 MB de pico de VRAM, con cero asignación de VRAM para el profesor mediante caché offline de representaciones.
 
-| Metrica | Valor |
-|---|---|
-| Duracion del entrenamiento | 50,3 s |
-| Pasos de optimizacion | 276 |
-| Throughput efectivo | 44.992,8 tokens/s |
-| Pico de VRAM | 13.512 MB |
-
-No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado otros resultados de benchmarks (MMLU, GLUE completo, tareas generativas) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el modelo base BERT-Base en FP32 ocupa aproximadamente 440 MB de pesos; con los pesos de atencion en FP16 (~55 MB) el pico de memoria para inferencia es inferior a 1 GB para secuencias cortas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para inferencia en FP16; el entrenamiento documentado se hizo en una RTX 3090 (24 GB) con pico de 13.512 MB.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; API de la libreria NeuralOps (`load_pretrained_bert`, `load_surgeried_model`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras de latencia de inferencia; solo el throughput de entrenamiento (44.992,8 tokens/s en RTX 3090).
+- VRAM estimada para inferencia: no disponible de forma explícita. Con los pesos de atención en FP16 (~55 MB) más los pesos congelados de `bert-base-uncased` en FP16, la huella de pesos es del orden de 0,3-0,4 GB; la VRAM total dependerá de la longitud de secuencia y del batch.
+- GPU recomendadas: la model card acredita ejecución de entrenamiento y destilación en una NVIDIA GeForce RTX 3090 de 24 GB (13 512 MB de pico).
+- Encaje en GPU de consumo: sí, previsiblemente en GPUs de consumo con al menos 8-12 GB para inferencia con lotes moderados; no se publican mediciones específicas en RTX 4090, RTX 3080 u otras.
+- Opciones de despliegue: no se documentan en detalle. El modelo declara `library_name: neuralops` y requiere `trust_remote_code=True` en Transformers; el código remoto (`modeling_neuralops_bert.py`) es necesario para reconstruir el modelo. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos en GGUF la vía sería Transformers o la API de NeuralOps (`load_pretrained_bert`, `load_surgeried_model`).
+- Latencia y throughput: no disponibles para inferencia. Durante el entrenamiento se reportaron 44 992,8 tokens/s efectivos en una RTX 3090 dentro del protocolo de destilación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy SST-2 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | SST-2 Accuracy (validación) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/bert-fused-svd-kernel-sst2` | 110 M (base) | no disponible | 90,71 % | MIT | Hugging Face, requiere `trust_remote_code` |
-| `google-bert/bert-base-uncased` (profesor) | 110 M | 512 tokens | 91,63 % (en esta evaluacion) | Apache 2.0 | Hugging Face, `transformers` estandar |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 tokens | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face, `transformers` estandar |
-| `roberta-base` fine-tuned en SST-2 | 125 M | 512 tokens | no disponible en la informacion proporcionada | MIT | Hugging Face |
+| `Hooshaai/bert-fused-svd-kernel-sst2` | Base 110 M; pesos de atención ~55 MB | No disponible (base: 512 tokens) | 90,71 % | MIT | Hugging Face, repo 0,5 GB, requiere `trust_remote_code` |
+| `bert-base-uncased` (profesor, fine-tuning SST-2) | 110 M | 512 tokens | 91,63 % (dato de la model card) | Apache 2.0 (licencia del modelo base original) | Hugging Face |
+| `bert-base-uncased` sin fine-tuning | 110 M | 512 tokens | No disponible | Apache 2.0 | Hugging Face |
+| Atención softmax estándar frente a `fused_svd_kernel` | Mismos parámetros del base | Mismo límite de 512 | Diferencia de 0,92 puntos porcentuales | MIT | Mismo repo |
 
-La comparativa se limita a los datos publicados en la model card; no se dispone de resultados homogeneos de los modelos alternativos en la informacion proporcionada.
+La comparación disponible se limita al propio profesor y a las variantes de atención dentro del mismo BERT-base; no se documentan otros modelos destilados de la categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente en ingles y en una sola tarea (SST-2); no es un modelo de proposito general.
-- Riesgo de alucinacion no aplica directamente al ser un clasificador, pero la calibracion es limitada: la entropia cruzada del estudiante (0,3001) es superior a la del profesor (0,2428).
-- El estudiante pre-destilacion cae al 69,84 % de accuracy, lo que indica que el kernel por si solo no reproduce el comportamiento de la atencion softmax sin destilacion.
-- Dependencia de codigo remoto (`trust_remote_code=True`) y de la libreria NeuralOps; la integracion con el ecosistema `transformers` estandar no es directa.
-- Los pesos distribuidos son solo de atencion y cabeza de clasificacion; requieren descargar `bert-base-uncased` como base congelada.
-- Licencia MIT permite uso comercial, pero el modelo base `bert-base-uncased` esta bajo Apache 2.0, cuyas condiciones deben respetarse.
-- No se documentan sesgos especificos ni evaluaciones de robustez o seguridad; al derivar de BERT-Base, hereda los sesgos de su corpus de entrenamiento.
-- No hay soporte documentado para generacion, tool calling, agentes ni otras modalidades.
+- Sesgos conocidos: no se documentan análisis de sesgo. Al derivar de `bert-base-uncased` y de reseñas de SST-2, el modelo hereda los dominios y las sesgos del corpus original, pero no hay mediciones publicadas.
+- Riesgo de alucinación: el modelo es un clasificador binario de dos etiquetas; no genera texto libre, por lo que la alucinación generativa no aplica, aunque sí puede producir etiquetas erróneas en entradas fuera de distribución.
+- Limitaciones de contexto e idioma: solo inglés. La longitud de contexto no se especifica; el modelo base BERT-base soporta 512 tokens y no hay evidencia de que el mecanismo `fused_svd_kernel` amplíe ese límite.
+- Restricciones de licencia: el repo se declara MIT, pero los pesos base provienen de `bert-base-uncased` (licencia Apache 2.0) y se reconstruyen en tiempo de carga; conviene revisar ambos términos en uso comercial.
+- Caveats de producción: los pesos almacenados no son un modelo completo, solo atención más cabeza de clasificación en FP16; requieren el código remoto (`trust_remote_code=True`) y la descarga del BERT base, lo que añade dependencias no triviales. No hay pesos GGUF ni compatibilidad declarada con motores de inferencia estándar como vLLM, TGI, llama.cpp u Ollama.
+- Repositorio con escasa validación externa: 40 descargas, 0 likes, una sola referencia de evaluación sobre 872 muestras de validación de SST-2 y sin barrido de hiperparámetros, ablaciones ni datos de latencia en inferencia.
+- La model card cita identificadores de org (`tahamajs`) distintos del ID del repo (`Hooshaai`); los ejemplos de código pueden no resolver directamente con el identificador actual si no se ajusta a la organización correspondiente.
+- La evaluación de cross-entropy post-destilación (0,3001) es peor que la del profesor (0,2428), por lo que la calibración de probabilidades del modelo destilado no es equivalente a la del profesor aunque la precisión se acerque.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/bert-fused-svd-kernel-sst2
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/Hooshaai/bert-fused-svd-kernel-sst2
 - Modelo base: https://huggingface.co/bert-base-uncased
-- Dataset GLUE / SST-2: https://huggingface.co/datasets/glue
+- Librería NeuralOps (GitHub): https://github.com/tahamajs/NeuralOps
+- Licencia en GitHub: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
+- Blog de investigación: https://hooshaai.substack.com

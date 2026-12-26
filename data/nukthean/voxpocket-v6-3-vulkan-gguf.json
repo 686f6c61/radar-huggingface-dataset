@@ -5,7 +5,7 @@
   "author": "Nukthean",
   "url": "https://huggingface.co/Nukthean/VoxPocket-v6.3-Vulkan-GGUF",
   "created_at": "2026-12-25T13:58:15.000Z",
-  "updated_at": "2026-12-25T14:20:50.000Z",
+  "updated_at": "2026-12-25T14:35:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Nukthean/VoxPocket-v6-Vulkan-GGUF",
+  "renamed_at": "2026-12-26T04:49:58.776Z",
   "benchmarks": [],
   "sources": []
 }

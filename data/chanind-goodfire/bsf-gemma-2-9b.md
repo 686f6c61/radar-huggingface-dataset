@@ -2,96 +2,85 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje generativo, sino un conjunto de block-sparse featurizers (BSF) entrenados sobre el residual stream de `google/gemma-2-9b`. Los BSFs son una variante de sparse autoencoder (SAE) con estructura de bloques que descompone las activaciones internas del modelo base en caracteristicas interpretables, con un patron de activacion disperso a nivel de bloque y no solo de neurona individual.
+`bsf-gemma-2-9b` es un repositorio de block-sparse featurizers (BSF) entrenados sobre el residual stream de `google/gemma-2-9b`. A diferencia de los sparse autoencoders clasicos, estos featurizers activan bloques contiguos de neuronas latentes con una funcion JumpReLU, lo que reduce la interferencia entre caracteristicas y facilita el analisis de representaciones internas del modelo. El autor es `chanind-goodfire` y la libreria de carga es SAELens.
 
-El autor, chanind-goodfire, publica 32 variantes organizadas por capa (2, 10, 20 y 31), numero de bloques (16k, 32k y 65k), tamano de bloque (4, 8 y 12 latentes) y nivel de dispersión L0 (8 o 32 bloques activos). El objetivo es facilitar analisis de interpretabilidad mecanicista sobre Gemma 2 9B: identificar direcciones latentes, estudiar circuitos y monitorizar activaciones en el residual stream.
+El repositorio contiene 36 variantes entrenadas en cuatro puntos de enganche del modelo Gemma 2 9B (capas 2, 10, 20 y 31), con configuraciones de 16.384, 32.768 y 65.536 bloques y tamanos de bloque de 4, 8 y 12. Cada variante se define por su nivel de sparseidad L0 (8 o 32 bloques activos) y se evalua mediante FVU y dCE. El modelo base, Gemma 2 9B, es un transformer de 9.000 millones de parametros con ventana de contexto de 8.192 tokens.
 
-Es relevante porque las BSFs agrupan latentes correlacionados en bloques, lo que reduce el coste de entrenamiento y produce representaciones mas estructuradas que los SAEs clasicos. El repositorio ocupa 187,9 GB y requiere una version de SAELens con soporte experimental de block-sparse featurizers.
+Su relevancia radica en que los BSF ofrecen una alternativa estructurada a los SAE tradicionales para interpretabilidad mecaniscista: al agrupar caracteristicas en bloques, se obtienen metricas de reconstruccion mas limpias (FVU tan bajo como 0,043 en la capa 2) y tasas de activaciones muertas reducidas en configuraciones bien elegidas. El repositorio ocupa 375,9 GB y tiene 7.789 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-sparse featurizer (SAE con estructura de bloques, activacion JumpReLU) sobre el residual stream de google/gemma-2-9b |
-| Parametros totales | No disponible (depende de la variante; el repo completo ocupa 187,9 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (hereda la del modelo base, no especificada en la ficha) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (cargables via `sae_lens.SAE.from_pretrained`) |
+| Arquitectura | Block-sparse featurizer (JumpReLU) sobre residual stream de Gemma 2 9B |
+| Parametros totales | no disponible (depende de la variante; hasta 393.216 latentes) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo base Gemma 2 9B: 8.192 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (carga via SAELens) |
 
 ## Arquitectura y entrenamiento
 
-Cada featurizer es un block-sparse autoencoder con activacion JumpReLU entrenado sobre las activaciones post-residual (`blocks.N.hook_resid_post`) de `google/gemma-2-9b`. La innovacion frente a un SAE estandar es que los latentes se agrupan en bloques de 4, 8 o 12 unidades y la penalizacion de dispersión se aplica a nivel de bloque: en lugar de activar un numero fijo de latentes individuales (L0 clasico), se activan un numero fijo de bloques (L0 blocks de 8 o 32), lo que induce representaciones mas coherentes y reduce el numero de bloques muertos.
+Los block-sparse featurizers son una variante de sparse autoencoder que agrupa los latentes en bloques contiguos y aplica una activacion JumpReLU a nivel de bloque. El entrenamiento se realiza sobre el residual stream post-bloque (`hook_resid_post`) de las capas 2, 10, 20 y 31 de `google/gemma-2-9b`. El repositorio agrupa 36 configuraciones: tres tamanos de diccionario (16k, 32k y 65k bloques), tres tamanos de bloque (4, 8 y 12) y dos niveles de sparseidad L0 (8 y 32 bloques activos).
 
-El repositorio cubre cuatro capas del modelo base (2, 10, 20 y 31), tres configuraciones de numero de bloques (16.384, 32.768 y 65.536), tres tamanos de bloque (4, 8 y 12 latentes) y dos niveles de L0 (8 y 32 bloques). Las metricas reportadas incluyen FVU (fraccion de varianza no explicada), dCE (incremento de cross-entropy en nats por token al insertar la reconstruccion), bloques muertos (nunca se activan en tokens no-BOS de validacion) y bloques inertes (se activan en menos de 1e-5 de los tokens). No se detallan en la ficha el numero de tokens de entrenamiento, la composicion del dataset ni si hubo ajuste fino adicional.
+El autor reporta metricas de reconstruccion FVU (0,043–0,331) y dCE (0,004–0,414 nats) para cada variante, junto a conteos de bloques muertos e inertes. La mejor reconstruccion se obtiene en la capa 2 con 32k bloques, tamano 12 y L0 32 (FVU 0,043, dCE 0,004). La carga requiere SAELens con soporte de block-sparse featurizers, disponible en el PR abierto `decoderesearch/SAELens#844`.
 
 ## Capacidades
 
-- Descomposicion interpretable de activaciones del residual stream de `google/gemma-2-9b` en caracteristicas latentes agrupadas en bloques.
-- Extraccion de features para analisis de interpretabilidad mecanicista (circuitos, direcciones, activaciones por token).
-- Evaluacion cuantitativa de reconstruccion mediante FVU y dCE sobre tokens no-BOS de validacion.
-- Seleccion de granularidad: 32 variantes que cubren capas 2, 10, 20 y 31 con distintos niveles de dispersion y tamano de bloque.
-- Integracion con la libreria SAELens mediante `SAE.from_pretrained`.
-- No es un modelo generativo: no produce texto, codigo ni mantiene conversaciones.
+- Extraccion de caracteristicas interpretables del residual stream de Gemma 2 9B en cuatro capas (2, 10, 20, 31).
+- Mapeo de activaciones dispersas en bloques contiguos de latentes para analisis mecanisticista.
+- Evaluacion cuantitativa de reconstruccion via FVU y dCE por variante.
+- Compatibilidad con el ecosistema SAELens para intervenciones y visualizacion de caracteristicas.
+- Seleccion configurable entre 36 variantes segun trade-off entre resolución (numero de bloques/latentes) y sparseidad (L0).
+- No es un modelo generativo: no produce texto, codigo ni respuestas.
 
 ## Casos de uso
 
-- Analisis de interpretabilidad en investigacion: cargar una variante concreta (por ejemplo `layer_10/blocks_32k_size_8/l0_32`, FVU 0,122, dCE 0,014) para estudiar que caracteristicas se activan en la capa 10 ante prompts especificos de Gemma 2 9B.
-- Monitorizacion de features en produccion: usar los featurizers para detectar activaciones anomalas en el residual stream de Gemma 2 9B y construir clasificadores o alarmas sobre comportamiento del modelo.
-- Estudio de circuitos y mecanismos: comparar las variantes de capa 2, 10, 20 y 31 para trazar como evoluciona la representacion de una feature a lo largo de la red.
-- Seleccion de granularidad experimental: elegir entre bloques de 4, 8 o 12 latentes y L0 de 8 o 32 bloques segun el compromiso entre FVU (por ejemplo 0,043 en `layer_2/blocks_32k_size_12/l0_32` frente a 0,116 en `layer_2/blocks_16k_size_4/l0_8`) y coste computacional.
-- Deteccion de bloques muertos e inertes: auditar las variantes con mayor proporcion de bloques muertos (por ejemplo `layer_20/blocks_16k_size_12/l0_8` con 2.237 muertos) para descartar configuraciones poco utiles en analisis posteriores.
-- Investigacion reproducible: reutilizar las metricas publicadas (FVU, dCE, dead, inert) como linea base para comparar nuevos entrenamientos de BSFs sobre el mismo modelo base.
+- Analisis de interpretabilidad mecaniscista: usar la variante `layer_10/blocks_32k_size_8/l0_32` (FVU 0,122, dCE 0,014) para descomponer representaciones en caracteristicas interpretables con un numero moderado de bloques activos.
+- Deteccion de caracteristicas en capas tempranas: la configuracion `layer_2/blocks_32k_size_12/l0_32` con FVU 0,043 permite estudiar representaciones de bajo nivel con la mejor reconstruccion del repositorio.
+- Auditoria de activaciones inactivas: los conteos de bloques muertos (0–261) e inertes (1–5.317) permiten seleccionar configuraciones sanas y evitar diccionarios con latentes no utilizados.
+- Investigacion de circuitos: al engancharse en `hook_resid_post` de capas concretas, los BSF sirven para correlacionar caracteristicas con comportamientos observados del modelo base.
+- Comparativa de arquitecturas de diccionario: usar las 36 variantes para estudiar el efecto del tamano de bloque y del L0 en la calidad de la descomposicion.
+- Reproduccion de experimentos de interpretabilidad: la carga via `SAE.from_pretrained` con identificadores de variante facilita replicar analisis en SAELens.
 
 ## Benchmarks y rendimiento
 
-Metricas de reconstruccion reportadas por el autor (FVU y dCE en nats/token sobre tokens no-BOS de validacion). Se muestran las variantes de capa 2 y capa 20 como referencia representativa:
+No se han publicado resultados de benchmarks en la informacion disponible. Las metricas reportadas son de reconstruccion del featurizer, no de tareas downstream:
 
 | Variante | Capa | Bloques | Tam. bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `layer_2/blocks_16k_size_4/l0_8` | 2 | 16.384 | 4 | 65.536 | 7,98 | 31,9 | 0,116 | 0,025 | 1 | 15 |
-| `layer_2/blocks_16k_size_4/l0_32` | 2 | 16.384 | 4 | 65.536 | 31,89 | 127,6 | 0,092 | 0,012 | 1 | 9 |
 | `layer_2/blocks_32k_size_12/l0_32` | 2 | 32.768 | 12 | 393.216 | 31,90 | 382,8 | 0,043 | 0,004 | 7 | 16 |
 | `layer_10/blocks_32k_size_8/l0_32` | 10 | 32.768 | 8 | 262.144 | 31,90 | 255,2 | 0,122 | 0,014 | 31 | 88 |
-| `layer_20/blocks_16k_size_12/l0_8` | 20 | 16.384 | 12 | 196.608 | 7,96 | 95,5 | 0,262 | 0,197 | 2.237 | 2.374 |
 | `layer_20/blocks_32k_size_12/l0_32` | 20 | 32.768 | 12 | 393.216 | 31,94 | 383,3 | 0,158 | 0,040 | 380 | 498 |
-| `layer_31/blocks_16k_size_4/l0_32` | 31 | 16.384 | 4 | 65.536 | 32,00 | 128,0 | 0,169 | 0,120 | 33 | 56 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no es un modelo generativo.
+| `layer_31/blocks_16k_size_4/l0_8` | 31 | 16.384 | 4 | 65.536 | 7,99 | 32,0 | 0,269 | 0,414 | 10 | 24 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la ficha; depende de la variante cargada y del modelo base `google/gemma-2-9b` que se debe ejecutar en paralelo para obtener activaciones. El repo completo ocupa 187,9 GB en disco.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Para ejecutar Gemma 2 9B subyacente se requiere al menos una GPU con VRAM suficiente para el modelo base (no detallado aqui).
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: carga mediante `sae_lens.SAE.from_pretrained("chanind-goodfire/bsf-gemma-2-9b", "<variante>")`, con la version de SAELens que incluya el soporte de block-sparse featurizers (actualmente el PR https://github.com/decoderesearch/SAELens/pull/844).
-- Latencia y throughput estimados: no disponibles.
+- El repositorio completo ocupa 375,9 GB, por lo que la mayoria de flujos de trabajo cargan una unica variante.
+- Una variante de 393.216 latentes con tamano de bloque 12 supone del orden de cientos de millones de parametros del featurizer; no se proporcionan cifras de VRAM exactas ("no disponible").
+- El featurizer debe ejecutarse junto al modelo base `google/gemma-2-9b`, que requiere GPU con memoria suficiente para 9B parametros (A100 40/80 GB, H100, o consumer con cuantizacion).
+- Carga mediante SAELens con soporte de block-sparse featurizers (PR `decoderesearch/SAELens#844`); no se indica compatibilidad con llama.cpp, Ollama, vLLM o TGI.
+- No se han publicado datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Latentes | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|---|
-| chanind-goodfire/bsf-gemma-2-9b | Block-sparse featurizer | google/gemma-2-9b | 65.536 a 393.216 segun variante | No disponible | No disponible | Hugging Face (1026 descargas) |
-| SAEs clasicos sobre Gemma 2 9B (p. ej. Gemma Scope) | Sparse autoencoder | google/gemma-2-9b | No disponible en esta ficha | No disponible | No disponible | No disponible en esta ficha |
-| SAE estandar de SAELens | Sparse autoencoder | Diversos | No disponible | No disponible | No disponible | No disponible en esta ficha |
-
-No se dispone de datos comparativos detallados de alternativas concretas en la informacion proporcionada.
+No se han identificado alternativas comparables concretas en la informacion proporcionada. Los block-sparse featurizers son una linea especifica de interpretabilidad; no hay datos en el material disponible sobre otros BSF publicados para Gemma 2 9B ni sobre SAE clasicos equivalentes con los que comparar cifras.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse para tareas de texto, codigo, razonamiento ni conversacion.
-- Requiere una version de SAELens con soporte de block-sparse featurizers; la ficha referencia un PR abierto (https://github.com/decoderesearch/SAELens/pull/844) que puede no estar fusionado ni liberado.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribucion sin consultar el repositorio original.
-- Idiomas y contexto no disponibles: cualquier analisis multilingue o de contexto largo depende del modelo base Gemma 2 9B, no de este repositorio.
-- Algunas variantes presentan un numero elevado de bloques muertos e inertes (por ejemplo `layer_20/blocks_16k_size_12/l0_8` con 2.237 muertos y 2.374 inertes), lo que reduce la utilidad practica de esas configuraciones.
-- Los featurizers solo son validos para la capa y el hook point especificados (`blocks.N.hook_resid_post`); no son transferibles a otras capas ni a otros modelos.
-- El tamano del repositorio (187,9 GB) implica requisitos de almacenamiento considerables; conviene descargar solo la variante necesaria.
-- Riesgo de alucinacion: no aplica directamente al no ser generativo, pero las interpretaciones derivadas de las features deben validarse experimentalmente.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; es un artefacto de interpretabilidad para el residual stream de Gemma 2 9B.
+- Requiere SLENs con soporte BSF mediante PR abierto (`decoderesearch/SAELens#844`); hasta su integracion estable, la API puede cambiar.
+- La licencia no aparece en la informacion proporcionada, por lo que el uso comercial queda sin confirmar.
+- Los datos de idiomas y cuantizacion no estan disponibles.
+- Las metricas por variante muestran variabilidad importante en bloques muertos e inertes (hasta 5.317 en `layer_20/blocks_65k_size_4/l0_8`); no todas las configuraciones son igual de utiles.
+- El tamano total del repositorio (375,9 GB) puede ser un cuello de botella de almacenamiento y descarga si se desean multiples variantes.
+- No se ha documentado el dataset de entrenamiento ni la composicion de los activaciones extraidas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chanind-goodfire/bsf-gemma-2-9b
-- PR de SAELens con soporte de block-sparse featurizers: https://github.com/decoderesearch/SAELens/pull/844
+- Repositorio Hugging Face: https://huggingface.co/chanind-goodfire/bsf-gemma-2-9b
+- Pull request SAELens con soporte BSF: https://github.com/decoderesearch/SAELens/pull/844
 - Modelo base: https://huggingface.co/google/gemma-2-9b

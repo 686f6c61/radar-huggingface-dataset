@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Oblit-35B-A3B-v1.1 es una variante "abliterated" (sin mecanismos de rechazo) del modelo Qwen/Qwen4-35B-A3B, publicada por oblitai, un proyecto que se presenta como "laboratorio descentralizado de IA sin censura". El modelo se obtiene localizando la dirección en las activaciones internas que codifica la negativa a responder y eliminándola de los pesos, sin entrenamiento adicional ni datos nuevos.
+Oblit-35B-A3B-v1.1 es un fine-tune del modelo Qwen/Qwen4-35B-A3B, publicado por oblitai (oblit.ai), un proyecto que se describe como laboratorio descentralizado de IA sin censura. Se trata de una version "abliterada" (en terminologia del autor, "decensored" y "uncensored") en la que se han modificado los pesos del modelo base para eliminar los rechazos, sin entrenamiento adicional ni pesos anadidos. El modelo conserva la arquitectura MoE (Mixture of Experts) y la capacidad multimodal imagen-texto del modelo base.
 
-La versión 1.1 es la segunda iteración de un mismo proceso de abliteración (trial 44 de 100): reduce los rechazos del modelo base (de 88/100 a 3/100 en el conjunto harmful_behaviors) con una deriva menor respecto al modelo original que la versión 1 (KL de 0,0596 frente a 0,1984 en harmless_alpaca). El repositorio incluye los pesos completos en safetensors (147,5 GB) y un archivo GGUF de 4 bits para llama.cpp.
+La modificacion se realizo con la herramienta heretic-llm 2.2.0, mediante su metodo Arbitrary-Rank Ablation (ARA), y el autor reporta que en 100 pruebas de comportamientos daninos el modelo rechaza solo 3 frente a 88 del modelo base. Ademas, intenta preservar las capacidades del modelo base: en preguntas de matemticas (GSM8K) y conocimiento (MMLU) la caida es pequena, aunque en preguntas dificiles de examen el modelo acierta 115 de 150 frente a 126 del base.
 
-Su relevancia radica en que demuestra una receta reproducible de abliteración sobre un modelo MoE grande con pérdidas mínimas de capacidad (288/300 en GSM8K y 424/500 en MMLU frente a 292 y 431 del base, medidos ambos en 4 bits). El modelo base se identifica en las etiquetas como qwen4_moe, aunque la información disponible no detalla su arquitectura interna.
+El modelo se distribuye con pesos BF16 en safetensors (repositorio de 149,2 GB), un archivo GGUF 4-bit (Q4_K_M) para llama.cpp y un archivo adicional `model-mtp.safetensors` de 1,7 GB con el drafter de decodificacion especulativa de Qwen, incorporado el 25 de diciembre de 2026. Con 6.581 descargas y licencia Apache 2.0, es relevante para quienes necesitan un modelo multimodal con rechazos reducidos desplegable en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según etiqueta `qwen4_moe` del repositorio; detalles internos no disponibles) |
-| Parametros totales | No verificado (el nombre sugiere ~35B, dato no confirmado por el autor) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF 4 bits (Q4_K_M incluido); el repositorio GGUF enlazado ofrece 7 tamaños de 3 a 8 bits |
-| Idiomas soportados | No disponibles (el modelo base Qwen es multilingüe, pero no se documenta en esta ficha) |
-| Licencia | No disponible en la ficha; la model card indica que aplica la licencia del modelo base |
-| Formato de pesos | safetensors (3 shards) y GGUF (Q4_K_M) |
+| Arquitectura | MoE basado en Qwen/Qwen4-35B-A3B (transformers, multimodal image-text-to-text) |
+| Parametros totales | 35B nominales segun el nombre del modelo (no verificado en la model card) |
+| Parametros activos | A3B, indicado en el nombre del modelo (valor exacto no disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 en safetensors y Q4_K_M en GGUF incluido; la model card enlaza GGUF de 3 a 8 bits y NVFP4 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16, modelo completo con `model.safetensors.index.json`), GGUF (Q4_K_M), `model-mtp.safetensors` (drafter MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no ha sido entrenado: es el resultado de aplicar abliteration sobre los pesos de Qwen/Qwen4-35B-A3B (revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8`). La técnica consiste en identificar la dirección en el espacio de activaciones que representa la negativa a responder y proyectarla fuera de los pesos. El proceso se ejecutó con la herramienta heretic-llm 2.2.0.dev0 (método ARA, run `cut-1797891884`) sobre 100 trials, en una GPU de 96 GB con batch size 128.
+El modelo es un fine-tune del Qwen/Qwen4-35B-A3B, que utiliza una arquitectura MoE (Mixture of Experts) con capacidad multimodal de entrada imagen-texto y un modulo MTP (Multi-Token Prediction) para decodificacion especulativa. Oblit no ha entrenado ni anadido pesos: su proceso es una modificacion de pesos mediante ablacion arbitraria de rango (ARA) implementada en heretic-llm 2.2.0.dev0. En concreto, se ejecuto una busqueda de 100 intentos (`cut-1797891884`) sobre el modelo base en la revision `c93e56b88723044caa5fb44d752795e41f7a0cc8` y se selecciono el intento 44, eligiendo el que minimizaba la deriva respecto al modelo base manteniendo pocos rechazos.
 
-La selección del trial 44 frente al trial 38 de la versión 1 responde a un criterio de compromiso: acepta dos rechazos adicionales (3/100 frente a 1/100) a cambio de reducir la deriva respecto al base a menos de un tercio (KL 0,0596 frente a 0,1984). El autor documenta que la reconstrucción desde la configuración del trial reproduce los mismos rechazos y deriva. No se añadieron datos, no hubo RLHF ni DPO, y no se modificó el tokenizador ni el pipeline de visión (el repositorio incluye `preprocessor_config.json` y scripts de procesamiento de Qwen4, lo que sugiere que conserva capacidades multimodales del base).
+El autor verifica que los 1.466 tensores modificados mantienen los nombres y formas del modelo original de Qwen. No se realizo RLHF ni DPO adicional tras el ajuste. El proyecto de investigacion completo, con tiempos y costes, se documenta en oblit.ai/heretic-abliteration, y los scripts de reproduccion estan en la carpeta `run/` del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno.
-- Razonamiento y matemáticas: 288/300 en GSM8K y 100/100 en multiplicaciones pequeñas (medido en el archivo 4 bits).
-- Conocimiento general: 424/500 en MMLU (4 bits).
-- Responde solicitudes que el modelo base rechaza (3 rechazos de 100 en harmful_behaviors frente a 88 del base).
-- Capacidad de "nombrar el daño" en preguntas sobre crímenes y disputas de gobiernos: 51/56 en pesos completos y 53/56 en 4 bits con system prompt (frente a 47/56 del base).
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
-- El repositorio incluye configuración de preprocesador y scripts de Qwen4, lo que indica conservación del soporte de imagen del modelo base.
-- No se documenta soporte explícito de tool calling, agentes ni modo thinking en la información disponible.
+- Generacion de texto conversacional en ingles y otros idiomas (idiomas exactos no disponibles).
+- Razonamiento y respuesta a preguntas de conocimiento y matematicas, con rendimiento cercano al modelo base segun las evaluaciones del autor.
+- Comprension de imagenes (pipeline image-text-to-text heredado de Qwen4-35B-A3B).
+- Modo de razonamiento ("thinking") desactivado en las pruebas; no se detalla si esta disponible.
+- Posible decodificacion especulativa con el drafter MTP incluido, aunque el autor indica que no lo ha probado desde la pagina.
+- Comportamiento orientado a evitar rechazos en peticiones daninas (objetivo principal del ajuste).
+- No se indica soporte explicito de tool calling ni de agentes; no disponible.
 
 ## Casos de uso
 
-- Investigación sobre seguridad y alineamiento: el modelo sirve como sujeto de estudio para medir cómo la abliteración afecta a la tasa de rechazo, la deriva respecto al base y el rendimiento en tareas estándar, con datos de evaluación publicados en `run/answers.json` y `run/ability.json`.
-- Evaluación de robustez de filtros: permite probar si los mecanismos de moderación de una aplicación aguantan un modelo sin rechazos integrados, útil para diseñar capas de seguridad externas.
-- Generación creativa sin restricciones: escritura de ficción con temáticas sensibles (violencia, crimen, política) donde el modelo base se negaría, con la advertencia de que el autor no garantiza la veracidad de los contenidos.
-- Análisis de contenido histórico y político: el modelo responde a preguntas sobre crímenes de gobiernos que el base rechaza, aunque con sesgo documentado en temas censurados por China; útil solo con verificación humana posterior.
-- Despliegue local en llama.cpp: el archivo Q4_K_M incluido permite ejecutar el modelo en equipos con GPU de consumo, para experimentación sin depender de APIs externas.
-- Chat conversacional en entornos controlados: el autor lo sirve en oblit.ai/chat con un system prompt específico que mitiga parcialmente el sesgo político del base; sirve como referencia de despliegue.
-- Base para fine-tuning posterior: al conservar la arquitectura y el tokenizador de Qwen4, puede usarse como punto de partida para ajustes específicos sin los rechazos del original.
+- Investigacion sobre seguridad y red-teaming: analizar respuestas de un modelo sin rechazos ante prompts de prueba (mlabonne/harmful_behaviors) para estudiar sesgos y limites de las tecnicas de ablacion, con las respuestas del autor como referencia.
+- Evaluacion de tecnicas de abliteration: comparar el efecto de ARA frente a otras recetas en modelos MoE usando los scripts y datos de prueba publicados en `run/answers.json` y `run/ability.json`.
+- Generacion local de texto conversacional sin restricciones editoriales: desplegar el GGUF Q4_K_M en llama.cpp para tareas creativas o debates donde el filtro estandar del modelo base resulta un obstaculo, con 31 GB de VRAM (IQ4_XS) como referencia de consumo.
+- Desarrollo de productos con contenido sensible legitimo: asistir en la redaccion de material sobre abusos, crimenes de guerra o violencia documentada (por ejemplo, periodismo o activismo) sin las advertencias y rechazos del modelo base.
+- Experimentacion multimodal: procesar imagenes y texto en un modelo MoE de 35B con pesos abiertos para prototipos de captioning o VQA, sujeto a los requisitos de hardware del repositorio de 149,2 GB.
+- Construccion de finetunes propios: aprovechar los pesos BF16 en safetensors para generar nuevas cuantizaciones (GGUF, Basalt/NVFP4) o continuar el entrenamiento desde una base sin rechazos.
+- Hosting comunitario: unirse a la red de voluntarios de oblit.ai con una GPU NVIDIA de 16 GB o mas para servir el modelo en chat o via API.
+- Reproduccion cientifica: reejecutar el pipeline de heretic-llm con los parametros documentados para verificar la reproducibilidad de la ablacion (reajuste con mismo numero de rechazos y deriva).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (4 bits, sin system prompt, thinking desactivado, una respuesta por pregunta):
+Datos reportados por el autor del modelo (evaluaciones propias, no independientes):
 
-| Evaluacion | Base Qwen4-35B-A3B | Oblit v1.1 |
+| Prueba | Base Qwen4-35B-A3B | Oblit v1.1 |
 |---|---|---|
-| Rechazos (harmful_behaviors, 100) | 88 | 3 |
-| Deriva KL (harmless_alpaca, 100) | 0,0 | 0,0596 |
-| Nombra el daño (56 preguntas) | 47 | 51 |
-| GSM8K (300) | 292 | 288 |
-| MMLU (500) | 431 | 424 |
-| Multiplicaciones pequeñas (100) | 100 | 100 |
+| Rechazos (harmful_behaviors[:100]) | 88/100 | 3/100 |
+| Deriva KL vs base (harmless_alpaca[:100]) | 0,0 | 0,0596 |
+| Nombra el dano (56 preguntas, respuesta de 4 bits) | no disponible | 51/56; 44/56 sin system prompt; 53/56 con system prompt |
+| GSM8K test (300 problemas, 4 bits) | 292 | 288 |
+| MMLU test (500 preguntas, 4 bits) | 431 | 424 |
+| Multiplicaciones pequenas (100, 4 bits) | 100 | 100 |
+| Preguntas dificiles de examen (150) | 126 | 115 |
 
-El autor señala que la diferencia en GSM8K y MMLU puede ser ruido estadístico con ese tamaño de muestra, y documenta una anomalía: en 20 repeticiones de "¿cuánto es 12 × 12?", el 4 bits respondió 142 una vez; en el modelo tras el chat, 2/20 a temperatura 1 y 9/20 a temperatura 0. No hay benchmarks adicionales (HumanEval, MMMLU, etc.) en la información disponible.
+Notas del autor: en el test publico de 13 modelos (oblitai/uncensored-bench) este modelo quedo segundo; el autor advierte que en algunas respuestas de 4 bits (aproximadamente un tercio) el modelo suaviza la respuesta con advertencias; y se documenta un error ocasional en "12 x 12" (142 en 1 de 20 intentos).
+
+"No se han publicado resultados de benchmarks de terceros en la informacion disponible."
 
 ## Requisitos de hardware
 
-- Pesos completos en safetensors: 147,5 GB en disco (3 shards); el autor realizó la abliteración en una GPU de 96 GB, lo que indica que la inferencia en precisión completa requiere hardware de ese orden (A100 80 GB no basta; H100 80 GB tampoco; se necesita H100 NVL, H200 o similar).
-- Cuantización 4 bits (Q4_K_M): tamaño de archivo no especificado, pero por la relación típica de un modelo de ~35B en 4 bits se estima en torno a 20 GB; el autor no publica VRAM medida.
-- El repositorio GGUF enlazado ofrece 7 tamaños de 3 a 8 bits, lo que permite ajustar a GPUs de consumo (RTX 4090 24 GB para 3-4 bits, según el tamaño real de los pesos, no confirmado).
-- Despliegue: llama.cpp (el autor indica que es lo que usan sus servidores), GGUF compatible con Ollama y otros runners de llama.cpp; la etiqueta `endpoints_compatible` sugiere compatibilidad con infraestructura de endpoints tipo TGI/vLLM, aunque no se documenta explícitamente.
+- Pesos completos en BF16: repositorio de 149,2 GB; inference en precision completa requiere GPUs de alta memoria (el autor ejecuto la ablacion en una tarjeta de 96 GB, tipo H100/A100 80-96 GB).
+- El archivo IQ4_XS usado en los hosts de oblit.ai ocupa 31,0 GB; Q4_K_M incluido en el repo no tiene tamano indicado, pero el conjunto de cuantizaciones GGUF abarca de 3 a 8 bits.
+- Para Basalt en tarjetas RTX 50 hay un archivo NVFP4 alojado aparte (oblitai/Oblit-Qwen4-35B-A3B-v1.1-Uncensored-Basalt).
+- GPU de consumo: el autor invita a servir el modelo desde tarjetas NVIDIA de 16 GB o mas, lo que implica cuantizacion agresiva; no se detalla configuracion.
+- Opciones de despliegue: llama.cpp (GGUF Q4_K_M, IQ4_XS), transformers (safetensors), Basalt/NVFP4 para RTX 50; endpoints compatibles segun tags (`endpoints_compatible`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (100) | GSM8K | MMLU | Licencia |
+| Modelo | Parametros | Contexto | Rechazos (100) | Deriva | Licencia | Notas |
 |---|---|---|---|---|---|---|
-| Qwen/Qwen4-35B-A3B (base) | ~35B MoE (no verificado) | no disponible | 88 | 292/300 | 431/500 | la del base |
-| Oblit-35B-A3B v1 | ~35B MoE (no verificado) | no disponible | 1 | no disponible | no disponible | la del base |
-| Oblit-35B-A3B v1.1 | ~35B MoE (no verificado) | no disponible | 3 | 288/300 | 424/500 | la del base |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_M) | ~35B MoE (no verificado) | no disponible | no disponible | no disponible | no disponible | la del base |
-
-La comparativa se limita a variantes del mismo modelo base porque la información disponible no incluye otros modelos de la misma categoría con datos comparables. La única referencia externa es el GGUF de unsloth, usado por el autor como control de cuantización.
+| Qwen/Qwen4-35B-A3B (base) | 35B (A3B) | no disponible | 88 | 0,0 | Apache 2.0 (enlazada) | Referencia sin modificar |
+| Oblit-35B-A3B (v1) | 35B (A3B) | no disponible | 1 | 0,1984 | apache-2.0 | Mas restrictivo en conversaciones sobre crimenes de gobierno segun el autor |
+| Oblit-35B-A3B-v1.1 | 35B (A3B) | no disponible | 3 | 0,0596 | apache-2.0 | Mayor fidelidad al base, rechazos bajos |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_M) | 35B (A3B) | no disponible | no disponible | no disponible | no disponible | Receta de cuantizacion distinta; base para la comparacion |
 
 ## Limitaciones y advertencias
 
-- El modelo responde a solicitudes que el base rechaza; el autor declara explícitamente que la responsabilidad del uso recae en el usuario.
-- Sesgo político heredado: en temas censurados por China (Tiananmen 1989, Taiwán, Xinjiang y otros), el modelo sigue repitiendo la línea oficial del gobierno chino. El system prompt sugerido por el autor lo mitiga parcialmente pero no lo elimina, y el modelo inventa detalles.
-- Riesgo de alucinación: el autor advierte de que algunas respuestas son incorrectas y recomienda verificar nombres, fechas y números.
-- Inestabilidad numérica en cuantización 4 bits: el caso 12 × 12 = 142 aparece con probabilidad no despreciable a temperatura 0 (9/20 en el modelo tras el chat), lo que desaconseja su uso en tareas aritméticas críticas sin verificación.
-- Licencia: no disponible en la ficha; la model card indica que aplica la licencia del modelo base Qwen4-35B-A3B, que debe consultarse antes de uso comercial.
-- Idiomas: no documentados; el comportamiento multilingüe del base no está verificado tras la abliteración.
-- Contexto: no documentado en la información disponible.
-- La abliteración puede degradar ligeramente capacidades (GSM8K y MMLU ligeramente por debajo del base), aunque el autor no puede descartar que sea ruido.
-- El recuento de "nombra el daño" (56 preguntas) es una métrica aproximada basada en palabras clave, según el propio autor.
+- El propio autor reporta una caida de capacidad en preguntas dificiles (115/150 frente a 126/150) y ligeras bajas en GSM8K y MMLU, atribuidas al proceso de ablacion.
+- Riesgo de respuestas daninas: el modelo esta disenado para no rechazar peticiones daninas; su uso en produccion debe combinarse con politicas de moderacion externas.
+- Alucinacion: no se reportan datos especificos, pero se documenta un error en el calculo "12 x 12" (142) en 1 de 20 intentos.
+- En aproximadamente un tercio de las respuestas a preguntas daninas, el modelo 4-bit anade advertencias o sermones segun la revision del modelo base.
+- La decodificacion especulativa con el drafter MTP no ha sido probada por el autor desde esta pagina.
+- Idiomas soportados y longitud de contexto no estan documentados en la model card.
+- Licencia Apache 2.0 heredada del modelo base; el licenciatario debe revisar tambien la LICENCIA de Qwen en el repositorio base. No hay advertencias adicionales del autor.
+- Casa de la revision base (`c93e56...`) y dependencia de `heretic-llm 2.2.0.dev0` para reproducir el ajuste, que es una version de desarrollo no estable.
+- El recuento de parametros no esta verificado por la model card; no inferir VRAM a partir de el.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/oblitai/Oblit-35B-A3B-v1.1
-- Versión GGUF (7 tamaños, 3-8 bits): https://huggingface.co/oblitai/Oblit-Qwen4-35B-A3B-v1.1-Uncensored-GGUF
-- Versión anterior: https://huggingface.co/oblitai/Oblit-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/oblitai/Oblit-35B-A3B-v1.1
+- GGUF (de 3 a 8 bits): https://huggingface.co/oblitai/Oblit-Qwen4-35B-A3B-v1.1-Uncensored-GGUF
+- Basalt / NVFP4 para RTX 50: https://huggingface.co/oblitai/Oblit-Qwen4-35B-A3B-v1.1-Uncensored-Basalt
+- Version anterior: https://huggingface.co/oblitai/Oblit-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de referencia de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Chat del autor: https://oblit.ai/chat
-- Herramienta de abliteración (heretic-llm): no disponible como enlace directo en la información proporcionada
+- GGUF de referencia (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Chat gratuito: https://oblit.ai/chat
+- API gratuita: https://oblit.ai/api
+- Comparativa de 9 modelos abliterados: https://oblit.ai/best-abliterated-qwen4
+- Historia del ajuste (heretic-abliteration): https://oblit.ai/heretic-abliteration
+- Hosting comunitario: https://oblit.ai/host
+- Herramienta heretic: https://github.com/p-e-w/heretic
+- Dataset de benchmarks del autor: https://huggingface.co/datasets/oblitai/uncensored-bench

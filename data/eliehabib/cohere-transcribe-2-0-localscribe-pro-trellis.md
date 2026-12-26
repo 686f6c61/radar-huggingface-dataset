@@ -1,91 +1,74 @@
 # eliehabib/cohere-transcribe-2.0-localscribe-pro-trellis
 
 ## Resumen
+Local Scribe Pro (v2) es un paquete preempaquetado de reconocimiento automatico del habla (ASR) derivado del modelo CohereLabs/cohere-transcribe-2.0, adaptado por eliehabib para su uso en la aplicacion Local Scribe. Se distribuye como un bundle orientado a Apple Silicon con aceleracion Metal, e incluye cabezales de alineamiento temporal a nivel de palabra, lo que permite obtener marcas de tiempo precisas al transcribir audio.
 
-Cohere Transcribe 2.0 Local Scribe Pro es un paquete de pesos pre-cuantizados para Apple Silicon Metal, derivado del modelo de reconocimiento automático del habla `CohereLabs/cohere-transcribe-2.0` (2.15B parámetros, licencia Apache 2.0). Lo publica el usuario `eliehabib` como bundle listo para usar con Local Scribe, una aplicación de transcripción local para macOS.
+El modelo resuelve el problema de ejecutar transcripcion de voz completamente en local en equipos con chips Apple (M1/M2/M3/M4), sin depender de APIs en la nube. Su tamano de bundle es de 864 MB (0,9 GB en el repositorio), lo que lo hace adecuado para descarga directa en portatiles y sobremesas. Licencia Apache 2.0, sin restricciones de uso comercial.
 
-El paquete aplica cuantización trellis de 3 bits al encoder (48 capas Conformer) y cuantización Q4 al decoder de 8 capas, reduciendo el peso total a 863,5 MB frente a los 4.254 MB en FP16 (5,0× menos). Incluye además un sidecar de alineación temporal de palabras en Q2.
-
-Su relevancia radica en que permite ejecutar un modelo ASR de 2.15B parámetros íntegramente en hardware Apple Silicon con una degradación mínima de precisión: en el conjunto de evaluación FLEURS-14 la tasa de error pasa de 3,50 % (FP16) a 3,58 %, y en dialectos árabes de 25,76 % a 25,85 %.
+Es relevante ahora porque consolida un flujo de transcripcion on-device con timing por palabra y formato optimizado, algo poco habitual en bundles derivados de modelos base grandes. No obstante, se trata de un modelo derivado con cero descargas y cero likes en el momento de la consulta, por lo que debe evaluarse con cautela.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Conformer (48 capas) + decoder (8 capas) |
-| Parametros totales | 2.15B (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trellis 3-bit H32-rotated sliding-window GPTQ (encoder, `tr3_l12_g128`, escalas `i8` por grupo de 128, codebooks deduplicados de 8 KB); Q4 (decoder); Q2 (sidecar de alineación) |
-| Idiomas soportados | no disponible (evaluado en FLEURS-14 y dialectos árabes) |
+| Arquitectura | No disponible (modelo derivado de CohereLabs/cohere-transcribe-2.0; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (distribucion empaquetada en formato binario propio de Local Scribe v2) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle Metal para Local Scribe (no se indica safetensors ni GGUF) |
+| Formato de pesos | Local Scribe v2 (weights.bin, index.json, vocab.json, align/) |
 
 ## Arquitectura y entrenamiento
+La model card no proporciona informacion sobre la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0, ni datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). El paquete de eliehabib es un bundle derivado: reempaqueta los pesos del modelo base en un formato binario propio de Local Scribe v2 y anade cabezales de alineamiento temporal por palabra (carpeta align/).
 
-El modelo base `CohereLabs/cohere-transcribe-2.0` es un sistema ASR de 2.15B parámetros con un encoder Conformer de 48 capas y un decoder de 8 capas. Esta variante no reentrena el modelo: aplica cuantización post-entrenamiento con una técnica trellis GPTQ de 3 bits sobre el encoder, con rotación H32, ventana deslizante, escalas `i8` por grupo de 128 y codebooks deduplicados de 8 KB. El decoder se cuantiza a Q4 y se añade un sidecar Q2 para alineación temporal de palabras.
-
-No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si se aplicó RLHF o DPO. La cuantización se valida sobre 1.904 clips de evaluación, con una pérdida de precisión muy contenida respecto a FP16.
+El formato resultante esta disenado especificamente para Apple Silicon con Metal, lo que sugiere una conversion orientada a inferencia on-device eficiente. No se documenta en la model card si el ajuste de alineamiento implico reentrenamiento adicional de los pesos de reconocimiento ni que datos se usaron para los cabezales de timing.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) en local sobre Apple Silicon mediante Metal.
-- Transcripción con marcas de tiempo a nivel de palabra gracias al sidecar de alineación (`align/`).
-- Ejecución offline en macOS sin dependencia de servicios en la nube.
-- Evaluado en 14 idiomas (FLEURS-14) y en dialectos árabes, aunque la lista completa de idiomas no está publicada.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automatico del habla (ASR) sobre audio de entrada.
+- Alineamiento temporal a nivel de palabra (word-level timing heads), habilitando subtitulos sincronizados y anotacion de audio.
+- Ejecucion local on-device en Apple Silicon con aceleracion Metal.
+- Distribucion como bundle autocontenido para la aplicacion Local Scribe.
+- No se documentan capacidades de traduccion, identificacion de hablantes, vision, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Transcripción de reuniones en local: el bundle Metal permite procesar audio en un Mac sin enviar datos a la nube, con marcas de tiempo por palabra para generar actas indexables.
-- Subtitulado de vídeo: el sidecar de alineación temporal facilita la generación de subtítulos SRT/VTT sincronizados sin post-procesado adicional.
-- Dictado y notas de voz en aplicaciones macOS: al ocupar 863,5 MB y ejecutarse en Metal, puede integrarse en apps de escritorio con huella de memoria reducida.
-- Archivado y búsqueda de audio histórico: transcripción por lotes de grabaciones largas en equipos Apple Silicon, aprovechando la ventana de contexto del modelo base (no publicada).
-- Investigación en dialectos árabes: el modelo reporta métricas específicas en Arabic Dialects y ArzEn-104, útil para estudios de ASR multilingüe.
-- Prototipado de pipelines ASR sin GPU: desarrolladores sin acceso a CUDA pueden evaluar un modelo de 2.15B en un MacBook con chip M-series.
-- Evaluación comparativa de cuantización: el paquete incluye métricas frente a FP16 y Pro Q3, sirviendo como referencia reproducible para estudios de compresión.
+- Transcripcion de reuniones en local: el modelo convierte audio grabado en texto sin salir del equipo, gracias a su ejecucion on-device en Apple Silicon y su bundle de 864 MB.
+- Generacion de subtitulos sincronizados: los cabezales de alineamiento por palabra permiten exportar ficheros SRT/VTT con marcas temporales precisas para videos y podcasts.
+- Notas de voz y dictado personal: integracion en la app Local Scribe para convertir notas de audio en texto en portatiles Apple sin conexion.
+- Periodismo y documentacion de entrevistas: transcripcion de entrevistas largas localmente, con marcas de tiempo por palabra para localizar citas rapidamente.
+- Accesibilidad: generacion de transcripciones y subtitulos para contenido audiovisual dirigido a personas con discapacidad auditiva, ejecutando el modelo en el propio dispositivo del usuario.
+- Archivo y busqueda de audio: indexar grabaciones de clase o conferencias con texto y timestamps para permitir busqueda por palabras clave posterior.
+- Pipelines de contenido en macOS: automatizar la transcripcion de videos en flujos de edicion en Final Cut o DaVinci con el modelo corriendo localmente.
 
 ## Benchmarks y rendimiento
-
-| Conjunto | FP16 | Pro Q3 | Local Scribe Pro (este) | Delta vs FP16 |
-|---|---|---|---|---|
-| FLEURS-14 (held-out) | 3,50 % | no disponible | 3,58 % | +0,08 pp |
-| Arabic Dialects (held-out) | 25,76 % | no disponible | 25,85 % | +0,09 pp |
-| ArzEn-104 | no disponible | 25,16 % | 23,11 % | -2,05 pp vs Pro Q3 |
-
-Métricas de error (WER) sobre 1.904 clips. Tamaño: 853,2 MB de pesos + 10,3 MB de sidecar = 863,5 MB, frente a 4.254 MB en FP16 y 909,6 MB en Pro Q3.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/unified memory estimada: ~0,9 GB para pesos en formato cuantizado; el overhead de ejecución en Metal no está documentado.
-- Hardware objetivo: Apple Silicon (chips M-series) con soporte Metal.
-- No está diseñado para GPU NVIDIA ni CUDA; no se documenta compatibilidad con A100, H100 ni RTX.
-- Cabe holgadamente en cualquier Mac con Apple Silicon (8 GB de memoria unificada o superior).
-- Despliegue: bundle específico para Local Scribe (https://github.com/koala73/localscribe). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/unified memory estimada: no disponible con precision; el bundle ocupa 864 MB, por lo que la memoria unificada necesaria sera superior para cargar pesos y estado de inferencia (dato exacto no disponible).
+- Plataforma objetivo: Apple Silicon con Metal (chips M-series). No se indica soporte para GPU NVIDIA ni AMD.
+- Cabe en equipos consumer Apple Silicon: si, por el tamano del bundle (0,9 GB) y la orientacion a Metal; no se especifican los chips minimos concretos.
+- Opciones de despliegue: formato propietario Local Scribe v2 (weights.bin, index.json, vocab.json, align/) integrado en la aplicacion Local Scribe; no disponible para vLLM, llama.cpp, Ollama o TGI en el momento de la consulta.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 FP16 | 2.15B | no disponible | FLEURS-14 3,50 % | Apache 2.0 | Hugging Face |
-| Cohere Transcribe 2.0 Pro Q3 | 2.15B | no disponible | ArzEn-104 25,16 % | Apache 2.0 | Bundle Local Scribe |
-| Local Scribe Pro Trellis (este) | 2.15B | no disponible | FLEURS-14 3,58 % | Apache 2.0 | Hugging Face |
+| Local Scribe Pro (v2) | No disponible | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| CohereLabs/cohere-transcribe-2.0 | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face (modelo base) |
+| Whisper (variantes) | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion |
 
-No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa fiable con alternativas como Whisper o modelos ASR on-device.
 
 ## Limitaciones y advertencias
-
-- Es un bundle específico para Apple Silicon Metal y Local Scribe; no es portable a otras plataformas sin reconversión.
-- La cuantización trellis de 3 bits introduce una degradación pequeña pero medible (+0,08 pp en FLEURS-14, +0,09 pp en dialectos árabes).
-- La lista completa de idiomas soportados no está publicada; solo se documentan evaluaciones en FLEURS-14 y dialectos árabes.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026: es un artefacto reciente sin validación comunitaria.
-- No se documentan sesgos, tasas de alucinación ni comportamiento en audio ruidoso o de baja calidad.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base `CohereLabs/cohere-transcribe-2.0` antes de uso comercial.
-- No se especifica el formato de pesos estándar (safetensors/GGUF), lo que dificulta su carga en frameworks genéricos.
+- Modelo derivado con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia publica de validacion por terceros.
+- No se documentan idiomas soportados; el rendimiento multilingue es incierto.
+- No se publican benchmarks (WER, CER, RTF) ni comparativas, lo que impide evaluar calidad objetiva antes de desplegar.
+- Restringido de facto a Apple Silicon con Metal; no sirve para servidores Linux o GPUs NVIDIA sin reempaquetado.
+- El formato de pesos (Local Scribe v2) no es estandar y depende de la aplicacion Local Scribe; portabilidad limitada.
+- Los cabezales de alineamiento por palabra no detallan su precision; podrian derivar en timestamps imprecisos en audio ruidoso.
+- Aunque la licencia es Apache 2.0 (uso comercial permitido), el modelo base CohereLabs/cohere-transcribe-2.0 tambien es Apache 2.0, pero conviene verificar terminos adicionales del modelo base antes de produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/eliehabib/cohere-transcribe-2.0-localscribe-pro-trellis
+- Hugging Face (modelo): https://huggingface.co/eliehabib/cohere-transcribe-2.0-localscribe-pro-trellis
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Local Scribe (repositorio): https://github.com/koala73/localscribe
+- Aplicacion Local Scribe: https://localscribe.app

@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NVFP4 es un checkpoint cuantizado en NVFP4 (formato ModelOpt, block size 16) del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicado por Xylolabs. El modelo base es un transformer causal denso de 29,6 mil millones de parámetros con un codificador de percepción ViT-G/14 de 1,8B, diseñado para flujos de trabajo agénticos, programación y despliegue local eficiente, con soporte nativo de imagen y vídeo y una ventana de contexto superior a 1M de tokens.
+Muse-Glimmer-1.5-30B-NVFP4 es una cuantizacion en precision mixta NVFP4 del modelo multimodal Muse Glimmer 1.5 de 30B de Meta Superintelligence Labs, publicada por Xylolabs en diciembre de 2026. El modelo base es un transformer causal denso con un encoder de percepcion dedicado, disenado para flujos agente y programacion, con soporte nativo de entradas de imagen y video y capacidad de contexto largo (se anuncia soporte de 1M+ tokens en el modelo base).
 
-La relevancia de esta versión cuantizada radica en que reduce el peso del checkpoint a 21,45 GB con una degradación medida y documentada frente a BF16: divergencia KL media de 0,03695 (W4A16) y 0,06659 (W4A4), con un 93,20% y 90,39% de acuerdo top-1 respectivamente. El autor reporta que el modelo arranca en vLLM 0.35.0rc1.dev1031 sobre una única NVIDIA DGX Spark, lo que lo hace interesante para inferencia local de un modelo de 30B multimodal.
+La cuantizacion emplea el formato ModelOpt de NVIDIA con tamano de bloque 16: las capas MLP del modulo de texto usan W4A4 NVFP4 y las capas de atencion y salida usan W4A16 NVFP4. El embedding y el encoder de vision se mantienen en BF16 porque vLLM no puede cargarlos en el layout de 4 y 8 bits del archivo NVFP4 original de Meta.
 
-Se distribuye bajo licencia Apache-2.0, con pesos en safetensors y pipeline `image-text-to-text`, y está pensado para servirse con `--quantization modelopt`.
+Su relevancia esta en el despliegue local: reduce el checkpoint a 21,45 GB con perdidas de precision medidas (KL medio de 0,037 en la variante W4A16 y 0,067 en W4A4 frente a BF16), permitiendo servir un modelo de ~30B con soporte de tool calling y razonamiento en una unica NVIDIA DGX Spark mediante vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepcion ViT-G/14 |
-| Parametros totales | ~29,6B (incluye codificador de vision de ~1,8B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M+ tokens (el ejemplo de vLLM usa `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (FP4) en formato ModelOpt, block size 16; MLP de texto en W4A4, atencion y capas de salida en W4A16; embedding y codificador de vision en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer causal denso con encoder de percepcion (vision) |
+| Parametros totales | ~29,6B (incluye encoder de vision) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1M+ tokens en el modelo base; 32.768 configurados en el ejemplo de arranque con vLLM |
+| Tipos de cuantizacion | NVFP4 (ModelOpt, bloque de 16); W4A4 en MLP de texto, W4A16 en atencion y salida; embedding y encoder de vision en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (repo de 21,5 GB) |
+| Formato de pesos | safetensors (layout ModelOpt NVFP4) |
 
-Datos adicionales de la arquitectura del modelo base: dimension oculta 6656, 52 capas, patron de atencion [Local, Local, Local, Global] repetido, ventana deslizante de 2048, atencion con compuerta (gated attention), 32 cabezas Q y 2 KV (GQA 16:1), dimension de cabeza 128, FFN SwiGLU con dimension intermedia 19.968, RoPE con theta 500.000 solo en capas locales, vocabulario de 202.048 tokens (200.000 BPE + 2.048 especiales) y un maximo de 4.096 tokens visuales por imagen.
+Datos arquitectonicos del modelo base: dimension oculta 6656, 52 capas, patron de atencion [Local, Local, Local, Global] repetido, ventana deslizante de 2048, atencion con gate, 32 cabezas Q y 2 KV (GQA 16:1), dimension de cabeza 128, FFN SwiGLU.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso con un patron de atencion hibrido que alterna tres capas locales con ventana deslizante de 2048 con una capa global, lo que reduce el coste computacional de atencion en secuencias largas y es coherente con el soporte declarado de 1M+ tokens de contexto. La codificacion posicional RoPE se aplica solo en las capas locales, con theta de 500.000. El FFN es SwiGLU con dimension intermedia de 19.968 y la atencion usa GQA con ratio 16:1 (32 cabezas Q, 2 KV).
+El modelo base es un transformer causal denso de 52 capas con dimension oculta 6656 y FFN SwiGLU, combinado con un encoder de percepcion para entrada multimodal. La atencion alterna bloques locales con ventana deslizante de 2048 con bloques globales en un patron de cuatro capas repetido, lo que reduce el coste de atencion en contextos muy largos. Usa GQA con ratio 16:1 (32 cabezas de consulta por 2 de clave-valor) y atencion con gate. El modelo se entreno con datos de contexto extendido para soportar secuencias de mas de un millon de tokens, y emplea destilacion con conciencia de cuantizacion y decodificacion especulativa para acelerar la inferencia local.
 
-El codificador de percepcion es un ViT-G/14 de 50 capas y anchura 1536, con patch size 14, que aporta aproximadamente 1,8B de parámetros y permite entradas de imagen y vídeo. Según la model card, el entrenamiento incluyó entrenamiento extendido en contexto para reforzar el manejo de secuencias largas, y la versión 1.5 incorpora destilación con conciencia de cuantización (quantization-aware distillation) junto con decodificación especulativa para acelerar la inferencia en hardware de consumo. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
-
-La cuantización de este repositorio se realizó sobre el commit `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa` del modelo base. Una actualización del 22 de diciembre de 2026 pasó el embedding y el codificador de visión a BF16 y unificó las escalas de las capas que vLLM fusiona, porque vLLM no podía cargarlos en el layout de 4 y 8 bits del archivo NVFP4 original de Meta; el archivo creció de 17,4 a 21,4 GB.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Tampoco se detalla el esquema de entrenamiento del encoder de percepcion. La cuantizacion NVFP4 de Xylolabs se realizo con ModelOpt (bloque de 16) y se evalua con divergencia KL y acuerdo top-1 frente a BF16 sobre ventanas de 512 tokens; en la ultima actualizacion (2026-12-22) el embedding y el encoder de vision pasaron a BF16 y las capas que vLLM fusiona comparten una unica escala.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con trazas de razonamiento más cortas y secuencias de llamadas a herramientas más concisas según el autor.
-- Generación y comprensión de código, con foco explícito en tareas de programación complejas.
-- Capacidades agénticas: resolución de tareas multi-paso y uso de herramientas.
-- Entrada multimodal nativa de imagen y vídeo mediante el codificador de percepción, con hasta 4.096 tokens visuales por imagen.
-- Manejo de contexto largo: soporte declarado de más de 1M de tokens, reforzado con entrenamiento extendido en contexto.
-- Pipeline `image-text-to-text` y compatibilidad con `endpoints_compatible` en Hugging Face.
-- Decodificación especulativa para acelerar la inferencia en hardware de consumo compatible.
-- Idiomas soportados: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modo conversacional.
+- Programacion y tareas de codigo en contexto de agente.
+- Razonamiento agente multi-paso con trazas de razonamiento mas cortas y secuencias de tool call mas concisas que la version 1.0.
+- Soporte de tool calling / function calling mediante parser `muse_glimmer` en vLLM con `--enable-auto-tool-choice`.
+- Parser de razonamiento dedicado (`--reasoning-parser muse_glimmer`), es decir, etiquetas think gestionadas por el motor.
+- Entrada multimodal nativa de imagen y video a traves del encoder de percepcion (pipeline `image-text-to-text`).
+- Manejo de contexto largo: soporte de 1M+ tokens en el modelo base, reforzado con entrenamiento en contexto extendido.
+- Decodificacion especulativa soportada para acelerar la inferencia local.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistentes de programación en local: el modelo puede ejecutarse en una sola DGX Spark con 21,45 GB de pesos y contexto configurable hasta 32.768 tokens en el ejemplo oficial, lo que permite autocompletado, revisión de código y refactorización sin depender de APIs externas.
-- Flujos agénticos multi-paso: su entrenamiento orientado a agentes y su capacidad de tool calling lo hacen adecuado para orquestar tareas que requieren varias llamadas a herramientas con trazas de razonamiento reducidas.
-- Análisis de repositorios completos: la ventana de 1M+ tokens permite cargar grandes volúmenes de código o documentación en una sola pasada para búsqueda semántica, resumen y detección de dependencias.
-- Comprensión de documentos con imágenes: al aceptar imagen y texto, puede extraer información de capturas, diagramas o páginas escaneadas y combinarla con texto para responder preguntas.
-- Procesamiento de vídeo para análisis de contenido: el codificador ViT-G/14 y el soporte de vídeo permiten describir escenas, extraer eventos o responder preguntas sobre clips.
-- Despliegue en infraestructura propia con vLLM: el checkpoint está preparado para `vllm serve --quantization modelopt`, lo que facilita integrarlo en servicios internos con control de datos y sin salida a terceros.
-- Evaluación de calidad de cuantización en pipelines de investigación: los datos de KL y acuerdo top-1 publicados permiten comparar el impacto de NVFP4 frente a BF16 antes de adoptar la versión cuantizada en producción.
+- Asistente de programacion en IDE o terminal: el modelo puede mantener sesiones largas sobre un repositorio completo gracias a su ventana de contexto extendida, y emitir tool calls para editar archivos, ejecutar tests o consultar documentacion.
+- Agentes autonomas de multiples pasos: con tool calling nativo y trazas de razonamiento concisas, es adecuado para pipelines que encadenan busqueda, ejecucion de comandos y verificacion de resultados con menor coste computacional por paso.
+- Despliegue local en hardware de borde o estacion de trabajo: el checkpoint NVFP4 de 21,45 GB cabe en una DGX Spark con una sola GPU, lo que permite ejecutar un modelo de 30B en entornos sin acceso a la nube y con requisitos de privacidad.
+- Analisis de imagenes y video en flujos de trabajo tecnicos: la entrada multimodal permite describir capturas de pantalla de errores, diagramas de arquitectura o grabaciones de interfaz dentro de una conversacion de depuracion.
+- Revision y generacion de codigo en CI/CD: integrado via API compatible con OpenAI de vLLM, puede analizar diffs, generar parches y ejecutar comprobaciones con llamadas a herramientas antes de fusionar.
+- Atencion tecnica especializada sobre documentacion extensa: con 1M+ tokens en el modelo base, es viable cargar manuales, especificaciones o registros de incidencias completos y responder preguntas con contexto amplio.
+- Prototipado de agentes multimodales en investigacion: al ser Apache-2.0 y estar disponible en formato abierto, sirve como base para experimentar con razonamiento, tool use y percepcion visual sin restricciones de licencia.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor miden la fidelidad de la cuantización frente a BF16, no benchmarks de tareas estándar como MMLU o HumanEval (no disponibles en la información proporcionada). Las métricas se calcularon sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas retenidas de 512 tokens, usando las escalas de peso que aplica vLLM.
+La model card solo publica metricas de fidelidad de la cuantizacion frente a BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.), que no estan disponibles en la informacion proporcionada. KL divergence y acuerdo top-1 frente a BF16 sobre 80 ventanas de WikiText-2, 39 de chat y 40 reservadas, de 512 tokens, usando las escalas de peso que aplica vLLM:
 
 | Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 21,45 GB | 0,02527 | 0,05781 | 0,02778 | 0,03695 | 93,20% | 5/7 (BF16 5/7) |
-| Xylolabs NVFP4 (W4A4) | 21,45 GB | 0,05326 | 0,09120 | 0,05533 | 0,06659 | 90,39% | 6/7 (BF16 5/7) |
+| Xylolabs NVFP4 (W4A16) | 21,45 GB | 0,02527 | 0,05781 | 0,02778 | 0,03695 | 93,20% | 7/7 (BF16 7/7) |
+| Xylolabs NVFP4 (W4A4) | 21,45 GB | 0,05326 | 0,09120 | 0,05533 | 0,06659 | 90,39% | 7/7 (BF16 7/7) |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+Perplejidad servida en vLLM sobre NVIDIA DGX Spark:
+
+| Configuracion | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
-| Xylolabs NVFP4, NVIDIA DGX Spark | pesos y activaciones | 10,4 | 12,0 |
-| BF16, NVIDIA DGX Spark | - | 10,1 | 11,7 |
+| Xylolabs NVFP4 | pesos y activaciones | 10,4 | 12,0 |
+| BF16 | - | 10,1 | 11,7 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 21,45 GB en disco; con KV cache y overhead de vLLM se necesita previsiblemente más de 24 GB, aunque no se publica una cifra exacta de VRAM en la información disponible.
-- GPU recomendadas: NVIDIA DGX Spark es la plataforma validada por el autor con vLLM 0.35.0rc1.dev1031. No se confirman otras GPU en la información proporcionada.
-- GPU de consumo: no disponible; el formato NVFP4 requiere hardware con soporte de FP4, por lo que no se puede asumir compatibilidad con GPUs consumer sin ese soporte.
-- Opciones de despliegue: vLLM con `--quantization modelopt` es la ruta documentada (`vllm serve Xylolabs/Muse-Glimmer-1.5-30B-NVFP4 --quantization modelopt --max-model-len 32768`). No se mencionan llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles. El autor menciona decodificación especulativa y destilación con conciencia de cuantización como mecanismos de aceleración, sin cifras concretas.
+- El checkpoint ocupa 21,45 GB en disco (tamano del repo: 21,5 GB), lo que marca el minimo de memoria de pesos en inferencia NVFP4.
+- En el ejemplo oficial se sirve en una unica NVIDIA DGX Spark con `--gpu-memory-utilization 0.8`, dejando memoria a la CPU, que en ese equipo es compartida con la GPU. Para GPUs con memoria propia la opcion puede omitirse.
+- Requiere una GPU con soporte de NVFP4 (generacion Blackwell o posterior); en arquitecturas anteriores no es aplicable esta cuantizacion.
+- Compatible con vLLM a partir de la version 0.35.0rc1.dev1031, con `--quantization modelopt`.
+- El embedding y el encoder de vision en BF16 anaden memoria adicional sobre los 21,45 GB del checkpoint.
+- Latencia y throughput no disponibles; la model card solo indica que la decodificacion especulativa acelera la inferencia local en hardware de consumo soportado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas ni de especificaciones de modelos comparables en la información proporcionada. La única comparación documentada es interna, frente a la versión BF16 del mismo modelo:
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---:|---|---|---|---|
+| Xylolabs Muse-Glimmer-1.5-30B-NVFP4 | ~29,6B densos | 1M+ en base; 32.768 en el ejemplo vLLM | NVFP4 W4A4/W4A16, bloque 16 | Apache-2.0 | 21,45 GB; multimodal imagen y video; tool calling |
+| meta-models/Muse-Glimmer-1.5-30B (BF16) | ~29,6B densos | 1M+ | BF16 | Apache-2.0 | Version de precision completa del mismo modelo base; mayor memoria |
+| Muse Glimmer 1.0 | no disponible | no disponible | no disponible | Apache-2.0 | Version anterior; la 1.5 mejora agentes, codigo y contexto largo sin aumentar tamano |
 
-| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4 (W4A16) | ~29,6B | 1M+ | 10,4 | Apache-2.0 |
-| Muse-Glimmer-1.5-30B BF16 | ~29,6B | 1M+ | 10,1 | Apache-2.0 |
-
-No disponible para alternativas de otros fabricantes.
+No se dispone de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce degradación medible: KL medio de 0,03695 en W4A16 y 0,06659 en W4A4, con acuerdo top-1 del 93,20% y 90,39% respectivamente frente a BF16.
-- El checkpoint requiere un motor que soporte el formato ModelOpt con block size 16; la carga en otras herramientas no está garantizada.
-- El embedding y el codificador de visión se mantienen en BF16 por limitaciones de vLLM con el layout de 4 y 8 bits original, lo que explica que el archivo creciera de 17,4 a 21,4 GB.
-- El ejemplo de servicio limita el contexto a 32.768 tokens aunque el modelo base declare 1M+; usar ventanas mayores exige ajustar `--max-model-len` y disponer de VRAM suficiente para la KV cache.
-- Idiomas soportados no disponibles: no se puede asumir un rendimiento multilingüe concreto.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; como todo modelo generativo, requiere validación en producción.
-- La licencia Apache-2.0 permite uso comercial, pero el autor remite a `USAGE_POLICY.md` para condiciones adicionales que no se detallan en la información disponible.
-- El modelo base es de diciembre de 2026 y el soporte nativo en motores upstream aún no estaba disponible según la guía temporal de inicio del autor, por lo que pueden aparecer incompatibilidades con versiones de vLLM distintas de la validada.
+- La cuantizacion introduce degradacion medible: KL medio de 0,037 (W4A16) y 0,067 (W4A4), con acuerdo top-1 del 93,20% y 90,39% respectivamente frente a BF16. En tareas sensibles a precision conviene validar frente a la version BF16.
+- El archivo NVFP4 original de Meta no puede cargarse en vLLM; este checkpoint es una alternativa de Xylolabs y no un reempaquetado oficial.
+- Requiere GPU con soporte NVFP4 y una version concreta de vLLM (0.35.0rc1.dev1031 en el ejemplo), lo que limita el despliegue en entornos con versiones antiguas.
+- El soporte nativo de Muse Glimmer 1.5 aun no ha llegado a los motores upstream segun la guia temporal de Meta; algunas funciones pueden depender de parches o forks.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion ni evaluaciones de fidelidad factual.
+- Sesgos conocidos e idiomas soportados: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: los pesos originales son Apache-2.0, pero el repositorio incluye un USAGE_POLICY.md adicional que debe revisarse antes de uso comercial; los checkpoints cuantizados llevan copyright de Jiyong Youn y Xylolabs Inc.
+- El recuento de parametros no esta verificado, por lo que no conviene inferir el tamano de pesos ni la VRAM exclusivamente a partir de el.
+- La logica de ventana deslizante de 2048 con capas globales puede degradar la recuperacion de informacion en contextos muy largos; el ejemplo de arranque limita a 32.768 tokens.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-NVFP4
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Colección Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Guía de inicio del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-1.5-30b-nvfp4/
-- vLLM: https://github.com/vllm-project/vllm
-- Paper del codificador de percepción: https://arxiv.org/abs/2504.13181
-- Segundo paper referenciado en los tags: https://arxiv.org/abs/2609.19969
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Coleccion Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
+- Guia de inicio del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-1.5-30b-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-NVFP4/blob/main/BENCHMARKS.md
+- Datos CSV de precision por tamano: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-NVFP4/blob/main/accuracy-by-size.csv
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Papers referenciados en las etiquetas (identificados por ID arXiv, no verificados): arXiv:2504.13181 y arXiv:2609.19969

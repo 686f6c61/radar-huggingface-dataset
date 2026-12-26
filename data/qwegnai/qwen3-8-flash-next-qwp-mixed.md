@@ -2,111 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-QWP-Mixed es un paquete de pesos cuantizados del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario qwegnai para su uso exclusivo en el motor de inferencia Qwegn, un runtime en Swift y Metal 4 diseñado para Apple Silicon. El paquete combina cuantización Hadamard mixta (HQ8_G32 en el tronco denso y HQ4_G64 en los expertos MoE enrutados) con tablas de embedding por capa (PLE) de 4 gramos comprimidas a 2 bits mediante un codebook esférico e-means (VQ2_G32). El resultado ocupa 98,42 GiB en disco frente a los 122,15 GiB de la versión anterior, una reducción del 23,73 GiB.
+Qwen3.8-Flash-Next-QWP-Mixed es un paquete de pesos cuantizados de forma nativa para el motor de inferencia Qwegn, un runtime escrito en Swift + Metal 4 orientado a Apple Silicon. Lo publica el usuario qwegnai sobre el modelo base Qwen/Qwen3.8-Flash-Next (commit `7ecef55a`) y no es un checkpoint estándar en safetensors, GGUF ni MLX: usa los contenedores propietarios QWP1 y QNGRAM v3, por lo que requiere Qwegn v0.57.0 o superior.
 
-El modelo base es un MoE híbrido de 48 capas y 128,80 B de parámetros en el backbone `.qwp`, con 512 expertos (10 enrutados y 1 compartido activo), atención dispersa consciente de consulta (QSA) en 12 capas y Gated-DeltaNet (GDN) en 36 capas, además de Hyper-Connections de 4 ramas, cabeza MTP-3 y torre de visión. Su relevancia actual radica en que permite ejecutar un modelo de más de 128 B de parámetros íntegramente en memoria unificada de un Mac de 128 GB, con contexto nativo de 262.144 tokens verificado hasta 1.048.576 tokens, y velocidades de decodificación especulativa de entre 95 y 177 tok/s.
+El paquete combina una cuantización mixta Tile16 con rotación Hadamard de 32 puntos (HQ4A8_G64 para las pilas MoE y HQ8A8_G64 para capas sensibles seleccionadas por análisis de sensibilidad Hessian/KL) y una tabla externa de Per-Layer Embeddings de 4-gramos cuantizada a 2 bits con codebook esférico e-means (VQ2_G32). El resultado ocupa 97,05 GiB en disco (69,92 GiB de backbone `model.qwp` más 27,13 GiB de `ngram.bin`) y cabe de forma residente en la RAM unificada de un Mac de 128 GB, algo que no ocurre con el modelo base en precisión completa.
 
-Es importante señalar que este paquete no es un checkpoint estándar: usa los contenedores propios QWP1 y QNGRAM v3 y solo carga en el motor Qwegn (v0.14.0+), no en llama.cpp, vLLM, Ollama ni MLX.
+Su relevancia práctica es la eficiencia en hardware de consumo de Apple: mantiene el 95,81 % de acuerdo top-1 con el modelo BF16 de 48 capas, reduce el KL forward un 2,80× respecto a la cuantización QAT heredada (0,01539 frente a 0,04309) y alcanza 114,2 tok/s de decodificación sostenida con 193,7 tok/s en modo predictivo DFlash 2 en un M5 Max. Es un caso de estudio sobre cuantización extrema de un MoE híbrido de 128,80 B de parámetros con contexto declarado de hasta 1M de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 48 capas (12 QSA + 36 GDN), 512 expertos (10 enrutados + 1 compartido), Hyper-Connections de 4 ramas, PLE de 4 gramos, cabeza MTP-3, torre de visión |
-| Parametros totales | 128,80 B en el backbone `.qwp` + 320.001.536 × 160 filas de N-gram PLE |
-| Parametros activos | 10 expertos enrutados + 1 compartido por token (el número exacto de parámetros activos no está disponible) |
-| Longitud de contexto | 262.144 tokens nativos; verificado hasta 1.048.576 (1M) tokens con QSA/LSA nativo (`model.qlsa` incluido) |
-| Tipos de cuantizacion | HQ8_G32 (3,36%), HQ4_G64 (95,74%), BF16 (0,90%), 4,75 bits/parámetro; PLE en QNGRAM v3 VQ2_G32 (2 bits, 90 bytes/fila) |
+| Arquitectura | Híbrida MoE de 48 capas: 12 QSA (Query-Aware Sparse Attention) + 36 GDN (Gated-DeltaNet), 512 expertos (10 enrutados + 1 compartido activos), Hyper-Connections de 4 ramas, PLE de 4-gramos, cabeza MTP-3, torre de visión |
+| Parametros totales | 128,80 B (`model.qwp`, 1.527 tensores) + 320.001.536 × 160 filas N-gram PLE |
+| Parametros activos | no disponible (model card indica 10 expertos enrutados + 1 compartido activos, sin porcentaje ni recuento total) |
+| Longitud de contexto | Nativa 262.144 tokens; verificada hasta 1.048.576 tokens con QSA / LSA (incluye `model.qlsa`) |
+| Tipos de cuantizacion | Tile16 mixta: HQ4A8_G64 (95,66 %, 4,50 bpw), HQ8A8_G64 (1,42 %, 8,50 bpw), HQ_G64/HQ_G32 (2,02 %), BF16 (0,90 %); PLE en QNGRAM v3 VQ2_G32 a 2 bits (90 B/fila) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Contenedores propios QWP1 (`model.qwp`, 71,29 GiB) + QNGRAM v3 (`assets/ngram.bin`, 27,13 GiB); no es safetensors, GGUF ni MLX |
+| Licencia | apache-2.0 (heredada del modelo base) |
+| Formato de pesos | Contenedores nativos Qwegn: `model.qwp` (QWP1) y `ngram.bin` (QNGRAM v3); no es safetensors, GGUF ni MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura híbrida de 48 capas que alterna 12 capas de atención dispersa consciente de consulta (QSA) con 36 capas de Gated-DeltaNet (GDN), un mecanismo de recurrencia lineal que reduce el coste de atención en secuencias largas. El bloque MoE contiene 512 expertos, de los cuales 10 se enrutan por token más 1 compartido. Se añaden Hyper-Connections de 4 ramas para el flujo residual, embeddings por capa (PLE) de 4 gramos con 320 millones de filas, una cabeza de predicción multi-token MTP-3 y una torre de visión para entrada multimodal.
+El modelo base Qwen3.8-Flash-Next es un MoE híbrido de 48 capas que alterna 12 capas de atención dispersa QSA con 36 capas Gated-DeltaNet (un SSM lineal con puerta). Cada capa MoE dispone de 512 expertos, de los que 10 enrutados más 1 compartido están activos por token, y el trunk usa Hyper-Connections con 4 ramas. El modelo incorpora una tabla externa de Per-Layer Embeddings de 4-gramos, una cabeza MTP (Multi-Token Prediction) de 3 pasos y una torre de visión, lo que le permite procesar imágenes además de texto.
 
-La cuantización aplicada por qwegnai es mixta: el tronco denso usa HQ8_G32 (Hadamard de 8 bits con grupo 32) y los expertos MoE enrutados usan HQ4_G64 (Hadamard de 4 bits con grupo 64), con un 0,90% de pesos en BF16. Según la model card, esta combinación logra 4,75 bits por parámetro y una KLD frente a BF16 2,62 veces menor que la cuantización uniforme HQ4_G32. Las tablas PLE se comprimen con QNGRAM v3 VQ2_G32, un codebook esférico e-means de 2 bits y 90 bytes por fila, lo que reduce su tamaño de 50,86 GiB a 27,13 GiB (-46,7%). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El paquete QWP-Mixed no modifica los pesos por entrenamiento: aplica una cuantización mixta post-hoc. Todas las capas lineales de trunk y MoE usan `Tile16_IntNAX` con layout `16 × G64` y rotación Walsh-Hadamard de 32 puntos en activaciones, eliminando los tensores heredados `q4g`. Las capas críticas (las 20 capas GDN de mayor sensibilidad con `in_proj_qkvz` y `out_proj`, toda la Hyper-Connection, proyecciones del experto compartido y planos sensibles de atención) se elevan a HQ8A8_G64; embeddings, torre de visión, normalizaciones y routers quedan en BF16. La tabla PLE de 320 millones de filas se comprime con un codebook esférico de 2 bits (`e-means`, 90 B por fila). No se documenta en la información disponible ningún reentrenamiento, RLHF ni DPO adicional por parte del autor del paquete.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, con modo de pensamiento interno (etiquetas think) desactivable mediante `--no-thinking`.
-- Generación de código: la model card reporta 93,9% base en EvalPlus HumanEval y 91,5% base en EvalPlus MBPP.
-- Razonamiento matemático y científico: 19/25 en AIME25, 22/25 en SuperGPQA, 17/24 en GPQA y 16/17 en COMPSEC en la evaluación Core-92.
-- Capacidades de agente: 76/88 (86,4%) en la evaluación agentic de `llmprobe --full`, con soporte de tool calling implícito en el pipeline de texto.
-- Contexto largo: ventana nativa de 262.144 tokens y escalado verificado hasta 1M tokens mediante atención dispersa latente (LSA).
-- Multimodalidad de entrada: torre de visión incluida en el paquete (cargable o descartable con `--no-load-vision`).
-- Decodificación especulativa nativa: cabeza MTP-3 y modo `DFlash 2` con streaming de n-gramas para acelerar la generación.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional y de uso general (el modelo base está marcado con `pipeline_tag: text-generation` y la tarea conversational en los tags).
+- Razonamiento de múltiples pasos y ejecución de tareas agénticas: la model card reporta 77/88 (87,5 %) en la suite agentic de `llmprobe --full`.
+- Decodificación especulativa mediante la cabeza MTP-3 nativa y el paquete auxiliar DFlash 2, con hasta 7 borradores (`--mtp-drafts 7`).
+- Contexto largo: recuperación de 3/3 needle-in-a-haystack en pasarela de 12K tokens y contextos verificados hasta 1M con LSA.
+- Capacidad multimodal de entrada gracias a la torre de visión heredada del modelo base (puede desactivarse con `--no-load-vision` para ahorrar memoria).
+- Soporte de tool calling y function calling: no disponible como dato explícito en la información proporcionada; la cifra agentic de 87,5 % sugiere comportamiento agéntico, pero no se detalla el protocolo.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores en macOS: el paquete se ejecuta en Apple Silicon con 121,4 tok/s en modo greedy de código y 93,9% en EvalPlus HumanEval, lo que permite integrarlo en editores y terminales sin enviar código a la nube.
-- Análisis de repositorios completos: con contexto verificado de hasta 1M tokens y 1.887,6 tok/s de prefill a esa longitud, el modelo puede ingerir bases de código extensas o documentación técnica completa en una sola pasada.
-- Atención al cliente multi-turno: la ventana de 262.144 tokens nativos permite mantener historiales largos y contexto de producto sin truncar, con TTFT en caliente de 7-11 ms gracias a la caché de prefijo.
-- Razonamiento matemático y científico asistido: los resultados de 19/25 en AIME25 y 22/25 en SuperGPQA lo hacen adecuado para tutoría o verificación de problemas técnicos, ejecutándose íntegramente en local.
-- Procesamiento de documentos con visión: la torre de visión incluida permite extraer información de capturas, diagramas o páginas escaneadas junto con el texto, aunque puede descartarse con `--no-load-vision` para ahorrar 28,48 GiB de RAM.
-- Pipelines de agentes autónomos: la evaluación agentic de 86,4% y el soporte de decodificación especulativa con MTP-3 permiten ejecutar bucles de razonamiento y llamadas a herramientas con latencias de 95-114 tok/s en decodificación novel.
-- Servidor de inferencia concurrente en estación de trabajo: con 134,5 tok/s agregados en 4 streams concurrentes, puede atender varias sesiones simultáneas en un Mac de 128 GB sin GPU dedicada.
+- Asistente de código y refactorización en local sobre Mac de 128 GB: el modelo se sirve íntegramente en GPU Metal y la decodificación especulativa DFlash 2 eleva la tasa a 178–184 tok/s en tareas de código, viable para bucles interactivos de edición sin salida a red.
+- Atención al cliente con contexto largo: la ventana verificada de 1M tokens permite mantener hilos extensos de conversación y documentación de producto sin truncar, con prefill de 2.304 tok/s que amortiza la carga del historial.
+- Análisis de documentos y búsqueda agéntica: los 87,5 % en la suite agentic y la recuperación perfecta en pasarela de 12K son adecuados para pipelines de lectura de expedientes o informes donde el modelo decide qué fragmento consultar.
+- Prototipado de investigación sobre cuantización: al exponer una cuantización mixta con selección por sensibilidad Hessian/KL y una tabla PLE a 2 bits, sirve como referencia reproducible para estudiar el compromiso entre bpw y fidelidad frente a BF16 (KL 0,01539 frente a 0,04309).
+- Despliegue privado sin conexión en estaciones Apple Silicon: el paquete se ejecuta con `qwg serve` y, en modo de bajo consumo (`--stream-ngrams`), reduce la huella en unos 28,5 GiB de RAM a costa de leer la tabla PLE desde NVMe.
+- Evaluación de inferencia híbrida QSA/GDN: los modos `--kv-mode q4` y `--lsa-mode auto` permiten medir el comportamiento de atención dispersa a 65,5K tokens, donde la model card reporta 148,2 tok/s.
+- Generación de código en pipelines de CI: aunque no se documenta tool calling, el modelo puede invocarse vía API local de Qwegn para tareas de resumen y generación de parches, con la cautela de validar el formato de salida.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de evaluaciones del motor Qwegn sobre un Apple M5 Max (128 GB de memoria unificada, GPU de 40 núcleos, 585 GB/s) con `--kv-mode q4 --temperature 0`. No son benchmarks del modelo base en GPU convencionales.
+Mediciones de la model card sobre Apple M5 Max (Mac17,6, 128 GB de memoria unificada, GPU de 40 núcleos, macOS 26.2+) con `--kv-mode q4 --no-stream-ngrams --mtp-backend dflash2 --mtp-drafts 7` y el paquete DFlash2-QWP_8:
 
-| Metrica | Resultado |
-|---|---|
-| Prefill 4K / 8K (pico) | 2.947,3 / 3.034,8 tok/s |
-| Prefill 32K / 64K / 256K / 1M | 2.724,7 / 2.385,1 / 1.839,7 / 1.887,6 tok/s |
-| TTFT en frío / con caché de prefijo | 113-155 ms / 7-11 ms (63x-99x) |
-| Decodificación estándar serial | 53,4-81,5 tok/s |
-| Decodificación especulativa DFlash 2 (código greedy) | 121,4 tok/s |
-| Decodificación especulativa DFlash 2 (T=1.0, código / matemáticas) | 116,9 (pico 125,8) / 125,9 (pico 147,9) tok/s |
-| Decodificación especulativa predecible | 177,2 tok/s (DFlash 2 GPU PLE) |
-| Decodificación especulativa novel (MTP-3) | 95,1-113,7 tok/s |
-| 4 streams concurrentes (agregado) | 134,5 tok/s |
-| EvalPlus HumanEval | 93,9% base / 92,1%+ (154/164) |
-| EvalPlus MBPP | 91,5% base / 77,8%+ (346/378) |
-| GSM8K 5-shot (n=30) | 93,3% |
-| IFEval (n=30) | 87,8% |
-| Core-92 (`--no-thinking`) | 75/92 (82%): AIME25 19/25, SuperGPQA 22/25, GPQA 17/24, COMPSEC 16/17 |
-| Hard-50 | 44/50 (88%): MMLU-Pro 28/30, OlympiadBench 6/10, LiveBench 5/5, NIST Juliet 5/5 |
-| Core reasoning (GPQA / SuperGPQA / AIME25 / COMPSEC) | 10/10 (100%) |
-| `llmprobe --full` v0.42.0 | 291/291 conformidad, 100% capacidad y fidelidad, 76/88 agentic |
-| Promptfoo | 8/8 (100%) |
+| Metrica | QWP-Mixed (Tile16) | QAT-QWP_4 heredado |
+|---|---|---|
+| KL forward BF16 de 48 capas (13.743 tokens) | 0,01539 (2,80× menor) | 0,04309 |
+| Top-1 / Top-5 frente a BF16 | 95,81 % / 99,97 % | 92,37 % / 99,90 % |
+| `llmprobe --full` conformidad | 291/291 (100 %) | 291/291 (100 %) |
+| `llmprobe --full` capacidad y fidelidad | 100 % strong, 36/36 | 100 % strong, 36/36 |
+| `llmprobe --full` agentic | 77/88 (87,5 %) | 75/88 (85,2 %) |
+| Decodificación sostenida | 114,2 tok/s (114,2 a 117,0) | 105,3 tok/s |
+| Prefill (10,4K / tokens no vistos) | 2.219,7 / 2.304,0 tok/s | 2.045,2 / 2.154,2 tok/s |
+| Escalado de contexto (8,2K / 16,3K / 32,9K / 65,5K) | 136,7 / 138,2 / 132,2 / 148,2 tok/s | 113,3 / 106,4 / 107,3 / 132,1 tok/s |
+| DFlash 2 predictivo / novedoso | 193,7 / 89,8 tok/s (2,16×) | 161,2 / 87,1 tok/s (1,85×) |
+| Servidor emparejado DFlash 2 (code / math / pred) | 178,2–184,4 / 177,1 / 239,4 tok/s | 146,3 / 154,6 / 201,9 tok/s |
+| Pasarela de 3 agujas a 12K | 3/3 literal (100 %) | 3/3 literal (100 %) |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el paquete completo ocupa 98,42 GiB en disco; en un Mac de 128 GB la tabla PLE cabe residente en memoria GPU Metal. Con `--stream-ngrams --no-load-vision` se ahorran 28,48 GiB de RAM mediante streaming desde NVMe.
-- GPU recomendadas: Apple Silicon M1-M5 con macOS 26.2+. Las mejoras de `v0.52.1+` (Hyper-Connections paralelas sin spill, GDN F32 de 512 hilos, routers sin spill) están orientadas a M3/M4/M5 Pro (`.gpr96Pro`).
-- Cabe en GPU de consumo: sí, exclusivamente en Apple Silicon con memoria unificada; no hay soporte para GPU NVIDIA o AMD en este formato.
-- Opciones de despliegue: únicamente el motor Qwegn (v0.52.1+ recomendado, mínimo v0.14.0), instalable con `brew install --cask qwegnai/tap/qwegn`. No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Latencia y throughput: TTFT de 113-155 ms en frío y 7-11 ms en caliente; decodificación de 53-177 tok/s según modo; prefill de hasta 3.035 tok/s en 8K. En M4 Max simulado se reporta un 15,15% de mejora hasta 58,42 tok/s.
+- Huella en disco: 97,05 GiB (69,92 GiB `model.qwp` + 27,13 GiB `ngram.bin`); el paquete de decodificación especulativa DFlash2-QWP_8 suma un tamaño no especificado en la información disponible.
+- Memoria unificada: requiere un Mac de 128 GB para mantener residentes el backbone y la tabla PLE en la RAM de GPU Metal (100 % residente). El modo `--stream-ngrams` ahorra unos 28,5 GiB de RAM a cambio de leer la tabla PLE desde NVMe.
+- GPU recomendadas: Apple M5 Max con GPU de 40 núcleos (Mac17,6) es la única configuración con mediciones publicadas. No se documentan resultados en A100, H100 ni RTX 4090: el motor Qwegn es Swift + Metal 4, exclusivo de Apple Silicon.
+- Cabe en GPU de consumo: sí, en configuraciones Apple Silicon de 128 GB de memoria unificada; no hay datos de configuraciones de 64 GB ni inferiores.
+- Opciones de despliegue: motor Qwegn v0.57.0+ mediante `qwg pull` y `qwg serve`; no es compatible con vLLM, llama.cpp, Ollama ni TGI porque los formatos QWP1 y QNGRAM v3 son propietarios.
+- Latencia y throughput: 114,2 tok/s de decodificación sostenida, 2.304 tok/s de prefill en tokens no vistos, 89,8 tok/s en modo novedoso y 193,7 tok/s en modo predictivo con DFlash 2 (7 borradores), todo sobre M5 Max de 128 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros paquetes cuantizados del mismo modelo base ni de comparativas con alternativas de la misma categoría en la información proporcionada. Como referencia estructural, el propio paquete se compara internamente con su versión anterior de PLE (122,15 GiB frente a 98,42 GiB) y con la cuantización uniforme HQ4_G32 (4,75 bits/parámetro frente a 4 bits, con KLD 2,62 veces menor frente a BF16).
+| Modelo | Parametros | Contexto | Formato | Motor | Licencia |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-QWP-Mixed | 128,80 B + PLE de 320M filas | 262.144 nativo, 1.048.576 verificado | QWP1 + QNGRAM v3 | Qwegn v0.57.0+ (Apple Silicon) | Apache-2.0 |
+| QAT-QWP_4 (variante heredada, HQ4_G64) | 128,80 B | Igual que el modelo base | QWP | Qwegn | Apache-2.0 |
+| Qwen/Qwen3.8-Flash-Next (base) | 128,80 B | 262.144 nativo según el paquete cuantizado | safetensors (no verificado en la información disponible) | Multi-motor | Apache-2.0 |
 
-| Aspecto | Este paquete | Versión v2 PLE | HQ4_G32 uniforme |
-|---|---|---|---|
-| Tamano en disco | 98,42 GiB | 122,15 GiB | no disponible |
-| Bits por parametro | 4,75 | no disponible | 4 |
-| KLD vs BF16 | 2,62x menor que HQ4_G32 | no disponible | referencia |
-| Motor | Qwegn | Qwegn | Qwegn |
+No se dispone de datos publicados sobre alternativas de otros proveedores con el mismo tamaño o tarea en la información proporcionada; la única comparación cuantitativa disponible es frente a la variante heredada QAT-QWP_4, donde QWP-Mixed reduce el KL 2,80× y mejora el throughput en torno a un 8,5 % en decodificación sostenida.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los contenedores QWP1 y QNGRAM v3 solo cargan en el motor Qwegn; no hay conversión a safetensors, GGUF ni MLX, lo que limita el despliegue a Apple Silicon y bloquea el uso en servidores NVIDIA.
-- Requisito de memoria elevado: 98,42 GiB en disco exigen un Mac de 128 GB para mantener la PLE residente; en equipos con menos memoria es necesario el streaming desde NVMe, con impacto en latencia.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual independientes; las métricas de capacidad y fidelidad de `llmprobe` son internas del motor.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a las condiciones del modelo base Qwen/Qwen3.8-Flash-Next, que no se detallan en la información disponible.
-- Advertencia de producción: los benchmarks reportados corresponden a un M5 Max concreto y a versiones específicas del motor (v0.20.5-v0.52.1); el rendimiento en otros chips puede diferir. El paquete tiene 178 descargas y 0 likes, sin validación comunitaria extensa.
-- La torre de visión se incluye pero puede descartarse; con `--no-load-vision` se pierden las capacidades multimodales.
+- El paquete solo funciona con Qwegn v0.57.0 o superior en Apple Silicon (Swift + Metal 4); no es portátil a CUDA ni a otros runtimes y no sigue los formatos estándar de la comunidad.
+- La cuantización del 95,66 % de los parámetros a 4,50 bpw introduce una divergencia medible frente a BF16: 95,81 % de acuerdo top-1 implica que un 4,19 % de tokens difiere de la referencia, relevante en tareas deterministas.
+- La tabla PLE en modo `--stream-ngrams` introduce dependencia de I/O de NVMe y puede degradar la latencia respecto al modo residente.
+- El modo `--kv-mode q4` cuantiza la caché de clave-valor; no se detallan sus efectos sobre tareas de recuperación más allá de la pasarela de 12K.
+- Riesgo de alucinación: no existe una medición explícita de tasa de alucinación en la información disponible; en un modelo cuantizado a 4 bits debe asumirse un riesgo no cuantificado en producción.
+- Sesgos conocidos: no disponibles; la model card no documenta evaluación de sesgo ni toxicidad.
+- Idiomas soportados: no disponibles; no se especifican los idiomas del modelo base ni el impacto de la cuantización sobre contenidos no ingleses.
+- Licencia Apache-2.0 heredada del modelo base, permisiva para uso comercial, pero sujeta a las condiciones de atribución del proyecto Qwen y a la de los pesos originales.
+- Los paquetes de modelo y de decodificación especulativa son artefactos separados; usar uno sin el otro cambia el régimen de rendimiento medido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qwegnai/Qwen3.8-Flash-Next-QWP-Mixed
+- Modelo en Hugging Face: https://huggingface.co/qwegnai/Qwen3.8-Flash-Next-QWP-Mixed
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Motor Qwegn (repositorio): https://github.com/qwegnai/qwegn
-- Sitio web de Qwegn: https://qwegn.app
-- Instalación: `brew install --cask qwegnai/tap/qwegn`
+- Paquete de decodificación especulativa: https://huggingface.co/qwegnai/Qwen3.8-Flash-Next-DFlash2-QWP_8
+- Motor de inferencia Qwegn: https://github.com/qwegnai/qwegn
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

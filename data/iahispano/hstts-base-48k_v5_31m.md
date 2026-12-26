@@ -2,97 +2,98 @@
 
 ## Resumen
 
-HSTTS-Base-48k_v5_31M es un modelo de texto a voz (TTS) y conversión de voz (VC) desarrollado por IAHispano. Se trata de un modelo de flow matching con arquitectura de transporte óptimo (Optimal-Transport Flow-Matching) de 30,64 millones de parámetros que opera a 48 kHz y soporta nueve idiomas (inglés, español, árabe, hindi, portugués, ruso, tamil, turco y vietnamita). Utiliza transcripciones fonéticas IPA generadas con eSpeak como entrada.
+HSTTS-Base-48k V5 (identificador `HSTTS-Base-48k_v5_31M`) es un modelo de síntesis de voz (text-to-speech) de 30,64 millones de parámetros desarrollado por IAHispano. Forma parte del ecosistema HSVC (Harmonic-Spectral Voice Conversion) y está diseñado para operar de forma nativa en el espacio latente `SpIn v2` de 260 dimensiones a 48 kHz, emparejado con el decodificador HSVC-Base-48k V5 de 21,8 millones de parámetros.
 
-El modelo predice el cuello de botella de 256 dimensiones con desacoplamiento de hablante del codificador congelado de HSVC V5, junto con cuatro controles de prosodia a 50 Hz. Esta arquitectura compartida le permite funcionar como TTS integrado con 597 voces a 48 kHz, reutilizar directamente modelos VC de HSVC V5 sin vocoder adicional y realizar TTS zero-shot con audio de referencia de 3 a 10 segundos mediante el codificador de referencia de HSVC-Base-48k_v5_21M.
+El modelo resuelve la síntesis de voz multilingüe de alta fidelidad sin necesidad de un vocoder neuronal separado: predice el cuello de botella lingüístico de 256 dimensiones del codificador HSVC V5 (con separación de hablante) y 4 controles de prosodia a 50 Hz mediante Conditional Flow-Matching con transporte óptimo (OT-CFM). Este mismo checkpoint habilita tres modos de síntesis unificados: TTS multilingüe con 597 voces integradas, reutilización directa de checkpoints de conversión de voz y clonación one-shot a partir de una referencia de 3-10 segundos.
 
-Su relevancia radica en combinar en un único checkpoint de tamaño reducido (116,95 MiB en FP32, 58,52 MiB en FP16) tres modos de síntesis de voz de alta fidelidad, con licencia MIT y un rendimiento de 21,7 a 22,1 veces en tiempo real sobre una RTX 3060 Ti.
+Es relevante por su tamaño reducido (116,95 MiB en FP32, 58,52 MiB en FP16), su licencia MIT permisiva, su cobertura de 9 idiomas (inglés, español, árabe, hindi, portugués, ruso, tamil, turco y vietnamita) y su velocidad de inferencia superior a 17× tiempo real sobre una RTX 3060 Ti.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching con transporte óptimo (Optimal-Transport Flow-Matching), predicción en espacio latente HSVC V5 |
-| Parametros totales | 30,64 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de TTS, entrada por texto/fonemas) |
-| Tipos de cuantizacion | FP32 y FP16 (pesos publicados en ambos formatos) |
+| Arquitectura | Conditional Flow-Matching con transporte óptimo (OT-CFM) sobre espacio latente SpIn v2 |
+| Parametros totales | 30,64 M (acoustic model); 21,8 M en el decoder HSVC-Base-48k V5 emparejado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; opera sobre clips en eSpeak-IPA) |
+| Tipos de cuantizacion | FP32 y FP16 (checkpoints publicados) |
 | Idiomas soportados | en, es, ar, hi, pt, ru, ta, tr, vi |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pth) |
+| Formato de pesos | `.pth` (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea flow matching con transporte óptimo sobre el espacio latente nativo `spin-v2` de 260 dimensiones a 48 kHz definido por HSVC V5. HSTTS predice el cuello de botella de 256 dimensiones con desacoplamiento de hablante del codificador congelado de HSVC V5, así como cuatro controles de prosodia, a una frecuencia de 50 Hz. La entrada es texto convertido a fonemas IPA mediante eSpeak.
+HSTTS-Base-48k V5 es un modelo acústico OT-CFM (Optimal-Transport Conditional Flow-Matching) que predicen el cuello de botella del codificador HSVC V5: un bottleneck lingüístico de 256 dimensiones con separación de hablante, más 4 controles de prosodia, todo a 50 Hz en el espacio latente SpIn v2 de 260 dimensiones. La síntesis se completa con el decodificador HSVC-Base-48k V5 (21,8 M), que reconstruye audio a 48 kHz sin vocoder adicional.
 
-El checkpoint publicado corresponde a 120.000 pasos de entrenamiento. No se dispone de información detallada sobre el número total de tokens de audio utilizados, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es la reutilización nativa del espacio latente de HSVC V5: al predecir directamente el cuello de botella del codificador VC, el mismo checkpoint sirve como TTS integrado, como reutilizador de voces VC afinadas por el usuario y como TTS zero-shot sin necesidad de vocoder separado.
+El entrenamiento se realizó durante 120.000 pasos sobre 286.950 clips en formato eSpeak-IPA en 9 idiomas, procedentes de los datasets `IAHispano/hsvc-48k-flac-756h` y `IAHispano/hsvc-48k-flac-756h-transcripts`. Se publican dos checkpoints: uno en FP32 (120k pasos, 116,95 MiB) y otro en FP16 (58,52 MiB) para inferencia ligera. La clonación one-shot emplea el `HSVCReferenceEncoder` (5,06 MiB) para extraer el timbre de referencia. No se indica en la información disponible si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de voz a 48 kHz con 597 voces integradas mediante el comando `hsvc tts`.
-- Conversión de voz reutilizando directamente modelos HSVC V5 afinados por el usuario, sin vocoder adicional.
-- TTS zero-shot one-shot a partir de 3 a 10 segundos de audio de referencia usando `HSVC-Base-48k_v5_21M_ref_encoder.pth`.
-- Soporte multilingüe en nueve idiomas: inglés, español, árabe, hindi, portugués, ruso, tamil, turco y vietnamita.
-- Control de prosodia mediante cuatro controles predichos a 50 Hz.
-- Entrada fonética IPA generada con eSpeak, lo que facilita la pronunciación controlada.
-- Inferencia por ODE con número de pasos configurable (16 pasos en los benchmarks publicados).
-- No dispone de capacidades de visión, tool calling ni razonamiento multi-paso (es un modelo de audio).
+- Síntesis de voz (TTS) multilingüe en 9 idiomas (`en`, `es`, `ar`, `hi`, `pt`, `ru`, `ta`, `tr`, `vi`).
+- TTS con 597 voces integradas en 48 kHz.
+- Conversión de voz (voice conversion, HSVC) reutilizando checkpoints de usuario fine-tuneados.
+- Clonación one-shot zero-shot a partir de una referencia de 3-10 segundos mediante `HSVCReferenceEncoder`.
+- Control de prosodia (4 controles integrados en el espacio latente).
+- Inferencia controlable por número de pasos ODE (por ejemplo, 16 pasos en los benchmarks).
+- Integración con el paquete PyPI `hsvc[tts]` (>=5.1.0) y la aplicación Applio.
+- Soporte de entrada eSpeak-IPA (fonemas IPA) para el texto.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede sintetizar respuestas en nueve idiomas a 48 kHz con voces integradas, adecuado para sistemas de respuesta de voz interactiva (IVR) que requieran calidad de audio alta y baja latencia (más de 20 veces en tiempo real en una RTX 3060 Ti).
-- Clonación de voz zero-shot para accesibilidad: con 3 a 10 segundos de referencia se puede generar voz personalizada para usuarios con discapacidad del habla, usando el codificador de referencia de HSVC V5.
-- Doblaje y localización de contenido: al soportar nueve idiomas y reutilizar voces VC afinadas, permite doblar vídeos manteniendo la identidad vocal del hablante original en distintos idiomas.
-- Audiolibros y narración: la síntesis a 48 kHz con control de prosodia a 50 Hz permite generar narraciones de calidad comercial con entonación ajustable.
-- Integración en pipelines de conversión de voz: al compartir el espacio latente con HSVC V5, un mismo despliegue puede servir tanto para TTS como para VC, reduciendo la huella de infraestructura.
-- Prototipado de asistentes de voz multilingües: el tamaño reducido (58,52 MiB en FP16) permite desplegar el modelo en entornos con recursos limitados para pruebas de concepto y desarrollo.
-- Generación de datos sintéticos de audio: útil para aumentar datasets de habla en los nueve idiomas soportados con 597 voces distintas.
+- **Atención al cliente automatizada**: síntesis multilingüe de respuestas en 9 idiomas con 597 voces integradas, sin vocoder adicional, adecuada para IVR y asistentes conversacionales que necesitan latencia baja (>17× RT) sobre GPU consumer.
+- **Generación de audiolibros y contenido de podcast**: audio nativo a 48 kHz con control de prosodia (4 controles), apropiado para producción editorial de alta fidelidad.
+- **Clonación de voz bajo consentimiento**: clonación one-shot desde una referencia de 3-10 s con el `HSVCReferenceEncoder`, útil para doblaje personalizado cuando existe consentimiento explícito del hablante.
+- **Doblaje y localización**: reutilización nativa de checkpoints HSVC V5 fine-tuneados por usuario para localizar contenido manteniendo la voz del actor de doblaje y la sincronía prosódica.
+- **Accesibilidad y lectura asistida**: lectura de textos en pantalla en múltiples idiomas, con la ventaja de un modelo de 30,64 M que puede ejecutarse en GPUs modestas o en edge con FP16.
+- **Prototipado en pipelines de investigación**: integración con `pip install "hsvc[tts]"` y la CLI `hsvc tts` para experimentos reproducibles de TTS/VC sin montar infraestructura de vocoders separados.
+- **Aplicaciones de bajo recursos**: por su tamaño (58,52 MiB en FP16), es viable en entornos con VRAM limitada o en despliegues embebidos con GPUs consumer.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (RTX 3060 Ti, 16 pasos ODE, 48 kHz):
+Resultados publicados en RTX 3060 Ti, 16 pasos ODE, 48 kHz:
 
-| Modo | Idioma | WER | CER | WavLM-SV | WeSpeaker | Velocidad |
-|---|---|---|---|---|---|---|
-| Reutilización VC nativa V5 (p225) | EN | 10,08 % | 4,36 % | 0,899 | 0,716 | 21,7× RT |
-| Reutilización VC nativa V5 (p225) | ES | no disponible | 6,40 % | 0,794 | 0,601 | 21,9× RT |
-| Zero-shot one-shot (p225, ref. 10 s) | EN | 7,75 % | 2,79 % | 0,799 | no disponible | 17,8× RT |
-| Zero-shot one-shot (p225, ref. 10 s) | ES | 19,32 % | 5,21 % | 0,770 | no disponible | 18,5× RT |
-| Voces V5 integradas (hifi_6097) | EN | 10,08 % | 3,83 % | no disponible | no disponible | 22,0× RT |
-| Voces V5 integradas (es_ar_m_02484) | ES | no disponible | 5,69 % | no disponible | no disponible | 22,1× RT |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la información disponible.
+| Modo | EN WER / CER ↓ | ES WER / CER ↓ | WavLM-SV ↑ | WeSpeaker ↑ | Velocidad ↑ |
+|---|---|---|---|---|---|
+| Reutilización VC nativa `p225` V5 | 10,08% / 4,36% | — / 6,40% | 0,899 (EN) / 0,794 (ES) | 0,716 (EN) / 0,601 (ES) | 21,7–21,9× RT |
+| One-shot zero-shot (ref. `p225` 10 s) | 7,75% / 2,79% | 19,32% / 5,21% | 0,799 (EN) / 0,770 (ES) | no disponible | 17,8–18,5× RT |
+| Voces integradas V5 (`hifi_6097` / `es_ar_m_02484`) | 10,08% / 3,83% | — / 5,69% | no disponible | no disponible | 22,0–22,1× RT |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; los pesos en FP32 ocupan 116,95 MiB y en FP16 58,52 MiB, más el codificador de referencia (5,06 MiB) si se usa zero-shot.
-- GPU recomendadas: los benchmarks se publicaron en una RTX 3060 Ti; cualquier GPU consumer con más de 2 GB de VRAM es suficiente.
-- Cabe en cualquier GPU consumer actual (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en hardware integrado con soporte PyTorch.
-- Opciones de despliegue: paquete `hsvc` instalable desde el repositorio de GitHub de IAHispano (`pip install "git+https://github.com/IAHispano/HSVC.git#egg=hsvc[tts]"`). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLM, no aplicables directamente).
-- Latencia y throughput: 21,7 a 22,1 veces en tiempo real con 16 pasos ODE en RTX 3060 Ti para los modos nativo e integrado; 17,8 a 18,5 veces en tiempo real en modo zero-shot.
+- **VRAM estimada**: no disponible de forma explícita; el modelo acústico ocupa 116,95 MiB en FP32 y 58,52 MiB en FP16, más el decodificador HSVC-Base-48k V5 (21,8 M) y el `HSVCReferenceEncoder` (5,06 MiB) para one-shot. En conjunto, cabe holgadamente en GPUs consumer.
+- **GPU recomendadas**: benchmarks publicados sobre NVIDIA RTX 3060 Ti; por tamaño no hay impedimento para GPUs consumer de gama media (RTX 3060 o superiores).
+- **Cabe en GPU consumer**: sí, el paquete completo en FP16 ronda unas decenas de MiB de pesos.
+- **Opciones de despliegue**: paquete PyPI `hsvc[tts]` (>=5.1.0) con CLI `hsvc tts`; integración con Applio (app y demo en Space). No se documentan vLLM, llama.cpp ni TGI (son para modelos de lenguaje).
+- **Latencia y throughput estimados**: 17,8–22,1× RT en RTX 3060 Ti según el modo (16 pasos ODE).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la información proporcionada. Como referencia estructural, el modelo se sitúa en la categoría de TTS ligeros de alta fidelidad (30,64 M de parámetros, 48 kHz, flow matching), pero no hay cifras publicadas que permitan compararlo con alternativas como XTTS, Bark, Piper o Kokoro.
+No se han publicado comparativas directas frente a otros modelos en la información disponible. Por categoría (TTS de tamaño reducido y clonación one-shot), los posibles equivalentes serían sistemas como XTTS-v2 (Coqui), F5-TTS o Piper, pero no se dispone de datos de comparación en la documentación recibida, por lo que se indica "no disponible".
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| HSTTS-Base-48k_v5_31M | 30,64 M | Texto IPA (eSpeak) | MIT | Hugging Face (IAHispano) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| HSTTS-Base-48k V5 | 30,64 M (+ 21,8 M decoder) | no disponible | MIT | 48 kHz, 9 idiomas, one-shot, VC reutilizable |
+| XTTS-v2 | no disponible | no disponible | no disponible | no comparado en la información disponible |
+| F5-TTS | no disponible | no disponible | no disponible | no comparado en la información disponible |
 
 ## Limitaciones y advertencias
 
-- La entrada debe convertirse a fonemas IPA mediante eSpeak; no se indica procesamiento directo de texto ortográfico sin preprocesado.
-- En modo zero-shot, el WER en español sube al 19,32 % frente al 6,40 % del modo nativo, lo que indica una degradación notable de la precisión en ese idioma con clonación de voz.
-- No se han publicado datos sobre sesgos de hablante, acento o género en las 597 voces integradas.
-- Riesgo de alucinación fonética o prosódica no cuantificado fuera de los benchmarks publicados; los CER de 3,83 % a 6,40 % implican errores residuales en producción.
-- No hay información sobre el dataset de entrenamiento, por lo que no se puede evaluar la cobertura de dominios ni la calidad en condiciones acústicas adversas.
-- La licencia MIT permite uso comercial sin restricciones conocidas, pero conviene verificar las licencias de los componentes de terceros (eSpeak, HSVC V5) antes de desplegar en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
-- No se especifica el soporte de streaming ni de síntesis incremental; la inferencia se describe por ODE con pasos completos.
+- El modelo se ha entrenado con datos de hablantes reales; no se documentan análisis de sesgos ni sesgos conocidos en la información disponible.
+- Riesgo de alucinación y de Artefactos prosódicos: no se reportan estudios; en TTS, WER/CER y métricas de similitud de hablante (WavLM-SV, WeSpeaker) son los indicadores disponibles, con rendimiento inferior en español en modo zero-shot (CER 5,21% frente a 2,79% en inglés).
+- La cobertura idiomática se limita a los 9 idiomas listados; no se documentan capacidades fuera de ese conjunto.
+- **Restricción ética**: la clonación de voz requiere consentimiento explícito del hablante objetivo; se prohíbe la suplantación o spoofing no consentido. La licencia es MIT, pero las condiciones de uso responsable del autor prevalecen en casos de clonación.
+- El benchmark one-shot en español obtiene WER notablemente alto (19,32%) frente a inglés (7,75%), lo que debe considerarse en producción.
+- No se indica cuantización más allá de FP16; para despliegues en CPU o entornos muy limitados habría que evaluar conversiones adicionales no publicadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IAHispano/HSTTS-Base-48k_v5_31M
-- Modelo VC asociado: https://huggingface.co/IAHispano/HSVC-Base-48k_v5_21M
-- Repositorio GitHub: https://github.com/IAHispano/HSVC
+- Decodificador emparejado: https://huggingface.co/IAHispano/HSVC-Base-48k_v5_21M
+- Artículo completo (PDF): https://github.com/IAHispano/HSVC/blob/main/paper/HSVC_Paper.pdf
+- Artículo compacto de 5 páginas (PDF): https://github.com/IAHispano/HSVC/blob/main/paper/HSVC_Paper_Compact_5p.pdf
+- Paquete PyPI: https://pypi.org/project/hsvc/
+- Código: https://github.com/IAHispano/HSVC
+- Aplicación Applio: https://github.com/IAHispano/Applio
+- Demo en Hugging Face Space: https://huggingface.co/spaces/blaise-tk/Applio
+- Dataset: https://huggingface.co/datasets/IAHispano/hsvc-48k-flac-756h
+- Transcripciones del dataset: https://huggingface.co/datasets/IAHispano/hsvc-48k-flac-756h-transcripts

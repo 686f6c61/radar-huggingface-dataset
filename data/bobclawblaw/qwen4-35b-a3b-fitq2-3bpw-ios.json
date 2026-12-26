@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 55,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 25250962471,
   "parameters_human": "25.25B",
@@ -65,5 +65,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Quantized Models for BobClawblaw/Qwen4-35B-A3B-FITQ2-3bpw ...",
+      "url": "https://huggingface.co/models?other=base_model%3Aquantized%3ABobClawblaw%2FQwen4-35B-A3B-FITQ2-3bpw-mixed",
+      "snippet": "vor 2 Tagen ... Edit Models filters. Main; Tasks; Libraries; Languages; Licenses; Other 1. Model Tree. Reset. BobClawblaw/Qwen4-35B-A3B-FITQ2-3bpw-mixed."
+    },
+    {
+      "title": "Models - Hugging Face",
+      "url": "https://huggingface.co/models?other=fitq",
+      "snippet": "Featherless AI · Fireworks · fal · Cohere · Together AI · CoreWeave · DigitalOcean ... BobClawblaw/Qwen4-35B-A3B-FITQ2-3bpw-iOS. Image-Text-to-Text • 25B • ..."
+    }
+  ]
 }

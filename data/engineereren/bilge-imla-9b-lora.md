@@ -1,70 +1,88 @@
 # EngineerEren/bilge-imla-9b-lora
 
 ## Resumen
-Bilgeİmla-9B-LoRA es un adaptador LoRA en turco para la corrección de ortografía, puntuación y espaciado, desarrollado por el usuario EngineerEren sobre el modelo base BILGEM-AI/Bilge-9B-base de TÜBİTAK BİLGEM. El adaptador está entrenado con QLoRA de 4 bits (Unsloth) sobre un conjunto de datos de 3.000 ejemplos de tipo clean-to-noisy de ortografía turca. Su objetivo es corregir sufijos como -de/-da, -ki y -mi, aplicar las reglas de la TDK (Türk Dil Kurumu), colocar correctamente apóstrofos y corregir caracteres turcos (ç, ğ, ı, İ, ö, ş, ü) y puntuación.
 
-El modelo está orientado exclusivamente al idioma turco (etiqueta `tr`) y se distribuye como pesos safetensors con un tamaño de repositorio de 0,2 GB. No se han publicado resultados de benchmarks ni datos sobre la longitud de contexto en la información disponible.
+BilgeImla-9B-LoRA es un adaptador LoRA de tipo instrucción publicado por el usuario EngineerEren sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Su propósito es estrictamente acotado: corregir en texto turco los errores de ortografía, puntuación, espaciado y uso de sufijos (-de/-da, -ki, -mi) sin alterar el significado, el léxico ni el tono natural del original.
 
-## Especificaciones técnicas
+El adaptador se ha entrenado con QLoRA de 4 bits mediante Unsloth sobre un conjunto de datos turco de tipo "clean-to-noisy" con aproximadamente 3.000 ejemplos, cubriendo reglas ortográficas de la TDK (Türk Dil Kurumu), apóstrofes en nombres propios y caracteres turcos específicos (ç, ğ, ı, İ, ö, ş, ü). El repositorio pesa 0,6 GB, coherente con un adaptador LoRA y no con un modelo completo.
 
-| Parámetro | Valor |
+Su relevancia es práctica y de nicho: en lugar de emplear un LLM generalista de gran tamaño para normalización de texto, esta LoRA permite aplicar un corrector turco especializado sobre una base de 9.000 millones de parámetros con un coste de entrenamiento y almacenamiento muy reducido. El modelo se publicó en diciembre de 2026 y no registra descargas ni "likes" en el momento de redactar esta ficha.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un modelo base de 9B (BILGEM-AI/Bilge-9B-base); arquitectura del modelo base no disponible |
-| Parámetros totales | No disponible (tamaño del modelo base: 9B por el nombre; el adaptador LoRA ocupa 0,2 GB) |
-| Parámetros activos | No disponible |
+| Arquitectura | Adaptador LoRA sobre transformer BILGEM-AI/Bilge-9B-base |
+| Parametros totales | No disponible (adaptador LoRA sobre base de 9B; el repo ocupa 0,6 GB) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el entrenamiento se realizó con QLoRA de 4 bits) |
+| Tipos de cuantizacion | Entrenado en QLoRA 4 bits; cuantizaciones de inferencia del adaptador no disponibles |
 | Idiomas soportados | Turco (tr) |
-| Licencia | Other |
-| Formato de pesos | safetensors |
+| Licencia | other (términos no detallados en la model card) |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
-El modelo es un adaptador LoRA (Low-Rank Adaptation) montado sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. El adaptador se entrenó mediante QLoRA de 4 bits con la librería Unsloth, sobre un conjunto de datos de 3.000 ejemplos de ortografía turca en formato clean-to-noisy (pares de texto con errores y texto corregido). La arquitectura interna del modelo base (transformer, MoE, SSM, etc.), el número de tokens de entrenamiento y el uso de técnicas como RLHF o DPO no están disponibles en la información proporcionada.
 
-El objetivo declarado es corregir únicamente errores de ortografía, puntuación y espaciado del turco sin alterar el significado ni el tono natural del texto. Se presta especial atención a los sufijos -de/-da, -ki y -mi, las reglas de la TDK, el uso del apóstrofo y los caracteres turcos (ç, ğ, ı, İ, ö, ş, ü).
+El modelo es un adaptador LoRA entrenado con QLoRA de 4 bits utilizando Unsloth sobre el checkpoint BILGEM-AI/Bilge-9B-base, un transformer de aproximadamente 9.000 millones de parámetros. No se han publicado detalles sobre el número de capas, la dimensión oculta, el mecanismo de atención o la ventana de contexto del modelo base en la información disponible.
+
+El entrenamiento emplea un conjunto de datos turco de tipo "clean-to-noisy" con unas 3.000 muestras, orientado a aprender la transformación inversa a la corrupción (recuperar la forma correcta a partir de texto con errores). Los objetivos declarados son los sufijos -de/-da, -ki y -mi, las reglas ortográficas de la TDK, el uso del apóstrofe, los caracteres turcos (ç, ğ, ı, İ, ö, ş, ü), el espaciado y la puntuación. No se especifica si hubo fases adicionales de RLHF, DPO o ajuste supervisado posterior.
 
 ## Capacidades
-- Corrección de ortografía y gramática en turco.
-- Corrección de puntuación y espaciado.
-- Normalización de caracteres turcos (ç, ğ, ı, İ, ö, ş, ü).
-- Aplicación de las reglas de escritura de la TDK.
-- Corrección de sufijos -de/-da, -ki y -mi.
-- Colocación correcta de apóstrofos en nombres propios y sufijos.
-- No se ha documentado soporte de tool calling, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe: no disponible (solo turco).
+
+- Corrección ortográfica de texto turco: sufijos -de/-da, -ki y -mi, reglas de la TDK y uso de apóstrofes.
+- Normalización de caracteres turcos (ç, ğ, ı, İ, ö, ş, ü) y de puntuación y espaciado.
+- Transformación "clean-to-noisy" invertida: recibe texto con errores y devuelve la versión corregida sin cambiar el contenido semántico ni el tono.
+- Formato de instrucción específico de dos campos ("### Girdi:" / "### Düzeltilmiş:") en turco.
+- No se documenta soporte de tool calling, function calling, modo agente, razonamiento multi-paso ni capacidades multimodales.
+- No se documentan capacidades multilingües distintas del turco.
 
 ## Casos de uso
-- Corrección de textos académicos en turco: el adaptador puede normalizar redacciones, tesis o artículos antes de su entrega, aplicando las reglas de la TDK y corrigiendo sufijos y puntuación sin reescribir el contenido.
-- Limpieza de mensajes en atención al cliente: se puede integrar en un pipeline que recibe mensajes de usuarios con errores ortográficos y devuelve el texto corregido antes de almacenarlo o analizarlo.
-- Preprocesado de datos para entrenamiento: normalizar corpus de texto turco obtenidos de fuentes informales (redes sociales, formularios) para mejorar la calidad de otros modelos.
-- Corrección de correos y comunicaciones internas: aplicar el adaptador a borradores de correo electrónico para corregir ortografía y puntuación antes del envío.
-- Postprocesado de salidas de OCR: corregir errores de caracteres turcos (ç, ğ, ı, İ, ö, ş, ü) y espaciado en textos extraídos de imágenes o escaneos.
-- Normalización de formularios y encuestas: corregir respuestas abiertas de usuarios para facilitar su análisis posterior.
-- Edición de contenidos en plataformas: corregir automáticamente comentarios o publicaciones antes de su moderación o publicación.
+
+- Normalización de texto de entrada en pipelines de NLP en turco: aplicar la LoRA antes de indexar, clasificar o analizar textos de usuarios para reducir ruido ortográfico sin reescribir el contenido.
+- Corrección de artículos y publicaciones en línea: pasada final sobre borradores de contenido turco para detectar errores de sufijos y puntuación antes de publicar.
+- Preprocesamiento de reseñas y comentarios de clientes: limpiar opiniones informales antes de la extracción de tópicos o del análisis de sentimiento, manteniendo el tono original.
+- Corrección de transcripciones de ASR en turco: reparar omisiones de caracteres turcos, espaciado y puntuación en salidas de voz a texto antes de su archivado.
+- Generación de pares de datos de entrenamiento: usar el adaptador como corrector para construir corpus paralelos ruidoso/limpio y entrenar modelos de corrección más pequeños.
+- Edición asistida en herramientas internas de ofimática o formularios: ejecutar la corrección sobre campos de texto corto en aplicaciones turcas con un adaptador pequeño sobre una base 9B.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye un ejemplo cualitativo de entrada/salida.
+
+| Modelo | Benchmark | Resultado | Fuente |
+|---|---|---|---|
+| bilge-imla-9b-lora | No disponible | No disponible | Model card |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible. El adaptador LoRA ocupa 0,2 GB, pero requiere cargar el modelo base de 9B; la VRAM dependerá de la cuantización del modelo base (no especificada).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (el adaptador es compatible con safetensors y se entrenó con Unsloth; no se especifican frameworks de inferencia como vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: no disponible de forma específica. El adaptador ocupa 0,6 GB en el repo, pero debe cargarse junto al modelo base de 9B (por encima de los 18 GB en fp16 según el estándar para ese tamaño; el modelo base no documenta su propio requisito en la información disponible).
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del modelo base (9B), serían necesarias GPU de gama alta para fp16 y consumer de gran VRAM para cuantización 4/8 bits.
+- Cabe en GPU consumer: no confirmado; la información disponible no detalla cuantizaciones de inferencia del adaptador ni del modelo base.
+- Opciones de despliegue: no se documentan. Al ser un adaptador LoRA en safetensors, su uso estándar es cargarlo con bibliotecas tipo peft/transformers sobre el modelo base; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No se han proporcionado modelos comparables en la información.
+
+No se dispone en la información proporcionada de modelos comparables de corrección ortográfica en turco, por lo que la comparativa no puede elaborarse con datos verificables.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bilge-imla-9b-lora | LoRA sobre 9B (total exacto no disponible) | No disponible | other | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- El adaptador está entrenado exclusivamente para turco; no se ha documentado su comportamiento en otros idiomas.
-- El conjunto de entrenamiento es reducido (3.000 ejemplos), lo que puede limitar la generalización a dominios o estilos no representados.
-- No se han publicado benchmarks ni evaluaciones cuantitativas de precisión.
-- La licencia es "other"; no se especifican las restricciones para uso comercial, por lo que es necesario consultar los términos exactos antes de utilizarlo en producción.
-- El modelo base (BILGEM-AI/Bilge-9B-base) tiene su propia licencia y condiciones de uso que deben verificarse.
-- Riesgo de alucinación y sesgos: no disponible.
-- Longitud de contexto: no disponible, lo que impide conocer el límite para textos largos.
-- El adaptador no está pensado para tareas generativas generales, sino para corrección ortográfica y de puntuación.
+
+- Alcance restringido: la orden se limita a ortografía, puntuación y espaciado en turco; no debe esperarse razonamiento, traducción ni generación general de texto.
+- Requiere el formato "### Girdi:" / "### Düzeltilmiş:"; fuera de ese formato el comportamiento no está documentado.
+- Riesgo de alucinación o de reescritura no deseada: aunque el autor indica que no se modifica el significado ni el tono, no se reportan métricas de fidelidad que lo confirmen.
+- Idioma único: solo turco. No hay evidencia de comportamiento en otros idiomas.
+- Licencia "other" sin texto de términos en la información disponible: antes de un uso comercial será necesario revisar los términos del repositorio y los del modelo base BILGEM-AI/Bilge-9B-base.
+- Conjunto de entrenamiento pequeño (unas 3.000 muestras): la cobertura de casos límite y de dominios específicos (terminología técnica, jurídica o médica) no está validada.
+- Estado del repositorio: sin descargas ni "likes" en el momento de la ficha; sin evidencias externas de producción.
+- Tamaño de contexto y cuantizaciones de inferencia no disponibles, lo que dificulta la planificación de despliegue.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/EngineerEren/bilge-imla-9b-lora
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+
+- Modelo en Hugging Face: https://huggingface.co/EngineerEren/bilge-imla-9b-lora
+- Modelo base: BILGEM-AI/Bilge-9B-base (referenciado en la model card; URL no incluida en la información proporcionada)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

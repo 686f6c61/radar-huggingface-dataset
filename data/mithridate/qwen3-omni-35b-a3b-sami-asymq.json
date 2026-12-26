@@ -5,7 +5,7 @@
   "author": "MIThridate",
   "url": "https://huggingface.co/MIThridate/Qwen3-Omni-35B-A3B-SAMI-AsymQ",
   "created_at": "2026-10-10T21:24:23.000Z",
-  "updated_at": "2026-10-18T20:20:15.000Z",
+  "updated_at": "2026-12-25T05:32:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -15,6 +15,7 @@
     "ro"
   ],
   "tags": [
+    "llama.cpp",
     "gguf",
     "moe",
     "qwen",
@@ -36,7 +37,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 487,
+  "downloads_30d": 477,
   "trending_score": 0,
   "parameters": 30532646912,
   "parameters_human": "30.53B",
@@ -56,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mithridate VI - Encyclopédie de l'Histoire du Monde",
-      "url": "https://www.worldhistory.org/trans/fr/1-916/mithridate-vi/",
-      "snippet": "Aug 2, 2024 · Mithridate se déclara ennemi de Rome au début de son règne et mena trois guerres distinctes contre les Romains - …"
-    },
-    {
-      "title": "Mithridates, le Roi Poison : Histoire d’une vie tragique",
-      "url": "https://obscura.fr/histoire/mithridates-le-roi-poison-histoire-dune-vie-tragique/",
-      "snippet": "Apr 19, 2021 · 01Histoire 02Les origines légendaires de Mithridate VI 03Un meurtre empoisonné dans la famille royale de Pont …"
-    },
-    {
-      "title": "L'Antidote de Mithridate: Réalité ou fiction",
-      "url": "https://www.worldhistory.org/trans/fr/2-906/lantidote-de-mithridate-realite-ou-fiction/",
-      "snippet": "Jul 5, 2023 · Anciens et modernes ont tenté de découvrir la panacée de Mithridate et, de fait, des versions supposées de l'élixir du …"
-    },
-    {
-      "title": "Mithridate - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Mithridate",
-      "snippet": "According to historian Christopher Hill, Oliver Cromwell took a large dose of mithridate as a precaution against the plague and found …"
-    },
-    {
-      "title": "Biographie de MITHRIDATE VI EUPATOR (132-63 av. J.-C.) roi du Pont",
-      "url": "https://www.universalis.fr/encyclopedie/mithridate-vi-eupator/",
-      "snippet": "Volant au secours de la ville de Chersonèsos, menacée par les Scythes, Mithridate envoya successivement en Crimée Diophante et …"
-    }
-  ]
+  "sources": []
 }

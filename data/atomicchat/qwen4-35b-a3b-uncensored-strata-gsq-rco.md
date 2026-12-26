@@ -1,125 +1,114 @@
 # AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO
 
 ## Resumen
+AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO es un paquete de cuantizaciones en formato Strata (motor propio de AtomicChat) de un modelo Qwen4 de 35B parámetros totales con arquitectura mixture-of-experts y 3B parámetros activos, en su variante "Uncensored v6". Lo publica AtomicChat, que actúa como cuantizador (`quantized_by`), y el repositorio se distribuye bajo licencia Apache 2.0. El modelo base es AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF, y todas las variantes S8_K de este repositorio incorporan un "Repair LoRA" fusionado, de modo que basta un archivo principal, la tabla PLE compartida y el tokenizador.
 
-AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO es un build cuantizado en formato Strata (formato propietario de Atomic Chat, distinto de GGUF) de un modelo Qwen4 de 35B de parametros totales con arquitectura de mezcla de expertos (MoE) y 3B de parametros activos, en una variante "uncensored" (sin ajuste de rechazo) etiquetada como v6. Lo publica AtomicChat, que actua como cuantizador del modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF. La ficha corresponde a la build "GSQ-RCO" para el runtime Strata, con 24 variantes S8_K que incorporan un Repair LoRA embebido, de modo que solo hace falta un archivo principal, una tabla PLE compartida y el tokenizador.
+La propuesta técnica es una compresión agresiva (desde IQ1_S hasta Q4_K_M) empaquetada en archivos de 36,02 GB, con el objetivo de ejecutar un MoE de 35B en una única GPU de 80 GB manteniendo una fidelidad alta frente al GGUF de origen: en IQ2_XS se alcanza un 93,00 % de acuerdo top-1 y una KL media de 0,03774 sobre 42.987 tokens de validación. El repositorio acumula más de 133.000 descargas y está pensado para consumo en texto generativo local con Strata, no con llama.cpp (que requiere los GGUF GSQ-RCO con LoRA de reparación aparte).
 
-El modelo resuelve el problema de ejecutar un MoE de 35B en hardware de gama alta con cuantizacion agresiva (desde IQ1_S hasta Q4_K_M) manteniendo alta fidelidad respecto al original: en la comparacion publicada sobre 42.987 tokens de validacion, las builds IQ2_XS alcanzan un 93,00% de acuerdo top-1 con una KL media de 0,03774. Es relevante ahora porque el ecosistema de cuantizacion se esta diversificando mas alla de GGUF (Strata, Basalt para Blackwell) y porque el autor publica datos de evaluacion por benchmark y de fidelidad de cuantizacion, algo poco habitual en builds derivadas.
-
-La informacion disponible no incluye la model card del modelo Qwen4 original, por lo que los datos de arquitectura interna, datos de entrenamiento, contexto nativo o idiomas soportados no estan confirmados en esta ficha y se marcan como no disponibles.
+Su relevancia ahora radica en que permite desplegar un MoE de última generación con contexto de 8.192 tokens usado en las pruebas y modo de razonamiento alto en hardware de datacenter único, con una comparativa medida entre variantes GSQ y RCO sobre MMLU-Pro, MATH-500 y BBH.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), segun tags del repositorio; detalles internos no disponibles |
-| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | 3B (segun el nombre del modelo; recuento sin verificar) |
-| Longitud de contexto | No disponible de forma nativa; las evaluaciones se ejecutaron con 8.192 tokens de contexto |
-| Tipos de cuantizacion | IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K_M, Q5_K_M (cada uno en variante GSQ y RCO) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Strata (.strata), con tabla PLE compartida en GGUF (Qwen4-35B-A3B-PLE-Q4.gguf) y tokenizador aparte |
-| Tamano del repositorio | 877,1 GB |
-| Modelo base | AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF |
-| Descargas / likes | 32.523 descargas, 116 likes |
-| Fecha de creacion / actualizacion | 11-12-2026 / 14-12-2026 |
+| Arquitectura | Mixture-of-experts (Qwen4), con tabla PLE separada |
+| Parametros totales | 35B (según nombre; recuento sin verificar) |
+| Parametros activos | 3B (según nombre) |
+| Longitud de contexto | 8.192 tokens usados en las evaluaciones publicadas (límite máximo no disponible) |
+| Tipos de cuantizacion | Strata S8_K: IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS y Q4_K_M, en variantes GSQ y RCO (24 builds) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Strata (archivos `.strata`), más tabla PLE en GGUF (`Qwen4-35B-A3B-PLE-Q4.gguf`) y directorio de tokenizador |
 
 ## Arquitectura y entrenamiento
+Se trata de un transformer mixture-of-experts de 35B parámetros totales con 3B activos, derivado de Qwen4-35B-A3B y ajustado en su variante "Uncensored v6". El modelo incorpora una tabla PLE (embedding posicional/periférico según la nomenclatura del autor) que se distribuye como archivo compartido en GGUF Q4, independiente de los pesos principales. Cada archivo de esta colección incluye además un adaptador "Repair LoRA" fusionado en los pesos, por lo que no se necesita un adaptador externo en tiempo de inferencia.
 
-El modelo es un MoE de 35B parametros totales con 3B activos, segun la nomenclatura del repositorio. La model card no describe la arquitectura interna (numero de capas, numero de expertos, mecanismo de atencion ni si emplea atencion lineal o hibrida), ni los datos de entrenamiento del modelo Qwen4 subyacente: numero de tokens, composicion del dataset, uso de RLHF o DPO. Todo ello se marca como no disponible.
-
-Lo que si documenta el autor es el proceso de cuantizacion y ajuste propio. La build v6 para Strata incluye un "Repair LoRA" embebido en cada uno de los 24 archivos S8_K, de modo que no se necesita adaptador externo. Se ofrecen dos familias de cuantizacion, GSQ y RCO, que en las mediciones publicadas producen resultados muy proximos entre si (por ejemplo, IQ2_XS-GSQ con 93,00% de acuerdo top-1 frente a IQ2_XS-RCO con 92,94%). La evaluacion de fidelidad se hizo sobre 42.987 tokens de validacion con una build instrumentada, comparando la prediccion del GGUF fusionado con la de Strata. Las pruebas de tarea se ejecutaron en Strata 0.2.29 (Control 0.1.78, motor CUDA 0.1.79) sobre una H100 SXM de 80 GB, con MTP desactivado, esfuerzo de razonamiento alto, temperatura 0,7, top-k 20, top-p 0,9 y semilla 42. El autor advierte explicitamente que esta ejecucion mide precision de tarea y no puede establecer un cambio de calidad derivado de la conversion a GGUF.
+No hay información pública en la model card sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO o métodos de razonamiento reforzado. Las únicas cifras de ajuste disponibles son las de cuantización: cada build S8_K se compara frente al GGUF de origen (GSQ-RCO) sobre 42.987 tokens reservados, con métricas de acuerdo top-1 y divergencia KL. La variante RCO y la GSQ difieren en la política de reconstrucción de la cuantización; según la tabla, la fidelidad es prácticamente idéntica (diferencias de 0,01 puntos porcentuales en IQ1_S o IQ2_XS) y se requiere un estudio propio para reproducir el efecto.
 
 ## Capacidades
-
-- Generacion de texto en modo conversacional y de razonamiento, con "esfuerzo de razonamiento alto" configurable en Strata (la model card menciona etiquetas think en el contexto de razonamiento, sin detallar su formato).
-- Razonamiento matematico y de sentido comun: las evaluaciones publicadas cubren MATH-500 y BBH con resultados altos (96/100 y 58/60 en Q5_K_M-RCO).
-- Conocimiento general y multidisciplinar: evaluado con MMLU-Pro (115/140 en Q5_K_M-RCO).
-- Capacidad de seguir instrucciones y responder en un unico turno con ventana de 8.192 tokens en las pruebas del autor.
-- Variante "uncensored": el ajuste elimina o reduce los mecanismos de rechazo del modelo base, lo que amplia el rango de peticiones que atiende, con las implicaciones de seguridad que se detallan mas abajo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Vision, audio u otras modalidades: no disponible; el pipeline declarado es text-generation.
+- Generación de texto y razonamiento de múltiples pasos, con modo de razonamiento de alta intensidad ("high reasoning effort") usado en las evaluaciones.
+- Resolución de problemas matemáticos (MATH-500) y tareas de razonamiento complejo (BBH, MMLU-Pro) con precisión medida en el propio repositorio.
+- Códing y uso como base de asistente técnico, aunque no se han publicado benchmarks de código en la información disponible.
+- Decodificación de múltiples tokens (MTP) soportada por la arquitectura, aunque las pruebas se hicieron con MTP desactivado.
+- Comportamiento "uncensored" según autoría: menos rechazos en prompts sensibles, con los riesgos asociados.
+- Capacidades multilingües no disponibles: no se especifica lista de idiomas soportados.
+- No se reporta soporte de visión, audio ni tool calling en la información disponible.
 
 ## Casos de uso
-
-- Evaluacion de cuantizaciones agresivas en produccion: el repositorio publica acuerdo top-1 y KL media para cada nivel de cuantizacion, por lo que un equipo puede elegir el punto de equilibrio entre tamano en disco (desde 36,02 GB en IQ1_S) y fidelidad (93,00% en IQ2_XS) usando datos medidos en lugar de estimaciones.
-- Despliegue de un MoE de 35B en una unica GPU de centro de datos: con 3B parametros activos y cuantizacion Q4_K_M o Q5_K_M, el modelo cabe en una H100 de 80 GB con contexto de 8.192 tokens, como demuestra la propia evaluacion del autor en una H100 SXM.
-- Razonamiento matematico asistido en entornos tecnicos: con 96/100 en MATH-500 en la build Q5_K_M-RCO, es adecuado para resolver problemas de calculo, algebra y demostraciones en herramientas internas de ingenieria o educacion, siempre con verificacion humana.
-- Generacion de explicaciones y respuestas sobre conocimiento general: los 115/140 en MMLU-Pro lo sitúan como base para asistentes de consulta documental o de apoyo a soporte tecnico en dominios de conocimiento amplio, con contexto de 8.192 tokens por peticion.
-- Investigacion sobre alineacion y seguridad: al ser una variante uncensored con licencia Apache 2.0 y pesos abiertos, sirve para estudiar el efecto del ajuste de rechazo en el comportamiento del modelo, comparando respuestas frente a la version alineada.
-- Pruebas de conformidad de runtimes de inferencia: el autor documenta que Atomic Chat Desktop 2.6.11 en Linux rechazo el layout de archivos durante una carga IQ3_S-GSQ, por lo que estos archivos son utiles para validar la compatibilidad de motores Strata y detectar regresiones de carga.
-- Pipelines de texto por lotes sin requisitos de baja latencia: al ejecutarse con una peticion a la vez y MTP desactivado en las pruebas publicadas, encaja en procesos de generacion masiva (resumenes, clasificacion, extraccion) donde prima el rendimiento por token sobre la latencia interactiva.
+- Inferencia local de un MoE de 35B en una única GPU de 80 GB: con el bucket de 36,02 GB cabe íntegramente en una H100 SXM o PCIe, permitiendo despliegue sin sharding.
+- Evaluación de razonamiento matemático y benchmark interno: el propio autor mide MATH-500 y BBH sobre un subconjunto de 300 preguntas, apto como base reproducible para comparar builds GSQ/RCO en Strata 0.2.29.
+- Investigación sobre cuantización extrema: la fidelidad publicada (92–93 % de acuerdo top-1 en IQ2_XS/IQ2_S frente al GGUF de origen) permite a investigadores comparar la pérdida de calidad entre niveles de compresión.
+- Asistentes con rechazos reducidos: la variante Uncensored reduce filtros de negativa en dominios como escritura creativa, roleplay o tesis controversiales, con la advertencia de que el despliegue debe incluir filtros propios en producción.
+- Generación de texto a largo plazo con razonamiento alto: el modo "high reasoning effort" y el límite de 2.048 tokens por respuesta medido en los benchmarks (3–4 respuestas de 300 alcanzan el límite) lo hacen adecuado para tareas con cadena de pensamiento y refinamiento iterativo.
+- Prototipado de motores propios: las variantes Strata + Repair LoRA son útiles para probar el formato en arquitecturas de cuantización novedosas antes de migrar a GGUF estándar.
+- Despliegue con contexto de 8.192 tokens en tareas de lectura y resumen de documentos: corresponde al valor máximo de contexto usado en las pruebas publicadas, aunque no se confirma que sea el límite técnico del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados de tarea publicados por el autor sobre 300 preguntas, con Strata 0.2.29 en una H100 SXM de 80 GB, contexto de 8.192 tokens, MTP desactivado, esfuerzo de razonamiento alto, temperatura 0,7, top-k 20, top-p 0,9, semilla 42. Las respuestas ausentes o no parseables cuentan como incorrectas.
-
-| Build v6 con Repair | MMLU-Pro | MATH-500 | BBH | Total | Limite de 2.048 tokens alcanzado |
+| Variante (Strata 0.2.29, H100 SXM 80 GB) | MMLU-Pro | MATH-500 | BBH | Total | Hit limit |
 |---|---:|---:|---:|---:|---:|
-| Q5_K_M-RCO | 115/140 | 96/100 | 58/60 | 269/300 (89,7%) | 3 |
-| Q5_K_M-GSQ | 114/140 | 95/100 | 58/60 | 267/300 (89,0%) | 4 |
+| Q5_K_M-RCO | 115/140 | 96/100 | 58/60 | 269/300 (89,7 %) | 3 |
+| Q5_K_M-GSQ | 114/140 | 95/100 | 58/60 | 267/300 (89,0 %) | 4 |
 
-Fidelidad de cuantizacion frente a Strata, medida sobre 42.987 tokens de validacion (mayor acuerdo y menor KL indican mejor reproduccion):
+Configuración de medición: Strata 0.2.29 (Control 0.1.78, CUDA engine 0.1.79), driver 580.105.08, 8.192 tokens de contexto, una petición concurrente, MTP desactivado, reasoning effort alto, temperatura 0,7, top-k 20, top-p 0,9, semilla 42.
 
-| Cuantizacion de origen | Tamano | Acuerdo top-1 | KL media |
+Fidelidad de cuantización frente al GGUF GSQ-RCO (42.987 tokens):
+
+| Cuantización | Top-1 agreement | Mean KL | Tamaño |
 |---|---:|---:|---:|
-| IQ1_S-GSQ | 36,02 GB | 86,07% | 0,11498 |
-| IQ1_S-RCO | 36,02 GB | 86,06% | 0,11501 |
-| IQ2_XXS-GSQ | 36,02 GB | 92,03% | 0,04470 |
-| IQ2_XXS-RCO | 36,02 GB | 92,02% | 0,04470 |
-| IQ2_XS-GSQ | 36,02 GB | 93,00% | 0,03774 |
-| IQ2_XS-RCO | 36,02 GB | 92,94% | 0,03774 |
-| IQ2_S-GSQ | 36,02 GB | 92,19% | 0,04444 |
-| IQ2_S-RCO | 36,02 GB | 92,23% | 0,04439 |
+| IQ1_S-GSQ | 86,07 % | 0,11498 | 36,02 GB |
+| IQ1_S-RCO | 86,06 % | 0,11501 | 36,02 GB |
+| IQ2_XXS-GSQ | 92,03 % | 0,04470 | 36,02 GB |
+| IQ2_XXS-RCO | 92,02 % | 0,04470 | 36,02 GB |
+| IQ2_XS-GSQ | 93,00 % | 0,03774 | 36,02 GB |
+| IQ2_XS-RCO | 92,94 % | 0,03774 | 36,02 GB |
+| IQ2_S-GSQ | 92,19 % | no disponible | 36,02 GB |
 
-No se han publicado en la informacion disponible resultados de HumanEval, GSM8K ni benchmarks comparativos frente a otros modelos.
+Nota: los dos cuantizadores (IQ1_S y IQ2_XXS, IQ2_XS, IQ2_S) ocupan todos 36,02 GB en la tabla del autor; la diferencia de tamaño no se publicó. El repositorio completo ocupa 877,1 GB (24 builds más archivos compartidos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Los tamanos de archivo publicados para las builds IQ1_S, IQ2_XXS, IQ2_XS y Q2_K_XL son de 36,02 GB cada uno, por lo que el peso en memoria parte de esa cifra mas la tabla PLE compartida, el tokenizador y la cache KV para 8.192 tokens de contexto.
-- GPU recomendadas: NVIDIA H100 SXM de 80 GB (usada por el autor para las pruebas de tarea) y H100 PCIe para las pruebas de carga de IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS y Q4_K_M.
-- GPU de consumo: no disponible; no hay datos de ejecucion en RTX 4090, 3090 ni similares, y los tamanos de archivo publicados (36,02 GB) superan la VRAM de las tarjetas de consumo mas comunes.
-- Opciones de despliegue: Strata 0.2.29 (Control 0.1.78, motor CUDA 0.1.79) es el runtime documentado. Para llama.cpp se indica usar los GGUF GSQ-RCO con un Repair LoRA separado. Para GPUs Blackwell se remite a las builds Basalt. Atomic Chat Desktop 2.6.11 en Linux rechazo el layout durante una carga IQ3_S-GSQ.
-- Latencia y throughput: no disponibles. Las pruebas se hicieron con una peticion a la vez y MTP desactivado, sin reportar tokens por segundo.
+| Escenario | VRAM / requisito |
+|---|---|
+| Inferencia en Strata S8_K | Archivo principal de 36,02 GB + tabla PLE compartida |
+| H100 SXM 80 GB | Validado: ambas variantes Q5_K_M evaluadas sin patches ni adaptador externo |
+| H100 PCIe 80 GB | Validado para IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS y Q4_K_M en GSQ y RCO, con MTP desactivado |
+| GPU consumidora | No verificado. Con archivos de 36,02 GB no cabe en tarjetas de 24 GB sin offloading o sharding |
+| Despliegue | Strata 0.2.29 (con Control 0.1.78 y CUDA engine 0.1.79). llama.cpp no se soporta directamente (el autor remite a los GGUF GSQ-RCO con LoRA separado). Atomic Chat Desktop 2.6.11 en Linux rechazó este layout durante una carga IQ3_S-GSQ |
+| Latencia y throughput | No medidos con valores absolutos; la configuración de referencia es una petición concurrente |
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos competidores en la informacion proporcionada, por lo que la comparativa cuantitativa se limita a las alternativas del propio autor.
+| Modelo | Parametros / activos | Contexto | Formato / cuantización | Licencia | Rendimiento publicado |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO (este) | 35B / 3B | 8.192 tokens en evaluación | Strata S8_K, 36,02 GB | Apache-2.0 | 89,7 % (RCO) y 89,0 % (GSQ) en 300 preguntas |
+| Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF (modelo base del repo) | 35B / 3B | no disponible | GGUF + Repair LoRA separado | Apache-2.0 | Referencia de KL (el GGUF es el patrón de comparación) |
+| Qwen4-35B-A3B-Uncensored-Basalt | no disponible | no disponible | Basalt (Blackwell) | no disponible | No disponible |
 
-| Alternativa | Relacion | Formato | Datos disponibles |
-|---|---|---|---|
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF | Modelo base cuantizado del que deriva esta ficha | GGUF | Requiere Repair LoRA separado para llama.cpp |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-Basalt | Builds para GPUs Blackwell | Basalt | Sin datos de benchmarks en la informacion disponible |
-| Builds Strata v6 GSQ frente a RCO | Variantes de cuantizacion del mismo modelo | Strata | Q5_K_M-RCO 269/300 frente a Q5_K_M-GSQ 267/300 en la misma bateria de 300 preguntas |
-
-No se han identificado en la informacion disponible modelos externos comparables de 35B MoE con 3B activos y variante uncensored.
+No hay terceros modelos comparables con datos publicados en la información disponible.
 
 ## Limitaciones y advertencias
-
-- El modelo es una variante "uncensored": el ajuste reduce los mecanismos de rechazo, por lo que puede producir contenido que el modelo base bloquearia. Requiere filtros y politicas de uso propios si se despliega de cara al publico.
-- Riesgo de alucinacion: no hay evaluacion publicada de tasas de alucinacion ni de calibracion; los resultados de MMLU-Pro (115/140) y MATH-500 (96/100) no informan sobre fiabilidad factual en dominios abiertos.
-- Ventana de contexto: las evaluaciones se limitaron a 8.192 tokens; la longitud de contexto nativa del modelo Qwen4 subyacente no esta disponible.
-- Idiomas: el repositorio no declara idiomas soportados, por lo que no hay garantia de cobertura multilingue.
-- Fidelidad de cuantizacion: las builds IQ1_S caen al 86,07% de acuerdo top-1 con KL media de 0,11498, muy por debajo de IQ2_XS (93,00% y 0,03774); usar IQ1_S en produccion implica una degradacion medible.
-- El autor advierte que la ejecucion de tarea mide precision y no puede establecer un cambio de calidad derivado de la conversion a GGUF.
-- Compatibilidad de runtime: Atomic Chat Desktop 2.6.11 en Linux rechazo el layout de archivos en una carga IQ3_S-GSQ; hay que validar el motor antes de desplegar.
-- Requisito de multiples archivos: cada build necesita el archivo principal, la tabla PLE compartida (Qwen4-35B-A3B-PLE-Q4.gguf) y el directorio tokenizer; no es un unico archivo autocontenido.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los pesos derivados pueden estar sujetos a terminos adicionales del autor original de Qwen4 que no se detallan en la informacion disponible.
-- Los recuentos de parametros (35B totales, 3B activos) proceden del nombre del modelo y estan marcados como no verificados por Hugging Face; no deben usarse para calcular VRAM sin medir.
-- Las fechas del repositorio (creacion 11-12-2026, actualizacion 14-12-2026) y el estado v6 indican una publicacion reciente; no hay historial de estabilidad en produccion.
+- Modelo "uncensored": se ha reducido deliberadamente el alineamiento de seguridad. En producción, cualquier filtro de contenido debe implementarse en la aplicación; no se puede confiar en la política de rechazo del modelo.
+- Riesgo de alucinación no evaluado en los benchmarks publicados (MMLU-Pro, MATH-500 y BBH miden precisión, no fidelidad factual).
+- Los benchmarks se ejecutaron sobre 300 preguntas, con un contexto de 8.192 tokens, una sola petición concurrente y MTP desactivado; no miden el rendimiento en batch ni con contexto más largo, que no se ha validado.
+- Contradicción en el tamaño de las cuantizaciones: la tabla del autor lista 36,02 GB para IQ1_S, IQ2_XXS, IQ2_XS e IQ2_S, lo que choca con la expectativa razonable de que IQ1_S sea muy inferior a IQ2_S. Esta discrepancia no se explica en la model card y debe verificarse antes de planificar memoria.
+- Incompatibilidad documentada con llama.cpp: para ese backend hay que usar los GGUF GSQ-RCO con un Repair LoRA independiente, no estos archivos.
+- Atomic Chat Desktop 2.6.11 en Linux rechazó este layout al intentar cargar IQ3_S-GSQ; ahora mismo el único cliente validado es Strata 0.2.29.
+- Licencia Apache-2.0: permite uso comercial, pero al ser un modelo derivado de etiqueta "uncensored", el despliegue debe asumir los riesgos de seguridad y las obligaciones de aviso de la propia licencia; no se documenta model card base, ni auditoría de datos, ni responsables humanos de la modificación.
+- No se publican idiomas soportados, lo que impide garantizar calidad en castellano.
+- La ficha del repositorio no informa sobre sesgos, números de tokens de entrenamiento ni pruebas de robustez adversarial.
+- El recuento de parámetros del nombre del modelo está sin verificar por el autor.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO
-- Modelo base GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF
-- Builds Basalt para Blackwell: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Basalt
-- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally
-- Sitio de Atomic Chat: https://atomic.chat/
-- Discord: https://discord.gg/8wGSsvmg4V
-- Repositorio GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
-- Perfil en X: https://x.com/atomic_chat_hq
-- Tabla PLE compartida: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO/resolve/main/Qwen4-35B-A3B-PLE-Q4.gguf
+- Hugging Face del modelo: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO
+- Modelo base en GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF
+- Tabla PLE compartida (GGUF Q4): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO/resolve/main/Qwen4-35B-A3B-PLE-Q4.gguf?download=true
 - Directorio del tokenizador: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO/tree/main/tokenizer
+- Variantes Strata (muestra): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Strata-GSQ-RCO/resolve/main/Qwen4-35B-A3B-Uncensored-v6-IQ2_XS-GSQ-Repair.strata?download=true
+- Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally
+- Web de AtomicChat: https://atomic.chat/
+- Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- Comunidad Discord: https://discord.gg/8wGSsvmg4V
+- Perfil en X: https://x.com/atomic_chat_hq
+- API gestionada (aimlapi): https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
+- Variantes Blackwell (Basalt): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Basalt

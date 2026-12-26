@@ -2,55 +2,49 @@
 
 ## Resumen
 
-Poro-3-35B-A3B-GGUF es la version cuantizada en formato GGUF del modelo Poro-3-35B-A3B, desarrollado originalmente por LumiOpen y convertida por mradermacher. Se trata de un modelo de arquitectura MoE (mixture of experts) con 34.660.610.688 parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B), orientado a tareas de razonamiento y entrenado con tecnicas de reinforcement learning.
+Poro-3-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por LumiOpen, distribuido en formato GGUF por mradermacher. Con 34.660.610.688 parametros totales, el sufijo A3B indica que activa aproximadamente 3.000 millones de parametros por token, lo que lo hace considerablemente mas eficiente en inferencia que un modelo denso del mismo tamano. Esta orientado a tareas de razonamiento y ha sido entrenado con tecnicas de aprendizaje por refuerzo (reinforcement learning).
 
-El modelo esta disenado para generacion de texto conversacional y razonamiento en ingles y finlandes, con licencia Apache 2.0. Su relevancia actual radica en que ofrece una alternativa abierta y permisiva de tipo MoE de gran tamano pero bajo coste de inferencia por token, disponible en multiples cuantizaciones GGUF que permiten su despliegue en hardware de consumo mediante llama.cpp y herramientas compatibles.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones GGUF estaticas de un modelo MoE grande para ejecucion local con llama.cpp y herramientas compatibles, algo critico cuando el modelo original en precision completa requiere recursos considerables. El repositorio incluye cuantizaciones desde Q2_K (13,1 GB) hasta Q8_0 (37,0 GB), ademas de ficheros mmproj para suplemento multimodal, lo que permite desplegar el modelo en un rango amplio de hardware.
 
-Esta ficha describe la version GGUF publicada por mradermacher, que incluye cuantizaciones estaticas (Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS y x-f16) y ficheros mmproj para capacidades multimodales.
+El modelo soporta ingles y finlandes, se distribuye bajo licencia Apache 2.0 y esta etiquetado como conversacional, compatible con endpoints y con capacidades de razonamiento reforzado. Su ventana de contexto y detalles internos de arquitectura no estan documentados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer |
+| Arquitectura | Mixture of Experts (MoE) |
 | Parametros totales | 34.660.610.688 |
-| Parametros activos | ~3B (segun nomenclatura A3B; no disponible el dato exacto) |
+| Parametros activos | aproximadamente 3.000 millones (segun el sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS; mmproj Q8_0 y f16 |
-| Idiomas soportados | Ingles (en), finlandes (fi) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; weihgted/imatrix en el repo i1-GGUF |
+| Idiomas soportados | ingles, finlandes |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 21,4 GB |
-| Modelo base | LumiOpen/Poro-3-35B-A3B |
-| Libreria | transformers |
-| Pipeline | reinforcement-learning |
+| Formato de pesos | GGUF (transformers en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de tipo mixture of experts (MoE) con 34.660.610.688 parametros totales y aproximadamente 3.000 millones de parametros activos por token. Los metadatos del Hub y las etiquetas de la model card indican que fue entrenado con tecnicas de reinforcement learning orientadas a razonamiento, aunque no se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO concretas.
+El modelo emplea una arquitectura Mixture of Experts con 34.660.610.688 parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B. Esta configuracion permite mantener la capacidad de un modelo grande mientras se limita el coste computacional por inferencia a la fraccion de expertos activados en cada paso. Las etiquetas del modelo indican entrenamiento con tecnicas de aprendizaje por refuerzo (reinforcement-learning) orientadas al razonamiento.
 
-La model card del repositorio de cuantizacion no aporta detalles adicionales sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de thinking mode. Se menciona la existencia de ficheros mmproj (multi-modal supplement) en el repositorio, lo que sugiere capacidades multimodales en el modelo base, pero no se describe en detalle el tipo de modalidad soportada.
+Los detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO y las innovaciones tecnicas concretas de atencion no estan disponibles en la informacion proporcionada. El modelo base es LumiOpen/Poro-3-35B-A3B, del que esta publicacion es una cuantizacion estatica en GGUF realizada por mradermacher.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y finlandes.
-- Razonamiento, segun las etiquetas del modelo (reasoning) y el pipeline de reinforcement learning.
-- Capacidades multimodales indicadas por la presencia de ficheros mmproj en el repositorio GGUF (tipo de modalidad no detallado).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a en y fi segun los metadatos.
-- Thinking mode: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento avanzado, reforzado mediante tecnicas de reinforcement learning.
+- Capacidades multimodales segun la presencia de los ficheros mmproj (Q8_0 y f16) en el repositorio; el alcance exacto (vision, audio u otro) no esta detallado.
+- Soporte multilingue en ingles y finlandes.
+- Compatible con endpoints (etiqueta endpoints_compatible).
+- Codigo, matematicas y tool calling: no documentados explicitamente en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ingles y finlandes: el modelo puede gestionar conversaciones multi-turno en esos dos idiomas gracias a su naturaleza conversacional, aunque la longitud de contexto no esta documentada en la informacion disponible.
-- Asistentes de razonamiento en produccion: al estar entrenado con reinforcement learning y etiquetado como reasoning, es adecuado para tareas que requieren cadenas de razonamiento, con la ventaja de un coste de inferencia reducido al activar solo ~3B parametros por token.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPUs consumer mediante llama.cpp, Ollama o LM Studio, algo inviable con modelos densos de 35B.
-- Procesamiento de documentos en finlandes: el soporte nativo de finlandes lo hace util para tareas de resumen, extraccion y generacion en ese idioma, un nicho poco cubierto por modelos abiertos.
-- Servidores de bajo coste por token: la arquitectura MoE reduce el coste computacional por token frente a modelos densos equivalentes, lo que lo hace adecuado para servicios con alto volumen de peticiones.
-- Integracion en pipelines con endpoints compatibles: el tag endpoints_compatible facilita su despliegue en infraestructuras que exponen APIs compatibles con OpenAI.
-- Aplicaciones multimodales basicas: los ficheros mmproj permiten combinar el modelo con entradas multimodales en llama.cpp, aunque la modalidad exacta no esta documentada.
+- Razonamiento local en servidor de desarrollo: el modelo se puede ejecutar con llama.cpp usando las cuantizaciones Q4_K_M (21,3 GB) o Q5_K_M (24,8 GB) en una GPU con 24-32 GB de VRAM, adecuado para tareas de razonamiento sin depender de APIs externas.
+- Asistentes conversacionales en finlandes o ingles: los dos idiomas soportados hacen que el modelo sea util para productos orientados a mercados finlandeses o anglosajones, con cuantizaciones Q4_K_S como opcion rapida.
+- Prototipado de agentes y flujos con refuerzo: las etiquetas de reasoning y reinforcement-learning indican que el modelo esta disenhado para tareas de razonamiento multi-paso, util en entornos de investigacion.
+- Despliegue con endpoints compatibles: la etiqueta endpoints_compatible facilita integrar el modelo en infraestructuras que exponen una API de tipo OpenAI, usando los GGUF como backend.
+- Aplicaciones multimodales: los ficheros mmproj permiten activar el suplemento multimodal en llama.cpp para tareas que combinen texto e imagen (si el modelo base lo soporta; el alcance no esta documentado).
+- Evaluacion de cuantizaciones en investigacion: el repositorio cubre un rango amplio de tipos de cuantizacion (desde Q2_K hasta Q8_0), lo que permite comparar calidad frente a tamanio en experimentos controlados.
+- Ejecucion en hardware consumer: las cuantizaciones Q2_K (13,1 GB) y Q3_K_S (15,3 GB) permiten explorar el modelo en configuraciones con 16-24 GB de memoria, aunque con degradacion de calidad.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. El repositorio completo ocupa 21,4 GB; las cuantizaciones Q4_K_M y Q5_K_M suelen situarse en torno a 18-22 GB para un modelo de ~35B, aunque el dato exacto por cuantizacion no esta disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar que cuantizaciones bajas (Q2_K, Q3_K) entren en GPUs consumer de 24 GB (RTX 4090) y cuantizaciones medias requieran GPUs de datacenter (A100 40/80 GB, H100).
-- Cabe en consumer GPU: previsiblemente si en cuantizaciones Q2_K a Q4_K en GPUs de 24 GB, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere compatibilidad con APIs de endpoints.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 13 GB con Q2_K, 20 GB con Q4_K_S, 21,3 GB con Q4_K_M, 24,8 GB con Q5_K_M, 28,6 GB con Q6_K y 37,0 GB con Q8_0. La activacion de solo aproximadamente 3.000 millones de parametros por token reduce la demanda de computo aunque el modelo completo deba residir en memoria.
+- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, una RTX 4090 (24 GB) cubre Q4_K_M; A100 (40/80 GB) o H100 permiten Q8_0 con margen sobrado. Para Q2_K y Q3_K_S, GPU con 16 GB o superiores.
+- Cabe en GPU consumer: si, en RTX 4090 con Q4_K_M, y en tarjetas de 16-24 GB con cuantizaciones Q2_K a Q3_K_L, con las perdidas de calidad asociadas a esas cuantizaciones.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama mediante importacion de GGUF, y backends compatibles con endpoints. vLLM y TGI no estan confirmados para GGUF, aunque el modelo base en transformers podria usarse con vLLM.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Poro-3-35B-A3B-GGUF | 34,66B totales, ~3B activos | no disponible | Apache 2.0 | GGUF | MoE, en/fi, reasoning |
-| Modelos MoE abiertos de ~30-35B (p. ej. familia Mixtral/Qwen MoE) | ~30-47B totales | variable | variable | safetensors/GGUF | No disponible comparativa directa en la informacion proporcionada |
+| Poro-3-35B-A3B (GGUF) | 34,66 GB | aprox. 3.000 M | no disponible | Apache 2.0 | GGUF, transformers |
+| LumiOpen/Poro-3-35B-A3B | 34,66 GB | aprox. 3.000 M | no disponible | Apache 2.0 | transformers |
+| Modelos MoE comparables (p. ej. Mixtral 8x7B, Qwen MoE) | no disponible en esta informacion | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de modelos comparables concretos con los que contrastar parametros, contexto y rendimiento. La comparativa queda limitada a la categoria generica de modelos MoE abiertos de ~30-35B.
+No se dispone de datos de rendimiento ni de otras comparativas documentadas en la informacion proporcionada; la unica referencia directa es el modelo base, del que este repositorio es una cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, existe riesgo en tareas factuales.
-- Limitaciones de contexto o idioma: solo se declaran ingles y finlandes; la longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion.
-- Las cuantizaciones GGUF introducen perdida de calidad respecto al modelo base en fp16; las cuantizaciones bajas (Q2_K, Q3_K) degradan mas el rendimiento.
-- No hay cuantizaciones ponderadas/imatrix disponibles segun la model card; solo cuantizaciones estaticas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de calidad ni validacion independiente.
-- La fecha de creacion del repositorio (2026-12-22) y la ausencia de benchmarks publicados recomiendan validacion propia antes de usar en produccion.
+- Sesgos: no documentados; al entrenarse en ingles y finlandes, el comportamiento en otros idiomas no esta garantizado.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas en la informacion disponible.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; los idiomas soportados se limitan a ingles y finlandes.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base LumiOpen/Poro-3-35B-A3B.
+- Caveats de produccion: las cuantizaciones bajas (Q2_K, Q3_K) degradan la calidad; Q3_K_M esta marcado como "lower quality" en la model card. El repositorio ocupa 238,9 GB, y los ficheros GGUF de mayor tamano requieren descargas grandes. La multimodalidad solo esta disponible si el modelo base la soporta y si se cargan los ficheros mmproj.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Poro-3-35B-A3B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Poro-3-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/LumiOpen/Poro-3-35B-A3B
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Poro-3-35B-A3B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/Poro-3-35B-A3B-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Poro-3-35B-A3B-GGUF
+- Guia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

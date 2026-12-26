@@ -51,12 +51,12 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 6215,
+  "downloads_30d": 7502,
   "trending_score": 0,
   "parameters": 20480395008,
   "parameters_human": "20.48B",
-  "storage_bytes": 103928725854,
-  "storage_human": "103.9 GB",
+  "storage_bytes": 103553499486,
+  "storage_human": "103.6 GB",
   "context_length": null,
   "base_model": "ukisai/Swift-Qwen4-35B-A3B, OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, strata-engine/Qwen4-35B-A3B-Strata, Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA, LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA, RadixArk/Qwen4-35B-A3B-Dflash2",
   "formats": [

@@ -1,86 +1,86 @@
 # Hooshaai/svd-linear-attention-roberta-adaptive-sparse-attention-attention
 
 ## Resumen
+El modelo `Hooshaai/svd-linear-attention-roberta-adaptive-sparse-attention-attention` es un checkpoint de clasificación de texto en inglés derivado de RoBERTa base y publicado por Hoosha AI en 2026. Su propuesta técnica es aplicar compresión post-entrenamiento mediante factorización SVD a las proyecciones de atención (Q, K, V, O), combinada con lo que el autor denomina atención lineal adaptativa y atención dispersa.
 
-El modelo `Hooshaai/svd-linear-attention-roberta-adaptive-sparse-attention-attention` es un experimento de compresión de transformadores desarrollado por Hooshaai dentro del marco de trabajo "SVD Linear Attention Framework". Se trata de un modelo de clasificación de texto basado en RoBERTa, al que se le ha sustituido la atención cuadrática estándar (o las capas de proyección densas) por aproximaciones lineales de bajo rango, calibradas mediante descomposición en valores singulares (SVD) y recuperadas con 50 pasos de ajuste fino LoRA.
+El problema que aborda es la reducción de la huella de parámetros y del coste computacional en transformers encoder-only sin reentrenar desde cero. Es relevante para desarrolladores que buscan alternativas ligeras a RoBERTa base en tareas de clasificación con GLUE, aunque la documentación disponible es interna: la model card presenta discrepancias y valores ausentes.
 
-El problema que aborda es la reducción del coste computacional y de memoria de los transformadores, manteniendo un rendimiento competitivo en tareas de clasificación. El modelo se evalúa en el subconjunto SST-2 del benchmark GLUE, obteniendo una precisión de validación del 83,83 % y un F1 de 0,8589. Su relevancia radica en que demuestra una vía para comprimir modelos preentrenados mediante atención lineal adaptativa, con un pico de VRAM de 420,6 MB durante la evaluación, lo que lo hace viable en entornos con recursos limitados.
+Las especificaciones publicadas son escasas: el repositorio ocupa 0.0 GB, no hay resultados numéricos de benchmarks y la arquitectura descrita en la model card no coincide con el identificador del modelo, por lo que cualquier evaluación debe realizarse de forma independiente antes de usarlo en producción.
 
-No se especifican en la información disponible ni el número total de parámetros ni la longitud de contexto del modelo, por lo que estos datos no se pueden confirmar.
-
-## Especificaciones técnicas
-
+## Especificaciones tecnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa con atención lineal SVD y módulo `adaptive_sparse_attention_attention` |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer encoder-only (según el identificador y el campo base_model, derivado de FacebookAI/roberta-base; la model card menciona DistilBERT en el cuerpo) |
+| Parametros totales | 124,65 millones (RoBERTa base, según el modelo base; la model card indica 66,955,779 parámetros de origen "antes", salvo discrepancia entre ambos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (valor estándar de RoBERTa base; no se explicita en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (la model card menciona `weights.pt`) |
+| Formato de pesos | Señalado `weights.pt` (PyTorch) en el quickstart; no se indica safetensors |
+| Pipeline declarado | text-classification |
+| Datasets de referencia | GLUE |
 
 ## Arquitectura y entrenamiento
+La model card describe un backbone tipo DistilBERT de 6 capas Transformer, 12 cabezas de atención y dimensión oculta 768, con las proyecciones lineales Q, K, V y O descompuestas mediante SVD y reparto simétrico de valores singulares (√Σ) para estabilidad numérica en FP16. En paralelo, la ficha del repositorio declara `base_model: FacebookAI/roberta-base`, lo que introduce una inconsistencia arquitectónica no resuelta en la documentación: RoBERTa base tiene 12 capas y ~125 millones de parámetros, mientras que DistilBERT tiene 6 capas y ~66,95 millones.
 
-La arquitectura del modelo es una variante de RoBERTa en la que el mecanismo de atención estándar (o las capas de proyección densas) se reemplaza por un módulo de compresión denominado `adaptive_sparse_attention_attention`. Este módulo utiliza aproximaciones lineales de bajo rango, calibradas mediante SVD, y se recupera con 50 pasos de ajuste fino LoRA. La idea es reducir la complejidad cuadrática de la atención y el número de parámetros, preservando una parte significativa de la energía singular de las matrices originales.
-
-El entrenamiento se centra en la tarea de clasificación de texto sobre el conjunto SST-2 de GLUE. No se proporcionan detalles sobre el número de tokens, la composición del dataset ni si se aplicaron técnicas de ajuste por preferencias como RLHF o DPO. La innovación principal es la combinación de SVD para la selección automática de rangos bajos y LoRA para la recuperación de precisión, lo que permite una compresión con una ratio de 0,7767 según los datos de la model card.
+No hay datos publicados sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF, DPO o destilación adicional tras la factorización. Tampoco se reporta el rango SVD final aplicado ni el ratio de compresión efectivo; la model card muestra explícitamente `Parameters (After): N/A` y `Compression Ratio: 1.00x`, lo que indica que la factorización no está cuantificada.
 
 ## Capacidades
-
-- Clasificación de texto en inglés, validada en SST-2 con una precisión del 83,83 % y un F1 de 0,8589.
-- Compresión de pesos mediante SVD y recuperación con LoRA, lo que reduce la huella de memoria del modelo.
-- Inferencia eficiente en memoria, con un pico de VRAM de 420,6 MB durante la evaluación.
-- Integración con la librería `transformers` mediante `AutoModelForSequenceClassification`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
-- Soporte limitado a un único idioma (inglés), sin evidencia de capacidades multilingües.
+- Clasificación de texto en inglés (pipeline de `text-classification`), orientada a tareas de GLUE.
+- Representación contextual de hasta 512 tokens de entrada (valor estándar de RoBERTa base; no confirmado explícitamente).
+- Codificación mediante tokenizer `distilbert-base-uncased` según el quickstart, en lugar del tokenizer de RoBERTa.
+- Sin soporte declarado de generación de texto, tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo instruct.
+- Sin capacidades declaradas de visión, audio ni modelo de razonamiento (thinking mode).
+- Multilingüismo no soportado: únicamente inglés.
 
 ## Casos de uso
-
-- Análisis de sentimiento en inglés: el modelo puede clasificar reseñas de productos o comentarios de usuarios en positivos o negativos. Su bajo consumo de VRAM permite ejecutarlo en servidores pequeños o en el borde.
-- Clasificación de documentos corporativos: sirve para etiquetar contratos, informes o correos electrónicos en categorías predefinidas. La compresión SVD reduce el coste de almacenamiento y despliegue.
-- Filtrado de spam: puede utilizarse en sistemas de correo para detectar mensajes no deseados. La precisión de 83,83 % en SST-2 sugiere un comportamiento razonable en tareas de clasificación binaria.
-- Moderación de contenido: apto para clasificar publicaciones o comentarios como apropiados o inapropiados en plataformas con recursos limitados.
-- Etiquetado de tickets de soporte: permite asignar automáticamente categorías a incidencias de atención al cliente, reduciendo el trabajo manual.
-- Clasificación de intenciones en chatbots: puede identificar la intención del usuario (por ejemplo, consulta, queja, solicitud) en conversaciones cortas, gracias a su naturaleza de clasificación de texto.
+- Clasificación de sentimiento en reseñas: usar el modelo como encoder para etiquetar polaridad en inglés; encaja en pipelines `transformers` estándar con `AutoModelForSequenceClassification`.
+- Detección de tópicos en noticias: aplicar fine-tuning ligero sobre la representación factorizada para clasificación multiclase de categorías editoriales.
+- Filtrado de contenido tóxico en foros: servir como clasificador binario de toxicidad siempre que se valide su rendimiento con un conjunto propio, dado que no hay métricas publicadas.
+- Clasificación de intenciones en asistentes conversacionales de dominio cerrado: usar el encoder para enrutar peticiones de usuario en inglés a intents predefinidos.
+- Etiquetado de correos corporativos (spam, phishing, prioridad): integrar el modelo en un pipeline de procesamiento por lotes en CPU o GPU única, aprovechando el tamaño reducido del checkpoint.
+- Investigación sobre compresión SVD de transformers: usar los pesos publicados como referencia para reproducir y comparar estrategias de factorización de proyecciones Q/K/V/O.
+- Base para experimentos de eficiencia en entornos docentes o de laboratorio: permite estudiar el efecto de la factorización SVD en representaciones internas sin necesidad de un clúster grande.
 
 ## Benchmarks y rendimiento
+La model card declara evaluación en GLUE, pero todos los valores medidos aparecen como `N/A` (Accuracy, F1, VRAM, Throughput). Como referencia, la propia card cita un baseline genérico de ~82,00% de accuracy y ~0,8190 de F1 para un modelo denso, sin indicar a qué tarea de GLUE corresponde ni si ese baseline es el propio RoBERTa base.
 
-Los datos de rendimiento disponibles corresponden exclusivamente a la evaluación en SST-2, tal y como se indica en la model card. No se han publicado comparativas con otros modelos en la información disponible.
-
-| Metrica | Valor |
-|---|---|
-| Tarea | SST-2 (GLUE) |
-| Precisión de validación | 83,83 % |
-| F1 score | 0,8589 |
-| Ratio de compresión | 0,7767 |
-| Pico de VRAM | 420,6 MB |
-| Tiempo de evaluación puro | 29,54 s |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el pico medido durante la evaluación fue de 420,6 MB, lo que indica que el modelo puede ejecutarse en GPUs consumer de gama baja o incluso en CPU con suficiente memoria RAM.
-- GPU recomendadas: no se proporcionan recomendaciones específicas en la información disponible. Dado el bajo consumo, una GPU como una RTX 3060 o inferior sería suficiente.
-- Despliegue en consumer GPU: sí, es viable en GPUs de consumo gracias a su reducido uso de VRAM.
-- Opciones de despliegue: el modelo se carga mediante `AutoModelForSequenceClassification` de la librería `transformers`. No se mencionan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no se proporcionan datos de latencia por token. El tiempo de evaluación puro en SST-2 fue de 29,54 s, pero no se especifica el hardware ni el tamaño del lote.
+- VRAM estimada: no disponible. Como referencia estructural, un checkpoint de ~125 millones de parámetros (RoBERTa base) requiere ~500 MB en FP32, ~250 MB en FP16 y ~140 MB en int8; para el caso de DistilBERT (~67 millones) las cifras serían aproximadamente la mitad. La model card cita 420 MB de pico como valor "antes" de la compresión.
+- GPU recomendadas: no se especifican. Por tamaño, el modelo cabe en cualquier GPU consumer reciente (RTX 3060, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) sin saturarlas.
+- Cabe en GPU consumer: sí, presumiblemente en casi cualquier GPU con ≥2 GB de VRAM; incluso en CPU es viable para inferencia offline a baja escala.
+- Despliegue: al ser un modelo `transformers` con pesos `weights.pt`, puede servirse mediante `transformers` directo o con motores que acepten safetensors/PyTorch. No hay soporte confirmado para vLLM, llama.cpp, Ollama o TGI, que dependen de formatos específicos (GGUF, safetensors con arquitectura registrada) no confirmados aquí.
+- Latencia y throughput: no disponibles; la model card los marca como N/A.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
+|---|---|---|---|---|---|
+| Hooshaai/svd-linear-attention-roberta-adaptive-sparse-attention-attention | No confirmados (base ~125 M RoBERTa base; card cita 66,9 M DistilBERT) | 512 (estándar) | MIT | Sin métricas (N/A) | HF, repo de 0.0 GB |
+| FacebookAI/roberta-base | 124 M | 512 | MIT | GLUE publicados en paper | HF |
+| distilbert-base-uncased | 66,9 M | 512 | Apache 2.0 | GLUE publicados en paper | HF |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 | Apache 2.0 | Publicados en model card | HF |
 
-No se han publicado comparativas con otros modelos en la información disponible. Como referencia, el modelo se basa en RoBERTa, pero no se dispone de métricas del modelo original en las mismas condiciones. Por tanto, la comparativa directa no está disponible.
+La comparativa es desigual: el modelo de Hoosha solo publica el componente de compresión SVD sin métricas verificables, mientras que los modelos comparables ofrecen benchmarks reproducibles.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos, pero al estar basado en RoBERTa y entrenado en SST-2, puede heredar los sesgos presentes en los datos de ese conjunto.
-- Riesgo de alucinación: al ser un modelo de clasificación, el riesgo de alucinación es menor que en generación de texto, pero pueden producirse errores de clasificación, especialmente en textos ambiguos o fuera de distribución.
-- Limitaciones de idioma: el modelo solo soporta inglés, por lo que no es adecuado para tareas en otros idiomas.
-- Limitaciones de contexto: la longitud de contexto no se especifica, por lo que no se puede garantizar un buen rendimiento en textos muy largos.
-- Restricciones de licencia: la licencia MIT permite uso comercial, pero es responsabilidad del usuario verificar el cumplimiento de las condiciones de la licencia.
-- Advertencia importante: el tamaño del repositorio en Hugging Face se muestra como 0.0 GB, lo que puede indicar que los pesos no están disponibles o que se almacenan mediante Git LFS sin contenido visible. Se recomienda verificar la integridad del repositorio antes de usar el modelo en producción.
+- Discrepancia arquitectónica no resuelta: el identificador y el campo `base_model` remiten a RoBERTa base, mientras la model card describe DistilBERT. Puede haber pesos, tokenizer y configuración incoherentes.
+- El quickstart usa el tokenizer de `distilbert-base-uncased` en lugar de `roberta-base`, lo que introduce incoherencia en el vocabulario si los pesos son realmente RoBERTa.
+- El repositorio ocupa 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o estar publicados en un formato parcial (dependiente de descarga aparte).
+- No hay métricas de evaluación publicadas: accuracy, F1, VRAM y throughput figuran como `N/A`.
+- El ratio de compresión reportado es 1.00x, lo que contradice el propósito declarado de factorización SVD; no se confirma reducción efectiva de parámetros.
+- Licencia MIT permite uso comercial, pero la falta de validación y de datos de entrenamiento (dataset de fine-tuning, composición) dificulta la evaluación de riesgos.
+- Sesgos no caracterizados: no se especifica si el modelo se ha evaluado por sesgos de género, raza o dominio.
+- Riesgo de alucinación: no aplica como modelo generativo, pero no hay datos sobre calibración o fiabilidad en clasificación.
+- Sin soporte multilingüe declarado; su uso fuera de inglés no está garantizado.
+- Sin soporte declarado de cuantización ni de integración con motores de despliegue habituales (vLLM, TGI, Ollama).
+- Citación y paper referenciados (2026) no están enlazados; no hay evidencia verificable de la publicación.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-roberta-adaptive-sparse-attention-attention
-- Substack de Hoosha AI (artículos sobre compresión de transformadores): https://hooshaai.substack.com/
-- Documentación de RoBERTa en Hugging Face: https://huggingface.co/docs/transformers/model_doc/roberta
+- Modelo base referenciado: https://huggingface.co/FacebookAI/roberta-base
+- Tokenizer referenciado en el quickstart: https://huggingface.co/distilbert-base-uncased
+- Dataset de evaluación citado en tags: https://huggingface.co/datasets/glue
+- Licencia MIT: https://opensource.org/licenses/MIT

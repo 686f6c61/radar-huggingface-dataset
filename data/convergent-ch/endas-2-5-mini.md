@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Endas 2.5 Mini es un sistema multi-agente ("Army of Models") desarrollado por Convergent-ch que combina cuatro modelos Quasar de distintos tamanos para resolver peticiones de matematicas, codigo y texto. El componente publicado en este repositorio es el divisor de entrada (input divisor), un fine-tune de Quasar 3.2 Max 800M que lee la peticion del usuario, la descompone en tareas y las enruta al modelo especializado correspondiente: un programador de 2B, un modelo aritmetico de 8,1M y un escritor de 246M.
+Endas 2.5 Mini es el componente divisor de entrada de "Army of Models", una arquitectura multiagente desarrollada por Convergent, un laboratorio independiente con sede en Suiza. El sistema reparte una petición del usuario en tareas especializadas (aritmética, problemas de palabras, código o texto) y las enruta a modelos pequeños especializados que trabajan en equipo; este repositorio contiene únicamente el divisor, un ajuste fino de Quasar 3.2 Max 800M, junto con el script `endas.py` que orquesta todo el conjunto.
 
-El sistema no es un unico modelo grande, sino un pipeline orquestado mediante `endas.py` sobre Ollama que suma aproximadamente 3,06B de parametros contando cada peso una sola vez. La innovacion principal es el enrutado explicito por tipos de tarea (`CALC`, `SOLVE`, `CODE`, `TEXT`) combinado con verificacion externa: una calculadora de fracciones exactas valida la aritmetica y un runner de tests valida el codigo generado, de modo que los resultados numericos y el codigo no se reescriben por un modelo.
+El modelo divisor tiene 805,4 millones de parámetros, una ventana de contexto no especificada en la documentación, y se distribuye en formatos safetensors y GGUF bajo licencia Apache 2.0. Su función es concreta: leer la petición y emitir un plan de una tarea por línea con prefijos `CALC:`, `SOLVE:`, `CODE:` o `TEXT:`, que después ejecutan un modelo matemático de 8,1 M con calculadora de fracciones exactas, un modelo programador de 2B y un escritor de respuestas de 246 M.
 
-Es relevante porque demuestra una alternativa practica al escalado de parametros en tareas verificables: con modelos pequenos y verificadores deterministas alcanza 96/100 en aritmetica generada frente a 53/100 de un 2B aislado, y 66/100 en HumanEval frente a 64/100. Su alcance es limitado: solo ingles, 805M de parametros en el divisor y un escritor de 246M que no supera a un modelo unico mas grande en conversacion.
+El conjunto completo concentra unos 3,06 B de parámetros contando cada modelo una sola vez. Es relevante porque demuestra un patrón alternativo al escalado monolítico: en lugar de aumentar parámetros, descomponer la tarea y aplicar verificación externa (calculadora, ejecución de Python, ejecución de tests). En las pruebas publicadas obtiene 96/100 en aritmética frente a 53/100 del modelo 2B en solitario, y 66/100 en HumanEval frente a 64/100.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Quasar 3.2 Max 800M; familia Llama segun tags) |
-| Parametros totales | 805.400.064 (divisor); ~3,06B en el sistema completo |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (soporte declarado en tags); safetensors en bf16 |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 (divisor); el escritor Endas 2.5 Mini Writer requiere acceso bajo peticion |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer tipo Llama (familia Quasar), fine-tune LoRA fusionado del divisor de entrada |
+| Parámetros totales | 805.400.064 (805,4 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (disponible en el repositorio); no se detallan niveles concretos |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El divisor es un fine-tune LoRA de Quasar 3.2 Max 800M con rango 64 aplicado a todas las proyecciones de atencion y MLP, entrenado durante 2 epocas y fusionado en pesos completos bf16. El conjunto de entrenamiento contiene 10.337 planes (1,6M tokens) con etiquetas exactas derivadas de la fuente: problemas de GSM8K train y MetaMathQA para `SOLVE`, peticiones de MBPP train y self-oss-instruct para `CODE`, peticiones cotidianas y de conocimiento de SmolTalk para `TEXT`, preguntas aritmeticas generadas con multiples formulaciones para `CALC`, y peticiones mixtas y preguntas sobre Endas. La perdida de validacion paso de 0,978 antes del entrenamiento a 0,307 despues.
+El divisor es un fine-tune de Quasar 3.2 Max 800M mediante LoRA de rango 64 aplicado a todas las proyecciones de atención y MLP. El entrenamiento duró 2 épocas y los adaptadores se fusionaron en pesos completos en bf16. Los datos de entrenamiento son 10 337 planes, equivalentes a 1,6 millones de tokens, extraídos de GSM8K y MetaMathQA (problemas de palabras), MBPP y self-oss-instruct (peticiones de código), SmolTalk (peticiones cotidianas y de conocimiento), preguntas aritméticas generadas con múltiples formulaciones, y peticiones mixtas y preguntas sobre Endas.
 
-El sistema completo funciona por orquestacion: el divisor emite un plan con una tarea por linea; `CALC` se resuelve con Quasar 3.2-Math-8.1M y se verifica con una calculadora de fracciones exactas que toma el control si el modelo falla; `SOLVE` se aborda por el programador de 2B, que produce una solucion en prosa y un programa Python ejecutado en un subproceso restringido, con una pasada adicional en modo thinking si ambas no coinciden; `CODE` pasa la peticion sin reformular al programador y un test runner valida los ejemplos, con una ronda de correccion; finalmente el escritor de 246M redacta la respuesta y se reinsertan los numeros calculados que haya omitido.
+La innovación del sistema no está en el divisor aislado, sino en el protocolo que impone. El divisor emite un plan con una tarea por línea y prefijo; el componente matemático (`CALC:`) calcula operaciones simples y una calculadora de fracciones exactas verifica cada resultado, sustituyéndolo si el modelo falla. El programador (`SOLVE:` y `CODE:`) resuelve problemas de palabras tanto en lenguaje natural como en Python y ejecuta este último en un subproceso aislado con `python -I -S`, límite de 10 segundos, importaciones restringidas a módulos matemáticos y bloqueo de acceso a ficheros, procesos y red. Si el resultado lingüístico y el programático no coinciden, el programador razona en modo de etiquetas think. En la ruta de código, un ejecutor de tests valida los ejemplos de la petición y concede una ronda de corrección al programador. Finalmente, el escritor redacta la respuesta y se reinsertan los números calculados que haya omitido, de modo que el código y los resultados nunca los reescribe un modelo.
 
 ## Capacidades
 
-- Generacion de texto en ingles con enrutado explicito por tipo de tarea (`CALC`, `SOLVE`, `CODE`, `TEXT`).
-- Aritmetica verificada: operaciones simples, productos grandes, sumas, porcentajes y parentesis con validacion por calculadora de fracciones exactas.
-- Problemas matematicos en prosa (GSM8K, MetaMathQA) resueltos con doble via: prosa y programa Python ejecutado.
-- Generacion de codigo con verificacion por test runner y una ronda de correccion sobre ejemplos fallidos.
-- Modo thinking en el programador de 2B para desempatar cuando prosa y programa no coinciden.
-- Ejecucion de codigo en subproceso aislado (`python -I -S`, limite de 10 s, imports restringidos a modulos matematicos, sin acceso a ficheros, procesos ni red).
-- Planificacion multi-tarea: descompone una peticion en varias lineas de plan.
-- No dispone de tool calling generico, vision, audio ni capacidades multilingues.
+- Generación de texto en inglés con soporte conversacional.
+- Planificación y descomposición de peticiones en tareas etiquetadas (`CALC`, `SOLVE`, `CODE`, `TEXT`).
+- Enrutado de tareas a modelos especializados y componente de orquestación multiagente.
+- Aritmética exacta delegada, verificada por calculadora de fracciones.
+- Resolución de problemas matemáticos de palabras mediante doble vía (texto y programa ejecutable).
+- Generación de código validada con ejecución de tests y una ronda de corrección.
+- Modo de razonamiento con etiquetas think en el componente programador.
+- Soporte de ejecución con llama.cpp, Ollama y text-generation-inference (endpoints compatibles).
+- Aviso: el repositorio contiene solo el divisor; las capacidades finales dependen de los otros tres modelos del equipo y del script `endas.py`.
 
 ## Casos de uso
 
-- Calculo aritmetico de precision en aplicaciones de facturacion o presupuestos: el divisor envia la operacion a `CALC`, el modelo de 8,1M calcula y la calculadora de fracciones exactas corrige, de modo que el numero final no depende de la generacion de un LLM.
-- Resolucion de problemas matematicos escolares o de oposiciones: `SOLVE` obtiene una solucion en prosa y un programa Python que se ejecuta; si ambos coinciden se acepta, y si no se invoca el modo thinking del 2B para decidir.
-- Generacion de funciones Python con validacion automatica: `CODE` pasa la peticion al programador de 2B y el test runner comprueba los ejemplos incluidos en la peticion, con una ronda de correccion, lo que permite integrarlo en pipelines donde el codigo debe pasar pruebas antes de aceptarse.
-- Asistente de calculo dentro de un flujo de chat tecnico: el divisor separa la parte aritmetica de la parte textual y el escritor de 246M compone la respuesta, reinsertando los numeros calculados que haya omitido.
-- Prototipado de orquestacion multi-agente en local: `endas.py` solo requiere Python 3.10+ y un servidor Ollama, sin dependencias adicionales, y los nombres de modelo se configuran con las variables `ENDAS_DIVISOR`, `ENDAS_CODER`, `ENDAS_MATH` y `ENDAS_WRITER`.
-- Evaluacion comparativa de enrutado: el repositorio incluye el conjunto de 206 peticiones held-out para medir la precision del plan (195/206), util como referencia para investigar routers de tareas.
-- Despliegue en hardware de consumo: el sistema completo corre en una RTX 3060 Ti con respuestas de chat en torno a 6 s, adecuado para demos y entornos de desarrollo sin GPU de datacenter.
+- Asistentes de cálculo verificable: el divisor detecta la expresión aritmética, la delega al modelo matemático y la calculadora confirma cada operación, evitando los errores típicos de un modelo pequeño en productos grandes y porcentajes.
+- Enseñanza de matemáticas de primaria y secundaria: los problemas de palabras se resuelven por doble vía (texto y Python) y la respuesta final añade la explicación en lenguaje natural del escritor.
+- Generación de utilidades de código pequeñas: peticiones como validación de palíndromos o transformaciones de cadenas se generan y se comprueban contra los ejemplos dados antes de devolverse.
+- Local-first en hardware modesto: el sistema completo arranca con Ollama sobre una sola RTX 3060 Ti, lo que permite desplegar asistencia con ejecución de código en máquinas de sobremesa.
+- Prototipado de arquitecturas multiagente: el repositorio y `endas.py` sirven como referencia reproducible (sin dependencias salvo Python 3.10+ y Ollama) para experimentar con routers y grounded execution.
+- Enrutado de consultas mixtas en atención al cliente: el divisor separa preguntas numéricas de consultas de conocimiento y las despacha a componentes distintos con trazabilidad (`--trace`).
+- Sistemas donde no se puede confiar la aritmética a un LLM: pipelines que necesitan números exactos por requisitos contables o de ingeniería pueden fijar la ruta `CALC:` y auditar la ejecución.
 
 ## Benchmarks y rendimiento
 
-Cada prueba ejecuta los mismos problemas en Endas 2.5 Mini y en Quasar 3.0 2B aislado, ambos con Ollama y temperatura 0. El 2B responde la pregunta en bruto en modo no-thinking; en GSM8K tambien se ejecuto con thinking.
+Resultados publicados por el autor, todos con Ollama a temperatura 0. Las pruebas comparan Endas 2.5 Mini y Quasar 3.0 2B en solitario (modo sin razonamiento); GSM8K añade además la variante con razonamiento.
 
-| Test | Endas 2.5 Mini | Quasar 3.0 2B solo | 2B con thinking |
+| Prueba | Endas 2.5 Mini | Quasar 3.0 2B en solitario | 2B con razonamiento |
 |---|---:|---:|---:|
-| Aritmetica: 100 problemas generados (productos grandes, sumas, porcentajes, parentesis) | 96/100 | 53/100 | - |
+| Aritmética: 100 problemas generados | 96/100 | 53/100 | - |
 | GSM8K, problemas de test 100-199 | 77/100 | 73/100 | 68/100 |
-| HumanEval, primeras 100 tareas (codigo ejecutado contra los tests) | 66/100 | 64/100 | - |
-| Planes: 206 peticiones held-out, mismos tipos de tarea en el mismo orden | 195/206 | - | - |
+| HumanEval, 100 tareas (código ejecutado) | 66/100 | 64/100 | - |
+| Planes: 206 peticiones retenidas | 195/206 | - | - |
 
-El autor senala que solo la diferencia en aritmetica es claramente significativa; con 100 problemas, una diferencia de 2 a 5 puntos esta dentro del ruido. Los primeros 100 problemas de GSM8K se usaron para elegir la ruta de problemas en prosa, por lo que la evaluacion emplea los problemas 100-199. La primera version de la ruta de codigo, en la que el divisor reformulaba la peticion, obtuvo 55/100.
+Notas del autor: solo la brecha en aritmética es claramente significativa; con 100 problemas, 2 a 5 puntos de diferencia son ruido. Los primeros 100 problemas de GSM8K se usaron para elegir la ruta de problemas de palabras. La primera versión de la ruta de código, con reformulación de la petición por el divisor, obtuvo 55/100.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el divisor de 805M: en torno a 1,6 GB en bf16 (2 bytes por parametro) y aproximadamente 0,5-0,9 GB en cuantizaciones GGUF de 4-8 bits; el sistema completo suma un 2B, un 246M y un 8,1M adicionales.
-- GPU recomendadas: no se especifican modelos de datacenter; el autor reporta ejecucion en una RTX 3060 Ti.
-- Cabe en GPU de consumo: si, segun el dato del autor en RTX 3060 Ti; el tamano del repo (2,5 GB) es compatible con GPUs de 8 GB o superiores.
-- Opciones de despliegue: Ollama (flujo documentado con `ollama create` y Modelfile), llama.cpp mediante GGUF, transformers con safetensors y text-generation-inference (tags `text-generation-inference` y `endpoints_compatible`). vLLM no aparece en la informacion disponible.
-- Latencia y throughput: respuesta corta de chat en torno a 6 s en RTX 3060 Ti; los problemas en prosa tardan mas porque requieren varias llamadas a modelos y, en ocasiones, una pasada de thinking. No se publican cifras de tokens por segundo.
+- Divisor (805 M parámetros): ocupación aproximada de 0,8 a 1,7 GB de VRAM según cuantización, no cifrada oficialmente en la model card.
+- Sistema completo: el autor reporta unos 6 segundos por respuesta conversacional corta en una RTX 3060 Ti, lo que implica que cabe en GPU de consumo.
+- Componentes: 805 M (divisor) + 2B (programador) + 8,1 M (math) + 246 M (escritor); el tamaño del repositorio del divisor es de 2,5 GB.
+- Despliegue: Ollama es la vía documentada (`ollama create` con los Modelfiles; `endas.py` invoca el servidor local); también se anuncia compatibilidad con llama.cpp y text-generation-inference.
+- Variables de entorno `ENDAS_DIVISOR`, `ENDAS_CODER`, `ENDAS_MATH` y `ENDAS_WRITER` para sustituir modelos.
+- Latencia: los problemas de palabras tardan más que el chat, porque requieren varias llamadas a modelos y, a veces, una pasada de razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Endas 2.5 Mini (sistema) | ~3,06B totales (divisor 805M, coder 2B, math 8,1M, writer 246M) | no disponible | Aritmetica 96/100; GSM8K 77/100; HumanEval 66/100 | Apache 2.0 en el divisor; escritor bajo peticion | Hugging Face, Ollama |
-| Quasar 3.0 2B | 2B | no disponible | Aritmetica 53/100; GSM8K 73/100 (68/100 con thinking); HumanEval 64/100 | no disponible | Hugging Face |
-| Endas 2.5 Mini Writer | 246M | no disponible | No evaluado de forma independiente | acceso bajo peticion | Hugging Face, bajo peticion |
-| Quasar 3.2-Math-8.1M | 8,1M | no disponible | No evaluado de forma independiente; validado por calculadora | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Endas 2.5 Mini (sistema) | 3,06 B en equipo (805 M el divisor) | No disponible | Router + especialistas + calculadora/tests | Apache 2.0 en el divisor | Pública; escritor bajo solicitud |
+| Quasar 3.0 2B | 2 B | No disponible | Modelo monolítico | No disponible | Pública |
+| Quasar 3.2-Math-8.1M | 8,1 M | No disponible | Aritmética especializada | No disponible | Pública |
+| Endas 2.5 Mini Writer | 246 M | No disponible | Generación de respuesta | Acceso bajo solicitud | Restringida |
 
-No se dispone de datos de benchmarks de modelos externos a la familia Quasar en la informacion proporcionada.
+No hay comparaciones publicadas con sistemas de enrutado de terceros ni con modelos de tamaño similar ajenos a la familia Quasar.
 
 ## Limitaciones y advertencias
 
-- Chat: el escritor de 246M produce respuestas fluidas pero a veces inventa detalles o se repite; las respuestas conversacionales no superan a las de un modelo unico mas grande.
-- Velocidad: una respuesta corta de chat tarda unos 6 s en RTX 3060 Ti; los problemas en prosa requieren varias llamadas y, ocasionalmente, una pasada de thinking.
-- Peticiones mixtas: una peticion con varias preguntas a veces recibe un solo tipo de tarea en el plan.
-- Idioma: solo ingles; el divisor se entreno con peticiones en ingles.
-- Ejecucion de codigo: el runner no es un sandbox real, es una precaucion (subproceso `python -I -S`, limite de 10 s, imports restringidos, bloqueo de ficheros, procesos y red); debe usarse solo con peticiones de confianza.
-- Licencia: el divisor es Apache 2.0, pero el escritor Endas 2.5 Mini Writer es un fine-tune de Quasar 3.2-246M con acceso bajo peticion, lo que condiciona el uso comercial del sistema completo.
-- Riesgo de alucinacion: concentrado en la parte textual generada por el escritor; los numeros calculados y el codigo se reinsertan sin reescritura, pero el texto de acompanamiento puede contener afirmaciones no verificadas.
-- Significancia estadistica: las diferencias de 2-5 puntos en GSM8K y HumanEval estan dentro del ruido con 100 problemas, segun el propio autor.
-- Contexto: la longitud de contexto no esta documentada, lo que impide planificar cargas con ventanas largas sin medirla empiricamente.
+- Chat: el escritor de 246 M es fluido pero inventa detalles y se repite; las respuestas conversacionales no superan a las de un único modelo más grande.
+- Peticiones mixtas: a veces el plan solo genera una tarea para una petición con varias preguntas.
+- Idioma: exclusivamente inglés; el divisor se entrenó con peticiones en inglés.
+- Solo el divisor está en este repositorio; el escritor pertenece a otro repositorio con acceso bajo solicitud, por lo que la licencia del sistema completo no queda cubierta por este Apache 2.0.
+- El ejecutor de Python es una precaución, no un sandbox real: el autor recomienda usarlo solo con peticiones de confianza.
+- La ventana de contexto no está documentada, lo que impide prever el comportamiento con entradas largas.
+- Riesgo de alucinación en la ruta `TEXT:` y en la redacción del escritor; las rutas numéricas y de código están mitigadas por verificación externa.
+- Los resultados de HumanEval y GSM8K caen dentro del ruido estadístico frente al modelo 2B según el propio autor; la única ventaja clara es la aritmética.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Convergent-ch/Endas-2.5-Mini
+- Hugging Face: https://huggingface.co/Convergent-ch/Endas-2.5-Mini
+- Página del modelo en Convergent: https://convergent-web.vercel.app/models/endas-2-5-mini
+- Listado de modelos: https://convergent-web.vercel.app/models
+- Sobre el autor: https://convergent-web.vercel.app/about
 - Modelo base: https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
-- Escritor: https://huggingface.co/Convergent-ch/Endas-2.5-Mini-Writer
 - Programador: https://huggingface.co/Convergent-ch/Quasar-3.0-2B
-- Modelo aritmetico: https://huggingface.co/Convergent-ch/Quasar-3.2-Math-8.1M
+- Modelo matemático: https://huggingface.co/Convergent-ch/Quasar-3.2-Math-8.1M
+- Escritor: https://huggingface.co/Convergent-ch/Endas-2.5-Mini-Writer

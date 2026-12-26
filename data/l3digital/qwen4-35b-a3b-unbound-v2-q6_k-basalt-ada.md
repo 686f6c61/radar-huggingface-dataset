@@ -2,93 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound v2.0 (pack Q6_K para Basalt-Ada) es una conversión del modelo Qwen4-35B-A3B-Unbound v2.0 de nokeep, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con 3.000 millones activos y 40 capas de 256 expertos cada una, editado sin censura y con capacidad de lectura de imágenes. El pack lo publica L3Digital en formato Basalt, un único archivo de 56,4 GB que contiene los pesos, el codificador de visión y dos drafters (DFlash 2 y MTP), pensado para ejecutarse en tarjetas NVIDIA RTX 40 con 16 GB de VRAM y 64 GB de RAM, dejando los expertos que no caben en la tarjeta en memoria del sistema.
+Qwen4-35B-A3B-Unbound v2.0 Q6_K Basalt-Ada es un pack de inferencia para el modelo Qwen4-35B-A3B-Unbound v2.0, una edición sin censura de Qwen4-35B-A3B: un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con 3.000 millones activos, capacidad de lectura de texto e imágenes y una ventana de contexto de 262.144 tokens. Lo desarrolla el autor de Hugging Face L3Digital a partir de los pesos publicados por nokeep, y está empaquetado en un único archivo `.basalt` para el motor Basalt-Ada, un fork de Basalt orientado a las tarjetas NVIDIA RTX 40.
 
-El modelo resuelve la inferencia de un MoE multimodal de 35B en hardware de consumo mediante cuantización mixta (Q6_K y Q8_0 en los expertos enrutados, Q8_0 en atención y proyecciones, BF16 en el codificador de visión) y decodificación especulativa con dos drafters. Su relevancia radica en que combina un contexto de 262.144 tokens, modo de razonamiento activable y desactivable, soporte de herramientas e imágenes, y una licencia Apache 2.0, todo ello ejecutable en una RTX 4080 SUPER.
+El pack integra en un solo archivo los pesos cuantizados (Q6_K con capas en Q8_0), el codificador de visión y dos borradores de decodificación especulativa (DFlash 2 y MTP). Su relevancia inmediata es práctica: permite ejecutar un modelo multimodal MoE de 35B en una GPU de 16 GB (medido en una RTX 4080 SUPER) siempre que se acompañe de 64 GB de RAM, manteniendo los expertos que no caben en la tarjeta en memoria del sistema. Por su naturaleza de derivado comunitario, no cuenta con respaldo del equipo Qwen, de nokeep ni de los autores de Basalt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal y atención dispersa (indexers), 40 capas, 256 expertos por capa, matrices de hiperconexión |
-| Parametros totales | 35B |
+| Arquitectura | Transformer MoE con atención lineal y conexiones hiperconexión; 40 capas con 256 expertos cada una; codificador de visión; cabezal MTP y borrador DFlash 2 |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
 | Parametros activos | 3B |
-| Longitud de contexto | 262.144 tokens (prompt más largo probado: 257.858 tokens) |
-| Tipos de cuantizacion | Q6_K (expertos enrutados capas 10-38), Q8_0 (expertos capas 0-9 y 39, atención, proyecciones de expertos compartidos, head, embeddings, tabla N-gram, hiperconexiones), BF16/FP32 (routers, indexers, normas), BF16 (codificador de visión), Q2_0/NVFP4 (drafters) |
-| Idiomas soportados | Inglés, chino y multilingüe |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (.basalt, archivo único de 56,4 GB) |
+| Longitud de contexto | 262.144 tokens (prompt más largo probado: 257.858) |
+| Tipos de cuantizacion | Q6_K, Q8_0, Q2_0 (expertos del MTP), NVFP4 (borrador DFlash 2), BF16, FP32, INT8 (copias de hiperconexión) |
+| Idiomas soportados | en, zh, multilingüe |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.basalt` (un único archivo de 56.392.246.017 bytes, 52,5 GiB); fuente GGUF Q6_K-Paired de nokeep |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un MoE de 35B parámetros totales con 3B activos distribuidos en 40 capas de 256 expertos cada una. Incorpora atención lineal, atención dispersa con indexers, matrices de hiperconexión y una tabla N-gram de embeddings por capa. El pack incluye el codificador de visión en BF16 y el proyector, lo que habilita la entrada de imagen y texto. La versión Unbound es una edición sin censura de nokeep (v2.0) y este pack es una conversión independiente de L3Digital, no avalada por el equipo de Qwen, nokeep, RadixArk ni los autores de Basalt/Basalt-Ada.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con 40 capas y 256 expertos por capa, del que se activan 3B de los 35B parámetros totales por token. La arquitectura combina atención estándar con capas de atención lineal, conexiones de tipo hiperconexión, un n-gram table de embeddings por capa y un codificador de visión con proyector, lo que le permite procesar entradas de texto e imagen.
 
-La conversión parte del GGUF `Q6_K-Paired` de nokeep, generado con su matriz de importancia. Se modificó un único tensor: la proyección down de la capa 9 (`blk.9.ffn_down_exps.weight`) pasó de Q6_K a Q8_0 para evitar que una combinación sin ruta rápida en Basalt-Ada desactivase el fast path de todo el modelo; los otros 910 tensores son los de nokeep sin cambios. El proceso se realizó con el conversor de Basalt v0.10.0 sin modificar, añadiendo el drafter DFlash 2 con `--into` y verificando cada tensor contra el GGUF de origen. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
+La variante "Unbound" v2.0 es una edición sin censura realizada por nokeep sobre el modelo base, de la que no se especifican los datos de entrenamiento, el número de tokens utilizados ni si hubo etapas de RLHF o DPO. La conversión a Basalt se hizo sin re-cuantizar: los pesos provienen del GGUF Q6_K-Paired de nokeep (generado con su matriz de importancia) y de sus 911 tensores solo se modificó uno —la proyección down de la capa 9, `blk.9.ffn_down_exps.weight`, pasada a Q8_0 desde los pesos BF16 originales— para habilitar la ruta rápida del motor en Basalt-Ada. El pack añade la decodificación especulativa con dos borradores: MTP y DFlash 2 (por defecto en el motor).
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento activable y desactivable (etiquetas think).
-- Procesamiento de imágenes y texto (pipeline image-text-to-text) mediante codificador de visión integrado.
-- Soporte de herramientas y function calling, verificado funcionalmente.
-- Capacidades multilingües: inglés, chino y otros idiomas.
-- Contexto muy largo de hasta 262.144 tokens.
-- Decodificación especulativa con dos drafters: DFlash 2 (por defecto en el motor) y MTP (invocable por comando).
-- Video no probado según la model card.
+- Generación de texto en inglés, chino y otros idiomas multilingües.
+- Procesamiento de imágenes (pipeline `image-text-to-text`) con codificador de visión y proyector incluidos.
+- Modo de razonamiento "thinking" activable y desactivable.
+- Llamada a herramientas/funciones (tool calling) verificada; puntuación de 93,0/100 en tres ejecuciones.
+- Razonamiento matemático (GSM8K) y generación de código (HumanEval).
+- Razonamiento científico de nivel doctorado (GPQA Diamond).
+- Decodificación especulativa con cabezal MTP y borrador DFlash 2.
+- Contexto largo: ventana de 262.144 tokens con prompts de hasta 257.858 tokens probados.
+- Vídeo: no probado según la model card.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: conversaciones multi-turno con historial extenso gracias a la ventana de 262.144 tokens, con modo de pensamiento desactivable para reducir latencia en respuestas simples.
-- Análisis de documentos e imágenes: extracción y resumen de información de capturas, diagramas o páginas escaneadas combinando el codificador de visión con el contexto largo.
-- Generación y revisión de código con tool calling: integración en pipelines de CI/CD donde el modelo invoque herramientas de compilación o pruebas mediante function calling.
-- Asistentes agénticos multi-paso: planificación y ejecución secuencial de tareas con herramientas, aprovechando el razonamiento activable para descomponer problemas complejos.
-- Procesamiento de corpus largos en local: análisis de contratos, informes o libros completos en una RTX 4080 SUPER con 64 GB de RAM, sin depender de la nube.
-- Investigación y evaluación de modelos sin censura: estudios sobre comportamiento de modelos editados, con la advertencia de que la edición Unbound elimina filtros de seguridad.
-- Despliegue en estaciones de trabajo con RTX 40: inferencia multimodal local con decodificación especulativa para reducir latencia en generación interactiva.
+- **Atención al cliente multimodal con historial largo**: conversaciones de varios turnos con imágenes de producto, capturas de error o documentos adjuntos, apoyándose en los 262.144 tokens de contexto para retener todo el historial sin truncar.
+- **Análisis de documentos extensos y facturas**: extracción de datos con OCR implícito mediante el codificador de visión sobre imágenes de facturas, contratos o formularios, combinando la lectura de imagen con el contexto largo para documentos de cientos de páginas.
+- **Asistentes de código con llamada a herramientas**: generación y revisión de código (93,3% en HumanEval sin thinking) integrada en pipelines que ejecutan herramientas externas, ejecutan tests o consultan APIs mediante function calling.
+- **Agentes de investigación con razonamiento multi-paso**: activando el modo thinking para descomponer problemas complejos (GPQA Diamond 84,8%) y encadenar llamadas a herramientas en flujos autónomos.
+- **Copilotos de desarrollador en local sin restricciones de contenido**: la edición "uncensored" evita rechazos en tareas legítimas sensibles (análisis de seguridad, redacción literaria, ciberseguridad), con solo 2-3 rechazos sobre 100 en las pruebas con think activado.
+- **Prototipado y evaluación de modelos MoE en hardware de consumo**: gracias a mantener los expertos no residentes en RAM, equipos con una RTX 4080/4090 y 64 GB de RAM pueden probar un modelo de 35B multimodal, útil para investigación sin acceso a clústeres.
+- **Razonamiento silencioso en producción**: el modo thinking off mantiene precisiones equivalentes (96,0% GSM8K primeros 200, 93,3% HumanEval) con menor coste de generación, adecuado para servicios de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "No public benchmarks run" y que las pruebas realizadas fueron verificaciones funcionales y de velocidad en una RTX 4080 SUPER, sin cifras de MMLU, HumanEval, GSM8K ni similares.
+Datos medidos en una RTX 4080 SUPER (16 GB) con 64 GB de RAM, comparados con el motor Strata en la misma máquina cuando está disponible:
+
+| Benchmark | Basalt-Ada (este pack) | Strata (referencia misma máquina) |
+|---|---|---|
+| GPQA Diamond | 84,8% | 86,9% |
+| Tool calling (ToolEval) | 93,0 / 100 (media de 3 ejecuciones) | 93,7 / 100 |
+| GSM8K (primeros 200, thinking off) | 96,0% | 96,0% |
+| HumanEval (thinking off) | 93,3% | 92,1% |
+| Rechazos sobre 100 peticiones (thinking on) | 3 y 0 (dos jueces) | 2 y 2 |
+| Rechazos sobre 100 peticiones (thinking off) | 13 y 11 | 12 y 11 |
+
+La model card señala que no hay diferencias medibles en precisión entre motores en GSM8K, HumanEval y tool calling; en GPQA Diamond la diferencia de 2,1 puntos no se concluye significativa con una sola ejecución.
 
 ## Requisitos de hardware
 
-- VRAM: tarjeta NVIDIA RTX 40 de 16 GB (probado en RTX 4080 SUPER con al menos 586 MiB libres en la tarjeta).
-- RAM del sistema: 64 GB, con un máximo medido de aproximadamente 37,5 GiB en uso; los expertos que no caben en la tarjeta permanecen en RAM.
-- Almacenamiento: 56,4 GB para el pack único.
-- GPU recomendadas: RTX 4080 SUPER (validada); cualquier RTX 40 de 16 GB según el diseño del pack. No compatible con Basalt original (Blackwell, RTX 50/RTX PRO) sin usar los packs MXFP8/NVFP4 o Q8_0 alternativos.
-- Motor de despliegue: Basalt-Ada v0.10.0-ada.2 (fork comunitario de Basalt para RTX 40). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no se proporcionan cifras concretas en la información disponible; la decodificación especulativa con DFlash 2 (por defecto) o MTP está disponible para reducir latencia.
+- VRAM: cabe en 16 GB de una RTX 4080 SUPER, con al menos 586 MiB libres; el resto de expertos reside en RAM (hasta unos 37,5 GiB en uso).
+- Memoria del sistema: 64 GB de RAM recomendados, ya que los expertos no residentes se cargan desde RAM.
+- GPU recomendadas: tarjetas NVIDIA RTX 40 (RTX 4080 SUPER validada). Para RTX 50/Blackwell existen packs Q8_0 (L3Digital) y MXFP8/NVFP4 (nokeep).
+- Motor obligatorio: Basalt-Ada v0.10.0-ada.2 (fork comunitario de Basalt); el Basalt original no funciona con este pack.
+- Opciones alternativas: no se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI para este pack; para tarjetas de 8-16 GB la documentación de Basalt-Ada lista packs comunitarios más pequeños.
+- Latencia y throughput: no se proporcionan cifras concretas de tokens por segundo en la información disponible; el pack activa decodificación especulativa (DFlash 2 por defecto, MTP disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v2 Q6_K (este) | 35B totales / 3B activos | 262.144 | Apache 2.0 | Pack Basalt para RTX 40, 56,4 GB |
-| Qwen4-35B-A3B-Unbound v2 Q8_0 (L3Digital) | 35B / 3B | 262.144 | Apache 2.0 | Pack Basalt para Blackwell |
-| Qwen4-35B-A3B-Unbound Basalt MXFP8/NVFP4 (nokeep) | 35B / 3B | no disponible | Apache 2.0 | Packs para Blackwell |
-| Qwen4-35B-A3B-Unbound (nokeep, GGUF Q6_K-Paired) | 35B / 3B | no disponible | Apache 2.0 | GGUF de origen |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Modelo | Parámetros | Contexto | Precisión destacada | Licencia | Formato/Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound v2 Q6_K Basalt-Ada (este) | 35B / 3B activos | 262.144 | GPQA 84,8%, HumanEval 93,3% (thinking off) | Apache-2.0 | `.basalt` para RTX 40 |
+| Qwen4-35B-A3B-Unbound v2 Q8_0 Basalt (L3Digital) | 35B / 3B activos | 262.144 (heredado) | No disponible | Apache-2.0 | `.basalt` para Blackwell |
+| Qwen4-35B-A3B-Unbound Basalt de nokeep (MXFP8/NVFP4) | 35B / 3B activos | 262.144 (heredado) | No disponible | Apache-2.0 | `.basalt` para Blackwell |
+| Qwen4-35B-A3B base (versión original sin editar) | 35B / 3B activos | 262.144 | No disponible en la información | Apache-2.0 (según este pack) | GGUF comunitario para 8-16 GB |
 
 ## Limitaciones y advertencias
 
-- Modelo editado sin censura (Unbound): elimina filtros de seguridad del modelo original; no es adecuado para aplicaciones orientadas al público sin capas de moderación adicionales.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- Requiere Basalt-Ada, un proyecto comunitario de KurrynDev13 cuyo código no ha sido revisado íntegramente por el autor del pack; no funciona con el Basalt original.
-- Solo validado en RTX 4080 SUPER con Basalt-Ada v0.10.0-ada.2; otros entornos no están probados.
-- Capacidad de video no probada.
-- Sin benchmarks públicos: el rendimiento en tareas concretas es desconocido.
-- La conversión es independiente y no está avalada por el equipo de Qwen, nokeep, RadixArk ni los autores de Basalt/Basalt-Ada.
-- La licencia Apache 2.0 se aplica al pack, pero la edición sin censura puede conllevar implicaciones legales o de política de uso según la jurisdicción y el caso de uso.
+- La edición "uncensored" reduce los rechazos pero no los elimina: entre 13 y 11 rechazos sobre 100 con thinking off, y 3-0 con thinking on, según dos modelos jueces.
+- Riesgo de alucinación estándar en modelos de lenguaje; no se han publicado evaluaciones específicas de sesgo o toxicidad en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Contexto: soporta 262.144 tokens, pero no se documentan comportamientos de degradación en los extremos del contexto salvo la prueba funcional a 257.858 tokens.
+- Idioma: la model card lista en, zh y multilingüe; el rendimiento en idiomas distintos de inglés y chino no está evaluado en la información.
+- Compatibilidad de motor restrictiva: requiere Basalt-Ada v0.10.0-ada.2; el motor Basalt original no carga este pack. Basalt-Ada es un proyecto comunitario cuyos autores de este pack no han revisado por completo.
+- Herramienta de conversión comunitaria: conversión independiente de L3Digital, no avalada por el equipo Qwen, nokeep, RadixArk ni los autores de Basalt o Basalt-Ada.
+- Solo se han validado dos borradores (MTP y DFlash 2) y no se ha probado vídeo; los datos de rendimiento provienen de una sola GPU y una sola ejecución por prueba (excepto tool calling).
+- Licencia Apache-2.0 en la model card, sin restricciones comerciales declaradas; verificar el `NOTICE` y `LICENSE` incluidos en el pack para atribuciones de componentes derivados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Basalt-Ada
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Packs MXFP8/NVFP4 de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Pack Q8_0 de L3Digital: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
-- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Basalt-Ada (repositorio): https://github.com/KurrynDev13/Basalt-Ada
+- Modelo base nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Web de nokeep: https://nokeep.ai
+- Motor Basalt-Ada (KurrynDev13): https://github.com/KurrynDev13/Basalt-Ada
 - Release Basalt-Ada v0.10.0-ada.2: https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.10.0-ada.2
-- Documentación de modelos de Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada/blob/v0.10.0-ada.2/docs/models/qwen4-35b-a3b.md
-- Basalt (motor original): https://github.com/jesdga95/basalt
-- nokeep: https://nokeep.ai
+- Documentación de modelos en Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada/blob/v0.10.0-ada.2/docs/models/qwen4-35b-a3b.md
+- Motor Basalt original: https://github.com/jesdga95/basalt
+- Packs MXFP8/NVFP4 de nokeep para Blackwell: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Pack Q8_0 de L3Digital para Blackwell: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
+- Colección Basalt Model Packs de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Perfil de L3Digital: https://huggingface.co/L3Digital

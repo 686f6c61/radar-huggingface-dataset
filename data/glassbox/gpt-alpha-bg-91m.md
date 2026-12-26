@@ -1,113 +1,127 @@
 # glassbox/gpt-alpha-bg-91m
 
 ## Resumen
+gpt-alpha-bg-91m es un modelo de lenguaje GPT de 91,26 millones de parámetros entrenado desde cero sobre texto en búlgaro por el desarrollador glassbox. Su propósito no es generar texto ni responder instrucciones, sino puntuar fluidez: compara dos frases en búlgaro y decide cuál es más natural calculando la perplejidad de cada una, de forma completamente offline sobre CPU.
 
-`gpt-alpha-bg-91m` es un modelo de lenguaje decoder-only de 91,26 millones de parámetros entrenado desde cero (sin inicialización preentrenada) sobre texto en búlgaro por el autor `glassbox`, con una base de código al estilo nanoGPT. Su propósito declarado no es generar texto de calidad, sino actuar como juez de fluidez en búlgaro mediante perplejidad: puntúa y ordena candidatos producidos por otros sistemas (OCR, ASR, traducción automática) en lugar de escribirlos.
+El modelo se publica bajo licencia MIT, con pesos en safetensors y en formato PyTorch, y está pensado como herramienta de filtrado y ordenación de salidas de OCR, reconocimiento de voz o traducción automática. Su interés radica en que, pese a su tamaño reducido (28 y 47 veces menor que los BgGPT de INSAIT), consigue una precisión de preferencia por pares superior en la tarea concreta de juicio de fluidez.
 
-La relevancia del modelo radica en su relación coste/rendimiento para una tarea muy concreta: en pares de error/corrección del corpus `thebogko/bulgarian-grammar-mistakes`, alcanza un 92,3 % de precisión de preferencia emparejada en 26 pares curados, un resultado estadísticamente comparable al de Gemini (`gemini-3.5-flash`, 88,5 %) ejecutándose de forma offline en CPU. Es, por tanto, una alternativa gratuita y local a una llamada a API para filtrar texto búlgaro corrupto o generado por bots.
-
-Es un modelo base sin ajuste de instrucciones, con vocabulario de 8192 tokens y embeddings de dimensión 768, distribuido en safetensors y en un checkpoint PyTorch con su propia configuración. No es compatible con `transformers`.
+La longitud de contexto es muy limitada (256 tokens), no es compatible con la librería `transformers` y no dispone de ajuste por instrucciones, por lo que su uso está restringido a un pipeline de puntuación muy específico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo nanoGPT), head LM atada a los embeddings |
+| Arquitectura | GPT (decoder-only transformer) entrenado desde cero |
 | Parametros totales | 91.263.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (las evaluaciones usan ventanas de 256 tokens) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | búlgaro (bg) |
 | Licencia | MIT |
-| Formato de pesos | safetensors y checkpoint PyTorch (state dict con config embebida) |
+| Formato de pesos | safetensors y state dict de PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
+Se trata de un transformer decoder-only de la familia GPT, con vocabulario de 8192 tokens y dimensión de embedding de 768 (la matriz `token_embedding_table.weight` tiene forma `[8192, 768]`). La cabeza de salida del modelo de lenguaje está atada (tied) a la matriz de embedding y se almacena una sola vez bajo el nombre de esta. El checkpoint se distribuye con su propio `config.json` y no es compatible con `transformers`; el código de carga (`load()` en `model.py`) devuelve un `torch.nn.Module` convencional.
 
-Se trata de un transformer decoder-only entrenado desde cero en un código base de tipo nanoGPT, sin inicialización a partir de ningún modelo preentrenado. La configuración resuelta se distribuye en `config.json`, con todos los interruptores explícitos en lugar de depender de una tabla de valores por defecto. El vocabulario tiene 8192 tokens y la dimensión de embedding es 768 (`token_embedding_table.weight` con forma `[8192, 768]`). La cabeza del modelo de lenguaje está atada a la matriz de embeddings, por lo que se almacena una sola vez bajo el nombre del embedding.
-
-El entrenamiento se realizó sobre el corpus `hasankursun/bulgarian-corpus-33b`. No se dispone de información sobre el número exacto de tokens procesados, la composición detallada del dataset ni sobre si se aplicaron fases de RLHF o DPO; la model card no menciona ajuste por preferencias ni instrucciones, y describe explícitamente el modelo como base LM sin instruction tuning. El autor publica siete checkpoints y una implementación de carga (`bg-eval`) verificada como bit-idéntica a la del entrenamiento (diferencia máxima de logit `0.000e+00`).
+El entrenamiento se realizó desde cero sobre el corpus `hasankursun/bulgarian-corpus-33b`, según declara el autor. No se especifican en la información disponible el número total de tokens vistos, la composición detallada del dataset ni si hubo fases de RLHF o DPO; el hecho de que el modelo no siga instrucciones sugiere que no se aplicó ajuste por instrucciones. La pérdida de validación reportada es 2,6689, valor comparable solo entre modelos que comparten el mismo tokenizador. El autor advierte que parte del texto de evaluación empleado en la comparativa de modelado de lenguaje estaba presente en los datos de entrenamiento (26 de 760 frases procedían de un shard de Wikipedia y 132 de 773 mostraban solapamiento parcial con shards de web-crawl), por lo que su puntuación en ese conjunto no es directamente comparable.
 
 ## Capacidades
-
-- Generación de texto en búlgaro como modelo base (sin ajuste de instrucciones).
-- Puntuación de fluidez mediante perplejidad sobre texto búlgaro.
-- Ordenación (reranking) de pares de candidatos: dada una oración errónea y su corrección, asigna mayor probabilidad a la correcta.
-- Evaluación de salidas de OCR, ASR y traducción automática para detectar texto corrupto.
-- Detección de texto generado por bots o malformado en búlgaro.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no; solo búlgaro.
-- Capacidades especiales: no dispone de modo de razonamiento, visión ni audio.
+- Puntuación de fluidez por perplejidad: compara dos frases en búlgaro y determina cuál es más fluida.
+- Modelado de lenguaje en búlgaro: calcula pérdida y bits por carácter (bpc) sobre texto.
+- Funcionamiento offline sobre CPU, sin dependencias de servicios externos.
+- Ejecución con solo PyTorch (el repositorio `bg-eval` usa únicamente torch).
+- No sigue instrucciones, no genera texto arbitrario de forma fiable y no responde preguntas.
+- Sin soporte de tool calling, agentes, visión, audio ni razonamiento multi-paso.
+- Ventana de contexto de 256 tokens, insuficiente para documentos largos.
+- No es un detector de alfabeto ni de texto basura: el búlgaro romanizado puede puntuar mejor que el cirílico natural.
 
 ## Casos de uso
-
-- Control de calidad de OCR en búlgaro: el modelo puntúa líneas de texto extraídas de documentos escaneados y ordena las hipótesis rivales de un motor de OCR, permitiendo descartar las transcripciones con perplejidad anómala antes de indexarlas.
-- Validación de transcripciones ASR: tras el reconocimiento de voz en búlgaro, se comparan n-best listas y se elige la hipótesis con menor perplejidad, lo que reduce errores gramaticales y de concordancia sin necesidad de GPU.
-- Reranking en traducción automática: entre varias traducciones candidatas al búlgaro, el modelo selecciona la más fluida puntuando cada hipótesis, útil como etapa final de un pipeline de MT.
-- Filtrado de contenido generado por bots: en foros o comentarios, el modelo puede marcar texto búlgaro sospechosamente malformado o incoherente comparándolo con texto humano de referencia.
-- Puerta de fluidez en pipelines de datos: durante la curación de corpus en búlgaro, se usa para descartar documentos con perplejidad elevada antes de incluirlos en un conjunto de entrenamiento.
-- Evaluación offline en CPU: al ejecutarse en CPU sin dependencias de API, sirve como juez de referencia reproducible en pruebas de regresión de sistemas de texto en búlgaro.
+- Filtrado de salidas de OCR: el modelo puntúa pares de frases candidatas y permite descartar transcripciones corruptas eligiendo la variante con menor perplejidad, operando en CPU sin coste de GPU.
+- Selección de hipótesis en reconocimiento de voz: entre varias transcripciones candidatas de un mismo audio, se ordena por fluidez para quedarse con la más natural, aprovechando que el modelo solo necesita ventanas de 256 tokens.
+- Ordenación de traducciones automáticas: dado un texto original y varias traducciones al búlgaro, el modelo compara las hipótesis y señala la más fluida, lo que resulta útil como re-ranker en pipelines de traducción.
+- Detección de texto generado o garbled en búlgaro: el autor indica explícitamente este uso para marcar texto sin sentido o generado por bots, comparando la frase sospechosa con una alternativa de referencia.
+- Evaluación interna de modelos de lenguaje en búlgaro: permite medir bpc y preferencia de fluidez sobre conjuntos propios, como hace el autor con los modelos BgGPT, en un entorno reproducible y sin GPU.
+- Control de calidad en corpus de entrenamiento: filtrar pares de frases extraídas de web-crawl o de libros para eliminar las variantes menos naturales antes de incorporarlas a un dataset.
+- Detección de errores gramaticales o de ortografía: con pares errónea/corregida, el modelo acierta cuál es la correcta en el 92,3 % de 26 pares curados y en el 100 % de 200 pares aleatorios.
 
 ## Benchmarks y rendimiento
-
-Resultados declarados por el autor (no verificados por un tercero):
+Los resultados que siguen son los declarados por el autor en el model-index y en la model card; ninguno está verificado de forma independiente.
 
 | Tarea / dataset | Métrica | Valor |
 |---|---|---|
-| `thebogko/bulgarian-grammar-mistakes` | Precisión de preferencia emparejada | 92,3 |
-| `thebogko/bulgarian-grammar-mistakes` | AUC | 0,77 |
-| EXAMS (bg, zero-shot) | Accuracy | 27,85 |
+| thebogko/bulgarian-grammar-mistakes | paired preference accuracy | 92,3 |
+| thebogko/bulgarian-grammar-mistakes | AUC | 0,77 |
+| EXAMS (bg, zero-shot) | accuracy | 27,85 |
 
-Comparativa de juicio de fluidez publicada en la model card:
+Comparativa de juicio de fluidez frente a BgGPT (mismo texto de evaluación, ventanas de 256 tokens, misma función de puntuación, mismo dispositivo):
+
+| Modelo | Parámetros | Bits por carácter (~49,5k caracteres) | Preferencia de fluidez (2000 pares) |
+|---|---|---|---|
+| gpt-alpha-bg-91m | 91,26M | 1,3041 | 0,9305 |
+| BgGPT-Gemma-2-2.6B-IT | 2,61B | 1,1600 | 0,9175 |
+| BgGPT-Gemma-3-4B-IT | 4,30B | 1,1683 | 0,846 |
+
+Prueba exacta de McNemar sobre los 2000 pares:
+
+| Oponente | Solo este modelo | Solo el oponente | Discordantes | p |
+|---|---|---|---|---|
+| Gemma-2-2.6B | 79 | 53 | 132 | 0,0292 |
+| Gemma-3-4B | 225 | 56 | 281 | ≈0 |
+
+El autor señala que frente a Gemma-2-2.6B la ventaja es significativa a 0,05 pero no bajo corrección de Bonferroni para dos comparaciones (0,025), y que ambos oponentes son modelos instruct, lo que puede descalibrar la verosimilitud de texto crudo. Tampoco se probaron modelos BgGPT más grandes (hasta Gemma-3-27B).
+
+Comparativa frente a jueces LLM en pares de error/corrección de `thebogko/bulgarian-grammar-mistakes` y `thebogko/bulgarian-spelling-mistakes` (11 tipos de error):
 
 | Juez | 26 pares curados | 200 pares aleatorios |
 |---|---|---|
-| Este modelo (91,26M), perplejidad | 92,3 % (81–100), AUC 0,77 | 100,0 % (98,2–100), AUC 0,85 |
-| Gemini (`gemini-3.5-flash`) | 88,5 % (77–100), AUC 0,85 | 98,0 % (96,3–99,5), AUC 0,94 |
-| qwen2.5:3b | 65,4 % (56–75), AUC 0,63 | 69,2 % (65,5–73,0), AUC 0,65 |
+| gpt-alpha-bg-91m (91,26M), perplejidad | 92,3 % (81–100), AUC 0,77 | 100,0 % (98,2–100), AUC 0,85 |
+| Gemini (gemini-3.5-flash), independiente | 88,5 % (77–100), AUC 0,85 | 98,0 % (96,3–99,5), AUC 0,94 |
+| qwen2.5:3b, independiente | 65,4 % (56–75), AUC 0,63 | 69,2 % (65,5–73,0), AUC 0,65 |
 
-Comparativa frente a BgGPT (mismo texto reservado, ventanas de 256 tokens, misma función de puntuación):
+En los 26 pares curados el modelo acierta 24 (p < 0,0001). Los intervalos de confianza se solapan con los de Gemini: este modelo lidera en precisión por pares y Gemini en AUC. El conjunto de 200 pares aleatorios es más fácil (frases de hasta 120 caracteres).
 
-| | Este modelo (91,26M) | BgGPT-Gemma-2-2.6B-IT | BgGPT-Gemma-3-4B-IT |
+Modelado de lenguaje (bits por carácter sobre texto reservado):
+
+| Modelo | Parámetros | Corpus | bpc |
 |---|---|---|---|
-| Parámetros | 91,26M | 2,61B | 4,30B |
-| Bits por carácter (~49,5k caracteres) | 1,3041 | 1,1600 | 1,1683 |
-| Preferencia de fluidez, 2000 pares | 0,9305 | 0,9175 | 0,846 |
+| Hermano de corpus mixto | 29,37M | mixto, 672M tokens | 1,9339 |
+| Modelo anterior de la era de libros | 29,36M | ficción | 2,1304 |
+
+El propio modelo no aparece en esa tabla porque parte del texto de evaluación estaba en sus datos de entrenamiento.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con 91,26M de parámetros en fp32 el peso ocupa aproximadamente 365 MB, y en fp16 unos 183 MB.
-- GPU recomendadas: no disponibles; el modelo está diseñado para ejecutarse en CPU.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: carga mediante el repositorio `bg-eval` (solo PyTorch) o directamente con `safetensors.torch.load_file`. No es compatible con `transformers`, por lo que no se integra directamente en vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: el autor declara explícitamente que el modelo funciona offline en CPU para puntuar pares de frases; con 91,26M de parámetros, el checkpoint se maneja sin problemas en memoria de sistema.
+- VRAM estimada: no disponible de forma explícita; por el tamaño (91,26M de parámetros en precisión típica de 2 bytes) la huella de pesos ronda los cientos de megabytes, muy por debajo de cualquier GPU de consumo.
+- Cabe en cualquier GPU consumer, incluidas RTX 3060, RTX 4060 y RTX 4090, y también en portátiles sin GPU dedicada.
+- No se recomienda emplear frameworks como vLLM, TGI o llama.cpp: el modelo no es compatible con `transformers` y se distribuye con su propio cargador (`bg-eval`, solo torch) y como safetensors cargable con `safetensors.torch.load_file`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en fluidez búlgara | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `gpt-alpha-bg-91m` | 91,26M | no disponible | 92,3 % en 26 pares curados; 0,9305 en 2000 pares | MIT | Hugging Face y GitHub (`bg-eval`) |
-| BgGPT-Gemma-2-2.6B-IT | 2,61B | no disponible | 0,9175 en 2000 pares | no disponible | Hugging Face (INSAIT-Institute) |
-| BgGPT-Gemma-3-4B-IT | 4,30B | no disponible | 0,846 en 2000 pares | no disponible | Hugging Face (INSAIT-Institute) |
-| qwen2.5:3b | 3B | no disponible | 65,4 % en 26 pares curados | no disponible | Ollama |
+| Modelo | Parámetros | Contexto | Fluidez (2000 pares) | bpc | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| gpt-alpha-bg-91m | 91,26M | 256 tokens | 0,9305 | 1,3041 | MIT | safetensors y PyTorch |
+| BgGPT-Gemma-2-2.6B-IT | 2,61B | no disponible | 0,9175 | 1,1600 | no disponible | Hugging Face (INSAIT) |
+| BgGPT-Gemma-3-4B-IT | 4,30B | no disponible | 0,8460 | 1,1683 | no disponible | Hugging Face (INSAIT) |
+
+Respecto a los dos BgGPT, este modelo es entre 28 y 47 veces más pequeño, pierde en modelado de lenguaje general (0,144 bpc frente al mejor de los dos) pero gana en preferencia de fluidez por pares, con significancia estadística a 0,05 frente a Gemma-2-2.6B y prácticamente nula frente a Gemma-3-4B.
 
 ## Limitaciones y advertencias
-
-- Es un modelo base sin ajuste de instrucciones: no corrige texto ni responde preguntas; solo puntúa y ordena candidatos.
-- No es un detector de escritura ni de texto sin sentido: al entrenarse con datos web, el búlgaro romanizado puede obtener mejor puntuación que el cirílico natural.
-- Solo compara candidatos búlgaros entre sí; no funciona como evaluador multilingüe.
-- Riesgo de alucinación relevante si se usa para generación libre, ya que no ha recibido ajuste por instrucciones ni preferencias.
-- El resultado de 100,0 % en los 200 pares aleatorios corresponde a una porción más fácil y con saturación de ambos jueces; el autor recomienda citar la columna de 26 pares curados.
-- El modelo no es compatible con `transformers`, lo que limita su integración en herramientas estándar.
-- Licencia MIT: permite uso comercial, pero no se han publicado análisis de sesgos ni evaluaciones de seguridad.
-- El accuracy de 27,85 en EXAMS zero-shot indica un conocimiento factual limitado, coherente con su tamaño y su orientación a fluidez.
+- Solo ordena texto: no escribe, no corrige y no genera respuestas fiables.
+- No sigue instrucciones y carece de conocimiento factual utilizable; la precisión de 27,85 % en EXAMS (zero-shot) refleja esta limitación.
+- Ventana de contexto de 256 tokens, muy corta: no admite análisis de documentos largos ni conversaciones multi-turno.
+- Riesgo de alucinación en generación libre: al no estar ajustado por instrucciones, sus continuaciones no deben tratarse como factuales.
+- El búlgaro romanizado puede obtener mejores puntuaciones que el cirílico natural, por lo que no sirve como detector de alfabeto ni de texto corrupto por sí solo.
+- Sesgos derivados del corpus de entrenamiento: no se detalla su composición, lo que dificulta evaluar el sesgo de dominio ni el efecto de la contaminación por web-crawl.
+- Parte del texto de evaluación del que se extraen referencias estaba presente en los datos de entrenamiento, lo que invalida comparaciones directas de modelado de lenguaje sobre ese conjunto.
+- La licencia MIT permite uso comercial sin restricciones, pero el modelo no es compatible con `transformers`, lo que obliga a integrar el cargador propio o a gestionar safetensors manualmente.
+- Los resultados publicados no están verificados de forma independiente y el autor reconoce que la ventaja frente a BgGPT-Gemma-2-2.6B no sobrevive a una corrección de Bonferroni.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/glassbox/gpt-alpha-bg-91m
-- Repositorio de carga y evaluación: https://github.com/iksnerd/bg-eval
-- Dataset de entrenamiento: https://huggingface.co/datasets/hasankursun/bulgarian-corpus-33b
+- Modelo en Hugging Face: https://huggingface.co/glassbox/gpt-alpha-bg-91m
+- Repositorio de código y evaluación: https://github.com/iksnerd/bg-eval
+- Dataset del corpus: https://huggingface.co/datasets/hasankursun/bulgarian-corpus-33b
 - Dataset de errores gramaticales: https://huggingface.co/datasets/thebogko/bulgarian-grammar-mistakes
 - Dataset de errores ortográficos: https://huggingface.co/datasets/thebogko/bulgarian-spelling-mistakes
 - Dataset EXAMS: https://huggingface.co/datasets/mhardalov/exams
-- BgGPT (INSAIT): https://huggingface.co/INSAIT-Institute
+- Modelos BgGPT de INSAIT: https://huggingface.co/INSAIT-Institute

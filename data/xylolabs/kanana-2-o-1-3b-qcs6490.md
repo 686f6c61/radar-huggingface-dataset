@@ -2,100 +2,103 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-QCS6490 es una distribucion cuantizada del modelo multimodal kakaocorp/kanana-2-o-1.3b, preparada por Xylolabs para ejecutarse sobre la NPU Hexagon (HTP v68) de la plataforma Qualcomm QCS6490 DragonWing. No es un modelo nuevo: es un empaquetado de binarios de contexto QNN (Qualcomm Neural Network) que incluye el decodificador de texto en W4A16, la torre de vision en W8A16 a resolucion 384x384 y la torre de audio en W8A16.
+kanana-2-o-1.3b-QCS6490 es una compilación de binarios de contexto QNN (Qualcomm Neural Network) del modelo multimodal kakaocorp/kanana-2-o-1.3b, publicada por Xylolabs para ejecutarse sobre la NPU Hexagon de Qualcomm. El modelo base es un transformer omni (texto, visión y audio) de 1.3 mil millones de parámetros desarrollado por Kakao Corp, con soporte para coreano e inglés. Esta versión concreta no distribuye pesos en formato estándar, sino artefactos ONNX Runtime QNN precompilados para el SoC QCS6490 (Hexagon HTP v68).
 
-El modelo base es un modelo omni (texto, imagen y audio) de 1.300 millones de parametros orientado a conversacion, con soporte de coreano e ingles. El interes de esta version concreta es que permite inferencia local en hardware de borde Qualcomm sin GPU dedicada, con un decodificador de 740 MB y una ventana de contexto de 1024 tokens.
+El interés de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo multimodal de 1.3B en hardware de borde con NPU dedicada: el decodificador de texto en W4A16 ocupa 740 MB, la torre de visión en W8A16 ocupa 129.2 MB y la torre de audio en W8A16 ocupa 121.8 MB. La ventana de contexto está limitada a 1024 tokens, lo que la convierte en una opción orientada a aplicaciones embebidas de baja latencia más que a razonamiento de contexto largo.
 
-Su relevancia practica es acotada pero clara: sirve como referencia reproducible para desplegar modelos multimodales pequenos en dispositivos con NPU, con cifras de rendimiento medidas y verificadas por el autor en el propio SoC.
+La relevancia actual es doble: por un lado, muestra el ecosistema emergente de cuantización específica para aceleradores de borde (QNN, Hexagon) frente a las rutas habituales de GGUF o safetensors; por otro, sirve como referencia reproducible de despliegue multimodal en dispositivos con NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo omni multimodal (texto + vision + audio) con decodificador transformer; empaquetado como binarios QNN para Hexagon NPU |
-| Parametros totales | 1.3B (segun el nombre del modelo base) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 1024 tokens (ctx_len del decodificador cuantizado) |
-| Tipos de cuantizacion | Decodificador W4A16 con KV en UINT8; torres de vision y audio en W8A16 |
-| Idiomas soportados | Coreano (ko) e ingles (en) |
-| Licencia | kanana-open-license (Kanana Open License Agreement) |
-| Formato de pesos | Binarios de contexto QNN (ONNX Runtime con onnxruntime-qnn); repositorio de 1.9 GB |
-| Hardware objetivo | Qualcomm QCS6490 DragonWing, Hexagon HTP v68 |
-| Tamano de binarios | Texto 740 MB (AR=1), vision 129.2 MB, audio 121.8 MB |
+| Arquitectura | Transformer multimodal (texto, visión, audio); detalles internos no disponibles |
+| Parametros totales | 1.3B (según nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
+| Tipos de cuantizacion | Texto: W4A16 + KV UINT8; visión: W8A16; audio: W8A16 |
+| Idiomas soportados | Coreano (ko), inglés (en) |
+| Licencia | Kanana Open License (license: other) |
+| Formato de pesos | Binarios QNN context (ONNX Runtime QNN); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, kakaocorp/kanana-2-o-1.3b, es un modelo multimodal de la familia Kanana 2 de Kakao Corp. que acepta entradas de texto, imagen y audio y produce texto. La informacion disponible no detalla la arquitectura interna exacta del modelo base (tipo de encoder visual, encoder de audio o mecanismo de fusion), ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO.
+El modelo base kakaocorp/kanana-2-o-1.3b es un transformer multimodal que integra tres torres: un decodificador de texto, una torre de visión (entrada 384x384) y una torre de audio. La versión publicada por Xylolabs no incluye información sobre el dataset de entrenamiento, número de tokens, ni si hubo fases de RLHF o DPO; la model card se centra exclusivamente en el proceso de cuantización y compilación para QNN.
 
-La contribucion de esta distribucion es la cuantizacion y compilacion a binarios QNN para la NPU Hexagon. El decodificador de texto se cuantiza a W4A16 con cache KV en UINT8 y se compila con longitud de contexto fija de 1024 tokens. Las torres de vision (a 384x384) y de audio se mantienen en W8A16, presumiblemente para preservar la fidelidad numerica en las etapas sensibles de percepcion. El autor reporta paridad exacta en coreano e ingles para el decodificador y similitud coseno de 0.9860 (vision) y 0.9907 (audio) frente a la referencia.
+La innovación técnica destacable de esta ficha es el pipeline de cuantización y compilación: el decodificador de texto se cuantiza a W4A16 con caché KV en UINT8, mientras que las torres de visión y audio se mantienen en W8A16 para preservar fidelidad numérica. Los binarios resultantes se ejecutan sobre Hexagon HTP v68 en modo `burst`. La model card reporta paridad exacta en coreano e inglés para el decodificador de texto, y similitud coseno de 0.9860 (visión) y 0.9907 (audio) frente al modelo sin cuantizar.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Comprension de imagen (image-text-to-text) con torre de vision a 384x384.
-- Comprension de audio con torre de audio dedicada (5,12 s de audio procesados en 63,9 ms en el SoC de referencia).
-- Razonamiento multimodal basico dentro de una ventana de contexto de 1024 tokens.
-- Ejecucion local en NPU Qualcomm Hexagon mediante ONNX Runtime con el execution provider QNN.
-- No se documenta soporte de tool calling, function calling, modo de razonamiento extendido ni capacidades de agentes multi-paso.
+- Generación de texto conversacional en coreano e inglés.
+- Comprensión de imágenes (image-text-to-text) con torre de visión de 384x384.
+- Comprensión de audio mediante torre dedicada.
+- Razonamiento multimodal básico limitado por la ventana de 1024 tokens.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte explícito de agentes o razonamiento multi-paso.
+- Capacidades multilingües restringidas a ko y en.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos de borde: el modelo cabe en 740 MB para el decodificador y corre en la NPU de un SoC QCS6490, lo que permite integrar un asistente de voz y texto en equipos industriales, kioscos o dispositivos IoT sin conexion a la nube.
-- Descripcion de imagenes en camaras inteligentes: con la torre de vision a 384x384 y 748 ms de latencia, es viable generar descripciones o etiquetas de fotogramas en aplicaciones de vigilancia, inspeccion visual o accesibilidad.
-- Transcripcion y respuesta por voz en coreano: la torre de audio procesa 5,12 s de audio en 63,9 ms, adecuada para asistentes de voz en coreano donde se requiera baja latencia y privacidad local.
-- Evaluacion de despliegues QNN: el repositorio sirve como referencia reproducible para ingenieros que quieran medir latencia y paridad de modelos multimodales en Hexagon antes de llevar sus propios modelos a produccion.
-- Demos y prototipos en hardware DragonWing: util para validar pipelines image-text-to-text y audio-text-to-text en placas QCS6490 durante la fase de diseno de producto.
-- Analisis de documentos escaneados con texto en coreano o ingles: la combinacion vision + texto permite extraer y resumir contenido de imagenes de documentos en un contexto de 1024 tokens, suficiente para fragmentos cortos.
+- Asistente de accesibilidad en dispositivo: el modelo puede describir imágenes capturadas por la cámara de un dispositivo QCS6490 (por ejemplo, gafas inteligentes o terminales industriales) en coreano o inglés, con latencia de visión de 748.3 ms y sin depender de la nube.
+- Transcripción y resumen de audio en borde: la torre de audio (63.9 ms de latencia) permite procesar notas de voz o grabaciones cortas y generar resúmenes en el propio dispositivo, útil en entornos con conectividad limitada.
+- Atención al cliente embebida en terminales: conversaciones multi-turno cortas (hasta 1024 tokens) en coreano para kioscos o puntos de venta con NPU Qualcomm, donde la privacidad de los datos del usuario es un requisito.
+- Clasificación y etiquetado de imágenes en línea de producción: integración en inspección visual industrial con latencia subsegundo y modelo de 129.2 MB para visión, adecuado para cámaras conectadas a SoCs QCS6490.
+- Análisis de documentos con imagen y texto en dispositivos móviles: extracción de información de capturas o fotos de documentos en coreano, con el decodificador W4A16 de 740 MB como núcleo generativo.
+- Prototipado de aplicaciones multimodales en robótica de bajo consumo: el modelo cabe en la memoria de un SoC de borde y permite comandos por voz e imagen sin GPU dedicada.
+- Evaluación de pipelines de cuantización QNN: como referencia reproducible para medir paridad numérica (cos 0.9860/0.9907) y throughput (pp128 130.54, tg32 6.95) en Hexagon HTP v68.
 
 ## Benchmarks y rendimiento
 
-Medidos por el autor en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`):
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`):
 
-| Componente | Precision | Binario | Rendimiento / latencia | Paridad |
-|---|---|---|---|---|
-| Decodificador de texto | W4A16 + KV UINT8 | 740 MB (AR=1) | pp128: 130,54; tg32: 6,95 | Exacta en KO/EN |
-| Torre de vision | W8A16 | 129,2 MB | 748,3 ms | 0,9860 coseno |
-| Torre de audio | W8A16 | 121,8 MB | 63,9 ms | 0,9907 coseno |
+| Componente | Hardware | Precisión | Binario | Velocidad / Latencia | Paridad |
+|---|---|---|---|---|---|
+| Decodificador de texto | QCS6490 DragonWing | W4A16 + KV UINT8 | 740 MB (AR=1) | pp128 130.54 / tg32 6.95 | exacta ko/en |
+| Torre de visión | QCS6490 DragonWing | W8A16 | 129.2 MB | 748.3 ms | 0.9860 cos |
+| Torre de audio | QCS6490 DragonWing | W8A16 | 121.8 MB | 63.9 ms | 0.9907 cos |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores miden rendimiento de inferencia y fidelidad numerica frente al modelo de referencia, no calidad de tarea.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Qualcomm QCS6490 DragonWing con NPU Hexagon HTP v68; no esta pensado para GPU convencional.
-- Memoria: los binarios suman aproximadamente 991 MB (740 + 129,2 + 121,8 MB); el repositorio completo ocupa 1,9 GB.
-- VRAM en GPU: no aplica; el despliegue es via onnxruntime-qnn sobre la NPU.
-- No cabe ni se distribuye para GPUs de consumo como RTX 4090; para ese escenario habria que usar el modelo base kakaocorp/kanana-2-o-1.3b con otro formato.
-- Opciones de despliegue: ONNX Runtime con execution provider QNN (`onnxruntime-qnn`), script `run_kanana_omni.py` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos en el SoC de referencia: 130,54 tokens/s en prefill de 128 tokens (pp128) y 6,95 tokens/s en generacion (tg32); vision en 748,3 ms por imagen; audio en 63,9 ms por 5,12 s de audio.
+- NPU Qualcomm Hexagon HTP v68 (SoC QCS6490 DragonWing); no se documenta ejecución en GPU o CPU convencional.
+- Memoria total de los binarios: aproximadamente 991 MB (740 + 129.2 + 121.8 MB), más overhead de runtime ONNX Runtime QNN.
+- No cabe en GPU consumer estándar (RTX 4090, etc.) porque los artefactos son binarios QNN específicos de Hexagon, no pesos portables.
+- Despliegue mediante ONNX Runtime con el proveedor de ejecución `onnxruntime-qnn`.
+- Dependencias declaradas: `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1`, `pillow`, `soundfile`, `huggingface-hub`.
+- Throughput del decodificador: 130.54 tokens/s en prefill (pp128) y 6.95 tokens/s en generación (tg32) en QCS6490.
+- Latencia de visión: 748.3 ms; latencia de audio: 63.9 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Formato / despliegue |
 |---|---|---|---|---|---|
-| Xylolabs/kanana-2-o-1.3b-QCS6490 | 1,3B | 1024 | NPU Hexagon QCS6490 | kanana-open-license | Hugging Face |
-| kakaocorp/kanana-2-o-1.3b | 1,3B | No disponible | GPU / CPU | kanana-open-license | Hugging Face |
-| Modelos multimodales de ~1-2B (p. ej. familias Qwen-VL o SmolVLM) | 1-2B | Variable, tipicamente 4K-32K | GPU / CPU | Variable | Hugging Face |
+| Xylolabs/kanana-2-o-1.3b-QCS6490 | 1.3B | 1024 | Texto, visión, audio | Kanana Open License | Binarios QNN para Hexagon |
+| kakaocorp/kanana-2-o-1.3b | 1.3B | No disponible | Texto, visión, audio | Kanana Open License | Pesos originales (no disponible el formato exacto) |
+| Alternativas comparables de 1.3B multimodales en borde | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa detallada con alternativas no esta disponible en la informacion proporcionada. La diferencia clave frente al modelo base es el formato: esta version solo funciona en NPU Hexagon con contexto fijo de 1024 tokens, mientras que el base admite despliegue general.
+No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 1024 tokens: insuficiente para conversaciones largas, documentos extensos o razonamiento multi-paso.
-- Solo coreano e ingles; no hay soporte declarado de castellano.
-- Orientado exclusivamente a NPU Qualcomm Hexagon HTP v68 (QCS6490); no es portable a GPU o CPU sin reconvertir el modelo base.
-- La licencia kanana-open-license puede imponer restricciones al uso comercial; es necesario revisar el texto completo en el archivo LICENSE del repositorio antes de usarlo en produccion.
-- Riesgo de alucinacion propio de un modelo de 1,3B, agravado por la cuantizacion W4A16 del decodificador.
-- Paridad exacta reportada solo para el decodificador; las torres de vision y audio presentan similitud coseno inferior a 1 (0,9860 y 0,9907), lo que implica pequenas divergencias numericas.
-- La cuantizacion y los benchmarks los publica un tercero (Xylolabs), no Kakao Corp.; no hay validacion independiente en la informacion disponible.
-- Proyecto comunitario no afiliado ni patrocinado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
-- No se documentan capacidades de tool calling, agentes ni modo de razonamiento extendido.
+- Ventana de contexto muy limitada (1024 tokens), insuficiente para documentos largos o conversaciones extensas.
+- Solo soporta coreano e inglés; no hay evidencia de rendimiento en castellano.
+- Los binarios QNN son específicos de Hexagon HTP v68 (QCS6490); no son portables a otras NPU, GPU o CPU sin recompilación.
+- La licencia Kanana Open License no es una licencia open source estándar (OSI); es necesario revisar el acuerdo antes de uso comercial.
+- Riesgo de alucinación inherente a un modelo de 1.3B, especialmente en tareas de razonamiento o generación factual.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento extendido, lo que limita su uso en pipelines complejos.
+- La cuantización W4A16 del decodificador puede degradar tareas sensibles a precisión numérica, aunque la model card reporta paridad exacta en ko/en.
+- Proyecto comunitario independiente; no está afiliado ni respaldado por Qualcomm Incorporated.
+- No se han publicado evaluaciones de sesgo ni de robustez frente a entradas adversarias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-QCS6490
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/kanana-2-o-1.3b-qc/
-- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado en la model card, dentro del repositorio de Hugging Face)
-- LICENSE y NOTICE (dentro del repositorio de Hugging Face)
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/kanana-2-o-1.3b-qc/
+- Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: LICENSE (en el repositorio de Hugging Face)
+- NOTICE: NOTICE (en el repositorio de Hugging Face)
+- BENCHMARKS.md: BENCHMARKS.md (en el repositorio de Hugging Face)

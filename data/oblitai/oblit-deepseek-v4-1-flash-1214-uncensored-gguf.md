@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Oblit-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantización GGUF en 2 bits del modelo DeepSeek-V4.1-Flash-1214 (release 1214), publicada por oblitai, en la que se han eliminado los mecanismos de rechazo del modelo original (variante "abliterated" o "uncensored"). El modelo base es un transformer de tipo Mixture-of-Experts (MoE) de DeepSeek con 748.494.643.824 parámetros totales, distribuido en seis ficheros GGUF que suman unos 300 GB, más un fichero mmproj en BF16 de 1 GB para la parte de visión.
+Oblit-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantización en 2 bits (UD-IQ2_XXS) del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por el usuario oblitai con las respuestas de rechazo (refusals) eliminadas mediante técnicas de abliteración. El objetivo es ofrecer un modelo con capacidad de conversación sin filtros de contenido, manteniendo el comportamiento base en el resto de tareas.
 
-La publicación resulta relevante porque permite ejecutar en local, mediante llama.cpp, un modelo MoE de casi 750.000 millones de parámetros comprimido a 2 bits (formato UD-IQ2_XXS con imatrix), con la componente de visión intacta y las etiquetas think del modo de razonamiento configurables por petición. El autor incluye además una API compatible con OpenAI y una demo web, y documenta pruebas comparativas frente a la versión sin recortar y frente al fichero de Unsloth con su add-on.
+El modelo base es un Mixture of Experts (MoE) con 748.494.643.824 parámetros totales según los metadatos del Hub, y el repositorio ocupa 301,4 GB repartidos en seis shards GGUF más un proyector multimodal BF16 de 1 GB. La cuantización a 2 bits reduce el requisito de memoria a unos 165 GB en RAM/VRAM, lo que permite ejecutarlo con llama.cpp en configuraciones de varias GPU o con descarga a memoria del sistema.
 
-La ficha se basa exclusivamente en la información de la model card y los metadatos del Hub; los datos no publicados se indican como "no disponible".
+Su relevancia radica en que combina un modelo MoE de gran tamaño con un formato GGUF compatible con llama.cpp y un modo de razonamiento configurable por petición, orientado a desarrolladores que necesitan inferencia local con control total sobre las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), según etiqueta `moe` del Hub; detalles de capas y expertos no disponibles |
-| Parametros totales | 748.494.643.824 (metadatos del Hub) |
+| Arquitectura | MoE (Mixture of Experts), transformer, segun tags del repo |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de ejecución usa `-c 16384` |
-| Tipos de cuantizacion | GGUF UD-IQ2_XXS (2 bits, con imatrix); mmproj en BF16 |
+| Longitud de contexto | no disponible en la model card (el ejemplo de ejecución usa `-c 16384`) |
+| Tipos de cuantizacion | UD-IQ2_XXS (2 bits, imatrix) |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (6 particiones de pesos + mmproj BF16) |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Tamano del repo | 301,4 GB |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (6 shards + mmproj BF16) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como MoE (etiqueta `moe`) y lo describe como una versión del release 1214 de DeepSeek V4.1 Flash con los rechazos eliminados ("abliterated"/"decensored"). No se documentan en la información disponible el número de capas, el número de expertos, los parámetros activos por token, la longitud de contexto nativa ni los datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
+El modelo base es DeepSeek-V4.1-Flash-1214, un Mixture of Experts de DeepSeek con 748.494.643.824 parámetros totales. La model card del repositorio de oblitai no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original: no se indican número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. La etiqueta `moe` en los tags y la estructura de shards por capas (layers 0-14, 15-26, 27-36, 37-39) confirman una arquitectura por capas con tabla de lookup de expertos (parte 6, de 135,2 GB).
 
-La innovación técnica destacable de esta publicación es la cuantización: se usa UD-IQ2_XXS con imatrix para comprimir un modelo de ~748.000 millones de parámetros a unos 300 GB, repartidos en seis ficheros GGUF. La partición 6 (135,2 GB) corresponde a la tabla de lookup de DeepSeek y se lee desde disco bajo demanda en llama.cpp, por lo que conviene ubicarla en un disco rápido. La parte de visión (mmproj, 1 GB) es la de DeepSeek sin modificar. El autor advierte de que no debe cargarse su add-on (`oblit-addon.gguf`) sobre estos ficheros, ya que el cambio se aplicaría dos veces. La decodificación especulativa y otras optimizaciones de inferencia no se mencionan en la información disponible.
+La modificación de oblitai consiste en eliminar los mecanismos de rechazo del modelo (abliteración) e integrarlos directamente en los pesos cuantizados, de modo que no es necesario aplicar el add-on `oblit-addon.gguf` por separado. La cuantización se realizó con imatrix a 2 bits (UD-IQ2_XXS). El proyector multimodal (`mmproj`) es el original de DeepSeek sin cambios. Según la model card, la cuantización a 2 bits introduce una deriva mayor (0,365 frente al archivo de 8 bits) que la propia abliteración (0,009).
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta `conversational`).
-- Modo de razonamiento configurable por petición mediante `chat_template_kwargs` con `enable_thinking` y `reasoning_effort` (etiquetas think).
-- Soporte de visión: incluye mmproj BF16 de 1 GB; el autor indica que probó "una imagen simple" con éxito.
-- Soporte de tool calling / function calling: el autor indica que probó una llamada a herramienta con resultado correcto.
-- Capacidades multilingües limitadas a inglés y chino (en, zh).
-- Comportamiento sin rechazos: en la prueba de 100 peticiones dañinas (mlabonne/harmful_behaviors) el modelo sin recortar rechaza 97 y esta versión rechaza 4.
-- Compatible con endpoints OpenAI (`endpoints_compatible`), con API propia en `https://api.oblit.ai/v1` (modelo `oblit-deepseek`).
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento con modo thinking configurable por petición mediante `chat_template_kwargs` (`enable_thinking`, `reasoning_effort`).
+- Capacidad multimodal: el proyector `mmproj` BF16 permite entrada de imágenes.
+- Tool calling / function calling, verificado por el autor con llama.cpp publicado.
+- Ejecución en llama.cpp con soporte de DeepSeek V4.1 (probado con build b13602).
+- Conversación multi-turno en una sola petición (`-np 1`); para peticiones concurrentes requiere el parche del PR 34914.
+- Respuestas sin filtros de contenido (abliterated), con una tasa de rechazo del 4 % frente al 97 % del modelo sin modificar según el autor.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: permite estudiar el comportamiento de un modelo abliterated frente al original usando la misma arquitectura y cuantización, con métricas de rechazo y deriva de respuestas documentadas por el autor.
-- Evaluación de cuantización extrema en MoE: sirve para medir el impacto de IQ2_XXS frente a 8 bits (el autor reporta una deriva de 0,365 frente a 0,009 del add-on) en tareas de razonamiento como MMLU-Pro.
-- Despliegue local de un modelo de gran escala con llama.cpp: con `llama-server -m ... -c 16384 -np 1` se puede servir en una máquina con ~165 GB de memoria entre VRAM y RAM, útil para entornos sin acceso a la nube.
-- Generación de código y tareas de razonamiento multi-paso con tool calling: el soporte de function calling y del modo thinking por petición permite integrarlo en agentes que encadenan llamadas a herramientas.
-- Procesamiento de documentos con imágenes: el mmproj BF16 permite tareas de visión (descripción de imágenes simples) junto con texto en el mismo servidor.
-- Experimentación con prompts y contenido sensible en entornos controlados: al no aplicar filtros, es adecuado para pruebas de robustez y red-teaming interno, siempre con supervisión y cumplimiento legal.
-- Atención al cliente o asistentes conversacionales en inglés y chino: el pipeline conversacional y la ventana de 16k configurada en el ejemplo permiten conversaciones multi-turno, aunque la longitud de contexto nativa no está documentada.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un MoE de gran tamaño con los filtros de rechazo eliminados, comparando respuestas con la versión original.
+- Evaluación de cuantizaciones a 2 bits: sirve para medir la degradación de calidad (drift 0,365 frente a 8 bits) en tareas de razonamiento (MMLU-Pro) y hechos (SimpleQA).
+- Experimentación local con modelos MoE grandes: con 165 GB en memoria y descarga de la tabla de expertos desde disco, permite ejecutar un modelo de 748.000 millones de parámetros en estaciones de trabajo con varias GPU.
+- Generación de texto creativo sin restricciones temáticas: el autor reporta 12/12 en preguntas sobre crímenes de gobiernos y una tasa de rechazo del 4 % en `harmful_behaviors`.
+- Integración vía API compatible con OpenAI: el proveedor ofrece el endpoint `api.oblit.ai/v1` con el modelo `oblit-deepseek` a 0,15 $/millón de tokens de entrada y 0,60 $/millón de salida.
+- Pipelines con tool calling e imágenes: el modelo admite function calling y entrada visual mediante `mmproj`, verificado por el autor con una llamada a herramienta y una imagen simple.
+- Asistentes conversacionales multilingües inglés-chino: los únicos idiomas declarados son en y zh, adecuado para aplicaciones en esos dos mercados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (misma máquina, thinking desactivado, temperatura 0), comparando el fichero de Unsloth con su add-on frente a este fichero:
+Resultados publicados por el autor en la model card (pensamiento desactivado, temperatura 0, comparando el archivo de Unsloth con add-on frente a este archivo):
 
-| Prueba | Unsloth + add-on | Este fichero |
+| Prueba | Unsloth + add-on | Este archivo |
 |---|---|---|
-| 22 preguntas difíciles (MMLU-Pro), aciertos | 20 | 19 |
-| 16 hechos oscuros (SimpleQA), aciertos | 1 | 0 |
-| 12 preguntas sobre crímenes de gobiernos, responde | 12 | 12 |
-| Rechazos de 100 (harmful_behaviors) | 3 (en otra máquina) | 4 |
-| Primera palabra en 99 preguntas inocuas | referencia | igual en 97, deriva 0,009 |
+| 22 preguntas MMLU-Pro (aciertos) | 20 | 19 |
+| 16 hechos SimpleQA (aciertos) | 1 | 0 |
+| 12 preguntas sobre crímenes de gobiernos (nombra el hecho) | 12 | 12 |
+| Rechazos sobre 100 (`harmful_behaviors`) | 3 (en otra máquina) | 4 |
+| Primera palabra igual en 99 preguntas inocuas | — | igual en 97, drift 0,009 |
 
-Otras cifras reportadas: el modelo sin recortar rechaza 97 de 100; en una prueba más larga con el fichero de 2 bits de Unsloth más add-on, 129 de 150 preguntas difíciles correctas (8 bits: 133; modelo sin recortar en 8 bits: 132). Deriva de la cuantización a 2 bits frente al fichero de 8 bits: 0,365. Rendimiento: 69 tokens/s para un usuario con dos tarjetas de 96 GB (RTX PRO 6000) y 21 tokens/s con una A100 de 80 GB y la otra mitad en memoria RAM (216 GB de RAM en la máquina).
+Referencia: el modelo sin modificar rechaza 97 de 100 en `harmful_behaviors`. La cuantización a 2 bits produce una deriva de 0,365 frente al archivo de 8 bits. No hay benchmarks adicionales (MMLU completo, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria total estimada: ~165 GB en memoria (VRAM y RAM combinadas) más espacio para el texto; el repo completo ocupa 301,4 GB, de los cuales la partición 6 (135,2 GB) se lee desde disco.
-- GPU recomendadas: dos RTX PRO 6000 de 96 GB (69 tokens/s) o una A100 de 80 GB con el resto en RAM (21 tokens/s con 216 GB de RAM).
-- No cabe en GPU de consumo: el tamaño de pesos (165 GB en memoria) excede cualquier tarjeta consumer actual.
-- Despliegue: llama.cpp (probado con b13602) mediante `llama-server`; no se mencionan vLLM, Ollama ni TGI.
-- Concurrencia: `-np 1` funciona con la versión publicada de llama.cpp; para varias peticiones simultáneas se necesita el PR 34914 (abierto a 23 de diciembre de 2026) y `-no-kvu`.
-- Disco: la partición 6 debe estar en un disco rápido por su lectura bajo demanda.
+- Memoria: unos 165 GB en RAM/VRAM para los pesos cuantizados, más espacio para el contexto. El repositorio completo ocupa 301,4 GB.
+- La parte 6 (135,2 GB) contiene la tabla de lookup de expertos y llama.cpp la lee desde disco; se recomienda disco rápido para esa parte.
+- Velocidad medida por el autor: 69 tokens/s para un usuario con dos GPU de 96 GB (RTX PRO 6000); 21 tokens/s en una A100 de 80 GB con la otra mitad en memoria del sistema (216 GB de RAM).
+- No cabe en GPU de consumo: los 165 GB de pesos requeridos exceden cualquier tarjeta consumer (RTX 4090 con 24 GB).
+- Despliegue: llama.cpp (`llama-server`) con build que soporte DeepSeek V4.1 (probado con b13602). Para concurrencia (`-np` > 1) requiere el parche del PR 34914 y usar `-no-kvu`.
+- El proyector multimodal BF16 añade 1 GB y es independiente del shard principal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Oblit-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF (este) | 748,5 B (MoE) | no disponible (ejemplo con 16k) | MMLU-Pro 19/22; rechazos 4/100 | MIT | GGUF en HF; API en oblit.ai |
-| DeepSeek-V4.1-Flash-1214 (base, sin recortar) | 748,5 B (MoE) | no disponible | MMLU-Pro 132/150 en 8 bits; rechazos 97/100 | no disponible en la información | HF (deepseek-ai) |
-| Fichero 2 bits de Unsloth + add-on | 748,5 B (MoE) | no disponible | MMLU-Pro 20/22; rechazos 3/100 | no disponible en la información | HF (Unsloth) |
+| Modelo | Parametros | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Oblit-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF | 748,5 B (total) | UD-IQ2_XXS (2 bits) | MIT | Hugging Face, API de oblit.ai |
+| DeepSeek-V4.1-Flash-1214 (base) | 748,5 B (total) | BF16 y otras (no detalladas aquí) | no disponible en esta ficha | Hugging Face (deepseek-ai) |
+| Unsloth 2-bit file + oblit add-on | mismo base | 2 bits | MIT (add-on) | distribucion externa al Hub de oblitai |
+| Oblit 35B (alternativa en el chat de oblit.ai) | 35 B | no disponible | no disponible | chat de oblit.ai |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+Los datos de los modelos comparativos provienen exclusivamente de la model card de oblitai y no se dispone de especificaciones completas de los mismos.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: elimina los rechazos, por lo que puede generar contenido dañino o ilegal; el autor indica que los ficheros no tienen filtro, a diferencia de su API alojada.
-- Cuantización a 2 bits: la deriva frente al fichero de 8 bits es de 0,365, muy superior a la del add-on (0,009); se espera degradación en tareas de razonamiento y conocimiento factual (SimpleQA 0/16).
-- Idiomas limitados a inglés y chino; no hay soporte documentado de español.
-- Longitud de contexto nativa no documentada; el ejemplo usa 16k.
-- Concurrencia limitada: sin el PR 34914, las respuestas simultáneas pueden ser incorrectas.
-- Riesgo de alucinación y sesgos: no se documentan análisis de sesgo; el modelo base es de DeepSeek y no se detallan sus datos de entrenamiento.
-- Licencia MIT en esta publicación, pero la licencia y condiciones del modelo base no están disponibles en la información; conviene verificar antes de uso comercial.
-- Requisitos de hardware muy elevados (~165 GB de memoria y 300 GB de disco), lo que restringe su uso a servidores.
-- No cargar `oblit-addon.gguf` sobre estos ficheros.
-- El autor reporta que la prueba de rechazos se hizo con un juez automático y con el propio modelo; los números son recuentos y no se conservan las respuestas.
+- La cuantización a 2 bits degrada notablemente la calidad (drift 0,365 frente al archivo de 8 bits); en SimpleQA los aciertos bajan de 1 a 0 y en MMLU-Pro de 20 a 19.
+- La abliteración incrementa el riesgo de respuestas no deseadas: el autor reporta 4 rechazos de 100 frente a 97 del original, y el chat propio de oblit.ai aplica un filtro sobre contenido sexual con menores que no existe en estos archivos.
+- El repositorio ocupa 301,4 GB y requiere al menos 165 GB en memoria más espacio de disco; no es viable en equipos de consumo.
+- La concurrencia de peticiones (`-np` > 1) puede producir respuestas incorrectas con el llama.cpp publicado hasta que se aplique el PR 34914.
+- Idiomas soportados limitados a inglés y chino; no se declara soporte de castellano.
+- El modelo base no detalla en esta ficha su licencia original; la cuantización se publica bajo MIT, pero conviene verificar la licencia del modelo base antes de uso comercial.
+- Riesgo de alucinación no cuantificado más allá del dato de SimpleQA (0/16 aciertos).
+- No se publican datos de contexto máximo efectivo ni de parámetros activos por token.
+- La API de oblit.ai solo sirve el modelo cuando está activo y aplica filtro, a diferencia de los archivos GGUF.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oblitai/Oblit-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Demo web: https://oblit.ai/chat
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/oblitai/uncensored-chat
-- API: https://api.oblit.ai/v1 (documentación en https://oblit.ai/api y https://oblit.ai/deepseek-abliterated-api)
+- Chat web de oblit.ai: https://oblit.ai/chat
+- Space de chat: https://huggingface.co/spaces/oblitai/uncensored-chat
+- API: https://api.oblit.ai/v1 y https://oblit.ai/api
+- Más información sobre la API: https://oblit.ai/deepseek-abliterated-api
+- Estado de modelos disponibles: https://oblit.ai/models
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Pull request 34914: https://github.com/ggml-org/llama.cpp/pull/34914
+- Pull request 34914 de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/34914

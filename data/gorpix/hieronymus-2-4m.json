@@ -49,6 +49,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC-Easy (300-question test subset)",
+      "metric": "per-byte normalized",
+      "value": 32.3
+    },
+    {
+      "task": null,
+      "dataset": "SciQ (300-question test subset",
+      "metric": "per-byte normalized",
+      "value": 34.3
+    },
+    {
+      "task": null,
+      "dataset": "bAbI tasks 1 + 15 (50 each)",
+      "metric": "greedy",
+      "value": 27
+    },
+    {
+      "task": null,
+      "dataset": "BLiMP (500 minimal pairs)",
+      "metric": null,
+      "value": 65.6
+    }
+  ],
   "sources": []
 }

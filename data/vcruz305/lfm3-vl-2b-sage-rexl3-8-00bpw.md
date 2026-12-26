@@ -2,85 +2,99 @@
 
 ## Resumen
 
-LFM3-VL-2B-SAGE-REXL3-8.00bpw es una cuantizacion de precision mixta del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por el usuario vcruz305 en Hugging Face. Se trata de un checkpoint en formato EXL3/REXL3 (exllamav3) con un peso objetivo de 8,00 bits por peso (bpw), disenado para ejecutar el modelo base en GPUs con menos memoria que la requerida por los pesos originales en precision completa.
+LFM3-VL-2B-SAGE-REXL3-8.00bpw es una cuantizacion multimodal en formato EXL3/REXL3 de 8,00 bits por peso del modelo LiquidAI/LFM3-VL-2B, publicada por el usuario vcruz305. El modelo subyacente es un modelo nativo de texto e imagen (pipeline `image-text-to-text`) con arquitectura `Lfm3VlForConditionalGeneration`: un decodificador hibrido de 24 capas mas una torre de vision hibrida de 14 capas, con una ventana de contexto de 128.000 tokens. Incorpora 1.317.435.904 parametros de pesos completos segun los metadatos del Hub.
 
-El modelo base, LFM3-VL-2B, pertenece a la familia LFM3 (Liquid Foundation Models) de LiquidAI, con arquitectura de tipo Liquid Foundation Model orientada a tareas de vision-lenguaje (image-text-to-text) y conversacion. La cuantizacion preserva la modalidad multimodal y el soporte multilingue del modelo original (ingles, arabe, chino, frances, aleman, italiano, japones, coreano y portugues), con un total de 1.317.435.904 parametros de pesos segun los metadatos del Hub.
+La relevancia de este paquete reside en que reduce el checkpoint a 2,45 GiB en un unico shard `model.safetensors`, lo que permite ejecutar un modelo multimodal de contexto largo en GPUs de consumo de 8, 16 o 24 GB. Segun la model card, la cuantizacion mantiene un 99,70 % de acuerdo top-1 y una divergencia KL media de 0,000075 frente al checkpoint original en float64. El metodo de cuantizacion, denominado SAGE, es propio del autor y no ha sido publicado.
 
-Su relevancia practica es acotada: se trata de una contribucion de la comunidad (0 descargas, 0 likes en el momento de la consulta) y el repositorio esta restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo. Resulta util como referencia de cuantizacion mixta de 8 bpw para modelos multimodales pequenos, no como un modelo de proposito general listo para produccion.
+Se distribuye bajo la LFM Open License v1.0, la misma que el modelo fuente, y esta orientado a despliegue con la libreria `exllamav3` (familia REXL3/EXL3), no a llama.cpp ni a GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Liquid Foundation Model multimodal (lfm3_vl); detalles internos no disponibles |
-| Parametros totales | 1.317.435.904 (segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3/REXL3, precision mixta, 8,00 bpw |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt |
-| Licencia | lfm1.0 (etiqueta Hub: other) |
-| Formato de pesos | safetensors (EXL3/REXL3, libreria exllamav3) |
+| Arquitectura | `Lfm3VlForConditionalGeneration` (decodificador hibrido de 24 capas + torre de vision hibrida de 14 capas, nativamente multimodal texto/imagen/video) |
+| Parametros totales | 1.317.435.904 (pesos completos, metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128.000 tokens |
+| Tipos de cuantizacion | EXL3 con precision mixta SAGE a 8,00 bits por peso; valores `K` de trellis variables por tensor, autodescriptivos en carga |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
+| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
+| Formato de pesos | safetensors (EXL3/REXL3, un unico shard `model.safetensors` de 2.634.978.492 B / 2,45 GiB) |
+
+Datos adicionales del paquete: tamano total del repo 2,7 GB; libreria `exllamav3`; requiere `custom_code` (incluye `configuration_lfm3*.py`, `modeling_lfm3*.py`, `lfm3_conv.py` y `*_processing_lfm3_vl.py`); cache KV en BF16 de 12.288 B/token (12 KiB/token) para el trunk, y 22.528 B/token si se anade el drafter DFlash-2 de 5 capas; estado fijo de ventana deslizante/convolucion de ~3 MiB por slot y cache de caracteristicas de vision de ~0,25-0,50 GiB.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LFM3-VL-2B mas alla de su identificacion como modelo de la familia LFM3 con capacidad vision-lenguaje y pipeline image-text-to-text. Los metadatos indican codigo personalizado (custom_code) y la etiqueta lfm3_vl, lo que sugiere una implementacion especifica de la arquitectura de vision-lenguaje de LiquidAI, sin que se documenten en la ficha el numero de capas, la dimension del estado oculto ni el mecanismo de atencion.
+El modelo base es un transformer hibrido multimodal: 24 capas de decodificador hibrido y una torre de vision hibrida de 14 capas, con atencion completa solo en 6 de las 24 capas de texto (`num_key_value_heads = 4`, `head_dim = 128`). Este diseno de atencion parcialmente completa es lo que reduce el coste del cache KV a 12 KiB/token en BF16 y hace viable un contexto de 128.000 tokens en VRAM modesta. El modelo procesa de forma nativa texto, imagen y video, y utiliza componentes convolucionales (archivo `lfm3_conv.py`) y de ventana deslizante con estado fijo.
 
-Respecto al entrenamiento, no se dispone de datos sobre volumen de tokens, composicion del dataset ni si hubo fases de RLHF o DPO. La contribucion de este repositorio no es el entrenamiento, sino la cuantizacion: un esquema de precision mixta EXL3/REXL3 a 8,00 bpw que reduce el tamano del checkpoint a aproximadamente 2,7 GB de repositorio. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
+Sobre el entrenamiento no hay informacion disponible en la model card: no se detallan numero de tokens, composicion del dataset, uso de RLHF o DPO, ni fases de post-entrenamiento. La cuantizacion SAGE es un metodo de precision mixta propio del autor para EXL3, no publicado, que asigna distintos valores de `K` de trellis por tensor; los kernels leen `K` de cada tensor al cargar. Existe un drafter companion DFlash-2 de 6 bpw y bidireccional, pensado para decodificacion especulativa, aunque su rendimiento medido no aparece en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline image-text-to-text).
-- Procesamiento de imagenes combinadas con texto, propio de un modelo de vision-lenguaje.
-- Soporte multilingue en nueve idiomas: ingles, arabe, chino, frances, aleman, italiano, japones, coreano y portugues.
-- Capacidad de razonamiento y generacion de codigo: no documentada en la informacion disponible.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Modo de razonamiento explicito (etiquetas think): no documentado en la informacion disponible.
+- Generacion de texto y procesamiento multimodal de imagen y video en una misma pila (`image-text-to-text`), con torre de vision hibrida dedicada.
+- Razonamiento multiturno y conversacional, con plantilla de chat (`chat_template.jinja`) y processor multimodal propio.
+- Contexto largo de 128.000 tokens, adecuado para documentos extensos o secuencias de imagenes.
+- Multilingue en 16 idiomas: ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
+- Decodificacion especulativa mediante el drafter DFlash-2 opcional (modelo separado, no incluido en este shard).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso explicito: no disponible en la informacion proporcionada.
+- Modo thinking o capacidades de audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Descripcion y etiquetado de imagenes en castellano o en los idiomas soportados: dado que el modelo es image-text-to-text, puede emplearse para generar descripciones o metadatos a partir de imagenes en un pipeline de gestion de contenidos.
-- Asistencia conversacional multimodal en entornos con GPU limitada: la cuantizacion a 8,00 bpw reduce el requisito de memoria, lo que permite desplegar el modelo en equipos donde los pesos originales no caberian.
-- Prototipado de demos de vision-lenguaje: util para validar rapidamente un flujo de pregunta-respuesta sobre imagenes antes de invertir en un modelo mayor.
-- Evaluacion de tecnicas de cuantizacion mixta: sirve como referencia para comparar la calidad de EXL3/REXL3 a 8,00 bpw frente a otras cuantizaciones del mismo modelo base.
-- Aplicaciones multilingues de imagen y texto: el soporte de nueve idiomas permite construir interfaces de consulta sobre imagenes para usuarios en distintas lenguas.
-- Investigacion sobre modelos Liquid: util para estudiar el comportamiento de la arquitectura LFM3 en escenarios de recursos reducidos.
+- Descripcion y analisis de imagenes en produccion con VRAM limitada: el modelo cabe en 8 GB (2,45 GiB de pesos) y puede atender tareas de image-to-text ligeras sin GPU de datacenter.
+- Procesamiento de documentos largos con imagenes intercaladas: los 128.000 tokens de contexto permiten ingerir informes, manuales o expedientes con figuras y tablas en una sola pasada, con coste KV de 12 KiB/token.
+- Asistente multimodal multilingue: los 16 idiomas declarados permiten atender consultas de usuario con soporte de espanol, frances, aleman, arabe, chino, japones, etc., sobre una sola implementacion.
+- Analisis de video en pipeline: al ser nativamente multimodal en video, puede integrarse en flujos de inspeccion o etiquetado de clips, aunque el cache de caracteristicas de vision de 0,25-0,50 GiB debe dimensionarse.
+- Despliegue co-residente en DGX Spark: la model card documenta una receta de dos modelos en una sola DGX Spark GB10 (LFM3-VL-2B REXL3 junto a un modelo lead de 30B), util para entornos con un solo acelerador.
+- Aceleracion mediante drafter DFlash-2: en escenarios de generacion larga, el drafter de 5 capas (459,4 MiB) permite decodificacion especulativa con un coste adicional de KV de 10.240 B/token.
+- Evaluacion o investigacion de tecnicas de cuantizacion: el paquete expone metricas de fidelidad (99,70 % top-1, KLD 0,000075) que sirven de referencia para comparar metodos EXL3 de precision mixta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo publica metricas de fidelidad de la cuantizacion frente al checkpoint fuente (`LiquidAI/LFM3-VL-2B`), calculadas con logits en float64 y vocabulario completo:
+
+| Metrica | Valor |
+|---|---|
+| Top-1 Agreement | 99,70 % |
+| Mean KLD | 0,000075 |
+
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La seccion de evaluaciones del modelo upstream se menciona en la model card, pero su contenido no se reproduce en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 2,7 GB, por lo que los pesos cuantizados a 8,00 bpw caben en GPUs con 4 GB o mas de VRAM, dejando margen para el contexto y el procesador de vision; la cifra exacta de VRAM en tiempo de ejecucion no esta disponible.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU consumer con al menos 4-6 GB de VRAM es candidata.
-- Cabe en GPU consumer: si, por el tamano del checkpoint (2,7 GB); los modelos concretos no estan documentados.
-- Opciones de despliegue: la libreria declarada es exllamav3, por lo que el despliegue previsto es mediante el runtime EXL3/REXL3 de exllamav3. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: pesos de 2,45 GiB (2,90 GiB con el drafter DFlash-2). Con contexto de 64K en BF16, la model card estima ~4,7 GiB sin drafter y ~5,8 GiB con drafter en 8 GB; con contexto completo de 128K, ~5,5 GiB sin drafter y ~7,2 GiB con drafter.
+- GPU recomendadas: 16 GB o superior para contexto completo de 128K con multiples slots; 24 GB o DGX Spark para 128K multislot con drafter y ejecucion co-residente con otro modelo. Con 8 GB se opera a 64K-128K con margen ajustado.
+- GPU de consumo: si cabe en GPUs de 8 GB, 16 GB y 24 GB, segun la tabla de la model card.
+- Opciones de despliegue: libreria `exllamav3` (EXL3/REXL3) con el PR de soporte REXL3#250 para la familia LFM3 y vision; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| LFM3-VL-2B-SAGE-REXL3-8.00bpw (este) | 1.317.435.904 | no disponible | lfm1.0 | EXL3/REXL3 safetensors, acceso restringido |
-| LiquidAI/LFM3-VL-2B (base) | no disponible | no disponible | lfm1.0 | safetensors, acceso publico (modelo base) |
-| Otras cuantizaciones de LFM3-VL-2B | no disponible | no disponible | lfm1.0 | no disponible en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-VL-2B-SAGE-REXL3-8.00bpw (este) | 1.317.435.904 | 128.000 | EXL3/REXL3 8,00 bpw, safetensors | LFM Open License v1.0 | Hugging Face, libreria exllamav3 |
+| LiquidAI/LFM3-VL-2B (fuente) | no disponible en la ficha (mismos pesos) | 128.000 | Peso completo (precision original) | LFM Open License v1.0 | Hugging Face |
+| vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir (drafter) | no disponible | no disponible | EXL3 6 bpw, bidireccional | LFM Open License v1.0 (heredada) | Hugging Face, 459,4 MiB |
 
-El unico punto de comparacion documentado en la informacion disponible es el modelo base LiquidAI/LFM3-VL-2B, del que esta ficha es una cuantizacion. No se dispone de datos de modelos alternativos de la misma categoria para comparar parametros, contexto, rendimiento o disponibilidad.
+No se dispone de datos de otros modelos comparables de la misma categoria y tamano en la informacion proporcionada, ni de resultados de benchmarks que permitan comparar rendimiento frente a alternativas. Las diferencias verificables se limitan al formato de cuantizacion, el tamano en disco y la fidelidad declarada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no documentado; inherente a los modelos de lenguaje y vision-lenguaje, pero sin evaluacion publicada en esta ficha.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el modelo declara soporte de nueve idiomas, pero no se especifica su calidad por idioma.
-- Restricciones de licencia: licencia lfm1.0 (etiqueta Hub: other); es necesario revisar sus terminos antes de cualquier uso comercial.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que limita la descarga automatizada.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; se trata de una contribucion de la comunidad sin validacion publica conocida.
-- Compatibilidad: depende de exllamav3 con codigo personalizado (custom_code); no se documenta soporte en otros runtimes.
-- La cuantizacion a 8,00 bpw puede introducir degradacion de calidad respecto al modelo base, sin que se publiquen metricas que la cuantifiquen.
+- El metodo de cuantizacion SAGE es propietario y no publicado: no puede auditarse ni reproducirse la asignacion de precision por tensor.
+- La fidelidad se ha medido con logits en float64 y acuerdo top-1 (99,70 %) y KLD (0,000075), pero no con benchmarks de tarea; la degradacion en tareas concretas (vision, generacion larga, idiomas no latin) no esta cuantificada.
+- Requiere `custom_code` y la libreria `exllamav3`, con el PR REXL3#250 para soporte de la familia LFM3, vision, DFlash-2 y prefill FP8; no es compatible con runtimes estandar como llama.cpp o Ollama.
+- La licencia LFM Open License v1.0 es de tipo "other": las condiciones de uso comercial deben consultarse en el archivo `LICENSE`, no se detallan en la informacion proporcionada.
+- La model card no documenta sesgos, tasa de alucinacion, degradacion por idioma ni limites practicos del contexto de 128.000 tokens; deben considerarse no evaluados.
+- El rendimiento en 8 GB exige vigilar el cache KV (12 KiB/token en BF16) y el cache de vision (0,25-0,50 GiB), que compiten por VRAM con los pesos.
+- Soporte de tool calling y de agentes no confirmado en la documentacion disponible.
+- El drafter DFlash-2 es un artefacto separado; sin el no hay decodificacion especulativa y el throughput puede ser menor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vcruz305/LFM3-VL-2B-SAGE-REXL3-8.00bpw
+- Modelo en Hugging Face: https://huggingface.co/vcruz305/LFM3-VL-2B-SAGE-REXL3-8.00bpw
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Drafter companion: https://huggingface.co/vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir
+- Receta de despliegue (dos modelos en una DGX Spark): https://github.com/vcruz305/TWOMODELS-ONESPARK-Muse-Glimmer-1.5-and-LFM3-REXL3
+- PR de soporte REXL3: https://github.com/REXL3/REXL3/pull/250
+- Referencia arXiv citada en las etiquetas del Hub: arxiv:2612.00514

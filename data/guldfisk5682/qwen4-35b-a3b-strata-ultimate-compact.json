@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "Guldfisk5682/Qwen4-35B-A3B-strata-ultimate-compact",
+  "slug": "guldfisk5682-qwen4-35b-a3b-strata-ultimate-compact",
+  "author": "Guldfisk5682",
+  "url": "https://huggingface.co/Guldfisk5682/Qwen4-35B-A3B-strata-ultimate-compact",
+  "created_at": "2026-12-26T03:11:07.000Z",
+  "updated_at": "2026-12-26T03:22:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "strata",
+    "qwen",
+    "qwen4",
+    "moe",
+    "quantization",
+    "gptq",
+    "mtp",
+    "6gb-vram",
+    "unofficial",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2833216640,
+  "parameters_human": "2.83B",
+  "storage_bytes": 15104573464,
+  "storage_human": "15.1 GB",
+  "context_length": 1048576,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Best NFT Aggregator Websites: Ultimate Guide to Top Platforms in 2026",
+      "url": "https://techlasi.com/savvy/best-nft-aggregator-websites-guide/",
+      "snippet": "Feb 12, 2026 · What Are NFT Aggregator Websites? NFT aggregator websites are specialized platforms that collect and display NFT …Read more"
+    }
+  ]
+}

@@ -2,69 +2,71 @@
 
 ## Resumen
 
-NetConfig YANG · Inkling 2 Mini es una coleccion de siete adaptadores LoRA (PEFT) entrenados sobre el modelo base `thinkingmachines/Inkling-2-Mini` para responder preguntas sobre el modelo de datos YANG de Cisco IOS XE 26.2.1 y proponer ediciones de configuracion para switches Catalyst 9300. El autor es Avinash Gosavi (`aag1091`), dentro del proyecto NetConfig, y el repositorio se publica bajo licencia Apache-2.0 con pesos en formato `safetensors` (adaptadores LoRA), no como modelo completo.
+NetConfig YANG · Inkling 2 Mini es una coleccion de siete adaptadores LoRA (PEFT) publicados por aag1091 (Avinash Gosavi) sobre el modelo base thinkingmachines/Inkling-2-Mini. Su proposito es responder preguntas sobre el esquema YANG de Cisco IOS XE 26.2.1 y proponer ediciones de configuracion para switches Catalyst 9300, cubriendo tareas de traduccion de especificaciones a YANG, deteccion de conflictos, reconciliacion de estado y composicion de cambios.
 
-El problema que aborda es la generacion y validacion de configuracion de red en dominios donde el esquema YANG impone restricciones estrictas: traduccion de intenciones a configuracion, deteccion de conflictos entre ediciones, reconciliacion de estado y composicion de multiples cambios. Los adaptadores se evaluan con el benchmark propio Stateful Bench (648 casos) y con NetConfEval, y los resultados muestran un compromiso claro entre habilidades: `v71` destaca en YANG (94,3 %), `v98` en conflictos (41,9 %) y reconciliacion (53,1 %), y `v143` en composicion (89,4 %).
+El repositorio agrupa checkpoints experimentales (v71 como punto de entrada, v98, v143, v247, v270, v371) con evaluaciones publicadas en el proyecto Stateful Bench v0.2.0 y en NetConfEval Step 1. Los adaptadores son de investigacion offline: no envian peticiones NETCONF ni RESTCONF y no se ha validado la aceptacion en dispositivos reales, CML ni Batfish.
 
-Es relevante ahora porque demuestra un patron de especializacion mediante LoRA sobre un modelo pequeno para automatizacion de red, con evaluacion reproducible y codigo abierto, aunque el propio autor advierte que se trata de investigacion offline sin validacion en dispositivos reales (CML, Batfish o hardware).
+Su relevancia actual radica en que ilustra el uso de LoRA especializados sobre modelos pequenos para automatizacion de red con restricciones de esquema, con metricas publicas comparables entre checkpoints. El tamano del repositorio (10,4 GB) incluye los artefactos de los distintos checkpoints guardados en subcarpetas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre el modelo base `thinkingmachines/Inkling-2-Mini` (arquitectura del base no disponible) |
-| Parametros totales | No disponible (el repo ocupa 10,4 GB e incluye siete checkpoints; el numero de parametros del base no se indica) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en `safetensors`; no se documentan cuantizaciones) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | no disponible (adaptadores LoRA; el modelo base no declara cifra en la informacion) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos de adaptador en safetensors; el modelo base puede cuantizarse segun su propia documentacion) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (adaptadores LoRA con `adapter_config.json`), cargables con PEFT |
+| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json por carpeta de checkpoint) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo completo sino siete adaptadores LoRA entrenados sobre `thinkingmachines/Inkling-2-Mini`. Cada checkpoint se publica como una carpeta con `adapter_config.json` y `adapter_model.safetensors`; los checkpoints experimentales se cargan pasando `subfolder="checkpoints/v371"` (u otro nombre) a `PeftModel.from_pretrained`. Se debe usar la plantilla de chat del modelo base.
+Se trata de adaptadores LoRA de bajo rango cargados con la libreria PEFT sobre thinkingmachines/Inkling-2-Mini. Cada checkpoint se almacena en su propia subcarpeta (`checkpoints/v371`, etc.) con `adapter_config.json` y `adapter_model.safetensors`, y se aplica sobre el modelo base usando su plantilla de chat nativa. El dominio de entrenamiento son tareas de configuracion de red: preguntas sobre YANG de Cisco IOS XE 26.2.1, edicion de configuracion para Catalyst 9300, deteccion de conflictos entre cambios y reconciliacion de estado.
 
-Los adaptadores se especializan en cuatro habilidades evaluadas: conocimiento del esquema YANG de IOS XE 26.2.1 (300 casos), deteccion de conflictos (148), reconciliacion (96) y composicion de ediciones (104). El autor indica que el entrenamiento se realizo con Tinker y que los nombres de tres checkpoints (`v247-control`, `v247-blend`, `v371`) se emparejaron por marcas de tiempo, orden de entrenamiento y fechas de subida, sin verificar los hashes de los pesos. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Si documenta que algunos nombres de checkpoint (v247-control, v247-blend y v371) se emparejaron con Tinker mediante marcas de tiempo, orden de entrenamiento y fechas de subida, sin verificar hashes de pesos. El checkpoint v372 no incluye pesos en el repositorio: solo se publican resultados, y el sampler guardado requiere una nueva sesion de Tinker y almacenamiento temporal para exportar.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a configuracion de red Cisco IOS XE 26.2.1 sobre Catalyst 9300.
-- Respuesta a preguntas sobre el esquema YANG del sistema operativo.
-- Traduccion de especificaciones en lenguaje natural a configuracion (evaluada con 1.665 solicitudes de traduccion en el estudio de 214 casos).
-- Deteccion de conflictos entre ediciones de configuracion (1.680 solicitudes evaluadas).
-- Reconciliacion de estado y composicion de multiples ediciones de configuracion.
-- Generacion de ediciones de configuracion compatibles con el esquema, con validacion de esquema como criterio de evaluacion.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- No envia peticiones NETCONF ni RESTCONF: los adaptadores solo generan texto; la aplicacion de la configuracion queda fuera del modelo.
+- Generacion de texto tecnico en ingles orientada a YANG de Cisco IOS XE 26.2.1.
+- Traduccion de especificaciones en lenguaje natural a fragmentos de configuracion YANG.
+- Deteccion de conflictos entre ediciones de configuracion propuestas.
+- Reconciliacion de estado de configuracion (comparar estado deseado y actual).
+- Composicion de multiples ediciones sobre el mismo dispositivo (tareas multi-edit).
+- Validacion contra esquema YANG (comprobaciones sintacticas y de esquema, no de aceptacion en dispositivo).
+- No soporta envio de peticiones NETCONF ni RESTCONF: la salida es texto de configuracion, no trafico de control.
+- No se documentan capacidades de vision, audio, tool calling ni razonamiento multi-paso fuera del dominio YANG.
 
 ## Casos de uso
 
-- Asistencia a ingenieros de red en consultas de esquema: el adaptador `v71` responde preguntas sobre nodos y hojas YANG de IOS XE 26.2.1 con un 94,3 % de acierto en los 300 casos de la categoria YANG, lo que lo hace util como referencia rapida antes de escribir configuracion manual.
-- Traduccion de intenciones a configuracion en pipelines de aprovisionamiento: dado un requisito en lenguaje natural (por ejemplo, definir una interfaz o un vecino BGP), el modelo propone el fragmento de configuracion; el estudio de 214 casos reporta una media de traduccion del 98,2 % para `v71`.
-- Deteccion de conflictos en revisiones de cambios: `v98` alcanza un 41,9 % en los 148 casos de conflicto de Stateful Bench, por lo que puede usarse como primera pasada para marcar ediciones que colisionan con la configuracion existente antes de la revision humana.
-- Composicion de cambios multiples: `v143` obtiene un 89,4 % en los 104 casos de composicion y, junto con `v98`, alcanzo el estado final correcto en 120/120 casos de holdout de multi-edicion (frente a 40/120 de `v71`), lo que lo hace adecuado para generar conjuntos de ediciones coherentes.
-- Reconciliacion de estado en flujos de recuperacion: los adaptadores pueden proponer ediciones para alinear la configuracion observada con la deseada, aunque todos fallaron los 32 casos de reconciliacion que requerían ediciones, por lo que solo son fiables en la parte de diagnostico.
-- Generacion de borradores para laboratorios y formacion: al ser investigacion offline, los adaptadores sirven para producir configuraciones de ejemplo sobre Catalyst 9300 que luego se validan en CML o Batfish antes de su uso.
-- Evaluacion comparativa de estrategias de ajuste: el repositorio publica siete checkpoints con metricas por habilidad, util para estudiar el compromiso entre especializacion y olvido catastrofico en LoRA sobre modelos pequenos.
+- Asistente de consulta de esquema YANG: responder preguntas sobre nodos, tipos y restricciones del esquema IOS XE 26.2.1 para ayudar a ingenieros de red a localizar rutas de configuracion correctas antes de editar.
+- Generacion borrador de cambios de configuracion: transformar una especificacion funcional en un fragmento YANG para Catalyst 9300 como borrador para revision humana.
+- Revision de conflictos en propuestas de cambio: comparar dos ediciones y marcar conflictos antes de aplicarlas, usando los checkpoints orientados a conflicto (v98 destaca en deteccion exacta y reconciliacion).
+- Composicion de cambios multi-edicion: encadenar varias ediciones sobre el mismo switch y verificar el estado final, tarea en la que v98 y v143 alcanzaron 120/120 en el holdout frente a 40/120 de v71.
+- Pipeline de pre-validacion de configuracion: integrar el adaptador como paso offline que produce YANG candidato y lo pasa a un validador de esquema propio, antes de cualquier despliegue por NETCONF o RESTCONF.
+- Investigacion y evaluacion comparativa: reproducir las metricas de Stateful Bench v0.2.0 o NetConfEval Step 1 para comparar checkpoints LoRA sobre un modelo base pequeno.
+- Formacion de ingenieros de red: usar las respuestas del modelo como material de estudio supervisado sobre el esquema YANG, con verificacion en documentacion oficial.
 
 ## Benchmarks y rendimiento
 
-Stateful Bench v0.2.0 (648 casos publicos), porcentaje de casos superados:
+Stateful Bench v0.2.0, 648 casos publicos (porcentaje de casos superados). Negrita en los mejores por columna:
 
-| Checkpoint | YANG (300) | Conflictos (148) | Reconciliacion (96) | Composicion (104) |
+| Checkpoint | YANG (300) | Conflicts (148) | Reconciliation (96) | Composition (104) |
 |---|---:|---:|---:|---:|
 | v71 | **94,3 %** | 11,5 % | 33,3 % | 46,2 % |
 | v98 | 86,0 % | **41,9 %** | **53,1 %** | 83,7 % |
 | v143 | 89,3 % | 3,4 % | 49,0 % | **89,4 %** |
-| v247-control | 92,7 % | 18,9 % | 16,7 % | 20,2 % |
-| v247-blend | 91,0 % | 13,5 % | 0,0 % | 23,1 % |
+| v247-control† | 92,7 % | 18,9 % | 16,7 % | 20,2 % |
+| v247-blend† | 91,0 % | 13,5 % | 0,0 % | 23,1 % |
 | v270 | 83,3 % | 7,4 % | 7,3 % | 72,1 % |
-| v371 | 83,7 % | 6,8 % | 40,6 % | 70,2 % |
+| v371† | 83,7 % | 6,8 % | 40,6 % | 70,2 % |
 
-Evaluacion anterior de 214 casos y NetConfEval Step 1 nativo:
+† Nombres emparejados con Tinker por marcas de tiempo, orden y fechas, sin verificacion de hash de pesos.
 
-| Checkpoint | Bench214 | Media traduccion | Media conflicto | Precision de flag de conflicto |
+Evaluacion original de 214 casos y NetConfEval Step 1 nativo:
+
+| Checkpoint | Bench214 | Translation mean | Conflict mean | Conflict flag accuracy |
 |---|---:|---:|---:|---:|
 | v71 (por defecto) | 203/214 | 98,2 % | 94,6 % | 97,1 % |
 | v98 | 203/214 | 96,3 % | 70,7 % | 70,4 % |
@@ -74,43 +76,55 @@ Evaluacion anterior de 214 casos y NetConfEval Step 1 nativo:
 | v247-blend | 202/214 | 96,0 % | 21,2 % | 20,1 % |
 | v371 (ultimo) | 202/214 | 89,3 % | 58,8 % | 50,9 % |
 
-Notas del autor: las medias otorgan credito parcial; por ejemplo, `v371` coincidio exactamente con el 55,1 % de las especificaciones de traduccion. En tareas de multi-edicion, `v98` y `v143` alcanzaron el estado final correcto en 120/120 casos de holdout frente a 40/120 de `v71`; los otros cuatro checkpoints no se ejecutaron en ese holdout. Todos los adaptadores fallaron los 32 casos de reconciliacion que requerían ediciones.
+Resultados adicionales reportados:
+
+- Multi-edit: v98 y v143 alcanzaron el estado final correcto en 120/120 casos de holdout, frente a 40/120 de v71; los otros cuatro checkpoints no ejecutaron ese holdout.
+- v372 (sin pesos publicados): 200/214 en NetConfig frente a 203/214 de v71; Translation mean y Conflict mean fueron 44,92 % y 0,05 % (frente a 98,21 % y 94,57 %); Conflict flags correctos 0/1.680. Tres respuestas malformadas que rompieron el scorer se contaron como fallo.
+- Todos los checkpoints fallaron los 32 casos de reconciliacion que requeran ediciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende del modelo base `thinkingmachines/Inkling-2-Mini`, cuyos parametros no se documentan en la informacion proporcionada; los adaptadores LoRA anaden una sobrecarga pequena frente al base.
+- No se especifican requisitos de VRAM en la documentacion. Los adaptadores LoRA son ligeros, pero la inferencia depende del modelo base thinkingmachines/Inkling-2-Mini, cuyo tamano no se detalla en la informacion.
+- El repositorio completo ocupa 10,4 GB, principalmente por los artefactos de los multiples checkpoints; para inferencia solo se necesita descargar el checkpoint elegido y el modelo base.
 - GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible (no se puede determinar sin el tamano del modelo base).
-- Opciones de despliegue: carga con `transformers` y `peft` (`PeftModel.from_pretrained`), usando la plantilla de chat del modelo base. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Compatibilidad con GPU de consumo: no disponible.
+- Despliegue: carga mediante `transformers` + `peft` (ejemplo en la model card); el checkpoint se selecciona con `subfolder="checkpoints/v371"` o el nombre correspondiente.
 - Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 10,4 GB e incluye siete checkpoints de adaptadores.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la informacion disponible. La unica comparacion interna es entre los siete checkpoints del propio repositorio (ver tablas de benchmarks). El modelo base `thinkingmachines/Inkling-2-Mini` no tiene ficha tecnica detallada en la informacion proporcionada, por lo que no se puede comparar parametros, contexto ni licencia frente a alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NetConfig YANG · Inkling 2 Mini (v71/v98/v143) | LoRA sobre Inkling-2-Mini | no disponible | no disponible | Apache-2.0 | Hugging Face, PEFT |
+| (checkpoints) v71, v98, v143 | LoRA dentro del mismo repo | no disponible | no disponible | Apache-2.0 | Hugging Face, PEFT |
+| Otros adaptadores comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Dentro del propio repositorio, la comparativa practica es entre checkpoints: v71 destaca en YANG (94,3 %), v98 en conflictos y reconciliacion (41,9 % y 53,1 %), v143 en composicion (89,4 %). No se proporcionan modelos equivalentes de terceros para comparar.
 
 ## Limitaciones y advertencias
 
-- Investigacion offline: el autor indica explicitamente que las comprobaciones de esquema no establecen la aceptacion del dispositivo y que no se realizo validacion en CML, Batfish ni hardware.
-- Los adaptadores no envian peticiones NETCONF ni RESTCONF; solo generan texto.
-- Todos los checkpoints fallaron los 32 casos de reconciliacion que requerían ediciones, lo que limita su uso en flujos de recuperacion.
-- Compromiso entre habilidades: ningun checkpoint es bueno en las cuatro categorias a la vez (`v71` sobresale en YANG pero cae al 11,5 % en conflictos; `v98` mejora conflictos pero baja a 86,0 % en YANG).
-- Riesgo de alucinacion en nombres de nodos y hojas YANG no validados: el propio diseno del benchmark usa validacion de esquema como criterio, lo que sugiere que las salidas pueden no ser validas sin comprobacion posterior.
-- Soporte solo en ingles.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base tiene su propia licencia que debe verificarse por separado.
-- Los checkpoints `v247-control`, `v247-blend` y `v371` tienen nombres emparejados por marcas de tiempo y fechas de subida, sin verificacion de hashes de pesos.
-- No se documentan sesgos, longitud de contexto ni comportamiento fuera del dominio Cisco IOS XE 26.2.1 / Catalyst 9300.
+- Uso de investigacion offline: las comprobaciones de esquema no garantizan aceptacion en dispositivo. No se ha ejecutado validacion con CML, Batfish ni hardware real.
+- Los adaptadores no envian peticiones NETCONF ni RESTCONF; no sustituyen a un sistema de gestion de configuracion.
+- Solo ingles: el repositorio declara `language: en`.
+- Todos los checkpoints fallaron los 32 casos de reconciliacion que requeran ediciones, lo que limita el uso en reconciliacion completa.
+- Riesgo de alucinacion en rutas YANG y valores de tipos; debe validarse siempre contra el esquema oficial.
+- Resultados variables segun checkpoint: v372 muestra degradacion fuerte en deteccion de conflictos (0/1.680 flags correctos) y Translation mean del 44,92 %, con tres respuestas malformadas.
+- Algunos checkpoints (v247-control, v247-blend, v371) no tienen hash de pesos verificado; el emparejamiento se hizo por metadatos de Tinker.
+- v372 no incluye pesos; su sampler requiere nueva sesion de Tinker y almacenamiento temporal.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache-2.0 permisiva para uso comercial, pero sujeta al cumplimiento de la licencia del modelo base (no detallada en la informacion).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aag1091/netconfig-yang-inkling-2-mini
+- Modelo en Hugging Face: https://huggingface.co/aag1091/netconfig-yang-inkling-2-mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- README completo con informes, detalles de entrenamiento y checksums: https://huggingface.co/aag1091/netconfig-yang-inkling-2-mini/blob/4885c9b59cef4335d23352a3b1f34207a29c9a77/README.md
-- Guia NetConfEval de 648 casos: https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/NETCONFEVAL.md
-- Informe de resultados y metodo: https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/results/inkling-648/REPORT.md
+- Version del README con informes completos y checksums: https://huggingface.co/aag1091/netconfig-yang-inkling-2-mini/blob/4885c9b59cef4335d23352a3b1f34207a29c9a77/README.md
+- Guia de 648 casos NetConfEval: https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/NETCONFEVAL.md
+- Resultados Stateful Bench (informe): https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/results/inkling-648/REPORT.md
 - Tabla de puntuaciones CSV: https://github.com/aag1091-alt/netconfig-stateful-bench/blob/main/results/inkling-648/comparison.csv
-- Proyecto NetConfig (codigo): https://github.com/aag1091-alt/netconfig-slm
-- Sitio del proyecto NetConfig: https://www.avinashgosavi.com/netconfig/
+- Resultados v372: https://github.com/aag1091-alt/netconfig-slm/tree/aba5927cb06ce58cc1f18bc027103361c9bb3bdb/yang-learn/inkling-v372
+- Proyecto NetConfig (GitHub): https://github.com/aag1091-alt/netconfig-slm
+- Proyecto NetConfig (web): https://www.avinashgosavi.com/netconfig/
 - Perfil del autor: https://www.avinashgosavi.com/about/
-- Estudio de incidentes con cuatro modelos: https://www.avinashgosavi.com/post/netconfig-recovery-verification/
-- Repositorio NetConfig OpenEnv: https://github.com/aag1091-alt/netconfig-openenv/issues/1
+- Estudio de incidente sobre cuatro modelos: https://www.avinashgosavi.com/post/netconfig-recovery-verification/
+- Issue para compartir resultados de agentes: https://github.com/aag1091-alt/netconfig-openenv/issues/1

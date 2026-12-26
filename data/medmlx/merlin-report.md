@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Merlin-report es una conversión a MLX para Apple Silicon del modelo Merlin, desarrollado por el equipo de Louis Blankemeier y Ashwin Kumar en Stanford (Stanford MIMI), especializado en la generación automática de hallazgos de informes radiológicos de TC abdominal. El modelo combina un codificador de imagen 3D que transforma el escaneo en tokens visuales con RadLLaMA-7b, un modelo de lenguaje radiológico derivado de Llama 2, que redacta el informe sección por sección (un apartado por sistema orgánico).
+Merlin report generation es una adaptacion a MLX para Apple Silicon del modelo Merlin, desarrollado por Louis Blankemeier, Ashwin Kumar y colegas de Stanford, orientado a la generacion de hallazgos de informes de tomografia computarizada (TC) abdominal. El modelo combina un codificador de imagenes que convierte el escaneo 3D en tokens visuales con RadLLaMA-7b, un modelo de lenguaje especializado en radiologia, que redacta el informe seccion por seccion (un apartado por sistema organico). El repositorio MedMLX/merlin-report contiene ambos componentes convertidos a MLX, con los pesos LoRA de Stanford fusionados en el decodificador.
 
-La relevancia de esta versión concreta radica en que está empaquetada en formato MLX con pesos en FP16, lo que permite ejecutar inferencia sobre Apple Silicon con un pico de memoria medido de 16,0 GB para las 13 secciones de un TC de 224×224×160. El repositorio incluye tanto el codificador de imagen y el adaptador (504 MB en FP32) como el decodificador RadLLaMA-7b con los pesos LoRA de Stanford fusionados (13,7 GB en FP16), además del tokenizador SentencePiece en formato Hugging Face Tokenizers.
+La relevancia de esta ficha es doble: por un lado, pone a disposicion de la comunidad un pipeline de generacion de informes radiologicos ejecutable localmente en hardware Apple (memoria pico medida de 16,0 GB en un M5 Max para 13 secciones de una TC de 224×224×160); por otro, ejemplifica la tendencia de llevar modelos medicos de investigacion a formatos de inferencia accesibles. El modelo esta etiquetado como `research` y no dispone de resultados de benchmarks publicados en la informacion disponible, por lo que su uso debe restringirse a entornos de investigacion y no a diagnostico clinico.
 
-Se trata de un modelo de investigación orientado a la generación de borradores de hallazgos, no a diagnóstico clínico autónomo, y su uso está sujeto a la Llama 2 Community License para el decodificador y a la licencia MIT de Stanford para el codificador de imagen y el adaptador.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de imagen 3D (tipo ResNet, según el checkpoint original `resnet_gpt2_best_stanford_report_generation_average_mtl.pt`) + adaptador + decodificador RadLLaMA-7b (transformer derivado de Llama 2) con LoRA fusionado |
-| Parámetros totales | No disponible de forma explícita; el decodificador corresponde a RadLLaMA-7b (aproximadamente 7.000 millones) más el codificador de imagen y el adaptador |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (los pesos publicados están en FP16 para el decodificador y FP32 para el codificador y el adaptador) |
-| Idiomas soportados | No disponible (el modelo está orientado a informes radiológicos en inglés según los ejemplos de la model card) |
-| Licencia | Llama 2 Community License para el decodificador y el tokenizador; MIT para el codificador de imagen y el adaptador |
-| Formato de pesos | safetensors (MLX): `image.safetensors` (504 MB, FP32) y `decoder-1-of-4.safetensors` a `decoder-4-of-4.safetensors` (13,7 GB, FP16 con norma final y proyección de salida en FP32) |
+| Arquitectura | Codificador de imagen (encoder visual 3D + adaptador) acoplado a un decodificador de lenguaje RadLLaMA-7b basado en Llama 2; no se especifica si es transformer puro o hibrido |
+| Parametros totales | No disponible de forma explicita; el decodificador RadLLaMA-7b tiene 7.000 millones de parametros y el encoder+adapter ocupan 504 MB en FP32 (el total no se declara) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible; limite de 128 tokens nuevos por seccion en generacion |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en FP32 (encoder y adapter) y FP16 (decodificador) con norma final y proyeccion de salida en FP32 |
+| Idiomas soportados | No disponibles (no se declara lista de idiomas; el ejemplo de la model card esta en ingles) |
+| Licencia | Llama 2 Community License para el decodificador y tokenizer; MIT para el encoder de imagen y el adaptador de Stanford |
+| Formato de pesos | Safetensors (`image.safetensors` y `decoder-1-of-4.safetensors` a `decoder-4-of-4.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de image-to-text con dos etapas. Primero, un codificador de imagen 3D procesa el TC en unidades Hounsfield y lo convierte en tokens de imagen; a continuación, un adaptador proyecta esos tokens al espacio de entrada del decodificador de lenguaje. El decodificador es RadLLaMA-7b, un modelo de lenguaje radiológico basado en Llama 2, al que se le han fusionado los pesos LoRA entrenados por Stanford para la tarea de generación de informes. La conversión a MLX modifica la disposición de los tensores para aprovechar el backend de Apple Silicon.
+El pipeline sigue un esquema imagen-a-texto: un codificador de imagen 3D procesa el escaneo TC (expresado en unidades Hounsfield, HU) y lo transforma en tokens de imagen; un adaptador proyecta esos tokens al espacio del decodificador RadLLaMA-7b, que genera el texto del informe. El decodificador es un modelo de lenguaje de radiologia derivado de Llama 2, y en esta conversion MLX se han fusionado los pesos LoRA de Stanford en el modelo base. El repositorio incluye el tokenizer SentencePiece de RadLLaMA en formato Hugging Face Tokenizers.
 
-El entrenamiento original procede del checkpoint de Stanford MIMI (`resnet_gpt2_best_stanford_report_generation_average_mtl.pt`), que contiene el codificador de imagen, el adaptador y los pesos LoRA. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La generación utiliza decodificación greedy con una penalización de repetición de 1,2 y un límite de 128 tokens nuevos por sección, siguiendo la configuración de la demo de Stanford. El modelo produce las 13 secciones del informe de forma independiente, una por sistema orgánico (tórax inferior, hígado y vía biliar, vesícula, bazo, páncreas, glándulas suprarrenales, riñones y uréteres, tracto gastrointestinal, cavidad peritoneal y pared abdominal, vejiga y próstata/vesículas seminales, vasculatura, ganglios linfáticos y sistema musculoesquelético).
+Respecto al entrenamiento, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se empleo RLHF o DPO. La model card indica que Merlin fue ajustado por Stanford para redactar los hallazgos de informes de TC abdominal seccion por seccion, y que la generacion usa decodificacion greedy con penalizacion de repeticion de 1,2 y un limite de 128 tokens nuevos por seccion, siguiendo la demo original de Stanford. La conversion a MLX cambia el layout de los tensores respecto al checkpoint original `resnet_gpt2_best_stanford_report_generation_average_mtl.pt`; el repositorio publica notas tecnicas que comparan sus salidas de texto con las del modelo original.
 
 ## Capacidades
 
-- Generación de texto radiológico estructurado a partir de imágenes de TC abdominal 3D en unidades Hounsfield.
-- Redacción de hallazgos por sistema orgánico (13 secciones configurables mediante el parámetro `organ_systems`).
-- Procesamiento de imágenes médicas 3D (volúmenes de TC, por ejemplo 224×224×160).
-- Generación de texto en inglés orientada a terminología radiológica.
-- Inferencia local en Apple Silicon mediante MLX.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión general (fuera del dominio de TC), audio ni modo de razonamiento explícito.
+- Generacion de informes radiologicos de TC abdominal a partir de imagenes 3D en unidades Hounsfield.
+- Redaccion estructurada por sistemas organicos: torax inferior, higado y arbol biliar, vesicula, bazo, pancreas, glandulas adrenales, rinones y ureteres, tracto gastrointestinal, cavidad peritoneal, pared abdominal, vejiga, prostata y vesiculas seminales, vasculatura, ganglios linfaticos y sistema musculoesqueletico (13 secciones en el ejemplo de la model card).
+- Generacion selectiva de secciones mediante el parametro `organ_systems` para redactar solo algunos apartados.
+- Flujo de inferencia local en Apple Silicon mediante la libreria MLX.
+- Integracion con `medmlx` (con soporte MCP) y con el paquete independiente `merlin-mlx`.
+- Capacidad multimodal imagen-a-texto (pipeline `image-to-text`).
+- No se documentan tool calling, function calling, modo de razonamiento explicito, soporte de audio ni capacidades de agente; no disponibles.
 
 ## Casos de uso
 
-- Borrador de informes de TC abdominal en investigación: el modelo genera automáticamente las 13 secciones de hallazgos a partir de un volumen de TC en unidades Hounsfield, lo que permite estudiar la viabilidad de la asistencia a la redacción radiológica en entornos de investigación.
-- Evaluación comparativa de generación de informes: al aceptar un volumen y metadatos (`ct.json` con `Modality`, `IntensityUnits` y `SpatialUnits`), se puede integrar en pipelines de evaluación sobre datasets públicos como AMOS22 para medir la calidad de los borradores.
-- Prototipado en estaciones de trabajo Apple: con un pico de 16,0 GB de memoria MLX en un M5 Max, permite desarrollar y probar flujos de generación de informes localmente sin GPU dedicada.
-- Generación parcial de secciones: el parámetro `organ_systems` permite redactar solo un subconjunto de sistemas orgánicos, útil para estudiar el comportamiento del modelo en órganos concretos o para reducir el tiempo de inferencia.
-- Integración en herramientas de investigación vía MCP: el paquete `medmlx[mcp]` permite exponer el modelo como herramienta en flujos de trabajo de investigación con agentes.
-- Docencia y formación en radiología: los borradores generados pueden servir como material de comparación en ejercicios de redacción de informes, siempre con supervisión experta y sin uso clínico.
+- **Investigacion en generacion de informes radiologicos:** el modelo permite reproducir y extender experimentos de generacion de hallazgos de TC abdominal en un entorno local Apple Silicon, con 16,0 GB de memoria pico para 13 secciones de una TC de 224×224×160.
+- **Prototipado de asistencia a radiologos:** genera un borrador estructurado por organos que un especialista puede revisar y editar, reduciendo el tiempo de redaccion inicial en flujos de investigacion.
+- **Control de calidad de informes existentes:** comparar los hallazgos generados con los informes reales de un conjunto de validacion (como AMOS22) para detectar omisiones sistematicas por seccion.
+- **Evaluacion de modelos medicos en entornos sin GPU:** al ejecutarse en MLX sobre Apple Silicon con 16,0 GB, sirve para pruebas academicas en equipos portatiles sin necesidad de infraestructura NVIDIA.
+- **Generacion parcial de secciones:** usando `organ_systems`, se pueden redactar solo apartados concretos (por ejemplo, vasculatura o sistema musculoesqueletico) para estudios focalizados o para anadir secciones a informes incompletos.
+- **Creacion de datasets sinteticos de investigacion:** las salidas del modelo pueden servir como material de comparacion en estudios sobre sesgos, consistencia y alucinacion en modelos radiologicos, siempre en contexto de investigacion.
+- **Integracion en pipelines MCP:** el paquete `medmlx[mcp]` permite exponer la generacion de informes como herramienta dentro de flujos automatizados de investigacion con agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de rendimiento medido que se declara es la memoria pico de MLX: 16,0 GB para las 13 secciones de una TC de 224×224×160 en un M5 Max.
 
 ## Requisitos de hardware
 
-- Memoria pico MLX: 16,0 GB medidos para las 13 secciones de un TC de 224×224×160 en un Apple M5 Max.
-- Hardware objetivo: Apple Silicon (el repositorio está etiquetado con `mlx` y `apple-silicon`); no se documenta soporte para GPU NVIDIA u otras plataformas.
-- Tamaño en disco: repositorio de 14,2 GB (504 MB del codificador en FP32 + 13,7 GB del decodificador en FP16).
-- Cabe en equipos Apple con al menos 16 GB de memoria unificada según la medición reportada; no se especifican otros modelos de chip.
-- Despliegue: paquete `merlin-mlx>=0.2.0` con `medmlx[mcp]>=0.13.1` mediante `uv tool install`; también disponible como librería Python (`from merlin_mlx.report import run`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- **VRAM/memoria estimada:** 16,0 GB de memoria pico en MLX para una TC de 224×224×160 y 13 secciones, medido en un M5 Max. El repositorio ocupa 14,2 GB (504 MB de encoder y adaptador en FP32 mas 13,7 GB de decodificador en FP16).
+- **GPU recomendadas:** Apple Silicon con memoria unificada suficiente para el pico de 16,0 GB (el M5 Max es el hardware de referencia medido). No se documentan recomendaciones para A100, H100 ni RTX 4090, ya que el paquete esta orientado a MLX.
+- **Compatibilidad con GPU de consumo:** si cabe en hardware Apple Silicon de gama alta; no se dispone de datos para GPUs de consumo NVIDIA o AMD.
+- **Opciones de despliegue:** libreria MLX; paquete `merlin-mlx` (instalacion con `uv tool install --python 3.13 --with "merlin-mlx>=0.2.2" "medmlx[mcp]>=0.15.0"`); ejecucion via `medmlx run merlin-report input_path=ct.nii.gz metadata_path=ct.json output_dir=report`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput:** no disponibles; solo se indica que los pesos se descargan en el primer uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Merlin-report (MedMLX) | RadLLaMA-7b + codificador de imagen 3D | No disponible | TC 3D a texto | Llama 2 Community License + MIT | Hugging Face, MLX |
-| Merlin (Stanford MIMI) | Mismo checkpoint original | No disponible | TC 3D a texto | Llama 2 Community License + MIT | Hugging Face (`stanfordmimi/Merlin`) |
-| RadLLaMA-7b (StanfordAIMI) | 7.000 millones | No disponible | Texto (radiología) | Llama 2 Community License | Hugging Face |
+| MedMLX/merlin-report | Decodificador de 7.000 millones; encoder 504 MB en FP32 | No disponible (limite de 128 tokens nuevos por seccion) | Llama 2 Community License + MIT (encoder/adaptador) | Safetensors (MLX) | Hugging Face, 121 descargas, 0 likes |
+| StanfordAIMI/RadLLaMA-7b | 7.000 millones | No disponible en la informacion | Licencia derivada de Llama 2 | Safetensors | Hugging Face |
+| stanfordmimi/Merlin (checkpoint original) | No disponible | No disponible | No disponible en la informacion; la model card apunta a licencias de Stanford y Llama 2 | `.pt` (PyTorch) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada; la comparativa se limita a los componentes que el propio autor referencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: la model card lo etiqueta como `research`; no está validado para uso clínico ni diagnóstico.
-- Riesgo de alucinación: el ejemplo de la model card incluye referencias de imagen como `(3/401)` que provienen de los informes de entrenamiento y no apuntan al escaneo real, lo que evidencia que el modelo puede generar referencias inexistentes.
-- Sesgos y generalización: no se documentan la composición del dataset de entrenamiento ni evaluaciones de sesgo; el rendimiento fuera de la distribución de TC abdominal de entrenamiento es desconocido.
-- Idioma: no se documentan idiomas soportados; los ejemplos están en inglés y el modelo está orientado a terminología radiológica en inglés.
-- Restricciones de licencia: el decodificador y el tokenizador están sujetos a la Llama 2 Community License y su Acceptable Use Policy, con condiciones para uso comercial; el codificador y el adaptador usan licencia MIT.
-- Requisitos de entrada: el modelo espera TC en unidades Hounsfield y metadatos que confirmen modalidad, unidades de intensidad y unidades espaciales; entradas fuera de ese formato pueden producir resultados no válidos.
-- Contexto y longitud: no se documenta la longitud de contexto del decodificador; la generación está limitada a 128 tokens nuevos por sección con decodificación greedy y penalización de repetición de 1,2.
-- Plataforma: la conversión está limitada a MLX y Apple Silicon; no hay pesos GGUF ni soporte documentado para otras plataformas.
+- **Uso exclusivamente de investigacion:** el modelo esta etiquetado como `research` y no debe emplearse para diagnostico clinico ni toma de decisiones medicas sin validacion regulatoria.
+- **Riesgo de alucinacion:** el ejemplo de la model card contiene referencias de imagen como `(3/401)` que siguen el formato de los informes de entrenamiento de Merlin y no apuntan a la exploracion real; esto indica que el modelo puede generar referencias que no corresponden al caso.
+- **Sesgos:** no se documentan analisis de sesgo; al entrenarse con informes de Stanford, la distribucion de casos y el estilo de informe estan ligados a esa fuente.
+- **Idioma:** solo se muestra un ejemplo en ingles; no se declara soporte multilingue.
+- **Limitaciones de preprocesamiento:** requiere una TC 3D en unidades Hounsfield y metadatos coherentes (`Modality: CT`, `IntensityUnits: HU`, `SpatialUnits: mm`); el modelo no valida la modalidad ni las unidades por si mismo.
+- **Restricciones de licencia:** el decodificador y el tokenizer estan sujetos a la Llama 2 Community License y a su Acceptable Use Policy, con las obligaciones y restricciones comerciales que impone; el encoder y adaptador estan bajo MIT.
+- **Dependencia de hardware:** la conversion es especifica para MLX y Apple Silicon; no se garantiza compatibilidad con otros entornos de inferencia.
+- **Generacion limitada:** decodificacion greedy con penalizacion de repeticion de 1,2 y 128 tokens nuevos por seccion; no se documenta que se admitan estrategias de muestreo alternativas.
+- **Validacion insuficiente:** no hay benchmarks publicados ni evaluaciones clinicas en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/merlin-report
 - Archivos del repositorio: https://huggingface.co/MedMLX/merlin-report/tree/main
-- Guía del modelo: https://medmlx.org/models/merlin-mlx/
+- Guia del modelo: https://medmlx.org/models/merlin-mlx/
 - Primeros pasos con MedMLX: https://medmlx.org/get-started/
 - GitHub de merlin-mlx: https://github.com/MedMLX/merlin-mlx#report-generation
-- Notas técnicas: https://github.com/MedMLX/merlin-mlx/blob/main/docs/technical.md#report-generation
-- Guía de instalación: https://github.com/MedMLX/merlin-mlx#install
+- Notas tecnicas de la conversion: https://github.com/MedMLX/merlin-mlx/blob/main/docs/technical.md#report-generation
 - Paper de MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Paper de Merlin (Blankemeier et al., Nature 2026): https://doi.org/10.1038/s41586-026-10181-8
-- Checkpoint original de Stanford MIMI: https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
+- Paper de Merlin (Blankemeier et al., Nature, 2026): https://doi.org/10.1038/s41586-026-10181-8
+- Checkpoint original de Stanford: https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
 - RadLLaMA-7b: https://huggingface.co/StanfordAIMI/RadLLaMA-7b/tree/bf6783d7d4a845159ebb6c2cccca0001cd1336cb
 - Dataset AMOS22: https://doi.org/10.5281/zenodo.7262581
 - Licencia Llama 2: https://huggingface.co/MedMLX/merlin-report/blob/main/LICENSE
-- Política de uso aceptable: https://huggingface.co/MedMLX/merlin-report/blob/main/USE_POLICY.md
-- Licencia MIT de Stanford: https://huggingface.co/MedMLX/merlin-report/blob/main/LICENSE-MIT
+- Acceptable Use Policy: https://huggingface.co/MedMLX/merlin-report/blob/main/USE_POLICY.md
+- Licencia MIT del encoder y adaptador: https://huggingface.co/MedMLX/merlin-report/blob/main/LICENSE-MIT

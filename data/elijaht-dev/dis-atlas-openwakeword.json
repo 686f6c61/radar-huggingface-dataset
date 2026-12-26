@@ -5,17 +5,17 @@
   "author": "Elijaht-dev",
   "url": "https://huggingface.co/Elijaht-dev/dis-atlas-openwakeword",
   "created_at": "2026-12-25T19:59:52.000Z",
-  "updated_at": "2026-12-25T20:02:05.000Z",
+  "updated_at": "2026-12-25T21:12:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
-  "library": null,
+  "library": "openwakeword",
   "languages": [
     "fr"
   ],
   "tags": [
-    "onnx",
     "openwakeword",
+    "onnx",
     "echomuse",
     "home-assistant",
     "wake-word",

@@ -5,7 +5,7 @@
   "author": "IAHispano",
   "url": "https://huggingface.co/IAHispano/HSVC-Base-48k_v2_21M",
   "created_at": "2026-11-29T10:42:58.000Z",
-  "updated_at": "2026-11-29T10:43:04.000Z",
+  "updated_at": "2026-12-25T16:21:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -18,7 +18,7 @@
     "hsvc",
     "applio",
     "48khz",
-    "dataset:blaise-tk/hsvc-48k-flac-756h",
+    "dataset:IAHispano/hsvc-48k-flac-756h",
     "license:mit",
     "region:us"
   ],

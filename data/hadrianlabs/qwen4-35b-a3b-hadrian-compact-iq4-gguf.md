@@ -2,105 +2,118 @@
 
 ## Resumen
 
-Hadrian-Qwen4-35B-A3B-Hadrian-Compact-IQ4 es una cuantización GGUF en formato IQ4 del modelo Qwen4-35B-A3B de Qwen, publicada por Hadrian Labs. El modelo base es un transformer MoE (mixture of experts) con 55.518.065.792 parámetros totales, de los cuales 35B corresponden a la nomenclatura del modelo y 3B a parámetros activos por token, según indica el sufijo A3B del identificador. La cuantización ocupa un único archivo GGUF de 29,91 GiB (32,11 GB) y está pensada para ejecutarse en llama.cpp, ik_llama.cpp, Ollama y LM Studio sin dependencias propietarias.
+HadrianLabs/Qwen4-35B-A3B-Hadrian-Compact-IQ4-GGUF es una cuantización GGUF en 4 bits del modelo Qwen4-35B-A3B, publicada por Hadrian Labs el 14 de diciembre de 2026. El modelo base es un transformer de mezcla de expertos (MoE) de Qwen con 35B de parámetros activos por token y una tabla de embeddings N-gram/Engram de 20B, lo que suma aproximadamente 55.518 millones de parámetros totales según los metadatos del Hub.
 
-La relevancia de esta ficha radica en que Hadrian Labs ha publicado métricas detalladas de fidelidad frente al modelo BF16 de referencia y frente a una línea base cuantizada en 4 bits (NVFP4), además de mantener la ventana de contexto nativa de 1.048.576 tokens y la plantilla de chat. La cuantización es solo de texto: el proyector de visión se ha omitido para reducir el tamaño.
+La propuesta de esta variante es ofrecer una reconstrucción compacta de 29,91 GiB (32,11 GB) en un único fichero GGUF, 2,12 GiB más pequeña que las referencias estándar de 4 bits, manteniendo una alta fidelidad frente al modelo BF16 original (94,59 % de concordancia Top-1 en decodificación greedy y divergencia KL media de 0,04387 nats). Preserva la ventana de contexto nativa de 1.048.576 tokens y la plantilla de chat del modelo base, aunque omite el proyector de visión.
+
+Es relevante porque permite desplegar un MoE de esta escala en una GPU consumer de 16 GB con offload selectivo a CPU, dentro de ecosistemas estándar (llama.cpp, Ollama, LM Studio) y bajo licencia Apache 2.0, sin dependencias de runtimes propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), base Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (incluye tabla de embeddings N-gram/Engram de 20B) |
-| Parametros activos | 3B (según sufijo A3B del identificador del modelo) |
-| Longitud de contexto | 1.048.576 tokens (nativa) |
-| Tipos de cuantizacion | IQ4 (GGUF, archivo único de 29,91 GiB / 32,11 GB) |
-| Idiomas soportados | en, zh, fr, de, ja |
+| Arquitectura | Transformer con mezcla de expertos (MoE); el modelo base incluye tabla de embeddings N-gram/Engram de 20B |
+| Parametros totales | 55.518.065.792 (metadatos del Hub, ~55,5B) |
+| Parametros activos | No disponible (el identificador indica 35B-A3B, pero la model card no desglosa los activos) |
+| Longitud de contexto | 1.048.576 tokens (ventana nativa preservada) |
+| Tipos de cuantizacion | GGUF en 4 bits (variante Compact-IQ4, 29,91 GiB / 32,11 GB) |
+| Idiomas soportados | Ingles, chino, frances, aleman y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp, ik_llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (fichero unico) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE). El identificador indica 35B parámetros nominales y 3B activos por token, mientras que los metadatos del Hub reportan 55.518.065.792 parámetros totales, cifra que incluye una tabla de embeddings N-gram/Engram de 20B según la model card. La cuantización IQ4 conserva esta tabla, la ventana de contexto nativa de 1.048.576 tokens y la plantilla de chat, pero omite el proyector de visión para minimizar el tamaño.
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura transformer con capas de mezcla de expertos. Hadrian Labs ha cuantizado ese modelo a 4 bits mediante un esquema propio denominado Compact-IQ4, que reduce el peso a 29,91 GiB y conserva la tabla de embeddings N-gram/Engram de 20B parámetros, responsable de buena parte del total de 55,5B. La cuantización es solo de texto: el proyector de visión se ha omitido para minimizar el tamaño del fichero.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card de la cuantización tampoco detalla el método exacto de cuantización IQ4 más allá de describirlo como "compact, high-fidelity universal GGUF quantization". Se reportan métricas de fidelidad frente al modelo BF16: divergencia KL media de 0,04387 nats y 94,59% de acuerdo Top-1 en decodificación greedy sobre 8 dominios fuera de distribución (prosa, ciencia, Rust, Python, francés/alemán, chino/japonés, matemáticas y arquitectura de sistemas).
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Sí consta que la cuantización se ha validado frente al modelo BF16 con 1.571 tokens repartidos en ocho dominios fuera de distribución (prosa, ciencia, Rust, Python, francés/alemán, chino/japonés, matemáticas y arquitectura de sistemas), obteniendo 0,04387 nats de divergencia KL media y una relación PPL cuantizada/BF16 de 0,9840x (frente a 1,0151x de la línea base NVFP4). La preservación de la plantilla de chat y del contexto de 1.048.576 tokens es explícita en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento en cinco idiomas (en, zh, fr, de, ja).
-- Razonamiento científico: 69,70% en GPQA Diamond con etiquetas think desactivadas.
-- Generación de código: 91,46% pass@1 estricto en HumanEval con etiquetas think desactivadas.
-- Razonamiento matemático: 80,80% en MATH-500 con equivalencia SymPy y etiquetas think desactivadas.
-- Ventana de contexto de 1.048.576 tokens, apta para documentos extensos.
-- Compatible con tool calling y function calling según los tags del modelo (conversational, endpoints_compatible).
-- Capacidad de modo thinking (la model card reporta resultados con thinking=off, lo que implica que existe un modo con etiquetas think activado).
-- No incluye capacidades de visión en esta cuantización (proyector omitido).
+- Generación de texto en modalidad conversacional, con plantilla de chat preservada.
+- Razonamiento científico: 69,70 % en GPQA Diamond con modo de pensamiento desactivado.
+- Generación de código: 91,46 % de pass@1 estricto en HumanEval, también con modo de pensamiento desactivado.
+- Razonamiento matemático: 89,40 % en MATH-500 con equivalencia simbólica mediante SymPy.
+- Capacidad multilingüe declarada en inglés, chino, francés, alemán y japonés.
+- Compatibilidad como modelo de texto con las herramientas estándar que consumen GGUF: llama.cpp (con soporte qwen4exp), Ollama y LM Studio.
+- El modo de pensamiento existe en el modelo base (las evaluaciones se han hecho con thinking=off), pero la model card no documenta cómo se activa.
+- No hay soporte de visión: el proyector visual se omite deliberadamente en esta cuantización.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de 1.048.576 tokens, manteniendo el historial completo de la interacción sin truncar.
-- Generación de código en producción: con 91,46% pass@1 en HumanEval y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletado, revisión de código y generación de tests.
-- Razonamiento científico y técnico: el 69,70% en GPQA Diamond lo hace adecuado para asistentes de investigación que responden preguntas de nivel doctorado en física, química y biología.
-- Resolución de problemas matemáticos: el 80,80% en MATH-500 permite usarlo en tutores automáticos o sistemas de verificación simbólica de ejercicios.
-- Despliegue en hardware de consumo: al ocupar 29,91 GiB en GGUF IQ4 y soportar offload de la tabla de embeddings a CPU, puede ejecutarse en una GPU de 16 GB (RTX 5060 Ti) con ~89 tok/s de decodificación.
-- Procesamiento de documentos extensos: la ventana de 1M tokens permite resumir, extraer información y responder preguntas sobre libros completos o bases de código sin chunking.
-- Asistentes multilingües: cubre inglés, chino, francés, alemán y japonés, útil para herramientas internas de empresas con equipos internacionales.
-- Agentes multi-paso: el soporte de tool calling y el modo thinking permiten construir agentes que planifican y ejecutan tareas encadenadas.
+- Asistentes conversacionales de contexto masivo: con una ventana de 1.048.576 tokens, el modelo puede sostener sesiones muy largas o ingerir documentos extensos completos sin truncar, manteniendo la plantilla de chat del modelo base.
+- Generación de código asistida en local: un 91,46 % en HumanEval y compatibilidad con llama.cpp permiten integrarlo en entornos de desarrollo sobre hardware consumer para autocompletado y generación de funciones.
+- Resolución de problemas matemáticos paso a paso: el 89,40 % en MATH-500 lo hace adecuado para herramientas educativas o de verificación de ejercicios con evaluación simbólica, aunque las preguntas de dificultad L5 son su punto débil (74,6 %).
+- Soporte a investigación científica en estaciones de trabajo: los resultados en GPQA Diamond (69,70 %) permiten usarlo como asistente de preguntas de nivel posgrado de biología, física y química en entornos con restricciones de conectividad, ejecutándolo en una GPU de 16 GB con offload a CPU.
+- Evaluación y pruebas de cuantizaciones: al publicar métricas de fidelidad frente a BF16 (KL, acuerdo Top-1, PPL), sirve como referencia para validar otras cuantizaciones del mismo modelo base con los scripts del repositorio hadrian-labs/evals v2.2.
+- Despliegue en aplicaciones multilingües europeas: el soporte declarado de francés y alemán, junto con la licencia Apache 2.0, facilita integrarlo en productos comerciales orientados a mercados de la UE sin coste de licencia.
+- Prototipado en CPU con offload parcial: la model card documenta configuraciones con la tabla de embeddings en RAM del sistema y el resto en VRAM, lo que permite servir el modelo en equipos con GPU modesta.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) evaluados en NVIDIA RTX 5060 Ti 16 GB, temperature=0, seed=42, thinking=off, sin caché de prompt:
+Resultados declarados por el autor (no verificados por el Hub). Todos evaluados con temperature=0, seed=42 y modo de pensamiento desactivado, en una NVIDIA RTX 5060 Ti de 16 GB.
 
-| Benchmark | Hadrian Compact-IQ4 (29,91 GiB) | IC 95% Wilson | Baseline NVFP4 (32,02 GiB) | Delta | McNemar p |
-|---|---|---|---|---|---|
-| WikiText-2 PPL (ctx=512, 32.768 tok) | 7,5149 ± 0,1125 | — | 7,4991 ± 0,1118 | +0,0158 | — |
-| GPQA Diamond (n=198) | 69,70% (138/198) | [63,0%, 75,7%] | 67,17% (133/198) | +2,53 pp | 0,522 |
-| HumanEval (n=164, pass@1 estricto) | 91,46% (150/164) | [86,2%, 94,9%] | 90,85% (149/164) | +0,61 pp | 1,000 |
-| MATH-500 (n=500, SymPy) | 80,80% (404/500) | [77,1%, 84,0%] | 81,20% (406/500) | -0,40 pp | 0,888 |
-| Total combinado (n=862) | 80,28% (692/862) | [77,5%, 82,8%] | 79,81% (688/862) | +0,46 pp | 0,764 |
+| Benchmark | Hadrian Compact-IQ4 (29,91 GiB) | Línea base NVFP4 (32,02 GiB) | Diferencia |
+|---|---|---|---|
+| WikiText-2 PPL (ctx=512, 32.768 tok) | 7,5149 ± 0,1125 | 7,4991 ± 0,1118 | +0,0158 |
+| GPQA Diamond (n=198, 4 opciones) | 69,70 % (138/198) | 67,17 % (133/198) | +2,53 pp |
+| HumanEval (n=164, pass@1 estricto) | 91,46 % (150/164) | 90,85 % (149/164) | +0,61 pp |
+| MATH-500 (n=500, SymPy) | 89,40 % (447/500) | 88,60 % (443/500) | +0,80 pp |
+| Total combinado (n=862) | 85,27 % (735/862) | 84,11 % (725/862) | +1,16 pp |
 
-Desglose de MATH-500 por dificultad: L1 88,4% (38/43), L2 85,6% (77/90), L3 87,6% (92/105), L4 82,8% (106/128), L5 67,9% (91/134).
+Intervalos de confianza al 95 % (Wilson) declarados: GPQA Diamond [63,0 %, 75,7 %]; HumanEval [86,2 %, 94,9 %]; MATH-500 [86,4 %, 91,8 %]; total combinado [82,7 %, 87,5 %]. Valores p de McNemar emparejado: 0,522 / 1,000 / 0,678 / 0,373.
 
-Fidelidad frente a BF16 en 8 dominios fuera de distribución (1.571 tokens):
+Desglose de MATH-500 por dificultad: L1 95,3 % (41/43); L2 96,7 % (87/90); L3 97,1 % (102/105); L4 91,4 % (117/128); L5 74,6 % (100/134).
 
-| Métrica | Hadrian Compact-IQ4 | Baseline NVFP4 |
+Fidelidad frente a BF16 en ocho dominios fuera de distribución (1.571 tokens):
+
+| Métrica | Hadrian Compact-IQ4 | Línea base NVFP4 |
 |---|---|---|
-| KL divergencia media vs BF16 | 0,04387 nats (-4,8%) | 0,04608 nats |
-| Acuerdo Top-1 greedy vs BF16 | 94,59% (+1,72 pp) | 92,87% |
+| Divergencia KL media vs. BF16 | 0,04387 nats | 0,04608 nats |
+| Acuerdo Top-1 greedy vs. BF16 | 94,59 % | 92,87 % |
 | PPL cuantizada / PPL BF16 (3,3769) | 3,3229 (0,9840x) | 3,4280 (1,0151x) |
+
+Corrección declarada en diciembre de 2026: la puntuación de MATH-500 era 80,80 % antes de corregir un fallo del marcador de respuestas en hadrian-labs/evals v2.2. No se modificó ninguna otra prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,6 GiB en el ejemplo de la model card con la tabla de embeddings N-gram/Engram (10,73 GiB) descargada a CPU mediante `-ot "per_layer_token_embd.*=CPU"`.
-- GPU recomendadas: RTX 5060 Ti 16 GB (configuración de referencia), GPUs de 24 GB o superiores para mantener todo en VRAM; también compatible con AMD, Apple Silicon y CPU con offload.
-- Cabe en GPU de consumo: sí, en 16 GB con offload parcial a RAM del sistema.
-- Opciones de despliegue: llama.cpp (llama-server, requiere build reciente con soporte qwen4exp), ik_llama.cpp, Ollama, LM Studio.
-- Throughput medido: 88,7–89,9 tok/s de decodificación sin decodificación especulativa con `-lm none --moe-cache-mib 11776` en RTX 5060 Ti 16 GB; 67,6–71,3 tok/s en ejecuciones conservadoras con caché de 6 GiB.
-- Configuración de referencia: `-ngl 99 --cpu-moe --moe-cache-mib 11776 -ot "per_layer_token_embd.*=CPU" -lm none -fa on -ctk q8_0 -ctv q8_0 -c 32768 -np 1 -t 12 -tb 16`. Si la GPU también dibuja pantalla, usar `--moe-cache-mib 10240` (~87–88 tok/s, ~3 GiB de margen).
+- VRAM estimada: 14,6 GiB en la configuración de referencia de una sola GPU de 16 GB, manteniendo la tabla de embeddings N-gram/Engram de 10,73 GiB en RAM del sistema mediante `-ot "per_layer_token_embd.*=CPU"`. Sin offload de la tabla, el fichero completo ocupa 29,91 GiB y no cabe en 16 GB.
+- GPU recomendadas: RTX 5060 Ti 16 GB validada por el autor; GPU con 24 GB o más (RTX 4090, A5000) permiten offload reducido; A100/H100 quedan sobredimensionadas para esta cuantización.
+- Cabe en GPU consumer de 16 GB solo con offload parcial a CPU; en GPUs de 32 GB o más (RTX 5090, A6000) podría residir completa en VRAM.
+- Opciones de despliegue: llama.cpp (build reciente con soporte qwen4exp), Ollama y LM Studio. Se recomienda `-lm none` para evitar la sobrecarga de mmap con tensores en CPU.
+- Rendimiento medido: 88,7–89,9 tok/s de decodificación sin decodificación especulativa en RTX 5060 Ti 16 GB con `-moe-cache-mib 11776`; 67,6–71,3 tok/s en ejecuciones conservadoras con 6 GiB de caché. `-lm none` aporta unas 13 tok/s adicionales frente a mmap.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Hadrian Compact-IQ4 (esta ficha) | 55.518.065.792 totales (3B activos) | 1.048.576 | GPQA 69,70%; HumanEval 91,46%; MATH-500 80,80% | Apache 2.0 | GGUF en HF |
-| Baseline NVFP4 de Qwen4-35B-A3B | 55.518.065.792 totales (3B activos) | 1.048.576 | GPQA 67,17%; HumanEval 90,85%; MATH-500 81,20% | Apache 2.0 | Cuantización 4-bit (32,02 GiB) |
-| Qwen4-35B-A3B BF16 (referencia) | 55.518.065.792 totales (3B activos) | 1.048.576 | PPL BF16 3,3769 (referencia de fidelidad) | Apache 2.0 | Pesos BF16 en HF |
+| Hadrian Compact-IQ4 (este) | ~55,5B totales, 35B-A3B | 1.048.576 | Apache 2.0 | GGUF único, 29,91 GiB | Hub de Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | ~55,5B totales, 35B-A3B | 1.048.576 | Apache 2.0 | pesos completos (BF16 y otros) | Hub de Hugging Face |
+| Línea base NVFP4 del mismo modelo | ~55,5B totales | 1.048.576 | Apache 2.0 | NVFP4, 32,02 GiB | citada en la model card como referencia comparativa |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+El diferencial clave frente a la base es el tamaño (29,91 GiB frente a pesos BF16) y frente a la línea base NVFP4 la reducción de 2,12 GiB con mejores métricas en los tres benchmarks de razonamiento y código, a costa de un PPL de WikiText-2 ligeramente superior (+0,0158). Las diferencias en GPQA, HumanEval, MATH-500 y el total combinado no son estadísticamente significativas según los valores p de McNemar declarados.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el proyector de visión se ha omitido en esta cuantización, por lo que no procesa imágenes.
-- Riesgo de alucinación: no se han publicado tasas de alucinación específicas; el modelo base es un LLM y presenta el riesgo habitual.
-- Idiomas cubiertos limitados a en, zh, fr, de, ja; no se garantiza rendimiento en español ni en otros idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- Los benchmarks están declarados por el autor y marcados como no verificados (verified: false) en el model-index; las diferencias frente al baseline NVFP4 no son estadísticamente significativas según los valores p de McNemar (0,522–1,000).
-- Requiere un build reciente de llama.cpp con soporte qwen4exp; versiones antiguas pueden no cargar el modelo.
-- La tabla de embeddings N-gram/Engram de 10,73 GiB debe descargarse a CPU en configuraciones de 16 GB, lo que introduce dependencia de la RAM del sistema.
-- El contexto nativo de 1.048.576 tokens no implica que el rendimiento se mantenga en toda la ventana; no se han publicado métricas de degradación por longitud.
+- Todos los benchmarks están marcados como no verificados en el Hub y proceden del autor; se han ejecutado en una única GPU con decodificación greedy y modo de pensamiento desactivado, por lo que no reflejan el rendimiento con muestreo ni con modo de pensamiento.
+- No hay proyector de visión en esta cuantización; cualquier tarea multimodal queda fuera de alcance.
+- El rendimiento en problemas matemáticos de dificultad L5 cae al 74,6 %, muy por debajo de L1-L4 (91–97 %).
+- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo generativo, requiere validación en aplicaciones sensibles.
+- Sesgos conocidos no documentados en la información proporcionada.
+- La ventana de 1.048.576 tokens es nativa del modelo base, pero no se aportan mediciones de degradación a contextos muy largos ni de consumo de KV cache a esa longitud.
+- Requiere un build de llama.cpp con soporte qwen4exp; versiones antiguas no cargarán el fichero.
+- Sin offload de la tabla de embeddings a CPU, no cabe en GPUs de 16 GB.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso de licencia; no impone restricciones de campo de uso.
+- Corregido un fallo de evaluación en MATH-500 en diciembre de 2026 (hadrian-labs/evals v2.2); comparaciones con resultados anteriores de este modelo pueden usar métricas inconsistentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Compact-IQ4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio de evaluación: https://github.com/hadrian-labs/evals
 - Repositorio de Hadrian Labs: https://github.com/hadrian-labs
+- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset GPQA Diamond: https://huggingface.co/datasets/fingertap/GPQA-Diamond
+- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
+- Dataset MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500

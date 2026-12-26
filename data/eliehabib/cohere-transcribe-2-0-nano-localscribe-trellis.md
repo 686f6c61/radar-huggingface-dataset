@@ -2,90 +2,84 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano (Local Scribe Nano) es un paquete preempaquetado para Apple Silicon Metal del modelo de reconocimiento automático del habla (ASR) `CohereLabs/cohere-transcribe-2.0-nano`, publicado por el usuario `eliehabib` como derivado del modelo base de Cohere Labs bajo licencia Apache 2.0. El paquete está orientado a su uso con Local Scribe, una aplicación de transcripción local para macOS, y emplea cuantización Trellis de 3 bits para reducir el peso del modelo a 190,9 MB, un 4,64× menos que en FP16 (885,8 MB).
+Local Scribe Nano (v2) es un paquete de reconocimiento automatico del habla (ASR) derivado de CohereLabs/cohere-transcribe-2.0-nano y empaquetado por eliehabib para su ejecucion local sobre Apple Silicon mediante Metal. Forma parte de Local Scribe, una aplicacion de transcripcion on-device, y su proposito es ofrecer reconocimiento de voz sin conexion a la nube en equipos Mac con chips de la serie M.
 
-El modelo base es un encoder-decoder de tipo Conformer de aproximadamente 0,7B de parámetros. En esta variante, el encoder (24 capas Conformer) se cuantiza con GPTQ Trellis de ventana deslizante de 12 bits con rotación H32 (`tr3_l12_g128`, escalas `i8` por grupo de 128 y codebooks deduplicados de 8 KB), mientras que el decoder se mantiene en Q4. La relevancia de esta ficha radica en que demuestra que una cuantización agresiva de 3 bits puede igualar o superar ligeramente la precisión del modelo en FP16 en tareas de ASR multilingüe, con una huella de memoria muy reducida para ejecución local en hardware de consumo.
+El artefacto publicado no es un modelo nuevo entrenado desde cero, sino un fine-tune y reconversion del modelo base de CohereLabs a un formato propio de Local Scribe v2 compuesto por tres ficheros: `weights.bin`, `index.json` y `vocab.json`. El repositorio ocupa 0,2 GB y el bundle completo pesa 191 MB, lo que indica un modelo muy compacto orientado a transcripcion en tiempo real o casi real en hardware de consumo.
 
-No se dispone de información sobre la arquitectura exacta del decoder, los datos de entrenamiento ni el pipeline declarado en Hugging Face (aparece como "no disponible").
+Su relevancia actual es practica: demuestra una via de distribucion de modelos ASR en formato cerrado orientado a aceleracion Metal, con licencia Apache 2.0 y uso completamente local, algo util para desarrolladores que necesitan privacidad de datos de audio y baja latencia en macOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder ASR; encoder Conformer de 24 capas + decoder Q4 (tipo de decoder no disponible) |
-| Parametros totales | Aproximadamente 0,7B (según el modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Encoder: GPTQ Trellis 3 bits (`tr3_l12_g128`, ventana deslizante 12 bits, rotación H32, escalas i8 por grupo de 128); Decoder: Q4 |
-| Idiomas soportados | No disponibles en la ficha; el modelo base está orientado a ASR multilingüe (evaluado en FLEURS-14, dialectos árabes y ArzEn-104) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Bundle preempaquetado para Apple Silicon Metal (formato concreto no disponible; tamaño del repo 0,2 GB) |
+| Arquitectura | no disponible (modelo ASR derivado de CohereLabs/cohere-transcribe-2.0-nano; el empaquetado se distribuye como bundle Local Scribe v2 con aceleracion Metal) |
+| Parametros totales | no disponible (el bundle `weights.bin` ocupa parte de los 191 MB totales del paquete) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuye el formato propietario Local Scribe v2; no se ofrecen pesos safetensors ni GGUF en este repo) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | bundle Local Scribe v2 (`weights.bin`, `index.json`, `vocab.json`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `CohereLabs/cohere-transcribe-2.0-nano` es un sistema ASR de tipo encoder-decoder con un encoder Conformer de 24 capas. Esta variante de Local Scribe no modifica la arquitectura, sino que aplica una cuantización post-entrenamiento específica para Apple Silicon: el encoder se comprime con GPTQ Trellis de 3 bits con rotación H32, ventana deslizante de 12 bits, escalas `i8` por grupo de 128 y codebooks deduplicados de 8 KB; el decoder se cuantiza a Q4. El resultado son 190,9 MB de pesos frente a 885,8 MB en FP16 y 254,4 MB en la versión Nano Q4.
+No se han publicado detalles de arquitectura especificos en la informacion disponible. El modelo es un fine-tune de `CohereLabs/cohere-transcribe-2.0-nano`, segun los metadatos de Hugging Face (`base_model:finetune:CohereLabs/cohere-transcribe-2.0-nano`). El autor lo presenta como un bundle preconfeccionado para Apple Silicon con aceleracion Metal, pero la model card no detalla el tipo de red (transformer, encoder-decoder, etc.), el numero de capas ni la dimension de los estados ocultos.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones técnicas del modelo base más allá de la propia cuantización Trellis.
+Tampoco se documentan datos de entrenamiento: no hay informacion sobre numero de horas de audio, composicion del dataset, tecnicas de aumentacion, ni si hubo etapas de ajuste fino supervisado, distillation o RLHF. Lo unico verificable es el resultado del empaquetado: un artefacto de 191 MB con tres ficheros (`weights.bin`, `index.json`, `vocab.json`) destinado a inferencia on-device en Local Scribe.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en modo encoder-decoder.
-- Transcripción multilingüe: el modelo base se ha evaluado en FLEURS-14 (14 idiomas), dialectos árabes y ArzEn-104 (árabe-inglés code-switching).
-- Ejecución local en Apple Silicon mediante Metal, orientada a la aplicación Local Scribe.
-- Cuantización de 3 bits en el encoder con precisión comparable a FP16 en los conjuntos de evaluación publicados.
-- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling, agentes ni modo de pensamiento (thinking mode).
+- Reconocimiento automatico del habla (pipeline `automatic-speech-recognition`).
+- Transcripcion local sobre Apple Silicon con aceleracion Metal, sin necesidad de conexion a red.
+- Integracion con la aplicacion Local Scribe mediante el formato de bundle v2.
+- Derivado de un modelo base de CohereLabs, por lo que hereda las capacidades del modelo original, aunque no estan desglosadas en la model card.
+- Soporte de tool calling, agentes, vision, audio bidireccional o modo de razonamiento: no disponible.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Transcripción local en macOS: el bundle está diseñado para ejecutarse en Apple Silicon vía Metal con Local Scribe, lo que permite transcribir audio sin enviar datos a la nube y con una huella de 190,9 MB de pesos.
-- Subtitulado y actas de reuniones en portátiles: al caber en memoria unificada de equipos Apple con GPU integrada, es adecuado para transcribir grabaciones largas en local sin GPU dedicada.
-- Procesamiento de audio multilingüe: los resultados en FLEURS-14 (5,28 % de tasa de error) y en dialectos árabes (30,63 %) lo hacen útil para aplicaciones que necesitan cubrir varios idiomas y variantes dialectales.
-- Investigación en cuantización extrema: sirve como referencia reproducible de que un encoder Conformer cuantizado a 3 bits con Trellis mantiene la precisión de FP16, útil para estudios sobre compresión de modelos ASR.
-- Integración en pipelines de transcripción offline: al ser un paquete autocontenido con licencia Apache 2.0, puede incorporarse a herramientas de línea de comandos o scripts de procesamiento por lotes en entornos sin conexión.
-- Prototipado de asistentes de voz en dispositivos: su tamaño reducido permite experimentar con ASR embebido en aplicaciones de escritorio antes de escalar a modelos mayores.
+- Transcripcion de reuniones en local: el modelo permite pasar audio a texto directamente en un Mac con Apple Silicon, evitando enviar grabaciones a servicios en la nube y reduciendo el riesgo de fuga de informacion sensible.
+- Notas de voz en aplicaciones de productividad: integrado en una app de notas, el bundle de 191 MB permite transcribir dictados cortos con latencia baja gracias a la aceleracion Metal.
+- Subtitulado de videos personales o internos: al ejecutarse on-device, se puede procesar audio de forma masiva sin coste por minuto ni limites de cuota de API.
+- Accesibilidad: transcripcion en tiempo real de conversaciones para personas con dificultades auditivas, aprovechando que el peso reducido del bundle facilita el despliegue en portatiles.
+- Investigacion cualitativa con entrevistas: transcripcion de grabaciones de campo manteniendo los datos dentro del equipo del investigador, algo critico cuando hay consentimiento informado que restringe el tratamiento por terceros.
+- Pipelines de ASR en prototipos macOS: desarrolladores que ya usan Local Scribe pueden sustituir el modelo por esta variante Nano para entornos con poca memoria unificada.
+- Evaluacion comparativa de bundles Metal: el repositorio sirve como referencia para medir el rendimiento de un bundle de 191 MB frente a otros modelos ASR en el mismo runtime.
 
 ## Benchmarks y rendimiento
 
-Datos de precisión publicados en la model card (tasa de error, menor es mejor; 1.904 clips de held-out):
-
-| Conjunto | Local Scribe Nano (Trellis 3-bit) | FP16 | Nano Q4 |
-|---|---|---|---|
-| FLEURS-14 held-out | 5,28 % | 5,28 % | No disponible |
-| Arabic Dialects held-out | 30,63 % | 30,72 % | No disponible |
-| ArzEn-104 | 34,29 % | 34,84 % | 34,34 % |
-
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER, CER, latencia ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 190,9 MB de pesos en cuantización Trellis 3-bit (encoder) + Q4 (decoder); el consumo total en memoria unificada depende del runtime y del audio procesado, pero es inferior al de la versión Q4 (254,4 MB) y muy inferior a FP16 (885,8 MB).
-- GPU recomendadas: Apple Silicon con soporte Metal (chips de la serie M de Apple). No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) en esta variante.
-- Cabe en hardware de consumo: sí, en equipos Apple Silicon con memoria unificada; no se especifican modelos concretos de chip.
-- Opciones de despliegue: Local Scribe (aplicación para macOS); no se documentan vLLM, llama.cpp, Ollama ni TGI para este bundle.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El bundle pesa 191 MB y esta pensado para memoria unificada de Apple Silicon, pero no se especifica el consumo real en inferencia.
+- GPU recomendadas: chips de Apple Silicon con soporte Metal (la model card menciona explicitamente `apple-silicon` y `metal`), sin modelos concretos indicados.
+- Cabe en GPU de consumo: si, siempre que el equipo sea un Mac con Apple Silicon; no hay soporte documentado para GPUs NVIDIA o AMD.
+- Opciones de despliegue: Local Scribe (formato v2); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precisión ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Local Scribe Nano (Trellis 3-bit) | ~0,7B | No disponible | FLEURS-14 5,28 %; ArzEn-104 34,29 % | Apache 2.0 | Hugging Face (bundle Metal) |
-| Cohere Transcribe 2.0 Nano (FP16) | ~0,7B | No disponible | FLEURS-14 5,28 %; ArzEn-104 34,84 % | Apache 2.0 | Hugging Face (modelo base) |
-| Cohere Transcribe 2.0 Nano (Q4) | ~0,7B | No disponible | ArzEn-104 34,34 % | Apache 2.0 | Hugging Face |
-| Whisper (variantes de tamaño similar) | No disponible | No disponible | No disponible | MIT (según variante) | Hugging Face |
+| Local Scribe Nano (v2) | no disponible | no disponible | apache-2.0 | bundle Local Scribe v2 | Derivado de CohereLabs/cohere-transcribe-2.0-nano, solo para Apple Silicon/Metal |
+| CohereLabs/cohere-transcribe-2.0-nano | no disponible | no disponible | no disponible en esta informacion | no disponible | Modelo base original |
+| Otros modelos ASR on-device (por ejemplo Whisper de OpenAI) | no disponible | no disponible | no disponible | no disponible | No se ha incluido informacion de comparativas en la fuente |
 
-La comparativa con modelos de terceros (por ejemplo, Whisper) no está respaldada por datos en la información proporcionada; los únicos datos verificables son las tres variantes del propio modelo.
+No se dispone de datos suficientes en la informacion proporcionada para construir una comparativa cuantitativa fiable con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El paquete está específicamente orientado a Apple Silicon Metal; no se documenta funcionamiento en GPU NVIDIA, CPU genérica ni otros backends.
-- La precisión en dialectos árabes (30,63 % de tasa de error) y en ArzEn-104 (34,29 %) es notablemente inferior a la de FLEURS-14 (5,28 %), lo que indica un rendimiento desigual según idioma y variante.
-- No se dispone de información sobre sesgos, riesgo de alucinación en transcripción, ni comportamiento con audio ruidoso o solapamiento de hablantes.
-- La licencia Apache 2.0 permite uso comercial, pero el bundle depende funcionalmente de Local Scribe y de su soporte para el formato de pesos; conviene verificar la compatibilidad antes de integrarlo en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se ha publicado información sobre mantenimiento, versionado ni soporte del autor.
-- No se documentan idiomas soportados oficialmente en la ficha, por lo que la cobertura multilingüe debe validarse empíricamente antes de usarla en producción.
+- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma; se recomienda validar el modelo en el dominio real antes de usarlo en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 22 de diciembre de 2026, por lo que no existe evidencia publica de uso ni de calidad en produccion.
+- El formato de pesos es propietario de Local Scribe v2; no se puede cargar directamente en runtimes estandar como vLLM, llama.cpp o TGI sin conversion.
+- La inferencia esta orientada solo a Apple Silicon con Metal; no hay soporte documentado para Linux/Windows ni GPUs NVIDIA.
+- Existe una dependencia importante respecto al modelo base CohereLabs/cohere-transcribe-2.0-nano: cualquier limitacion de idioma o de precision del modelo original se traslada a este fine-tune.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales que no se detallan en este repositorio; conviene revisar el repo original antes de desplegarlo.
+- No se especifica el impacto de la cuantizacion aplicada en el bundle, por lo que no se puede asumir la misma precision que el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eliehabib/cohere-transcribe-2.0-nano-localscribe-trellis
+- Repositorio en Hugging Face: https://huggingface.co/eliehabib/cohere-transcribe-2.0-nano-localscribe-trellis
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio Local Scribe: https://github.com/koala73/localscribe
+- Aplicacion Local Scribe: https://localscribe.app

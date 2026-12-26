@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Orpo-Socratic-Llama-3.1-8B-GGUF",
+  "slug": "mradermacher-orpo-socratic-llama-3-1-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Orpo-Socratic-Llama-3.1-8B-GGUF",
+  "created_at": "2024-10-25T12:20:35.000Z",
+  "updated_at": "2026-12-26T03:17:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:QuestforAIEd/Orpo-Socratic-Llama-3.1-8B",
+    "base_model:quantized:QuestforAIEd/Orpo-Socratic-Llama-3.1-8B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 217,
+  "trending_score": 0,
+  "parameters": 8030277696,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820390272,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "QuestforAIEd/Orpo-Socratic-Llama-3.1-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

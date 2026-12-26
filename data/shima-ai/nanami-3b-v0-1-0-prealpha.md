@@ -2,54 +2,49 @@
 
 ## Resumen
 
-Nanami-3B-v0.1.0-prealpha es un modelo de lenguaje de tipo transformer con bucles (*looped transformer*) y salida temprana (*early-exit*), desarrollado por shima-ai como una variante experimental de Nanbeige4.3-3B-Abliterated. La propuesta tecnica se apoya en *deep equilibrium* (DEQ) y compresion de KV-cache, con el objetivo de reducir el coste computacional y de memoria durante la inferencia sin renunciar a la profundidad efectiva del modelo.
+Nanami-3B-v0.1.0-prealpha es un modelo de generacion de texto de aproximadamente 3.000 millones de parametros publicado por shima-ai bajo licencia Apache 2.0. Deriva del checkpoint alfiwillianz/Nanbeige4.3-3B-Abliterated, de la familia Nanbeige, y se distribuye en formato safetensors y GGUF con codigo personalizado (custom_code) para su carga en transformers. El modelo esta etiquetado como pre-alpha, lo que indica que se trata de una version temprana de investigacion y no de un artefacto estabilizado para produccion.
 
-El checkpoint se publica en fase pre-alpha, con pesos en safetensors y etiquetas que indican compatibilidad con GGUF. Los metadatos del Hub registran 4.169.800.704 parametros totales y un tamano de repositorio de 8,4 GB. El modelo esta orientado a generacion de texto conversacional y declara soporte para ingles y chino bajo licencia Apache 2.0.
+La propuesta tecnica de Nanami gira en torno a cuatro mecanismos declarados en sus etiquetas: deep equilibrium (DEQ), early-exit, looped-transformer y compresion de la cache KV. Es decir, el autor experimenta con arquitecturas de profundidad efectiva dinamica, en las que el numero de aplicaciones de los bloques puede variar por token, y con estrategias de ahorro de memoria en la cache de atencion. Esto es relevante porque permite explorar inferencia adaptativa en un modelo de tamano contenido que, en principio, cabe en GPUs de consumo.
 
-Su relevancia actual es fundamentalmente de investigacion: explora arquitecturas recurrentes en profundidad y mecanismos de salida adaptativa en un modelo de escala 3B, un terreno donde la mayoria de alternativas abiertas siguen siendo transformers densos convencionales. Al tratarse de una version pre-alpha con cero descargas y cero likes en el momento de la consulta, debe considerarse un artefacto experimental y no un modelo listo para produccion.
+El modelo esta orientado a generacion de texto conversacional y declara soporte para ingles y chino. Cuenta con 344 descargas y ningun "like" en el momento de la consulta, y su repositorio ocupa 11,1 GB, un tamano coherente con la presencia de multiples formatos de pesos y no con los pesos de un unico checkpoint de 3B en precision completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), salida temprana y deep equilibrium (DEQ) |
-| Parametros totales | 4.169.800.704 (segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con bucle (looped-transformer), salida temprana (early-exit) y deep equilibrium (DEQ), segun las etiquetas del autor; detalles exactos no disponibles |
+| Parametros totales | Aproximadamente 3B, segun el nombre del modelo; conteo exacto no disponible |
+| Parametros activos | No disponible (no se declara como MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el autor etiqueta GGUF, sin detallar variantes) |
+| Tipos de cuantizacion | No disponible de forma explicita; se distribuyen pesos en GGUF, lo que permite cuantizacion posterior con llama.cpp |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 8,4 GB); etiqueta GGUF declarada |
-| Modelo base | alfiwillianz/Nanbeige4.3-3B-Abliterated |
-| Pipeline | text-generation |
-| Codigo personalizado | Si (`custom_code` en los tags del Hub) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un transformer con pesos compartidos entre iteraciones (looped transformer) con un esquema de *deep equilibrium*, en el que la representacion se refina iterativamente hasta converger a un punto fijo en lugar de aplicar un numero fijo de capas. Sobre ese esquema se anade salida temprana (*early-exit*), de modo que las secuencias mas sencillas pueden abandonar el bucle antes de completar todas las iteraciones, y compresion de KV-cache para reducir la huella de memoria en contextos largos. El modelo parte de Nanbeige4.3-3B-Abliterated, un checkpoint de 3B con modificaciones de *abliteration* (eliminacion de direcciones de rechazo en los pesos).
+Las etiquetas de la model card describen un diseno de tipo looped-transformer con mecanismos de deep equilibrium (DEQ) y early-exit: en lugar de aplicar una pila fija de capas, el modelo itera sobre un conjunto de bloques compartidos y puede detener el calculo antes de agotar el numero maximo de iteraciones segun la confianza de la representacion intermedia. La etiqueta kv-cache-compression indica que el modelo incorpora alguna forma de compresion de la cache de atencion, aunque la model card no publica la tasa de compresion ni el algoritmo empleado. El checkpoint exige custom_code, por lo que la implementacion de referencia no es la de un LlamaForCausalLM estandar.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO u otros metodos de alineamiento en el ajuste. Tampoco se detallan hiperparametros del bucle (numero maximo de iteraciones, criterio de convergencia de DEQ, factor de compresion de KV-cache) ni la receta de cuantizacion a GGUF. La model card dedica la mayor parte de su contenido a estilos CSS y no incluye detalles tecnicos de entrenamiento.
+No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras etapas de alineacion, ni la distribucion de profundidad efectiva entre tokens. El modelo base declarado es alfiwillianz/Nanbeige4.3-3B-Abliterated, un checkpoint de la familia Nanbeige cuya variante "Abliterated" sugiere un proceso de modificacion de pesos para retirar comportamientos de rechazo; los detalles de ese proceso no estan disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento iterativo en profundidad gracias al esquema de bucle con punto fijo, que permite refinar la representacion interna antes de emitir tokens.
-- Salida temprana adaptativa: las peticiones sencillas pueden resolverse con menos iteraciones, reduciendo latencia.
-- Compresion de KV-cache orientada a reducir el consumo de memoria en generacion autoregresiva.
+- Generacion de texto en ingles y chino con estilo conversacional, segun las etiquetas del modelo.
+- Razonamiento multi-paso de profundidad adaptativa, derivado del mecanismo de early-exit y DEQ declarado.
+- Codigo y matematicas: capacidad plausible por el modelo base Nanbeige, pero no se aportan evaluaciones que la confirmen.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el bucle interno podria favorecerlo, pero no hay evidencia publicada.
-- Capacidades multilingues: limitadas a los idiomas declarados (en, zh).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo de razonamiento explicito (thinking): no se menciona en la model card; si existe, no esta documentado.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas recurrentes en profundidad: el modelo sirve como banco de pruebas para medir convergencia de DEQ, estabilidad del bucle y ganancias reales frente a un transformer denso de tamano comparable.
-- Experimentos de salida temprana: permite evaluar politicas de *early-exit* en tareas de distinta dificultad (clasificacion, QA corta, generacion larga) y cuantificar el ahorro de computo por token.
-- Prototipado de asistentes conversacionales en ingles y chino: con 4,17B de parametros y pesos safetensors, puede desplegarse en una unica GPU para pruebas internas de dialogo multi-turno.
-- Evaluacion de compresion de KV-cache: util para comparar curvas de perplejidad y calidad de generacion con distintos factores de compresion en contextos largos.
-- Fine-tuning exploratorio sobre el checkpoint base: al heredar de Nanbeige4.3-3B-Abliterated y publicarse bajo Apache 2.0, permite ajustes especificos de dominio sin restricciones de licencia.
-- Docencia y divulgacion tecnica: ejemplo practico de como implementar un transformer con bucles y salida temprana en un modelo de escala 3B, con codigo personalizado incluido en el repositorio.
-- Generacion de texto en entornos con memoria limitada: la combinacion de KV-cache comprimido y salida temprana reduce el pico de VRAM frente a un transformer denso equivalente, aunque no hay cifras publicadas que lo confirmen.
+- Generacion de respuestas conversacionales en ingles y chino: el modelo esta etiquetado como "conversational" y puede integrarse en un chatbot de dominio acotado mediante un prompt de sistema, aunque su estado pre-alpha exige validacion previa.
+- Investigacion sobre early-exit y DEQ: el modelo sirve como banco de pruebas para medir el ahorro de FLOPs y VRAM que aporta la parada anticipada frente a un transformer de profundidad fija, inspeccionando el numero de iteraciones ejecutadas por token.
+- Evaluacion de compresion de cache KV: al incluir compresion de cache, es adecuado para estudiar la degradacion de calidad en conversaciones largas en funcion del factor de compresion aplicado.
+- Prototipado de asistentes en local: con unos 3B de parametros y versiones GGUF, puede ejecutarse en una GPU de consumo o incluso en CPU para demos de baja concurrencia en ingles o chino.
+- Clasificacion y extraccion de informacion con prompt: tareas de etiquetado de texto o extraccion de entidades en documentos en ingles y chino, siempre que se valide la consistencia de las salidas en la version pre-alpha.
+- Generacion de datos sinteticos para destilacion: su perfil de parametros y la licencia Apache 2.0 facilitan generar corpus en ingles y chino para entrenar modelos mas pequenos, con revision humana posterior.
 
 ## Benchmarks y rendimiento
 
@@ -57,41 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,3 GB solo para pesos (4,17B parametros), mas overhead de KV-cache y activaciones; en la practica, entre 10 y 12 GB para contextos moderados.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 4,5-5 GB de pesos, con pico total en torno a 6-7 GB.
-- VRAM estimada en cuantizacion de 4 bits (si se generan variantes GGUF): aproximadamente 2,5-3 GB de pesos, con pico total en torno a 4 GB.
-- GPU recomendadas para fp16: A100 40GB, H100, L40S o RTX 4090 (24 GB) para inferencia comoda; A10G o L4 para cuantizacion de 8 bits.
-- GPU de consumo: cabe en RTX 4090, RTX 4080 y, con cuantizacion de 4 bits, en GPUs de 8 GB como RTX 3070 o RTX 4060.
-- Opciones de despliegue: al incluir `custom_code`, la carga requiere `trust_remote_code=True`; vLLM, TGI y llama.cpp dependen de que la arquitectura DEQ/bucle este soportada, lo cual no esta confirmado. La etiqueta GGUF sugiere compatibilidad con llama.cpp/Ollama, pero no se han publicado los ficheros.
-- Latencia y throughput: no disponibles; el coste depende del numero de iteraciones del bucle y de la politica de salida temprana, que no se documentan.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de 3B, cabria esperar del orden de 6-8 GB en FP16/BF16 y 2-3 GB en cuantizaciones de 4 bits, aunque el autor no publica estas cifras y el repo de 11,1 GB incluye varios formatos.
+- GPU recomendadas: no disponibles. Por tamano, una RTX 4090 o una RTX 3090 en FP16 serian suficientes en teoria; una A100 o H100 solo tendria sentido para pruebas de rendimiento o lotes grandes.
+- GPU de consumo: previsiblemente si en tarjetas con 8 GB o mas en cuantizacion de 4 bits, y con 24 GB en BF16; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp y Ollama mediante los pesos GGUF publicados; transformers con trust_remote_code obligatorio por el uso de custom_code. vLLM y TGI no estan confirmados como compatibles.
+- Latencia y throughput: no disponibles. El mecanismo de early-exit puede reducir el coste medio por token, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Nanami-3B-v0.1.0-prealpha | 4,17B | No disponible | Looped transformer + DEQ + early-exit | Apache 2.0 | Pre-alpha |
-| Nanbeige4.3-3B-Abliterated (base) | ~3B | No disponible | Transformer denso | No disponible | Publicado |
-| Qwen2.5-3B | 3,09B | 32.768 tokens | Transformer denso | Apache 2.0 | Estable |
-| Llama 3.2 3B | 3,21B | 128.000 tokens | Transformer denso | Llama 3.2 Community License | Estable |
+| Nanami-3B-v0.1.0-prealpha | ~3B | no disponible | Apache 2.0 | HF, safetensors y GGUF | pre-alpha, custom_code, early-exit y DEQ |
+| Nanbeige4.3-3B-Abliterated | ~3B | no disponible | no disponible | HF | modelo base declarado |
+| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community | HF, Ollama, vLLM | referencia estable para 3B en produccion |
+| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | HF, Ollama, vLLM | alternativa Apache 2.0 con muy buen soporte multilingue |
 
-La comparativa con Qwen2.5-3B y Llama 3.2 3B es orientativa: ambos son transformers densos estables, con contexto documentado y benchmarks publicados, mientras que Nanami es un experimento pre-alpha sin datos de rendimiento ni de contexto. La ventaja potencial de Nanami es arquitectonica (profundidad efectiva variable y menor coste de KV-cache), no de calidad demostrada.
+La comparativa con Llama 3.2 3B y Qwen2.5 3B es puramente estructural: Nanami no publica benchmarks, por lo que no es posible situarlo en terminos de calidad relativa frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Estado pre-alpha: cero descargas y cero likes en el Hub en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
-- Ausencia total de benchmarks: no se puede afirmar que el modelo iguale o supere a su base Nanbeige4.3-3B-Abliterated en ninguna tarea.
-- Riesgo de alucinacion: al derivar de un checkpoint con *abliteration*, es esperable una menor tendencia al rechazo, lo que puede aumentar la probabilidad de respuestas incorrectas presentadas con confianza.
-- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
-- Longitud de contexto no documentada, lo que impide planificar despliegues con ventanas largas.
-- Requiere `trust_remote_code=True` por el codigo personalizado de la arquitectura DEQ, con el riesgo de seguridad que implica ejecutar codigo del autor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la cadena de derivacion deberian verificarse antes de un despliegue en produccion.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
-- La model card incluye principalmente CSS y no documenta hiperparametros, receta de entrenamiento ni instrucciones de uso.
+- Version pre-alpha: la API, los pesos y la estabilidad numerica pueden cambiar sin aviso, y no se recomendable usarlo en produccion sin una bateria de pruebas propia.
+- Requiere custom_code: hay que confiar en el codigo remoto del repositorio (trust_remote_code), lo que implica revisar manualmente el codigo antes de ejecutarlo en entornos sensibles.
+- Cobertura idiomatica limitada: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad, por lo que se debe asumir un riesgo habitual o superior en un checkpoint no alineado de forma documentada.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de un checkpoint "Abliterated" conviene verificar las obligaciones de atribucion y la cadena de procedencia del modelo base.
+- Deep equilibrium y early-exit: sin documentacion del numero de iteraciones maximas ni de los criterios de parada, el comportamiento puede variar entre ejecuciones y complicar la reproducibilidad de los resultados.
+- Sin resultados de benchmarks ni datos de contexto: es imposible estimar su calidad frente a alternativas establecidas sin evaluarlo uno mismo.
+- Sesgos: no hay analisis publicado sobre sesgos linguuisticos o culturales en ingles y chino.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shima-ai/Nanami-3B-v0.1.0-prealpha
-- Modelo base (alfiwillianz/Nanbeige4.3-3B-Abliterated): https://huggingface.co/alfiwillianz/Nanbeige4.3-3B-Abliterated
-- Repositorio de Nanbeige (referencia de la familia base): no disponible en la informacion proporcionada
-- Paper o blog del autor sobre DEQ/looped transformer: no disponible en la informacion proporcionada
-- Demo o Space asociado: no disponible en la informacion proporcionada
+- Modelo base declarado: https://huggingface.co/alfiwillianz/Nanbeige4.3-3B-Abliterated
+- Repositorio y paper de Nanbeige: no disponibles en la informacion proporcionada
+- Demo o blog del autor: no disponibles en la informacion proporcionada

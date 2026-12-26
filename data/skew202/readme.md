@@ -2,87 +2,76 @@
 
 ## Resumen
 
-El repositorio `skew202/README` de Hugging Face no contiene un modelo de inteligencia artificial, sino una model card de tipo perfil personal (`sdk: static`) que actúa como página de presentación de Stefan Wiest (@skew202), arquitecto de sistemas de IA y gobernanza. La página recopila enlaces a sus proyectos de código abierto centrados en verificación, telemetría de deriva de LLM y control de agentes multi-paso, así como a sus Spaces, organizaciones y perfiles profesionales.
+`skew202/README` no es un modelo de inteligencia artificial, sino un Space estático de Hugging Face (`sdk: static`) que actúa como página de perfil profesional de Stefan Wiest (usuario `skew202`). El contenido es una tarjeta de presentación en la que el autor se define como "Principal AI Systems & Governance Architect" con más de 16 años de experiencia en sistemas distribuidos, y enumera sus proyectos de código abierto centrados en verificación, telemetría de deriva de LLM y planos de control para agentes.
 
-No se trata, por tanto, de un modelo entrenado con pesos, arquitectura o tokenizador asociados: no hay parámetros, no hay contexto definido y no hay licencia ni idioma declarados en los metadatos. Su relevancia es documental: sirve como índice navegable de herramientas de verificación y gobernanza (AntiSlop, NerfStatus, EnvCheck, HCT-MCP/A2A, SpeakOps) y de especificaciones de protocolos de coordinación para agentes.
+El repositorio agrupa enlaces a herramientas como AntiSlop (gate de CI basado en Tree-sitter), NerfStatus (telemetría de colapso silencioso de modelos), EnvCheck (validador de `.env` en Rust), extensiones HCT-MCP/A2A y SpeakOps, además de enlaces a su web personal, LinkedIn y GitHub. No contiene pesos, tokenizador, configuración de arquitectura ni ningún artefacto ejecutable de inferencia.
 
-Para un desarrollador o investigador que evalúe modelos, este repositorio debe considerarse un punto de entrada a documentación y utilidades de auditoría, no un artefacto desplegable. Cualquier ficha técnica de modelo basada en este ID carecería de sentido, por lo que los campos de especificaciones se marcan como no disponibles.
+Su relevancia es únicamente documental: sirve como índice de proyectos de gobernanza y observabilidad de agentes LLM. Para evaluar un modelo, este repositorio no es utilizable, ya que no describe ningún modelo entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; es una model card de perfil, `sdk: static`) |
+| Arquitectura | no disponible (no es un modelo; Space estatico de perfil) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no existen pesos asociados al repositorio) |
+| Formato de pesos | no disponible (no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio `skew202/README` es una página estática de presentación personal alojada en Hugging Face, con metadatos de Space (`sdk: static`, `pinned: false`, colores de tema y un emoji). No contiene código de inferencia, configuración de modelo, tokenizador ni artefactos de entrenamiento.
+No aplica. El repositorio es un Space estático de Hugging Face con `sdk: static`, cuyo único contenido es la model card en Markdown con el perfil profesional del autor. No hay arquitectura de red neuronal, dataset de entrenamiento, proceso de RLHF/DPO ni innovaciones técnicas de modelado que describir.
 
-La model card enumera proyectos de ingeniería del autor, no componentes de un modelo: AntiSlop (puerta CI basada en AST con Tree-sitter para OWASP ASI05, 15+ lenguajes, 50k LOC en 392 ms), NerfStatus (telemetría de deriva y colapso silencioso con 17 sondas para OWASP ASI04), EnvCheck (validador Rust de `.env` con sincronización a K8s, Terraform, Helm y ArgoCD con salida SARIF) y HCT-MCP/A2A (extensiones de supervisión de protocolos y circuit breakers para OWASP ASI01/02/07).
+El contenido de la card se limita a enumerar proyectos de software y enlaces externos: AntiSlop (gate de CI sobre AST con Tree-sitter, 15+ lenguajes, 50k LOC en 392 ms), NerfStatus (17 sondas de telemetría de deriva y colapso silencioso, OWASP ASI04), EnvCheck (validador Rust de `.env` con salida SARIF para K8s, Terraform, Helm y ArgoCD), HCT-MCP y A2A (extensiones de supervisión de protocolo y circuit breakers, OWASP ASI01/02/07) y SpeakOps (telemetría de voz híbrida local/nube). Ninguno de estos datos constituye información sobre un modelo.
 
 ## Capacidades
 
-- No es un modelo generativo: no genera texto, código ni razonamiento.
-- Actúa como índice documental de herramientas de verificación y gobernanza de agentes.
-- Enlaza a un Space de monitorización en vivo de calidad de LLM (`skew202/nerfstatus-hf-monitor`) que evalúa estabilidad en matemáticas, JSON, código, hechos, repetición y negación sobre Inference Providers de Hugging Face y objetivos Ollama locales.
-- Enlaza a la especificación de coordinación `stefanwiest/hct-spec` con SDKs políglotas para retenciones de aprobación humana (`Fermata`) y kill switches (`Caesura`) en MCP y A2A.
-- No dispone de soporte de tool calling, agentes, multilingüismo ni modos especiales propios, al no ser un modelo.
+- No es un modelo de IA: no genera texto, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No implementa agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües propias.
+- Su única función es servir como página de perfil e índice de enlaces a proyectos externos de gobernanza de agentes LLM.
 
 ## Casos de uso
 
-- Evaluación de deriva de LLM en producción: usar el Space `nerfstatus-hf-monitor` para ejecutar sondas de matemáticas, JSON, código, hechos, repetición y negación contra proveedores de inferencia y detectar colapso silencioso antes de un despliegue.
-- Integración de puertas de calidad en CI/CD: adoptar AntiSlop como gate AST con Tree-sitter para bloquear patrones de riesgo OWASP ASI05 en más de 15 lenguajes, con un rendimiento declarado de 50k LOC en 392 ms.
-- Auditoría de secretos y configuración: desplegar EnvCheck para validar ficheros `.env` y sincronizar su estado con Kubernetes, Terraform, Helm y ArgoCD, emitiendo resultados en formato SARIF consumibles por plataformas de seguridad.
-- Gobernanza de agentes multi-paso: implementar las extensiones HCT-MCP y A2A para circuit breakers y supervisión de protocolos conforme a OWASP ASI01/02/07 en arquitecturas de agentes.
-- Control de aprobaciones humanas: usar la especificación `hct-spec` para introducir retenciones `Fermata` y kill switches `Caesura` en flujos MCP/A2A que requieran intervención humana antes de acciones críticas.
-- Telemetría de voz híbrida local/nube: evaluar SpeakOps como capa de observabilidad en tiempo real para pipelines de voz.
-- Consultoría y auditoría de cumplimiento: emplear los enlaces de advisory para revisiones de arquitectura agéntica, planos de control E2B/Cloudflare y requisitos del Reglamento de IA de la UE.
+- Indexación de proyectos de código abierto: usar la card como punto de partida para localizar herramientas de verificación de agentes (AntiSlop, NerfStatus, EnvCheck) y sus repositorios en GitHub.
+- Referencia de gobernanza de IA: consultar la lista de especificaciones HCT para MCP y A2A cuando se diseñen planos de control con aprobaciones humanas (`Fermata`) y kill switches (`Caesura`).
+- Descubrimiento de Spaces relacionados: seguir el enlace a `skew202/nerfstatus-hf-monitor` para monitorizar calidad de LLM en proveedores de inferencia de Hugging Face y Ollama local.
+- Auditoría de proveedores de IA: usar los enlaces a `stefanwiest.de/advisory` para conocer servicios de auditoría de arquitectura agéntica y cumplimiento del Reglamento Europeo de IA.
+- Localización de colecciones de investigación: acceder a `huggingface.co/stefanwiest` para revisar las seis colecciones curadas y las especificaciones del protocolo HCT.
+- Evaluación rápida de la idoneidad del repositorio: confirmar que `skew202/README` no contiene un modelo ejecutable antes de intentar descargarlo o desplegarlo.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El único dato de rendimiento declarado en la model card es el de AntiSlop: 50k LOC analizados en 392 ms sobre 15+ lenguajes, que corresponde a una herramienta de análisis estático y no a un benchmark de modelo.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay modelo ni pesos).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no aplica; el repositorio es una página estática y no requiere aceleración.
-- Opciones de despliegue: el Space asociado se sirve como contenido estático (`sdk: static`); las herramientas enlazadas (AntiSlop, EnvCheck, NerfStatus) se despliegan como utilidades de CI o servicios independientes, no como modelos.
-- Latencia y throughput: no disponible para el repositorio; el único dato es el rendimiento de AntiSlop citado en la sección anterior.
+- No requiere GPU: es un Space estático que solo sirve contenido HTML/Markdown.
+- No hay VRAM estimada porque no hay pesos ni inferencia.
+- No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI.
+- El único "despliegue" posible es la publicación del Space en Hugging Face Spaces con `sdk: static`.
+- No hay latencia ni throughput de inferencia que medir.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, por lo que no existe una categoría de modelos comparables. Como referencia de su función (índice de herramientas de verificación y gobernanza de agentes), los elementos más cercanos son los propios proyectos enlazados:
-
-| Proyecto | Dominio de control | Enlace |
-|---|---|---|
-| AntiSlop | Gate CI AST OWASP ASI05 (15+ lenguajes) | github.com/skew202/antislop |
-| NerfStatus | Telemetría de deriva OWASP ASI04 (17 sondas) | nerfstatus.com |
-| EnvCheck | Validador `.env` Rust con salida SARIF | github.com/envcheck/envcheck |
-| HCT-MCP y A2A | Supervisión OWASP ASI01/02/07 | github.com/stefanwiest/hct-mcp-signals |
-| SpeakOps | Telemetría de voz híbrida local/nube | github.com/speakops |
+No disponible. No existe una categoría de "modelos similares" porque el repositorio no es un modelo. Como referencia de repositorios comparables dentro de Hugging Face, cualquier Space estático de perfil personal cumple la misma función no-modelo, pero no se dispone de datos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no debe citarse como artefacto de IA desplegable ni evaluarse con métricas de modelo.
-- Ausencia total de metadatos de modelo: sin arquitectura, parámetros, contexto, licencia ni idiomas declarados.
-- La licencia no está especificada en el repositorio; el uso comercial de las herramientas enlazadas depende de las licencias de cada proyecto externo, que deben verificarse por separado.
-- Los enlaces apuntan a repositorios y sitios externos (GitHub, nerfstatus.com, stefanwiest.de, seekingsota.com); su disponibilidad, mantenimiento y condiciones pueden cambiar sin relación con este repositorio.
-- Las afirmaciones de rendimiento (por ejemplo, 50k LOC en 392 ms) provienen de la propia model card y no están verificadas de forma independiente en la información disponible.
-- El repositorio se actualizó por última vez en 2026-11-24 según los metadatos; conviene comprobar la vigencia de los enlaces antes de integrarlos en un pipeline.
+- No es un modelo: no debe usarse en pipelines de inferencia ni evaluarse con benchmarks de LLM.
+- La licencia no está declarada, por lo que no se puede asumir permiso de reutilización del contenido de la card.
+- Los idiomas no están declarados en los metadatos; el contenido de la card está en inglés.
+- Los enlaces externos (GitHub, web personal, Spaces) pueden cambiar o dejar de estar disponibles sin aviso.
+- Cualquier uso en producción debe considerar que el repositorio solo aporta documentación e índices, no artefactos verificables ni pesos.
+- No hay información sobre sesgos, alucinación o restricciones de contexto porque no hay modelo subyacente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/skew202/README
+- Hugging Face: https://huggingface.co/skew202/README
 - Space de monitorización: https://huggingface.co/spaces/skew202/nerfstatus-hf-monitor
 - Especificación HCT: https://huggingface.co/stefanwiest/hct-spec
 - Organización en Hugging Face: https://huggingface.co/stefanwiest
@@ -91,10 +80,8 @@ No disponible. El repositorio no es un modelo, por lo que no existe una categor�
 - EnvCheck: https://github.com/envcheck/envcheck
 - HCT-MCP signals: https://github.com/stefanwiest/hct-mcp-signals
 - SpeakOps: https://github.com/speakops
-- Advisory: https://www.stefanwiest.de/advisory/
-- SeekingSota: https://seekingsota.com
-- Substack: https://seekingsota.substack.com
 - Web personal: https://www.stefanwiest.de
+- Advisory: https://www.stefanwiest.de/advisory/
 - LinkedIn: https://linkedin.com/in/stefanwiest
-- GitHub: https://github.com/skew202 y https://github.com/stefanwiest
-- X: https://x.com/seekingsota
+- GitHub: https://github.com/skew202
+- GitHub alternativo: https://github.com/stefanwiest

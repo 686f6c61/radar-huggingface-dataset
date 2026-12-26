@@ -2,104 +2,110 @@
 
 ## Resumen
 
-PerchNet es un modelo de segmentación de imagen ultraligero (TinyML) desarrollado por el usuario inviolus para la detección de zonas seguras de aterrizaje en drones autónomos de búsqueda y rescate. Dada una imagen cenital RGB de 160x160 píxeles y un vector de 5 dimensiones con información solar y de altitud, el modelo genera un mapa de seguridad de 40x40 celdas que clasifica cada zona como suelo seguro, obstáculo (roca o arbusto) o peligro por sombra o pendiente pronunciada.
+PerchNet es una familia de modelos de segmentacion de imagen disenados para TinyML, desarrollados por Erdem Aslan (inviolus), que predicen un mapa de seguridad de la zona de aterrizaje de un dron a partir de una imagen RGB cenital de 160x160 píxeles. El objetivo es asistir al dron en la aproximacion final (a 10-15 metros sobre el terreno) identificando celdas seguras, obstaculos y zonas peligrosas por pendiente o sombra. La propuesta es relevante por su tamano extremadamente reducido: los pesos completos en INT8 ocupan entre 33,5 y 85,6 KB, lo que permite ejecutar la inferencia en microcontroladores como ESP32-P4 y ESP32-S3 sin acceleradores externos.
 
-La relevancia de PerchNet radica en que ejecuta inferencia INT8 completa sobre microcontroladores ESP32-P4 y ESP32-S3 mediante `esp-tflite-micro`, con modelos de entre 33,5 y 47,3 KB de tamaño y 9.995 a 18.395 parámetros. La versión v0.2 incorpora modulación FiLM condicionada por la elevación solar y la altitud, lo que permite al modelo adaptar su detección de sombras y obstáculos según la geometría de iluminación real. Está pensado para la fase de aproximación final a menos de 10-15 metros sobre el nivel del suelo.
+La version actual, v0.3-BlindSafe (diciembre de 2026), introduce una cabeza de estimacion solar latente y dropout de metadatos del 60% para eliminar el fallo de la v0.2, en el que una perdida o corrupcion de la informacion solar incrementaba el error critico de falsa seguridad un 5,9x (hasta el 12,59%). El modelo acepta opcionalmente un vector de 5 dimensiones con azimut y elevacion solares y altitud normalizada, y produce un mapa de 40x40x3 clases. Todos los ficheros exportados usan operaciones INT8 nativas de esp-tflite-micro con batch estatico igual a 1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional ligera para segmentación de imagen con modulación FiLM (PerchNet-FiLM); variante Nano sin FiLM (PerchNet-Nano) |
-| Parametros totales | 18.395 (FiLM v0.2); 9.995 (Nano v0.2); 14.251 (Baseline v0.1) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de imagen 160x160x3 + vector de 5 dimensiones) |
-| Tipos de cuantizacion | INT8 (cuantización completa, operadores nativos TFLite Micro) |
-| Idiomas soportados | No aplica (modelo de visión) |
-| Licencia | MIT |
-| Formato de pesos | TFLite (`.tflite`), estático batch=1 |
-| Tamano del modelo | 47,3 KB (FiLM), 33,5 KB (Nano), 39,3 KB (Baseline) |
-| Entrada | Imagen RGB 160x160x3 + vector solar/altitud de 5 dimensiones `[sin(az), cos(az), sin(el), cos(el), clip(alt_m/15, 0, 1)]` |
-| Salida | Mapa de seguridad 40x40x3 (3 clases: suelo seguro, obstáculo roca/arbusto, peligro por sombra o pendiente) |
-| Operadores TFLite Micro | CONV_2D, DEPTHWISE_CONV_2D, RESIZE_NEAREST_NEIGHBOR, CONCATENATION, FULLY_CONNECTED, LOGISTIC, MUL, ADD |
-| Hardware objetivo | ESP32-P4 (FiLM), ESP32-S3 (Nano) |
+| Arquitectura | CNN compacta de segmentacion (variantes Nano y FiLM con modulacion condicional); detalles de capas no disponibles |
+| Parametros totales | no disponible (tamano de pesos INT8: 33,5 a 85,6 KB segun variante) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 160x160x3 + vector opcional de 5 dimensiones) |
+| Tipos de cuantizacion | INT8 completa (QAT, static batch=1, operaciones esp-tflite-micro) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | TFLite (`.tflite`) |
 
 ## Arquitectura y entrenamiento
 
-PerchNet es una red convolucional compacta diseñada para segmentación semántica por celdas sobre microcontroladores. La variante FiLM incorpora capas de modulación Feature-wise Linear Modulation condicionadas por el vector de 5 dimensiones que codifica el azimut solar, la elevación solar y la altitud normalizada. Esta modulación permite que la red ajuste dinámicamente su sensibilidad a sombras proyectadas en función de la geometría solar real, algo crítico cuando el dron opera con sol bajo (sombras largas) o alto (sombras cortas). La variante Nano prescinde de FiLM para reducir el cómputo y el tamaño en microcontroladores con menos recursos.
+PerchNet procesa una imagen RGB cenital de 160x160 y un vector opcional de 5 dimensiones con `[sin(az), cos(az), sin(el), cos(el), clip(alt_m/15, 0, 1)]`, y devuelve un mapa de 40x40x3 celdas clasificadas como `0=safe_ground`, `1=obstacle_rock_bush` y `2=steep_or_shadow_hazard`. Existen dos variantes: Nano, sin condicionamiento contextual, y FiLM, que aplica modulacion de caracteristicas condicionada por el vector solar y de altitud. La version v0.3-BlindSafe anade una cabeza de estimacion solar latente que permite inferir la iluminacion cuando los metadatos faltan o estan corruptos, y se entrena con un 60% de dropout modalidad `sun_meta=0`, ruido de cuantizacion de camara RGB565 y cuantizacion consciente del entrenamiento (QAT de 18 epocas sobre 140 totales).
 
-El entrenamiento de la versión v0.2 se realizó sobre texturas aéreas reales de terreno mediterráneo y kárstico procedentes de los conjuntos HERIDAL, SARD y Serbia (5.542 fotografías), con una división estricta a nivel de imagen de 70/15/15 sin fugas. Los datos se aumentaron con obstáculos 3D proyectados mediante ray-casting físico y sombras direccionales calculadas como `L = H / tan(el)`, además de negativos difíciles (parches de suelo oscuro o nubes etiquetados como seguros, y rocas bajo cielo cubierto sin sombra etiquetados como obstáculo). El entrenamiento empleó una pérdida asimétrica de falso-seguro de 6,5x a 7,5x y checkpointing orientado a seguridad G2, ejecutado con dos semillas independientes (42 y 101). El autor indica explícitamente que los modelos no están certificados para vuelo hasta ser validados con grabaciones reales etiquetadas de zonas de aterrizaje cenitales.
+Los datos de entrenamiento provienen de imagenes aereas reales del Mediterraneo y karst (HERIDAL y SARD, Serbia; 5.542 fotos) con particion sin fugas 70/15/15, complementadas con obstaculos 3D y sombras generadas mediante ray-casting fisico. Los resultados publicados se miden sobre un conjunto de test sintetico con sombras de 300 escenas (no se reporta validacion en video real de aterrizaje). El entrenamiento se ejecuta con `train_perchnet_v03.py` soportando modo `film` o `nano` y semillas configurables (s101, s42).
 
 ## Capacidades
 
-- Segmentación semántica de imagen en tres clases por celda: suelo seguro, obstáculo (roca o arbusto) y peligro por sombra o pendiente pronunciada.
-- Inferencia INT8 completa con operadores nativos de `esp-tflite-micro`, sin necesidad de operadores personalizados.
-- Modulación condicionada por geometría solar y altitud (solo en la variante FiLM): el modelo adapta su detección de sombras y obstáculos según el ángulo de elevación solar y la altura sobre el suelo.
-- Detección de zonas de aterrizaje seguras mediante una ventana de 4x4 celdas sobre el mapa de salida de 40x40.
-- Ejecución en microcontroladores ESP32-P4 y ESP32-S3 con modelos de menos de 48 KB.
-- Entrada de imagen fija de 160x160x3 píxeles RGB y vector de metadatos de 5 dimensiones.
-- No dispone de capacidades de generación de texto, tool calling, agentes ni procesamiento de lenguaje natural.
+- Segmentacion de imagen cenital en tres clases de seguridad para zonas de aterrizaje.
+- Funcionamiento en modo ciego (`meta=0`) sin brujula ni GPS, gracias a la cabeza de autoestimo solar latente de la v0.3.
+- Condicionamiento opcional por azimut solar, elevacion solar y altitud normalizada (variantes FiLM).
+- Distribucion por clases con umbral de "4x4 Pad" reportado al 99,67-100% para la mayoria de variantes v0.3.
+- Ejecucion en microcontroladores ESP32-P4 y ESP32-S3 con `esp-tflite-micro` y operaciones INT8 nativas.
+- Compatibilidad con TensorFlow Lite (`.tflite`) e inferencia Python via `tf.lite.Interpreter`.
+- No dispone de capacidades de texto, codigo, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Aterrizaje autónomo de drones de búsqueda y rescate: el modelo clasifica el terreno bajo el dron en la fase de aproximación final (menos de 10-15 metros sobre el nivel del suelo) y localiza una ventana de 4x4 celdas segura para posarse. Su tamaño de 33,5-47,3 KB permite ejecutarlo a bordo en el propio microcontrolador del dron sin enlace de radio.
-- Nodos de sensado en red de 360 grados: la variante Nano (33,5 KB) está pensada para nodos ESP32-S3 con recursos limitados que transmiten o procesan mapas de seguridad locales en una flota distribuida.
-- Detección de obstáculos en entornos kársticos y mediterráneos: el modelo está entrenado con texturas reales de HERIDAL, SARD y Serbia, por lo que reconoce rocas, arbustos y pendientes propias de esos terrenos.
-- Planificación de zonas de aterrizaje con iluminación variable: la modulación FiLM permite al modelo ajustar la detección de sombras cuando el sol está bajo (sombras largas que pueden confundirse con obstáculos) o alto (sombras cortas), algo relevante en operaciones que se prolongan durante horas.
-- Integración en pipelines de visión embebida con TFLite Micro: al usar exclusivamente operadores nativos de `esp-tflite-micro` y cuantización INT8 estática con batch=1, el modelo se integra directamente en firmware de ESP32 sin necesidad de conversiones adicionales.
-- Investigación en TinyML y seguridad de modelos: el autor publica métricas de falsos seguros críticos, checkpointing orientado a seguridad y ablaciones de sensibilidad solar, lo que lo convierte en un caso de estudio para evaluación de riesgos en modelos de percepción embebidos.
+- **Aterrizaje autonomo de drones de busqueda y rescate en terreno karstico**: el modelo clasifica cada celda de 4x4 pixeles en `safe_ground`, `obstacle_rock_bush` o `steep_or_shadow_hazard`, permitiendo al controlador de vuelo descartar zonas con obstaculos o pendientes durante la aproximacion final a 10-15 m AGL.
+- **Integracion en microcontroladores de bajo coste (ESP32-S3 / ESP32-P4)**: con 33,5-85,6 KB de pesos y arenas de 170-373 KB en PSRAM, cabe en plataformas de sub-5 USD sin accelerador neuronal dedicado, a 18,5 FPS (Nano v0.2 en ESP32-S3) o 1,98-2,61 FPS (v0.3 en ESP32-P4).
+- **Pipeline combinado con deteccion SAR en el mismo MCU**: el ejemplo reportado combina VoxHOD FN_HSD (deteccion de personas) con PerchNet-Nano v0.3 en 256 KB compartidos y 557,97 ms por ciclo (1,79 Hz), util para drones de busqueda que alternan deteccion y verificacion de zona de aterrizaje.
+- **Operacion en modo degradado sin GPS ni brujula**: la cabeza de autoestimo solar latente permite mantener un error de falsa seguridad inferior al 6,84% aunque los metadatos solares falten o esten corruptos, escenario habitual en interiores, bajo dosel o tras perdida de sensores.
+- **Verificacion previa a modelos mas grandes**: como filtro de bajo coste para descartar zonas claramente peligrosas antes de invocar segmentadores más pesados en el companion computer.
+- **Prototipado academico de TinyML aplicado a robotica aerea**: los scripts `train_perchnet_v03.py` y el zoo de modelos v0.1/v0.2/v0.3 permiten reproducir experimentos de segmentacion con QAT y evaluacion TRUE/BLIND en entornos simulados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados se evalúan sobre un conjunto de test sintético de 300 escenas con sombras generadas por ray-casting.
+Metricas reportadas por el autor sobre el conjunto de test sintetico de 300 escenas (TRUE = con metadatos solares correctos; BLIND = `meta=0`):
 
-| Modelo | mIoU (3 clases) | Recall de peligro | Falso-seguro crítico (<=5%) | Precisión pad 4x4 | Puertas G1/G2/G3 |
-|---|---:|---:|---:|---:|:---:|
-| PerchNet-FiLM v0.2 (47,3 KB) | 79,5% | 96,1% | 3,88% | 100,0% (300/300) | P/P/P |
-| PerchNet-Nano v0.2 (33,5 KB) | 71,8% | 95,3% | 4,72% | 99,7% (299/300) | P/P/P |
-| PerchNet-Baseline v0.1 (39,3 KB) | 78,9% | 91,5% | 8,46% | 100,0% (300/300) | P/F/P |
+| Modelo | Tamano | TRUE mIoU | TRUE Hazard Rec | TRUE False-Safe | BLIND mIoU | BLIND False-Safe |
+|---|---:|---:|---:|---:|---:|---:|
+| PerchNet-FiLM v0.3 (s101) | 85,6 KB | 83,35% | 93,95% | 6,05% | 81,56% | 6,84% |
+| PerchNet-FiLM v0.3 (s42) | 85,6 KB | 82,08% | 95,17% | 4,83% | 80,40% | 5,69% |
+| PerchNet-Nano v0.3 (s101) | 64,6 KB | 81,08% | 95,31% | 4,69% | 79,53% | 5,35% |
+| PerchNet-FiLM v0.2 | 47,3 KB | 79,5% | 96,1% | 3,88% | no disponible (12,59% FS con metadatos erroneos) | — |
+| PerchNet-Nano v0.2 | 33,5 KB | 71,8% | 95,3% | 4,72% | no disponible (10,47% FS con metadatos erroneos) | — |
+| PerchNet-Baseline v0.1 (sin FiLM) | 39,3 KB | 78,9% | 91,5% | 8,46% | 78,9% | 8,46% |
 
-Ablación de sensibilidad solar (escenas con sol bajo `el=15°`, comparando vector real frente a vector corrupto `el=60°`):
+Rendimiento medido en silicio real:
 
-| Modelo | `el=15°` + meta real (recall / falso-seguro) | `el=15°` + meta errónea `el=60°` (recall / falso-seguro) | Sensibilidad FiLM |
-|---|---:|---:|---|
-| PerchNet-Baseline | 94,2% / 5,76% | 94,2% / 5,76% | 0,0 pts (ciego al ángulo solar) |
-| PerchNet-FiLM v0.2 | 97,9% / 2,15% | 87,4% / 12,59% | -10,4 pts recall / 5,9x más falso-seguro |
-| PerchNet-Nano v0.2 | 97,6% / 2,40% | 89,5% / 10,47% | -8,1 pts recall / 4,4x más falso-seguro |
+| Plataforma | Modelo | Arena PSRAM | Latencia media | FPS |
+|---|---|---:|---:|---:|
+| ESP32-P4 (rev v1.3, 360 MHz, IDF 5.3.5, -O3) | PerchNet-Nano v0.3 (s101) | 215,8 KB | 383,68 ms | 2,61 |
+| ESP32-P4 | PerchNet-FiLM v0.3 (s101/s42) | 268,0 KB | 504,68 ms | 1,98 |
+| ESP32-P4 | Combinado VoxHOD + PerchNet-Nano v0.3 | 256,0 KB compartidos | 557,97 ms | 1,79 Hz |
+| ESP32-S3 N16R8 + OV5640 (240 MHz, IDF 5.3.5, esp-nn 1.6.0) | PerchNet-Nano v0.2 | 170,2 KB | 54,04 ms | 18,5 |
+| ESP32-S3 N16R8 + OV5640 | PerchNet-FiLM v0.2 | 373,6 KB | 176,67 ms | 5,66 |
+
+No se dispone de benchmarks comparativos en tareas genericas (MMLU, HumanEval, GSM8K, etc.) al tratarse de un modelo de vision de nicho.
 
 ## Requisitos de hardware
 
-- Inferencia en microcontrolador: ESP32-P4 (variante FiLM, 47,3 KB) y ESP32-S3 (variante Nano, 33,5 KB), con `esp-tflite-micro` y operadores INT8 nativos.
-- Memoria: los modelos ocupan entre 33,5 y 47,3 KB en INT8, con entrada de 160x160x3 píxeles y salida de 40x40x3 celdas.
-- No requiere GPU para inferencia en producción; el despliegue objetivo es en microcontrolador.
-- Para pruebas en escritorio puede ejecutarse con el intérprete TFLite de TensorFlow en Python (el ejemplo de la model card usa `tf.lite.Interpreter`).
-- No se han publicado datos de latencia ni throughput en la información disponible.
+- **VRAM/PSRAM**: no requiere GPU; en microcontroladores consume 170,2-373,6 KB de PSRAM como arena de inferencia (ESP32-S3) y 215,8-268,0 KB en ESP32-P4.
+- **Flash**: los pesos ocupan 33,5-85,6 KB segun variante.
+- **GPU no aplicable**: el modelo esta pensado para ejecucion en microcontrolador o en CPU; en escritorio `tf.lite.Interpreter` funciona en CPU sin requisitos relevantes.
+- **Plataformas verificadas**: ESP32-S3 N16R8 con camara OV5640 (240 MHz) y ESP32-P4 rev v1.3 (360 MHz) con ESP-IDF v5.3.5 y esp-nn 1.6.0.
+- **Opciones de despliegue**: TensorFlow Lite (`.tflite`) y `esp-tflite-micro`; las operaciones requeridas son INT8 nativas, y v0.3 necesita `AddTanh()` en `MicroMutableOpResolver` por la cabeza de autoestimo solar.
+- **Latencia y throughput**: 54,04 ms / 18,5 FPS (Nano v0.2 en ESP32-S3); 176,67 ms / 5,66 FPS (FiLM v0.2 en ESP32-S3); 383,68 ms / 2,61 FPS (Nano v0.3 en ESP32-P4); 504,68 ms / 1,98 FPS (FiLM v0.3 en ESP32-P4).
+- **Mediciones v0.3 en ESP32-S3**: pendientes segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano | Contexto/Entrada | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| PerchNet-FiLM v0.2 | 18.395 | 47,3 KB | Imagen 160x160x3 + vector 5D | MIT | Hugging Face (`inviolus/PerchNet`) |
-| PerchNet-Nano v0.2 | 9.995 | 33,5 KB | Imagen 160x160x3 + vector 5D | MIT | Hugging Face (`inviolus/PerchNet`) |
-| PerchNet-Baseline v0.1 | 14.251 | 39,3 KB | Imagen 160x160x3 + vector 5D | MIT | Hugging Face (`inviolus/PerchNet`) |
+No se dispone de datos publicados sobre modelos comparables de segmentacion de zona de aterrizaje en rangos TinyML (<100 KB) que el autor haya evaluado en la misma configuracion. La propia familia permite comparar variantes:
 
-No se dispone de información sobre modelos comparables de terceros en la documentación proporcionada.
+| Modelo | Tamano | TRUE mIoU | False-Safe (TRUE) | BLIND False-Safe | Licencia | Uso en MCU |
+|---|---:|---:|---:|---:|---|---|
+| PerchNet-FiLM v0.3 | 85,6 KB | 83,35% | 6,05% | 6,84% | Apache 2.0 | Si |
+| PerchNet-Nano v0.3 | 64,6 KB | 81,08% | 4,69% | 5,35% | Apache 2.0 | Si |
+| PerchNet-FiLM v0.2 | 47,3 KB | 79,5% | 3,88% | 12,59% (meta erronea) | Apache 2.0 | Si |
+| PerchNet-Baseline v0.1 | 39,3 KB | 78,9% | 8,46% | 8,46% | Apache 2.0 | Si |
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que los modelos no están certificados para vuelo hasta ser validados con grabaciones reales etiquetadas de zonas de aterrizaje cenitales.
-- Las métricas publicadas se evalúan sobre un conjunto de test sintético de 300 escenas con sombras generadas por ray-casting, no sobre datos reales etiquetados de vuelo.
-- El modelo está entrenado con texturas aéreas de HERIDAL, SARD y Serbia (terreno mediterráneo y kárstico); su generalización a otros entornos geográficos o tipos de vegetación no está documentada.
-- La variante Baseline (sin FiLM) es ciega al ángulo solar: su rendimiento no cambia cuando se le proporciona una elevación solar incorrecta, lo que implica que no ajusta la detección de sombras a la geometría de iluminación real.
-- La variante FiLM depende de que el vector de metadatos solares sea correcto: con una elevación solar errónea (`el=60°` en escenas de `el=15°`), el recall de peligro cae 10,4 puntos y el falso-seguro crítico se multiplica por 5,9.
-- El falso-seguro crítico (clasificar como seguro una zona peligrosa) es la métrica de riesgo principal; aunque las versiones v0.2 lo reducen por debajo del 5%, sigue siendo un riesgo residual en producción.
-- La entrada está fijada a 160x160x3 píxeles y batch=1; no admite resoluciones variables ni procesamiento por lotes.
-- No se han publicado datos de latencia, throughput ni consumo energético en la información disponible.
-- El repositorio tiene 0,0 GB de tamaño declarado y 189 descargas; no se dispone de información sobre el mantenimiento futuro del proyecto.
+- **No certificado para vuelo**: el autor indica explicitamente que el modelo no esta flight-certified hasta ser validado con video real etiquetado de aterrizaje cenital y verificacion con ToF/LiDAR descendente.
+- **Evaluacion sobre datos sinteticos**: las metricas TRUE/BLIND se miden en un conjunto de 300 escenas sinteticas con sombras ray-cast, no en vuelo real. La generalizacion a otras condiciones de luz, camaras o terrenos es desconocida.
+- **Dominio geografico acotado**: entrenamiento con imagenes de HERIDAL y SARD (Mediterraneo/karst, Serbia). El rendimiento en otros biomas (selva, urbano, nieve, desierto) no esta verificado.
+- **Riesgo de falsa seguridad**: aunque la v0.3 reduce el error critico de falsa seguridad al 4,69-6,84% en BLIND, sigue siendo un fallo critico en una aplicacion de aterrizaje autonomo; deberia combinarse con sensores adicionales (ToF, LiDAR, altimetro).
+- **Entrada muy restringida**: solo acepta imagenes 160x160 RGB normalizadas a [-1, 1] con recorte central desde la camara, sin batch dinamico ni resolucion variable.
+- **Rendimiento por debajo de video fluido en ESP32-P4**: 1,98-2,61 FPS significa inferencias cada ~0,4-0,5 s; util para supervision de aterrizaje lento pero insuficiente para control reactivo rapido.
+- **Dependencia de operadores**: v0.3 requiere registrar `AddTanh()` en `MicroMutableOpResolver`, y la integracion en firmware distinto de ESP-IDF/esp-tflite-micro puede no ser trivial.
+- **Licencia Apache 2.0**: permite uso comercial y modificaciones con atribucion y conservacion de avisos; revisar `LICENSE` y `NOTICE` para obligaciones de redistribucion.
+- **Sin benchmarks genericos**: no hay resultados en benchmarks estandar de vision (Cityscapes, ADE20K, etc.), por lo que la comparabilidad externa es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/inviolus/PerchNet
-- Archivos de modelo citados en la model card: `models/perchnet_film_int8.tflite`, `models/perchnet_nano_int8.tflite`, `models/perchnet_baseline_int8.tflite`
-- Configuración: `config.json` en el repositorio
-- Overlays cualitativos: `overlays/film/` y `overlays/nano/` en el repositorio
+- Modelo en Hugging Face: https://huggingface.co/inviolus/PerchNet
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/inviolus/perchnet-demo
+- Repositorio GitHub: https://github.com/ErdemWilkinson/PerchNet
+- Perfil del autor en Hugging Face: https://huggingface.co/inviolus
+- Perfil del autor en GitHub: https://github.com/ErdemWilkinson

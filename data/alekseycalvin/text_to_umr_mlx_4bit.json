@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "AlekseyCalvin/text_to_UMR_mlx_4bit",
+  "slug": "alekseycalvin-text_to_umr_mlx_4bit",
+  "author": "AlekseyCalvin",
+  "url": "https://huggingface.co/AlekseyCalvin/text_to_UMR_mlx_4bit",
+  "created_at": "2026-12-25T23:38:54.000Z",
+  "updated_at": "2026-12-25T23:39:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "t5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 222903552,
+  "parameters_human": "222.9M",
+  "storage_bytes": 161786706,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

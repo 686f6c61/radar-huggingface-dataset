@@ -2,100 +2,93 @@
 
 ## Resumen
 
-MOSS-Transcribe-Diarize-0.9B-FP16-MLX-4bit es una cuantización en 4 bits para MLX de MOSS-Transcribe-Diarize, un modelo de la familia MOSS orientado a transcripción de voz con diarización de hablantes (identificación de quién habla en cada momento). El modelo original pertenece a OpenMOSS-Team, mientras que esta conversión y empaquetado han sido realizados por AMAImedia (Ilia Bolotnikov) como parte de su plataforma NOESIS Professional Multilingual Dubbing Automation Platform.
+MOSS-Transcribe-Diarize-0.9B-FP16-MLX-4bit es una cuantización en 4 bits preparada para MLX (MacOS sobre Apple Silicon) del modelo OpenMOSS-Team/MOSS-Transcribe-Diarize, una arquitectura de tipo `MossTranscribeDiarizeForConditionalGeneration` orientada a transcripción de voz con diarización de hablantes. La conversión la publica el usuario AMAImediacom (Ilia Bolotnikov) como parte de su plataforma NOESIS de doblaje multilingüe automatizado, y no es una conversión genérica BF16: las escalas, sesgos y pesos no cuantizados se conservan en FP16, mientras que los pesos cuantizados usan almacenamiento afín de 4 bits con grupo de 64 y desquantización en tiempo de ejecución dentro de MLX.
 
-La relevancia de esta ficha radica en que ofrece una versión optimizada para Apple Silicon (M1 y posteriores) mediante MLX y Metal, manteniendo los pesos no cuantizados, escalas y sesgos en FP16 y almacenando los pesos cuantizados en grupos afines de 4 bits con `group_size=64`. El repositorio ocupa 931 MB en un único shard `model.safetensors` con 880 tensores F16 y 197 tensores U32, lo que facilita la inferencia local en equipos macOS con memoria unificada.
+El modelo base ocupa unos 931 MB en disco en esta distribución (1,0 GB de repositorio), con un único shard `model.safetensors` y cabeceras que declaran F16 en 880 tensores y U32 en 197. Es relevante porque permite ejecutar transcripción con separación de interlocutores en hardware Apple Silicon de consumo (M1 y posteriores) sin necesidad de copias GGUF adicionales, cargando la carpeta directamente con `mlx_lm` o con los cargadores de `mlx_audio` para arquitecturas de audio.
 
-La arquitectura declarada es `MossTranscribeDiarizeForConditionalGeneration`, con código personalizado (`custom_code`) que requiere cargar los ficheros Python incluidos en el repositorio. La licencia heredada del repositorio original es Apache 2.0.
+La ficha se ha elaborado con datos limitados: la model card del repositorio es esencialmente un paquete de cuantización y procedencia, por lo que varios parámetros de arquitectura, entrenamiento y benchmarks se indican como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MossTranscribeDiarizeForConditionalGeneration (transformer con código personalizado, orientado a audio y diarización) |
-| Parametros totales | 0.9B (según el nombre del repositorio; recuento no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | MossTranscribeDiarizeForConditionalGeneration (transcripción de audio con diarización; detalles internos no disponibles) |
+| Parámetros totales | 0.9B (según el identificador del modelo; recuento de parámetros sin verificar) |
+| Parámetros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine con `group_size=64`; pesos no cuantizados, escalas y sesgos en FP16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del repositorio original OpenMOSS-Team/MOSS-Transcribe-Diarize) |
-| Formato de pesos | safetensors (1 shard, `model.safetensors`), formato MLX |
-| Tamano del repositorio | 931 MB (1.0 GB según metadatos de HF) |
-| Libreria | mlx |
-| Runtime objetivo | `mlx_audio` / pipelines de audio compatibles con MLX en macOS Apple Silicon |
-| Precisión de config.json | `bfloat16` (dtype declarado), pesos almacenados en F16 y U32 |
-| Conteo de tensores | F16=880, U32=197 |
-| Fecha de creación | 2026-12-22 |
-| Ultima actualización | 2026-12-22 |
+| Tipos de cuantización | 4 bits afín, group_size=64; pesos no cuantizados, escalas y sesgos en FP16 |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 (heredada del repositorio original, según la model card) |
+| Formato de pesos | safetensors (MLX; 1 shard `model.safetensors`, F16=880 tensores, U32=197 tensores) |
+
+Datos adicionales: biblioteca `mlx`, dtype declarado en `config.json` como `bfloat16`, 19 archivos en el nivel superior (incluye `chat_template.jinja`, `processor_config.json`, `preprocessor_config.json` y scripts `modeling_moss_transcribe_diarize.py`). Fecha de creación del repositorio: 22/12/2026; última actualización: 24/12/2026. Modelo base: OpenMOSS-Team/MOSS-Transcribe-Diarize (fecha original de publicación: 19/05/2026).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `MossTranscribeDiarizeForConditionalGeneration`, definida en los ficheros `modeling_moss_transcribe_diarize.py` y `configuration_moss_transcribe_diarize.py` incluidos en el repositorio. Está diseñado para tareas de transcripción de audio con diarización, es decir, generación de texto a partir de audio identificando simultáneamente los turnos de cada hablante. El repositorio incluye un `preprocessor_config.json`, `processor_config.json` y `processing_moss_transcribe_diarize.py`, lo que confirma que el pipeline espera entradas de audio preprocesadas y un procesador específico.
+La arquitectura declarada es `MossTranscribeDiarizeForConditionalGeneration`, un modelo condicional de generación orientado a audio que combina transcripción con diarización (identificación de qué segmento pertenece a qué hablante). La model card del paquete de cuantización no documenta la estructura interna (número de capas, atención, encoder de audio ni mecanismo de diarización), ni el número de tokens de entrenamiento, la composición del dataset o el uso de técnicas de alineamiento como RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otras. La cuantización realizada por AMAImedia no es una conversión genérica a BF16 4-bit: mantiene los tensores no cuantizados, escalas y sesgos en FP16 y aplica almacenamiento afín de 4 bits con desquantización en tiempo de ejecución en MLX, con el objetivo declarado de preservar la calidad cercana al original reduciendo la huella de memoria. El `config.json` declara `group_size=64` para la cuantización.
+La innovación relevante de esta publicación es la cuantización: conversión a 4 bits afín con `group_size=64`, manteniendo en FP16 todos los tensores no cuantizados, escalas y sesgos que la conversión original dejaba en FP16, y conservando un único fichero safetensors sin necesidad de artefactos GGUF ni duplicados del modelo. El objetivo declarado es reducir la huella de memoria manteniendo una calidad cercana al original en inferencia local sobre Apple Silicon mediante MLX/Metal.
 
 ## Capacidades
 
-- Transcripción de voz a texto a partir de audio.
-- Diarización de hablantes: identificación de turnos y separación de interlocutores en una grabación.
-- Generación condicional sobre audio (`ForConditionalGeneration`), adecuada para tareas de reconocimiento y etiquetado de hablantes.
-- Integración con pipelines de audio en MLX (`mlx_audio`) para macOS Apple Silicon.
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento o thinking: no disponible.
-- Capacidades de visión: no disponible (el modelo es de audio).
+- Transcripción de audio a texto (capacidad inferida del nombre del modelo y de la arquitectura `MossTranscribeDiarize`).
+- Diarización de hablantes: atribución de segmentos de audio a distintas voces, según la nomenclatura del modelo.
+- Inferencia local en Apple Silicon mediante MLX, con desquantización dinámica.
+- Compatibilidad con procesadores de audio incluidos en el repositorio (`preprocessor_config.json`, `processor_config.json`).
+- Plantilla de chat y tokenizador incluidos (`chat_template.jinja`, `tokenizer.json`, `vocab.json`).
+- Capacidades multilingües: no disponibles (no se declara lista de idiomas).
+- Tool calling, uso de agentes, razonamiento multi-paso, visión o modo de razonamiento explícito: no disponibles.
 
 ## Casos de uso
 
-- Transcripción de reuniones con atribución de hablantes: el modelo puede procesar audio de una reunión y devolver el texto segmentado por interlocutor, lo que permite generar actas automáticas con quién dijo qué.
-- Subtitulado y doblaje automatizado: encaja en la plataforma NOESIS de AMAImedia para flujos de doblaje multilingüe, donde la diarización previa es necesaria para asignar voces o traductores por personaje.
-- Análisis de llamadas de atención al cliente: permite separar agente y cliente en grabaciones y extraer transcripciones etiquetadas para auditoría de calidad o cumplimiento.
-- Generación de transcripciones para podcasts y entrevistas: la diarización facilita la edición posterior y la creación de capítulos o resúmenes con marcas de hablante.
-- Accesibilidad y documentación de audio: conversión de grabaciones (clases, conferencias, juicios) en texto estructurado por participante para archivo y búsqueda.
-- Pipelines de investigación en procesamiento de habla: evaluación local en Apple Silicon de modelos de diarización sin depender de GPU dedicadas, gracias a la cuantización MLX 4-bit.
-- Prototipado en macOS: desarrolladores que necesitan probar flujos de transcripción con diarización en portátiles M1/M2/M3 sin infraestructura en la nube.
+- Transcripción de reuniones y entrevistas: cargar el modelo con `mlx_audio` en un Mac con chip Apple Silicon y procesar ficheros de audio para obtener texto anotado por hablante, aprovechando la cuantización de 4 bits para mantener la memoria contenida en equipos de consumo.
+- Automatización de doblaje: es el escenario declarado por el empaquetador (plataforma NOESIS de doblaje multilingüe automatizada); la salida con diarización permite segmentar guiones por personaje antes de la traducción y el doblaje.
+- Subtitulado de contenido con múltiples locutores: el emparejamiento de transcripción y diarización simplifica la generación de subtítulos que distinguen quién habla en pódcast, vídeos o retransmisiones.
+- Anotación de audio para investigación en procesamiento de habla: obtener transcripciones etiquetadas por hablante en local, sin subir datos a servicios en la nube, para construir o validar corpus.
+- Asistentes locales en MacOS: integración en aplicaciones nativas de Apple Silicon usando MLX como runtime, evitando dependencias de CUDA o de APIs remotas.
+- Prototipado en portátiles Apple: los 931 MB de la carpeta permiten pruebas rápidas de pipelines de audio-ASR en máquinas con memoria unificada limitada, sin descargar el modelo sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del paquete de cuantización no incluye métricas de tasa de error de palabras (WER), DER (diarization error rate) ni comparaciones con el modelo original en FP16/BF16.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 931 MB en disco; en inferencia, el modelo de 0.9B en 4 bits con pesos no cuantizados en FP16 debería caber holgadamente en menos de 2 GB de memoria unificada, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: Apple Silicon M1 y posteriores (M1 Max mencionado explícitamente por el autor). No está pensado para GPU NVIDIA/AMD, ya que el formato es MLX.
-- Compatibilidad con GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; no aplica a RTX 4090/A100/H100 por el formato MLX.
-- Opciones de despliegue: `mlx_lm.load` / `generate` para modelos causales y `mlx_audio` o pipelines de audio compatibles con MLX para arquitecturas de habla. No se requiere GGUF ni una segunda copia del modelo.
+- VRAM/memoria estimada: la carpeta pesa 931 MB (repositorio de 1,0 GB), por lo que la huella en memoria durante la carga será del orden de esa cifra más las activaciones; no se publica una estimación oficial de memoria de inferencia.
+- GPU recomendadas: el paquete está orientado a Apple Silicon (M1 y posteriores, incluido M1 Max citado expresamente en la model card) mediante MLX/Metal. No es un paquete CUDA y no se declara soporte para A100, H100 o RTX 4090.
+- GPU de consumo: compatible con chips Apple M-series; no aplica a GPU NVIDIA o AMD sin conversión adicional (no disponible).
+- Opciones de despliegue: `mlx_lm` para modelos causales/traducción y `mlx_audio` o cargadores MLX compatibles con audio para modelos de habla y TTS; se carga la carpeta directamente sin necesidad de GGUF ni de una segunda copia del modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MOSS-Transcribe-Diarize-0.9B-FP16-MLX-4bit (esta ficha) | 0.9B (no verificado) | no disponible | Apache 2.0 | safetensors MLX 4-bit | Hugging Face |
-| OpenMOSS-Team/MOSS-Transcribe-Diarize (original) | 0.9B (según nombre) | no disponible | Apache 2.0 | safetensors (upstream) | Hugging Face |
-| Otras alternativas de diarización (p. ej. pyannote, WhisperX) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AMAImediacom/MOSS-Transcribe-Diarize-0.9B-FP16-MLX-4bit | 0.9B (sin verificar) | no disponible | safetensors MLX 4-bit | Apache 2.0 (heredada) | Hugging Face, 60 descargas |
+| OpenMOSS-Team/MOSS-Transcribe-Diarize (modelo base) | no disponible | no disponible | no disponible | Apache 2.0 según la card del paquete | Hugging Face |
+| Otras alternativas de transcripción con diarización (p. ej. Whisper + pyannote) | no disponibles | no disponibles | no disponible | no disponibles | no disponibles |
 
-La comparativa con modelos de la misma categoría (diarización y transcripción) no está disponible en la información proporcionada; solo se conoce el repositorio original del que deriva esta cuantización.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de terceros en la información proporcionada, por lo que la comparación cuantitativa no disponible.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros (0.9B) proviene del nombre del repositorio y no está verificado; no debe inferirse el tamaño exacto de los pesos ni la VRAM a partir de él.
-- La cuantización a 4 bits introduce una pérdida de precisión respecto al modelo original; el autor afirma preservar calidad cercana al original, pero no se aportan métricas que lo respalden.
-- Requiere `custom_code`: es necesario confiar en los ficheros Python incluidos (`modeling_moss_transcribe_diarize.py`, `configuration_moss_transcribe_diarize.py`, `processing_moss_transcribe_diarize.py`) y ejecutarlos con `trust_remote_code` o equivalente.
-- El modelo está empaquetado específicamente para MLX y Apple Silicon; no es directamente usable en entornos CUDA, vLLM, llama.cpp u Ollama sin reconversión.
-- No se dispone de información sobre sesgos, idiomas soportados, tasas de alucinación ni comportamiento en audio ruidoso o con solapamiento de hablantes.
-- La licencia Apache 2.0 se hereda del repositorio original; conviene verificar el fichero `LICENSE` incluido y las condiciones del modelo upstream antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No se han publicado benchmarks ni evaluaciones independientes de esta cuantización.
+- La información publicada es muy escasa: no hay lista de idiomas, longitud de contexto, métricas de calidad ni descripción del entrenamiento, lo que impide validar el comportamiento del modelo en producción sin pruebas propias.
+- El recuento de parámetros (0.9B) procede del nombre del modelo y no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Al ser una cuantización de 4 bits, puede existir degradación de calidad respecto al modelo original en FP16/BF16; no se han publicado evaluaciones comparativas.
+- Riesgo de alucinación y errores de transcripción inherente a modelos de reconocimiento automático de habla: no disponible, no se documentan tasas de error.
+- La diarización puede confundir hablantes con timbres similares o en audio con solapamiento de voces; no hay datos publicados sobre su robustez.
+- Restricción de plataforma: el paquete está preparado para MLX/Metal en macOS Apple Silicon; no es directamente utilizable en entornos CUDA ni en servidores Linux sin GPU Apple.
+- La licencia Apache 2.0 se declara como heredada del repositorio original; conviene verificar el fichero `LICENSE` y la licencia del modelo base antes de uso comercial.
+- La model card del repositorio es una página de empaquetado con llamadas a donaciones y no documenta detalles del modelo base; no se ha verificado la existencia de notas adicionales en el repositorio de origen.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AMAImediacom/MOSS-Transcribe-Diarize-0.9B-FP16-MLX-4bit
-- Repositorio original: https://huggingface.co/OpenMOSS-Team/MOSS-Transcribe-Diarize
-- Organización AMAImedia: https://www.amaimedia.com
-- X (Twitter): https://x.com/AMAImediacom
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Transcribe-Diarize
+- Organización: https://www.amaimedia.com
+- X/Twitter: https://x.com/AMAImediacom
 - LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram: https://t.me/AMAImediacom
-- Boosty: https://boosty.to/amaimediacom
-- DonateX: https://donatex.gg/widgets/donation-goal/89bc59e8-b69c-467a-9aa0-5e1c3f8842d6
-- DonationAlerts: https://www.donationalerts.com/r/djbionicl
+- Donaciones (Boosty): https://boosty.to/amaimediacom
+- Donaciones (DonateX): https://donatex.gg/widgets/donation-goal/89bc59e8-b69c-467a-9aa0-5e1c3f8842d6
+- Donaciones (DonationAlerts): https://www.donationalerts.com/r/djbionicl

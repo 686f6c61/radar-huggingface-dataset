@@ -2,80 +2,102 @@
 
 ## Resumen
 
-CAST (siglas del nombre del proyecto, sin desarrollo explicito en la informacion disponible) es un sistema de captura de movimiento (motion capture) en tiempo real a partir de video monoculo que transfiere el movimiento recuperado a personajes con topologias de esqueleto arbitrarias. Lo desarrollan Pu Pang, Zhongfei Qing, Ling-Hao Chen, Songnan Li, Hua Huang y Bo Hu, y se presenta como publicacion de ICLR 2027 con identificador arXiv 2610.14856. El modelo combina un backbone visual congelado de la familia DINO (DINOv2 o DINOv3) con un modulo entrenable que predice el movimiento y lo remapea a distintos esqueletos.
+CAST (siglas no desarrolladas en la información disponible) es un modelo de investigación para captura de movimiento (motion capture) en tiempo real a partir de vídeo monoculo, con la particularidad de que transfiere el movimiento recuperado a personajes con topologías de esqueleto arbitrarias. Lo firman Pu Pang, Zhongfei Qing, Ling-Hao Chen, Songnan Li, Hua Huang y Bo Hu, y se presenta en ICLR 2027 según la model card.
 
-El repositorio de Hugging Face (pupang/CAST) distribuye exclusivamente los checkpoints entrenados en formato PyTorch (`.pt`), con un total de 1.9 GB, bajo licencia MIT. No es un modelo de lenguaje: no genera texto, no tiene ventana de contexto ni parametros activos tipo MoE, y sus entradas son fotogramas de imagen de 224 o 256 pixeles. La relevancia actual reside en que resuelve el problema de retargeting de movimiento entre esqueletos heterogeneos en tiempo real, algo critico para animacion de personajes, avatares y produccion de videojuegos.
+El problema que aborda es doble: estimar movimiento humano desde una sola cámara y remapearlo a rigs cuyo esqueleto no coincide con el humanoide estándar, algo habitual en pipelines de animación de personajes. La propuesta combina un backbone visual congelado de tipo DINO (DINOv2 o DINOv3) con un módulo entrenable al que la model card denomina GRACE, y publica variantes orientadas a streaming causal fotograma a fotograma y a completado de fotogramas enmascarados con atención bidireccional.
 
-## Especificaciones tecnicas
+Es relevante ahora porque la model card publica checkpoints listos para usar con configuraciones apareadas, incluyendo una ruta de captura en vivo (CAST Live y CAST Remote Live) integrada con Blender, y porque el proyecto se libera bajo licencia MIT en el código y los pesos, aunque el backbone DINO debe obtenerse por separado bajo su propia licencia. El repositorio de Hugging Face ocupa 1,9 GB y contiene siete checkpoints.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone visual DINOv2/DINOv3 congelado + modulo entrenable de prediccion y retargeting de movimiento (detalles internos no disponibles) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; entrada de imagen de 224 o 256 px) |
-| Tipos de cuantizacion | No disponible (checkpoints en PyTorch `.pt` sin cuantizacion publicada) |
-| Idiomas soportados | No disponible (modelo de vision, no textual) |
-| Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`) con claves `model_state` y `global_step`; excluye el backbone DINO, que se descarga aparte bajo su propia licencia |
+| Arquitectura | No convencional de lenguaje: backbone visual DINOv2/DINOv3 congelado más módulo entrenable (GRACE) para recuperación y retargeting de movimiento; no disponible el detalle interno |
+| Parámetros totales | No disponible (los checkpoints excluyen el backbone DINO congelado) |
+| Parámetros activos | No aplica (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | No disponible; en modo causal procesa fotograma a fotograma en streaming |
+| Tipos de cuantización | No disponible (solo se publican checkpoints en PyTorch `.pt`) |
+| Idiomas soportados | No disponible (el modelo no procesa texto) |
+| Licencia | MIT (los pesos DINOv2/DINOv3, separados, bajo sus propias licencias) |
+| Formato de pesos | PyTorch `.pt` con diccionario que contiene `model_state` y `global_step` |
+| Pipeline | `other` (motion-capture, character-animation, computer-vision) |
+| Tamaño del repositorio | 1,9 GB |
+| Resolución de entrada | 224 o 256 píxeles según checkpoint |
+
+Checkpoints publicados:
+
+| Archivo | Configuración | Entrada | Paso de entrenamiento |
+|---|---|---|---|
+| CAST_B_dinov2.pt | `CAST_B_dinov2.yaml` | 224 | 6000 |
+| CAST_B_dinov3.pt | `CAST_B_dinov3.yaml` | 256 | 6000 |
+| CAST_B_dinov2_no_grace.pt | `CAST_B_dinov2_no_grace.yaml` | 224 | 6000 |
+| CAST_B_dinov3_no_grace.pt | `CAST_B_dinov3_no_grace.yaml` | 256 | 6000 |
+| CAST_L_dinov3.pt | `CAST_L_dinov3.yaml` | 256 | 6000 |
+| CAST_B_dinov3_causal.pt | `CAST_B_dinov3_causal.yaml` | 256 | 3000 (fine-tuning) |
+| CAST_B_dinov3_mask_completion.pt | `CAST_B_dinov3_mask_completion.yaml` | 224 | 3000 (fine-tuning) |
 
 ## Arquitectura y entrenamiento
 
-CAST emplea un backbone de extraccion de caracteristicas visuales congelado de la familia DINO (DINOv2 o DINOv3, segun la configuracion) y anade un modulo entrenable que recupera el movimiento a partir de video monoculo y lo transfiere a esqueletos con topologias distintas. El repositorio incluye variantes con y sin el componente GRACE (checkpoints `_no_grace`), una variante causal para streaming fotograma a fotograma (`CAST_B_dinov3_causal.pt`) y una variante de completado de fotogramas enmascarados con atencion bidireccional (`CAST_B_dinov3_mask_completion.pt`).
+La información disponible no detalla la arquitectura interna más allá de que el modelo se apoya en un backbone visual DINOv2 o DINOv3 congelado, que no se incluye en los checkpoints y debe descargarse aparte siguiendo la guía de assets del repositorio de código. La nomenclatura `_B` y `_L` de los archivos sugiere variantes de tamaño base y large del backbone, aunque la model card no explicita el mapeo ni el recuento de parámetros. Los nombres `_no_grace` indican la existencia de un componente llamado GRACE que puede desactivarse seleccionando el checkpoint y la configuración correspondientes.
 
-Los checkpoints principales se entrenan hasta el paso 6000; las variantes causal y de mask completion son modelos afinados hasta el paso 3000. El tamano de entrada es de 224 px para las configuraciones DINOv2 y para el checkpoint de mask completion, y de 256 px para el resto de configuraciones DINOv3. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO (no aplicables a un modelo de vision de este tipo).
+Se publican dos regímenes de inferencia: uno de atención bidireccional, representado por el checkpoint `CAST_B_dinov3_mask_completion.pt`, destinado al completado de fotogramas enmascarados y no apto para streaming causal de un solo fotograma; y uno causal, `CAST_B_dinov3_causal.pt`, pensado para captura fotograma a fotograma en CAST Live y CAST Remote Live. Tanto el causal como el de mask completion son modelos afinados, y sus pasos (3000) se refieren al ajuste fino sobre los base (6000). No se dispone de datos sobre número de tokens, composición del conjunto de entrenamiento, uso de RLHF/DPO ni sobre innovaciones técnicas como decodificación especulativa o atención lineal; la model card remite al artículo de arXiv y al repositorio de código para esos detalles.
 
 ## Capacidades
 
-- Recuperacion de movimiento 3D a partir de video monoculo.
-- Transferencia de movimiento (retargeting) a personajes con topologias de esqueleto diferentes.
-- Streaming causal fotograma a fotograma mediante el checkpoint `CAST_B_dinov3_causal.pt`, pensado para CAST Live y CAST Remote Live.
-- Completado de fotogramas enmascarados con atencion bidireccional mediante `CAST_B_dinov3_mask_completion.pt` (requiere `use_mask_frame_token: true` y `data.image_size: 224`).
-- Ejecucion con y sin el componente GRACE (variantes `_no_grace`).
-- Integracion con Blender mediante los flujos descritos en `blender/README.md` y `blender/remote/README.md`.
-- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Recuperación de movimiento humano a partir de vídeo monoculo.
+- Retargeting a personajes con topologías de esqueleto distintas, que es la contribución central declarada en el título.
+- Streaming causal fotograma a fotograma en tiempo real (checkpoint causal, CAST Live y CAST Remote Live).
+- Completado de fotogramas enmascarados con atención bidireccional (checkpoint de mask completion, con `use_mask_frame_token: true`).
+- Variantes sin el módulo GRACE para ablación o despliegue simplificado.
+- Integración con Blender documentada en el repositorio de código.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión semántica, tool calling, uso de agentes, multilingüismo, visión general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Animacion de personajes en produccion audiovisual: a partir de una grabacion monoculo de un actor, CAST recupera el movimiento y lo transfiere al esqueleto del personaje 3D, evitando trajes de captura dedicados y pipelines de retargeting manual.
-- Avatares en tiempo real: el checkpoint causal permite streaming fotograma a fotograma en CAST Live o CAST Remote Live, adecuado para aplicaciones de avatar interactivo donde la latencia por fotograma es critica.
-- Videojuegos y motores de animacion: el soporte de topologias de esqueleto arbitrarias permite reutilizar una misma captura sobre distintos rigs sin reentrenar por personaje.
-- Reconstruccion de movimiento en archivo audiovisual: completar fotogramas ocluidos o perdidos con el checkpoint de mask completion y atencion bidireccional para reconstruir secuencias de movimiento a partir de material de video ya grabado.
-- Prototipado rapido de animacion en Blender: los flujos de `blender/README.md` y `blender/remote/README.md` permiten llevar el movimiento capturado directamente al entorno de animacion sin infraestructura adicional.
-- Investigacion en vision por computador y grafos de esqueletos: las variantes con y sin GRACE facilitan estudios comparativos sobre el componente de retargeting y el papel del backbone DINOv2 frente a DINOv3.
+- Animación de personajes en producción: el modelo convierte una captura de vídeo monoculo en movimiento aplicable directamente a un esqueleto no humanoide, lo que evita rediseñar el clip a mano para cada rig.
+- Captura de movimiento en tiempo real para actuación en vivo: el checkpoint causal permite procesar fotograma a fotograma con las utilidades de CAST Live, adecuado para sesiones de realización virtual o streamings interactivos con retardo bajo.
+- Previsualización en Blender: el repositorio incluye flujo y documentación para Blender (`blender/README.md` y `blender/remote/README.md`), de modo que se puede usar como previsualizador de captura antes de renderizados definitivos.
+- Prototipado de rigs en videojuegos: al soportar topologías arbitrarias, sirve para validar la calidad de un esqueleto propio antes de invertir en un pipeline de captura dedicado.
+- Completado de secuencias con oclusión: el checkpoint de mask completion permite rellenar fotogramas faltantes en una pista de vídeo, útil como paso de limpieza en material archivado.
+- Investigación en retargeting esquelético: las variantes con y sin GRACE, y con DINOv2 frente a DINOv3, permiten reproducir ablaciones comparando tamaño de backbone y entrada (224 frente a 256).
+- Pilotaje de producto interior: el checkpoint de menor resolución (224) y tamaño base ofrece una configuración de prueba rápida para evaluar la viabilidad de una idea antes de pasar a la variante large con DINOv3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 1.9 GB y los checkpoints excluyen el backbone DINO, que debe descargarse por separado (su huella en VRAM depende de la variante DINOv2 o DINOv3 elegida).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo esta disenado para captura en tiempo real y streaming causal, pero no se especifican requisitos minimos.
-- Opciones de despliegue: carga directa en PyTorch mediante `instantiate_from_config` y `load_trainable_state_dict`; integracion con Blender para captura en vivo y remota. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
-- Latencia y throughput estimados: no disponibles; el checkpoint causal esta orientado a streaming fotograma a fotograma, pero no se publican cifras de FPS ni de latencia.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño del backbone DINOv2/DINOv3 elegido y del tamaño `_B` o `_L` del checkpoint, que se cargan por separado.
+- GPU recomendadas: no disponible; el artículo y el repositorio no indican modelos concretos. Las herramientas de captura en directo (CAST Live, CAST Remote Live) sugieren una GPU capaz de sostener inferencia fotograma a fotograma, sin que se especifique cuál.
+- ¿Cabe en GPU de consumo? No disponible.
+- Opciones de despliegue: el proyecto proporciona código propio basado en PyTorch (`torch.load` con `weights_only=True`, carga mediante `load_trainable_state_dict`), con utilidades para Blender y para captura en directo o remota; no se mencionan vLLM, llama.cpp, Ollama ni TGI, ni aplican por tratarse de un modelo de visión y movimiento, no de texto.
+- Latencia y throughput: no disponible. El checkpoint causal está diseñado explícitamente para streaming en tiempo real, pero no se publican cifras de FPS.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de captura de movimiento monoculo con retargeting a topologias arbitrarias.
+| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CAST (pupang) | Recuperación de movimiento monoculo con retargeting a topología arbitraria | Vídeo, 224/256 px | MIT en pesos y código; backbones DINO aparte | Hugging Face + GitHub + arXiv |
+| Modelos alternativos en la categoría | No disponible en la información proporcionada | — | — | — |
+
+No se ofrecen modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints no incluyen el backbone DINO congelado; es obligatorio descargar DINOv2 o DINOv3 por separado y cumplir sus licencias respectivas, que pueden ser distintas de la licencia MIT del repositorio.
-- El checkpoint `CAST_B_dinov3_mask_completion.pt` no esta pensado para streaming causal de un solo fotograma; usarlo en ese escenario daria resultados incorrectos.
-- El checkpoint causal y el de mask completion son modelos afinados: sus contadores de paso (3000) no son comparables con los 6000 de los checkpoints principales.
-- Es imprescindible ajustar `data.image_size` al valor de la configuracion del checkpoint (224 para DINOv2 y mask completion; 256 para el resto de DINOv3); un desajuste invalida la inferencia.
-- No hay informacion sobre sesgos, tasa de alucinacion ni robustez ante oclusiones, iluminacion adversa o camaras en movimiento.
-- No se especifican requisitos minimos de hardware ni cifras de rendimiento en tiempo real, por lo que la promesa de "real-time" debe validarse en el hardware objetivo.
-- La licencia MIT cubre los pesos publicados, pero el uso comercial del backbone DINO subyacente depende de la licencia de dicho backbone.
+- Los checkpoints no incluyen el backbone DINO; hay que descargar DINOv2 o DINOv3 y sus pesos por separado, con las licencias que cada uno fije, lo que introduce un requisito de terceros no cubierto por la licencia MIT del proyecto.
+- Los nombres de archivo y las configuraciones están acoplados: cargar un checkpoint con la configuración de otro produce un modelo mal configurado. En particular, el checkpoint de mask completion exige `data.image_size: 224` y `use_mask_frame_token: true`, mientras que el resto de checkpoints DINOv3 usan 256.
+- El checkpoint de mask completion no está pensado para streaming causal de un solo fotograma; para captura en directo debe usarse el checkpoint causal.
+- La información disponible no detalla sesgos del modelo. Por la naturaleza de la tarea (voz/monocular motion capture) los riesgos típicos serían oclusiones, proporciones corporales fuera de distribución, ángulos extremos y ruido de cámara, pero conviene tomarlos como expectativas razonables, no como datos documentados aquí.
+- No se documenta el comportamiento con más de una persona, con esqueletos muy alejados del humanoide o con manos y rostro a baja resolución.
+- No se publican cifras de latencia, throughput ni comparativas de calidad frente a otros métodos de motion capture.
+- Es un modelo de investigación: 0 descargas y 0 likes en Hugging Face en el momento de la consulta, publicados recientemente (23 de diciembre de 2026), con solo 6000 pasos de entrenamiento base (o 3000 en los afinados). Escaso respaldo empírico y validación externa.
+- Licencia MIT en los archivos del repositorio, pero la licencia efectiva del producto final depende del backbone DINO incluido por separado; verificar dichas licencias antes de un uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pupang/CAST
-- Pagina del proyecto: https://fankewen.github.io/CAST/
-- Codigo: https://github.com/fankewen/CAST
-- Paper: https://arxiv.org/abs/2610.14856
-- Guia de instalacion y backbone: https://github.com/fankewen/CAST/blob/main/docs/installation.md#backbone-assets
-- Captura en vivo (Blender): https://github.com/fankewen/CAST/blob/main/blender/README.md
-- Captura remota en vivo: https://github.com/fankewen/CAST/blob/main/blender/remote/README.md
+- Modelo en Hugging Face: https://huggingface.co/pupang/CAST
+- Página del proyecto: https://fankewen.github.io/CAST/
+- Código: https://github.com/fankewen/CAST
+- Artículo: https://arxiv.org/abs/2610.14856
+- Guía de instalación y backbones: https://github.com/fankewen/CAST/blob/main/docs/installation.md

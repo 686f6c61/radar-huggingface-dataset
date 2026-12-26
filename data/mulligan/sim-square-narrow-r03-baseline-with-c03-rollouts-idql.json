@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "mulligan/sim-square-narrow-r03-baseline-with-c03-rollouts-idql",
+  "slug": "mulligan-sim-square-narrow-r03-baseline-with-c03-rollouts-idql",
+  "author": "mulligan",
+  "url": "https://huggingface.co/mulligan/sim-square-narrow-r03-baseline-with-c03-rollouts-idql",
+  "created_at": "2026-09-29T02:14:54.000Z",
+  "updated_at": "2026-12-25T20:40:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "arxiv:2610.05882",
+    "robotics",
+    "mulligan",
+    "sim-square-narrow",
+    "idql-agent",
+    "dataset:mulligan/sim-square-narrow-c00-teleop-baseline",
+    "dataset:mulligan/sim-square-narrow-c01-baseline-policy-rollouts",
+    "dataset:mulligan/sim-square-narrow-c01-dagger-baseline",
+    "dataset:mulligan/sim-square-narrow-c02-baseline-policy-rollouts",
+    "dataset:mulligan/sim-square-narrow-c02-dagger-baseline",
+    "dataset:mulligan/sim-square-narrow-c03-baseline-policy-rollouts",
+    "dataset:mulligan/sim-square-narrow-c03-dagger-baseline",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1443769365,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "YouTube",
+      "url": "https://www.youtube.com/",
+      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
+    },
+    {
+      "title": "YouTube",
+      "url": "https://music.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ",
+      "snippet": "Sep 12, 2024 · Celebrate 50 years of Hip-Hop with 50 Deep Playlist • YouTube • 1.1M views Synth sensations Playlist • YouTube • …Read more"
+    },
+    {
+      "title": "YouTube Music",
+      "url": "https://music.youtube.com/?lang=fr",
+      "snippet": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …Read more"
+    },
+    {
+      "title": "YouTube - Google Accounts",
+      "url": "https://accounts.google.com/InteractiveLogin?service=youtube",
+      "snippet": "Share your videos with friends, family, and the world."
+    }
+  ]
+}

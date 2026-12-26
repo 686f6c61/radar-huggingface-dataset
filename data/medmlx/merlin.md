@@ -1,97 +1,88 @@
 # MedMLX/merlin
 
 ## Resumen
+Merlin es un codificador de imágenes médicas 3D desarrollado por Louis Blankemeier, Ashwin Kumar y colegas de Stanford (grupo Stanford MIMI), publicado en Nature en 2026. Este repositorio concreto (MedMLX/merlin) contiene una conversión a MLX del codificador de imagen en FP32 y del clasificador de fenotipos del checkpoint original, pensada para ejecutarse en Apple Silicon. El modelo parte de datos de tomografía computarizada (CT) en unidades Hounsfield y produce vectores de características de 2.048 dimensiones junto con cuatro rejillas espaciales.
 
-Merlin es un codificador de imágenes médicas en 3D desarrollado por Louis Blankemeier, Ashwin Kumar y colegas de Stanford (Stanford MIMI), publicado en Nature en 2026. Este repositorio, MedMLX/merlin, es una conversión a MLX del codificador de imagen FP32 y del clasificador de fenotipos del checkpoint original, optimizada para Apple Silicon. El modelo procesa volúmenes de tomografía computarizada (CT) en unidades Hounsfield y produce representaciones vectoriales de 2.048 dimensiones, además de cuatro rejillas espaciales intermedias.
+Su relevancia radica en que permite extraer representaciones de imagen médica 3D y puntuar 1.692 fenotipos PheWAS (phecodes) de forma local en hardware Apple, sin necesidad de GPU dedicada, algo poco habitual en el ecosistema de imagen médica que suele depender de PyTorch y CUDA. La conversión conserva el backbone i3_resnet y la cabeza clasificadora lineal del checkpoint de Stanford.
 
-La relevancia de esta conversión radica en que permite ejecutar extracción de características médicas 3D en hardware Apple Silicon sin GPU dedicada, algo poco habitual en modelos de imagen médica volumétrica. El modelo original forma parte de un ecosistema mayor (Merlin) que incluye codificador de texto, modelo de riesgo a cinco años y generador de informes, disponibles en repositorios separados. La arquitectura del codificador es una ResNet 3D (i3_resnet) con normalización por lotes congelada y un clasificador lineal que puntúa 1.692 fenotipos PheWAS.
+El repositorio pesa 0,5 GB e incluye pesos safetensors, configuración y cabecera de clasificación. Los componentes de texto, riesgo a cinco años y generación de informes están en repositorios hermanos (merlin-text, merlin-five-year, merlin-report).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet 3D (i3_resnet) con normalizacion por lotes congelada y cabeza clasificadora lineal |
-| Parametros totales | 117.517.632 |
+| Arquitectura | Red neuronal convolucional 3D residencial (i3_resnet) con normalización por lotes congelada y cabeza lineal de clasificación; convertida a MLX |
+| Parametros totales | 117.517.632 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | FP32 (pesos en safetensors); no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (modelo de imagen, sin componente textual) |
+| Longitud de contexto | No disponible (modelo de extracción de características; entrada 3D CT en unidades Hounsfield) |
+| Tipos de cuantizacion | FP32 únicamente en el repo (no se declaran versiones cuantizadas) |
+| Idiomas soportados | No disponible (modelo de imagen, sin componente de texto en este repo) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), FP32 |
+| Formato de pesos | safetensors (`model.safetensors` 470 MB FP32, `classifier.safetensors` 14 MB FP32); librería MLX |
 
 ## Arquitectura y entrenamiento
+El repositorio convierte el backbone `encode_image.i3_resnet` y su clasificador del checkpoint `i3_resnet_clinical_longformer_best_clip_04-02-2024_23-21-36_epoch_99.pt` de Stanford MIMI. Se trata de una CNN 3D estilo ResNet de 117,5 millones de parámetros con normalización por lotes congelada, que acepta volúmenes CT flotantes en unidades Hounsfield y emite un vector global no normalizado de 2.048 valores y cuatro rejillas espaciales intermedias. La conversión adapta la disposición de tensores a MLX; el modelo original incluye codificadores de texto y modelos de riesgo adicionales fuera de este repositorio.
 
-El codificador es una ResNet 3D (i3_resnet) que procesa volúmenes CT en unidades Hounsfield y milímetros. La conversión selecciona el backbone `encode_image.i3_resnet` del checkpoint original `i3_resnet_clinical_longformer_best_clip_04-02-2024_23-21-36_epoch_99.pt` de Stanford MIMI, junto con su clasificador, y adapta el layout de tensores para MLX. El modelo produce un vector no normalizado de 2.048 valores y cuatro rejillas espaciales; el clasificador lineal (14 MB, FP32) asigna una probabilidad independiente a cada uno de los 1.692 fenotipos PheWAS a partir del vector agrupado.
-
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. El checkpoint original proviene de un entrenamiento con objetivo CLIP (según el nombre del fichero) y un componente clínico Longformer, aunque esta conversión solo incluye el codificador de imagen y el clasificador. La innovación técnica destacable es la conversión a MLX para ejecución nativa en Apple Silicon, con reutilización del codificador para cohortes de múltiples escaneos.
+No se detallan en la información disponible el número de tokens equivalentes, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF/DPO (poco habituales en este tipo de modelos de imagen). El nombre del checkpoint sugiere entrenamiento conjunto con un Longformer clínico y pérdidas tipo CLIP, aunque no se proporcionan detalles cuantitativos de los datos empleados.
 
 ## Capacidades
-
-- Extracción de características de volúmenes CT 3D en unidades Hounsfield.
-- Generación de un vector agrupado de 2.048 dimensiones por volumen.
-- Producción de cuatro rejillas espaciales intermedias (mapas de características).
-- Clasificación de 1.692 fenotipos PheWAS con probabilidad independiente por fenotipo.
-- Procesamiento de cohortes reutilizando el codificador entre escaneos.
-- Ejecución en Apple Silicon mediante MLX.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües (es un modelo de visión puro).
+- Extracción de características de volúmenes CT 3D en unidades Hounsfield (salida pooled de 2.048 valores y cuatro rejillas espaciales).
+- Clasificación multi-etiqueta de 1.692 fenotipos PheWAS (phecodes) mediante una probabilidad independiente por fenotipo.
+- Salida de ranking de fenotipos más probables (`top_phenotypes`), como muestra el ejemplo de la model card.
+- Inferencia local en Apple Silicon mediante MLX, con descarga de pesos on-the-fly en el primer uso.
+- Reutilización del codificador para procesar cohortes de múltiples volúmenes (`output_selection="pooled"`).
+- Integración mediante paquete Python `merlin_mlx` y CLI `medmlx` (con soporte MCP).
 
 ## Casos de uso
-
-- Extracción de características para investigación en imagen médica: el modelo genera un vector de 2.048 dimensiones por CT que puede usarse como entrada para modelos downstream (clasificación, regresión, clustering) en estudios de cohorte, aprovechando que el codificador puede reutilizarse entre escaneos.
-- Fenotipado automatizado en estudios PheWAS: el clasificador asigna probabilidades a 1.692 fenotipos, lo que permite asociar volúmenes CT con códigos clínicos en análisis genéticos o epidemiológicos.
-- Análisis de cohortes en equipos con Apple Silicon: al estar convertido a MLX, permite procesar estudios de imagen médica en Mac con chip Apple sin depender de GPU NVIDIA, útil para grupos con recursos limitados.
-- Preprocesamiento para pipelines de riesgo clínico: el vector agrupado sirve como entrada al modelo de riesgo a cinco años (merlin-five-year) del mismo ecosistema.
-- Generación de informes asistida: las características extraídas alimentan el generador de informes (merlin-report) para producir texto clínico a partir de la imagen.
-- Búsqueda y recuperación de casos similares: los vectores de 2.048 dimensiones permiten indexar volúmenes CT y recuperar casos con características similares en bases de datos de imagen médica.
-- Control de calidad y análisis exploratorio: las rejillas espaciales intermedias permiten inspeccionar mapas de características (como se muestra en la model card con proyecciones coronales) para validar el comportamiento del codificador.
+- Inferencia de fenotipos en cohortes de estudio: clasificar volúmenes CT en 1.692 phecodes para análisis PheWAS sobre cohortes de investigación, con salida probabilística por fenotipo y ranking de los más probables.
+- Extracción de embeddings para modelos downstream: generar vectores de 2.048 dimensiones por estudio para entrenar clasificadores de riesgo o modelos de supervivencia sobre esas características.
+- Investigación clínica retrospectiva: procesar cohortes de CT archivadas (NIfTI + metadatos JSON) para derivar rasgos semánticos sin necesidad de GPU dedicada.
+- Prototipado en estaciones Apple Silicon: experimentar con modelos de imagen médica 3D localmente en un Mac con MLX, útil en entornos clínicos o académicos donde no hay infraestructura CUDA.
+- Análisis de máxima proyección y mapas de atención: inspeccionar las rejillas espaciales y canales de características (como los canales 89 y 47 mostrados en la model card) para validar la coherencia anatómica de las representaciones.
+- Componente base de pipelines multimodales Merlin: usar este codificador como módulo de imagen dentro del conjunto más amplio junto a merlin-text, merlin-five-year y merlin-report para construir informes clínicos automáticos.
+- Control de calidad de datos de imagen: comparar embeddings pooled entre estudios para detectar volúmenes atípicos o fuera de distribución en conjuntos de CT.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos del codificador ocupan 470 MB en FP32 y el clasificador 14 MB; el tamaño total del repositorio es de 0,5 GB. La memoria adicional depende del tamaño del volumen CT de entrada y de las activaciones intermedias.
-- GPU recomendadas: el modelo está convertido a MLX, por lo que el hardware objetivo es Apple Silicon (chips M-series). No se documentan requisitos para GPU NVIDIA.
-- Cabe en consumer GPU: sí, en equipos Apple Silicon con memoria unificada; no se especifican modelos concretos de chip.
-- Opciones de despliegue: MLX (librería nativa), paquete `merlin-mlx` (>=0.2.0) y `medmlx[mcp]` (>=0.13.1) mediante `uv tool install`; también ejecución directa con Python (`from merlin_mlx import run`).
-- Latencia y throughput estimados: no disponibles.
+- VRAM/unified memory estimada: el repositorio completo ocupa 0,5 GB (≈484 MB de pesos FP32: 470 MB encoder + 14 MB clasificador). La memoria efectiva adicional depende del tamaño del volumen CT de entrada y de los mapas intermedios de la red convolucional 3D.
+- GPU recomendadas: el modelo está empaquetado para MLX (Apple Silicon, por ejemplo chips M1/M2/M3/M4). No declara soporte CUDA ni Python convencional; no se enumeran GPU dedicadas concretas.
+- Cabida en consumer GPU: al estar orientado a Apple Silicon, su ejecución nativa es mediante memoria unificada de Mac, no mediante GPU discrete desacopladas.
+- Opciones de despliegue: librería MLX; paquete `merlin-mlx>=0.2.2` con CLI `medmlx run`; integración vía MCP (`medmlx[mcp]>=0.15.0`); ejemplo Python con `from merlin_mlx import run`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Entrada | Contexto/ámbito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Merlin (MedMLX, este repo) | 117,5 M (encoder) | Volumen CT 3D en HU | 2.048-d embedding + 1.692 fenotipos | MIT | MLX / Apple Silicon |
+| Checkpoint original Stanford MIMI Merlin | No disponible en la información | CT 3D + texto | Incluye codificador de imagen, texto, riesgo a 5 años y report generator | MIT | PyTorch (repo StanfordMIMI/Merlin) |
+| TotalSegmentator (referencia citada para datos de CT) | No disponible | CT 3D | Segmentación anatómica | No disponible en la información | No disponible en la información |
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos de extracción de características de imagen médica 3D. El ecosistema Merlin incluye modelos complementarios (merlin-text, merlin-five-year, merlin-report) que cubren otras etapas del pipeline, pero no son alternativas directas a este codificador.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MedMLX/merlin | 117.517.632 | No aplica (vision) | MIT | Hugging Face (MLX) |
-| Stanford MIMI Merlin (original) | No disponible | No aplica (vision) | MIT | Hugging Face (PyTorch) |
-| Alternativas de extraccion de caracteristicas CT 3D | No disponible | No disponible | No disponible | No disponible |
+No se dispone de comparativas numéricas con otros modelos de extracción de características en imagen médica en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Es un modelo de extracción de características y clasificación de fenotipos, no un modelo generativo: no produce texto ni responde a instrucciones.
-- Requiere volúmenes CT en unidades Hounsfield y milímetros; es necesario proporcionar metadatos correctos (`Modality`, `IntensityUnits`, `SpatialUnits`) para un funcionamiento adecuado.
-- El vector de salida es no normalizado; para comparaciones entre volúmenes puede ser necesario normalizarlo.
-- La conversión solo incluye el codificador de imagen y el clasificador; el codificador de texto, el modelo de riesgo y el generador de informes están en repositorios separados.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades de fenotipos deben interpretarse con cautela y validarse clínicamente.
-- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo entrenado con datos clínicos, puede heredar sesgos de la población de entrenamiento.
-- Restricciones de licencia: MIT, permite uso comercial con atribución; se solicita citar Blankemeier et al., Nature (2026).
-- Caveat para producción: el modelo está orientado a investigación (`research` en los tags); no se documenta validación regulatoria ni uso clínico directo.
-- El número de descargas (77) y likes (0) indica una adopción muy limitada; la documentación y el soporte comunitario son escasos.
+- Es una conversión a MLX: las prestaciones y resultados están ligados a la librería MLX y al hardware Apple Silicon; no se declara soporte para otras plataformas.
+- Entrada restringida a CT en unidades Hounsfield y con metadatos coherentes (`Modality=CT`, `IntensityUnits=HU`, `SpatialUnits=mm`); usarlo con otras modalidades o unidades puede producir salidas sin significado.
+- Solo se incluye el codificador de imagen y el clasificador; el codificador de texto, el modelo de riesgo a cinco años y el generador de informes están en repositorios separados, por lo que este repo no cubre el pipeline completo.
+- Los pesos se distribuyen únicamente en FP32; no hay variantes cuantizadas documentadas.
+- Modelo con finalidad declarada de investigación (tag `research`); cualquier uso clínico requeriría validación externa que no se declara en la información.
+- Riesgo de alucinación/clasificación errónea en fenotipos: las probabilidades del clasificador no están calibradas explícitamente según la información disponible.
+- Licencia MIT del checkpoint original: verificar atribuciones y cita requerida (Blankemeier et al., Nature 2026) en publicaciones o productos derivados.
+- No se declaran sesgos conocidos, pero tampoco se documenta la composición demográfica del dataset de entrenamiento.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/MedMLX/merlin
-- Guía del modelo: https://medmlx.org/models/merlin-mlx/
-- Primeros pasos con MedMLX: https://medmlx.org/get-started/
-- Repositorio GitHub: https://github.com/MedMLX/merlin-mlx
-- Ficheros del modelo: https://huggingface.co/MedMLX/merlin/tree/main
-- Artículo MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Publicación Nature: https://doi.org/10.1038/s41586-026-10181-8
-- Checkpoint original Stanford MIMI: https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c
-- Código original: https://github.com/StanfordMIMI/Merlin
-- Lista de fenotipos PheWAS: https://github.com/StanfordMIMI/Merlin/blob/e1552df771367aa2589ec7dcfd3151dc91f8ce74/documentation/phenotypes.csv
-- Modelo de texto: https://huggingface.co/MedMLX/merlin-text
-- Modelo de riesgo a cinco años: https://huggingface.co/MedMLX/merlin-five-year
-- Generador de informes: https://huggingface.co/MedMLX/merlin-report
-- TotalSegmentator (dataset citado): https://doi.org/10.5281/zenodo.10047263
+- [Repositorio Hugging Face MedMLX/merlin](https://huggingface.co/MedMLX/merlin)
+- [Model guide](https://medmlx.org/models/merlin-mlx/)
+- [Get started with MedMLX](https://medmlx.org/get-started/)
+- [GitHub merlin-mlx](https://github.com/MedMLX/merlin-mlx)
+- [Archivos del repositorio](https://huggingface.co/MedMLX/merlin/tree/main)
+- [Paper MedMLX (medRxiv)](https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1)
+- [Paper Merlin en Nature (2026)](https://doi.org/10.1038/s41586-026-10181-8)
+- [Código original StanfordMIMI/Merlin](https://github.com/StanfordMIMI/Merlin)
+- [Lista de fenotipos PheWAS](https://github.com/StanfordMIMI/Merlin/blob/e1552df771367aa2589ec7dcfd3151dc91f8ce74/documentation/phenotypes.csv)
+- [Checkpoint Stanford MIMI Merlin](https://huggingface.co/stanfordmimi/Merlin/tree/66dd07585de79e4d8d70d67806da88f3ccaa5a0c)
+- [merlin-text](https://huggingface.co/MedMLX/merlin-text)
+- [merlin-five-year](https://huggingface.co/MedMLX/merlin-five-year)
+- [merlin-report](https://huggingface.co/MedMLX/merlin-report)
+- [Dataset TotalSegmentator (Zenodo)](https://doi.org/10.5281/zenodo.10047263)
+- [Licencia MIT en el repo](https://huggingface.co/MedMLX/merlin/blob/main/LICENSE)

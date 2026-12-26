@@ -2,107 +2,118 @@
 
 ## Resumen
 
-LatentPort-4-27B Research Preview es un puente de transferencia de estado entre dos modelos Qwen: Qwen3.5-4B (origen) y Qwen3.8-27B (destino). No es un modelo de lenguaje independiente, sino un conjunto de artefactos de pesos (un "bridge") que permite capturar el estado interno del modelo pequeño tras procesar el prompt completo y transferirlo al modelo grande, de modo que este ultimo genera la respuesta sin procesar ni un solo token del prompt. Lo desarrolla Simon P. Villani bajo el proyecto LatentPort.
+`latentport-4-27b-research-preview` es un artefacto de investigacion de LatentPort, creado por Simon P. Villani, que implementa un puente (*bridge*) entre dos modelos de la familia Qwen: Qwen3.5-4B como modelo fuente y Qwen3.8-27B como modelo destino. No es un modelo de lenguaje independiente, sino un paquete de artefactos (unos 2,6 GB) que permite transferir estado recurrentivo, de atencion, de convolucion y oculto terminal desde el modelo pequeno al grande, de modo que el modelo de 27B pueda responder sin procesar el prompt original.
 
-El problema que resuelve es el coste de prefill (TTFT) en modelos grandes: en lugar de que el 27B procese prompts largos, el 4B hace el prefill y el puente traduce atencion, estado recurrente, convolucion y estado oculto terminal al espacio del 27B. En la evaluacion publicada, el compuesto mejora el exito estricto de tareas del 4B nativo en 18,75 puntos porcentuales (confirmacion B: 23/64 frente a 11/64) y reduce el TTFT mediano hasta 2,19x en prompts de ~16K tokens, aunque el 27B nativo sigue siendo superior en calidad (29/64).
+El problema que aborda es el coste de prefill de los modelos grandes: el modelo de 4B lee el prompt completo (incluida la pregunta) y el puente traduce su estado al modelo de 27B, que procesa cero tokens del prompt. En la evaluacion publicada, el compuesto mejoro la tasa de exito estricta en tareas frente al 4B nativo (+18,75 puntos porcentuales en la confirmacion B) y redujo el tiempo hasta el primer token hasta 2,19x en prompts de ~16K, aunque el 27B nativo siguio siendo superior en calidad global.
 
-Es una "research preview" archivada, ligada a un par exacto de checkpoints y a un runtime fijado (NF4/BF16 sobre RTX 5090). El autor recomienda usar el repositorio canonico LPBridge-Qwen3.5-4b-Qwen3.8-27b para aplicaciones nuevas.
+Su relevancia es acotada pero clara para investigacion en optimizacion de inferencia (KV-cache transfer, TTFT, estado recurrente). Se trata de una vista previa archivada: el autor recomienda usar el repositorio canonico actual `latentport/LPBridge-Qwen3.5-4b-Qwen3.8-27b` para aplicaciones nuevas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bridge de transferencia de estado (attention, recurrent, convolution y hidden state terminal) entre Qwen3.5-4B y Qwen3.8-27B; no es un modelo autonomo |
-| Parametros totales | No disponible (el repo pesa 2,6 GB; los modelos base son 4B y 27B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita; evaluado con prompts de hasta ~16K tokens |
-| Tipos de cuantizacion | Runtime de investigacion NF4/BF16; existe un companion GGUF nativo (no compatible con loaders GGUF estandar) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 para los pesos del bridge; los modelos base y dependencias nativas conservan sus licencias |
-| Formato de pesos | Safetensors (bundle de ~2,6 GB con manifiestos y artefactos del bridge) |
+| Arquitectura | Puente híbrido compuesto sobre modelos Qwen (transferencia de estado de atención, recurrente, convolución y estado oculto terminal); no es un transformer standalone |
+| Parametros totales | no disponible (bundle de ~2,6 GB; el modelo origen es Qwen3.5-4B y el destino Qwen3.8-27B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NF4/BF16 en el runtime de investigacion; artefactos GGUF en el companion nativo |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (los modelos base y dependencias nativas conservan sus licencias) |
+| Formato de pesos | safetensors (artefactos del puente); GGUF en el companion nativo |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un transformer nuevo: es un puente ("LPBridge") que opera sobre dos modelos Qwen preentrenados. El flujo es: el modelo fuente (Qwen3.5-4B) procesa el prompt completo, incluida la pregunta, y captura su estado interno; el puente traduce ese estado (atencion, estado recurrente, convolucion y estado oculto terminal) al espacio del modelo destino (Qwen3.8-27B); el destino instala el estado traducido y decodifica la respuesta sin haber procesado ningun token del prompt.
+El artefacto no define una arquitectura de transformer propia, sino un puente entre dos checkpoints concretos: Qwen/Qwen3.5-4B y Qwen/Qwen3.8-27B. El puente captura el estado del modelo fuente tras procesar el prompt y lo traduce al espacio de estado del modelo destino. La model card indica explicitamente que transfiere estado de atencion, recurrente, de convolucion y estado oculto terminal, y que el vinculo esta atado al par exacto de checkpoints y runtime anotados en el manifest.
 
-No se dispone de datos sobre el procedimiento de entrenamiento del puente (numero de tokens, composicion del dataset, RLHF/DPO) ni sobre innovaciones adicionales como decodificacion especulativa. La innovacion principal documentada es la propia transferencia de estado entre modelos de distinta escala para reducir el coste de prefill y el TTFT.
+No se proporcionan datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO. La configuracion evaluada fue una runtime de investigacion fija NF4/BF16 sobre una RTX 5090 con los modelos y el puente residentes en memoria. Los artefactos originales se fijan mediante revisiones exactas y recibos SHA-256; el autor advierte que la vista previa se asocio originalmente a Windows x64, Python 3.11, CUDA 13.0 y NVIDIA RTX 5090, y no debe inferirse compatibilidad con checkpoints arbitrarios ni con cargadores GGUF estandar.
 
 ## Capacidades
 
-- Generacion de texto en ingles mediante el modelo destino (Qwen3.8-27B) condicionada al estado transferido desde el modelo fuente.
-- Transferencia de estado entre modelos de distinta escala (4B a 27B) para evitar el prefill en el modelo grande.
-- Reduccion de TTFT en prompts largos (hasta 2,19x en ~16K tokens segun la evaluacion publicada).
-- Soporte de modo "thinking" en la API actual del paquete (parametro `thinking=False` en el ejemplo de uso).
-- Soporte de sesiones multi-turno mediante `port.target.session(transferred)` y `session.ask(...)`.
-- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
-- Capacidades multilingues: solo ingles segun la model card.
+- Transferencia de estado de atencion y estado recurrente entre Qwen3.5-4B y Qwen3.8-27B, con el modelo de 4B procesando el prompt completo y el de 27B procesando cero tokens del prompt.
+- Transferencia de estado de convolucion y de estado oculto terminal (etiqueta `cross-model-transfer`).
+- Reduccion del tiempo hasta el primer token (TTFT) en prompts largos mediante prefill delegado al modelo pequeno; la mejora es de 1,67x en media emparejada sobre 32 peticiones.
+- Compatibilidad con el paquete Python `latentport` (pypi.org/project/latentport/) y la API estandar del repositorio canonico (`lp.load`, `port.source.capture`, `port.bridge.translate`, `port.target.session`).
+- Soporte de sesiones multi-turno mediante instalacion de estado transferido en el modelo destino.
+- No se documentan capacidades de generacion de codigo, matematicas, vision, audio, tool calling ni modo de razonamiento como funcionalidades propias del puente. La etiqueta de model card no especifica function calling.
 
 ## Casos de uso
 
-- Investigacion en transferencia de estado entre modelos: reproducir la evaluacion publicada con el runtime fijado (Windows x64, Python 3.11, CUDA 13.0, RTX 5090) para estudiar como se comporta la traduccion de estado entre un 4B y un 27B.
-- Reduccion de latencia en pipelines de inferencia con prompts largos: usar el 4B para prefill y el 27B para decodificar, aprovechando la mejora de TTFT de hasta 2,19x en ~16K tokens documentada en la evaluacion.
-- Experimentos de memoria y KV-cache: el puente transfiere estado de atencion y recurrente, lo que permite estudiar el coste de memoria de mantener dos modelos residentes frente a uno solo.
-- Evaluacion comparativa de calidad: usar el compuesto como linea base en estudios que midan la brecha de calidad entre un modelo pequeno con estado transferido y el modelo grande nativo (23/64 frente a 29/64 en confirmacion B).
-- Prototipado de APIs de sesion: el paquete LatentPort expone `capture`, `translate` y `session`, util para construir demos de conversaciones multi-turno donde el estado se reutiliza entre turnos.
-- Analisis de compatibilidad de checkpoints: el bundle incluye manifiestos y recibos SHA-256 que permiten verificar la correspondencia exacta entre pesos y revisiones, util en auditorias de reproducibilidad.
+- Investigacion en optimizacion de prefill: medir TTFT y calidad con un modelo pequeno realizando el prefill y un modelo grande respondiendo sin consumir el prompt, usando el protocolo de evaluacion publicado en COMPOSITE_RESULTS.json.
+- Servicios de preguntas y respuestas con prompts largos (8K-16K) donde el cuello de botella es el prefill del modelo grande: el compuesto logro 1,65x en ~2K, 2,01x en ~8K y 2,19x en ~16K frente al 27B nativo.
+- Evaluacion de transferencia de estado entre modelos de distinto tamano como linea de investigacion academica, comparando calidad de tareas con el modelo fuente y el modelo destino nativos.
+- Prototipado de sesiones con contexto persistente donde se captura el estado del 4B y se instala en el 27B para continuar la conversacion sin reenviar el prompt inicial (ejemplo de la model card: captura de "The project codename is Juniper." y pregunta posterior).
+- Benchmarking de runtimes de cuantizacion: reproducir las mediciones oficiales bajo NF4/BF16 con un entorno fijado (RTX 5090, CUDA 13.0, Python 3.11) y verificar divergencias del runtime GGUF.
+- Reproducibilidad de artefactos cientificos: descargar el bundle de ~2,6 GB con la CLI de Hugging Face y ejecutar el verificador `bundle.py` para validar los recibos SHA-256 del manifest.
+- Estudio de mecanismos recurrentes en modelos Qwen: el puente expone explicitamente la transferencia de estado recurrente y de convolucion, disponible para analisis interno de representaciones.
 
 ## Benchmarks y rendimiento
 
-| Tarea completada | 4B nativo | LatentPort-4+27B | 27B nativo |
+Resultados de tareas completadas (evaluacion compuesta publicada por el autor en la model card; tareas publicas adaptadas y propias, no puntuaciones oficiales de leaderboard):
+
+| Tareas completadas | Native 4B | LatentPort-4+27B | Native 27B |
 |---|---:|---:|---:|
-| Panel A (64 tareas) | 9 / 64 | 26 / 64 | 29 / 64 |
-| Confirmacion independiente B (64 tareas) | 11 / 64 | 23 / 64 | 29 / 64 |
+| Panel A (64 tareas) | 9/64 | 26/64 | 29/64 |
+| Confirmacion independiente B (64 tareas) | 11/64 | 23/64 | 29/64 |
 
-Mejora de exito estricto en confirmacion B: +18,75 puntos porcentuales sobre el 4B nativo (intervalo de confianza pareado del 95%: +0,74 a +33,92 puntos). El 27B nativo sigue siendo superior en conjunto. Son tareas publicas adaptadas y propias, no puntuaciones oficiales de leaderboard.
+En la confirmacion B, el compuesto mejoro la tasa de exito estricto en 18,75 puntos porcentuales frente al 4B nativo (intervalo de confianza al 95% emparejado: +0,74 a +33,92 puntos). El 27B nativo siguio siendo superior en global.
 
-| Longitud del prompt | Mediana TTFT 27B nativo | Mediana TTFT compuesto | Speedup TTFT pareado (IC 95%) |
+Tiempo hasta el primer token (TTFT) con configuracion RTX 5090, runtime NF4/BF16, modelos y puente residentes:
+
+| Longitud de prompt | Mediana 27B nativo | Mediana compuesto | Speedup TTFT emparejado (IC 95%) |
 |---|---:|---:|---:|
-| Corto | 0,603 s | 0,513 s | 1,06x (0,87–1,29) |
-| ~2K | 2,148 s | 1,295 s | 1,65x (1,61–1,69) |
-| ~8K | 8,871 s | 4,459 s | 2,01x (1,96–2,05) |
-| ~16K | 24,663 s | 11,087 s | 2,19x (2,15–2,23) |
+| Corto | 0,603 s | 0,513 s | 1,06x (0,87-1,29) |
+| ~2K | 2,148 s | 1,295 s | 1,65x (1,61-1,69) |
+| ~8K | 8,871 s | 4,459 s | 2,01x (1,96-2,05) |
+| ~16K | 24,663 s | 11,087 s | 2,19x (2,15-2,23) |
 
-Speedup TTFT pareado global en 32 peticiones: 1,67x (IC 95%: 1,49–1,86). Ocho peticiones independientes por longitud, tres repeticiones pareadas por peticion. Configuracion: RTX 5090, runtime NF4/BF16 fijado, modelos y puente residentes. El TTFT incluye prefill del fuente, traduccion de estado, instalacion y primer token emitido; excluye carga en frio. El primer token puede ser un token de razonamiento/control, no texto de respuesta util. No se establece una mejora en respuestas completas ni en throughput de decodificacion. No hay puntuaciones de calidad re-establecidas para el runtime GGUF.
+En las 32 peticiones, el speedup TTFT emparejado fue 1,67x (IC 95%: 1,49-1,86). Ocho peticiones independientes por longitud y tres repeticiones de timing emparejadas por peticion; las ratios son estimaciones geometricas emparejadas, no cocientes de las medianas mostradas. El TTFT incluye prefill de la fuente, traduccion de estado, instalacion y primer token emitido; excluye carga en frio. El primer token puede ser un token de razonamiento o control, no texto util de respuesta. Las puntuaciones de calidad no se reestablecieron para el runtime GGUF. La evaluacion de prosa fue por IA con identidad oculta; diferencias de plantilla y juicios ambiguos limitan la generalizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el runtime de investigacion usa NF4/BF16 con ambos modelos residentes, lo que implica mantener en memoria un 4B y un 27B cuantizados.
-- GPU recomendada segun la evaluacion: NVIDIA RTX 5090.
-- Compatibilidad: la preview esta ligada a Windows x64, Python 3.11 y CUDA 13.0; no se debe inferir compatibilidad con checkpoints arbitrarios ni con loaders GGUF estandar.
-- Cabe en GPU de consumo: si, segun la evaluacion publicada en una RTX 5090.
-- Opciones de despliegue: paquete Python `latentport` (PyPI) con API `lp.load(...)`, backend `nf4`; bundle descargable con `hf download` y verificador `bundle.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT mediano del compuesto de 0,513 s (prompt corto) a 11,087 s (~16K tokens) en la configuracion evaluada; no se documenta throughput de decodificacion.
+- Configuracion de evaluacion oficial: NVIDIA RTX 5090, runtime NF4/BF16 de investigacion, con ambos modelos y el puente residentes en memoria. No se publica el pico de VRAM exacto; el bundle del puente ocupa ~2,6 GB adicionales sobre los pesos cuantizados de los modelos base.
+- El autor indica que la vista previa GGUF original se dirigio a Windows x64, Python 3.11, CUDA 13.0 y RTX 5090.
+- No se proporcionan estimaciones de VRAM para A100, H100 ni RTX 4090; no disponible.
+- No cabe, en sentido estricto, en GPUs consumer distintas de la configuracion validada, porque la compatibilidad no esta garantizada fuera del par y runtime anotados en el manifest.
+- Despliegue: paquete Python `latentport` (PyPI) con la API `lp.load`, mas el bundle descargable con la CLI de Hugging Face; cargadores GGUF estandar no deben asumirse compatibles.
+- Latencia medida: TTFT mediano del compuesto entre 0,513 s (corto) y 11,087 s (~16K) en la configuracion RTX 5090. No se reportan cifras de throughput de decodificacion ni de velocidad de respuesta completa.
+- No se documenta soporte de vLLM, TGI, Ollama ni llama.cpp para este artefacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (confirmacion B) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tareas (64 tareas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LatentPort-4+27B (compuesto) | 4B + 27B + bridge | No disponible (~16K evaluado) | 23 / 64 | Apache-2.0 (bridge) | Hugging Face, preview archivada |
-| Qwen3.5-4B nativo | 4B | No disponible | 11 / 64 | Licencia del modelo base | Modelo base en Hugging Face |
-| Qwen3.8-27B nativo | 27B | No disponible | 29 / 64 | Licencia del modelo base | Modelo base en Hugging Face |
+| LatentPort-4+27B (este preview) | Composite 4B + 27B | no disponible | 23/64 (confirmacion B), 26/64 (panel A) | apache-2.0 | Hugging Face (archivado) |
+| Qwen/Qwen3.5-4B nativo | 4B | no disponible | 11/64 (confirmacion B), 9/64 (panel A) | licencia Qwen (no especificada) | Hugging Face |
+| Qwen/Qwen3.8-27B nativo | 27B | no disponible | 29/64 (confirmacion B y panel A) | licencia Qwen (no especificada) | Hugging Face |
+| LPBridge-Qwen3.5-4b-Qwen3.8-27b (canonico) | Composite 4B + 27B | no disponible | no disponible | apache-2.0 segun el preview | Hugging Face |
 
-No se dispone de comparativas con otros puentes de transferencia de estado en la informacion proporcionada.
+La comparativa se limita a los dos modelos base referenciados y al repositorio canonico citado por el autor; no se dispone de datos frente a otras tecnicas de aceleracion de prefill (por ejemplo, decodificacion especulativa o caching contextual) ni de cifras de los modelos base en benchmarks estandar como MMLU o HumanEval.
 
 ## Limitaciones y advertencias
 
-- Los resultados de la preview aplican solo al checkpoint y configuracion evaluados; las puntuaciones NF4/BF16 no son puntuaciones de calidad GGUF y no describen el puente canonico actual.
-- El TTFT en caliente excluye la carga en frio y no establece mejoras en la velocidad de respuesta completa.
-- El primer token emitido puede ser de razonamiento/control, no texto de respuesta util.
-- La evaluacion de prosa fue con calificacion por IA con identidad oculta; las diferencias de plantilla y los juicios ambiguos limitan la generalizacion.
-- La preview esta ligada a un par exacto de checkpoints y a un runtime fijado; no se debe inferir compatibilidad con checkpoints arbitrarios ni con loaders GGUF estandar.
-- Solo soporta ingles.
-- El 27B nativo sigue siendo superior en calidad global (29/64 frente a 23/64).
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Restricciones de licencia: los pesos del bridge son Apache-2.0, pero los modelos base y las dependencias nativas conservan sus licencias respectivas; verificar antes de uso comercial.
-- No es un modelo de lenguaje autonomo; requiere el runtime y los modelos base para funcionar.
+- Los resultados de la vista previa solo aplican al checkpoint y a la configuracion evaluados (NF4/BF16, RTX 5090); no describen el puente canonico actual.
+- Las puntuaciones de tareas NF4/BF16 no son puntuaciones de calidad GGUF; la calidad con el runtime GGUF no se ha reestablecido.
+- El TTFT medido es en caliente (excluye carga en frio) y no implica respuestas completas mas rapidas ni mayor throughput de decodificacion.
+- El primer token emitido puede ser un token de razonamiento o control, no texto util de respuesta.
+- La evaluacion de prosa fue por IA con identidad oculta; diferencias de plantilla y juicios ambiguos limitan la generalizacion.
+- No es un modelo de lenguaje independiente; depende de dos checkpoints concretos (Qwen3.5-4B y Qwen3.8-27B) y de su runtime fijado por manifest.
+- No debe asumirse compatibilidad con checkpoints arbitrarios, cargadores GGUF estandar ni el paquete actual por defecto.
+- Idiomas declarados: solo ingles; el comportamiento multilingue no esta documentado.
+- Riesgo de alucinacion y sesgos: no documentados especificamente en la model card; hereda los de los modelos Qwen base.
+- Licencia apache-2.0 para los pesos del puente; los modelos base y dependencias nativas conservan sus licencias respectivas, que condicionan el uso comercial en produccion.
+- Repositorio archivado: el autor recomienda usar `latentport/LPBridge-Qwen3.5-4b-Qwen3.8-27b` para nuevas aplicaciones.
+- Ejecucion en Windows x64, Python 3.11 y CUDA 13.0 como entorno validado; otras plataformas no estan probadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/latentport/latentport-4-27b-research-preview
-- Repositorio canonico LPBridge: https://huggingface.co/latentport/LPBridge-Qwen3.5-4b-Qwen3.8-27b
+- Repositorio canonico actual: https://huggingface.co/latentport/LPBridge-Qwen3.5-4b-Qwen3.8-27b
 - GitHub: https://github.com/LatentPort/latentport
 - PyPI: https://pypi.org/project/latentport/
-- Instalacion: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
-- API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
+- Documentacion de instalacion: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
+- Documentacion de la API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
 - Perfil del autor: https://au.linkedin.com/in/simon-villani
-- Resultados compuestos: COMPOSITE_RESULTS.json (incluido en el repositorio de Hugging Face)
+- Contacto: simon@latentport.com
+- Resultados legibles por maquina: COMPOSITE_RESULTS.json (incluido en el repositorio de Hugging Face)
+- Modelo base fuente: Qwen/Qwen3.5-4B (referenciado en la model card)
+- Modelo base destino: Qwen/Qwen3.8-27B (referenciado en la model card)

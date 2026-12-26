@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Xylolabs/Qwen3.5-4B-NVFP4 es una version cuantizada en NVFP4 (formato de 4 bits de NVIDIA, con pesos redondeados y activaciones en BF16) del modelo Qwen/Qwen3.5-4B de Alibaba Qwen. El modelo base es un modelo causal de lenguaje con codificador de vision, de 4B parametros, arquitectura hibrida que combina Gated DeltaNet (atencion lineal) con atencion con compuertas, y un contexto nativo de 262.144 tokens extensible hasta 1.010.000. Esta variante reduce el peso de los pesos a 4,19 GB, lo que permite servirlo en una sola GPU NVIDIA DGX Spark con vLLM.
+Xylolabs/Qwen3.5-4B-NVFP4 es una cuantización NVFP4 (bloques de 4 bits para pesos, escalas FP8) del modelo de visión-lenguaje Qwen/Qwen3.5-4B, publicada por Xylolabs. El modelo original combina una arquitectura híbrida de Gated DeltaNet (atención lineal) y atención con puerta sobre un transformer de 4B de parámetros, con fusión temprana de tokens multimodales y 262.144 tokens de contexto nativo.
 
-La relevancia de esta ficha radica en que cuantiza un modelo multimodal (image-text-to-text) a 4 bits manteniendo una divergencia KL media de 0,02987 y un 92,10% de acuerdo top-1 frente a BF16, con una perplexidad en WikiText-2 de 14,6 frente a 14,0 del modelo sin cuantizar. Es una opcion practica para desplegar un modelo de vision-lenguaje de 4B en hardware de consumo o de borde con requisitos de VRAM reducidos.
+La ficha se orienta a desarrolladores que quieren desplegar el modelo en vLLM con memoria reducida (pesos de 4,19 GB frente a BF16) manteniendo una fidelidad alta frente al original: KL media de 0,02987 y 92,10 % de acuerdo top-1 sobre 159 ventanas de 512 tokens. La versión cuantizada solo redondea los pesos (W4A16), por lo que la mayor parte de la pérdida de calidad frente a BF16 es marginal en perplejidad (14,6 frente a 14,0 en WikiText-2).
 
-El repositorio tiene 219 descargas y 1 like, fue creado el 11 de diciembre de 2026 y actualizado el 22 de diciembre de 2026. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante ahora porque Qwen3.5 introduce cobertura de 201 idiomas y capacidades de agente y visión, y esta variante permite servir el modelo completo en hardware con poca VRAM (incluida una NVIDIA DGX Spark) sin sacrificar el pipeline image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder; hibrida Gated DeltaNet (atencion lineal) + Gated Attention; 32 capas, layout 8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)) |
-| Parametros totales | 4B (modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE en la informacion proporcionada) |
+| Arquitectura | Transformer híbrido: 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)), con encoder de visión y fusión temprana |
+| Parametros totales | 4B (modelo base); tamaño del repo cuantizado: 4,2 GB |
+| Parametros activos | no disponible (no se indica si es MoE en la información proporcionada) |
 | Longitud de contexto | 262.144 tokens nativo, extensible hasta 1.010.000 |
-| Tipos de cuantizacion | NVFP4 (W4A16: pesos 4 bits, activaciones BF16); etiquetado como 8-bit y modelopt en los tags |
-| Idiomas soportados | 201 idiomas y dialectos (segun la model card del modelo base) |
+| Tipos de cuantizacion | NVFP4 (W4A16) con escalas FP8 y tooling ModelOpt |
+| Idiomas soportados | 201 idiomas y dialectos según la model card del base (no verificado en la variante) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers); compatible con vLLM, SGLang y KTransformers |
+| Formato de pesos | safetensors (compatible con transformers, vLLM, SGLang, KTransformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B emplea una arquitectura hibrida: 32 capas con un layout de 8 bloques, cada uno compuesto por 3 sub-bloques de Gated DeltaNet seguidos de FFN y 1 sub-bloque de Gated Attention seguido de FFN. La Gated DeltaNet usa 32 cabezas de atencion lineal para V y 16 para QK, con dimension de cabeza 128. La Gated Attention usa 16 cabezas para Q y 4 para KV, con dimension de cabeza 256 y dimension de RoPE de 64. La dimension oculta es 2560, la dimension intermedia del FFN es 9216 y el embedding de tokens es 248320 (con padding), atado a la salida LM. Incluye MTP (multi-token prediction) entrenado con multiples pasos.
+El modelo base Qwen3.5-4B es un LM causal con encoder de visión entrenado en dos fases (pre-entrenamiento y post-entrenamiento). Su bloque híbrido alterna tres capas de Gated DeltaNet (atención lineal con 32 cabezas V y 16 QK, dimensión de cabeza 128) por cada capa de Gated Attention (16 cabezas Q y 4 KV, dimensión 256, RoPE de 64), con un FFN de dimensión intermedia 9216 y dimensión oculta de 2560. El embedding y la salida comparten los mismos 248.320 tokens (padded). Incorpora predicción multi-token (MTP) entrenada con varios pasos. La fusión temprana de tokens multimodales permite el entrenamiento conjunto de texto e imagen con una eficiencia cercana al 100 % respecto al entrenamiento solo de texto.
 
-El entrenamiento del modelo base combina pre-entrenamiento y post-entrenamiento, con fusion temprana de tokens multimodales (vision-lenguaje unificada) y RL escalado en entornos de millones de agentes. La cuantizacion NVFP4 de Xylolabs redondea unicamente los pesos (W4A16); segun la model card, la version con activaciones tambien en 4 bits empeora la perplexidad en DGX Spark de 14,6/18,8 a 15,3/19,8, por lo que se descartaron las escalas de activacion. La actualizacion del 23 de diciembre de 2026 corrigio la configuracion para que arranque en versiones actuales de vLLM y unifico las escalas de las capas que vLLM fusiona.
+La model card del base menciona RL escalado a entornos con millones de agentes y distribuciones de tareas crecientes; no se detallan volúmenes de tokens de pre-entrenamiento ni la composición del dataset. La variante de Xylolabs no reentrena: solo aplica cuantización NVFP4 con ModelOpt, redondeando los pesos y compartiendo escala entre capas que vLLM fusiona. En la actualización del 2026-12-23 se corrigieron configuración y pesos por ese motivo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text): el pipeline declarado es image-text-to-text y el modelo base integra codificador de vision.
-- Razonamiento, codigo, matematicas y comprension visual, segun los benchmarks del modelo base.
-- Soporte de tool calling / function calling: no disponible explicitamente en la informacion proporcionada, aunque el modelo base Qwen3.5 esta orientado a agentes.
-- Soporte de agentes y razonamiento multi-paso: el modelo base se entrena con RL en entornos de millones de agentes.
-- Capacidades multilingues: 201 idiomas y dialectos.
-- Modo de razonamiento con etiquetas think: el modelo base Qwen3.5 emplea etiquetas think, segun la model card del modelo base.
-- Multi-token prediction (MTP) entrenado con multiples pasos en el modelo base.
+- Generación de texto, razonamiento, código y matemáticas en el base Qwen3.5-4B.
+- Comprensión de imagen: pipeline image-text-to-text con prompt de varias modalidades.
+- Tool calling / function calling y uso como agente multi-paso (la card del base menciona entrenamiento con RL de agentes).
+- Capacidades multilingües amplias: 201 idiomas y dialectos declarados por Qwen.
+- Extensibilidad de contexto hasta 1.010.000 tokens mediante ajustes de RoPE/ventana del served model.
+- Modo thinking heredado del base Qwen3.5 (etiquetas think) que el usuario puede activar o desactivar según el chat template.
+- Decodificación especulativa mediante MTP (multi-token prediction) en vLLM cuando se configura con la cabeza correspondiente.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens nativos, lo que permite mantener historiales largos y documentacion de producto sin truncar.
-- Generacion de codigo en produccion: al ser un modelo de 4B cuantizado a 4,19 GB, puede desplegarse en una sola GPU para autocompletado y revision de codigo con baja latencia, integrándose en pipelines de CI/CD.
-- Analisis de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, formularios o diagramas combinados con texto largo, util en back-office.
-- Asistentes de vision en dispositivos de borde: el peso de 4,19 GB cabe en GPUs de consumo y en DGX Spark, lo que habilita asistentes visuales locales sin depender de la nube.
-- Razonamiento multi-paso con agentes: el modelo base se entrena con RL en entornos de agentes, adecuado para tareas de planificacion y uso de herramientas.
-- Traduccion y atencion multilingue: con 201 idiomas y dialectos, sirve para clasificacion, resumen y traduccion en entornos globales.
-- Prototipado rapido de aplicaciones multimodal: al ser compatible con transformers, vLLM y SGLang, permite validar ideas con un unico comando de servicio.
+- Atención al cliente multimodal: con 262.144 tokens de contexto, el modelo puede mantener conversaciones largas e incluir capturas de pantalla o fotos del usuario para diagnóstico de incidencias.
+- Agente de automatización de tareas: encadenar tool calls de búsqueda, ejecución y scraping con contexto de sesión grande y latencia reducida gracias a la arquitectura híbrida.
+- Generación y revisión de código en producción: integración en pipelines de CI/CD mediante vLLM y function calling para consultar tests y proponer parches con visión del diff.
+- Procesamiento de documentos técnicos largos (manuales, contratos, informes): servir a 128k o más tokens y consultar tablas o figuras mediante el encoder visual.
+- Asistencia en dispositivos con poca VRAM: al ocupar 4,19 GB en NVFP4, cabe en tarjetas consumer de 8 GB y en estaciones como NVIDIA DGX Spark.
+- Extracción estructurada de datos desde imágenes y PDF escaneados: detección de campos, OCR asistido y salida JSON validada con function calling.
+- Evaluación offline de modelos Qwen3.5-4B en una GPU: sustituir BF16 por NVFP4 para reducir memoria y coste con una pérdida mínima medida en perplejidad.
+- Chat multilingüe en regiones con idiomas de baja representación: aprovecha las 201 lenguas declaradas y el bajo coste por token del 4B cuantizado.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (cuantizacion NVFP4 W4A16 frente a BF16, 80 ventanas de WikiText-2, 39 de chat y 40 held-out de 512 tokens):
+Resultados de fidelidad frente a BF16 reportados por Xylolabs (80 ventanas WikiText-2, 39 de chat y 40 held-out de 512 tokens, con escalas aplicadas por vLLM):
 
-| Metrica | Xylolabs NVFP4 (W4A16) |
-|---|---|
-| Tamano | 4,19 GB |
-| WikiText-2 KL | 0,02678 |
-| Chat KL | 0,02914 |
-| Held-out KL | 0,03368 |
-| Mean KL | 0,02987 |
-| Top-1 agreement | 92,10% |
-| Answers | 5/7 (BF16: 5/7) |
+| Metrica | Xylolabs NVFP4 (W4A16) | BF16 |
+|---|---:|---:|
+| Tamaño de pesos | 4,19 GB | no disponible |
+| WikiText-2 KL | 0,02678 | referencia |
+| Chat KL | 0,02914 | referencia |
+| Held-out KL | 0,03368 | referencia |
+| KL media | 0,02987 | referencia |
+| Top-1 agreement | 92,10 % | referencia |
+| Respuestas correctas | 6/7 | 5/7 |
+| Perplejidad WikiText-2 | 14,6 | 14,0 |
+| Perplejidad held-out | 18,8 | 18,3 |
 
-| Servido en vLLM | Redondeo | Perplexidad WikiText-2 | Perplexidad held-out |
-|---|---|---|---|
-| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 14,6 | 18,8 |
-| BF16, NVIDIA DGX Spark | - | 14,0 | 18,3 |
+Nota: con activaciones también en 4 bits (W4A4) la perplejidad empeora a 15,3 y 19,8; esta release mantiene activaciones en 16 bits.
 
-La model card indica que con activaciones en 4 bits la perplexidad en DGX Spark seria 15,3 y 19,8 en lugar de 14,6 y 18,8. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la model card del modelo base enlaza una figura de resultados que no se detalla en el texto proporcionado.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible para la variante cuantizada; la card original de Qwen3.5-4B enlaza una figura de scores pero sin valores numéricos accesibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 4,19 GB; con activaciones BF16 y overhead de vLLM se recomienda al menos 8-12 GB de VRAM para contexto moderado, y mas para contextos largos.
-- GPU recomendadas: NVIDIA DGX Spark (validado en la model card con vLLM 0.35.0rc1.dev499); al ser NVFP4, requiere GPUs NVIDIA con soporte de ese formato (Blackwell o superiores).
-- Cabe en GPU de consumo: si, en GPUs NVIDIA con soporte NVFP4; en GPUs sin soporte NVFP4 no es directamente desplegable con esta cuantizacion.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4 --max-model-len 32768`; el modelo base es compatible con transformers, SGLang y KTransformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM mínima estimada: 4,19 GB solo de pesos + activaciones KV; con `contexto 32.768` y batch pequeño suele requerirse un mínimo práctico de 6-8 GB.
+- GPU recomendadas: NVIDIA Blackwell (B200, GB10/DGX Spark) para NVFP4 nativo; en Hopper/Ada las capas FP4 se ejecutan mediante fallback y pueden sufrir penalización de rendimiento.
+- Cabe en consumer GPU: RTX 4060 Ti / 4070 / 4090 (8, 12 y 24 GB) con contextos moderados si el backend soporta NVFP4; en Ampere y anteriores se recomienda reconsiderar la cuantización (mejor GGUF Q4_K_M).
+- Opciones de despliegue: vLLM (`--quantization modelopt_fp4`), SGLang y KTransformers según la card del base; llama.cpp/Ollama solo si dispones de conversión GGUF propia (no publicada con esta release).
+- Ejemplo de comando: `vllm serve Xylolabs/Qwen3.5-4B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768 --gpu-memory-utilization 0.8`.
+- Latencia y throughput: no disponibles; la card reporta que el comando arranca en vLLM 0.35.0rc1.dev499 sobre una única NVIDIA DGX Spark, pero sin cifras de tok/s.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-4B-NVFP4 | 4B | 262.144 (ext. 1.010.000) | NVFP4 W4A16 (4,19 GB) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (BF16) | 4B | 262.144 (ext. 1.010.000) | BF16 | Apache-2.0 | Hugging Face |
-| Otras cuantizaciones de Qwen3.5-4B | 4B | 262.144 (ext. 1.010.000) | no disponible | Apache-2.0 | no disponible |
+| Xylolabs/Qwen3.5-4B-NVFP4 | 4B | 262.144 (ext. 1,01M) | NVFP4 W4A16, 4,19 GB | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4B | 262.144 | BF16 | Apache-2.0 | Hugging Face |
+| Qwen3-VL (variante comparable) | no disponible | no disponible | BF16 | Apache-2.0 | Hugging Face |
+| Qwen3-4B (generación previa) | 4B | 128k (aprox.) | BF16, GGUF, AWQ | Apache-2.0 | Hugging Face |
 
-La model card menciona "Other quants and raw numbers" en BENCHMARKS.md y accuracy-by-size.csv, pero no se detallan en la informacion proporcionada. No se dispone de comparativas con modelos de otros fabricantes en la informacion disponible.
+La diferencia clave frente al base BF16 es el tamaño en disco y en VRAM (4,19 GB frente a los ~8 GB típicos de un 4B en BF16) con una KL media de 0,03 respecto al BF16 servido. Frente a Qwen3-4B, Qwen3.5 añade fusión temprana de visión, 201 idiomas y contexto nativo de 262k. Las cifras de Qwen3-VL y Qwen3-4B no están presentes en la información proporcionada; se indican como referencia de categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce una perdida de precision medible: Mean KL 0,02987 y 92,10% de acuerdo top-1 frente a BF16, con perplexidad 14,6 frente a 14,0 en WikiText-2.
-- Requiere GPUs NVIDIA con soporte NVFP4 (Blackwell o superiores); no es portable a GPUs sin ese formato.
-- La model card advierte de que la version anterior no arrancaba en versiones actuales de vLLM por un error de configuracion; conviene usar la version actualizada del 23 de diciembre de 2026.
-- Las activaciones en 4 bits empeoran la perplexidad (15,3/19,8 frente a 14,6/18,8), por lo que esta version usa activaciones BF16.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada; es un riesgo general de los modelos de lenguaje.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y avisos de licencia; no hay restricciones adicionales indicadas.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- Idiomas: la model card del modelo base declara 201 idiomas y dialectos, pero no se detalla la cobertura por idioma en esta cuantizacion.
+- Alucinaciones: como todo LM de 4B, puede inventar hechos y citas; la cuantización NVFP4 añade una pérdida medible (KL ≈ 0,03, top-1 92,1 %), pequeña pero no nula.
+- Compatibilidad hardware: NVFP4 requiere GPU Blackwell para máximo rendimiento; en Ampere/Ada se ejecuta con fallback y peor throughput. Verifica soporte en tu versión de vLLM (el autor probó 0.35.0rc1.dev499).
+- Cuantización solo de pesos: la precisión declarada (KL, top-1) se midió con activaciones en 16 bits; si aplicas 4 bits en activaciones, la perplejidad empeora a 15,3/19,8.
+- Idiomas: los 201 idiomas son declaración del modelo base; la variante cuantizada no publica evaluación por idioma. Idiomas de baja representación pueden degradarse más con 4 bits.
+- Licencia Apache-2.0 sin restricción comercial aparente, pero revisa las notas de terceros (Qwen y ModelOpt) heredadas del base.
+- Repo con 330 descargas y 1 like: comunidad aún pequeña; la actualización del 23 de diciembre de 2026 indica que las versiones anteriores podrían tener bugs de configuración.
+- No se han publicado benchmarks de tareas (MMLU, HumanEval, GSM8K) específicos para esta cuantización.
+- La model card menciona etiquetas think; recuerda filtrarlas en la salida si no las quieres exponer al usuario final.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-4B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.5-4B-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3.5-4B-NVFP4/blob/main/accuracy-by-size.csv
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
 - Qwen Chat: https://chat.qwen.ai
+- Repositorio de tooling (referenciado en la card): https://github.com/XylolabsInc/tensix-bfp-gptq

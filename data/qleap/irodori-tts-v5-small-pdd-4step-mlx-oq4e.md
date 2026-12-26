@@ -2,88 +2,110 @@
 
 ## Resumen
 
-Irodori-TTS-v5-Small-PDD-4step-MLX-oQ4e es un checkpoint de síntesis de voz (text-to-speech, TTS) publicado por el usuario qleap en Hugging Face bajo licencia MIT. El nombre del repositorio indica que se trata de la variante Small del modelo Irodori-TTS en su version 5, con un esquema de decodificacion de 4 pasos (4step) y un formato de pesos MLX cuantizado a 4 bits con cuantizacion optimizada (oQ4e), orientado a ejecucion en Apple Silicon.
+Irodori-TTS-v5-Small-PDD-4step-MLX-oQ4e es una version cuantizada en precision mixta (formato oQ4e-MLX, 6,052 bits por peso) de Irodori-TTS-v5-Small-PDD-4step, un modelo de sintesis de voz en japones desarrollado por DeNA AI sobre la base de Aratako/Irodori-TTS-v5-Small. La ficha corresponde al repositorio publicado por el usuario qleap en Hugging Face, que adapta los pesos para su ejecucion en Apple Silicon mediante la libreria MLX.
 
-La model card publicada no contiene documentacion tecnica: unicamente declara la licencia MIT. No se especifican arquitectura, numero de parametros, datos de entrenamiento, idiomas soportados ni resultados de evaluacion. Por tanto, esta ficha recoge los datos disponibles en los metadatos del repositorio y marca explicitamente como no disponible todo lo que el autor no ha publicado.
+El modelo resuelve el problema de desplegar TTS de calidad en memoria limitada: el paquete ocupa 880,02 MB en disco y reduce el pico de memoria un 52,7 % respecto al modelo original en FP16 (de 3.105,79 MB a 1.469,13 MB). La variante 4step incorpora destilacion por decodificacion paralela (Parallel Decoding Distillation), lo que permite generar audio con solo cuatro pasos de muestreo, y vempaquetado con un DACVAE destilado (`w384-24k`) que acelera la decodificacion.
 
-Su relevancia practica es limitada por la ausencia de documentacion y de evaluaciones: se trata de un artefacto de pesos descargable, no de un modelo documentado para produccion. Un desarrollador que quiera evaluarlo debera inspeccionar los ficheros del repositorio y el codigo de inferencia asociado a MLX.
+Su relevancia actual radica en que demuestra que la cuantizacion mixta con refinamiento GPTQ y Flip puede mantener errores bajos (MR-LSD de 2,588 dB, similitud coseno latente de 0,97035) y una tasa de tiempo real de 0,0309 (unas 32,4x mas rapido que tiempo real) en hardware Apple, lo que facilita la inferencia local sin GPU dedicada. La informacion publicada no detalla el numero de parametros del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre del repositorio, modelo de TTS; no se detalla si es diffusion, flow matching o transformer autoregresivo) |
-| Parametros totales | no disponible (la variante se etiqueta como "Small", sin cifra publicada) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Modelo de sintesis de voz basado en arquitectura DiT (Diffusion Transformer) con codificador de audio DACVAE destilado; no se detalla la arquitectura completa en la informacion disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits en formato MLX, variante oQ4e (cuantizacion optimizada de 4 bits) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | oQ4e-MLX, cuantizacion mixta de 4/5/6/8 bits por grupos (`effective_bpw = 6.052`, `quantized_bpw = 6.036`), refinada con GPTQ + Flip |
+| Idiomas soportados | japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | MLX (cuantizado, oQ4e) |
-| Tarea | Text-to-speech (sintesis de voz) |
-| Pasos de decodificacion | 4 pasos (segun el nombre del repositorio) |
-| Region | us |
-| Fecha de creacion | 2026-12-23 |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (MLX); archivos `model.safetensors`, `adaln_tables.safetensors` y `dacvae/` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio sugiere un modelo de sintesis de voz con un proceso de generacion en 4 pasos, lo que es compatible con esquemas de destilacion o muestreo acelerado (por ejemplo, destilacion de un modelo de diffusion o flow matching a pocos pasos), pero el autor no confirma el mecanismo. Tampoco se indica si el pipeline es de codificacion de texto a mel-espectrograma con vocoder posterior ni que tipo de vocoder emplea.
+La informacion disponible no especifica la arquitectura interna del generador principal mas alla de que se trata de un modelo DiT (Diffusion Transformer) con muestreo de 4 pasos derivado de Parallel Decoding Distillation. El modelo base es dena-ai/Irodori-TTS-v5-Small-PDD-4step, que a su vez destila Aratako/Irodori-TTS-v5-Small. La cuantizacion es mixta de 4, 5, 6 y 8 bits, con 576 capas cuantizadas y 485 capas refinadas mediante Flip (`mean_val_loss_ratio = 0.8016`). La exportacion verifica que las 576 capas son bit-exactas (`max_abs_err = 0.0`).
 
-No hay datos sobre volumen de entrenamiento, composicion del dataset, idiomas del corpus, ni sobre si se aplico ajuste fino con preferencias (RLHF/DPO) o destilacion. La unica innovacion observable en los metadatos es el empaquetado: pesos en formato MLX cuantizados a 4 bits con la variante oQ4e, pensada para reducir huella de memoria en hardware Apple Silicon manteniendo un esquema de inferencia de pocos pasos.
+Ademas de los pesos del generador, el paquete incluye tablas AdaLN precalculadas (`adaln_tables.safetensors`, 1,47 MB) para acelerar la inferencia en 4 pasos y un codec de audio DACVAE destilado de 12,31 MB. No se detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech), segun la tarea declarada en el nombre del modelo.
-- Generacion en 4 pasos de decodificacion, lo que sugiere baja latencia por utterance si el esquema funciona como indica el nombre.
-- Inferencia en formato MLX, orientada a equipos con chips de Apple (serie M).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje general).
-- Capacidades multilingues: no disponible; el autor no declara idiomas.
-- Capacidades especiales (modo thinking, vision, audio de entrada): no disponible.
-- Clonacion de voz, control de estilo o emocion: no disponible.
+- Sintesis de voz (text-to-speech) en japones a 24 kHz.
+- Generacion de audio con solo 4 pasos de muestreo gracias a la destilacion PDD.
+- Condicionamiento por duracion y longitud libre (se reporta duracion total de 58,92 s frente a 59,20 s del modelo original en una prueba de 8 enunciados).
+- Inferencia en Apple Silicon mediante MLX.
+- Empaquetado con DACVAE destilado que reduce la latencia de decodificacion (59,6 ms frente a 91,0 ms del upstream).
+- No se documentan capacidades de tool calling, agentes, vision ni otros idiomas distintos del japones.
 
 ## Casos de uso
 
-- Lectura de articulos y boletines en aplicaciones macOS: el formato MLX permite cargar el modelo en local en un Mac con chip de Apple y generar audio sin enviar texto a servicios en la nube, lo que resulta adecuado para contenidos privados o internos.
-- Accesibilidad en el escritorio: integrar el modelo en un lector de pantalla o en una utilidad de dictado inverso para leer notificaciones y documentos, aprovechando la ejecucion local y la licencia MIT, que permite redistribucion.
-- Prototipado de interfaces de voz en desarrollo: usar el checkpoint para generar avisos y respuestas habladas en una app de escritorio durante la fase de pruebas, con la ventaja de no depender de una API externa.
-- Evaluacion comparativa de cuantizacion: al existir una variante oQ4e de 4 bits, sirve para medir la perdida de calidad frente a pesos sin cuantizar del mismo modelo en tareas de TTS, siempre que se disponga de la version original.
-- Generacion de audio para contenidos internos: narracion de documentacion tecnica o material de formacion en entornos donde la licencia MIT evita restricciones de uso comercial, aunque la calidad no este evaluada.
-- Pipeline de investigacion en sintesis de voz: como punto de partida para experimentar con decodificacion en 4 pasos y comparar latencia y calidad frente a modelos de mas pasos, dado que el repositorio expone los pesos en un formato ejecutable en MLX.
-- Integracion en herramientas de linea de comandos para Mac: convertir texto plano a audio en scripts locales, aprovechando que MLX no requiere CUDA ni GPU dedicada.
+- Sintesis de voz en aplicaciones locales para macOS: el modelo puede ejecutarse en Apple Silicon sin GPU dedicada y generar voz japonesa en tiempo real con un pico de memoria de 1.469,13 MB, adecuado para apps de escritorio o asistentes locales.
+- Generacion de narraciones en japones para audiolibros o contenido editorial: con cuatro pasos de muestreo y una tasa RTF de 0,0309, se pueden sintetizar textos largos en minutos y con latencia media de 127,5 ms por lote de muestreo.
+- Prototipado rapido de interfaces conversacionales en japones: el modelo permite integrar respuestas habladas en demos sin depender de servicios en la nube y con licencia MIT.
+- Investigacion en destilacion y cuantizacion de modelos TTS: los informes de error y verificacion bit-exacta permiten comparar la fidelidad de la cuantizacion oQ4e frente al modelo FP16 original.
+- Evaluacion de codecs de audio destilados: el DACVAE destilado incluido puede analizarse de forma aislada para medir el equilibrio entre latencia y calidad.
+- Sistemas de lectura automatica en japones en entornos sin internet: al ser un paquete autocontenido de 880 MB, puede distribuirse en aplicaciones offline para accesibilidad o lectura de noticias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas objetivas (MOS, WER de transcripcion inversa, latencia medida) ni comparaciones con otros sistemas de TTS.
+La model card publica metricas de error frente al modelo original en FP16 y de rendimiento en Apple Silicon MLX, aunque **no se han publicado resultados de benchmarks estandar** como MMLU, HumanEval o GSM8K por tratarse de un modelo TTS.
+
+| Metrica (vs. upstream FP16) | Valor | IC 95 % / nota |
+|---|---|---|
+| MR-LSD (error espectral) | 2,588 dB | [1,628; 3,542] dB |
+| MSE latente | 0,0795 | - |
+| L2 relativo latente | 0,2174 | [0,1376; 0,3038] |
+| Similitud coseno latente | 0,97035 | percentil 5: 0,8240 |
+| MAE relativo de duracion | 0,438 % | Wilcoxon p = 0,0625 (no significativo) |
+| Error absoluto de duracion | 0,875 frames | `dur_log_abs = 0.00373` |
+| Duracion total en longitud libre | 58,92 s | frente a 59,20 s del upstream (-0,47 %) |
+| Error de velocidad DiT paso 1 | 0,0450 | - |
+| Error de velocidad DiT paso 2 | 0,1274 | - |
+| Error de velocidad DiT paso 3 | 0,2601 | - |
+| Error de velocidad DiT paso 4 | 0,3418 | - |
+
+| Rendimiento en Apple Silicon MLX | B0-FP16 (upstream) | oQ4e (este modelo) |
+|---|---|---|
+| Tamano de despliegue | - | 880,02 MB (6,052 bpw) |
+| Pico de memoria | 3.105,79 MB | 1.469,13 MB (-52,7 %) |
+| RTF | 0,0344 (~29,1x tiempo real) | 0,0309 (~32,4x tiempo real) |
+| Latencia de condiciones / duracion | 19,8 ms / 18,8 ms | 19,9 ms / 21,4 ms |
+| Latencia de muestreo 4 pasos / decodificacion | 125,0 ms / 91,0 ms | 127,5 ms / 59,6 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de pesos cuantizados a 4 bits en formato MLX, el consumo sera una fraccion del de la version sin cuantizar, pero el autor no publica cifras ni el numero de parametros.
-- GPU recomendadas: no disponible. El formato MLX esta disenado para ejecutarse en Apple Silicon (chips M1, M2, M3, M4 y posteriores) mediante el framework MLX de Apple.
-- Compatibilidad con GPU consumer NVIDIA: no disponible; MLX no es el runtime habitual en CUDA, por lo que se requeriria conversion de pesos a otro formato.
-- Opciones de despliegue: MLX (runtime nativo para Apple Silicon). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI, y en general esos runtimes no estan orientados a modelos de TTS.
-- Latencia y throughput estimados: no disponible. El nombre indica 4 pasos de decodificacion, lo que apunta a una generacion rapida, pero no hay mediciones publicadas.
+- Inferencia orientada a Apple Silicon (MLX). No se publican requisitos de VRAM para CUDA en esta ficha; existe una variante CUDA separada: qleap/Irodori-TTS-v5-Small-PDD-4step-CUDA-oQ4e.
+- Pico de memoria medido en el upstream: 1.469,13 MB para la version cuantizada oQ4e; el tamano del repositorio es de 0,9 GB.
+- Cabe en equipos Apple con memoria unificada moderada (el pico reportado es inferior a 2 GB), por lo que es apto para Mac con Apple Silicon.
+- Opciones de despliegue: libreria `mlx` (formato safetensors MLX) y el codec DACVAE incluido en el repositorio.
+- Latencia y throughput estimados segun la model card: RTF de 0,0309 (~32,4x tiempo real), con 127,5 ms de muestreo en 4 pasos y 59,6 ms de decodificacion.
 
 ## Comparativa con modelos similares
 
-No disponible. El autor no proporciona comparaciones ni datos de rendimiento, y no se dispone de informacion suficiente para emparejar este checkpoint con alternativas concretas de TTS en cuanto a parametros, contexto o calidad. La unica comparacion posible es interna al propio repositorio: frente a una hipotetica version sin cuantizar, la variante oQ4e reduce el tamano de los pesos a 4 bits a cambio de una posible perdida de fidelidad de audio no cuantificada.
+| Modelo | Parametros | Contexto | Licencia | Formato / hardware | Notas |
+|---|---|---|---|---|---|
+| qleap/Irodori-TTS-v5-Small-PDD-4step-MLX-oQ4e | no disponible | no disponible | MIT | MLX, Apple Silicon | Cuantizado oQ4e, pico 1.469,13 MB, RTF 0,0309 |
+| dena-ai/Irodori-TTS-v5-Small-PDD-4step | no disponible | no disponible | MIT | FP16 (upstream) | Base del cuantizado; pico 3.105,79 MB, RTF 0,0344 |
+| Aratako/Irodori-TTS-v5-Small | no disponible | no disponible | MIT | no disponible | Modelo original del que deriva la variante PDD |
+| qleap/Irodori-TTS-v5-Small-PDD-4step-CUDA-oQ4e | no disponible | no disponible | no disponible | CUDA / NVIDIA | Variante para GPUs NVIDIA; datos de rendimiento no disponibles en esta informacion |
+
+No se dispone de datos sobre otros modelos comparables de TTS en japones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentacion ausente: la model card solo declara la licencia MIT; no hay instrucciones de uso, dependencias ni ejemplo de inferencia.
-- Sin evaluacion de calidad: no existen metricas de naturalidad, inteligibilidad ni latencia, por lo que no se puede recomendar para produccion sin una evaluacion propia.
-- Idiomas no declarados: se desconoce que lenguas sintetiza correctamente y si el modelo esta entrenado solo en un idioma.
-- Riesgo de alucinacion o artefactos de audio: no cuantificado; en TTS los fallos se manifiestan como pronunciacion incorrecta, cortes o ruido, y no hay datos al respecto.
-- Cuantizacion a 4 bits: la variante oQ4e puede degradar la calidad respecto a los pesos originales; no se publica la magnitud de esa degradacion.
-- Dependencia de plataforma: el formato MLX limita el uso a entornos Apple Silicon, salvo conversion previa de los pesos.
-- Sesgos: no disponible; no se documenta la composicion del dataset de entrenamiento ni posibles sesgos de voces o acentos.
-- Licencia MIT: permisiva y compatible con uso comercial y redistribucion, siempre que se conserve el aviso de copyright; aun asi, la ausencia de documentacion sobre el origen de los datos de entrenamiento impide verificar derechos sobre las voces utilizadas.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento ni soporte por parte del autor.
+- Solo soporta japones; no se documenta cobertura de otros idiomas.
+- Al ser un modelo cuantizado, existe una perdida de fidelidad frente al upstream FP16 (MR-LSD de 2,588 dB y similitud coseno latente de 0,97035, no perfecta).
+- El error en la duracion no es estadisticamente significativo en la muestra evaluada (p = 0,0625), pero la evaluacion se limita a 8 enunciados (59,2 s de audio).
+- El uso etico restringido del upstream aplica: no clonar ni suplantar voces sin consentimiento explicito, no generar deepfakes ni discurso sintetico enganoso, y no vulnerar derechos o leyes.
+- Licencia MIT, permisiva para uso comercial, siempre que se respeten las restricciones eticas heredadas.
+- No se documentan datos sobre sesgos, riesgos de alucinacion (en TTS, artefactos o prosodia incorrecta) ni robustez fuera del dominio evaluado.
+- La evaluacion de rendimiento y memoria se realizo unicamente en Apple Silicon; en otras plataformas no hay datos publicados para esta ficha.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qleap/Irodori-TTS-v5-Small-PDD-4step-MLX-oQ4e
-- Perfil del autor en Hugging Face: https://huggingface.co/qleap
-- Framework MLX de Apple (runtime implicado por el formato de pesos): https://github.com/ml-explore/mlx
-- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/qleap/Irodori-TTS-v5-Small-PDD-4step-MLX-oQ4e
+- Modelo base: https://huggingface.co/dena-ai/Irodori-TTS-v5-Small-PDD-4step
+- Modelo original: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
+- Variante CUDA: https://huggingface.co/qleap/Irodori-TTS-v5-Small-PDD-4step-CUDA-oQ4e
+- Perfil de Aratako: https://huggingface.co/Aratako
+- Perfil de DeNA AI: https://huggingface.co/dena-ai
+- Perfil de qleap: https://huggingface.co/qleap

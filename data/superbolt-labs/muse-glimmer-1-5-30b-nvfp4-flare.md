@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NVFP4-Flare es un núcleo de ejecución precompilado del runtime Hyperflare (`flare`) para el modelo multimodal Muse-Glimmer-1.5-30B-NVFP4 de Meta, empaquetado por SuperBolt Labs. No se distribuyen pesos nuevos: el repositorio contiene un artefacto compilado y firmado para GPUs NVIDIA RTX 5090 (Blackwell SM120, `gb202-tp1`) que incluye el modelo cuantizado en NVFP4, un drafter QAT NVFP4 DFlash-2 (`k=7`) para decodificación especulativa y la torre de visión nativa.
+Muse-Glimmer-1.5-30B-NVFP4-Flare es un núcleo de ejecución precompilado de Hyperflare (`flare`) para el modelo multimodal Muse-Glimmer-1.5-30B en precisión NVFP4, publicado por SuperBolt Labs a partir de los pesos de `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (Meta, Apache 2.0). Incorpora el drafter QAT NVFP4 DFlash-2 (`k=7`) para decodificación especulativa, la torre de visión nativa con `image_concurrency=1` y una caché KV en FP8 con capacidad de 1.253.376 tokens.
 
-El modelo base es un modelo de 30B parámetros con entrada image-text-to-text, cuantizado a NVFP4 (4 bits de punto flotante) y con caché KV en FP8. La característica más destacable es la gestión de contexto: el core reserva 8,7 GiB para una caché KV de 1.253.376 tokens (1,25M) repartida en 132 slots de snapshot, con un payload residente de 19,8 GiB cargado en 3,8 segundos. Está pensado para despliegues de alta concurrencia (hasta C=16) en una única RTX 5090.
+El artefacto está compilado específicamente para NVIDIA RTX 5090 y arquitecturas Blackwell SM120 (`gb202`, `gb202-tp1`), con el objetivo de reducir la fricción de despliegue: no requiere exportación local ni recompilación, sino ejecutar directamente el core firmado con `flare >= 0.7.8`. El repositorio ocupa 21,3 GB y los pesos residentes cargan en 3,8 s.
 
-Su relevancia radica en que ofrece inferencia multimodal de 30B con contexto de más de un millón de tokens en hardware de consumo, con benchmarks verificados de throughput y prefill publicados por el autor. La licencia Apache 2.0 del modelo base facilita el uso comercial.
+Su relevancia actual es práctica: permite servir un modelo multimodal de 30B en una única GPU de consumo (RTX 5090) con throughput agregado de hasta 1.817,7 tok/s a `C=16` y contexto de 8K, y prefill en frío de 4.593 tok/s a 128K, unas cifras que hasta hace poco exigían hardware de centro de datos o configuraciones multi-GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con torre de visión nativa; no se detalla más |
-| Parametros totales | 30B (según nombre del modelo; no se desglosa en la información) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.253.376 tokens de capacidad de caché KV (1,25M); benchmarks hasta 128K |
-| Tipos de cuantizacion | NVFP4 (pesos), FP8 (caché KV); drafter QAT NVFP4 DFlash-2 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) con torre de visión nativa y drafter especulativo DFlash-2; no se detalla si es denso o MoE |
+| Parámetros totales | 30B (según el nombre del modelo; el desglose por componentes no está disponible) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | 128K verificados en benchmarks de prefill (hasta 126.776 tokens de ISL); caché KV con capacidad de 1.253.376 tokens en FP8 |
+| Tipos de cuantización | NVFP4 (pesos nativos y drafter QAT NVFP4); caché KV en FP8. Otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core precompilado Hyperflare (`flare`) para `gb202-tp1`; no se indica safetensors ni GGUF |
-| Hardware objetivo | NVIDIA RTX 5090 / Blackwell SM120 (`gb202`) |
-| Payload residente | 19,8 GiB (carga en 3,8 s) |
-| Caché KV | 8,7 GiB, FP8, 132 slots de snapshot |
-| Concurrencia compilada | C=16 (presets `normal=4`, `high=16`), `image_concurrency=1`, `prefill_chunk=1024` |
-| Runtime verificado | `flare 0.7.8` sin modificar (3 firmas, `gb202-tp1`) |
+| Formato de pesos | Nucleo precompilado de Hyperflare (`flare 0.7.8`, 3 firmas, `gb202-tp1`); no se indica formato safetensors o GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base más allá de su naturaleza multimodal image-text-to-text con torre de visión nativa. Se sabe que el modelo base es `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, una versión cuantizada en NVFP4 de Muse-Glimmer-1.5-30B de Meta, y que el drafter incluido es un asistente QAT (quantization-aware training) NVFP4 DFlash-2 con `k=7`, lo que indica decodificación especulativa con 7 tokens candidatos por paso.
+El modelo base es un transformer multimodal de 30B parámetros del catálogo de Meta en cuantización NVFP4 (4 bits de punto flotante con escalado por bloque, orientado a la ruta Tensor Core de Blackwell). Sobre esa base, SuperBolt Labs compila un core Hyperflare que integra tres piezas: los pesos NVFP4 del modelo, un drafter QAT NVFP4 de tipo DFlash-2 con tamaño de ventana `k=7` que genera borradores de decodificación especulativa, y la torre de visión que permite entrada de imágenes junto con texto.
 
-El artefacto de SuperBolt Labs añade la compilación específica para SM120 mediante Hyperflare (`flare 0.7.8`) y la receta `hyperflare-recipes#588`. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO.
+La ejecución está optimizada para una sola GPU con `gb202-tp1`: `prefill_chunk=1024`, `image_concurrency=1` y presets de concurrencia compilados de `C=4` (baja latencia) y `C=16` (alto rendimiento). La caché KV se almacena en FP8 con 132 slots de snapshot, lo que da 8,7 GiB de ocupación y una ventana nominal de 1,25M tokens. Los pesos del modelo base proceden de un proceso QAT de Meta (el nombre del repositorio incluye NVFP4, y la model card cita "Meta QAT NVFP4 DFlash-2 assistant"), pero no se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO: esos datos no están disponibles en la documentación publicada.
 
 ## Capacidades
 
-- Generación de texto y comprensión de imágenes (pipeline image-text-to-text).
-- Razonamiento multimodal: la torre de visión nativa procesa imágenes junto con texto en la misma sesión.
-- Decodificación especulativa mediante el drafter DFlash-2 (`k=7`), que acelera la generación.
-- Contexto largo: hasta 1,25M tokens de caché KV, con benchmarks verificados hasta 128K.
-- Alta concurrencia: hasta 16 peticiones simultáneas compiladas (`C=16`).
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponible en la información.
-- Modo de razonamiento con etiquetas think: no disponible en la información.
+- Generación de texto multimodal: entrada de imágenes y texto, salida de texto (pipeline `image-text-to-text`).
+- Decodificación especulativa: drafter DFlash-2 con `k=7` incluido en el core, activado por el runtime.
+- Razonamiento y conversación multi-turno con ventanas que llegan a 128K tokens (verificado).
+- Atención sobre contexto largo: prefill estable hasta 126.776 tokens sin degradación observada en las mediciones de prefill publicadas.
+- Concurrencia de sesiones: presets de hasta 16 conexiones por GPU (`C=16`).
+- Cuantización en runtime: pesos NVFP4 y caché KV en FP8, sin reconversión.
+- Tool calling / function calling: no disponible en la información publicada.
+- Capacidades de agente o multi-step reasoning: no disponible en la información publicada.
+- Idiomas concretos: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos con imágenes: el modelo puede procesar contratos, informes o expedientes de hasta 128K tokens (con TTFT de 27,6 s a 128K) combinando texto e imágenes escaneadas, gracias a la caché KV de 1,25M tokens.
-- Atención al cliente multimodal: gestión de conversaciones multi-turno donde el usuario adjunta capturas o fotos, con hasta 16 sesiones concurrentes en una sola RTX 5090 (1.701,5 tok/s agregados a C=16 con contexto 0).
-- Procesamiento por lotes de imágenes con descripción: clasificación o etiquetado de imágenes en pipelines offline; `image_concurrency=1` limita el paralelismo de visión, por lo que es adecuado para flujos secuenciales con texto intercalado.
-- Asistente de código con capturas de pantalla: el modelo puede interpretar errores de compilación o interfaces de usuario en imágenes y generar explicaciones o parches de texto.
-- Servicio de chat de baja latencia: con el preset `normal=4` (C=4) se obtienen 168,2 tok/s por usuario a contexto 0 y 203,7 tok/s a 8K, adecuado para aplicaciones interactivas.
-- Investigación sobre inferencia cuantizada: el core permite reproducir benchmarks de NVFP4 y decodificación especulativa en Blackwell sin exportar pesos localmente, útil para evaluar técnicas de cuantización.
-- Despliegue en estación de trabajo con una sola GPU: cargar 19,8 GiB en 3,8 s permite arrancar un servicio multimodal en una RTX 5090 sin infraestructura de servidor.
+- Servicio de chat multimodal en una RTX 5090: el modelo procesa imágenes y texto con un TTFT de 1,06 s para 8K tokens de entrada y sostiene hasta 16 sesiones concurrentes a razón de 113,6 tok/s por usuario. Es adecuado porque no requiere exportación local ni compilación adicional.
+- Asistencia sobre documentos extensos: la caché KV en FP8 con 1,25M tokens permite mantener ventanas de 128K dentro de 8,7 GiB de VRAM. Se usaría para resumir informes, contratos o logs extensos sin particionado manual.
+- Análisis de imágenes en producción: la torre de visión nativa con `image_concurrency=1` sirve para clasificación, descripción y extracción de información de capturas o documentos escaneados.
+- Prototipado de agentes con contexto largo: los TTFT de 4,59 tok/s a 128K y de 7,75 tok/s a 8K permiten iterar sobre prompts con mucho contexto pre-rellenado sin esperar minutos.
+- Despliegue en estación de trabajo de desarrollador: el core firmado y precompilado evita configurar el stack de compilación; basta `flare run ... --gpus 0 --max-concurrency 4` para un preset de baja latencia (814,8 tok/s agregados a 8K, `C=4`).
+- Canal de orientación técnica con imágenes: casos como diagnóstico visual de errores de software (capturas de pantalla de trazas) o interpretación de diagramas de arquitectura, aprovechando la ventana de contexto para incluir código y documentación junto a la imagen.
 
 ## Benchmarks y rendimiento
 
-Throughput de decodificación agregado en RTX 5090 (tok/s):
+Datos publicados por el autor en RTX 5090 (`gb202-tp1`), throughput de decodificación agregado y por usuario:
 
-| Contexto | C=1 | C=4 (agg / usuario) | C=8 (agg / usuario) | C=16 (agg / usuario) |
+| Contexto de prompt | `C=1` | `C=4` (agregado / usuario) | `C=8` (agregado / usuario) | `C=16` (agregado / usuario) |
 |---|---:|---:|---:|---:|
-| 0 | 245,7 | 672,9 / 168,2 | 1193,8 / 149,2 | 1701,5 / 106,3 |
-| 8K | 246,6 | 814,8 / 203,7 | 1399,2 / 174,9 | 1817,7 / 113,6 |
-| 32K | 330,8 | 810,7 / 202,7 | 1333,4 / 166,7 | 1712,5 / 107,0 |
+| 0 | 245,7 tok/s | 672,9 / 168,2 | 1193,8 / 149,2 | 1701,5 / 106,3 |
+| 8K | 246,6 tok/s | 814,8 / 203,7 | 1399,2 / 174,9 | 1817,7 / 113,6 |
+| 32K | 330,8 tok/s | 810,7 / 202,7 | 1333,4 / 166,7 | 1712,5 / 107,0 |
 
-Prefill en frío (C=1):
+Prefill en frío (`C=1`):
 
-| Contexto | Tokens de entrada | Prefill | TTFT |
+| Contexto | ISL (tokens) | Prefill | TTFT |
 |---|---:|---:|---:|
 | 8K | 8.201 | 7.749 tok/s | 1,06 s |
 | 32K | 31.915 | 6.368 tok/s | 5,01 s |
 | 64K | 63.545 | 5.914 tok/s | 10,74 s |
 | 128K | 126.776 | 4.593 tok/s | 27,60 s |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No hay datos publicados de MMLU, HumanEval, GSM8K ni de calidad por tarea en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: NVIDIA RTX 5090 (Blackwell SM120, `gb202-tp1`) exclusivamente; el core está compilado para esa arquitectura.
-- VRAM: 19,8 GiB de pesos residentes más 8,7 GiB de caché KV FP8, dentro de los 32 GiB de la RTX 5090.
-- No cabe en GPUs consumer anteriores (Ampere, Ada) ni en GPUs de centro de datos sin recompilación, ya que el artefacto está firmado para `gb202-tp1`.
-- Despliegue: runtime Hyperflare `flare >= 0.7.8`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Comando de arranque: `flare run superbolt-labs/Muse-Glimmer-1.5-30B-NVFP4-Flare@gb202 --gpus 0 --max-concurrency 16 --kv-cache-limit memory`.
-- Latencia: TTFT de 1,06 s a 8K y 27,60 s a 128K; throughput por usuario de 106,3 a 203,7 tok/s según concurrencia y contexto.
+- GPU: NVIDIA RTX 5090 (Blackwell SM120, `gb202`), una sola tarjeta; la compilación está dirigida a `gb202-tp1`. No se garantiza funcionamiento en otras arquitecturas.
+- VRAM: los pesos residentes ocupan 19,8 GiB y la caché KV en FP8 otros 8,7 GiB, lo que suma unos 28,5 GiB; cabe en los 32 GiB de la RTX 5090 según el gráfico de asignación del autor.
+- Carga en memoria: 3,8 s para los pesos.
+- Consumo de pesos en disco: 21,3 GB de repositorio.
+- Despliegue: runtime Hyperflare `flare 0.7.8` (sin modificar). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; NVFP4 con este formato de core precompilado depende de `flare` y de SM120.
+- Latencia: TTFT de 1,06 s a 8K y 27,60 s a 128K; decodificación de 245,7 tok/s a `C=1` en contexto 0 y hasta 1.817,7 tok/s agregados a `C=16` en 8K.
+- Concurrencia: presets compilados de `C=4` (normal) y `C=16` (alta), con `image_concurrency=1` y `prefill_chunk=1024`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. El modelo base es `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, que sería la alternativa directa sin compilación Hyperflare, pero no se han facilitado sus especificaciones ni rendimiento para comparar.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-NVFP4-Flare | 30B | 128K verificados (KV de 1,25M) | NVFP4 + KV FP8 | Apache 2.0 | RTX 5090 / SM120 |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | No disponible | NVFP4 | Apache 2.0 | Genérico (peso base sin compilar) |
+| Alternativas de 30B cuantizadas para GPU de consumo | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La única comparación rigurosa disponible es frente al modelo base del que deriva, `meta-models/Muse-Glimmer-1.5-30B-NVFP4`: el core de SuperBolt añade el drafter especulativo, la torre de visión y la caché KV en FP8 junto con los binarios firmados, mientras que el repositorio base solo contiene los pesos NVFP4. No hay datos suficientes en la información proporcionada para comparar con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El artefacto está compilado y firmado únicamente para RTX 5090 / SM120 (`gb202-tp1`); no es portable a otras GPUs sin recompilación.
-- La cuantización NVFP4 de pesos y FP8 de caché KV puede introducir degradación de calidad frente al modelo en precisión completa; no se publican evaluaciones de calidad que lo cuantifiquen.
-- `image_concurrency=1` limita el procesamiento de imágenes a una petición simultánea, lo que puede ser un cuello de botella en cargas con muchas imágenes.
-- La caché KV máxima es de 1,25M tokens, pero los benchmarks solo verifican hasta 128K; el rendimiento más allá de ese punto no está medido.
-- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que los artefactos pueden no estar publicados o ser externos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta y del runtime Hyperflare por separado.
+- Dependencia de hardware exclusivo: el core está compilado para `gb202-tp1` (RTX 5090, SM120). No se documenta ejecución en H100, A100 ni GPUs anteriores.
+- Compatibilidad de runtime: requiere `flare >= 0.7.8`. Otros servidores de inferencia (vLLM, llama.cpp, TGI) no están soportados según la documentación.
+- Concurrencia de imagen fijada en 1 (`image_concurrency=1`): las cargas con múltiples imágenes simultáneas pueden serializarse.
+- La caché KV en FP8 puede introducir pérdida de precisión frente a FP16 en contextos muy largos; el autor no publica evaluación de degradación de calidad.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una obra derivada se recomienda heredar el aviso de atribución a Meta y revisar los términos del modelo base.
+- Repositorio sin métricas de comunidad (0 descargas, 0 me gusta) en el momento de la consulta; la verificación independiente de rendimiento y calidad es mínima.
+- No hay información sobre sesgos, idiomas soportados ni evaluación de alucinación; el modelo puede alucinar como cualquier LLM de esta escala.
+- Las cifras de rendimiento provienen únicamente del autor (SuperBolt Labs) y no están replicadas por terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/superbolt-labs/Muse-Glimmer-1.5-30B-NVFP4-Flare
+- Repositorio en Hugging Face: https://huggingface.co/superbolt-labs/Muse-Glimmer-1.5-30B-NVFP4-Flare
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Colección Muse Glimmer 1.5 30B: https://huggingface.co/collections/superbolt-labs/muse-glimmer-15-30b-6b26c85c95e8b631cc36c6eb
-- Recetas de serving: https://github.com/superbolt-labs/recipes/tree/main/models/meta/muse-glimmer-1.5-30b
+- Colección `Muse Glimmer 1.5 30B`: https://huggingface.co/collections/superbolt-labs/muse-glimmer-15-30b-6b26c85c95e8b631cc36c6eb
+- Recetas de servicio: https://github.com/superbolt-labs/recipes/tree/main/models/meta/muse-glimmer-1.5-30b
 - Runtime Hyperflare: https://github.com/local-inference-lab/hyperflare
-- Receta de compilación: https://github.com/local-inference-lab/hyperflare-recipes/pull/588
-- Perfil de SuperBolt Labs: https://huggingface.co/superbolt-labs
+- Pull request de compilación: https://github.com/local-inference-lab/hyperflare-recipes/pull/588
+- Perfil del autor: https://huggingface.co/superbolt-labs
+- Gráfica de throughput: https://huggingface.co/superbolt-labs/Muse-Glimmer-1.5-30B-NVFP4-Flare/resolve/main/assets/throughput_light.png
+- Gráfica de prefill y VRAM: https://huggingface.co/superbolt-labs/Muse-Glimmer-1.5-30B-NVFP4-Flare/resolve/main/assets/prefill_kv_light.png

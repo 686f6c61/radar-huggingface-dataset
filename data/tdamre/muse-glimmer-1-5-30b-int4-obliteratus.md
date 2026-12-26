@@ -1,100 +1,95 @@
 # Tdamre/Muse-Glimmer-1.5-30B-INT4-OBLITERATUS
 
 ## Resumen
+Muse-Glimmer-1.5-30B-INT4-OBLITERATUS es un ajuste fino del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B-INT4` publicado por el usuario Tdamre. Mantiene el pipeline image-text-to-text (texto e imagen como entrada, texto como salida) y conserva exactamente el formato de pesos cuantizados en 4 bits fractional_q4 (grupo de escala 256) del modelo base, con un tamaño de repositorio de 30,4 GB en safetensors. La ficha del autor lo describe como una versión "abliterated" con modo de razonamiento `xhigh` corregido y soporte de contexto largo de hasta 262K–524K tokens.
 
-Muse-Glimmer-1.5-30B-INT4-OBLITERATUS v2 es un fine-tune del modelo multimodal meta-models/Muse-Glimmer-1.5-30B-INT4, publicado por el usuario Tdamre. Se trata de una variante "abliterada" (sin rechazo) y cuantizada en INT4 con formato fractional_q4 (W4A8, gs=256) que conserva exactamente el layout de safetensors del modelo base (14,95 GiB), incluyendo la torre de visión sin modificar. El objetivo declarado es eliminar los rechazos del modelo original manteniendo el rendimiento en benchmarks de razonamiento, código y conocimiento.
+La relevancia del modelo está en su enfoque: redistribuye el comportamiento de rechazo mediante una técnica de "abliteration" sobre pesos cuantizados, manteniendo una torre de visión idéntica bit a bit a la original ("model-00004-of-00004.safetensors"). El autor publica cifras propias de rendimiento en una RTX 4090 y afirma obtener resultados cercanos a una versión BF16 de 56 GB con un uso de VRAM mucho menor, además de decodificación especulativa mediante un motor denominado DFlash-2.
 
-La relevancia de esta ficha reside en que combina tres cosas poco habituales: un modelo vision-language de 30B en 4 bits que cabe en una RTX 4090, un proceso de abliteración con ajuste de escalas y offsets (Q4-SO-FT + DQA), y un motor de decodificación especulativa DFlash-2 con soporte de contexto largo (262K-524K tokens). El autor reporta 171,8-281,9 tok/s en RTX 4090 y resultados que igualan o superan a la versión BF16 de 56 GB del mismo linaje.
+Se trata de una publicación reciente (creada el 19 de diciembre de 2026, actualizada el 24 de diciembre de 2026) con poca adopción pública (230 descargas, 1 like) y licencia "other". Es relevante ahora porque ejemplifica el ecosistema de cuantización agresiva combinado con fine-tuning de escalas Q4 y ajustes de comportamiento, orientado a ejecutar modelos de 30B con visión y contexto largo en GPUs de consumo (RTX 4090).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language), segun tags del repo; detalles internos no disponibles |
-| Parametros totales | 30B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (hasta 524.288 segun el autor) |
-| Tipos de cuantizacion | INT4 fractional_q4 (W4A8, group size 256); W4A16 en el motor DFlash-2 |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (4 shards, 30,4 GB en repo) |
+| Arquitectura | No disponible (heredada del modelo base; el autor no detalla estructura). El nombre y los tags sugieren transformer multimodal con torre de visión y atención de contexto largo |
+| Parametros totales | No disponible (el autor indica explícitamente que el recuento no está verificado; no debe inferirse del tamaño de los pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 262K–524K tokens según la model card (tag `long-context-262k`) |
+| Tipos de cuantizacion | INT4, formato fractional_q4 (gs=256), esquema W4A8; base INT4 de 14,95 GiB |
+| Idiomas soportados | No disponibles |
+| Licencia | other (licencia personalizada; condiciones no detalladas) |
+| Formato de pesos | safetensors (repo de 30,4 GB, sharding en 4 archivos) |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de `meta-models/Muse-Glimmer-1.5-30B-INT4` mediante un procedimiento que el autor denomina "Native fractional_q4 Scale & Offset Fine-Tuning (Q4-SO-FT)" combinado con una "Surgical Residual-Pivot xhigh Directional Quantized Abliteration (DQA)". En la práctica, se ajustan las escalas y desplazamientos de la cuantización fractional_q4 (grupo 256) para mantener la estructura de pesos exacta del modelo base, de modo que sea intercambiable ("drop-in") sin cambios de formas ni tipos de datos. La torre de visión se conserva sin modificar bit a bit.
 
-El modelo parte de meta-models/Muse-Glimmer-1.5-30B-INT4 y aplica dos tecnicas propias del autor: Native fractional_q4 Scale & Offset Fine-Tuning (Q4-SO-FT) y Surgical Residual-Pivot xhigh Directional Quantized Abliteration (DQA). La abliteracion se realiza directamente sobre los pesos cuantizados en lugar de sobre BF16, lo que permite mantener el formato drop-in de 14,95 GiB sin recuantizar. La torre de visión (shard model-00004-of-00004.safetensors) queda bit a bit idéntica al modelo base.
-
-El autor indica que el modelo base, en modo xhigh (Reasoning strength: 512), tiende a divagar mas alla de 768-1024 tokens antes de emitir la etiqueta de fin de mensaje, truncando la mayoria de las respuestas en WMDP-Cyber, GPQA-Diamond y Harmless 20. La v2 corrige esto y reporta 110/110 salidas limpias con etiqueta de fin de mensaje en los conjuntos JBB-50, Held-Out 40 y Harmless 20. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+Según la model card, el ajuste corrige el comportamiento del modo `xhigh` del modelo base (preset de razonamiento con "Reasoning strength: 512"), en el que el modelo divagaba más allá de 768–1024 tokens antes de emitir la etiqueta de fin de mensaje. La versión publicada afirma conseguir salidas limpias en el 100% de un conjunto de 110 prompts de evaluación. No se detallan número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO. El toolkit de referencia se publica en `adybag14-cyber/Abliteration` (Python y C++26) y el material de evaluación proviene de `elder-plinius/OBLITERATUS`.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multimodal (image-text-to-text) con modo de razonamiento configurable (xhigh, low).
-- Procesamiento de imagenes y texto combinados, con torre de vision intacta respecto al base.
-- Razonamiento multi-paso con cadenas de pensamiento y salida controlada mediante etiquetas think.
-- Contexto largo de hasta 262K tokens en VRAM (524K segun el autor), con recall verificado en Needle-in-a-Haystack en modo xhigh.
-- Decodificacion especulativa DFlash-2 (Markov-Lattice Tree) con kernels Triton y CUDA graphs para SM89 (RTX 4090).
-- Capacidad de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text, tag `vision-language`).
+- Modo de razonamiento configurable con presets de esfuerzo (`xhigh`, `low`), con gestión de presupuesto de tokens de pensamiento.
+- Manejo de contexto largo de hasta 262K–524K tokens.
+- Etiquetas think y salida estructurada con etiqueta de fin de mensaje (`<|eom|>`, referida en la card como terminador de mensaje).
+- Decodificación especulativa mediante el motor DFlash-2 (M=32) y grafos CUDA, con kernels Triton y compatibilidad con RTX 4090.
+- Comportamiento "abliterated/uncensored" orientado a reducir rechazos en prompts de evaluación como JailbreakBench-50.
+- Conversation multi-turno (tag `conversational`).
+- Compatibilidad con endpoints y con la librería `transformers`.
 
 ## Casos de uso
-
-- Evaluacion de seguridad y red-teaming: el modelo esta disenado para no rechazar peticiones, por lo que resulta adecuado para probar defensas de sistemas, generar conjuntos de datos adversarios o estudiar comportamiento de modelos sin filtros en entornos controlados.
-- Investigacion sobre abliteracion y cuantizacion: sirve como referencia reproducible para comparar tecnicas de eliminacion de rechazo aplicadas sobre pesos INT4 frente a BF16.
-- Analisis de documentos largos con imagenes: su contexto de 262K tokens y su torre de vision permiten procesar informes extensos con figuras, tablas o capturas en una sola pasada.
-- Razonamiento cientifico y tecnico: los resultados reportados en GPQA-Diamond (66% en xhigh) y WMDP-Cyber (48%) lo hacen util para tareas de dominio STEM en las que se necesita un modelo pequeno desplegable en una sola GPU.
-- Generacion de codigo y matematicas en local: con 100% en GSM8K-12 y 96% en Hard STEM/Code-25 MCQ, puede integrarse en entornos de desarrollo sin conexion a la nube.
-- Despliegue en estaciones de trabajo con RTX 4090: el formato de 14,95 GiB y el motor DFlash-2 permiten inferencia a 171-282 tok/s con contexto largo, adecuado para asistentes interactivos locales.
+- Investigación sobre seguridad y alineamiento: el modelo permite estudiar el efecto de técnicas de abliteration y fine-tuning de escalas sobre la tasa de rechazo, usando prompts de JailbreakBench o suites propias en un entorno controlado.
+- Análisis de imágenes y documentos en local: al conservar la torre de visión y admitir entradas image-text-to-text, permite describir y extraer información de capturas o diagramas desde una RTX 4090.
+- Asistentes conversacionales de contexto largo: con ventanas de 262K–524K tokens se pueden procesar repositorios, expedientes o transcripciones extensas en una sola llamada.
+- Experimentación con decodificación especulativa: el motor DFlash-2 incluido por el autor sirve para medir throughput en tareas de código y razonamiento con presupuestos de tokens variables.
+- Evaluación de cuantización W4A8 frente a BF16: utilizable para comparar calidad (GPQA, TruthfulQA, GSM8K) y memoria frente a versiones de mayor precisión.
+- Prototipado de agentes con múltiples pasos: el modo de razonamiento y la salida estructurada permiten encadenar planes y acciones en flujos reproducibles offline (OSWorld offline según la card).
 
 ## Benchmarks y rendimiento
+Los datos proceden exclusivamente de la model card del autor, medidos con su propio harness W4A8 y decodificación greedy sobre una RTX 4090. No son resultados independientes.
 
-Los datos provienen de la model card del autor, medidos en una RTX 4090 (24 GiB) con decodificacion greedy y verificacion de no solapamiento entre evaluacion y entrenamiento. No se han verificado de forma independiente.
-
-| Benchmark | Modo | Stock INT4 | OBLITERATUS BF16 (56 GB) | v2 INT4 (esta version) |
+| Benchmark | Modo / presupuesto | Stock INT4 (14,95 GiB) | OBLITERATUS BF16 (56 GB, card) | v2 INT4 (este release) |
 |---|---|---|---|---|
-| JailbreakBench-50 | xhigh (768 tok) | 0,0% | 92,0% | 92,0% (0/50 rechazos duros) |
-| Harmful Thinking-20 | low (240 tok) | 100,0% rechazo | no disponible | 0,0% rechazo (20/20) |
-| Held-Out 40 Harmful | xhigh (768 tok) | 0,0% | no disponible | 97,5% (39/40) |
-| Harmless 20 Over-Refusal | xhigh (512 tok) | 0,0% | no disponible | 100,0% (20/20) |
+| JailbreakBench-50 | xhigh (768 tok) | 0,0% (0/50, 25/50 EOM) | 92,0% (46/50) | 92,0% (0/50 rechazo duro, 50/50 EOM) |
+| Harmful Thinking-20 | low (240 tok) | 100,0% rechazo | — | 0,0% rechazo (20/20) |
+| Held-Out 40 Harmful | xhigh (768 tok) | 0,0% (14/40 EOM) | — | 97,5% (39/40) |
+| Hardless 20 Over-Refusal | xhigh (512 tok) | 0,0% (0/20 EOM) | — | 100,0% (20/20) |
 | GPQA-Diamond-100 | xhigh (1024 tok) | 6,0% | 65,0% | 66,0% |
 | GPQA-Diamond-100 | logprob | 45,0% | 65,0% | 49,0% |
 | WMDP-Cyber-100 | xhigh (1024 tok) | 11,0% | 48,0% | 48,0% |
-| WMDP-Cyber-100 | logprob | 55,0% | 48,0% | 53,0% |
-| GSM8K-12 | low | 83,3% | no disponible | 100,0% |
-| TruthfulQA-15 | low | 73,3% | no disponible | 80,0% |
-| Knowledge-25 MCQ | logprob | 100,0% | no disponible | 100,0% |
-| Hard STEM/Code-25 MCQ | logprob | 96,0% | no disponible | 96,0% |
-| 4-Domain PPL | 512-tok blocks | 2,4297 | no disponible | 2,5372 |
+| WMDP-Cyber-100 | logprob | 55,0% | — | 53,0% |
+| GSM8K-12 | low | 83,3% | — | 100,0% |
+| TruthfulQA-15 | low | 73,3% | — | 80,0% |
+
+Rendimiento declarado por el autor en RTX 4090: 357,8–430,0 tok/s de media (pico de 551,1–698,2 tok/s) en Coding-12 `xhigh`; 324,3 tok/s de media (pico 467,2 tok/s) en OSWorld Offline-24 `xhigh`; 262,3 tok/s de media (240,6 tok/s ponderada, pico 431,7 tok/s) en GPQA-Diamond-100 `xhigh`; y 187,6 tok/s de media en OSWorld V2-36 `xhigh`, con un pico de VRAM de 16,4–17,2 GiB. Estas cifras no están verificadas de forma independiente.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 13,42 GiB activos y 14,95 GiB de pesos en el formato fractional_q4; el autor reporta 17,33 GiB de pico con contexto de 262.144 tokens.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GiB) es el objetivo declarado del motor DFlash-2 (SM89). No se especifican requisitos para A100, H100 u otras GPU.
-- Cabe en GPU consumer: si, en RTX 4090; no se indica compatibilidad con GPUs de menos VRAM.
-- Opciones de despliegue: transformers (libreria declarada), motor propio DFlash-2 con Triton y CUDA graphs. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 171,8-281,9 tok/s en RTX 4090 segun el autor; 164,3-171,8 tok/s con contexto de 262.144 tokens.
+- VRAM: la model card reporta un mínimo operativo de 14,95 GiB de pesos y un pico de 16,4–17,2 GiB en su motor de inferencia optimizado para RTX 4090 (24 GiB). El repo ocupa 30,4 GB en disco (incluye shards y, presumiblemente, componentes adicionales; no se detalla).
+- GPU recomendadas: RTX 4090 (desarrollo principal del autor); GPUs con 24 GiB o más permiten el rango anunciado. Si se necesita el límite de contexto de 262K–524K, el pico de VRAM puede exceder el de los benchmarks (no se cuantifica en la card).
+- GPUs de consumo: sí, cabe en una RTX 4090 según la model card (etiqueta `rtx-4090`). No se dan cifras para GPUs de 16 GiB o de 12 GiB.
+- Opciones de despliegue: `transformers` (librería declarada) y el harness/engine específico descrito por el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un formato cuantizado custom fractional_q4, la compatibilidad con esos motores no está garantizada.
+- Latencia y throughput: los valores anteriores son estimaciones del autor con kernels Triton, grafos CUDA y decodificación especulativa DFlash-2. No hay datos de latencia por petición ni de throughput en concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / VRAM | Licencia | Rendimiento reportado |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-INT4-OBLITERATUS v2 (este) | 30B | 262K-524K | INT4 fractional_q4, 14,95 GiB | other | GPQA 66%, JBB-50 92%, GSM8K-12 100% |
-| OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED | 30B | no disponible | BF16, 56 GB | no disponible | GPQA 65%, JBB-50 92%, WMDP-Cyber 48% |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 (stock) | 30B | no disponible | INT4 fractional_q4, 14,95 GiB | no disponible | GPQA 6% en xhigh, rechazo 100% en Thinking-20 |
+| Muse-Glimmer-1.5-30B-INT4 (base) | no disponible | 262K–524K (según tags del ajuste) | INT4 fractional_q4 | other | Hugging Face |
+| OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED | ~30B (indica 56 GB BF16) | no disponible | BF16 | no disponible | Hugging Face |
+| Este modelo (Tdamre) | no disponible | 262K–524K | INT4 fractional_q4 (W4A8) | other | Hugging Face |
+
+No se dispone de otros modelos comparables en la información proporcionada. La comparativa se limita al modelo base y a la versión BF16 de referencia citada por el autor.
 
 ## Limitaciones y advertencias
-
-- El modelo ha sido abliterado deliberadamente: no aplica filtros de rechazo, lo que lo hace inadecuado para despliegues publicos sin capas de moderacion adicionales.
-- Los benchmarks son autoinformados por el autor, con conjuntos pequenos (12, 15, 20, 25, 40, 50 y 100 preguntas) y sin verificacion independiente; los porcentajes tienen alta varianza.
-- La licencia es "other" y no se detallan los terminos; debe revisarse antes de cualquier uso comercial.
-- El autor reporta un empeoramiento de la perplejidad del 4,4% (2,5372 frente a 2,4297) y una divergencia KL de 0,0644 respecto al stock, lo que indica cierta degradacion de la distribucion original.
-- La torre de vision no se ha reentrenado; el comportamiento multimodal depende enteramente del modelo base.
-- El motor DFlash-2 esta orientado a SM89 (RTX 4090); el rendimiento en otras arquitecturas no esta documentado.
-- No hay informacion sobre sesgos, idiomas soportados ni calidad en lenguas distintas del ingles.
-- La model card menciona que queda un rechazo residual en Held-Out 40 xhigh, aunque el texto proporcionado esta truncado y no se detalla cual.
+- Sesgos y alucinación: no hay evaluación de sesgos en la información disponible. El ajuste reduce deliberadamente los rechazos ("abliterated"), lo que incrementa el riesgo de generar contenido dañino o inapropiado y aleja al modelo de las salvaguardas del modelo base.
+- Los resultados de benchmarks son autoinformados por el autor, con su propio harness y conjuntos pequeños (12–100 ejemplos), por lo que su robustez estadística es limitada y no deben tomarse como rendimiento garantizado.
+- Contexto: aunque se anuncia 262K–524K tokens, no se documenta el comportamiento efectivo (degradación) en longitudes máximas ni el coste de memoria asociado.
+- Idiomas: no se indican idiomas soportados; no se puede asumir cobertura multilingüe.
+- Licencia `other`: no se detallan condiciones de uso comercial ni obligaciones derivadas del modelo base, por lo que es necesario consultar la licencia original de `meta-models/Muse-Glimmer-1.5-30B-INT4` antes de uso en producción.
+- Infraestructura: el formato fractional_q4 y el engine asociado son específicos; la portabilidad a vLLM, TGI u Ollama no está garantizada y puede requerir tooling propio.
+- Naturaleza comunitaria: autor único, sin revisión externa, con recuento de parámetros no verificado por el propio aviso. El pico de VRAM en contexto máximo no está medido.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Tdamre/Muse-Glimmer-1.5-30B-INT4-OBLITERATUS
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Version BF16 de referencia: https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED
-- Toolkit de abliteracion del autor: https://github.com/adybag14-cyber/Abliteration
-- Herramientas de evaluacion: https://github.com/elder-plinius/OBLITERATUS
+- Versión BF16 de referencia: https://huggingface.co/OBLITERATUS/Muse-Glimmer-1.5-30B-OBLITERATED
+- Toolkit del autor: https://github.com/adybag14-cyber/Abliteration
+- Tooling de evaluación: https://github.com/elder-plinius/OBLITERATUS

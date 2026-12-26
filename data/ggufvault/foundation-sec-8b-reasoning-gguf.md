@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Foundation-Sec-8B-Reasoning es un modelo de lenguaje de 8.030 millones de parámetros especializado en ciberseguridad y razonamiento, desarrollado por Foundation AI (Cisco) y publicado bajo el nombre interno "Metis" dentro de la familia Minerva. Esta ficha corresponde a la versión cuantizada en formato GGUF elaborada por ggufvault a partir del modelo original `fdtn-ai/Foundation-Sec-8B-Reasoning`, pensada para despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Foundation-Sec-8B-Reasoning es un modelo de lenguaje especializado en ciberseguridad desarrollado por Foundation AI (Cisco) —bajo el nombre interno "Metis", de la familia Minerva— y publicado en noviembre de 2025. Este repositorio concreto, `ggufvault/Foundation-Sec-8B-Reasoning-GGUF`, contiene versiones cuantizadas en formato GGUF del modelo original en precisión completa (`fdtn-ai/Foundation-Sec-8B-Reasoning`), generadas con llama.cpp para su ejecución local en entornos como Ollama, llama.cpp, LM Studio, Jan u Open WebUI.
 
-El modelo emplea una arquitectura LlamaForCausalLM con una ventana de contexto de 131.072 tokens y está orientado a tareas de análisis de seguridad, inteligencia de amenazas (CTI), razonamiento estratégico y verificación de configuraciones cloud. Su relevancia radica en combinar un tamaño manejable (8B) con un contexto muy largo y un ajuste específico para terminología de ciberseguridad (CVE, CWE, TTP, APT), lo que permite ejecutarlo en hardware de consumo o en servidores modestos sin renunciar a capacidades de razonamiento especializado.
+El modelo resuelve tareas de análisis de seguridad, inteligencia de amenazas (CTI), razonamiento sobre configuraciones cloud y clasificación de técnicas, tácticas y procedimientos (TTP). Está construido sobre una arquitectura LlamaForCausalLM de 8.030 millones de parámetros con una ventana de contexto de 131.072 tokens, lo que permite procesar documentos de seguridad extensos como informes de incidentes, logs o configuraciones completas.
 
-La versión GGUF ofrecida por ggufvault incluye cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) calibradas con un corpus híbrido de chat, tool calling, código y chain-of-thought. El modelo base está entrenado únicamente en inglés y se distribuye bajo licencia "other", por lo que conviene revisar los términos antes de un uso comercial.
+Es relevante ahora porque ofrece un modelo de 8B especializado en seguridad con capacidades de razonamiento que, según los benchmarks publicados por el autor original, iguala o supera a GPT-5-Nano en métricas específicas de ciberseguridad (CTI-RCM: 0.753 frente a 0.672), y estas cuantizaciones GGUF permiten desplegarlo en hardware de consumo sin infraestructura cloud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only, familia Llama) |
 | Parametros totales | 8.030.425.152 (8,03B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estáticas K-Quant); variantes iMatrix IQ en repo separado |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticos). Variantes iMatrix/iquants (IQ4_NL, IQ4_XS, IQ3_M...) en repo separado |
+| Idiomas soportados | Inglés (en) |
 | Licencia | other |
-| Formato de pesos | GGUF (repo cuantizado); el modelo base en safetensors |
-| Modelo base | fdtn-ai/Foundation-Sec-8B-Reasoning |
-| Linaje | fdtn-ai/Foundation-Sec-8B |
-| Plantilla de chat | Phi (2.711 caracteres, compatible con --jinja) |
+| Formato de pesos | GGUF (conversión estática K-Quant vía llama.cpp) |
+| Plantilla de chat | Phi (copiada del modelo base, lista para `--jinja`) |
 | Tokens de parada | `<|end|>`, `<|endoftext|>` |
-| Sampling por defecto | temperature=0.6, top_p=0.95, repetition_penalty=1.1 |
-| Tamano del repo | 26,9 GB |
-| Runtime | llama.cpp, Ollama, LM Studio, Jan, Open WebUI |
+| Muestreo por defecto | temperature=0.6, top_p=0.95, repetition_penalty=1.1 |
+| Corpus de calibración | bartowski_v6 (GGUFVault v6 Hybrid: chat + tool + code + CoT) |
+| Tamano del repositorio | 26,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only de tipo Llama (LlamaForCausalLM) con 8,03B parámetros densos, sin mezcla de expertos. La ventana de contexto de 131.072 tokens permite procesar documentos extensos, como informes de incidentes, logs o configuraciones cloud completas, en una sola pasada.
+El modelo es un transformer decoder-only de la familia Llama con 8,03B de parámetros en precisión completa. El repositorio GGUF es una conversión cuantizada del modelo original `fdtn-ai/Foundation-Sec-8B-Reasoning`, no un entrenamiento nuevo: la cuantización se realizó con llama.cpp mediante K-Quants estáticos en cuatro niveles (Q8_0, Q6_K, Q5_K_M, Q4_K_M). El corpus de calibración empleado por ggufvault es bartowski_v6, una mezcla estratificada de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, diseñada para preservar calidad en chat multi-turno, tool calling, razonamiento matemático y código.
 
-Los detalles del entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La model card del modelo base sí indica que se trata de un modelo de razonamiento de la familia Minerva, con un system prompt por defecto que lo describe como "Metis", un especialista senior en ciberseguridad con instrucciones explícitas de precisión en identificadores CVE, CWE, TTP y APT, y de rechazo ante consultas dañinas o fuera del dominio de ciberseguridad.
-
-La cuantización GGUF se realizó mediante conversión estática K-Quant con llama.cpp. La calibración emplea el corpus "bartowski_v6" (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de cubrir chat multi-turno, function/tool calling, razonamiento matemático y fragmentos de código. Existe además un repositorio separado con cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.).
+Los detalles del entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO y cualquier innovación técnica como decodificación especulativa o atención lineal) no están disponibles en la información proporcionada. La plantilla de chat Phi embebida en el GGUF incluye un system prompt por defecto que define al modelo como asistente de ciberseguridad con instrucciones de rigor en identificadores CVE/CWE/TTP, precisión en configuraciones cloud y rechazo educado de consultas dañinas o ajenas al dominio de seguridad.
 
 ## Capacidades
 
-- Generación de texto y razonamiento especializado en ciberseguridad (análisis de amenazas, CTI, respuesta a incidentes).
-- Razonamiento multi-paso y chain-of-thought, con benchmarks específicos de razonamiento CTI.
-- Conocimiento y verificación de identificadores de seguridad: CVE, CWE, TTP y clasificaciones APT.
-- Análisis y producción de configuraciones cloud en formatos JSON, Terraform, XML, etc., con énfasis en precisión.
-- Soporte de conversaciones multi-turno mediante plantilla Phi.
-- Capacidad de tool calling / function calling, reforzada por la calibración híbrida del corpus.
-- Capacidad de generación de código, especialmente en contextos de seguridad y scripting (Python).
-- Contexto largo (128K tokens) para análisis de documentos extensos.
-- Modelo solo en inglés; no se declara soporte multilingüe.
-- No se declaran capacidades de visión, audio ni modo "thinking" explícito con etiquetas think en la información disponible.
+- Razonamiento especializado en ciberseguridad: análisis de amenazas, inteligencias CTI, clasificación de CVE, CWE, TTP y APT.
+- Análisis y verificaci6n de configuraciones cloud en formatos JSON, Terraform, XML y similares, con énfasis en exactitud.
+- Razonamiento de cadena de pensamiento (el sufijo "Reasoning" del modelo indica modo de razonamiento; la model card no detalla etiquetas internas concretas).
+- Generación de texto conversacional multi-turno con plantilla Phi.
+- Soporte de tool calling / function calling (la plantilla incluye preparación para modelos de tool; el corpus de calibración incorpora datos de tool/function calling).
+- Capacidades multilingües: limitadas a inglés según los metadatos del repo.
+- Adecuado para tareas de código (el corpus de calibración incluye instrucciones de Python), aunque no es un modelo code-first.
+- Rechazo de solicitudes dañinas o fuera del dominio de seguridad (por diseño del system prompt).
 
 ## Casos de uso
 
-- Análisis de inteligencia de amenazas (CTI): el modelo puede resumir y correlacionar informes de incidentes, extraer indicadores y verificar la validez de CVE, CWE y TTP citados, gracias a su ajuste específico y a su contexto de 128K tokens para procesar informes largos.
-- Triaje de alertas de seguridad: integrado en un pipeline SOC, el modelo clasifica alertas, sugiere hipótesis de ataque y prioriza acciones de respuesta, apoyándose en su capacidad de razonamiento multi-paso.
-- Revisión de configuraciones cloud: el modelo puede analizar ficheros Terraform, JSON o XML de AWS, Azure o GCP y señalar configuraciones inseguras, una tarea para la que el system prompt exige precisión y cita de documentación del proveedor.
-- Asistente de scripting de seguridad: generación y revisión de scripts Python para automatización de tareas defensivas (parseo de logs, consultas a APIs de threat intelligence), aprovechando su entrenamiento en código.
-- Análisis de logs y documentos extensos: con 128K tokens de contexto, puede procesar volcados de logs, informes de pentest o políticas de seguridad completas en una sola consulta.
-- Formación y concienciación en ciberseguridad: como chatbot conversacional en inglés para explicar conceptos, técnicas y mitigaciones a perfiles junior, con la plantilla Phi y el system prompt de rechazo de consultas dañinas.
-- Despliegue local en entornos air-gapped: al estar cuantizado en GGUF y ejecutarse con llama.cpp u Ollama, es adecuado para equipos de seguridad que no pueden enviar datos sensibles a APIs externas.
+- Triaje de alertas de seguridad: el modelo procesa informes de incidentes y logs extensos gracias a su ventana de 128K tokens, clasificando severidad y sugiriendo pasos de respuesta ordenados por prioridad.
+- Inteligencia de amenazas (CTI): por su fuerte rendimiento en CTI-MCQA (0.691) y CTI-RCM (0.753), es adecuado para enriquecer indicadores, atribuir campañas y mapear TTPs de APTs.
+- Revisión de configuraciones cloud: valida ficheros Terraform, JSON o XML contra buenas prácticas de seguridad antes de aplicar cambios en entornos de producción.
+- Asistente de operaciones de seguridad (SecOps) en local: desplegado con Ollama o LM Studio en una estación de trabajo, permite consultar guías de remediación sin enviar datos sensibles fuera de la organización.
+- Análisis de vulnerabilidades: dado un CVE, explica impacto, vector de explotación y mitigaciones, y puede relacionar CWEs asociadas con precisión.
+- Generación de informes de cumplimiento: redacta informes técnicos sobre hallazgos de auditoría, explicando la lógica de cada conclusión.
+- Formación y simulación: puede usarse como tutor en entornos de entrenamiento de analistas de seguridad, con filtros de rechazo integrados en el system prompt.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks disponibles provienen del modelo base (cifras previas a la cuantización) y se copian de la model card de `fdtn-ai/Foundation-Sec-8B-Reasoning`:
+*Figuras del modelo base antes de la cuantización, copiadas del autor original (`fdtn-ai/Foundation-Sec-8B-Reasoning`):*
 
 | Benchmark | Foundation-Sec-8B-Reasoning | Llama 3.1 8B | GPT-5-Nano |
 |---|---|---|---|
-| CTI-MCQA | 0,691 | 0,607 | 0,688 |
-| CTI-RCM | 0,753 | 0,531 | 0,672 |
-| CTI-VSP | 0,856 | 0,811 | 0,822 |
-| CTI-Reasoning | 0,411 | 0,335 | 0,431 |
+| CTI-MCQA | 0.691 | 0.607 | 0.688 |
+| CTI-RCM | 0.753 | 0.531 | 0.672 |
+| CTI-VSP | 0.856 | 0.811 | 0.822 |
+| CTI-Reasoning | 0.411 | 0.335 | 0.431 |
 
-No se han publicado resultados de benchmarks específicos para las versiones cuantizadas GGUF en la información disponible. Las cifras anteriores corresponden al modelo base sin cuantizar y deben interpretarse como referencia; la cuantización Q4_K_M y Q5_K_M puede introducir degradaciones moderadas en tareas de razonamiento.
+No se han publicado resultados de benchmarks en la información disponible para las versiones GGUF cuantizadas; las cifras anteriores corresponden al modelo en precisión completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de pesos y overhead de contexto):
-  - Q8_0: ~9-10 GB de VRAM para pesos, más KV cache.
-  - Q6_K: ~7-8 GB.
-  - Q5_K_M: ~6-7 GB.
-  - Q4_K_M: ~5-6 GB.
-  - El KV cache crece con la longitud de contexto; con 128K tokens puede requerir varios GB adicionales, por lo que conviene limitar el contexto efectivo en GPUs de consumo.
-- GPU recomendadas: A100 40/80 GB, H100, L40S para contexto completo y producción; RTX 4090 (24 GB) o RTX 3090 (24 GB) para contexto largo con holgura; RTX 4080/4070 Ti (16 GB) para Q5/Q6 con contexto moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con Q8_0 o Q6_K, y en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) con Q4_K_M y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; también es compatible con endpoints tipo OpenAI según los tags del repo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada en inferencia (solo pesos, por cuantización): Q8_0 ≈ 8,5 GB; Q6_K ≈ 6,5 GB; Q5_K_M ≈ 5,7 GB; Q4_K_M ≈ 4,9 GB. Añadir KV cache y overhead del runtime según contexto activo (cuanto mayor sea la ventana usada, más VRAM adicional).
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para servir con vLLM o TGI a concurrencia alta; RTX 4090 (24 GB) permite Q8_0 con margen holgado y contexto largo.
+- En GPU de consumo: los cuantizados Q4_K_M y Q5_K_M caben en tarjetas de 8 GB (RTX 3060/4060 Ti) con contexto moderado; Q6_K y Q8_0 encajan cómodamente en 12–16 GB y superiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas explícitamente soportadas por el repositorio). vLLM y TGI no están mencionados en la model card; su compatibilidad con GGUF puede variar, por lo que se recomienda usar el modelo en safetensors si se opta por esas herramientas.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Foundation-Sec-8B-Reasoning (GGUF) | 8,03B | 128K | Ciberseguridad y razonamiento CTI | other | Hugging Face (ggufvault) |
-| Llama 3.1 8B | 8B | 128K | Propósito general | Llama 3.1 Community | Hugging Face (Meta) |
-| GPT-5-Nano | no disponible | no disponible | Propósito general (propietario) | propietaria | API (OpenAI) |
+| Aspecto | Foundation-Sec-8B-Reasoning (GGUF) | Llama 3.1 8B | GPT-5-Nano |
+|---|---|---|---|
+| Parámetros | 8,03B | ~8B | No disponible |
+| Contexto | 131.072 tokens | 131.072 tokens | No disponible |
+| CTI-MCQA | 0.691 | 0.607 | 0.688 |
+| CTI Reasoning | 0.411 | 0.335 | 0.431 |
+| Licencia | other | Llama 3.1 Community | Propietaria |
+| Despliegue local | Sí (GGUF, múltiples runners) | Sí | No |
+| Especialización seguridad | Sí (fine-tuning en ciberseguridad) | Generalista | Generalista |
 
-En los benchmarks CTI de la model card, Foundation-Sec-8B-Reasoning supera a Llama 3.1 8B en las cuatro métricas (por ejemplo, CTI-RCM 0,753 frente a 0,531) y se sitúa cerca de GPT-5-Nano, superándolo en CTI-VSP (0,856 frente a 0,822) y quedando por debajo en CTI-Reasoning (0,411 frente a 0,431). Frente a Llama 3.1 8B, la principal diferencia es la especialización en seguridad y el ajuste de razonamiento, a cambio de un soporte de idiomas limitado al inglés y una licencia "other" menos permisiva. No se dispone de comparativas con otros modelos especializados en ciberseguridad en la información proporcionada.
+El modelo base supera a Llama 3.1 8B en todas las métricas CTI disponibles y se aproxima a GPT-5-Nano en tareas de seguridad, ofreciendo además ejecución local con licencia abierta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo especializado en ciberseguridad, puede rechazar consultas fuera de ese dominio por diseño del system prompt.
-- Riesgo de alucinación: el propio system prompt advierte de la importancia de la precisión en identificadores CVE, CWE, TTP y APT, lo que sugiere que el modelo puede generar identificadores incorrectos; conviene verificar siempre las referencias.
-- Limitaciones de idioma: solo inglés; no se declara soporte de español ni de otros idiomas.
-- Limitaciones de contexto: aunque la ventana es de 128K tokens, el uso de contexto muy largo incrementa el consumo de VRAM y puede degradar la calidad en tareas de razonamiento.
-- Restricciones de licencia: licencia "other"; es imprescindible revisar los términos del modelo base antes de cualquier uso comercial.
-- Caveats para producción: la cuantización GGUF puede reducir la precisión respecto al modelo base, especialmente en Q4_K_M; los benchmarks publicados corresponden al modelo sin cuantizar. El system prompt por defecto restringe las respuestas al dominio de ciberseguridad, lo que puede no ser deseable en despliegues generalistas. El repositorio GGUF tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validación comunitaria es escasa.
+- Sesgos conocidos: no se han documentado sesgos específicos en la información proporcionada; todo modelo entrenado sobre datos de seguridad puede sobre-representar ciertas técnicas o frameworks.
+- Riesgo de alucinación: el propio system prompt exige exactitud en identificadores CVE, CWE y TTP, lo que indica que el autor reconoce el riesgo; siempre deben verificarse los identificadores generados.
+- Idioma: soporte limitado a inglés según los metadatos, lo que puede degradar la calidad en consultas en castellano.
+- Licencia `other`: no se especifican términos de uso comercial en la model card del GGUF; es necesario consultar la licencia del modelo base en `fdtn-ai/Foundation-Sec-8B-Reasoning` antes de uso en producción. El licenciante es Foundation AI (Cisco).
+- La model card indica que el modelo debe rechazar consultas no relacionadas con ciberseguridad; esto puede ser una limitación para usos generalistas.
+- Las cuantizaciones GGUF introducen pérdida de calidad frente al modelo en precisión completa; los benchmarks mostrados corresponden al modelo base y no a las versiones cuantizadas.
+- Ficheros iMatrix/iquants (IQ4_NL, IQ4_XS, IQ3_M, ...) no están en este repositorio, sino en `ggufvault/Foundation-Sec-8B-Reasoning-i1-GGUF`; hay que descargarlos de allí si se necesitan.
+- La plantilla de chat es Phi, no Llama; es imprescindible usarla correctamente para evitar degradación.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Foundation-Sec-8B-Reasoning-GGUF
-- Modelo base: https://huggingface.co/fdtn-ai/Foundation-Sec-8B-Reasoning
-- Linaje upstream: https://huggingface.co/fdtn-ai/Foundation-Sec-8B
-- Cuantizaciones iMatrix (repo separado): https://huggingface.co/ggufvault/Foundation-Sec-8B-Reasoning-i1-GGUF
+- Modelo base en precisión completa: https://huggingface.co/fdtn-ai/Foundation-Sec-8B-Reasoning
+- Modelo antecesor: https://huggingface.co/fdtn-ai/Foundation-Sec-8B
+- Variante iMatrix/iquants (repo separado): https://huggingface.co/ggufvault/Foundation-Sec-8B-Reasoning-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

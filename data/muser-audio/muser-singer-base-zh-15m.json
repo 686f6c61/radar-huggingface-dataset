@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "muser-audio/muser-singer-base-zh-15m",
+  "slug": "muser-audio-muser-singer-base-zh-15m",
+  "author": "muser-audio",
+  "url": "https://huggingface.co/muser-audio/muser-singer-base-zh-15m",
+  "created_at": "2026-12-26T04:23:36.000Z",
+  "updated_at": "2026-12-26T04:24:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "muser-singer",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "muser-singer",
+    "safetensors",
+    "singing-voice-synthesis",
+    "few-shot",
+    "speaker-adaptation",
+    "world-vocoder",
+    "mandarin",
+    "muser",
+    "text-to-speech",
+    "zh",
+    "arxiv:2010.11567",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15029073,
+  "parameters_human": "15.0M",
+  "storage_bytes": 151290564,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Définitions : muser - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/muser/53391",
+      "snippet": "muser - Définitions Français : Retrouvez la définition de muser, mais également la conjugaison de muser, ainsi que les …"
+    },
+    {
+      "title": "muser - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/muser",
+      "snippet": "muser : définition, synonymes, orthographe et exemples. Perdre son temps à des bagatelles, à des riens…"
+    },
+    {
+      "title": "Définition de muser | Dictionnaire français - La langue française",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/muser",
+      "snippet": "Apr 5, 2024 · De l'ancien français muser, origine incertaine. On y a vu un dérivé du radical mus, « museau » ; de sorte que muser …"
+    },
+    {
+      "title": "muser — Wiktionnaire, le dictionnaire libre",
+      "url": "https://fr.wiktionary.org/wiki/muser",
+      "snippet": "Huet alléguait le latin musa, « muse » ; muser serait « se livrer aux muses, à l’étude, à la contemplation, etc. ». Les patois suisses …"
+    },
+    {
+      "title": "Conjugaison du verbe muser - Le Conjugueur",
+      "url": "https://leconjugueur.lefigaro.fr/conjugaison/verbe/muser.html",
+      "snippet": "Verbe muser - La conjugaison à tous les temps du verbe muser au masculin à la voix active avec l'auxiliaire avoir. Synonyme du …"
+    }
+  ]
+}

@@ -1,92 +1,110 @@
 # Hippo0x0/MNN-Pocket-0.3B-VL
 
 ## Resumen
-MNN-Pocket-0.3B-VL es una adaptacion multimodal (vision-lenguaje) bilingue chino-ingles del modelo de texto taobao-mnn/MNN-Pocket-0.3B, publicada por el usuario Hippo0x0 bajo licencia Apache-2.0. Combina un codificador visual SigLIP2-NaFlex completamente descongelado (85,8 M de parametros) con un proyector de 3,56 M y el backbone LLM congelado de 310 M, al que se acopla un adaptador LoRA de 14,34 M, para un total de aproximadamente 412 M de parametros.
 
-El modelo esta disenado para percepcion visual en dispositivo (edge AI), OCR de escenas naturales, rechazo ante alucinaciones y conmutacion a modo texto puro sin degradacion. Su principal innovacion practica es el doble modo: con la imagen desactivada se desactivan los 196 adaptadores LoRA y el comportamiento de texto coincide exactamente con el modelo base congelado.
+MNN-Pocket-0.3B-VL es un modelo de vision-lenguaje (VLM) de 0,3B orientado a dispositivos edge, desarrollado por el usuario Hippo0x0 como adaptación multimodal del modelo de texto taobao-mnn/MNN-Pocket-0.3B (310,0M parámetros). Combina un encoder de visión SigLIP2-NaFlex completamente descongelado, un proyector NaFlexPixelShuffleProjector y el LLM base congelado, al que se le añade un adaptador LoRA de 14,34M parámetros.
 
-Se distribuye como preview de investigacion reproducible en menos de 100 unidades de computo de Colab, con empaquetado MNN para movil (INT4 en el LLM, INT8 en vision) y pesos en safetensors para PyTorch.
+El modelo resuelve la necesidad de capacidades de imagen-texto en entornos de cómputo reducido: móviles (iOS), dispositivos embebidos y despliegue offline en el propio terminal, con paquetes MNN listos para ejecutar y una versión GGUF compatible con llama.cpp. El contexto del LLM subyacente es de 32.000 tokens.
+
+Es relevante ahora porque su versión v1.0 (pública general, 25 de diciembre de 2026) escala el entrenamiento a 1.498.539 muestras multimodales bilingües chino-inglés y mejora los nueve benchmarks multimodales evaluados frente a la versión preview, manteniendo licencia Apache-2.0 al 100 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: SigLIP2-NaFlex (vision) + proyector PixelShuffle + LLM Qwen3 con LoRA |
-| Parametros totales | ~412 M (85,8 M vision + 3,56 M proyector + 310 M LLM + 14,34 M LoRA) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K tokens (LLM backbone) |
-| Tipos de cuantizacion | INT4 (LLM movil), INT8 (pesos visuales), BF16 (inferencia PyTorch) |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Arquitectura | Transformer multimodal: encoder SigLIP2-NaFlex (12 capas) + proyector NaFlexPixelShuffleProjector + LLM Qwen3 (28 capas, dimensión 896) con LoRA |
+| Parametros totales | 413,7M sin fusionar / 399,3M fusionado (encoder de visión 85,84M, proyector 3,56M, LLM 310,0M, LoRA 14,34M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.000 tokens (contexto del LLM base) |
+| Tipos de cuantizacion | INT8 e INT4 en paquetes MNN; Q4_K_M y Q8_0 en GGUF |
+| Idiomas soportados | Chino (zh) e inglés (en), bilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors 198 MB, model_merged.safetensors 860 MB), paquete MNN |
+| Formato de pesos | safetensors (sin fusionar y fusionado), GGUF, paquetes MNN (INT8/INT4) |
 
 ## Arquitectura y entrenamiento
-La arquitectura encadena tres bloques: un codificador visual google/siglip2-base-patch16-naflex de 12 capas con relacion de aspecto nativa y resolucion dinamica, un proyector NaFlexPixelShuffleProjector (shuffle 2x2, MLP GELU de 2 capas, RMSNorm y tokens especiales 2D image_newline y tile_sep) y el backbone LLM taobao-mnn/MNN-Pocket-0.3B (28 capas, dimension 896, familia Qwen3). Sobre el LLM se aplica LoRA con rango 32 y alpha 32 en las proyecciones q/k/v/o/gate/up/down, con dropout 0,05 y 196 adaptadores en total; el backbone permanece 100 % congelado.
 
-El entrenamiento consta de dos fases: Stage-V1 con aproximadamente 520 K imagenes de alineacion y Stage-V2/V3 con aproximadamente 590 K muestras de SFT multimodal y OCR en chino, durante 1,0 epoca y 4.610 pasos sin valores NaN, con planificacion I.I.D. determinista por offsets de bytes en archivos .npz. Entre las innovaciones destacan el soporte de relacion de aspecto dinamica con bucketing NaFlex-AnyRes (pantallas 9:16, terminales 16:9, documentos A4), una guarda anti-repeticion de OCR que exime los digitos individuales de la penalizacion por repeticion para evitar borrado silencioso de cifras, y el modo dual que permite desactivar LoRA para texto puro con degradacion 0,00 %.
+El modelo sigue un esquema estándar de VLM: un encoder de visión google/siglip2-base-patch16-naflex de 12 capas y 85,84M parámetros, entrenado por completo con maestro en FP32, que preserva la relación de aspecto nativa de la imagen; un proyector NaFlexPixelShuffleProjector de 3,56M parámetros que aplica un shuffle 2×2, un MLP GELU de 2 capas con RMSNorm y tokens espaciales 2D (image_newline y tile_sep); y el LLM base MNN-Pocket-0.3B (Qwen3 de 28 capas, dimensión 896, 32K de contexto) que permanece congelado al 100 %.
+
+Sobre el LLM se aplica LoRA en las capas de atención y MLP (q/k/v/o/gate/up/down) con rango 32, alpha 32 y dropout 0,05, lo que suma 14,34M parámetros entrenables. El entrenamiento de la versión v1.0 utilizó 1.498.539 muestras multimodales estrictamente deduplicadas y auditadas (frente a 590.000 de la preview), con un Model Soup en FP32 sobre cuatro checkpoints (pasos 10.500–11.250), 45 descensos monotónicos consecutivos de val_loss de 1,7580 a 1,1670 y 0 valores NaN.
+
+La arquitectura permite además desactivar dinámicamente el LoRA en turnos de solo texto (set_lora_enabled(False)), de modo que el modelo recupera exactamente el comportamiento de texto del LLM base sin degradación (0,00 %).
 
 ## Capacidades
-- Generacion de texto e interpretacion de imagenes (image-text-to-text) en chino e ingles.
-- OCR de escenas naturales, documentos, graficos y texto artistico o manuscrito, con precision parcial segun los benchmarks.
-- Razonamiento visual sobre preguntas y respuestas de escena (Scene VQA, Doc VQA, ChartQA).
-- Modo texto puro con conmutacion exacta: al desactivar LoRA con image=None se preserva el comportamiento del modelo base.
-- Guarda anti-repeticion especifica para OCR de digitos.
-- Soporte de relacion de aspecto nativa y resolucion dinamica de imagen.
-- Capacidades de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades de audio o thinking mode: no disponibles.
+
+- Generación de texto y comprensión de imágenes (pipeline image-text-to-text).
+- Preguntas y respuestas sobre documentos, OCR y extracción de texto en imágenes.
+- Comprensión de gráficos e infografías (ChartQA, InfoVQA, DocVQA).
+- Razonamiento visual y respuesta a preguntas de diagramas científicos (AI2D).
+- Capacidades multilingües bilingües chino e inglés.
+- Conversación multi-turno (probada en demo de 9 turnos continuos offline en iPhone 17 Pro).
+- Modo de solo texto con degradación nula respecto al LLM base al desactivar LoRA.
+- Soporte nativo de relación de aspecto dinámica en imágenes mediante SigLIP2-NaFlex.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
-- OCR en movil: el modelo puede leer texto en capturas de pantalla, documentos o carteles directamente en un iPhone mediante el paquete MNN, con pesos INT4/INT8 que caben en memoria de dispositivo; es adecuado por su tamano de 412 M y su soporte de relacion de aspecto nativa.
-- Asistente de accesibilidad en dispositivo: descripcion de imagenes y respuesta a preguntas sobre fotos sin conexion a servidor, aprovechando el modo bilingue zh/en y la inferencia local en Apple Silicon MPS.
-- Digitalizacion de graficos y tablas: extraccion de valores de ChartQA y documentos con el proyector NaFlexPixelShuffle, adecuado para informes con relacion de aspecto variable (A4, 16:9).
-- Chat multimodal de bajo coste en produccion: despliegue en servidores modestos con PyTorch en bfloat16 o exportacion a MNN, usando el modo texto puro para turnos sin imagen sin perder calidad del LLM base.
-- Filtrado y moderacion visual: verificacion de imagenes con rechazo ante alucinaciones (POPE F1 78,25) para pipelines que requieren respuestas conservadoras.
-- Prototipado de investigacion: base reproducible con menos de 100 CU de Colab para experimentos de adaptacion LoRA sobre VLM pequenos con evaluacion auditables mediante archivos .predictions.jsonl.
+
+- Lectura de documentos en móvil: extracción y respuesta a preguntas sobre documentos capturados con la cámara del iPhone, aprovechando la ventana de 32.000 tokens y el despliegue MNN INT8 de ~401 MB offline.
+- Asistente de accesibilidad en dispositivos: describir escenas u objetos leídos de la cámara mediante la inferencia local con MNN INT4 de ~258 MB, sin conexión a red.
+- Procesamiento OCR en edge: extracción de texto en recibos, etiquetas o formularios en inglés y chino (OCRBench 34,30 %), cuantificado a INT4 para dispositivos con poca memoria.
+- Automatización del hogar con imágenes: integración en aplicaciones iOS que envían capturas a un servidor local llama.cpp (GGUF Q4_K_M + mmproj Q8_0) para clasificar situaciones visuales.
+- Soporte en aplicaciones de mensajería: responder a preguntas sobre imágenes recibidas en un chat bilingüe zh/en con el modelo fusionado (399,3M) desplegado en una GPU consumer.
+- Análisis de gráficos en cuadros de mando: interpretación de gráficos y tablas para resumir información (ChartQA 43,80 % en modo relajado), usando el paquete MNN INT8 en un dispositivo montado en cabina o kiosco.
+- Penalización de falsas alucinaciones sobre objetos: verificación de la presencia de objetos en imágenes (POPE Macro F1 79,40), útil en sistemas de control de inventario con cámaras fijas.
 
 ## Benchmarks y rendimiento
-Evaluacion al paso 4.610, splits oficiales completos, Apple Silicon MPS en bfloat16, decodificacion greedy.
 
-| Benchmark | Metrica oficial | Resultado v1.0-preview | Desglose clave |
-|---|---|---|---|
-| OCRBench (test, 1.000) | Subtask-aware (HME100k exact) | 27,30 % (273 pts) | Regular 66,0 %, Artistic 64,0 %, Irregular 48,0 %, Handwriting 44,0 %, Scene VQA 43,0 %, Doc VQA 22,0 %, Non-Semantic 16,0 %, Digits 14,0 %, KIE 8,5 %, HMER 0,0 % |
-| ChartQA (test, 2.500) | Relaxed Acc @5 % | 43,12 % (Year-exact 39,44 %) | Augmented 62,64 %, Human 23,60 % |
-| TextVQA (val, 5.000) | EvalAI 10-Annotator LOO | 39,63 % | — |
-| DocVQA (val, 5.349) | ICDAR ANLS (τ=0,5) | 32,88 % (Raw punct 26,84 %) | — |
-| POPE (Full, 9.000) | 3-Split Macro Acc / F1 | 76,82 % / F1 78,25 | Random 79,87 % (F1 80,51) |
+Evaluaciones realizadas sobre splits completos oficiales con Apple Silicon MPS en bfloat16 y decodificación greedy (34.567 elementos multimodales y 7.194 de texto puro). Comparativa entre la versión preview (590K muestras) y v1.0 (1,50M con soup):
 
-El modelo card menciona tambien 5 benchmarks de texto puro (7.194 items) y una comparativa con calibracion v0.1 sobre los mismos IDs, con mejoras notables (por ejemplo ChartQA de 7,50 % a 38,00 % en n=200/500). El throughput en texto puro indicado es de 55,2 tok/s en Apple Silicon MPS.
+| Benchmark | Tamano split | Metrica oficial | v1.0-preview | v1.0 |
+|---|---|---|---|---|
+| DocVQA (val) | 5.349 | ANLS oficial (bruto) | 32,88 % (26,84 %) | 42,71 % (35,92 %) |
+| MMBench-CN (dev) | 4.329 | Gen Acc (4× CircularEval / LP) | 39,34 % (13,60 %) | 47,24 % (23,75 % / 32,34 %) |
+| OCRBench (test) | 1.000 | Subtask-aware (pts) | 27,30 % (273) | 34,30 % (343) |
+| AI2D (test) | 3.088 | Gen / LP Acc | ~28,0 % (n=100) | 34,07 % / 28,50 % |
+| TextVQA (val) | 5.000 | EvalAI 10 anotadores LOO | 39,63 % | 43,56 % |
+| MMStar (val) | 1.500 | MCQ bilingüe (Gen / LP) | 29,07 % / 27,07 % | 30,53 % / 27,47 % |
+| InfoVQA (val) | 2.801 | ANLS oficial (bruto) | ~12,8 % (n=100) | 14,10 % (9,69 %) |
+| ChartQA (test) | 2.500 | Relaxed @5 % (Aug / Human) | 43,12 % (62,6 % / 23,6 %) | 43,80 % (64,8 % / 22,8 %) |
+| POPE (3 splits) | 9.000 | Macro Gen / Macro F1 | 76,82 % / 78,25 | 75,92 % / 79,40 |
+
+Desglose parcial de OCRBench (343/1000): Regular Text 78,0 % (+12 %), Artistic Text 68,0 % (el resto no consta en la información disponible).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repo ocupa 1,5 GB; model.safetensors 198 MB y model_merged.safetensors 860 MB, por lo que la inferencia en BF16 requiere aproximadamente 1-2 GB de memoria.
-- GPU recomendadas: Apple Silicon (MPS, entorno de evaluacion oficial); GPU de escritorio con al menos 2-4 GB de VRAM para PyTorch.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna con 4 GB o mas (RTX 3050, RTX 4090, etc.); en movil con el paquete MNN INT4/INT8.
-- Opciones de despliegue: MNN (paquete movil y app iOS), PyTorch con safetensors; vLLM, llama.cpp, Ollama o TGI no estan documentados en la informacion disponible.
-- Latencia y throughput: 55,2 tok/s en Apple Silicon MPS para texto puro; no se proporcionan datos de latencia para entrada multimodal.
+
+- VRAM estimada para inferencia: los tamaños de artefacto publicados son 401 MB (MNN INT8), 258 MB (MNN INT4), 315 MB (GGUF Q4_K_M + mmproj Q8_0), 198 MB (safetensors sin fusionar) y 860 MB (safetensors fusionado). Evaluación del modelo completa (399,3M) en bfloat16 en torno a 0,8 GB de pesos; no se especifican picos de VRAM.
+- GPU recomendadas: no disponibles explícitamente. La evaluación se realizó en Apple Silicon MPS; el despliegue móvil probado es en iPhone 17 Pro con MNN 3.6.2.
+- Cabida en GPU consumer: sí; por tamaño (0,3–0,4B parámetros) cualquier GPU con 2–4 GB de memoria puede ejecutarlo, pero no hay datos específicos de rendimiento en RTX 4090 u otras.
+- Opciones de despliegue: MNN (>=3.6.2) para iOS, llama.cpp (libmtmd) con GGUF, PyTorch con safetensors. vLLM, Ollama y TGI: no disponibles en la información proporcionada.
+- Latencia y throughput: no disponibles; la demo en iPhone 17 Pro muestra 9 turnos continuos en 61,7 s de vídeo sin métricas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| MNN-Pocket-0.3B-VL | ~412 M | 32K | Apache-2.0 | VLM bilingue zh/en, edge AI, modo texto puro exacto |
-| taobao-mnn/MNN-Pocket-0.3B | 310 M | 32K | no disponible | Modelo base solo texto, backbone congelado del anterior |
-| Alternativas VLM pequenos (p. ej. familia SmolVLM) | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Arquitectura / materiales | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| MNN-Pocket-0.3B-VL | SigLIP2-NaFlex + Qwen3 28L + LoRA | 413,7M sin fusionar / 399,3M fusionado | 32.000 | Apache-2.0 | Modelo evaluado; benchmarks de tabla de arriba |
+| MNN-Pocket-0.3B (base) | Qwen3 28L×896 | 310,0M | 32.000 | No disponible en la información | LLM base; solo texto |
+| Alternativas de 0,3B VLM | No disponible | No disponible | No disponible | No disponible | No constan modelos comparables en la información proporcionada |
+
+No se dispone de modelos comparables de la misma categoría (VLM edge de ~0,3B) en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Es un preview de investigacion (v1.0-preview) con alcance declarado honesto; el rendimiento en OCR y documentos es bajo en terminos absolutos (OCRBench 27,30 %, DocVQA 32,88 %).
-- La version movil puede leer mal texto pequeno y numeros de camiseta; los benchmarks corresponden al modelo PyTorch en Mac, no al build movil.
-- Riesgo de alucinacion mitigado parcialmente con POPE (F1 78,25), pero no eliminado; el modelo card incluye rechazo ante alucinaciones como objetivo, no como garantia.
-- Solo soporta chino e ingles; no hay datos de otros idiomas.
-- El contexto de 32K corresponde al LLM backbone; no se especifica el limite efectivo con imagenes.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base taobao-mnn/MNN-Pocket-0.3B no tiene licencia listada en la informacion disponible, lo que conviene verificar antes de produccion.
-- Sin datos de tool calling, agentes ni despliegue en servidores de inferencia estandar (vLLM, TGI).
+
+- Sesgos: no disponibles explícitamente; la ductilidad bilingüe zh/en puede producir respuestas en un idioma distinto al esperado y los sesgos del corpus se trasladan.
+- Riesgo de alucinación: POPE presenta 75,92 % de precisión Generativa y Macro F1 79,40, lo que indica que un 20 % de falsos positivos/negativos en detección de objetos; en OCRBench la puntuación global es 34,30 %, lejos de alta fiabilidad.
+- Limitación de idioma: solo chino e inglés; castellano y otras lenguas no constan como soportadas.
+- Limitación de hardware: el tamaño reducido (0,3B) implica un rendimiento bajo en razonamiento complejo y matemáticas visuales (AI2D 34,07 %).
+- Licencia: Apache-2.0 permite uso comercial sin restricciones adicionales; sin embargo, el modelo base taobao-mnn/MNN-Pocket-0.3B debe verificarse su licencia y la del encoder google/siglip2-base-patch16-naflex (Apache-2.0 en el repositorio, según la tarjeta).
+- Caveat de producción: la calidad de INT4 (paquete mnn/int4_384) no está cuantificada frente a INT8; los resultados de benchmarks fueron a bfloat16 sin cuantizar.
+- Repositorio: 3,8 GB, 122 descargas y 1 like; el alcance de parámetros está sin verificar según la ficha.
+- La demo en iPhone usa una versión de MNN 3.6.2 concreta; versiones anteriores pueden no cargar los paquetes.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Hippo0x0/MNN-Pocket-0.3B-VL
+
+- Modelo en Hugging Face: https://huggingface.co/Hippo0x0/MNN-Pocket-0.3B-VL
+- Repositorio GitHub: https://github.com/Hippo0x0/MNN-Pocket-0.3B-VL
+- Espacio interactivo: https://huggingface.co/spaces/Hippo0x0/MNN-Pocket-0.3B-VL
 - Modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
-- Codificador visual: https://huggingface.co/google/siglip2-base-patch16-naflex
-- Demo interactiva: https://huggingface.co/spaces/Hippo0x0/MNN-Pocket-0.3B-VL
-- Repositorio iOS: https://github.com/Hippo0x0/MNN-Pocket-0.3B-VL/tree/main/ios
-- Paquete MNN: https://huggingface.co/Hippo0x0/MNN-Pocket-0.3B-VL/tree/main/mnn/MNN-Pocket-0.3B-VL
-- Notas de despliegue: https://huggingface.co/Hippo0x0/MNN-Pocket-0.3B-VL/blob/main/mnn/README.md
-- Video demo: https://huggingface.co/Hippo0x0/MNN-Pocket-0.3B-VL/resolve/main/demo_cases/Pocket-VL-iPhone17Pro-ZH-EN.mp4
+- Encoder de visión: https://huggingface.co/google/siglip2-base-patch16-naflex
+- Vídeo demo: Pocket-VL-v1.0-iPhone17Pro-9Turns.mp4 (relativa al repositorio del modelo)
+- README MNN: mnn/README.md (relativo al repositorio del modelo)
+- README GGUF: gguf/README.md (relativo al repositorio del modelo)

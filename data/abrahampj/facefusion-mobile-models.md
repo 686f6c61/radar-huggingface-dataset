@@ -1,119 +1,109 @@
 # AbrahamPJ/facefusion-mobile-models
 
 ## Resumen
+FaceFusion Mobile model sets es una colección de pesos convertidos para FaceFusion Mobile, un port a Android de la ruta por defecto de face-swap de FaceFusion que se ejecuta íntegramente en el teléfono. El repositorio lo mantiene AbrahamPJ y no contiene modelos de lenguaje, sino una cadena de visión por computador formada por detector de caras, landmarker 2D, reconocedor facial, swapper, enhancer, lip syncer y un modelo de edición y animación facial basado en LivePortrait, junto con un clasificador de contenido obligatorio.
 
-FaceFusion Mobile model sets es una colección de modelos convertidos y optimizados para FaceFusion Mobile, un port para Android de la popular herramienta de intercambio de caras FaceFusion. El repositorio no contiene un modelo de lenguaje, sino un conjunto de redes neuronales especializadas (detección facial, landmarks, reconocimiento, intercambio de caras, mejora, sincronización labial y edición facial) empaquetadas para ejecutarse íntegramente en el dispositivo, sin conexión a servidores externos.
+La colección se organiza en dos conjuntos según el hardware: cuatro niveles de context binaries compilados para NPU de Qualcomm (arquitecturas Hexagon v68, v73, v79 y v81) y un conjunto ncnn para el resto de teléfonos, que se ejecuta en GPU mediante Vulkan con fallback a CPU. Los pesos se han convertido con QAIRT 2.49.0 usando cuantización W8A16 por canal en el caso de la NPU, mientras que el conjunto ncnn se almacena en fp16.
 
-El autor, AbrahamPJ, publica dos familias de artefactos: binarios de contexto compilados con QAIRT 2.49.0 para la NPU Hexagon de Qualcomm, organizados en cuatro niveles de arquitectura (v68, v73, v79, v81), y un conjunto alternativo en formato ncnn con almacenamiento fp16 para el resto de teléfonos, que se ejecuta sobre Vulkan con retroceso a CPU. La aplicación detecta el chip al arrancar y descarga automáticamente el conjunto adecuado; el usuario no elige y no debe mezclar niveles.
+Es relevante porque muestra un patrón de despliegue en dispositivo realista: el modelo se elige dinámicamente en el arranque según la arquitectura del SoC, el conjunto se descarga bajo demanda y cada archivo se valida con SHA256 antes de cargarse. El repositorio ocupa 6,2 GB y la aplicación selecciona automáticamente el nivel correspondiente, sin intervención del usuario.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso práctico de despliegue de visión por computador en el borde con cuantización W8A16 por canal y compilación de grafos para NPU; por otro, establece un patrón de empaquetado reproducible (manifiesto con SHA256, conjuntos por arquitectura, verificaciones de integridad) que resulta útil para cualquier proyecto que quiera llevar pipelines de imágenes a móviles de gama alta.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Redes convolucionales especializadas (YOLOFace, FAN 2D, ArcFace, HyperSwap, GPEN, Wav2Lip, LivePortrait) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de visión/audio, no de lenguaje) |
-| Tipos de cuantización | QAIRT W8A16 por canal (Hexagon); fp16 (ncnn) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | other / mixed-per-model; enlace a la licencia de FaceFusion |
-| Formato de pesos | binarios de contexto QAIRT (.bin) y pares .param/.bin de ncnn |
-| Tamaño del repositorio | 6,2 GB |
-| Pipeline | image-to-image |
-| Versión de QAIRT | 2.49.0 |
-| Niveles de contexto Hexagon | v68 (360,1 MB), v73 (360,6 MB), v79 (361,1 MB), v81 (355,4 MB) |
-| Conjunto ncnn | 604,1 MB |
-| Resolución de entrada | detector 640x640, swapper 256x256, enhancer 256x256, lipsync 96x96 |
+| Arquitectura | Cadena de modelos convolucionales y de red facial: detector tipo YOLO (YOLOFace), landmarker 2D FAN, reconocedor ArcFace, swapper HyperSwap, enhancer GPEN, lip syncer Wav2Lip y módulos LivePortrait. Las figuras QAIRT son grafos compilados, no modelos entrenados por el autor |
+| Parametros totales | No disponible (el repositorio publica tamaños de archivo y cargas por etapa, no recuento de parámetros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelos de visión, sin contexto textual) |
+| Tipos de cuantizacion | W8A16 por canal en los context binaries de NPU; fp16 en el conjunto ncnn; builds fp32 puntuales de compilación (por ejemplo, nsfw v79) |
+| Idiomas soportados | No disponible |
+| Licencia | other, "mixed-per-model"; enlace a la licencia de FaceFusion |
+| Formato de pesos | Context binaries de QAIRT para Hexagon (v68/v73/v79/v81) y pares .param/.bin de ncnn |
+
+Tamaños de los conjuntos publicados:
+
+| Conjunto | Descarga | Hardware destino |
+|---|---:|---|
+| v68 | 360,1 MB | Snapdragon 888 y anteriores, 8 Gen 1 o partes con menos de 8 MB de VTCM |
+| v73 | 360,6 MB | 8 Gen 2, 8 Gen 3 y partes v79 distintas del SM8750 |
+| v79 | 361,1 MB | Snapdragon 8 Elite (SM8750) |
+| v81 | 355,4 MB | Snapdragon 8 Elite Gen 5 |
+| ncnn/ | 604,1 MB | Cualquier otro teléfono, incluidos los no Qualcomm |
 
 ## Arquitectura y entrenamiento
+El conjunto no entrena modelos nuevos: convierte y empaqueta redes ya existentes de FaceFusion para ejecución en dispositivo. La ruta de inferencia encadena detección facial YOLOFace a 640x640, landmarks 2D con FAN, reconocimiento facial ArcFace con embedding de 512 dimensiones, intercambio de cara con HyperSwap a 256x256 y etapas opcionales de enhancer GPEN a 256x256, lip syncing Wav2Lip a 96x96 y edición/animación facial LivePortrait (cuatro módulos: feature, motion, gencut y mlp). Se incluye además un clasificador de contenido obligatorio con variantes nsfw v79, nsfwq y nsfwq2.
 
-El repositorio no entrena modelos propios: convierte y cuantiza los modelos por defecto del pipeline de intercambio de caras de FaceFusion. Cada nivel de Hexagon contiene seis componentes principales más el verificador de contenido: un detector facial YOLOFace a 640x640, un localizador de landmarks 2D FAN cortado en el nodo `heatmaps`, un reconocedor ArcFace que produce embeddings de 512 dimensiones, el intercambiador HyperSwap a 256x256 (demotado a fp32 antes de cuantizar), el mejorador GPEN a 256x256 y el sincronizador labial Wav2Lip a 96x96. Los modelos opcionales de edición y animación facial corresponden a LivePortrait y se distribuyen en cuatro ficheros que deben usarse juntos (`lp_feature_`, `lp_motion_`, `lp_gencut_`, `lp_mlp_`).
-
-La innovación técnica más destacable es la compilación de grafos QAIRT fijados a una arquitectura Hexagon concreta: un binario no carga en otra. El autor advierte explícitamente que el nivel de contexto no equivale a la arquitectura en tiempo de ejecución; por ejemplo, un Snapdragon 8 Gen 3 es silicio v73 que consume el nivel de contexto v68 pero necesita el runtime V73 incluido en el APK. La cuantización W8A16 por canal logra métricas de relación señal-ruido de despliegue medibles: 44,30 dB en el peor de seis casos retenidos para Wav2Lip (frente a 47,61 dB del build en coma flotante), 30,87 dB para el swapper y 38,23 dB para el enhancer. El mejorador GPEN se optimizó colapsando 18 bloques de desenfoque en una convolución agrupada, lo que redujo su latencia de 23,35 ms a 2,45 ms por cara en v79 sin pérdida de precisión.
+Los context binaries son grafos QAIRT compilados por arquitectura Hexagon, por lo que un binario no se carga en hardware distinto. La cuantización es W8A16 por canal, con la etapa HyperSwap degradada a fp32 antes de cuantizar. En el conjunto ncnn se almacena en fp16 y se ejecuta en GPU vía Vulkan con fallback a CPU. Detalles técnicos publicados: GPEN consume 8,57 GMAC por cara frente a 31,93 del swapper, y el lip syncer es un grafo de 143 nodos con convoluciones, ReLU y sumas.
 
 ## Capacidades
-
-- Detección facial en imágenes de 640x640 mediante YOLOFace.
-- Localización de landmarks faciales 2D con FAN, con corte de grafo en el nodo `heatmaps`.
-- Reconocimiento e identificación facial mediante embeddings de 512 dimensiones de ArcFace.
-- Intercambio de caras (face swap) a 256x256 con HyperSwap, con 31,93 GMAC por cara.
-- Mejora de detalle de la cara intercambiada con GPEN a 256x256, 8,57 GMAC por cara.
-- Sincronización labial con Wav2Lip: acepta una ventana de 200 ms de audio del propio clip como espectrograma mel de 80x16 junto al recorte facial con la mitad inferior en blanco.
-- Edición y animación facial con LivePortrait (cuatro subgrafos que deben usarse conjuntamente).
-- Verificación de contenido NSFW obligatoria, con tres variantes de fichero según arquitectura y versión de la app.
-- Ejecución totalmente en el dispositivo, sin llamadas de red en inferencia.
-- Aceleración por NPU Hexagon (QAIRT) o por GPU Vulkan con retroceso a CPU (ncnn).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje.
+- Intercambio de caras (face-swap) en imagen y vídeo, como tarea principal de image-to-image.
+- Detección de caras en imagen a resolución 640x640 con YOLOFace.
+- Extracción de landmarks faciales 2D con FAN y reconocimiento facial con embedding ArcFace de 512 dimensiones.
+- Mejora de detalle de la cara intercambiada con GPEN (etapa opcional) a 256x256.
+- Sincronización de labios con Wav2Lip: redibuja la boca a partir de una ventana de 200 ms de audio del propio clip, en forma de espectrograma mel 80x16, junto con el recorte facial.
+- Edición y animación facial mediante LivePortrait (cuatro módulos opcionales, usados en conjunto).
+- Comprobación de contenido obligatoria antes de producir la salida; un gate ausente es un fallo de inicialización para la aplicación.
+- Ejecución local en teléfono, con dos back-ends alternativos (NPU Qualcomm o ncnn/Vulkan).
+- No incluye generación de texto, razonamiento, código, tool calling ni capacidades multilingües.
 
 ## Casos de uso
-
-- Intercambio de caras en tiempo real en aplicaciones móviles: el conjunto v79 procesa un fotograma 720p en 75 ms sobre la NPU del Snapdragon 8 Elite, lo que permite previsualización fluida en la propia app sin enviar imágenes a un servidor.
-- Procesado por lotes de vídeo en el teléfono: con el conjunto ncnn a unos 325 ms por fotograma 720p, resulta viable convertir clips cortos en segundo plano manteniendo la privacidad del material original.
-- Sincronización labial de doblajes caseros: Wav2Lip redibuja la boca a partir del audio del propio clip con un coste de 1,03 ms por fotograma y 28 ms por segundo de audio en la preparación del mel, adecuado para vídeos de creadores que doblan su propio contenido.
-- Restauración de detalle en caras generadas: GPEN a 2,45 ms por cara en v79 corrige la pérdida de nitidez típica del intercambio a 256x256, útil en flujos de retoque fotográfico móvil.
-- Filtrado previo de contenido en apps de edición: el verificador NSFW obligatorio actúa como puerta de inicialización, de modo que una app de terceros puede reutilizar el mismo patrón para bloquear material no apto antes de mostrar resultados.
-- Prototipado de pipelines de visión en el borde: los pares `.param`/`.bin` de ncnn y los binarios QAIRT sirven como referencia para medir el impacto real de la cuantización W8A16 frente a fp16 en hardware móvil, comparando latencias y SNR entre ambas rutas.
-- Investigación sobre robustez de la cuantización: las métricas publicadas por componente (30,87 dB del swapper frente a 44,30 dB de Wav2Lip) permiten estudiar qué topologías toleran mejor la cuantización a 8 bits.
+- Filtros de cámara en tiempo real en Android: la aplicación mide la arquitectura del chip al arrancar y descarga el nivel v68/v73/v79/v81 adecuado, ejecutando el intercambio completo en el dispositivo sin subir vídeo a la nube.
+- Procesado de vídeo local para apps de edición: el conjunto ncnn permite ejecutar la misma cadena en teléfonos no Qualcomm mediante Vulkan, con fallback a CPU para las etapas que no admiten GPU.
+- Reemplazo de rostros en producción de contenidos sin salida de imágenes a servidores: el gate de contenido obligatorio descarta material no permitido antes de devolver el resultado.
+- Sincronización de labios automática en doblaje amateur: Wav2Lip redibuja la boca usando el audio del propio clip; el coste dominante es el preprocesado de audio, unos 28 ms por segundo de audio, no la inferencia (1,03 ms en v79).
+- Animación de retratos a partir de una fotografía: los cuatro módulos LivePortrait permiten aplicar movimiento facial sobre una imagen estática en el teléfono.
+- Investigación y benchmarking de cuantización en NPU: las métricas publicadas (SNR de despliegue de 44,30 dB para Wav2Lip, 30,87 dB para el swapper, 38,23 dB para el enhancer) sirven de referencia reproducible para comparar convertidores QAIRT.
+- Integración en pipelines de CI de aplicaciones Android: manifest.json con tamaño y SHA256 de cada archivo permite validar las descargas y detectar context binaries truncados antes de cargarlos.
 
 ## Benchmarks y rendimiento
 
-| Componente | Métrica | Valor |
-|---|---|---|
-| Wav2Lip (v79) | SNR de despliegue, peor de 6 retenidos | 44,30 dB (float: 47,61 dB) |
-| Wav2Lip (v79) | Latencia por fotograma | 1,03 ms |
-| Wav2Lip (v79) | Primera carga | 13 ms |
-| HyperSwap | SNR de despliegue | 30,87 dB |
-| GPEN | SNR de despliegue | 38,23 dB |
-| GPEN (v79) | Latencia por cara (build actual) | 2,45 ms |
-| GPEN (v79) | Latencia por cara (build anterior) | 23,35 ms |
-| HyperSwap | Carga computacional | 31,93 GMAC por cara |
-| GPEN | Carga computacional | 8,57 GMAC por cara |
-| Pipeline completo (v79, 720p) | Latencia por fotograma | ~75 ms |
-| Pipeline ncnn (8 Elite sin NPU, 720p) | Latencia por fotograma | ~325 ms |
-| ncnn frente a NPU | Concordancia del resultado | 42,7 dB |
+| Metrica | Valor |
+|---|---|
+| Latencia por fotograma 720p en Snapdragon 8 Elite con NPU | 75 ms |
+| Latencia por fotograma 720p en Snapdragon 8 Elite sin NPU (ncnn) | 325 ms |
+| Concordancia entre rutas NPU y ncnn | 42,7 dB |
+| SNR de despliegue Wav2Lip (peor de 6 held-out) | 44,30 dB (build float: 47,61 dB) |
+| Latencia Wav2Lip en v79 | 1,03 ms |
+| Primera carga Wav2Lip | 13 ms |
+| SNR de despliegue del swapper | 30,87 dB |
+| SNR de despliegue del enhancer | 38,23 dB |
+| GPEN por cara | 2,45 ms y 8,57 GMAC en v79 |
+| Swapper por cara | 31,93 GMAC |
+| Desplazamiento del estadístico del gate cuantizado | +0,087 hacia marcar contenido |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por tratarse de modelos de visión y audio.
+No se han publicado resultados de MMLU, HumanEval u otros benchmarks de modelos de lenguaje, porque el repositorio no contiene modelos de lenguaje.
 
 ## Requisitos de hardware
-
-- Almacenamiento: entre 355,4 MB y 361,1 MB para un nivel Hexagon, o 604,1 MB para el conjunto ncnn completo.
-- NPU: Qualcomm Hexagon con arquitectura v68, v73, v79 o v81; cada binario de contexto está fijado a una arquitectura y no carga en otra.
-- SoCs compatibles: Snapdragon 888 y anteriores, 8 Gen 1 y cualquier pieza con menos de 8 MB de VTCM usan v68; 8 Gen 2, 8 Gen 3 y piezas v79 distintas del SM8750 usan v73; Snapdragon 8 Elite (SM8750) usa v79; Snapdragon 8 Elite Gen 5 usa v81.
-- Alternativa sin NPU: cualquier teléfono, incluidos los no Qualcomm, puede usar el conjunto ncnn sobre Vulkan con retroceso a CPU; dos etapas quedan fijadas a CPU independientemente del teléfono.
-- Memoria: no disponible en la información proporcionada.
-- Despliegue: la app FaceFusion Mobile resuelve el conjunto en el arranque; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
-- Latencia observada: 75 ms por fotograma 720p en NPU v79 y 325 ms en ncnn sobre el mismo SoC con la NPU desactivada.
-- Verificación: `manifest.json` lista cada fichero con tamaño y SHA256; la app comprueba cada hash antes de usar nada.
+- Descarga por conjunto: 360,1 MB (v68), 360,6 MB (v73), 361,1 MB (v79), 355,4 MB (v81) y 604,1 MB (ncnn).
+- Hardware NPU compatible: Snapdragon 888 y anteriores, 8 Gen 1 y partes con menos de 8 MB de VTCM (v68); 8 Gen 2, 8 Gen 3 y partes v79 distintas del SM8750 (v73); Snapdragon 8 Elite SM8750 (v79); Snapdragon 8 Elite Gen 5 (v81).
+- Resto de teléfonos, incluidos los no Qualcomm: conjunto ncnn sobre Vulkan con fallback a CPU; dos etapas quedan fijadas en CPU independientemente del teléfono según la model card.
+- No se publican requisitos de VRAM ni GPUs de escritorio; los binarios Hexagon son específicos de arquitectura y no se cargan en otro hardware.
+- Despliegue: aplicación FaceFusion Mobile (APK con el runtime V73 incluido) y, para el conjunto alternativo, ncnn. No hay soporte anunciado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 75 ms por fotograma 720p en el NPU del Snapdragon 8 Elite y 325 ms con ncnn; enhancer a 2,45 ms por cara; Wav2Lip a 1,03 ms, más unos 28 ms por segundo de audio en el preprocesado.
+- Relación entre nivel de contexto y arquitectura de runtime: un 8 Gen 3 es silicio v73 que usa el nivel v68 pero necesita el runtime V73 que va en el APK.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FaceFusion Mobile model sets | Pipeline de face swap en el borde | no disponible | no aplica | other / mixed-per-model | Hugging Face, 6,2 GB |
-| FaceFusion (upstream) | Pipeline de face swap en escritorio | no disponible | no aplica | ver licencia de FaceFusion | GitHub |
-| InsightFace (ArcFace) | Reconocimiento facial | no disponible | no aplica | no disponible | Repositorio propio |
-| Wav2Lip original | Sincronización labial | no disponible | no aplica | no disponible | Repositorio propio |
-
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada: no se publican parámetros totales ni resultados de benchmarks frente a otros pipelines de intercambio de caras.
+| Modelo | Tipo | Ejecucion | Licencia | Notas |
+|---|---|---|---|---|
+| FaceFusion Mobile model sets (este) | Cadena de visión facial para Android | NPU Hexagon o ncnn/Vulkan | other, mixed-per-model | Incluye gate de contenido obligatorio y lip syncer; pesos en context binaries y ncnn |
+| FaceFusion upstream | Cadena facial de escritorio y servidor | GPU de escritorio | Enlazada en el repositorio | Usado como referencia de pipeline; el autor no publica numeros comparables de rendimiento |
+| Wav2Lip original | Lip syncer | GPU | No disponible | Requiere espectrograma mel de voz aislada; aqui se usa el audio tal cual se grabó |
+| ArcFace y GPEN originales | Reconocimiento facial y restauracion | GPU | No disponible | Integrados como etapas de la cadena, cuantizados en este repositorio |
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier evaluación con benchmarks de NLP carece de sentido.
-- Un binario de contexto Hexagon solo carga en la arquitectura para la que fue compilado; mezclar niveles o usar un fichero truncado provoca fallo en la carga, no un resultado degradado.
-- El nivel de contexto no coincide con la arquitectura en tiempo de ejecución: un 8 Gen 3 toma el nivel v68 pero requiere el runtime V73 del APK.
-- El verificador de contenido NSFW es obligatorio; la app trata su ausencia como fallo de inicialización, no como permiso para continuar sin comprobación.
-- El build cuantizado del verificador desplaza el estadístico de decisión unos +0,087 hacia el marcado, por lo que los niveles inferiores rechazan marginalmente más que v79.
-- Wav2Lip opera sobre el audio tal como se grabó: no se incluye el extractor de voz de 66,8 MB del pipeline original, de modo que un clip con música de fondo recibe una entrada distinta a la que esperaría el modelo upstream.
-- El conjunto ncnn tiene dos etapas fijadas a CPU en cualquier teléfono, lo que limita el rendimiento en dispositivos sin NPU utilizable.
-- La licencia es mixta por modelo y remite a la licencia de FaceFusion; debe revisarse componente a componente antes de uso comercial.
-- No se documentan sesgos demográficos ni tasas de alucinación o falsos positivos del detector y del verificador de contenido.
-- El uso de intercambio de caras conlleva riesgos legales y éticos en materia de consentimiento y suplantación; la ficha no avala usos distintos de los permitidos por la licencia.
+- El lip syncer se ejecuta sobre el audio tal como está grabado: upstream calcula el mel de la voz aislada tras un extractor de voz de 66,8 MB que no se ha convertido. En clips con música de fondo la entrada difiere de la que espera el modelo; con voz limpia ambos caminos coinciden.
+- Los context binaries están atados a la arquitectura Hexagon; cargar un binario en otro silicio falla, y un archivo truncado puede parecer válido hasta el momento de carga. Hay que verificar el SHA256 de manifest.json.
+- No se deben mezclar niveles; la aplicación selecciona el nivel midiendo el chip al arranque.
+- El gate cuantizado desplaza el estadístico unos +0,087 hacia marcar contenido, de modo que los niveles inferiores rechazan marginalmente más casos que v79.
+- La licencia es "mixed-per-model": cada modelo convertido puede tener su propia licencia, y no se detallan condiciones comerciales por etapa en la información disponible.
+- nsfw_v79.bin solo se compila para v79; nsfwq es una build superseded calibrada con un rango de entrada incorrecto y solo se mantiene para la app 0.2.1.
+- El conjunto ncnn triplica la latencia por fotograma respecto a la NPU (325 ms frente a 75 ms) y dos etapas permanecen fijadas en CPU.
+- El lip syncer no se ofrece para fotos ni clips sin audio, al no haber audio en el que condicionar.
+- No hay datos sobre sesgos demográficos, idiomas soportados ni resultados de calidad en condiciones reales más allá de las métricas de SNR de cuantización publicadas.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/AbrahamPJ/facefusion-mobile-models
-- FaceFusion Mobile (app Android): https://github.com/AbrahamPaulJ/facefusion-mobile
-- FaceFusion upstream: https://github.com/facefusion/facefusion
-- Licencia de FaceFusion: https://github.com/facefusion/facefusion/blob/master/LICENSE.md
+- https://huggingface.co/AbrahamPJ/facefusion-mobile-models
+- https://github.com/AbrahamPaulJ/facefusion-mobile
+- https://github.com/facefusion/facefusion
+- https://github.com/facefusion/facefusion/blob/master/LICENSE.md

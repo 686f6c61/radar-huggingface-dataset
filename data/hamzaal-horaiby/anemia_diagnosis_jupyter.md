@@ -2,76 +2,87 @@
 
 ## Resumen
 
-`HamzaAl-horaiby/Anemia_Diagnosis_Jupyter` es un repositorio publicado en Hugging Face por el usuario HamzaAl-horaiby bajo licencia Apache 2.0. Por el identificador y la ausencia de metadatos de pipeline, todo apunta a un cuaderno Jupyter (o los artefactos asociados) orientado al diagnostico de anemia, mas que a un modelo de lenguaje o de vision con pesos publicados y arquitectura documentada.
+Anemia_Diagnosis_Jupyter es un clasificador tabular de diagnóstico de anemia publicado por HamzaAl-horaiby en Hugging Face. No es un modelo neuronal: se trata de un `Random ForestClassifier` de scikit-learn con 100 árboles de decisión y `random_state=42`, entrenado sobre un conjunto de datos de recuentos hematológicos con 1.421 registros. El modelo predice la probabilidad de anemia (clase 1) a partir de cinco variables numéricas: sexo, hemoglobina, MCH, MCHC y MCV.
 
-La model card disponible es practicamente vacia: solo contiene la declaracion de licencia `apache-2.0` en formato YAML, sin descripcion, sin arquitectura, sin datos de entrenamiento ni resultados de evaluacion. El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica que no ha sido validado ni adoptado por la comunidad.
+El repositorio tiene 0 descargas y 1 like, fue creado el 22 de diciembre de 2026 y actualizado el 25 de diciembre de 2026. Todo el artefacto está orientado a demostraciones y material educativo: la model card se presenta en árabe, el autor declara que el uso es exclusivamente didáctico y de investigación, y no se publican métricas numéricas de precisión, sensibilidad ni F1 pese a que las etiquetas de la ficha las mencionan.
 
-Su relevancia actual es, por tanto, muy limitada como modelo listo para produccion. Resulta util unicamente como referencia de un experimento o trabajo academico de clasificacion diagnostica, y requeriria inspeccionar el contenido del repositorio (cuaderno, datasets y posibles pesos) antes de cualquier uso.
+Su relevancia es limitada fuera del ámbito didáctico: sirve como ejemplo reproducible de un flujo completo de clasificación médica tabular con scikit-learn (carga de CSV, imputación de nulos por mediana, split 80/20, serialización con pickle), pero no como componente de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Random Forest Classifier (scikit-learn), 100 árboles de decisión, `random_state=42` |
+| Parametros totales | No disponible (modelo arbóreo, no tiene parámetros en el sentido de una red neuronal) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (entrada tabular de 5 características numéricas) |
+| Tipos de cuantizacion | No disponible (no aplica a un modelo pickled de scikit-learn) |
+| Idiomas soportados | `ar`, `en` (según la model card; el modelo en sí no procesa texto) |
+| Licencia | Apache 2.0 en las etiquetas de Hugging Face; MIT en el frontmatter de la model card (discrepancia entre ambos campos) |
+| Formato de pesos | Pickle de scikit-learn (`anemia_model.pkl`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre del repositorio sugiere un flujo de trabajo en Jupyter Notebook para diagnostico de anemia, pero no se especifica si contiene un modelo entrenado (por ejemplo, un clasificador tabular, una red convolucional sobre imagenes de frotis sanguineo o un modelo de lenguaje), ni que libreria se emplea.
+El modelo es un ensamblado de bosque aleatorio con 100 árboles, entrenado con la librería scikit-learn. La entrada son cinco características numéricas: `Gender` (0 = varón, 1 = mujer), `Hemoglobin` en g/dL, `MCH` en pg, `MCHC` en g/dL y `MCV` en fL. La salida es binaria: 0 (sin anemia) o 1 (anemia).
 
-Tampoco hay datos sobre el conjunto de entrenamiento: numero de muestras, variables de entrada, procedencia del dataset, tecnicas de aumento de datos, validacion cruzada o metodos de ajuste fino. No consta el uso de RLHF, DPO ni ninguna innovacion tecnica destacable.
+El conjunto de datos empleado es `anemia.csv`, con 1.421 registros de los cuales 620 corresponden a casos positivos (43,6 %, una distribución razonablemente equilibrada). El conjunto se dividió mediante `train_test_split` con `test_size=0.2` y `random_state=42`, resultando 1.136 muestras de entrenamiento y 285 de test. Los valores ausentes se imputaron con la mediana. No se documenta número de divisiones, profundidad máxima, búsqueda de hiperparámetros ni ninguna técnica de regularización. No hay datos sobre calibración de probabilidades ni validación cruzada.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo ni matematicas.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se describe ningun modo especial (modo de razonamiento, vision, audio).
-- El unico indicio funcional es el proposito declarado en el nombre del repositorio: diagnostico de anemia mediante un cuaderno Jupyter.
+- Clasificación binaria tabular de anemia a partir de cinco variables hematológicas.
+- Estimación de probabilidad de clase (`predict_proba`) mediante el bosque aleatorio, aunque no se reporta calibración.
+- Tratamiento de entradas numéricas con valores faltantes ya imputados por mediana.
+- No procesa texto libre ni imágenes: no hay tokenizador, no hay pipeline multimodal ni visión.
+- No hay soporte de tool calling, function calling, agentes ni razonamiento multietapa.
+- No hay modo de razonamiento ni etiquetas think.
+- La salida está restringida a un vector de etiquetas (0/1) o probabilidades por clase.
 
 ## Casos de uso
 
-- Prototipado academico de clasificacion de anemia: el repositorio puede servir como punto de partida para reproducir un cuaderno de analisis exploratorio y entrenamiento de un clasificador sobre datos clinicos o hematologicos.
-- Docencia y formacion: util como ejemplo practico de un pipeline de ciencia de datos aplicado a un problema medico, siempre que se revise el contenido del cuaderno.
-- Auditoria de metodologia: permite inspeccionar decisiones de preprocesado y evaluacion en un caso de diagnostico, aunque no hay documentacion que las describa.
-- Base para comparativas internas: si el repositorio incluye pesos o predicciones, podria usarse como referencia de un experimento previo frente a modelos propios.
-- Analisis de reproducibilidad: al estar bajo Apache 2.0 y en formato cuaderno, facilita la revision del codigo por terceros.
-- No se recomienda su uso en entornos clinicos reales: no hay validacion, ni metricas, ni documentacion de seguridad, ni datos de sesgo.
+- Ejemplo docente de pipeline de machine learning clásico: el repositorio permite reproducir de principio a fin un flujo de clasificación binaria (carga, imputación, split, ajuste y serialización en pickle) en un Jupyter Notebook.
+- Prototipado de cribado exploratorio sobre datos de analíticas: dado un CSV con hemoglobina, MCV, MCH y MCHC, el modelo añade una columna binaria rápida para visualizar qué registros podrían indicar anemia.
+- Validación de pipelines de ingeniería de datos sanitarios: sirve como referencia mínima para comprobar que la ingesta, el escalado previo y el parseo de variables hematológicas se están haciendo correctamente en un pipeline más grande.
+- Comparación de algoritmos en asignaturas de ciencia de datos: al ser un Random Forest de 100 árboles, se puede contrastar fácilmente contra regresión logística, SVM o XGBoost sobre el mismo `anemia.csv`.
+- Pruebas de integración con servidores de inferencia tabular: el archivo `.pkl` se puede cargar en FastAPI, Streamlit o BentoML para validar que un endpoint de riesgo clínico funciona antes de sustituirlo por un modelo mayor.
+- Demostración de sesgos de datos médicos: el número reducido de registros (620 positivos) y la dependencia del sexo como variable permiten enseñar cómo el algoritmo captura disparidades entre varones y mujeres en valores de referencia de hemoglobina.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El autor define en las etiquetas métricas de `accuracy`, `precision`, `recall` y `f1`, pero no desglosa ninguna cifra en la model card ni publica matriz de confusión sobre las 285 muestras de test. Sin esos números no es posible valorar el comportamiento real del clasificador ni compararlo con alternativas.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tipo de modelo y sus parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no consta que el repositorio incluya pesos en formatos como GGUF, safetensors o similar; no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: 0 GB. Es un modelo de scikit-learn: la inferencia ocurre en CPU y no requiere aceleración por GPU.
+- GPU recomendadas: no aplica. El modelo no usa CUDA ni libraries de inferencia tensorial.
+- Cabe en cualquier portátil o microentorno con Python: el coste computacional es el de recorrer 100 árboles de profundidad reducida, con cinco variables por muestra.
+- Despliegue posible con Python estándar, `pickle`, `scikit-learn` y cualquier servidor HTTP (FastAPI, Flask, Streamlit). No hay soporte para vLLM, llama.cpp, Ollama ni TGI, porque esos motores asumen artefactos GGUF o formatos de transformers.
+- Latencia estimada: del orden de milisegundos por predicción en CPU. No se publica un informe de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no existir informacion sobre arquitectura, tamano ni tarea concreta, no es posible identificar alternativas comparables con rigor.
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Anemia_Diagnosis_Jupyter | Random Forest (scikit-learn) | 100 árboles | No aplica (tabular de 5 features) | No disponible | Apache 2.0 en etiquetas y MIT en frontmatter | Hugging Face, 0 descargas |
+| Random ForestClassifier base `anemia.csv` | Modelo sin notebook | No disponible | No aplica | No disponible | No disponible | Interno del notebook original |
+| Clasificadores clínicos tabulares con XGBoost o LightGBM | GBDT | No disponible | No aplica | No disponible | No disponible | No disponible como artefacto concreto |
+
+Los modelos comparables solo son publicaciones académicas o notebooks reutilizados, de los que no hay cifras públicas consistentes. No se identifican en la búsqueda alternativas verificables de la misma tarea con resultados publicados, por lo tanto la comparación de rendimiento queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion tecnica: no hay arquitectura, datos de entrenamiento ni metricas.
-- Riesgo de alucinacion y sesgos: no evaluables por falta de documentacion.
-- Ambito de aplicacion incierto: el nombre sugiere diagnostico de anemia, pero no se detalla el tipo de datos (tabulares, imagenes, texto clinico).
-- Sin validacion clinica publicada: no debe emplearse en decisiones medicas reales.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime de responsabilidad al usuario sobre el contenido del repositorio.
-- Repositorio sin adopcion (0 descargas, 1 like): no hay evidencia de uso ni de mantenimiento.
-- Fecha de creacion y actualizacion: 22 de diciembre de 2026, con una ventana de actualizacion de unos 32 minutos, lo que sugiere un repositorio recien creado y sin iteraciones posteriores.
+- La model card incluye un aviso explícito de que el modelo es solo para fines educativos y de investigación, y que no sustituye el diagnóstico médico ni la consulta con especialistas.
+- No se han publicado métricas de evaluación numéricas (`accuracy`, `precision`, `recall`, `f1`), por lo que no se puede afirmar su fiabilidad sobre nuevos datos.
+- El conjunto de evaluación tiene solo 285 muestras, de las cuales aproximadamente 124 serían positivas según la proporción del original (43,6 %); una sola clasificación errónea altera el F1 en más de un punto porcentual.
+- El autor declara licencia Apache 2.0 en las etiquetas de Hugging Face, pero la cabecera YAML de la model card dice MIT. Hay que resolver esa discrepancia antes de cualquier uso de código redistribuido.
+- La imputación por mediana se aplica sobre datos de entrenamiento y no se documenta si ese imputador se serializa junto al modelo; puede dar lugar a fugas y a resultados no reproducibles si se reutiliza fuera del notebook.
+- El modelo usa `Gender` como predictor, lo que introduce correlación espuria con las umbrales de referencia de hemoglobina por sexo y puede amplificar disparidades si se aplica en poblaciones distintas del dataset original.
+- No hay control de deriva ni calibración de probabilidades. Las probabilidades de `predict_proba` no son fiables como puntuaciones clínicas de riesgo.
+- No hay verificación externa ni validación sobre cohortes independientes; todo el informe se basa en el mismo `anemia.csv`.
+- El formato `pickle` supone un riesgo de seguridad conocido: solo debe cargarse desde fuentes de confianza.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/HamzaAl-horaiby/Anemia_Diagnosis_Jupyter
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/HamzaAl-horaiby/Anemia_Diagnosis_Jupyter
+- Documentación de scikit-learn: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html

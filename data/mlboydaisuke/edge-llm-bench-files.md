@@ -2,90 +2,94 @@
 
 ## Resumen
 
-`mlboydaisuke/edge-llm-bench-files` no es un modelo de lenguaje en sentido estricto, sino un repositorio de ficheros GGUF cuantizados creados para el proyecto [edge-llm-bench](https://github.com/john-rocky/edge-llm-bench), una herramienta de benchmarking que compara runtimes de inferencia en el borde (edge) ejecutando el mismo modelo con ficheros que almacenan cada grupo de pesos al mismo número de bits. El autor, mlboydaisuke, publica cuantizaciones Q4_0 (con variantes de embedding y head en Q8_0 o Q4_0) de una lista heterogénea de modelos base de distintos desarrolladores.
+`edge-llm-bench-files` es un repositorio de artefactos cuantizados publicado por el usuario mlboydaisuke, orientado a alimentar el proyecto edge-llm-bench, una herramienta que compara runtimes de inferencia en el borde (edge) con la condicion de que cada runtime use el mismo modelo con el mismo numero de bits por grupo de pesos. No es un modelo entrenado por el autor, sino una coleccion de ficheros GGUF y LiteRT-LM derivados de terceros.
 
-El repositorio agrupa cuantizaciones de modelos tan dispares como Qwen3-4B, Qwen3.5-4B, Qwen3.5-9B, Qwen3.8-27B, Gemma-4-26B-A4B-it, Ministral-3-8B-Instruct-2512, Granite-4.2-3B, LFM2.5-1.2B-Instruct/Thinking, G9v3-3B y otros, con un tamaño total de 85,5 GB. Los metadatos del Hub indican 2.988.656.640 parámetros de pesos completos, aunque esa cifra corresponde a un fichero concreto y no al conjunto del repositorio.
+El repositorio agrupa cuantizaciones de una veintena de modelos base de distintos fabricantes (Qwen, Liquid AI, IBM Granite, Mistral, Google Gemma, OpenBMB, NVIDIA, ai9stars), principalmente en el rango de 0,6B a 9B, con un caso de 27B. La mayoria de los ficheros son GGUF en cuantizacion Q4_0 con embeddings en Q4_0 o Q8_0, y tres ficheros son LiteRT-LM (int4, bloque 32) para ejecucion en CPU o NPU.
 
-Su relevancia es práctica: permite reproducir comparativas de rendimiento entre runtimes (llama.cpp, etc.) sin sesgos introducidos por diferencias de cuantización entre motores, algo útil para quien despliega LLMs en CPU, móviles o dispositivos con recursos limitados.
+Su relevancia es practica: facilita comparativas reproducibles de runtime (llama.cpp frente a LiteRT-LM) sobre pesos identicos por grupo de cuantizacion. El repositorio ocupa 92,1 GB y los metadatos del Hub indican 2.988.656.640 parametros en el conjunto de pesos, cifra agregada que no corresponde a un unico modelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (repositorio de cuantizaciones GGUF de múltiples modelos base; arquitectura heredada de cada modelo origen) |
-| Parámetros totales | 2.988.656.640 según metadatos del Hub (corresponde a un fichero concreto; el repo agrupa modelos de ~1B a ~27B) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo base de cada fichero) |
-| Tipos de cuantización | Q4_0 en cuerpo; embedding y head en Q8_0 o Q4_0 según fichero; tensores pequeños (normas) en F32 |
-| Idiomas soportados | No disponibles |
-| Licencia | Per-file (licencia heredada de cada modelo base: Apache-2.0 en la mayoría, LFM Open License v1.0 para los LFM2.5) |
-| Formato de pesos | GGUF |
+| Arquitectura | no disponible (coleccion de modelos base heterogeneos: familias transformer de Qwen, Granite, Gemma, Mistral, MiniCPM, Liquid y NVIDIA) |
+| Parametros totales | 2.988.656.640 segun metadatos del Hub (agregado del repo, no de un modelo unico) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (en el fichero LiteRT-LM de Qwen3-0.6B aparece `p1024_ekv2048` en el nombre: prefijo 1024, KV cache 2048) |
+| Tipos de cuantizacion | GGUF Q4_0 en cuerpo, con embeddings en Q4_0 o Q8_0, cabeza en Q4_0 o Q8_0 y tensores pequenos (normas) en F32; LiteRT-LM int4 con bloque de 32 |
+| Idiomas soportados | no disponibles |
+| Licencia | per-file, con enlace a la seccion Files del README; muchas entradas Apache-2.0 (Qwen, G9v3) |
+| Formato de pesos | GGUF, LiteRT-LM (.litertlm) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ningún modelo: redistribuye cuantizaciones GGUF derivadas de modelos base publicados por terceros (Qwen, Google, Mistral, IBM Granite, LiquidAI, NVIDIA, OpenBMB, ai9stars, ccore). Cada fichero se genera a partir de una revisión concreta del modelo origen, documentada en la model card con el hash de revisión y un `HOW_MADE.md` por carpeta que describe el proceso de cuantización.
+Este repositorio no aplica entrenamiento propio: cada fichero es una conversion cuantizada de un modelo publicado por terceros. El README documenta el revision hash exacto de cada modelo fuente y enlaza a un `HOW_MADE.md` por subcarpeta que describe el procedimiento de cuantizacion. Las cuantizaciones se construyen con criterios explicitos: cuerpo Q4_0, embeddings en Q4_0 o Q8_0 segun el fichero, cabeza ligada a los embeddings en algunos casos (Qwen3.5-4B, Qwen3.5-4B-3D-Coder, Qwen3-4B) o cuantizada por separado (Qwen3.8-27B, Qwen3.5-9B, Qwen3-1.7B, G9v3-3B), y tensores pequenos como las normas en F32.
 
-La innovación metodológica del proyecto edge-llm-bench es fijar el número de bits por grupo de pesos de forma consistente entre runtimes: cuerpo en Q4_0, embeddings y head en Q8_0 o Q4_0 según el fichero, y tensores pequeños como las capas de normalización en F32. De este modo, las diferencias de throughput o latencia observadas entre motores de inferencia reflejan la implementación del runtime y no artefactos de cuantización distinta. En algunos ficheros (Gemma-4-26B-A4B-it) el router de expertos se mantiene en F32, y en varios se elimina el encoder de visión o audio para dejar solo texto.
+Los ficheros LiteRT-LM incluidos son `gemma-4-E2B-it_int4_b32_gpuopt.litertlm`, `Qwen3.5-0.8B_int4_b32_gpuopt.litertlm` y `Qwen3-0.6B_qualcomm_npu_p1024_ekv2048_chatcal.litertlm`, este ultimo destinado a la NPU de un Snapdragon SM8850 y que requiere compilacion previa para ese chip. El autor reporta pruebas con llama.cpp b12986 en CPU x86-64 Linux y versiones b12359 y b12590 en Mac, y con litert-lm 0.21.0 en CPU x86-64 Linux. En el caso de Qwen3.5-0.8B conviene mantener el modo thinking desactivado, ya que con thinking activo puede repetirse en sus pensamientos y no llegar a responder. El repositorio tambien cubre granite-4.2-3b, granite-4.2-8b, Ministral-3-8B-Instruct-2512, gemma-4-26B-A4B-it, LFM2.5-1.2B-Instruct, LFM2.5-1.2B-Thinking, LFM2.5-2.6B, MiniCPM5-1B, MiniCPM5-2B, Nemotron-3.5-Bolt-E4B-BF16, Qwen3-0.6B y Qwen3.5-0.8B, aunque el extracto de la model card solo detalla la tabla de ficheros hasta granite-4.2-3b. Los ficheros de Qwen3.5-4B y Qwen3.5-9B son solo texto, sin codificador de vision.
 
 ## Capacidades
 
-- Generación de texto y conversación: los ficheros derivados de modelos `-Instruct` o `-it` conservan la capacidad conversacional del modelo base.
-- Razonamiento: los ficheros derivados de variantes `-Thinking` (LFM2.5-1.2B-Thinking) mantienen el modo de razonamiento del modelo origen, con etiquetas think.
-- Código: los ficheros derivados de modelos coder (Qwen3.5-4B-3D-Coder) conservan la capacidad de generación de código del origen.
-- Multilingüismo: depende del modelo base; no se documenta en esta ficha.
-- Visión y audio: explícitamente ausentes en varios ficheros (Qwen3.5-4B, Qwen3.5-9B, Ministral-3-8B, Gemma-4-26B-A4B-it), que se publican solo como texto, sin encoder de visión ni audio.
-- Tool calling y agentes: no documentado en este repositorio; depende del modelo base.
-- Ejecución en CPU: probado con llama.cpp b12986 sobre Linux x86-64 en CPU.
+- Ejecucion de inferencia en el borde: los ficheros estan pensados para correr en CPU x86-64 y Apple Silicon con llama.cpp, y en CPU o NPU de movil con litert-lm.
+- Comparativa de runtimes bajo condiciones controladas: la premisa del proyecto es comparar solo cuando cada runtime almacena cada grupo de pesos con el mismo numero de bits, lo que permite aislar diferencias de implementacion.
+- Generacion de texto conversacional: el README proporciona ejemplos de uso con `-p "Hello" -n 256` y la etiqueta `conversational` aparece en el repositorio.
+- Modo thinking en los modelos base que lo soportan (Qwen3.5-0.8B, LFM2.5-1.2B-Thinking); en Qwen3.5-0.8B el autor recomienda desactivarlo.
+- Ejecucion en NPU de Qualcomm: el fichero de Qwen3-0.6B esta preparado para la NPU del Snapdragon SM8850 tras compilacion para ese chip.
+- Compilacion de soporte en cabeceado 3D: `Qwen3.5-4B-3D-Coder` es gentileza de un tercero, orientado a generacion de codigo.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni multilingueismo especificas de estos ficheros.
 
 ## Casos de uso
 
-- Benchmarking de runtimes de inferencia en el borde: descargar un fichero GGUF concreto y ejecutarlo con llama.cpp, MLC, Ollama u otro motor para comparar throughput y latencia con condiciones de cuantización idénticas entre motores.
-- Validación de pipelines de cuantización: usar los ficheros como referencia reproducible para comprobar que una nueva versión de una herramienta de cuantización produce pesos equivalentes a los publicados.
-- Despliegue en dispositivos con recursos limitados: los ficheros de modelos de 1B a 4B en Q4_0 caben en memoria de móviles, Raspberry Pi o mini-PC sin GPU y permiten inferencia local.
-- Selección de modelo para una tarea concreta: comparar en el mismo hardware varios modelos base (Qwen3-4B frente a Granite-4.2-3B, por ejemplo) con cuantización homogénea para decidir cuál desplegar.
-- Reproducción de experimentos académicos: fijar el fichero GGUF y la revisión del modelo base para que los resultados de una evaluación sean reproducibles bit a bit.
-- Pruebas de regresión en CI: integrar `llama-cli` con un fichero pequeño (por ejemplo LFM2.5-1.2B-Instruct) en un pipeline para detectar degradaciones de calidad o de rendimiento tras actualizar el runtime.
-- Evaluación de modelos con modo de razonamiento en el borde: comparar LFM2.5-1.2B-Instruct frente a LFM2.5-1.2B-Thinking con la misma cuantización para medir el coste del modo thinking en dispositivos pequeños.
+- Benchmark de runtimes de borde: usar los pares GGUF y LiteRT-LM del mismo modelo para medir latencia y throughput de llama.cpp frente a litert-lm con pesos equivalentes por grupo, tal como propone edge-llm-bench.
+- Seleccion de modelo para dispositivos limitados: probar Qwen3-0.6B, Qwen3.5-0.8B o MiniCPM5-1B en Q4_0 para determinar el modelo minimo viable en un movil o mini-PC antes de fijar arquitectura.
+- Despliegue en moviles Snapdragon: compilar y ejecutar `Qwen3-0.6B_qualcomm_npu_p1024_ekv2048_chatcal.litertlm` en la NPU del SM8850 para inferencia local sin GPU externa.
+- Linea base de cuantizacion pura Q4_0: comparar `Q4_0-pure` frente a `Q4_0-head-emb-Q8_0` en el mismo modelo para medir la perdida de calidad atribuible a cuantizar embeddings y cabeza a 4 bits.
+- Generacion de codigo asistida en local: usar `Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf` con llama.cpp en CPU para autocompletado o explicacion de codigo en entornos sin GPU.
+- Reproduccion de experimentos academicos de cuantizacion: emplear las tablas y los `HOW_MADE.md` como referencia documentada de configuracion exacta de bits por tensor.
+- Evaluacion de modelos de 27B cuantizados en CPU: utilizar `Qwen3.8-27B-Q4_0-pure.gguf` o la variante con embeddings y cabeza en Q8_0 para medir si el coste de memoria justifica la calidad frente a modelos de 4B a 9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio está diseñado precisamente para producir esas comparativas mediante la herramienta edge-llm-bench, pero los números no se incluyen en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta notas de ejecucion, no puntuaciones: con llama.cpp b12986 en CPU x86-64 Linux, `gemma-4-E2B-it-Q4_0-pure.gguf` requirio anadir `-t 4` y, sin ese parametro, no dio respuesta en 280 segundos en una maquina Linux con la CPU bajo carga. En litert-lm 0.21.0, Qwen3.5-0.8B con thinking activo puede repetirse y no responder, y el proceso imprime numerosas lineas `ERROR: ... allow_blockwise was not true.` antes de la respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del fichero. Como referencia orientativa, un modelo de ~1B en Q4_0 ocupa del orden de 0,7-1 GB; uno de ~4B, del orden de 2,5-3 GB; uno de ~9B, del orden de 5-6 GB; uno de ~27B, del orden de 15-17 GB. Cifras aproximadas, no publicadas en la model card.
-- GPU recomendadas: no especificadas. El repositorio se probó en CPU x86-64 con llama.cpp b12986; los ficheros pequeños (1B-4B) son aptos para GPU de consumo (RTX 3060, RTX 4090) y para CPU; los de 9B y 27B requieren GPU con más memoria (RTX 4090 de 24 GB o superior para el de 27B en Q4_0).
-- Cabe en GPU de consumo: sí para los ficheros de 1B a 9B; el de 27B en Q4_0 entra ajustado en 24 GB.
-- Opciones de despliegue: llama.cpp (probado), y en general cualquier runtime compatible con GGUF (Ollama, llama-cpp-python, MLC, etc.), aunque el proyecto solo documenta llama.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: no disponible como cifra publicada. Por tamano de modelo en Q4_0, los modelos de 0,6B a 1,7B requieren del orden de unos pocos cientos de MB a 1 GB; los de 4B, unos 2,5 GB; los de 9B, unos 5 GB; el de 27B, en torno a 15 GB. Son estimaciones a partir del numero de parametros y no datos del repositorio.
+- GPU recomendadas: no se documentan. El autor reporta ejecuciones en CPU x86-64 Linux y en Mac (Apple Silicon, versiones b12359 y b12590 de llama.cpp).
+- Cabe en GPU de consumo: si para los modelos de hasta 9B en Q4_0; el fichero de 27B en Q4_0 no cabe en GPU de 8, 12 ni 16 GB y requiere 24 GB o descarga a RAM del sistema.
+- Opciones de despliegue: llama.cpp (probado con b12986, b12359 y b12590) y litert-lm 0.21.0 (requiere Python 3.11 o superior, instalable con `pip install litert-lm`).
+- Latencia y throughput: no disponibles; las unicas referencias son las notas de ejecucion descritas en la seccion de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Aspecto | edge-llm-bench-files | Repositorio GGUF oficial del modelo base (p. ej. Qwen/Qwen3-4B-GGUF) | Cuantizaciones comunitarias genéricas (TheBloke, bartowski) |
-|---|---|---|---|
-| Naturaleza | Colección de cuantizaciones para benchmarking entre runtimes | Cuantizaciones oficiales del modelo | Cuantizaciones comunitarias con múltiples métodos |
-| Consistencia de bits por grupo | Sí, fijada explícitamente por fichero | No garantizada entre métodos | Variable |
-| Cobertura de modelos | Múltiples familias (Qwen, Gemma, Granite, LFM, Mistral, etc.) | Un solo modelo | Uno o varios modelos |
-| Licencia | Per-file, heredada del modelo base | La del modelo base | La del modelo base |
-| Documentación del proceso | `HOW_MADE.md` por carpeta y revisión fijada | Variable | Variable |
+| Aspecto | edge-llm-bench-files | Qwen3-4B (original) | gemma-4-E2B-it (original) | Qwen3.5-0.8B (original) |
+|---|---|---|---|---|
+| Naturaleza | Coleccion de cuantizaciones y artefactos de benchmark | Modelo base publicado por Qwen | Modelo base publicado por Google | Modelo base publicado por Qwen |
+| Parametros | Metadatos agregados: 2.988.656.640 | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion |
+| Contexto | no disponible | no disponible | no disponible | no disponible |
+| Formato | GGUF y LiteRT-LM | safetensors (original) | safetensors (original) | safetensors (original) |
+| Licencia | per-file; Apache-2.0 en Qwen3-4B y G9v3-3B | Apache-2.0 | no disponible | no disponible |
+| Uso previsto | Comparar runtimes de borde con pesos equivalentes | Uso general | Uso general y vision | Uso general con thinking |
+
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: no debe citarse como modelo propio ni atribuirse capacidades que no herede del modelo base de cada fichero.
-- Licencia per-file: cada fichero hereda la licencia de su modelo origen (Apache-2.0 en la mayoría, LFM Open License v1.0 para los LFM2.5). Es obligatorio revisar el fichero `LICENSE` de cada carpeta antes de uso comercial.
-- Los metadatos de parámetros (2.988.656.640) corresponden a un fichero concreto, no al conjunto del repositorio; no deben usarse como cifra global.
-- Varios ficheros eliminan el encoder de visión o audio (Qwen3.5-4B, Qwen3.5-9B, Ministral-3-8B, Gemma-4-26B-A4B-it): no son aptos para tareas multimodales aunque el modelo base original sí lo sea.
-- El router de expertos de Gemma-4-26B-A4B-it se mantiene en F32, lo que aumenta el tamaño del fichero respecto a una cuantización pura Q4_0.
-- No se documentan idiomas soportados ni sesgos; deben consultarse en la model card del modelo base correspondiente.
-- Riesgo de alucinación: heredado del modelo base; no hay evaluación específica en este repositorio.
-- El repositorio ocupa 85,5 GB; la descarga selectiva de un solo fichero es la práctica recomendada.
-- Solo se documenta compatibilidad probada con llama.cpp b12986 en Linux x86-64; otros runtimes no están verificados por el autor.
+- La licencia es per-file: cada fichero hereda la licencia del modelo fuente y hay que consultar la tabla del README y el fichero LICENSE correspondiente antes de uso comercial. Las entradas Qwen y G9v3 son Apache-2.0; el resto de licencias no estan detalladas en el extracto disponible.
+- El repositorio no es un modelo: descargarlo completo supone 92,1 GB. Descargar solo las subcarpetas necesarias con `hf download` sobre rutas concretas.
+- La cifra de parametros de los metadatos del Hub (2.988.656.640) es un agregado, no el tamano de ningun modelo individual; no debe usarse en fichas de modelo.
+- Riesgo de alucinacion: no evaluado en la informacion disponible. Al ser cuantizaciones Q4_0 de modelos pequenos, la perdida de calidad frente al original no esta medida en el repositorio.
+- Qwen3.5-0.8B en LiteRT-LM puede entrar en bucle en modo thinking y no responder; se recomienda desactivarlo.
+- `gemma-4-E2B-it-Q4_0-pure.gguf` puede no responder en tiempos razonables en CPU cargada si no se limita el numero de hilos con `-t`.
+- El fichero de Qwen3-0.6B para NPU solo funciona tras compilacion para el Snapdragon SM8850 (paso 2 de su `HOW_MADE.md`); no es portable a otros chips sin recompilar.
+- Los ficheros GGUF de Qwen3.5-4B y Qwen3.5-9B son solo texto, sin codificador de vision: no sirven para tareas multimodales.
+- Idiomas soportados no documentados; la calidad multilingue de cada cuantizacion no esta verificada.
+- Los avisos `ERROR: ... allow_blockwise was not true.` de litert-lm no impiden la respuesta, pero complican el parseo de la salida en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/edge-llm-bench-files
 - Herramienta edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
-- Modelos base referenciados (selección):
+- Modelos base citados en la model card:
   - https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder
   - https://huggingface.co/Qwen/Qwen3-4B
   - https://huggingface.co/Qwen/Qwen3.8-27B
@@ -94,12 +98,16 @@ No se han publicado resultados de benchmarks en la información disponible. El r
   - https://huggingface.co/Qwen/Qwen3.5-9B
   - https://huggingface.co/ai9stars/G9v3-3B
   - https://huggingface.co/ibm-granite/granite-4.2-3b
+  - https://huggingface.co/ibm-granite/granite-4.2-8b
   - https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512
   - https://huggingface.co/google/gemma-4-26B-A4B-it
+  - https://huggingface.co/google/gemma-4-E2B-it
   - https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
   - https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
   - https://huggingface.co/LiquidAI/LFM2.5-2.6B
   - https://huggingface.co/openbmb/MiniCPM5-1B
   - https://huggingface.co/openbmb/MiniCPM5-2B
-  - https://huggingface.co/ibm-granite/granite-4.2-8b
   - https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+  - https://huggingface.co/Qwen/Qwen3-0.6B
+  - https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Documentacion interna de cada fichero: ficheros `HOW_MADE.md` en cada subcarpeta del repositorio, por ejemplo https://huggingface.co/mlboydaisuke/edge-llm-bench-files/blob/main/Qwen3-0.6B/HOW_MADE.md

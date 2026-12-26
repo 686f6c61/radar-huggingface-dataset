@@ -2,109 +2,96 @@
 
 ## Resumen
 
-Ask Lattice v1 (QFM, Quantum Field Machine) es un artefacto publicado por webXOS en Hugging Face bajo licencia MIT que, pese a su etiquetado como modelo, no es una red neuronal con pesos entrenados. Se trata de una aplicación de un solo archivo HTML que implementa un pipeline de agente cognitivo local-first ejecutado íntegramente en el navegador: tokeniza la consulta, enriquece términos con un diccionario, lanza consultas concurrentes a seis fuentes OSINT sin clave, recupera memoria de interacciones previas desde IndexedDB y compone una respuesta mediante un endpoint LLM opcional o un sintetizador local.
+Ask Lattice v1 (también denominado Quantum Field Machine, QFM) es un agente cognitivo autocontenido en un único archivo HTML desarrollado por webXOS. No es un modelo de lenguaje con pesos entrenados al uso: es un pipeline en JavaScript que combina enriquecimiento de diccionario, consultas OSINT concurrentes a seis fuentes sin clave de API, memoria persistente en IndexedDB (denominada "engram memory") y etapas de LLM opcionales con un sintetizador local de respaldo. Su propuesta es ejecutar todo el flujo en el navegador, sin GPU y sin matrices de atención, con un rendimiento declarado de alrededor de 200 tokens por segundo.
 
-El autor lo presenta como una alternativa a la atención ("attention-alternative") y afirma alcanzar unos 200 tokens por segundo en navegador sin GPU ni matrices de atención, aunque no se aportan mediciones reproducibles ni definición operativa de esa métrica. La relevancia del proyecto reside en su ingeniería de robustez (circuit breakers por fuente, caché en dos capas con TTL por prefijo, deduplicación de peticiones en vuelo, bucle de renderizado a prueba de excepciones) más que en capacidades de modelado.
+El proyecto se publica como repositorio estático (`sdk: static`) bajo licencia MIT y se actualizó por última vez el 18 de diciembre de 2026. Su relevancia radica en explorar una alternativa "local-first" y de cero dependencias para agentes de búsqueda y síntesis documental: el estado, la caché y la memoria viven en el propio navegador del usuario, con circuit breakers por fuente, TTL por prefijo de clave y un bucle de renderizado tolerante a fallos.
 
-No hay parámetros, contexto, vocabulario ni corpus de entrenamiento: cualquier evaluación debe tratar el artefacto como software de orquestación en el cliente, no como un modelo de lenguaje. El repositorio registra cero descargas y un único "like" en el momento de redactar esta ficha.
+No dispone de parámetros, contexto en tokens ni cuantizaciones en el sentido habitual de un modelo de lenguaje; las especificaciones que siguen reflejan la información publicada en la model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de agente en JavaScript dentro de un único archivo HTML; sin red neuronal ni matrices de atención |
-| Parametros totales | no disponible (no aplica; no se publican pesos) |
+| Arquitectura | Pipeline en JavaScript de nueve etapas (tokenización, enriquecimiento de diccionario, fan-out OSINT, recall de engramas, etapas LLM `pre`/draft/`post`, visualización y commit); sin matrices de atención |
+| Parametros totales | no disponible (no es un modelo con pesos propios; el sintetizador local es de respaldo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como contexto de modelo; límite operativo de prompt de 400 caracteres y 12 tokens únicos no stopword |
-| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
-| Idiomas soportados | Diccionario únicamente en inglés; resto de etapas sin declaración de idiomas |
+| Longitud de contexto | no disponible; el prompt se limita a 400 caracteres y 12 tokens únicos no stopword |
+| Tipos de cuantizacion | no aplica (no hay pesos que cuantizar) |
+| Idiomas soportados | diccionario en inglés únicamente; idiomas de generación no disponibles |
 | Licencia | MIT |
-| Formato de pesos | no disponible; el artefacto es un archivo `.html` autocontenido |
-| Autor | webxos |
-| Fecha de creación | 2026-11-19 |
-| Última actualización | 2026-11-19 |
-| Dependencias externas | Cero dependencias JS; requiere `fetch`, `Promise`, `Map`/`Set`, `IndexedDB`, `requestAnimationFrame` y `AbortController` |
-| Navegadores soportados | Chrome/Edge 88+, Firefox 85+, Safari 14+, Opera 74+ y equivalentes móviles |
-| Almacenamiento | LRU en memoria (256 entradas) + IndexedDB (`qfm-store` → `kv`) |
+| Formato de pesos | no aplica; distribución como archivo HTML único (`ask-lattice-v1.html`) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento. El sistema es un pipeline determinista de nueve etapas con comprobación de cancelación en cada frontera de `await`. La tokenización sanea el prompt (tope de 400 caracteres, máximo 12 tokens únicos no stopword); el enriquecimiento de diccionario resuelve palabras en bloques de cuatro con un presupuesto de 12 segundos y un mapa de deduplicación en vuelo; el abanico OSINT consulta en paralelo Semantic Scholar, OpenAlex, Stack Exchange, Wikipedia, DuckDuckGo y Open Library con timeouts por fuente, ranking por peso de fuente, decaimiento por posición y solapamiento con términos del prompt, y circuit breaker por fuente. La recuperación de engramas escanea el espacio de nombres `e:` buscando prompts con solapamiento de palabras ≥ 0,20. Las etapas LLM intentan primero un endpoint de solo sesión y, si falla, recurren a un sintetizador local que construye un plan y un ensayo a partir de los datos reales de la ejecución. El borrador se emite en streaming hacia un campo visual en canvas y la ejecución se persiste como engrama.
+El sistema ejecuta un pipeline de nueve etapas con cancelación comprobada en cada frontera `await`. La tokenización sanea el prompt (límite de 400 caracteres, máximo 12 tokens únicos no stopword). El enriquecimiento de diccionario resuelve palabras en bloques de cuatro con un presupuesto de 12 segundos y un mapa de deduplicación de peticiones en vuelo. El fan-out OSINT consulta en paralelo Semantic Scholar, OpenAlex, Stack Exchange, Wikipedia, DuckDuckGo y Open Library, con timeouts por fuente, ranking por peso de fuente, decaimiento por posición y solapamiento con los términos del prompt, y un circuit breaker por fuente. El recall de engramas escanea el espacio de nombres `e:` buscando prompts con solapamiento de palabras mayor o igual a 0,20. Las etapas LLM intentan primero un endpoint de sesión y caen a un sintetizador local que construye un plan y un ensayo a partir de datos reales de la ejecución; después se transmite un borrador al campo visual y se confirma la ejecución en la memoria de engramas.
 
-La innovación técnica real está en la gestión de fallos. El circuit breaker distingue fallos recuperables (errores HTTP, timeouts: 3 fallos → 45 s de enfriamiento) de `TypeError` de `fetch` por CORS o red inalcanzable, clasificado como `UNSUPPORTED` y fijado 10 minutos. Las lecturas de salud del breaker son puras y no reinician estado. El bucle de renderizado envuelve todo dibujo en `try/catch/finally` y reprograma `requestAnimationFrame` incondicionalmente, de modo que una excepción de dibujo no puede matar la visualización. Las notas de progreso y de fallo comparten línea con guarda de severidad: una nota de menor severidad nunca sobrescribe un fallo activo. Cada operación de IndexedDB está protegida con un plazo de 1,5 segundos.
-
-La caché es de dos niveles con TTL por prefijo: engramas `e:` 30 días en ambas capas; `llm:` 3 días con tope dependiente de etapa; entradas positivas de diccionario `w:` 7 días en ambas capas; entradas negativas `w:` 5 minutos solo en IndexedDB y nunca promovidas al LRU. Las ejecuciones offline no escriben entradas `w:` y los aciertos truncados de la etapa `post` se rechazan.
+No existe entrenamiento con datos ni ajuste por RLHF/DPO: el comportamiento proviene del código del pipeline y, opcionalmente, de un endpoint LLM externo de sesión. El almacenamiento es de dos niveles, con un LRU en memoria de 256 entradas respaldado por IndexedDB (`qfm-store` → `kv`). Los TTL dependen del prefijo de clave: engramas 30 días, caché LLM 3 días, entradas positivas de diccionario 7 días y negativas 5 minutos; las negativas solo viven en IndexedDB y nunca se promocionan al LRU, y las ejecuciones offline no escriben entradas de diccionario. Cada operación de IndexedDB tiene un límite de 1,5 segundos. El circuit breaker distingue fallos recuperables (errores HTTP, timeouts: 3 fallos → 45 segundos de enfriamiento) de `TypeError` de `fetch` (CORS o red inalcanzable: 10 minutos en estado `UNSUPPORTED`). El bucle de renderizado envuelve todo el dibujo en try/catch/finally y reprograma `requestAnimationFrame` de forma incondicional, de modo que un error de dibujo no puede matar la visualización.
 
 ## Capacidades
 
-- Orquestación de consultas OSINT concurrentes contra seis fuentes sin clave de API, con ranking ponderado y circuit breaker por fuente.
-- Enriquecimiento léxico en inglés mediante dictionaryapi.dev, con deduplicación de peticiones concurrentes para la misma palabra.
-- Memoria de ejecuciones previas (engramas) con recuperación por solapamiento de palabras y TTL de 30 días.
-- Composición de respuestas en dos modos: endpoint LLM opcional de solo sesión o sintetizador local que genera plan y ensayo a partir de los datos de la ejecución.
-- Streaming de borrador hacia una visualización de campo tipo lattice y forma de onda reactiva a actividad.
-- API JavaScript expuesta: `QFM.version`, `QFM.dumpState()`, `QFM.Pipeline.run(prompt)`, `QFM.Pipeline.cancel()`, `QFM.resolveWord(word)`, `QFM.rankedOsintFan(query)` y `QFM.getFanHealth()`.
-- Cancelación cooperativa en cada frontera de `await`.
-- Sin soporte declarado de tool calling, function calling, agentes multi-paso genéricos, visión, audio de entrada ni modo de razonamiento extendido.
+- Búsqueda y síntesis documental mediante consultas OSINT concurrentes a seis fuentes académicas y enciclopédicas sin clave de API.
+- Enriquecimiento léxico de términos mediante diccionario en línea con deduplicación de peticiones concurrentes.
+- Memoria persistente de ejecuciones (engramas) en IndexedDB con recuperación por solapamiento de palabras y TTL de 30 días.
+- Etapas LLM encadenadas (`pre` plan, borrador en streaming, `post` ensayo DEEP) con endpoint opcional de sesión y sintetizador local de respaldo.
+- Visualización en tiempo real mediante campo de retícula y forma de onda reactiva a audio en canvas.
+- Ejecución 100 % en navegador, sin backend ni GPU, con capacidades declaradas de Chrome/Edge 88+, Firefox 85+, Safari 14+ y Opera 74+, incluyendo equivalentes móviles.
+- API JavaScript expuesta: `QFM.version`, `QFM.dumpState()`, `QFM.Pipeline.run()`, `QFM.Pipeline.cancel()`, `resolveWord()`, `rankedOsintFan()` y `getFanHealth()`.
+- No dispone de tool calling, function calling, razonamiento multi-paso autónomo, visión ni audio de entrada; el término "audio-reactive" se refiere a la visualización.
 
 ## Casos de uso
 
-- Investigación documental ligera en el navegador: un periodista o estudiante lanza una consulta y obtiene en una sola pantalla resultados agregados y rankeados de Semantic Scholar, OpenAlex, Wikipedia y Open Library, sin instalar nada ni gestionar claves de API.
-- Despliegue en entornos con restricciones de instalación: al ser un HTML único sin dependencias, puede servirse desde un recurso estático compartido, un USB o una intranet, útil en equipos donde no se permite instalar software.
-- Prototipado de interfaces de agente con memoria: el patrón de engramas en IndexedDB con TTL por prefijo sirve como referencia para construir recall de conversaciones previas en aplicaciones web sin backend.
-- Demostración didáctica de tolerancia a fallos: los circuit breakers diferenciados, la deduplicación en vuelo y las guardas de severidad son un caso de estudio concreto para enseñar patrones de resiliencia en clientes web.
-- Visualización reactiva de actividad: el campo lattice y la forma de onda pueden reutilizarse como componente de monitorización de pipelines asíncronos en tiempo real dentro de una página.
-- Consulta offline con degradación controlada: si la red falla, el sintetizador local sigue produciendo un plan y un ensayo a partir de los datos disponibles, lo que permite demostraciones en ferias o aulas sin conectividad fiable.
-- Base para experimentos de "atención alternativa": quien quiera contrastar empíricamente la afirmación de 200 tokens/s puede instrumentar `QFM.Pipeline.run` y medir latencias por etapa, aunque el artefacto no implementa un mecanismo de atención propiamente dicho.
+- Investigación rápida de un término técnico: dado un prompt acotado, el pipeline resuelve la definición, consulta Semantic Scholar y OpenAlex y devuelve un ensayo con enlaces a fuentes reales; es adecuado porque el ranking pondera peso de fuente y solapamiento con el prompt.
+- Asistente de estudio sin instalación: el archivo HTML se abre directamente en el navegador y funciona offline con el sintetizador local; la memoria de engramas conserva consultas previas durante 30 días para recuperarlas por similitud léxica.
+- Panel de exploración visual para demos y presentaciones: el campo de retícula y la forma de onda reactiva en canvas permiten mostrar el progreso de la búsqueda en vivo, con un bucle de renderizado que no se rompe ante excepciones de dibujo.
+- Cliente de búsqueda con tolerancia a fallos de red: el circuit breaker por fuente evita que una API caída bloquee la ejecución, con enfriamientos de 45 segundos para fallos recuperables y de 10 minutos para problemas de CORS.
+- Herramienta interna de análisis OSINT en estaciones de trabajo restringidas: al no requerir backend ni clave de API, se puede distribuir como un archivo único en entornos donde no se permiten instalaciones.
+- Educación sobre navegadores y arquitecturas local-first: el código expone de forma didáctica caché LRU, TTL por prefijo, deduplicación de peticiones y almacenamiento IndexedDB con límites de tiempo.
+- Integración embebida mediante la API JS (`QFM.Pipeline.run`) en prototipos de páginas web que necesiten un flujo de búsqueda y resumen sin servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única cifra de rendimiento declarada por el autor es "alrededor de 200 tokens por segundo en un navegador", sin especificar hardware, navegador, longitud de salida, método de medición ni si incluye latencia de red de las fuentes OSINT. No se aportan resultados de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estandarizada, lo cual es coherente con la ausencia de pesos de modelo.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento declarado por el autor es de aproximadamente 200 tokens por segundo en el navegador, sin GPU y sin matrices de atención. No se han publicado mediciones de precisión, comparaciones con modelos de lenguaje ni números de calidad de la síntesis.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia ocurre en CPU del navegador y no hay pesos que cargar en memoria de GPU.
-- GPU recomendadas: ninguna; el autor afirma explícitamente "No GPU".
-- GPU de consumo: irrelevante para el funcionamiento; cualquier equipo con un navegador de la lista soportada es suficiente.
-- Memoria del sistema: no especificada; depende del navegador y del tamaño de la caché LRU (256 entradas) y del almacenamiento IndexedDB.
-- Opciones de despliegue: servir el archivo `ask-lattice-v1.html` desde cualquier servidor estático, CDN, intranet o sistema de archivos local; también existe una instancia alojada en agentowl.netlify.app. No aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor declara unos 200 tokens/s en navegador, sin metodología publicada. La latencia real estará dominada por las llamadas de red a las seis fuentes OSINT y por el endpoint LLM opcional; cada operación de IndexedDB está acotada a 1,5 segundos.
-- Restricciones de red: las fuentes dependen de CORS; `arxiv` fue eliminado por falta de CORS (fix N-2) y los `TypeError` de `fetch` se clasifican como no soportados durante 10 minutos.
+- VRAM: no aplica; el sistema no usa GPU y ejecuta todo en CPU mediante JavaScript del navegador.
+- Hardware recomendado: cualquier dispositivo con un navegador moderno (Chrome/Edge 88+, Firefox 85+, Safari 14+, Opera 74+ o equivalentes móviles) que soporte `fetch`, `Promise`, `Map`/`Set`, `IndexedDB`, `requestAnimationFrame` y `AbortController`.
+- No requiere instalación de servidores, runtimes de Python ni runtimes de inferencia (vLLM, llama.cpp, Ollama, TGI no aplican).
+- Almacenamiento: IndexedDB (`qfm-store` → `kv`) sobre el dispositivo del usuario; en navegación privada, donde IndexedDB no está disponible, la sesión pasa a ser solo en memoria.
+- Red: necesaria para el enriquecimiento de diccionario y las fuentes OSINT, salvo en ejecución offline con el sintetizador local; las fuentes dependen de CORS.
+- Rendimiento declarado: aproximadamente 200 tokens por segundo en el navegador; no se dispone de cifras de latencia por etapa.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Ask Lattice v1 (QFM) | Modelo LLM pequeño cuantizado (p. ej. familia Llama/Qwen de 3-8B en GGUF) | Framework de agentes en navegador (p. ej. WebLLM) |
-|---|---|---|---|
-| Naturaleza | Pipeline JS de orquestación OSINT en un HTML | Red neuronal con pesos publicados | Runtime de inferencia de LLM en el navegador |
-| Parámetros | No aplica | Miles de millones | Depende del modelo cargado |
-| Contexto | 400 caracteres / 12 tokens de prompt | Miles de tokens | Depende del modelo |
-| Pesos y cuantización | No hay | safetensors, GGUF, AWQ, etc. | GGUF/MLC según runtime |
-| Ejecución | CPU del navegador, sin GPU | GPU o CPU según cuantización | WebGPU o WASM |
-| Memoria persistente | Engramas en IndexedDB con TTL | No incluida | No incluida por defecto |
-| Licencia | MIT | Variables (a menudo permisivas con condiciones) | Variables |
-| Madurez y adopción | 0 descargas, 1 like | Ecosistema amplio y medido | Ecosistema en crecimiento con benchmarks públicos |
+| Proyecto | Naturaleza | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ask Lattice v1 (webXOS) | Agente local en HTML único con fan-out OSINT y memoria IndexedDB | no disponible (sin pesos propios) | prompt limitado a 400 caracteres y 12 tokens | MIT | Repositorio de Hugging Face (archivo único) |
+| Llama.cpp / Ollama | Runtimes locales de inferencia sobre pesos GGUF | según el modelo cargado | según el modelo cargado | MIT (runtime) | Amplia, con pesos de terceros |
+| WebLLM | Inferencia de LLM en navegador mediante WebGPU | según el modelo cargado | según el modelo cargado | MIT (proyecto) | Requiere GPU/WebGPU |
+| Perplexity / motores de búsqueda generativa | Servicios de búsqueda y síntesis con LLM en servidor | no disponible | no disponible | propietaria | Solo servicio en la nube |
 
-La comparación solo es válida en la categoría "asistente local en navegador". Frente a un LLM real, Ask Lattice no genera lenguaje por sí mismo: depende de un endpoint externo o de un sintetizador plantillado. Frente a runtimes como WebLLM, no ejecuta pesos en el dispositivo. No se dispone de datos para comparar rendimiento en tareas de razonamiento o código, porque el artefacto no las aborda.
+La comparación con modelos de lenguaje de pesos abiertos no es directa: Ask Lattice v1 no es un modelo de lenguaje, sino una orquestación en navegador con fuentes externas, por lo que las categorías de parámetros y contexto no son equivalentes.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no hay pesos, entrenamiento, tokenizador BPE ni evaluación de capacidades lingüísticas. Presentarlo como modelo en una comparativa técnica sería incorrecto.
-- La afirmación de "200 tokens/s" y de "attention-alternative" carece de definición operativa y de metodología de medición publicada; debe tratarse como marketing hasta que se reproduzca.
-- Límite de prompt de 400 caracteres y 12 tokens únicos no stopword, lo que restringe severamente cualquier consulta compleja.
-- Diccionario solo en inglés; no hay declaración de idiomas soportados en el repositorio ni en la model card.
-- Dependencia de CORS en las seis fuentes externas; fuentes caídas o sin CORS degradan la respuesta. `arxiv` ya fue retirado por este motivo.
-- El endpoint LLM es de solo sesión y opcional; sin él, la calidad de la respuesta recae en un sintetizador local que compone plan y ensayo a partir de datos de ejecución, no de conocimiento paramétrico.
-- IndexedDB no está disponible en navegación privada, lo que desactiva la memoria de engramas y parte de la caché.
-- Riesgo de alucinación estructural: el sintetizador local puede presentar texto fluido sin respaldo en las fuentes recuperadas; conviene verificar las citas devueltas por el abanico OSINT.
-- Sesgos: no evaluados ni documentados; el ranking por peso de fuente y solapamiento de términos puede sobrerrepresentar fuentes concretas.
-- Licencia MIT permite uso comercial, pero las fuentes externas consultadas tienen sus propias condiciones de uso y atribución que el integrador debe respetar.
-- Adopción prácticamente nula (0 descargas, 1 like) y sin issues ni auditoría de terceros; no hay evidencia de uso en producción.
-- Las etiquetas del repositorio (`quantum-field-machine`, `cognitive-lattice`) no describen un formalismo cuántico ni un mecanismo cognitivo verificable; son nombres de producto.
+- Sin backend y sin pesos propios: la calidad de la síntesis depende del endpoint LLM de sesión o del sintetizador local, que es un generador de respaldo basado en los datos de la ejecución, no un modelo de lenguaje entrenado.
+- Las fuentes OSINT dependen de CORS; la fuente `arxiv` se eliminó por ausencia de cabeceras CORS y los `TypeError` de `fetch` se clasifican como `UNSUPPORTED` durante 10 minutos.
+- El prompt está muy acotado: 400 caracteres y 12 tokens únicos no stopword, lo que limita consultas complejas.
+- El diccionario es exclusivamente en inglés; el comportamiento multilingüe no está documentado.
+- El endpoint LLM es solo de sesión: no se persiste configuración entre sesiones.
+- En navegación privada, IndexedDB no está disponible y la sesión se reduce a memoria volátil, perdiendo engramas y caché.
+- No hay que confundir "audio-reactive" con capacidad de audio: se refiere a la visualización reactiva en canvas.
+- Riesgo de resultados de baja calidad o desactualizados según las fuentes consultadas en tiempo real; no hay validación de la veracidad de las respuestas del endpoint LLM externo.
+- Licencia MIT: uso comercial y modificaciones permitidas con la atribución correspondiente; no se documentan restricciones adicionales.
+- No se han publicado evaluaciones de precisión ni sesgos; el proyecto registra 0 descargas y 1 like en Hugging Face, por lo que la madurez y el soporte comunitario son muy limitados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/webxos/ask-lattice-v1
-- Archivo único del artefacto: https://huggingface.co/webxos/ask-lattice-v1/blob/main/ask-lattice-v1.html
-- Demo alojada: https://agentowl.netlify.app/asklattice
-- Página de la familia OWL: https://agentowl.netlify.app
-- Sitio del autor webXOS: https://webxos.netlify.app
-- Fuentes externas consultadas por el pipeline: dictionaryapi.dev, Semantic Scholar, OpenAlex, Stack Exchange, Wikipedia, DuckDuckGo y Open Library (sin enlaces directos publicados en la model card)
+- Archivo del modelo: https://huggingface.co/webxos/ask-lattice-v1/blob/main/ask-lattice-v1.html
+- Sitio del autor: https://webxos.netlify.app
+- Diccionario en línea utilizado en el pipeline: https://dictionaryapi.dev
+- Fuentes OSINT consultadas: Semantic Scholar (https://api.semanticscholar.org), OpenAlex (https://api.openalex.org), Stack Exchange (https://api.stackexchange.com), Wikipedia (https://www.wikipedia.org), DuckDuckGo (https://duckduckgo.com), Open Library (https://openlibrary.org)
+- No se han encontrado paper, blog técnico ni demo adicionales en la información disponible.

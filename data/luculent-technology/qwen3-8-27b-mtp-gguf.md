@@ -2,81 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-27B-MTP-GGUF es una coleccion de cuantizaciones GGUF en 2 y 3 bits del modelo base Qwen/Qwen3.8-27B, publicadas por Luculent Technology. El objetivo declarado por el autor es permitir la ejecucion de un modelo de clase 27B en GPUs de consumo de entre 12 GB y 20 GB de VRAM, manteniendo la cabeza de draft Multi-Token Prediction (MTP) del modelo original para acelerar la decodificacion mediante speculative decoding nativo en llama.cpp.
+Luculent-Technology/Qwen3.8-27B-MTP-GGUF es un repositorio de pesos cuantizados en GGUF del modelo denso Qwen/Qwen3.8-27B, publicado por Luculent Technology el 23 de diciembre de 2026. No es un modelo nuevo de entrenamiento: es una reelaboración del modelo base de Qwen en la que se conserva intacta la cabeza nativa de Multi-Token Prediction (MTP, bloque identificado como `blk.64.*`) con el objetivo de habilitar decodificación especulativa dentro de llama.cpp.
 
-La particularidad tecnica de estos builds es que preservan el tensor de la cabeza MTP (`blk.64.*`) en cuantizacion Q8_0 aunque el resto del modelo se comprima a IQ2_XXS, IQ2_XS, Q2_K o IQ3_XS, de forma que la tasa de aceptacion del draft no se degrade. El autor reporta una mejora de velocidad de decodificacion de aproximadamente 1,4x a 2x con el parametro `--spec-draft-n-max 2` y sin perdida de calidad declarada.
+La propuesta es técnica: comprimir un modelo de clase 27B en pesos de 2 y 3 bits (`IQ2_XXS`, `IQ2_XS` e `IQ3_XS`, generados con imatrix) para que quepa en tarjetas de 12-16 GB de VRAM, manteniendo la ventaja de velocidad de la decodificación especulativa en lugar de degradarla con la cuantización. Según los datos de la propia model card, el emparejamiento MTP+cuantización ofrece incrementos de decodificación de entre el 55 y el 76 por ciento frente a los mismos pesos sin el paso especulativo.
 
-El modelo esta etiquetado con licencia Apache 2.0, es compatible con endpoints y esta pensado para desplegarse con llama.cpp o dentro de VoidBall, el stack de control de agentes de Luculent Technology. No se dispone de datos sobre composicion del dataset, idiomas soportados ni resultados de benchmarks en la informacion proporcionada.
+Su relevancia en diciembre de 2026 radica en que permite ejecutar localmente un modelo de 27B con razonamiento en hardware de consumo, algo que con cuantizaciones convencionales de 4 bits (16-20 GB) sería inviable en GPUs de 12 GB. El repositorio ocupa 57,3 GB y acumula 7.385 descargas y 1 like.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B) con cabeza Multi-Token Prediction (MTP) |
-| Parametros totales | no disponible (el ID indica 27B, pero el recuento no esta verificado en el repo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de quickstart usa `-c 32768` |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, Q2_K, IQ3_XS (cabeza MTP en Q8_0) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer denso con cabeza nativa de Multi-Token Prediction (MTP, `blk.64.*`); modelo base Qwen/Qwen3.8-27B |
+| Parametros totales | Clase 27B (recuento del autor sin verificar; no inferir tamaño de pesos a partir de la etiqueta) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF 2-bit (`IQ2_XXS`, `IQ2_XS`) y 3-bit (`IQ3_XS`), generados con imatrix |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (un fichero por cuantización: `Qwen3.8-27B-MTP-IQ2_XXS.gguf`, `Qwen3.8-27B-MTP-IQ2_XS.gguf`, `Qwen3.8-27B-MTP-IQ3_XS.gguf`) |
+
+Tamaño de pesos por variante segun la model card:
+
+| Variante | Bits | Tamaño en disco |
+|---|---|---|
+| IQ2_XXS | 2-bit | 9,34 GB |
+| IQ2_XS | 2-bit | 9,95 GB |
+| IQ3_XS | 3-bit | 12,62 GB |
 
 ## Arquitectura y entrenamiento
 
-Los pesos derivan del modelo base Qwen/Qwen3.8-27B, del que no se proporciona informacion sobre arquitectura interna, numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO. Lo que si documenta la model card es que el modelo conserva una cabeza Multi-Token Prediction identificada como `blk.64.*`, que actua como draft head para speculative decoding nativo de llama.cpp.
+El modelo empaquetado es una cuantización post-entrenamiento (PTQ) del denso Qwen/Qwen3.8-27B de Qwen, no un modelo entrenado por Luculent. La innovación de este repositorio es de formato y compilación: se preserva el bloque MTP del modelo original (la cabeza de borrador `blk.64.*` que predice varios tokens en paralelo) y se mantiene operativa dentro de los GGUF, de modo que llama.cpp puede usar decodificación especulativa con esos borradores.
 
-El proceso de cuantizacion es el aporte principal de este repositorio: se generan cuatro variantes GGUF con distintas relaciones de bits por peso (2,73 BPW para IQ2_XXS, 3,28 BPW para Q2_K) y se mantiene la cabeza MTP en Q8_0 en los builds IQ2_* e IQ3_XS para no degradar la aceptacion del draft. El autor menciona el uso de imatrix (tag `imatrix`) en el proceso de cuantizacion, aunque no detalla el dataset de calibracion. No se indica si el entrenamiento del modelo base incluyo tecnicas como decodificacion especulativa durante el preentrenamiento o si la cabeza MTP se anadio en una fase posterior.
+Las cuantizaciones son de tipo IQ (importance-matrix quantization) en 2 y 3 bits, lo que reduce los pesos a un rango de 9,34-12,62 GB. La model card atribuye al paquete una mejora de decodificación entre 1,4x y 2x atribuible a la MTP. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, ajuste por RLHF/DPO) no se detallan en la información disponible del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`).
-- Razonamiento de clase 27B segun el autor, aunque no hay evaluacion publicada en el repo.
-- Decodificacion especulativa nativa mediante la cabeza MTP preservada (`--spec-type draft-mtp --spec-draft-n-max 2`).
-- Compatibilidad con llama.cpp y con endpoints compatibles (tag `endpoints_compatible`).
-- Integracion declarada con el stack VoidBall de Luculent Technology, que incluye revision por arquetipos, memoria persistente SQLite WAL/FTS5 y contencion a nivel de sistema operativo.
-- Soporte de tool calling, function calling, agentes, vision o audio: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generación de texto y razonamiento de clase 27B, según la model card ("27B-class reasoning").
+- Decodificación especulativa mediante la cabeza MTP nativa, con la etiqueta `speculative-decoding` y compatible con llama.cpp.
+- Ejecución en hardware de consumo: el autor posiciona estas cuantizaciones para tarjetas de 12-16 GB de VRAM.
+- Aplicaciones médicas/ad intelligence (etiqueta `voidball`), según el ecosistema SDK del autor.
+- Soporte de conversación multiturno (etiqueta `conversational`); el detalle de formato y plantilla de chat no está disponible.
+- Las capacidades de la familia Qwen3.8-27B (tool calling, agentes, código, matemáticas, multilingüe) no se verifican en este repositorio, que solo redistribuye pesos cuantizados; se remite a la model card del modelo base.
 
 ## Casos de uso
 
-- Inferencia local de un modelo de clase 27B en GPU de consumo: las variantes IQ2_XXS (~8,8 GB) e IQ2_XS (~9,3 GB) estan pensadas para tarjetas de 12 GB, lo que permite ejecutar un modelo de mayor tamano del que cabria en precision completa en un equipo domestico.
-- Aceleracion de la decodificacion en llama.cpp: al conservar la cabeza MTP en Q8_0, el servidor puede usar speculative decoding nativo con `--spec-draft-n-max 2`, lo que segun el autor reduce la latencia de generacion entre 1,4x y 2x en tareas de razonamiento de varios pasos.
-- Despliegue en entornos con VRAM limitada y contexto largo: el ejemplo de quickstart combina `-c 32768` con cuantizacion de cache KV (`-ctk q4_0 -ctv q4_0`), lo que permite ventanas de 32K tokens en 12-16 GB de VRAM.
-- Integracion en el stack VoidBall: el autor indica que estos builds estan probados dentro de VoidBall, un stack de control con capas L0-L9, revision por arquetipos escalada y memoria persistente SQLite, orientado a agentes autonomos con contencion a nivel de sistema operativo.
-- Prototipado de agentes conversacionales con memoria persistente: la combinacion de VoidBall con SQLite WAL/FTS5 permite mantener historial y recuperacion por texto completo sin depender de un daemon Docker.
-- Evaluacion comparativa de cuantizaciones de 2 bits: el repositorio ofrece cuatro niveles (IQ2_XXS, IQ2_XS, Q2_K, IQ3_XS) que permiten medir el compromiso entre tamano, velocidad y calidad en un mismo modelo base.
-- Servidores compatibles con endpoints: el tag `endpoints_compatible` sugiere que los GGUF pueden servirse a traves de llama-server y consumirse desde clientes que hablen la API de endpoints estandar.
+- Inferencia local en GPU de 12-16 GB: con IQ2_XXS (9,34 GB) o IQ3_XS (12,62 GB) el modelo denso de 27B cabe en una GPU de consumo o prosumer, permitiendo razonamiento de clase 27B sin infraestructura cloud.
+- llama.cpp con decodificación especulativa: el propósito declarado del paquete; la MTP reduce el tiempo por token (14 ms/tok en IQ2_XXS, 15 ms/tok en IQ2_XS, 16 ms/tok en IQ3_XS) mediante generación especulativa de varios tokens.
+- Evaluación de cuantización de 2 bits vs 3 bits: la transición IQ2 a IQ3 añade unos 3,3 GB de peso y penaliza velocidad de decodificación bruta (-214 → 35,2 tok/s) pero mejora la calidad esperada; útil para medir el impacto de la cuantización agresiva en tareas de razonamiento.
+- Prototipado con los SDK de Luculent (VoidBall): la model card enlaza el SDK VoidBall en GitHub como kernel de AGI; este GGUF está construido para ese ecosistema.
+- Fine-tuning y experimentación con imatrix: los tres ficheros están generados con imatrix; útil como referencia de calibración para reproducir cuantizaciones IQ en modelos Qwen3.8.
+- Despliegue experimental en entornos con restricciones de VRAM: sustituir un 70B cuantizado a 4 bits (~40 GB) por un 27B a 2 bits (~9 GB) en pruebas de razonamiento que no requieran paridad de calidad.
+- Inferencia offline con licencia permisiva: Apache-2.0 permite distribución y uso comercial de los pesos cuantizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados en la model card son de rendimiento de inferencia (tok/s) sobre una plataforma no detallada, comparando el modelo cuantizado sin MTP ("Raw") frente al build MTP. No hay cifras de calidad (MMLU, HumanEval, GSM8K ni equivalentes).
+
+| Variante | Tamaño | Raw | Prefill (con MTP) | Decode (con MTP) | Respuesta 1k | Net |
+|---|---|---|---|---|---|---|
+| IQ2_XXS | 9,34 GB | 44,8 tok/s | 634 → 505 tok/s (-20%) | 44,8 → 73,4 tok/s (+64%) | 22 → 14 s (1,64x) | +44% |
+| IQ2_XS | 9,95 GB | 42,5 tok/s | 681 → 494 tok/s (-27%) | 42,5 → 65,8 tok/s (+55%) | 24 → 15 s (1,55x) | +28% |
+| IQ3_XS | 12,62 GB | 35,2 tok/s | 661 → 493 tok/s (-25%) | 35,2 → 61,9 tok/s (+76%) | 28 → 16 s (1,76x) | +51% |
+
+Notas: no hay tabla comparativa con modelos similares en la información disponible; se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun el autor: 12 GB para IQ2_XXS (~8,8 GB, 2,73 BPW) e IQ2_XS (~9,3 GB); 16-20 GB para Q2_K (~10,44 GiB, 3,28 BPW); 16 GB para IQ3_XS (~12,5 GB).
-- El ejemplo de quickstart usa `-ngl 99` (todas las capas en GPU) y cache KV cuantizada a q4_0, lo que reduce la VRAM adicional necesaria para el contexto.
-- Cabe en GPU de consumo de 12 GB, 16 GB y 20 GB; no se especifican modelos concretos de GPU (RTX 4090, etc.) en la informacion proporcionada.
-- Opciones de despliegue: llama.cpp (llama-server), con soporte de speculative decoding MTP; VoidBall como entorno recomendado por el autor. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: el autor reporta una mejora de decodificacion de aproximadamente 1,4x a 2x con `--spec-type draft-mtp --spec-draft-n-max 2`; no se dan tokens por segundo absolutos.
+- VRAM estimada para inferencia: menos de 10 GB para IQ2_XXS (9,34 GB de pesos) e IQ2_XS (9,95 GB); unos 13 GB para IQ3_XS (12,62 GB), a lo que hay que sumar la caché KV y el contexto, que no se detallan.
+- Objetivo declarado: tarjetas de 12-16 GB de VRAM.
+- GPUs recomendadas: no especificadas por el autor; no disponible.
+- Cabe en consumer GPU: sí, en tarjetas de 12 GB y superiores (por ejemplo RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080 16 GB, RTX 4090 24 GB) según la ventana de 12-16 GB indicada, siempre que la caché KV encaje; sin datos de contexto, no es posible dar el margen exacto.
+- Opciones de despliegue: llama.cpp (tags `llama.cpp`, `speculative-decoding`); el formato GGUF es compatible con Ollama y otros runners de GGUF, aunque el autor no los menciona.
+- Latencia y throughput estimados: según la model card, 14-16 ms/tok en decodificación con MTP y respuesta de 1k tokens en 14-16 s (14 s para IQ2_XXS, 15 s para IQ2_XS, 16 s para IQ3_XS). La plataforma de medida no se especifica.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que no es posible construir una comparativa fiable con alternativas de la misma categoria. Como referencia estructural, este repositorio se diferencia de cuantizaciones GGUF convencionales de modelos Qwen de clase 27B en que preserva la cabeza MTP en Q8_0, lo que habilita speculative decoding nativo; no se dispone de comparaciones publicadas frente a otras cuantizaciones del mismo modelo base.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Notas |
+|---|---|---|---|---|---|
+| Luculent Qwen3.8-27B-MTP-GGUF | clase 27B denso | no disponible | GGUF 2-bit (9,34/9,95 GB), 3-bit (12,62 GB) con MTP | Apache-2.0 | Decodificación especulativa ~1,4-2x; 7.385 descargas |
+| Qwen/Qwen3.8-27B (modelo base) | clase 27B denso | no disponible en esta ficha | safetensors en precisión completa; cuantización a cargo del usuario | no disponible | Referencia de calidad; pesado (~54 GB en BF16) |
+| Cuantizaciones GGUF Q4 estándar de un 27B | clase 27B denso | no disponible | ~16-18 GB | según base | No caben en 12 GB; aquí caben en 12-16 GB |
+
+La información disponible no permite construir una comparativa con modelos de terceros (como Llama, Gemma o Mistral de tamaño equivalente) porque no se han facilitado sus datos; cualquier comparación con ellos sería inventada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2 bits (IQ2_XXS, IQ2_XS) implica una perdida de calidad respecto al modelo base que el autor no cuantifica; la afirmacion de "cero perdida de calidad" se refiere a la aceleracion por speculative decoding, no a la precision de los pesos.
-- No hay resultados de benchmarks publicados que respalden el rendimiento del modelo cuantizado.
-- No se especifican los idiomas soportados ni el comportamiento multilingue.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de los pesos ni la VRAM a partir del ID del repositorio.
-- El modelo base Qwen/Qwen3.8-27B no aparece documentado en la informacion proporcionada; no se puede confirmar su arquitectura interna, dataset de entrenamiento ni regimen de alineacion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las cuantizaciones deben cumplir las condiciones de atribucion correspondientes.
-- La integracion con VoidBall es una recomendacion del autor; no hay evidencia independiente de su funcionamiento ni de la seguridad del stack.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada; debe asumirse el comportamiento tipico de un modelo de lenguaje de su clase.
+- Recuento de parámetros sin verificar: el ID del repositorio menciona "27B" pero la etiqueta no garantiza el tamaño real; no se deben inferir requisitos de VRAM del nombre.
+- Cuantizaciones de 2 bits (IQ2_XXS, IQ2_XS): la degradación de calidad frente a un FP16/BF16 es esperable y no se han publicado benchmarks de calidad en esta ficha; IQ2_XXS es la variante más agresiva del repositorio.
+- Conflictos de licencia: el repositorio declara Apache-2.0, pero los derechos del modelo base Qwen/Qwen3.8-27B no se verifican en la información disponible; conviene revisar la licencia del modelo base antes de uso comercial.
+- Idiomas soportados no disponibles: no hay garantía documentada de soporte multilingüe en este paquete, que solo redistribuye pesos.
+- Contexto no disponible: no se puede planificar un uso con ventanas largas sin consultar el modelo base.
+- Plataforma de benchmark sin definir: las cifras de tok/s (44,8 a 73,4 tok/s en decodificación) dependen del hardware del autor; no son reproducibles sin conocer GPU, CPU y versión de llama.cpp.
+- La decodificación especulativa puede alterar el determinismo: dos ejecuciones de MTP pueden no producir el mismo texto que la decodificación directa; conviene validar la salida.
+- Riesgo de alucinación típico de modelos de razonamiento de 27B; no se ha publicado una evaluación de seguridad ni de sesgo.
+- El SDK VoidBall es del mismo autor y la model card lo promociona como dependencia; sensible al conflicto de interés del benchmark.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Luculent-Technology/Qwen3.8-27B-MTP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Stack VoidBall (GitHub): https://github.com/LuculentTechnology/VoidBall-Cybernetic-AGI-System
+- Colección Qwen: https://huggingface.co/Qwen/collections
+- SDK VoidBall (GitHub): https://github.com/Luculent-Technology/Luculent-VoidBall-SDK
+- Sitio del autor (beta): https://luculent.dev/beta
+- Ficheros de cuantización: `Qwen3.8-27B-MTP-IQ2_XXS.gguf`, `Qwen3.8-27B-MTP-IQ2_XS.gguf`, `Qwen3.8-27B-MTP-IQ3_XS.gguf` (en la raíz del repositorio)

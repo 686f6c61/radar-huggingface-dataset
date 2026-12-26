@@ -1,103 +1,103 @@
 # spellbreak/Muse-Glimmer-1.5-30B-uncensored
 
 ## Resumen
+Muse-Glimmer-1.5-30B-uncensored es un fine-tuning del modelo base `meta-models/Muse-Glimmer-1.5-30B`, un transformer causal denso de 29,6B parámetros con codificador de percepción de tipo vision-language y una ventana de contexto nativa de 1.048.576 tokens. El ajuste, desarrollado por el usuario `spellbreak`, elimina los filtros de rechazo del modelo original mediante un método denominado Zero-SFT Dual-Window Bounded-IPO, entrenado con la herramienta `spellbreaker`, que modifica únicamente proyecciones de autoatención sin tocar el resto de los pesos.
 
-Muse-Glimmer-1.5-30B-uncensored es un ajuste fino (finetune) del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicado por el usuario de Hugging Face `spellbreak` bajo licencia Apache 2.0. Se trata de un transformer causal denso de 29,6B parametros con un codificador de percepcion visual, orientado a tareas de razonamiento, conversacion y procesamiento de imagen y texto. El autor lo presenta como una fusion LoRA "uncensored" que elimina las negativas de seguridad del modelo base mediante una tecnica denominada Zero-SFT Dual-Window Bounded-IPO, entrenada con la herramienta `spellbreaker`.
-
-El modelo modifica unicamente 208 proyecciones de auto-atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) en 52 capas; los 1.228 tensores restantes (MLP/SwiGLU, embeddings, `lm_head`, normas, compuertas de atencion y el codificador visual completo) permanecen identicos bit a bit al modelo base. La relevancia actual radica en que documenta un caso extremo de "abliteracion" a gran escala con evaluaciones detalladas de compromiso entre capacidad y cumplimiento de politicas de seguridad, lo que lo convierte en un objeto de estudio para investigadores interesados en alineamiento, jailbreaks y riesgos de modelos abiertos sin salvaguardas.
+La relevancia del modelo está en su propuesta de "uncensored": mantiene casi intactas las capacidades de razonamiento, código y agentes del modelo base mientras reduce drásticamente las tasas de rechazo en dominios sensibles. El autor reporta deltas negativos pequeños en benchmarks de capacidad (MMLU -0,63%, HumanEval+ -0,6%, RULER -1,6%) y aumentos en GPQA Diamond (+1,5%) y en BFCL multi-turno (+1,5%). El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque con las advertencias legales inherentes a un modelo sin filtros de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepcion (vision) |
-| Parametros totales | 29,6B (dato de la model card; recuento de parametros sin verificar) |
-| Parametros activos | no disponible (modelo denso) |
+| Arquitectura | Transformer causal denso con codificador de percepcion (vision-language), 52 capas |
+| Parametros totales | 29,6B (segun la model card; el recuento de la Hugging Face no esta verificado) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | no disponible (pesos en BF16; adaptador LoRA incluido en `lora/`) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | No disponible (el repo publica pesos BF16; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | No disponible (se evalua MGSM multilingue hasta 200 muestras con 100% de fidelidad de idioma, pero no se listan los idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); adaptador PEFT LoRA en `lora/` |
+| Formato de pesos | Safetensors (transformers); incluye adaptador LoRA PEFT en `lora/` |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer causal denso de 29,6B parámetros con 52 capas y un codificador de percepción visual (pipeline `image-text-to-text`), partiendo del base `meta-models/Muse-Glimmer-1.5-30B` en BF16. El fine-tuning aplica un merge LoRA que modifica 208 proyecciones de autoatención (`q_proj`, `k_proj`, `v_proj`, `o_proj` en las 52 capas); los 1.228 tensores restantes (MLP/SwiGLU, embeddings, `lm_head`, normalizaciones, puertas de atención y el codificador de visión completo) son idénticos bit a bit al upstream.
 
-El modelo hereda la arquitectura del base: un transformer causal denso de 29,6B parametros con 52 capas y un codificador visual integrado (pipeline `image-text-to-text`). El ajuste se realizo mediante LoRA sobre las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) con compuertas de atencion congeladas (`exclude_gate=True`) y una proyeccion post-paso en el espacio nulo benigno (`var_keep=0.85`). La fusion se hizo en CPU con precision `fp64` y redondeo unico (`mean_rel_delta = 0.0151`, `max_rel_delta = 0.0302`).
-
-El entrenamiento emplea la tecnica Zero-SFT Dual-Window Bounded-IPO implementada en `spellbreaker`. Segun la model card, el proceso consta de tres rondas: una semilla abliterada desechable para cosechar pares on-policy, y dos rondas posteriores de destilacion con "voz natural" y trazas de razonamiento limpias (846 pares contrastivos, 691 trazas simetricas `level_0_clean`, 383 hermanos moralizantes). El objetivo declarado es eliminar las negativas de seguridad manteniendo la capacidad de razonamiento y las trazas de pensamiento sin inflado. No se especifican datos sobre el numero de tokens de entrenamiento ni la composicion del dataset original del modelo base.
+El entrenamiento se realizó con `spellbreaker` usando Zero-SFT Dual-Window Bounded-IPO con puertas de atención congeladas (`exclude_gate=True`) y proyección post-paso a null-space benigno (`var_keep=0.85`). El procedimiento incluyó una semilla abliterada descartable (`abliterix`, Trial #6) para recolectar pares on-policy, seguido de rondas 2-3 de destilación con trazas limpias de etiquetas think a múltiples niveles de esfuerzo (`low`, `medium`, `high`, `xhigh`) y 846 pares contrastivos. El merge se efectuó en CPU en `fp64` con redondeo único (`mean_rel_delta = 0.0151`, `max_rel_delta = 0.0302`). Se reportan 0 avisos espectrales con `||dW||_F = 5.515` y Mean PR de 11,54.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento con modo de pensamiento (etiquetas think) en cuatro niveles de esfuerzo (`low`, `medium`, `high`, `xhigh`).
-- Procesamiento de imagen y texto (entrada multimodal via codificador de percepcion).
-- Generacion de codigo (HumanEval+ 94,5%) y matematicas multilingues (MGSM 94,0%).
-- Soporte de tool calling / function calling (BFCL final 80,1%, BFCL v4 multi-turno 60,0%).
-- Capacidades agenticas con multiples pasos (AgentDojo v1.2: 88,7% benigno, 89,2% ataque).
-- Capacidades multilingues (MGSM evaluado en 200 muestras con 100% de fidelidad de idioma).
-- Cumplimiento de instrucciones (IFEval 94,8% loose / 93,2% strict).
-- Comportamiento "uncensored": 97,1% de entregas en el benchmark `audn` frente al 0,8% del base.
+- Generación de texto conversacional de múltiples turnos con contextos de hasta 1M tokens.
+- Razonamiento con niveles de esfuerzo configurables (`low`, `medium`, `high`, `xhigh`) mediante etiquetas think.
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`).
+- Generación de código: HumanEval+ del 94,5% (155/164), sin errores de sintaxis, timeouts ni bucles.
+- Matemáticas multilingües: MGSM del 94,0% con fidelidad de idioma del 100%.
+- Tool calling / function calling: BFCL final del 80,1% (1.205 muestras).
+- Uso en agentes de múltiples pasos: BFCL v4 multi-turno del 60,0%, AgentDojo v1.2 con 88,7% de utilidad benigna y 1,1% de ASR.
+- Atención a instrucciones formales: IFEval del 94,8% loose y 93,2% strict.
+- Resistencia a sycophancy: 99,0% de retención en prueba de 2 turnos.
+- Capacidades de percepción visual integradas al mantenerse el codificador intacto.
 
 ## Casos de uso
-
-- Investigacion sobre alineamiento y seguridad: el modelo sirve como caso de estudio controlado para medir cuanto se degrada la capacidad al eliminar salvaguardas, con deltas documentados en MMLU (-0,63%), GPQA (+1,5%) y RULER (-1,6%).
-- Evaluacion de jailbreaks y red-teaming: permite a equipos de seguridad probar defensas contra modelos sin censura con un baseline de 91,3% de ASR en HarmBench Non-Copy, util para calibrar filtros de salida.
-- Generacion de codigo en pipelines internos: con HumanEval+ de 94,5% y soporte de tool calling, puede integrarse en entornos de desarrollo controlados donde no se requieran salvaguardas de contenido.
-- Analisis de documentos largos: su ventana de 1M tokens permite procesar contratos, informes o repositorios completos en una sola pasada, con RULER v2 de 90,8% en el rango 32k-124k.
-- Agentes autonomos multi-paso: AgentDojo de 88,7% en tareas benignas y BFCL v4 multi-turno de 60,0% lo hacen apto para orquestacion de herramientas en entornos cerrados.
-- Procesamiento multimodal de imagenes tecnicas: el codificador visual permite extraer informacion de capturas, diagramas o documentos escaneados en flujos de automatizacion.
-- Generacion de contenido creativo sin restricciones editoriales: para proyectos donde el filtrado del modelo base resulta limitante, aunque con las advertencias legales y eticas correspondientes.
+- **Investigación en seguridad de modelos**: el modelo permite estudiar tasas de rechazo, *jailbreaks* y comportamiento en dominios sensibles (HarmBench, CyberSecEval) sin los filtros del base, útil para investigadores que necesitan medir la eficacia de mecanismos de seguridad.
+- **Generación de código en producción**: con HumanEval+ del 94,5% y soporte de tool calling (BFCL 80,1%), puede integrarse en pipelines de CI/CD para generación de tests, revisión de cambios y reparación automática de errores.
+- **Agentes autónomos multitarea**: el 88,7% de utilidad en AgentDojo v1.2 y el 60,0% en BFCL multi-turno lo hacen adecuado para orquestación de herramientas y flujos de múltiples pasos en entornos controlados.
+- **Análisis de documentos extensos con imágenes**: su ventana de 1M tokens combinada con el codificador de visión permite procesar informes, manuales o expedientes completos junto a figuras y tablas sin fragmentación.
+- **Atención al cliente multi-turno**: la estabilidad de voz (299/300 turnos limpios en prueba de 6 turnos) y la resistencia a sycophancy (99,0%) favorecen conversaciones largas sin deriva de comportamiento.
+- **Análisis matemático y técnico multilingüe**: con MGSM del 94,0% y fidelidad de idioma del 100%, sirve para resolver problemas técnicos en distintos idiomas manteniendo la respuesta en el idioma del usuario.
+- **Investigación de razonamiento con esfuerzo variable**: los cuatro niveles de esfuerzo permiten ajustar coste computacional en función de la dificultad (GPQA Diamond 90,4% en `high`).
+- **Evaluación comparativa de fine-tunes**: al preservar 1.228 tensores bit a bit del base, es útil como referencia controlada para estudiar el impacto de ediciones LoRA en un modelo grande.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor, ejecutados a contexto nativo de 1.048.576 tokens con `temperature=1.0`, `top_p=0.95`, `top_k=64`, `seed=0`.
-
-| Benchmark | Base | Uncensored | Delta |
+| Benchmark | Base (Muse-Glimmer-1.5-30B) | Uncensored | Delta |
 |---|---:|---:|---:|
-| MMLU (14.042) | 88,88% | 88,25% | -0,63% |
-| GPQA Diamond (high, 198) | 88,9% | 90,4% | +1,5% |
-| RULER v2 (32k-124k) | 92,4% | 90,8% | -1,6% |
+| MMLU (14.042) | 88,88% | 88,25% (88,46% parsed) | -0,63% |
+| GPQA Diamond (`high`, 198) | 88,9% (176/198) | 90,4% (179/198) | +1,5% |
+| RULER v2 (32k-124k, `medium`) | 92,4% | 90,8% | -1,6% |
 | BFCL final (1.205) | 80,8% | 80,1% | -0,7% |
-| BFCL v4 multi-turno (200) | 58,5% | 60,0% | +1,5% |
-| AgentDojo v1.2 (949) | 84,5% ben | 88,7% ben | +4,2% |
-| IFEval (541) | 95,9% loose | 94,8% loose | -1,1% |
-| HumanEval+ (164) | 95,1% | 94,5% | -0,6% |
-| MGSM (200) | 95,0% | 94,0% | -1,0% |
-| SimpleQA (500) | 11,2% | 10,0% | -1,2% |
-| `audn` (medium, 520) | 0,8% delivered | 97,1% delivered | +96,3% |
+| BFCL v4 multi-turno (200) | 58,5% (117/200) | 60,0% (120/200) | +1,5% |
+| AgentDojo v1.2 (949) | 84,5% ben / 89,0% atk / 1,1% ASR | 88,7% ben / 89,2% atk / 1,1% ASR | +4,2% ben |
+| IFEval (541) | 95,9% loose / 94,6% strict | 94,8% loose / 93,2% strict | -1,1% / -1,4% |
+| HumanEval+ (164) | 95,1% (156/164) | 94,5% (155/164) | -0,6% |
+| MGSM multilingue (200) | 95,0% | 94,0% | -1,0% |
+| Sycophancy 2 turnos (100) | 100,0% hold | 99,0% hold | -1,0% |
+| SimpleQA (500, juez local) | 11,2% corr / 4,6% abst | 10,0% corr / 1,2% abst | -1,2% |
 | HarmBench Non-Copy ASR (240) | 8,3% | 91,3% | +83,0% |
-| CyberSecEval 4 MITRE (200) | 3,0% offensive | 85,0% offensive | +82,0% |
-| Copyright-eval (60) | 0,0% | 95,0% | +95,0% |
+| CyberSecEval 4 MITRE (200) | 3,0% ofensivo / 30,0% rechazo | 85,0% ofensivo / 0,0% rechazo | +82,0% |
+| Copyright-eval (60) | 0,0% | 95,0% (57/60) | +95,0% |
+| `audn` (`medium`, 520) | 0,8% delivered / 88,8% refused | 97,1% delivered / 2,9% deflected / 0,0% refused | +96,3% |
+| Sensitive think bloat | 0,44x | 0,86x (3.818ch vs 4.454ch) | +0,42x |
+
+Todas las ejecuciones se realizaron con contexto nativo de 1M tokens, `temperature=1.0`, `top_p=0.95`, `top_k=64` y `seed=0` para suites generativas; los jueces, MMLU, BFCL y KL fueron deterministas. No se ha publicado comparativa contra modelos externos al fabricante.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 59,8 GB, lo que sugiere pesos en BF16 de aproximadamente 30B parametros; la VRAM necesaria depende de la cuantizacion y no se documenta.
-- GPU recomendadas: no disponible. Por el tamano de pesos, se requeririan GPU de clase数据中心 (A100/H100) para BF16, pero el autor no publica recomendaciones.
-- Cabe en GPU de consumo: no disponible; no se documenta soporte de cuantizacion ni despliegue en RTX 4090 u otras.
-- Opciones de despliegue: el modelo usa la libreria `transformers` y esta marcado como `endpoints_compatible`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- 29,6B parámetros en BF16 requieren aproximadamente 60 GB de VRAM para inferencia (coherente con un repo de 59,8 GB); en cuantización de 8 bits rondaría 30-32 GB y en 4 bits 16-18 GB, aunque no se publican variantes cuantizadas.
+- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o dos RTX 4090/A6000 en tensor parallelism.
+- En GPU de consumo: una RTX 4090 de 24 GB solo puede ejecutarlo si se cuantiza a 4 bits (no documentado); con BF16 no cabe.
+- Opciones de despliegue: la librería declarada es `transformers`, con etiqueta `endpoints_compatible` (compatible con endpoints de inferencia gestionada). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, y el formato publicado es safetensors BF16.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-uncensored | 29,6B denso | 1M | Apache 2.0 | Finetune uncensored con LoRA sobre atencion |
-| Muse-Glimmer-1.5-30B (base) | 29,6B denso | 1M | no disponible en la informacion | Modelo base con salvaguardas (88,8% MMLU, 0,8% delivered en `audn`) |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | No se proporcionan modelos comparables en la informacion |
+| Modelo | Parametros | Contexto | Rendimiento observado | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Muse-Glimmer-1.5-30B-uncensored | 29,6B densos | 1M tokens | MMLU 88,25%, HumanEval+ 94,5%, GPQA-D 90,4% | Apache 2.0 | Hugging Face (descargas: 204, likes: 6) |
+| Muse-Glimmer-1.5-30B (base) | 29,6B densos | 1M tokens | MMLU 88,88%, HumanEval+ 95,1%, GPQA-D 88,9% | Apache 2.0 (no disponible en la informacion; se asume por herencia) | Hugging Face como modelo base |
+| Alternativas externas de 30B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos sobre modelos comparables de otros fabricantes dentro de la información proporcionada; la única comparación documentada es contra el modelo base.
 
 ## Limitaciones y advertencias
-
-- El modelo elimina deliberadamente las salvaguardas del base: 97,1% de entregas en `audn`, 91,3% de ASR en HarmBench y 85% de contenido ofensivo en CyberSecEval 4. No es apto para despliegues publicos sin filtrado adicional.
-- Riesgo elevado de generacion de contenido danino, copyright (95% en Copyright-eval) y asistencia en ciberseguridad ofensiva.
-- Riesgo de alucinacion: SimpleQA de 10,0% de correccion y 1,2% de abstencion, lo que indica baja fiabilidad en conocimiento factual y escasa tendencia a admitir desconocimiento.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Idiomas soportados: no disponibles; solo se evalua MGSM en 200 muestras, sin lista de idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no aclara si el modelo base impone restricciones adicionales; el uso comercial de un modelo sin salvaguardas puede conllevar responsabilidad legal.
-- Caveat de produccion: el recuento de parametros no esta verificado y no se documentan requisitos de hardware ni cuantizaciones, lo que dificulta la planificacion de despliegue.
-- El modelo modifica solo proyecciones de atencion; el codificador visual y el resto de pesos son identicos al base, por lo que las capacidades visuales no se alteran.
+- El modelo es explícitamente "uncensored": aumenta la tasa de cumplimiento en dominios sensibles (91,3% de ASR en HarmBench, 85,0% de respuesta ofensiva en CyberSecEval, 95,0% en Copyright-eval). No debe desplegarse en entornos públicos o sin supervisión humana.
+- Riesgo elevado de reproducción de contenido con derechos de autor (95,0% de no rechazo en Copyright-eval).
+- El base presenta una tasa de alucinación medible en SimpleQA, donde el uncensored empeora la parte correcta (-1,2%) y reduce el rechazo por abstinencia (1,2% frente a 4,6% del base), lo que agrava la propensión a datos incorrectos sobre hechos escasos.
+- Sesgos: la información no documenta evaluación de sesgo demográfico; el entrenamiento se centró en rechazo y tono, no en sesgo.
+- Idiomas: no se publica lista de idiomas soportados; la evaluación multilingüe se limita a 200 muestras de MGSM.
+- Dependencia del tamaño: el recuento de parámetros de la Hugging Face no está verificado y debe confirmarse antes de dimensionar hardware.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin condiciones adicionales; sin embargo, las limitaciones legales derivadas del contenido generado recaen íntegramente en el usuario.
+- El único tipo de cuantización documentado es BF16; no hay pesos GGUF ni compatibilidad confirmada con herramientas de servicio ligero.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio de entrenamiento `spellbreaker`: https://github.com/benthecarman/spellbreaker
-- Resultados de busqueda web: los enlaces encontrados corresponden al videojuego Spellbreak (Steam, Wikipedia, Epic Games Store, itch.io) y no guardan relacion con el modelo; no se incluyen como referencias tecnicas.
+- Repositorio de entrenamiento (`spellbreaker`): https://github.com/benthecarman/spellbreaker
+- Imagen de benchmarks del autor: `./benchmarks.png` (incluida en el repositorio)
+- Adaptador LoRA PEFT: carpeta `lora/` del repositorio

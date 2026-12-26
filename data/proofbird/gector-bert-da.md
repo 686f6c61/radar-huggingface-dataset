@@ -2,91 +2,92 @@
 
 ## Resumen
 
-`gector-bert-da` es un modelo de corrección gramatical del danés desarrollado por Proofbird, una empresa que lo integra como motor "on-device" en su asistente de escritura. Se trata de un etiquetador de secuencias al estilo GECToR construido sobre el encoder `NbAiLab/nb-bert-base` (NB-BERT, de la Biblioteca Nacional de Noruega) y exportado a ONNX en fp32 para ejecutarse en CPU sin GPU ni API externa.
+`gector-bert-da` es un modelo de corrección gramatical del danés basado en la arquitectura GECToR (GECToR-style sequence tagger), publicado por el proyecto Proofbird como componente "on-device" de su asistente de escritura. El modelo se construye sobre el encoder `NbAiLab/nb-bert-base` (NB-BERT, de la National Library of Norway) y se exporta a ONNX en precisión fp32 para ejecutarse íntegramente en CPU, sin GPU ni clave de API.
 
-El modelo no reescribe ni parafrasea: para cada token predice una etiqueta de edición (mantener, borrar, sustituir, añadir, cambiar mayúsculas/minúsculas, cambiar terminaciones o formas verbales, restaurar diacríticos) y aplica esas ediciones de forma iterativa hasta cinco pasadas. Cubre errores típicos del danés como concordancia de género (`en`/`et`), flexión de adjetivos y sustantivos, formas verbales, `de`/`dem`, `at`/`og`, compuestos separados, diacríticos ausentes (`æ`, `ø`, `å`) y mayúsculas en meses, días e idiomas.
+El modelo resuelve el problema de la corrección gramatical local en danés: género (`en`/`et`), concordancia de adjetivos, formas verbales, pronombres (`de`/`dem`), confusiones entre palabras funcionales (`at`/`og`, `end`/`som`, `mange`/`meget`, `ligger`/`lægger`) y errores ortográficos típicos como diacríticos ausentes o compuestos separados. A diferencia de un generador de texto, GECToR no reescribe: predice una etiqueta de edición por token (mantener, borrar, reemplazar, añadir, cambiar mayúsculas, cambiar terminación) y aplica esas ediciones de forma iterativa hasta cinco pasadas.
 
-Su relevancia radica en que demuestra que una corrección gramatical de calidad puede publicarse como artefacto inspeccionable y ejecutable localmente (173 descargas, licencia CC BY 4.0), algo poco común en herramientas comerciales de escritura.
+Su relevancia radica en que se publica abiertamente (CC BY 4.0) con el objetivo declarado de que cualquiera pueda inspeccionar el modelo que se ejecuta en su máquina. La versión actual es la 2.2.2, con el run `2026-12-21-1925` disponible bajo la etiqueta de revisión `v2.2.2`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (NB-BERT) con cabeza de etiquetado de secuencias tipo GECToR (249 etiquetas de edición) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | GECToR (etiquetado de secuencia sobre encoder BERT) con cabeza de etiquetado de 249 etiquetas de edición y cabeza de detección de errores |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX fp32 (sin cuantizaciones publicadas) |
+| Tipos de cuantización | no disponible (exportación en ONNX fp32) |
 | Idiomas soportados | danés (`da`) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (modelo principal); repo de 2,7 GB con `quickstart.py` y `quickstart.ipynb` |
-| Modelo base | NbAiLab/nb-bert-base |
-| Version | v2.2.1 (run `2026-12-21-1925`) |
-| Pipeline | token-classification |
-| Dataset | wikimedia/wikipedia |
+| Formato de pesos | ONNX (fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma GECToR: un encoder BERT (NB-BERT) al que se añade una cabeza de clasificación por token con 249 etiquetas de edición, más una cabeza de detección de errores. En inferencia, el texto se tokeniza, se predice una etiqueta por token, se aplican las ediciones y se vuelve a etiquetar la frase resultante hasta un máximo de cinco iteraciones. Las ediciones son locales: no hay generación libre ni paráfrasis.
+El modelo es un tagger de secuencia estilo GECToR construido sobre `NbAiLab/nb-bert-base`. La elección del encoder base se realizó de forma empírica: sobre 1 200 pares de frases danesas (una correcta y una con error), el encoder prefirió la correcta el 99,0 % de las veces, el mejor resultado entre los encoders evaluados. Sobre esa representación se añade una cabeza de etiquetado con 249 etiquetas de edición y una cabeza de detección de errores.
 
-El encoder base se eligió por medición: en 1.200 pares de frases danesas (una correcta y otra con error), NB-BERT prefirió la correcta el 99,0 % de las veces, el mejor resultado entre los encoders probados. El dataset declarado es `wikimedia/wikipedia`. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del corpus ni si se aplicó RLHF, DPO u otro ajuste por preferencias. Tampoco se especifica la longitud máxima de secuencia del encoder.
+El mecanismo de inferencia sigue el esquema GECToR clásico: para cada token se predice una sola etiqueta de edición (keep, delete, replace, append, cambio de mayúscula, cambio de final de palabra o de forma verbal, restitución de diacríticos). Las ediciones se aplican y la frase se vuelve a etiquetar hasta un máximo de cinco iteraciones. El tagger únicamente propone ediciones locales; nunca parafrasea. Un detalle de diseño relevante es que la forma verbal se trata como una sola edición por tabla de conjugación, por lo que el modelo no queda limitado a los verbos vistos con más frecuencia durante el entrenamiento. El autor indica que el modelo se entrenó con el conjunto `wikimedia/wikipedia` y una receta de entrenamiento propia, aunque no se detallan en la información disponible el número de tokens, la composición del dataset ni la existencia de fases de RLHF o DPO.
 
 ## Capacidades
 
-- Corrección gramatical del danés mediante ediciones locales por token, sin reescritura ni paráfrasis.
-- Concordancia de género y número: `en`/`et` (también a través de adjetivos), `den`/`det`, `denne`/`dette`, `nogen`/`noget`, `ingen`/`intet`, `hvilken`/`hvilket`, `anden`/`andet`, `min`/`mit`, `sin`/`sit`.
-- Flexión de adjetivos tras `en`/`et`, tras palabra definida y tras `er`, `var` o `bliver`; adverbios en `-t` tras verbo.
-- Forma del sustantivo: forma desnuda tras palabra definida y adjetivo, plural tras numeral.
+- Corrección gramatical en danés: género `en`/`et`, incluso cuando hay un adjetivo intermedio (`en stort hus` → `et stort hus`).
+- Concordancia de palabras funcionales con el nombre: `den`/`det`, `denne`/`dette`, `nogen`/`noget`, `ingen`/`intet`, `hvilken`/`hvilket`, `anden`/`andet`, `min`/`mit`, `sin`/`sit`.
+- Forma del adjetivo tras `en`/`et`, tras palabra definida, y en género y número tras `er`, `var` o `bliver`; adverbios en `-t` tras verbo (`Han løber hurtig` → `hurtigt`).
+- Forma del nombre: base tras palabra definida y adjetivo, plural tras número.
 - Formas verbales: presente tras sujeto, infinitivo tras `at` o verbo auxiliar, participio pasado tras `har`, infinitivo tras modal.
-- Confusiones léxicas frecuentes: `de`/`dem`, `at`/`og`, `end`/`som`, `mange`/`meget`, `ligger`/`lægger`, `ad` en locuciones fijas.
-- Ortografía: compuestos escritos separados, terminaciones `-ene`/`-ende`, diacríticos ausentes (`æ`, `ø`, `å`), mayúsculas en meses, días, idiomas y nacionalidades, palabras duplicadas y mayúscula inicial.
-- Funciona con texto sin punto final.
-- Devuelve sugerencias con posición de carácter (`start`, `length`), texto original y reemplazo, aptas para subrayar y ofrecer la corrección en una interfaz.
-- No dispone de tool calling, modo de razonamiento, visión, audio ni capacidades de agente multi-paso.
+- Confusiones léxicas: `de`/`dem`, `at`/`og` ante infinitivo, `end`/`som` en comparaciones, `mange`/`meget`, `ligger`/`lægger`, `ad` en locuciones fijas.
+- Ortografía: compuestos separados (`jern banen` → `jernbanen`), `-ene`/`-ende`, diacríticos ausentes `æ`/`ø`/`å`, meses, días, idiomas y nacionalidades, mayúsculas en países, palabras duplicadas y mayúscula inicial.
+- Funciona sobre texto sin punto final.
+- Salida con sugerencias de edición por posición de carácter (`start`, `length`, `original`, `replacement`.), apta para subrayado y aplicación directa en interfaz.
+- No dispone de tool calling, function calling, modo de razonamiento explícito ni capacidades de agentes.
 
 ## Casos de uso
 
-- Asistente de escritura en el navegador o en el escritorio: el modelo se ejecuta en CPU vía ONNX Runtime y devuelve sugerencias con posiciones de carácter, lo que permite subrayar el error y ofrecer el reemplazo sin enviar el texto a un servidor.
-- Corrección en tiempo real en editores de texto y formularios web: al ser un etiquetador de ediciones locales y no un generador, la latencia es baja y el texto del usuario no se reescribe, lo que reduce el riesgo de cambios no deseados.
-- Revisión de documentos daneses en entornos con requisitos de privacidad: al ejecutarse on-device, el contenido no sale de la máquina, adecuado para administraciones, sanidad o despachos legales que no pueden usar APIs externas.
-- Normalización de texto en pipelines de datos: limpieza de mayúsculas, diacríticos y compuestos separados en corpus daneses antes de indexar o entrenar otros modelos.
-- Herramientas educativas de danés como segunda lengua: las sugerencias explican qué palabra sustituir por cuál, útil para ejercicios de concordancia de género y flexión verbal.
-- Integración en extensiones de navegador o plugins de IDE mediante el script `quickstart.py` y ONNX Runtime, con la versión fijada por tag (`revision="v2.2.1"`) para reproducibilidad.
-- Filtrado de calidad en plataformas de contenido generado por usuarios: detección y corrección automática de errores gramaticales básicos en comentarios y publicaciones en danés.
+- Asistente de escritura integrado en el navegador o en un editor: el modelo se ejecuta en CPU vía ONNX Runtime y devuelve sugerencias con posiciones de carácter, permitiendo subrayar el error y ofrecer la corrección sin salir del cliente.
+- Corrección de textos administrativos y periodísticos en danés: detecta concordancias de género y número y errores de palabras funcionales sobre texto plano sin requerir punto final.
+- Revisión ortográfica en CMS y herramientas de publicación: corrige compuestos separados, diacríticos ausentes y mayúsculas en meses, días y nacionalidades antes de publicar.
+- Preprocesado de corpus para entrenamiento: aplicar las correcciones como paso de normalización sobre texto de entrada en danés antes de alimentar otros modelos.
+- Soporte a estudiantes de danés como segunda lengua: las sugerencias token a token explican localmente qué cambiar (`rolig` → `rolige`), lo que resulta útil en herramientas de aprendizaje.
+- Integración en extensiones de escritorio con requisitos de privacidad: al ejecutarse on-device, el texto no sale del equipo, lo que encaja en entornos con restricciones de datos.
+- Filtro de calidad en pipelines de datos: usar la cabeza de detección de errores para señalar frases sospechosas en grandes volúmenes de texto danés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica proporcionada es la evaluación del encoder base: en 1.200 pares de frases danesas (una correcta y otra con error), NB-BERT prefirió la correcta el 99,0 % de las veces, el mejor resultado entre los encoders probados. No hay datos de precisión, recall ni F1 del corrector completo.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta la métrica interna de selección del encoder: preferencia por la frase correcta en el 99,0 % de 1 200 pares daneses.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU con ONNX Runtime (fp32); no requiere GPU ni API key.
-- El repo ocupa 2,7 GB, aunque el tamaño exacto del archivo ONNX no se detalla en la información disponible.
-- Al ser un encoder BERT de tamaño base, cabe en cualquier equipo de sobremesa o portátil moderno; no se especifican GPU recomendadas porque el despliegue previsto es en CPU.
-- Opciones de despliegue: ONNX Runtime (vía `quickstart.py` o `quickstart.ipynb`), con dependencias `onnxruntime`, `tokenizers` y `huggingface_hub`.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia en CPU: la exportación es ONNX fp32 y está pensada para ejecutarse en CPU con ONNX Runtime, sin GPU.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 2,7 GB, pero no se especifica el peso de inferencia en memoria.
+- GPU recomendadas: no disponibles; el diseño es explícitamente on-device en CPU.
+- Gabinete consumer: no aplica, el modelo no requiere GPU.
+- Opciones de despliegue: ONNX Runtime (vía `quickstart.py` del repositorio); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada (ni parámetros, ni benchmarks, ni contexto de alternativas GECToR para danés). No disponible.
+No se han documentado modelos comparables en la información disponible. El modelo es un tagger GECToR específico para danés; no se ofrecen alternativas equiparables en la ficha.
+
+| Modelo | Tarea | Idiomas | Licencia | Disponibilidad | Parámetros | Contexto |
+|---|---|---|---|---|---|---|
+| `proofbird/gector-bert-da` | Corrección gramatical (tagger) | da | CC BY 4.0 | Hugging Face, ONNX | no disponible | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo cubre danés (`da`); no hay soporte multilingüe.
-- Realiza ediciones locales y no parafrasea, por lo que no corrige errores de estilo, estructura de frase ni coherencia discursiva.
-- El límite de cinco pasadas de re-etiquetado puede dejar sin corregir errores que requieran más iteraciones.
-- No se han publicado métricas de precisión, recall ni tasa de falsos positivos del corrector completo; el 99,0 % corresponde solo al encoder base en una prueba de preferencia entre pares.
-- Riesgo de alucinación bajo en el sentido generativo (no produce texto libre), pero puede proponer ediciones incorrectas en construcciones válidas; la model card indica que deja intactas frases aceptables como `Lav en til til mig` o `Det er mere en teknisk sag`.
-- Licencia CC BY 4.0: permite uso comercial con atribución; no hay restricciones adicionales declaradas, pero conviene verificar los términos del modelo base `NbAiLab/nb-bert-base`, también CC BY 4.0.
-- La versión activa es v2.2.1; fijar la revisión por tag para evitar cambios entre versiones.
-- No hay información sobre sesgos del modelo ni sobre el tamaño y composición exactos del conjunto de entrenamiento.
+- Idioma único: solo danés; no cubre otros idiomas.
+- El modelo no parafrasea ni reescribe oraciones completas; solo propone ediciones locales limitadas a las 249 etiquetas de su cabeza.
+- Riesgo de correcciones indebidas en construcciones danesas válidas; el autor documenta casos que deja intactos (`Lav en til til mig`, `Det er mere en teknisk sag`, `Som sådan er det rigtigt`, `Mary strikkede et sjal`), lo que indica que otras construcciones ambiguas pueden sufrir falsos positivos.
+- Sesgos: no se documentan sesgos específicos, pero el entrenamiento sobre `wikimedia/wikipedia` puede reflejar la distribución de ese corpus.
+- Alucinación: al ser un tagger de edición local, el riesgo de generar contenido nuevo es bajo, pero las sustituciones pueden producir palabras incorrectas si el contexto es ambiguo.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar la autoría y la licencia.
+- En producción conviene fijar la revisión (`revision="v2.2.2"`) para garantizar reproducibilidad, ya que el autor publica nuevas versiones con cambios en la receta o el diseño del modelo.
+- No se especifican límites de longitud de contexto; el comportamiento con documentos muy largos no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-da
-- Tag de versión v2.2.1: https://huggingface.co/proofbird/gector-bert-da/tree/v2.2.1
-- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-da/blob/main/quickstart.ipynb
-- Script `quickstart.py`: https://huggingface.co/proofbird/gector-bert-da/blob/main/quickstart.py
-- Modelo base NB-BERT: https://huggingface.co/NbAiLab/nb-bert-base
+- Hugging Face: https://huggingface.co/proofbird/gector-bert-da
 - Aplicación Proofbird: https://proofbird.app
-- Dataset: https://huggingface.co/datasets/wikimedia/wikipedia
+- Quickstart (Colab): https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-da/blob/main/quickstart.ipynb
+- Repositorio de archivos por versión: https://huggingface.co/proofbird/gector-bert-da/tree/v2.2.2
+- Modelo base: https://huggingface.co/NbAiLab/nb-bert-base
+- Dataset: `wikimedia/wikipedia`

@@ -1,114 +1,90 @@
 # Me-Daniel/Nemotron-Labs-Dory2.0-4B-2.7GB-GGUF
 
 ## Resumen
+Dory2.0 4B es un modelo de razonamiento de tamano pequeno (4.116.202.816 parametros) desarrollado por NVIDIA Labs, orientado a matematicas, generacion de codigo y uso de herramientas. Su rasgo diferencial es que se trata de un modelo con capas "en bucle" (looped): el usuario elige cuantas veces se ejecutan las capas intermedias por paso, de modo que puede intercambiar velocidad por capacidad de computo sin cambiar de pesos.
 
-Dory2.0 4B es un modelo de lenguaje de NVIDIA (linea Nemotron-Labs) con una arquitectura inusual: de sus 52 capas, 24 son capas "looped" que se ejecutan hasta cuatro veces por token reutilizando los mismos pesos. Esto permite al usuario elegir cuanta computo dedicar a cada respuesta sin cambiar el modelo. El modelo base tiene 4.116.202.816 parametros en precision BF16 y esta orientado a generacion de texto en ingles.
+Esta ficha documenta la cuantizacion GGUF publicada por Me-Daniel, pensada para equipos con poca memoria. El archivo principal de 2.7 GB (Q4_K_M) esta disenado para tarjetas graficas de 4 GB y Macs de 8 GB; existe tambien un Q5_K_M de 3.0 GB para equipos con mas margen. El autor afirma que el Q4_K_M de 2.7 GB queda un 71% mas cerca de los pesos originales que un Q4_K_M estandar del mismo tamano (deriva de 0.0036 frente a 0.0124).
 
-Esta ficha cubre una cuantizacion GGUF comunitaria de 2,7 GB creada por el usuario Me-Daniel para llama.cpp, no una publicacion oficial de NVIDIA. La cuantizacion usa una mezcla de 4, 5 y 6 bits por peso asignada por capas (DMix-Q4_K_M) y una matriz de importancia calculada a 2 loops sobre unos 615.000 tokens. Segun el autor, el archivo queda un 50% mas cerca del BF16 original que un Q4_K_M estandar del mismo tamano en las respuestas de chat del propio modelo.
-
-Su relevancia practica es que comprime un modelo de 4B con capas recurrentes en un archivo de 2,69 GB que cabe en GPUs consumer de 4 GB (con contexto corto) y en Macs de 8 GB, manteniendo calidad cercana al original en tareas de tool calling, JSON con esquema y matematicas de primaria.
+El modelo es relevante ahora porque permite ejecutar un modelo razonador con soporte de tool calling en hardware de consumo, algo que hasta hace poco requeria GPUs de centro de datos. La licencia es OpenMDW 1.1, idioma soportado solo ingles segun los metadatos, y la ejecucion depende de una rama de desarrollo de llama.cpp dado que el soporte para la arquitectura Dory no esta todavia en una release oficial.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas looped: 52 capas (14 de entrada, 24 looped que se ejecutan de 1 a 4 veces, 14 de salida) |
-| Parametros totales | 4.116.202.816 (BF16) |
-| Parametros activos | No es MoE; los parametros activos dependen del numero de loops (no disponible el conteo exacto) |
-| Longitud de contexto | No disponible en la informacion proporcionada (se han medido 8K y 32K en pruebas de memoria) |
-| Tipos de cuantizacion | GGUF DMix-Q4_K_M (mezcla de 4, 5 y 6 bits por capa; 6 bits en las seis capas de atencion, 5 en casi todas las capas feed-forward looped) |
+| Arquitectura | Transformer con capas repetibles en bucle (looped model); configurable entre 1 y 4 pasadas (dory2.num_loops) |
+| Parametros totales | 4.116.202.816 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Configurable; probado a 8K y 32K tokens (8K en 4 GB de VRAM, 32K en equipos con mas memoria) |
+| Tipos de cuantizacion | GGUF Q4_K_M (2.7 GB), Q5_K_M (3.0 GB); generadas con imatrix |
 | Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW 1.1 (etiqueta "other" en el Hub) |
-| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
+| Licencia | OpenMDW 1.1 (license_name: openmdw-1.1) |
+| Formato de pesos | GGUF (safetensors/BF16 en el modelo base nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16) |
 
 ## Arquitectura y entrenamiento
+Dory2.0 4B emplea una arquitectura derivada de transformer en la que determinadas capas intermedias pueden recorrerse varias veces por token generado (looped layers). El numero de bucles es un parametro de inferencia: 1 bucle prioriza velocidad, 2 es la recomendacion por defecto de NVIDIA, y 3 o 4 incrementan la capacidad de computo efectiva para tareas complejas como agentes. Segun NVIDIA, la mayor parte de la mejora se concentra en el segundo bucle (por ejemplo, AIME25 pasa de 74.8 a 91.4 a 1 y 2 bucles).
 
-El modelo base es un transformer de 52 capas con una estructura poco comun: 14 capas de entrada, 24 capas looped que pueden ejecutarse entre 1 y 4 veces sobre los mismos pesos, y 14 capas de salida. El numero de loops es un hiperparametro de inferencia que el usuario controla, de modo que cada respuesta recibe mas o menos computo segun la necesidad. El modelo base fue entrenado por NVIDIA (Nemotron-Labs) en BF16; no se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La cuantizacion comunitaria se construyo en tres fases: primero se midio el coste en KL (divergencia Kullback-Leibler respecto al BF16) de subir cada tipo de capa de 4 a 5 bits, despues se asignaron los bits donde mas rendian por gigabyte (6 bits en salidas y valores de atencion, 5 en proyecciones up, queries, keys y cabezal de salida, 4 en valores GDP y embeddings) y finalmente se mantuvieron en 6 u 8 bits las matrices pequenas que codifican el numero de loop. La matriz de importancia se calculo a 2 loops sobre aproximadamente 615.000 tokens. El embedding de tokens ocupa 0,23 GB y permanece en memoria normal.
+El modelo dispone de modo "think" (razona antes de responder) que puede desactivarse mediante el chat template para respuestas rapidas. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La cuantizacion GGUF se ha generado con imatrix y se compara frente al Q4_K_M estandar producido por las herramientas de llama.cpp.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles.
-- Razonamiento con modo "thinking" (etiquetas think) activable.
-- Tool calling y function calling: la model card reporta 183 aciertos de 200 en BFCL simple para esta cuantizacion, frente a 182 del BF16 original.
-- Generacion de JSON que se ajusta a un esquema: 52 de 60 frente a 55 del original.
-- Matematicas de nivel escolar (GSM8K): 55 de 60 con thinking activado, identico al BF16.
-- Control del computo por token mediante el numero de loops (1, 2 o 4), lo que permite intercambiar latencia por calidad.
-- No se documentan capacidades de vision, audio ni multilingues fuera del ingles.
+- Generacion de texto en ingles con razonamiento multi-paso ("thinking mode" activable o desactivable).
+- Razonamiento matematico y resolucion de problemas, evaluado en AIME25 y en pruebas propias de matematicas de hasta 8K tokens.
+- Generacion de codigo y resolucion de tareas de programacion en entorno real (evaluado en SWE-bench Verified).
+- Soporte de tool calling / function calling; evaluado en BFCL.
+- Capacidad de agentes y ejecucion de tareas en terminal (evaluado en Terminal-Bench 2.1).
+- Decodificacion configurable mediante el numero de bucles (1 a 4) para ajustar latencia frente a computo.
+- No se reportan capacidades de vision, audio ni otros idiomas distintos del ingles.
 
 ## Casos de uso
-
-- Asistentes conversacionales en ingles en hardware modesto: con 2,98 GB de memoria GPU a 8K de contexto y 1 loop, el modelo cabe en un Mac de 8 GB o en una GPU de 4 GB, lo que permite desplegar un chatbot local con calidad cercana al BF16.
-- Agentes con tool calling: la cuantizacion mantiene 183/200 en BFCL simple (mejor que el BF16 en esa prueba), por lo que es adecuada para pipelines de agentes que invocan funciones y APIs en produccion con presupuesto de VRAM reducido.
-- Generacion de JSON estructurado para integracion con backends: con 52/60 en ajuste a esquema, sirve para extraccion de campos y respuestas de API en aplicaciones donde el formato estricto importa mas que la prosa libre.
-- Razonamiento matematico de nivel escolar en entornos educativos o de prototipado: GSM8K 55/60 con thinking activado, ejecutable en un portatil sin GPU dedicada.
-- Decodificacion especulativa: el archivo IQ4_XS de superbolt-labs se publica tambien como modelo draft a 1 loop; esta cuantizacion puede usarse como modelo objetivo en configuraciones de speculative decoding para acelerar la generacion.
-- Servidor local con llama-server: el autor midio 81 tokens/s escribiendo a 1 loop y 1.286 tokens/s leyendo un prompt de 1.176 tokens en un Apple M5 Pro; util para demos y entornos de desarrollo sin conexion.
-- Evaluacion comparativa de cuantizaciones: al incluir metricas KL frente a Q4_K_M estandar, maternion e IQ4_XS, sirve como referencia para investigar tecnicas de cuantizacion mixta en modelos con capas recurrentes.
+- Asistente de razonamiento local en portatiles o equipos con 8 GB de RAM: ejecutar el Q4_K_M con 2 bucles permite razonamiento matematico en local sin GPU dedicada ni conexion de red.
+- Agentes de codigo en estaciones de trabajo: con 4 bucles y contexto de 16K-32K, el modelo alcanza un 65.5% en SWE-bench Verified, suficiente para asistencia automatizada en tareas de reparacion de codigo moderadas.
+- Automatizacion de llamadas a APIs: el soporte de tool calling (74.8% en BFCL) permite construir flujos donde el modelo decide que herramienta invocar y con que parametros.
+- Atencion al cliente o asistente conversacional en ingles: con 8K de contexto y modo thinking desactivado, se obtienen respuestas rapidas (hasta 80 tokens/s con 1 bucle en Apple M5 Pro) apropiadas para atencion interactiva.
+- Evaluacion de agentes en terminal: la puntuacion de 30.1-30.8 en Terminal-Bench 2.1 con 3-4 bucles sirve para prototipos de agentes que ejecutan comandos en un entorno controlado.
+- Educacion y resolucion de problemas matematicos: el 94.5% en matematicas hasta 8K tokens lo hace util como tutor interactivo para problemas de competicion.
+- Despliegue en continuo de bajo coste: el modelo cabe en una RTX con 4-6 GB, lo que permite ejecutar un servicio de razonamiento o generacion de codigo en hardware modesto.
 
 ## Benchmarks y rendimiento
+Resultados del modelo original con distinto numero de bucles (datos de NVIDIA recogidos en la model card):
 
-KL medio respecto al BF16 en texto reservado, a 2 loops (menor es mejor):
+| Benchmark | 1 bucle | 2 bucles | 3 bucles | 4 bucles |
+|---|---:|---:|---:|---:|
+| AIME25 (matematicas) | 74.8 | 91.4 | 93.2 | 94.6 |
+| SWE-bench Verified (agente de codigo) | 47.1 | 61.5 | 64.1 | 65.5 |
+| Terminal-Bench 2.1 | 14.5 | 25.8 | 30.8 | 30.1 |
 
-| Metrica | Este archivo | Q4_K_M estandar | Q4_K_M maternion | IQ4_XS superbolt-labs |
-|---|---|---|---|---|
-| Tamano del archivo | 2,69 GB | 2,69 GB | 2,69 GB | 2,70 GB |
-| En GPU | 2,46 GB | 2,47 GB | 2,47 GB | 2,37 GB |
-| Chat escrito por el modelo (thinking on) | 0,0062 | 0,0122 | 0,0125 | 0,0122 |
-| Tool calls escritos por el modelo | 0,0016 | 0,0045 | 0,0054 | 0,0061 |
-| Wikipedia en ingles | 0,0128 | 0,0232 | 0,0255 | 0,0233 |
-| Codigo | 0,0074 | 0,0135 | 0,0145 | 0,0136 |
-| Prosa de libros | 0,0119 | 0,0195 | 0,0210 | 0,0208 |
-| Mismo token top que BF16 (ultimos tres conjuntos) | 93-97% | 92-97% | 91-96% | 92-97% |
+Comparativa del Q4_K_M de 2.7 GB frente al modelo original (2 bucles, sin muestreo aleatorio):
 
-Tareas de verificacion a 2 loops con muestreo greedy:
+| Prueba | Original | Q4_K_M 2.7 GB |
+|---|---:|---:|
+| Tool calls (BFCL) | 74.5% | 74.8% |
+| Instrucciones exactas | 67.0% | 67.0% |
+| Matematicas hasta 8K tokens | 94.5% | 94.5% |
+| Matematicas hasta 4K tokens | 88.5% | 85.5% |
+| Deriva (drift) frente al modelo original | — | 0.0036 (0.0124 en Q4_K_M estandar) |
 
-| Tarea | BF16 original | Este archivo | Q4_K_M estandar |
-|---|---|---|---|
-| Tool calls (BFCL simple, 200) | 182 | 183 | 181 |
-| JSON conforme a esquema (60) | 55 | 52 | 53 |
-| Matematicas de primaria (GSM8K, 60, thinking on) | 55 | 55 | 57 |
-
-El autor advierte que las diferencias en estas tareas estan dentro del margen de azar y que la prueba detecta archivos rotos, no establece rankings. Respecto al Q4_K_M estandar, la reduccion de KL es del 39% al 63% en los cinco conjuntos, con un 50% en las respuestas de chat del propio modelo (intervalo de confianza del 95%: 47% a 52%).
+Tareas resueltas con 2 bucles: 299 de 400 en tool calls frente a 298 del original; 134 de 200 en instrucciones exactas (igual que el original); 189 de 200 en matematicas (igual que el original). En una ronda anterior de matematicas con 4.096 tokens de margen, el cuantizado obtuvo 171 frente a 177 del original.
 
 ## Requisitos de hardware
-
-- Memoria GPU estimada (Apple M5 Pro, 48 GB, llama.cpp con soporte Dory): 2,98 GB a 8K y 1 loop; 3,09 GB a 8K y 2 loops; 3,31 GB a 8K y 4 loops; 3,61 GB a 32K y 1 loop; 4,02 GB a 32K y 2 loops; 4,85 GB a 32K y 4 loops. Incluye modelo, cache de contexto y buffers de computo; cada loop adicional mantiene su propia cache.
-- El embedding de tokens (0,23 GB) permanece en memoria normal. Con llama-server (cuatro slots por defecto) se usan 3,15 GB en lugar de 3,09 GB a 2 loops y 8K.
-- Mac de 8 GB: calculado (no probado) que cabe con unos 5,7 GB disponibles para GPU, usando 3,1 GB a 8K y 4,0 GB a 32K.
-- GPU de 4 GB: calculado 4,3 GB disponibles menos lo que consuman driver y pantalla; a 2 loops y 8K cabe justo (3,1 GB) y a 32K resulta demasiado ajustado. CUDA puede requerir mas memoria que las cifras medidas en Mac.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica que la compilacion CUDA no se probo con este archivo.
-- Despliegue: llama.cpp con la rama nemotron-academia de shan18 (commit c7a2009584dce855eb7dece379010e89f1ceb521) hasta que se fusione el PR #32766 de ggml-org, que sigue en borrador a 23 de diciembre de 2026. No hay soporte en releases oficiales de llama.cpp por ahora.
-- Rendimiento medido en Apple M5 Pro: lectura de prompt de 1.176 tokens a 1.286 tokens/s (1 loop), 868 tokens/s (2 loops) y 470 tokens/s (4 loops); escritura a 81, 47 y 29 tokens/s respectivamente.
+- VRAM estimada: 3.1 GB con Q4_K_M a 2 bucles y contexto 8K; 4.0 GB a 2 bucles y contexto 32K; 3.4 GB con Q5_K_M a 2 bucles y 8K; hasta 5.1 GB con Q5_K_M a 4 bucles y 32K. Ademas, unos 0.2 GB permanecen en RAM del sistema.
+- GPU recomendadas: tarjetas con 4 GB para Q4_K_M (8K de contexto) y 6 GB o mas para Q5_K_M. No se especifican modelos concretos como A100, H100 o RTX 4090 en la informacion proporcionada.
+- Cabe en GPU de consumo: si, una tarjeta de 4 GB puede ejecutar Q4_K_M a 8K; una de 6 GB o mas puede ejecutar Q5_K_M. Tambien Macs de 8 GB (Q4_K_M) y de 16 GB o mas (Q5_K_M). Un Mac de 8 GB reserva unos 5.7 GB a la GPU.
+- Opciones de despliegue: llama.cpp (llama-server), sobre la rama nemotron-academia del repositorio de shan18; no esta todavia en una release oficial (PR #32766). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: en Apple M5 Pro (48 GB) con Q4_K_M y 2 bucles, 874 tokens/s de lectura y 55 de escritura; con 4 bucles, 529 de lectura y 34 de escritura. Con Q5_K_M y 2 bucles, 871 de lectura y 49 de escritura. Con 1 bucle, hasta 80 tokens/s de escritura.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dory2.0 4B 2.7GB GGUF (este archivo) | 4,12B (BF16) | No disponible | KL 0,0062 en chat propio; BFCL 183/200 | OpenMDW 1.1 | GGUF comunitario en Hugging Face |
-| Dory2.0 4B Q4_K_M estandar | 4,12B (BF16) | No disponible | KL 0,0122 en chat propio; BFCL 181/200 | OpenMDW 1.1 | GGUF comunitario, mismo tamano |
-| Dory2.0 4B IQ4_XS (superbolt-labs) | 4,12B (BF16) | No disponible | KL 0,0122 en chat propio; BFCL no reportado | OpenMDW 1.1 | GGUF comunitario, 2,70 GB, 0,09 GB menos en GPU |
-| Nemotron-Labs-Dory2.0-4B BF16 (NVIDIA) | 4,12B | No disponible | Referencia (KL 0) | OpenMDW 1.1 | Pesos BF16 oficiales en Hugging Face |
-
-No se dispone de datos de benchmarks frente a modelos de otros desarrolladores de tamano similar (por ejemplo, familias de 3B-4B de otros laboratorios) en la informacion proporcionada.
+No se han proporcionado datos de modelos comparables en la informacion disponible. La unica referencia cuantitativa es el propio modelo original NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, que se usa como punto de partida en las tablas de benchmarks anteriores.
 
 ## Limitaciones y advertencias
-
-- Es una cuantizacion comunitaria, no una publicacion oficial de NVIDIA; el autor lo indica explicitamente.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Requiere una compilacion especifica de llama.cpp (rama nemotron-academia) porque el soporte de Dory aun no esta en ninguna release oficial; el PR #32766 sigue en borrador.
-- Las cifras de rendimiento y memoria se midieron en un Apple M5 Pro; el rendimiento en CUDA no se ha probado con este archivo y puede requerir mas memoria.
-- Las pruebas de tareas (BFCL, JSON, GSM8K) se hicieron con muestras pequenas (60-200 ejemplos) y el propio autor senala que las diferencias estan dentro del azar.
-- El modelo puede alucinar como cualquier LLM; no se documentan sesgos especificos en la informacion disponible.
-- La licencia OpenMDW 1.1 debe revisarse antes de uso comercial; el Hub la etiqueta como "other" y el enlace apunta a openmdw.ai/license/1-1/.
-- El archivo tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en produccion.
-- El contexto maximo soportado no se documenta; las pruebas de memoria solo cubren hasta 32K.
+- Soporte limitado a un solo idioma (ingles); no se garantiza calidad en castellano u otros idiomas.
+- Alucinaciones: el modelo razona antes de responder y, segun la model card, tiende a "pensar mucho" en preguntas dificiles, lo que puede alargar la respuesta y, si el contexto es insuficiente (por ejemplo 4K), deteriorar los resultados matematicos (85.5% frente a 88.5% del original).
+- En tareas que requieren varias llamadas a herramientas simultaneas, el modelo suele emitir solo una, tanto en el original como en el cuantizado.
+- La arquitectura Dory no esta integrada en la release oficial de llama.cpp; se requiere una rama especifica, por lo que el formato de GGUF podria cambiar y obligar a reintentar la conversion.
+- Rendimiento medido unicamente en Apple Mac en la model card; no hay datos verificados en GPU NVIDIA con la rama actual, y el autor anticipa que la memoria de CUDA puede ser algo mayor.
+- Licencia OpenMDW 1.1: es necesario revisar el documento de licencia (openmdw.ai/license/1-1/) para confirmar condiciones de uso comercial; la licencia no es equivalente a Apache 2.0 ni MIT.
+- Las puntuaciones de benchmarks corresponden al modelo original con pesos BF16, no al cuantizado, salvo los casos indicados como Q4_K_M.
 
 ## Enlaces
-
-- Hugging Face (esta cuantizacion): https://huggingface.co/Me-Daniel/Nemotron-Labs-Dory2.0-4B-2.7GB-GGUF
-- Modelo base BF16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/Me-Daniel/Nemotron-Labs-Dory2.0-4B-2.7GB-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- PR de llama.cpp para soporte Dory: https://github.com/ggml-org/llama.cpp/pull/32766
-- Rama de llama.cpp con soporte Dory (shan18): https://github.com/shan18/llama.cpp/tree/nemotron-academia
+- Pull request de llama.cpp para soporte Dory: https://github.com/ggml-org/llama.cpp/pull/32766
+- Rama de desarrollo de llama.cpp usada: https://github.com/shan18/llama.cpp (rama nemotron-academia)

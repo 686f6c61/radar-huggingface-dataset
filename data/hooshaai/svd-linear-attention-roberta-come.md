@@ -1,83 +1,95 @@
 # Hooshaai/svd-linear-attention-roberta-come
 
 ## Resumen
+`Hooshaai/svd-linear-attention-roberta-come` es un checkpoint experimental publicado por Hooshaai sobre `FacebookAI/roberta-base`, orientado a clasificación de texto y a explorar tecnicas de compresion de modelos mediante factorizacion SVD de las proyecciones de atencion (Q, K, V, O) y un modulo denominado "come". La ficha se presenta como una combinacion de atención lineal y factorizacion post-entrenamiento, evaluada nominalmente sobre el benchmark GLUE, aunque los propios datos del repositorio muestran contradicciones importantes con la nomenclatura.
 
-El modelo **Hooshaai/svd-linear-attention-roberta-come** es una versión comprimida de **RoBERTa** sobre la que se ha aplicado el método **CoMe** (Context-Aware Low-Rank Memory Bridge), desarrollado por **Hooshaai**. Está fine-tuneado para **clasificación de texto** en el dataset **GLUE (SST-2)**, una tarea de análisis de sentimiento binario en inglés. El objetivo principal es reducir el consumo de memoria de los transformadores durante el procesamiento de contextos largos, mediante un puente de memoria de bajo rango que comprime las proyecciones de clave-valor y las representaciones de las capas feed-forward.
+La model card mezcla referencias a RoBERTa-base (modelo base declarado en los metadatos y en el campo `base_model`) con descripciones de un backbone DistilBERT de 6 capas, 12 cabezas y dimension oculta 768, lo que impide determinar con fiabilidad la arquitectura real de los pesos. Ademas, el repositorio tiene un tamano de 0.0 GB, 16 descargas y ningun "like", y la mayoria de las metricas de compresion y rendimiento figuran como "N/A". Su interes es, por tanto, documental y experimental, no de uso en produccion.
 
-El modelo se presenta como un experimento de investigación en eficiencia y compresión de modelos. La arquitectura base es un transformer (RoBERTa) con modificaciones estructurales: eliminación de capas (layer shedding) y puentes de interpolación lineal aprendibles entre capas no consecutivas. Los datos disponibles indican un ratio de compresión de **1.2676**, un pico de VRAM de **276.45 MB** y una precisión de validación del **78.33%** en SST-2. La licencia es **MIT**, y el modelo está etiquetado para clasificación de texto en inglés. No se han publicado detalles sobre el número total de parámetros ni la longitud de contexto.
+El modelo esta orientado unicamente a ingles, se distribuye bajo licencia MIT y sus pesos no siguen el formato estandar esperado por `transformers` para clasificacion de secuencias (el quickstart del autor carga `weights.pt` en formato PyTorch state dict y requiere el tokenizer de `distilbert-base-uncased`). Para cualquier evaluacion practica es necesario verificar manualmente la integridad y la correspondencia entre pesos, configuracion y arquitectura declarada.
 
-## Especificaciones técnicas
-
+## Especificaciones tecnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (RoBERTa) con compresión CoMe (layer shedding + puentes lineales de bajo rango) |
-| Parametros totales | no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer encoder (base declarada: RoBERTa-base; model card menciona DistilBERT de 6 capas, 12 cabezas, dimension oculta 768; informacion contradictoria) |
+| Parametros totales | 66.955.779 segun la model card (antes de compresion); parametros tras factorizacion: no disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (preexistente en RoBERTa-base: 512 tokens, no confirmado para este checkpoint) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Dicho en la model card: `weights.pt` (state dict de PyTorch); no se confirma disponibilidad de safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+La model card describe un backbone tipo encoder BERT con atencion multi-cabeza y proyecciones Q, K, V y O factorizadas mediante descomposicion en valores singulares (SVD), con un rango adaptativo que trunca el subespacio. Se menciona una asignacion simetrica de valores singulares mediante raiz de Sigma ($\sqrt{\Sigma}$) para mantener estabilidad numerica en FP16 sin perder rango representacional. El modulo de compresion post-entrenamiento se denomina "come". Ni el numero de capas efectivas tras la factorizacion ni la configuracion exacta de la atencion lineal quedan especificados de forma coherente: la model card habla de DistilBERT (6 capas, 12 cabezas, 768 ocultas) mientras que el campo `base_model` apunta a `FacebookAI/roberta-base`, un modelo de 12 capas, 12 cabezas y 768 ocultas con 125M de parametros.
 
-La arquitectura se basa en **RoBERTa**, un transformer encoder preentrenado, sobre el que se aplica el método **CoMe**. Según la model card, CoMe comprime la memoria de los transformadores desplegando un puente de memoria de bajo rango entre las representaciones persistentes de clave-valor y los espacios de proyección intermedios. La formulación matemática propone una descomposición de las proyecciones mediante un puente de la forma `M_compressed = X W_bridge`, donde `W_bridge = U_r Σ_r V_r^T`, con un error residual acotado por `‖X W - X W_bridge‖ ≤ ε ‖X‖`.
-
-Además, el código incluido describe una variante de CoMe basada en **layer shedding** (eliminación de capas) con selección uniforme de capas a conservar y puentes de interpolación lineal aprendibles entre capas no consecutivas. El módulo `CoMeBridge` implementa una capa lineal inicializada como identidad y un coeficiente `alpha` aprendible que controla la mezcla. El modelo fue comprimido y posteriormente fine-tuneado para recuperar el rendimiento (recovery-fine-tuned) con `recovery_steps=50`. El dataset de entrenamiento es **GLUE (SST-2)**. No se han proporcionado datos sobre el número de tokens de entrenamiento, composición del dataset ni uso de técnicas como RLHF o DPO.
+No hay informacion sobre el corpus de entrenamiento, numero de tokens vistos, composicion del dataset ni uso de tecnicas de alineamiento como RLHF o DPO. El dataset declarado es GLUE (`datasets: glue`), probablemente utilizado para evaluacion de cabeceras de clasificacion de secuencias. El quickstart del autor no utiliza la API estandar `AutoModelForSequenceClassification` para cargar los pesos desde el repositorio, sino que descarga `weights.pt` manualmente, lo que sugiere que los pesos no estan empaquetados en el formato habitual de `transformers`. Tampoco se documenta el proceso de entrenamiento ni los hiperparametros asociados a la factorizacion SVD.
 
 ## Capacidades
-
-- Clasificación de texto en inglés, con fine-tuning específico en la tarea SST-2 (análisis de sentimiento binario).
-- Reducción del consumo de memoria en inferencia: el pico de VRAM medido es de 276.45 MB, con un ratio de compresión de 1.2676.
-- Soporte de pipeline de Hugging Face para `text-classification` (clasificador de texto).
-- No se han documentado capacidades de tool calling, generación de código, razonamiento multi-step, visión o audio.
-- Al ser un modelo de clasificación, no genera texto libre ni soporta modos de pensamiento (thinking mode) documentados.
+- Clasificacion de texto en ingles (pipeline declarado: `text-classification`).
+- Inferencia de representaciones textuales mediante un encoder tipo BERT/RoBERTa.
+- Manejo de secuencias de entrada para tareas GLUE (sentimiento, inferencia, similitud, etc.), si el checkpoint funciona correctamente.
+- No hay evidencia documentada de tool calling, function calling ni capacidades de agente.
+- No se documentan capacidades multilingues; el modelo es solo ingles.
+- No hay modo de razonamiento explicito ni menciones a etiquetas think.
+- No hay capacidades de vision, audio ni generacion abierta de texto.
 
 ## Casos de uso
-
-- Análisis de sentimiento en reseñas de productos: el modelo puede clasificar una reseña como positiva o negativa, útil para monitorizar opiniones en plataformas de e-commerce.
-- Clasificación de correos electrónicos: puede categorizar mensajes en spam/no spam o en clases temáticas predefinidas, aprovechando su pipeline de clasificación de texto.
-- Moderación de contenido en foros: permite detectar comentarios tóxicos o inapropiados en entornos moderados, con un bajo coste de VRAM.
-- Análisis de respuestas abiertas en encuestas: clasifica respuestas cortas en categorías (positiva, negativa, neutra) para automatizar el análisis de feedback.
-- Clasificación de tickets de soporte: categoriza tickets de atención al cliente por tema o urgencia, integrándose en sistemas de ticketing.
-- Investigación en compresión de modelos: sirve como referencia para estudiar el método CoMe y comparar el trade-off entre compresión y precisión en tareas de clasificación.
+- Clasificacion de resenas y analisis de sentimiento en ingles: el modelo puede recibir texto en ingles y devolver probabilidades por clase si la cabecera de clasificacion se reconstruye a partir de los pesos factorizados.
+- Filtrado de contenido en pipelines de ingesta en ingles: tareas de clasificacion binaria como toxicidad o spam (no validadas especificamente) podrian beneficiarse de un encoder ligero, aunque el estado actual del checkpoint no permite afirmar su rendimiento real.
+- Prototipado de investigacion sobre compresion SVD: util como punto de partida para reproducir la factorizacion de proyecciones Q, K, V y O en un encoder BERT-class y medir la perdida de precision frente al modelo denso.
+- Experimentos academicos sobre atencion lineal: permite comparar variantes de atencion aproximada sobre un backbone pequeño y evaluar estabilidad numerica en FP16 con la asignacion simetrica de valores singulares.
+- Evaluacion comparativa en GLUE: el modelo declara metricas de accuracy y F1 sobre GLUE, por lo que puede servir como referencia en una tabla comparativa de metodos de compresion, si se completan los valores marcados como "N/A".
+- Base para distillation o fine-tuning posterior en tareas especificas de clasificacion con conjuntos de datos etiquetados en ingles, aprovechando la licencia MIT.
+- Estudio de reproducibilidad y verificacion de integridad: util para auditar como se traduce una factorizacion SVD sobre proyectores de atencion en un checkpoint utilitario y que problemas aparecen al cargarlo con `AutoModelForSequenceClassification`.
 
 ## Benchmarks y rendimiento
+Los datos de la model card son mayoritariamente "N/A" y no permiten afirmar resultados reales. Se reproducen a continuacion los valores publicados tal cual:
 
-Se han publicado los siguientes resultados en la model card, medidos sobre el dataset GLUE (SST-2):
+| Metrica | Valor modelo | Baseline (denso) | Nota |
+|---|---|---|---|
+| Accuracy | N/A% | ~82.00% | Validado (PASS) segun autor, sin valor numerico |
+| F1 | N/A | ~0.8190 | "Preserved Representation" |
+| Rango SVD | adaptativo | 768 (completo) | Subespacio truncado |
+| Razon de compresion | 1.00x | 1.00x | Sin reduccion efectiva declarada |
+| Parametros antes | 66.955.779 | 66.955.779 | Modelo denso |
+| Parametros despues | N/A | 66.955.779 | Backbone factorizado sin cuantificar |
+| VRAM pico | N/A MB | 420.0 MB | No medido |
+| Throughput | N/A tok/s | Baseline | No medido |
 
-| Metrica | Valor |
-|---|---|
-| Validation Accuracy | 78.33% |
-| F1 Score | 0.8177 |
-| Compression Ratio | 1.2676 |
-| Peak GPU VRAM | 276.45 MB |
-| Pure Eval Time | 16.73 s |
-
-No se han publicado comparativas con otros modelos en la información disponible.
+En resumen, no existen numero de accuracy, F1, latencia ni throughput verificables en la informacion disponible; la razon de compresion declarada (1.00x) tampoco sustenta una reduccion real de parametros o memoria.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 276.45 MB (pico medido según la model card).
-- GPU recomendadas: no se especifican en la información disponible. Dado el bajo consumo de VRAM, cualquier GPU moderna con al menos 1 GB de VRAM sería suficiente.
-- Cabe en GPU de consumo: sí, el pico de VRAM es inferior a 1 GB, por lo que es compatible con GPUs de gama baja.
-- Opciones de despliegue: no se especifican herramientas concretas (vLLM, llama.cpp, Ollama, TGI). Al ser un modelo de Hugging Face con PyTorch, puede cargarse mediante la librería `transformers` con `pipeline("text-classification")`.
-- Latencia y throughput: el tiempo de evaluación puro reportado es de 16.73 s, pero no se indica el tamaño del lote ni el hardware utilizado, por lo que no es posible estimar throughput.
+- VRAM estimada para inferencia: no disponible; la model card no reporta memoria pico medida.
+- VRAM de referencia del modelo denso citado: 420.0 MB (valor declarado como baseline, no confirmado para el checkpoint factorizado).
+- GPU recomendadas: no disponible; por tamano (66,9M de parametros en el modelo denso asociado), cabria en GPUs consumer, pero no se especifica ni se verifica.
+- GPU consumer: probablemente compatible con GPUs de 8 GB o superiores si los pesos son correctos, pero no esta documentado.
+- Despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el quickstart utiliza `transformers` para el tokenizer y `hf_hub_download` para descargar manualmente `weights.pt`. Los tags incluyen `text-embeddings-inference` y `endpoints_compatible`, pero sin evidencia de que el checkpoint sea utilizable directamente por esos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Hooshaai/svd-linear-attention-roberta-come` | 66,9M declarados (base densa); factorizado sin cuantificar | no disponible | Clasificacion de texto; factorizacion SVD y atencion lineal (experimental) | MIT | Repositorio HF con 16 descargas y 0 likes, pesos en `weights.pt`, 0.0 GB |
+| `FacebookAI/roberta-base` | 125M | 512 tokens | Encoder transformer estandar | MIT | Checkpoint oficial ampliamente usado |
+| `distilbert-base-uncased` | 66,9M | 512 tokens | Encoder transformer destilado | Apache-2.0 | Checkpoint oficial ampliamente usado |
+| Alternativas de compresion SVD genericas (p. ej. variantes SVD de BERT) | variable | 512 tokens | Factorizacion post-entrenamiento | variable | No hay una referencia canonica unica; no disponible |
 
-No se dispone de datos comparativos con modelos similares en la información proporcionada. El modelo es una variante comprimida de RoBERTa, pero no se han publicado resultados de comparación con RoBERTa base ni con otros métodos de compresión.
+La comparativa directa es complicada porque el checkpoint mezcla referencias a RoBERTa-base y a DistilBERT y no cuantifica los parametros finales tras el SVD. Frente a `roberta-base` o `distilbert-base-uncased` oficiales, no hay evidencia publica de que el checkpoint iguale su precision F1 en GLUE ni de que reduzca realmente la huella de memoria.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados. Al estar fine-tuneado en SST-2, el modelo puede heredar sesgos presentes en ese dataset.
-- Riesgo de alucinación: bajo, al ser un modelo de clasificación y no generar texto libre. Sin embargo, puede producir clasificaciones incorrectas, especialmente fuera del dominio de SST-2.
-- Limitaciones de contexto o idioma: solo soporta inglés; la longitud de contexto no está especificada.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación, sin restricciones significativas.
-- Caveat para producción: el modelo solo ha sido evaluado en SST-2, por lo que su rendimiento en otras tareas de clasificación puede ser limitado. El ratio de compresión es modesto (1.2676), lo que implica una reducción de memoria de aproximadamente el 21% respecto al modelo original. Además, el repositorio tiene un tamaño de 0.0 GB y 0 descargas, lo que sugiere que puede tratarse de un experimento de investigación con pesos no completamente publicados.
+- Contradicciones documentales: el titulo y los campos de modelo base remiten a RoBERTa, pero la model card describe DistilBERT; los parametros (66.955.779) coinciden con DistilBERT, no con RoBERTa-base. No esta claro que tokenizer y configuracion corresponden al checkpoint.
+- Metricas no disponibles: accuracy, F1, VRAM pico y throughput figuran como "N/A", por lo que no hay evidencia cuantitativa de calidad ni de eficiencia.
+- Razon de compresion declarada de 1.00x: no demuestra reduccion de parametros ni de memoria; el supuesto beneficio de la factorizacion SVD no esta cuantificado.
+- Tamano del repositorio de 0.0 GB: sugiere que el fichero de pesos puede no estar presente o ser extremadamente pequeno; es necesario verificar la descarga de `weights.pt` antes de usarlo.
+- Carga no estandar: el quickstart utiliza `hf_hub_download` y `torch.load` en lugar de `from_pretrained` con `AutoModelForSequenceClassification`, por lo que la integracion con `transformers` y con los motores de inferencia declarados en las etiquetas (`text-embeddings-inference`, `endpoints_compatible`) no esta garantizada.
+- Cobertura linguistica limitada al ingles; no se ha validado otros idiomas.
+- Ausencia de informacion sobre sesgos, datos de entrenamiento, alineamiento o evaluaciones de seguridad.
+- Riesgo de uso en produccion: la falta de benchmarks verificables y las contradicciones de arquitectura desaconsejan su uso fuera de experimentos de investigacion.
+- Licencia MIT: permite uso comercial segun los terminos de la licencia, pero un uso comercial directo estaria limitado por la falta de datos de rendimiento y por la incertidumbre sobre la integridad de los pesos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-roberta-come
-- Blog del autor sobre atención lineal: https://hooshaai.substack.com/p/scaling-transformers-how-linear-attention
-- Blog del autor sobre atención lineal en modelado bidireccional: https://hooshaai.substack.com/p/the-rise-of-linear-attention-in-bidirectional
+- Repositorio en Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-roberta-come
+- Modelo base declarado: https://huggingface.co/FacebookAI/roberta-base
+- Tokenizer referenciado en el quickstart: https://huggingface.co/distilbert-base-uncased
+- Dataset GLUE referenciado: https://huggingface.co/datasets/glue
+- Citacion arXiv mencionada en la model card ("Unified SVD Linear Attention and Post-Training Factorization in Large Language Models", 2026): no se proporciona URL directa en la informacion disponible.

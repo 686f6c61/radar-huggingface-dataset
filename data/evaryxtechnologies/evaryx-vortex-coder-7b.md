@@ -1,92 +1,83 @@
 # EvaryxTechnologies/Evaryx-Vortex-Coder-7B
 
 ## Resumen
+Evaryx Vortex Coder 7B es un modelo de lenguaje especializado en programación y uso de herramientas (tool calling) desarrollado por Evaryx Technologies, un laboratorio fundado por Evans Njoabuzina. Está construido como un ajuste fino de Qwen2.5-Coder-7B-Instruct mediante QLoRA de alto rango (r=32) fusionado en pesos completos en BF16, orientado a flujos de trabajo agénticos locales: agentes de VS Code (Cline, Roo Code), orquestación de APIs y automatización de backend.
 
-Evaryx Vortex Coder 7B es un modelo de lenguaje especializado en programación, depuración y uso de herramientas (tool calling) de forma agéntica, desarrollado por Evaryx Technologies (fundado por Evans Njoabuzina). Se construye como un fine-tuning de Qwen2.5-Coder-7B-Instruct mediante QLoRA de rango alto (r=32) sobre las capas lineales de atención y MLP, posteriormente fusionado en pesos completos de 16 bits (BF16) en formato safetensors. El modelo tiene 7.615.616.512 parámetros y se publica bajo licencia Apache 2.0.
+El modelo resuelve un problema concreto: los modelos de 7B suelen romper esquemas JSON en llamadas a herramientas, añadiendo texto superfluo o corchetes mal formados. Evaryx Vortex Coder está alineado específicamente para emitir llamadas a herramientas JSON limpias y deterministas, además de depurar errores paso a paso y generar código full-stack en Python, TypeScript, Go, SQL, C/C++ y Bash.
 
-Su propuesta principal es sustituir APIs de programación de pago por un ingeniero de software local y autónomo, con énfasis en la generación de llamadas a funciones en JSON limpio y determinista para integrarse en agentes como Cline, Roo Code, Continue.dev, LangChain, CrewAI y n8n. El entrenamiento combina trayectorias multirroldo de function calling (hermes-function-calling-v1), problemas de ingeniería de software y depuración (Magicoder-OSS-Instruct) y pares de alineación propios de Evaryx.
+Es relevante ahora por su enfoque en privacidad y ejecución local: permite sustituir APIs de programación de pago por un modelo de pesos abiertos que corre en hardware propio sin filtraciones de código propietario. El repositorio tiene 163 descargas y 1 like en el momento de la consulta, y se distribuye también en una versión GGUF cuantizada de 4,68 GB.
 
-Es relevante ahora porque ofrece una alternativa local y comercialmente permisiva (Apache 2.0) para flujos de desarrollo asistido por IA, con una ventana de contexto declarada de 2.048 tokens y una variante cuantizada GGUF de 4,68 GB para ejecución en portátiles, Ollama, LM Studio o dispositivos móviles.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct, familia Qwen2) |
-| Parámetros totales | 7.615.616.512 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 2.048 tokens (según model card) |
-| Tipos de cuantización | BF16 (repo principal); GGUF cuantizado de 4,68 GB en repo separado |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo complementario |
+| Arquitectura | Transformer decoder-only basada en Qwen2.5-Coder-7B-Instruct, con QLoRA r=32 fusionado a pesos completos |
+| Parametros totales | 7.615.616.512 (7,6 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | No especificados en la model card; existe una build GGUF cuantizada de 4,68 GB |
+| Idiomas soportados | Ingles (en) |
+| Licencia | evaryx-community-license-1.0 (el campo del Hub indica "other"; la model card menciona "Apache 2.0" de forma contradictoria) |
+| Formato de pesos | safetensors (BF16); GGUF disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-Coder-7B-Instruct y aplica un ajuste fino mediante QLoRA de rango alto (r=32, lora_alpha=32) sobre todas las capas lineales de atención y MLP (q, k, v, o, gate, up, down). El adaptador se ha fusionado en pesos completos en BF16 safetensors, lo que da un repositorio de 15,2 GB. La arquitectura subyacente es un transformer decoder-only con atención estándar, sin innovaciones propias documentadas.
 
-El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only denso de la familia Qwen2. Sobre esa base se aplicó un QLoRA de rango alto (r=32, lora_alpha=32) en todas las capas lineales de atención y MLP (q, k, v, o, gate, up, down), y el adaptador se fusionó en pesos completos de 16 bits (BF16) en safetensors. El modelo base de entrenamiento fue la versión cuantizada en 4 bits de Unsloth (unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit).
-
-La mezcla de datos de entrenamiento incluye trayectorias multirroldo de llamadas a funciones en JSON estricto (hermes-function-calling-v1), problemas de ingeniería de software y depuración (Magicoder-OSS-Instruct) y pares de alineación propios de Evaryx. La model card no detalla el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. La innovación principal declarada es la alineación específica para producir llamadas a herramientas en JSON limpio y determinista, evitando texto conversacional superfluo o corchetes mal formados en flujos agénticos.
+El conjunto de datos de entrenamiento mezcla tres fuentes: trayectorias de llamada a funciones JSON estrictas (hermes-function-calling-v1), problemas de ingeniería de software y depuración profundos (Magicoder-OSS-Instruct) y pares de alineación propios de Evaryx. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. Tampoco se documenta la longitud de secuencia de entrenamiento, y la longitud de contexto declarada (2.048 tokens) es notablemente corta para un modelo de 7B actual.
 
 ## Capacidades
-
 - Generación de código en Python (FastAPI, Django), TypeScript/JavaScript (React, Next.js, Node.js), Go, SQL, C/C++ y Bash.
-- Depuración paso a paso con análisis de causa raíz a partir de trazas de pila y funciones defectuosas, con generación de parches aplicables directamente.
-- Llamadas a funciones y uso de herramientas en JSON limpio y determinista, orientado a Cline, Roo Code, Continue.dev, LangChain, CrewAI y n8n.
-- Flujos agénticos de varios pasos: búsqueda de archivos, generación de diffs, ejecución de pruebas en terminal e iteración sobre errores.
-- Orquestación de APIs y consultas a bases de datos SQL con parseo de cargas estructuradas.
-- Generación de endpoints, autenticación JWT, esquemas de base de datos y suites de pruebas unitarias.
-- Soporte conversacional multirroldo mediante plantilla de chat (apply_chat_template).
-- Capacidades multilingües limitadas al inglés según los metadatos del modelo.
+- Depuración paso a paso: análisis de trazas de pila y generación de parches.
+- Llamada a herramientas y funciones con salida JSON estricta, pensada para agentes.
+- Compatibilidad declarada con Cline, Roo Code, Continue.dev, LangChain, CrewAI y n8n.
+- Flujos agénticos multi-paso (búsqueda de archivos, generación de diffs, ejecución de tests en terminal).
+- Generación de endpoints, autenticación JWT, esquemas de base de datos y suites de tests unitarios.
+- Conversación multi-turno en inglés.
 
 ## Casos de uso
-
-- Ingeniería autónoma en VS Code: el modelo se conecta a Cline o Roo Code a través de Ollama para buscar archivos, generar diffs, ejecutar pruebas en terminal e iterar sobre errores, gracias a su alineación con llamadas a funciones en JSON limpio.
-- Orquestación de agentes y APIs: se usa como motor de backend en flujos que consultan bases de datos SQL, llaman a APIs REST y procesan cargas estructuradas, aprovechando la fiabilidad declarada en la generación de JSON determinista.
-- Scaffolding rápido de MVP y APIs: genera endpoints completos de backend, autenticación JWT, esquemas de base de datos y suites de pruebas unitarias en segundos, útil para prototipado veloz.
-- Depuración de producción: se le pegan trazas de pila complejas o funciones rotas y aísla el fallo lógico, explica la causa y produce un parche aplicable directamente, reduciendo el tiempo de diagnóstico.
-- Refactorización de código full-stack: reescribe y refactoriza código en Python, TypeScript, Go, SQL, C/C++ y Bash, con soporte para proyectos que abarcan frontend y backend.
-- Atención al desarrollador en local: al ejecutarse en Ollama o LM Studio con la variante GGUF de 4,68 GB, permite asistencia de código 100% privada y sin fugas de datos, apta para bases de código propietarias y propiedad intelectual de clientes.
-- Automatización empresarial de backend: integración en pipelines de automatización con n8n o CrewAI para tareas de generación y mantenimiento de código sin suscripciones por asiento.
+- **Agente autónomo en VS Code:** conectado por Ollama a Cline o Roo Code, el modelo busca archivos, genera diffs y ejecuta tests en terminal. Su alineamiento a JSON estricto evita errores de parseo en el bucle agéntico.
+- **Orquestación de APIs y flujos backend:** puede consultar bases de datos SQL, llamar a APIs REST y devolver cargas estructuradas, útil para automatizaciones n8n o CrewAI donde se requiere salida JSON limpia.
+- **Scaffolding rápido de MVP:** genera endpoints completos, autenticación JWT, esquemas de base de datos y tests unitarios en segundos, adecuado para prototipado de proyectos en Python o TypeScript.
+- **Depuración asistida con trazas reales:** al pegar stack traces o funciones rotas, aísla el fallo lógico y propone un parche aplicable, gracias al entrenamiento con Magicoder-OSS-Instruct.
+- **Automatización de pipelines CI/CD:** genera y corrige código dentro de flujos de integración, con la ventaja de ejecutarse en local sin enviar código propietario a terceros.
+- **Despliegue en hardware limitado:** la build GGUF de 4,68 GB permite ejecutar el modelo en portátil, Ollama, LM Studio o móvil, algo útil para desarrollo en entornos con conectividad restringida.
+- **Atención en entornos privados/regulados:** la ejecución local elimina la fuga de IP de cliente, relevante para equipos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 15-16 GB en BF16 (7,6 mil millones de parámetros a 16 bits); alrededor de 5-6 GB con la variante GGUF cuantizada de 4,68 GB.
-- GPU recomendadas: A100, H100 o RTX 4090 para BF16; RTX 3090/4080 para cuantizaciones de 8 bits; GPUs consumer de 8-12 GB para GGUF Q4.
-- Cabe en GPU consumer: sí, en tarjetas de 8-12 GB con cuantización GGUF; en BF16 requiere al menos 16 GB de VRAM.
-- Opciones de despliegue: transformers (código de ejemplo en la model card), vLLM, TGI (etiqueta text-generation-inference), Ollama, LM Studio y llama.cpp mediante el repo GGUF.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada en inferencia:** ~15 GB en BF16 (pesos completos); ~5 GB en la build GGUF cuantizada de 4,68 GB (cuantización exacta no especificada).
+- **GPU recomendadas:** A100 40GB, H100, L40S o A6000 para BF16. Para la versión cuantizada, RTX 4090 o RTX 3090 trabajan con margen amplio.
+- **Consumer GPU:** la versión GGUF cabe en GPUs consumer de 8 GB en adelante (RTX 3060 8GB/12GB, RTX 4060 Ti 16GB, RTX 4070/4080); el BF16 no cabe en consumer de gama media.
+- **Opciones de despliegue:** transformers, llama.cpp y Ollama para GGUF, TGI (tag text-generation-inference), endpoints compatibles con la infraestructura de Hugging Face; LM Studio en local.
+- **Latencia y throughput:** no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Evaryx Vortex Coder 7B | 7,6 mil millones | 2.048 tokens | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen2.5-Coder-7B-Instruct | 7,6 mil millones | 32.768 tokens (según especificaciones de Qwen2.5-Coder) | Apache 2.0 | Hugging Face |
-| DeepSeek-Coder-6.7B-Instruct | 6,7 mil millones | 16.384 tokens (según especificaciones de DeepSeek-Coder) | Licencia propia de DeepSeek | Hugging Face |
-| CodeLlama-7B-Instruct | 6,7 mil millones | 16.384 tokens (según especificaciones de CodeLlama) | Licencia propia de Llama | Hugging Face |
+| Evaryx Vortex Coder 7B | 7,6 B | 2.048 | evaryx-community-license-1.0 | Ajuste de Qwen2.5-Coder, enfocado a JSON estricto |
+| Qwen2.5-Coder-7B-Instruct | 7,6 B | 32.768 (base) | Apache 2.0 (base) | Modelo base; contexto mucho mayor |
+| CodeLlama-7B-Instruct | 7 B | 16.384 | Llama 2 community | Código generalista en inglés |
+| DeepSeek-Coder-7B-Instruct | 7 B | 16.384 | DeepSeek license | Orientado a completado y código multilingüe |
 
-Nota: los datos de contexto de los modelos comparables provienen de sus especificaciones públicas conocidas; no se dispone de resultados de benchmarks comparativos en la información proporcionada para Evaryx Vortex Coder 7B. La ventaja diferencial de Evaryx Vortex Coder es su alineación específica para function calling en JSON determinista y su licencia Apache 2.0, frente a licencias más restrictivas de otros modelos de código.
+La principal diferencia frente al resto es el enfoque en tool calling JSON para agentes, compensado con un contexto de solo 2.048 tokens.
 
 ## Limitaciones y advertencias
-
-- Ventana de contexto reducida a 2.048 tokens, muy inferior a la de su modelo base (32.768 tokens en Qwen2.5-Coder), lo que limita el análisis de archivos grandes o conversaciones multi-turno extensas.
-- Soporte de idiomas limitado al inglés según los metadatos; no se garantiza rendimiento en castellano u otros idiomas.
-- Riesgo de alucinación en la generación de código y APIs, especialmente en librerías poco comunes o versiones recientes; requiere validación con pruebas.
-- Sesgos conocidos: no disponible.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo deriva de Qwen2.5-Coder-7B-Instruct, por lo que conviene revisar las condiciones de la licencia del modelo base y de los datasets de entrenamiento (hermes-function-calling-v1, Magicoder-OSS-Instruct).
-- El modelo se entrenó a partir de una versión cuantizada en 4 bits del base (bnb-4bit), lo que puede introducir diferencias de calidad respecto a un fine-tuning sobre pesos completos.
-- La model card no documenta número de tokens de entrenamiento ni uso de RLHF/DPO, lo que dificulta evaluar la cobertura y calidad del ajuste.
-- El repositorio tiene un tamaño de 15,2 GB y solo 154 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- En despliegues agénticos conviene fijar temperatura baja (la model card sugiere 0.2) para preservar la determinismo de las llamadas a funciones.
+- **Contexto muy limitado:** solo 2.048 tokens frente a los 32.768 del Qwen2.5-Coder base, lo que restringe tareas de análisis de código extenso o conversaciones largas.
+- **Solo inglés:** no hay soporte multilingüe documentado.
+- **Licencia contradictoria:** el campo del Hub marca "other" con licencia evaryx-community-license-1.0, pero la model card afirma "Licensed under Apache 2.0" y "100% Private & Commercial-Ready (Apache 2.0)". Es necesario consultar LICENSE.md antes de uso comercial.
+- **Riesgo de alucinación en código:** como todo modelo de 7B sin benchmarks publicados, puede inventar APIs, métodos o firmas; conviene validar con tests y linters.
+- **Sesgos de dominio:** entrenado mayoritariamente en problemas de programación y trayectorias de tool calling; no está orientado a razonamiento general ni a temas no técnicos.
+- **Sin benchmarks ni evaluación independiente** que respalden las afirmaciones de la model card sobre JSON limpio y depuración.
+- **Reputación del autor:** el modelo tiene 163 descargas y 1 like, con actividad reciente (diciembre de 2026), sin evidencia pública de auditoría ni adopción generalizada.
+- **Longitud de secuencia de entrenamiento no documentada:** la ventana declarada de 2.048 tokens sugiere entrenamiento de contexto corto; no se garantiza extrapolación a entradas más largas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B
-- Repo GGUF (referenciado en la model card): https://huggingface.co (enlace genérico en la model card; se desconoce la URL exacta del repo GGUF)
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
-- Perfil de Evaryx Technologies en Hugging Face: https://huggingface.co (enlace genérico en la model card)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B
+- Versión GGUF (citada en la model card): https://huggingface.co (enlace genérico en la card, sin URL completa en la información proporcionada)
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct
+- Datasets mencionados: hermes-function-calling-v1, Magicoder-OSS-Instruct
+- Suite de modelos: Evaryx Cyber-X 7B, Evaryx Core 8B (enlaces genéricos a Hugging Face en la card)
+- Papers, blogs y demos adicionales: no disponible

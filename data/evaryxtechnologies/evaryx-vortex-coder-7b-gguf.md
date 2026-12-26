@@ -1,91 +1,86 @@
 # EvaryxTechnologies/Evaryx-Vortex-Coder-7B-GGUF
 
 ## Resumen
+Evaryx Vortex Coder 7B es un modelo de lenguaje de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) desarrollado por Evaryx Technologies, una organización fundada por Evans Njoabuzina. El modelo está especializado en generación de código, ingeniería de software, function calling y uso de herramientas, y está construido sobre una base de la familia Qwen2.5-Coder, según las etiquetas de la model card. Resuelve el problema de disponer de un agente de programación autónomo que funcione de forma local y sin conexión, sin depender de APIs de pago.
 
-Evaryx Vortex Coder 7B GGUF es la version cuantizada en formato GGUF del modelo Evaryx-Vortex-Coder-7B, desarrollado por Evaryx Technologies (fundada por Evans Njoabuzina). Se trata de un modelo de generacion de texto orientado a programacion, ingenieria de software, function calling y uso de herramientas, con etiquetas que lo vinculan a la familia Qwen2.5-Coder. El repositorio proporciona pesos cuantizados en Q4_K_M (4,68 GB) listos para ejecutarse en local con Ollama, LM Studio, Cline, Roo Code, Continue o aplicaciones moviles como PocketPal AI y Layla.
+El repositorio distribuye únicamente pesos cuantizados en formato GGUF (la variante Q4_K_M ocupa 4,68 GB), orientados a su ejecución con Ollama, LM Studio, Cline, Roo Code, Continue.dev y aplicaciones móviles como PocketPal AI o Layla. Su relevancia actual radica en que permite desplegar un asistente de programación con capacidad de tool calling estricto en equipos de consumo (portátiles con 8 GB de RAM o más, Macs con Apple Silicon y smartphones modernos con 8 GB de RAM o más).
 
-El modelo cuenta con 7.615.616.512 parametros segun los metadatos del Hub y esta publicado bajo licencia Apache 2.0, lo que permite uso comercial y personal sin restricciones de pago. Su propuesta principal es ofrecer un agente de codigo autonomo con soporte de tool calling ejecutable 100 % en local, sin claves de API ni suscripciones, en equipos con 8 GB o mas de RAM. El repositorio acumula 532 descargas y 1 like en el momento de la consulta.
+La longitud de contexto, los parámetros activos (no es un modelo MoE), los tipos de cuantización disponibles distintas de Q4_K_M y los idiomas soportados oficialmente no aparecen detallados en la información proporcionada. La licencia declarada presenta una contradicción relevante: los metadatos del Hub indican "evaryx-community-license-1.0" mientras que la model card afirma "Apache 2.0".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen2, segun etiquetas `qwen2` y `qwen2.5-coder`); detalles internos no disponibles |
-| Parametros totales | 7.615.616.512 (aproximadamente 7,6 B) |
+| Arquitectura | Transformer basada en Qwen2 (etiqueta qwen2 / qwen2.5-coder) |
+| Parametros totales | 7.615.616.512 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (4,68 GB); no se listan otras cuantizaciones en la informacion disponible |
-| Idiomas soportados | Ingles (`en` segun la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio cuantizado); pesos completos 16-bit en el repositorio base |
+| Tipos de cuantizacion | GGUF Q4_K_M (4,68 GB); otras cuantizaciones no disponibles |
+| Idiomas soportados | inglés (en); no disponibles otros idiomas |
+| Licencia | evaryx-community-license-1.0 en metadatos del Hub; Apache 2.0 segun la model card (contradiccion) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en la arquitectura Qwen2 (específicamente con base Qwen2.5-Coder, según las etiquetas del repositorio), con 7.615.616.512 parámetros totales en un único conjunto denso de pesos, sin mezcla de expertos. La model card no detalla el número de capas, dimensiones ocultas, cabezas de atención ni la ventana de contexto nativa, por lo que estos datos quedan como no disponibles.
 
-La informacion disponible indica que el modelo deriva de la familia Qwen2.5-Coder y usa una arquitectura transformer con etiquetas `qwen2` y `qwen2.5-coder`. No se han publicado en la informacion proporcionada detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
-
-El repositorio GGUF es una conversion cuantizada del modelo base EvaryxTechnologies/Evaryx-Vortex-Coder-7B. La cuantizacion Q4_K_M reduce el peso a 4,68 GB, lo que permite ejecutar el modelo en equipos con 8 GB o mas de RAM o VRAM. No se dispone de informacion sobre el proceso de cuantizacion, calibracion o perdida de calidad asociada.
+No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni técnicas de decodificación especulativa o atención lineal. El repositorio únicamente describe el proceso de cuantización del modelo base EvaryxTechnologies/Evaryx-Vortex-Coder-7B a formato GGUF en la variante Q4_K_M.
 
 ## Capacidades
-
-- Generacion de texto y codigo en ingles, orientada a tareas de ingenieria de software.
-- Soporte de function calling y tool use, con enfasis en llamadas a herramientas en JSON estricto segun la model card.
-- Uso como agente de codigo autonomo en entornos como Cline, Roo Code o Continue.dev.
-- Capacidad de scaffolding de aplicaciones, refactorizacion de archivos y depuracion de errores en local.
-- Modo conversacional (`conversational`) y compatible con endpoints.
-- Ejecucion 100 % offline en portatiles, Macs con Apple Silicon, GPU NVIDIA/AMD y telefonos modernos con 8 GB o mas de RAM.
-- Capacidades multilingues: solo ingles documentado; no se indica soporte de otros idiomas.
+- Generación de texto y código en inglés, enfocada a tareas de ingeniería de software.
+- Soporte de function calling y tool calling con salida en JSON estricto, según la model card.
+- Operación dentro de agentes de programación autónomos (Cline, Roo Code, Continue.dev), ejecutando tareas multi-paso como crear aplicaciones o refactorizar archivos.
+- Ejecución de flujos de depuración e interpretación de errores en local.
+- Conversación multi-turno (etiqueta conversational).
+- Compatible con endpoints y despliegue vía Ollama, LM Studio y aplicaciones móviles (PocketPal AI, Layla).
+- Modo de razonamiento extendido (thinking mode): no disponible.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
-
-- Agente de codigo en VS Code: integrado con Cline, Roo Code o Continue.dev mediante Ollama, el modelo puede generar scaffolding de aplicaciones, refactorizar archivos y depurar errores sin conexion a servicios en la nube.
-- Asistente de programacion offline en portatil: con 4,68 GB en Q4_K_M y unos 5,5-6,5 GB de RAM/VRAM, puede ejecutarse en portatiles de 8 GB o mas para tareas de autocompletado y generacion de codigo en entornos sin internet.
-- Automatizacion de tool calling en pipelines locales: su soporte de function calling en JSON estricto permite invocar herramientas y scripts desde un agente local en flujos de CI/CD o tareas de automatizacion.
-- Desarrollo en movilidad: mediante PocketPal AI o Layla en Android/iOS, el modelo permite codificar o depurar desde el telefono sin conexion.
-- Prototipado rapido de aplicaciones: la capacidad de scaffolding permite generar estructuras de proyecto y archivos base en cuestiones de minutos en local.
-- Educacion y formacion en programacion: al ejecutarse sin coste de API y bajo licencia Apache 2.0, es adecuado para entornos docentes con recursos limitados.
-- Depuracion asistida de errores: el modelo puede analizar mensajes de error y proponer correcciones dentro del editor, manteniendo el codigo en local sin enviarlo a terceros.
+- Asistente de programación en VS Code: integración con Cline, Roo Code o Continue.dev apuntando a Ollama para tareas de scaffolding de proyectos, refactorización de archivos y depuración; adecuado por su soporte de tool calling en JSON y su tamaño de 7,6 B parámetros.
+- Agente de codificación totalmente offline: ejecución en un portátil sin conectividad mediante Ollama (`ollama run hf.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B-GGUF:Q4_K_M`), eliminando claves de API y cuotas mensuales.
+- Programación asistida desde el móvil: uso con PocketPal AI o Layla para escribir y depurar código en Android o iOS con el archivo Q4_K_M de 4,68 GB.
+- Automatización de depuración en pipelines locales: el modelo puede invocar funciones definidas por el usuario (herramientas de sistema, ejecutores de tests) para diagnosticar errores; adecuado por su entrenamiento orientado a tool use.
+- Prototipado rápido de aplicaciones en entornos sin red: combinado con LM Studio, para desarrolladores que necesitan un asistente de generación de código en entornos aislados.
+- Copiloto de documentación técnica y explicación de código: uso conversacional para describir ficheros y proponer cambios, aprovechando el etiquetado de generación de texto y la conversación multi-turno.
+- Soporte a tareas de CI/CD locales: el modelo puede generar parches o invocar herramientas de verificación antes de aplicar cambios (uso razonable dado su especialización en software-engineering, aunque el despliegue exacto depende del orquestador elegido por el usuario).
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia con Q4_K_M: aproximadamente 5,5-6,5 GB.
-- GPU recomendadas: no se especifican modelos concretos; la model card menciona GPU NVIDIA/AMD, Apple Silicon Macs y telefonos modernos con 8 GB o mas de RAM.
-- Cabe en GPU consumer: si, en equipos con 8 GB o mas de VRAM o memoria unificada; no se detallan modelos concretos como RTX 4090.
-- Opciones de despliegue: Ollama (`ollama run hf.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B-GGUF:Q4_K_M`), LM Studio, Cline, Roo Code, Continue.dev, PocketPal AI y Layla.
+- VRAM/RAM estimada con Q4_K_M: entre 5,5 GB y 6,5 GB según la model card.
+- Equipos recomendados: portátiles con 8 GB o más de RAM, Macs con Apple Silicon, GPUs NVIDIA/AMD y smartphones modernos con 8 GB o más de RAM.
+- GPUs de datacenter (A100, H100) y tarjetas RTX 4090 u otras consumer GPU de rango alto: la model card no ofrece requisitos específicos por modelo; el Q4_K_M cabe con holgura en cualquier GPU con 8 GB o más de VRAM.
+- Despliegues soportados: Ollama, LM Studio, PocketPal AI, Layla y otros runtime compatibles con GGUF. vLLM, llama.cpp o TGI no se mencionan explícitamente, aunque llama.cpp es el backend subyacente típico de GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Evaryx Vortex Coder 7B GGUF | 7,6 B | No disponible | Apache 2.0 | GGUF (Q4_K_M) | Orientado a coding y tool calling, ejecucion offline |
-| Qwen2.5-Coder 7B | No disponible en la informacion | No disponible | No disponible en la informacion | No disponible en la informacion | Familia referenciada en las etiquetas del modelo |
-| Alternativas de 7B para coding local | No disponible | No disponible | No disponible | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
+| Evaryx Vortex Coder 7B GGUF | 7,6 B | No disponible | Código / tool use | evaryx-community-license-1.0 (metadatos) o Apache 2.0 (model card) | Hugging Face, Ollama |
+| Qwen2.5-Coder 7B | 7,6 B | No disponible en esta ficha | Código | No disponible en esta ficha | No disponible en esta ficha |
+| Modelos de la misma familia Qwen2 (etiqueta qwen2) | No disponible | No disponible | Uso general y código | No disponible | Hugging Face |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos verificados de otros modelos comparables en la información proporcionada; la comparación con Qwen2.5-Coder se infiere de las etiquetas del propio repositorio.
 
 ## Limitaciones y advertencias
-
-- Solo se documenta soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
-- No se han publicado benchmarks, por lo que el rendimiento real en tareas de codigo, matematicas o razonamiento no esta cuantificado.
-- La cuantizacion Q4_K_M puede introducir perdida de calidad respecto a los pesos completos de 16 bits; no se documenta el impacto.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion o limitaciones de contexto.
-- La longitud de contexto no esta disponible, lo que dificulta planificar tareas con ventanas largas.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base y su procedencia (familia Qwen2.5-Coder) deben verificarse para cumplir con las condiciones de la licencia original.
-- El repositorio tiene un numero bajo de descargas (532) y likes (1), lo que limita la validacion comunitaria del modelo.
-- La model card no detalla el proceso de entrenamiento ni las tecnicas de alineacion aplicadas.
+- Contradicción de licencia: los metadatos del Hub indican "evaryx-community-license-1.0" mientras que la model card declara "Apache 2.0 (Free for commercial & personal use)". Antes de uso comercial debe verificarse el archivo LICENSE.md del repositorio.
+- Idioma: entrenado declaradamente solo en inglés ("en"); el rendimiento en castellano u otros idiomas no está garantizado.
+- Longitud de contexto no especificada: no se puede planificar el uso de repositorios grandes o conversaciones largas.
+- Riesgo de alucinación en código y APIs inexistentes: inherente a modelos de 7B, especialmente en librerías poco comunes o versiones recientes.
+- Al ser una cuantización Q4_K_M, puede perderse precisión frente a los pesos completos en bf16/fp16 (disponibles en EvaryxTechnologies/Evaryx-Vortex-Coder-7B).
+- El modelo no está destinado declaradamente a tareas de razonamiento general, matemáticas, visión ni audio.
+- Su uso en agentes autónomos con acceso a sistema de archivos o terminal (Cline, Roo Code) implica riesgos de seguridad: conviene ejecutar en sandboxes o repos controlados.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a Qwen2.5-Coder u otros modelos no está verificado de forma independiente.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B-GGUF
-- Modelo base: https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B
-- Organizacion: https://huggingface.co/EvaryxTechnologies
+- Hugging Face (GGUF): https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B-GGUF
+- Modelo base (pesos completos): https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B
+- Organización Evaryx Technologies: https://huggingface.co/EvaryxTechnologies
 - Ollama: https://ollama.com
-- Cline: no disponible
-- Roo Code: no disponible
-- Continue.dev: no disponible
-- PocketPal AI: no disponible
-- Layla: no disponible
+- PocketPal AI: https://github.com/a-ghorbani/pocketpal-ai
+- Cline: https://github.com/cline/cline
+- Roo Code: https://github.com/RooVetGit/Roo-Code
+- Continue.dev: https://github.com/continuedev/continue
+- LM Studio: https://lmstudio.ai

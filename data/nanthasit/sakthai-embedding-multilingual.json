@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-embedding-multilingual",
   "created_at": "2026-07-25T06:55:26.000Z",
-  "updated_at": "2026-12-23T20:02:27.000Z",
+  "updated_at": "2026-12-25T23:58:27.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -45,7 +45,6 @@
     "base_model:microsoft/Multilingual-MiniLM-L12-H384",
     "base_model:finetune:microsoft/Multilingual-MiniLM-L12-H384",
     "license:mit",
-    "model-index",
     "eval-results",
     "region:us"
   ],

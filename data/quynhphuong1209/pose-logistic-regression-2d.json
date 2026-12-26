@@ -60,27 +60,27 @@
   "benchmarks": [
     {
       "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
-      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 631 windows, LOPO)",
       "metric": "Mean Fold LOPO Balanced Accuracy (%)",
-      "value": 61.63
+      "value": 72.19
     },
     {
       "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
-      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 631 windows, LOPO)",
       "metric": "Pooled LOPO Balanced Accuracy (%)",
-      "value": 64.83
+      "value": 75.8
     },
     {
       "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
-      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 631 windows, LOPO)",
       "metric": "Pooled LOPO Accuracy (%)",
-      "value": 75.67
+      "value": 85.1
     },
     {
       "task": "Shoulder Rehabilitation Exercise Quality (2D Pose Windows)",
-      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 863 windows, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 patients, 8 unique videos, 631 windows, LOPO)",
       "metric": "Pooled LOPO Macro-F1",
-      "value": 0.6226
+      "value": 0.7318
     }
   ],
   "sources": []

@@ -2,96 +2,93 @@
 
 ## Resumen
 
-WeMM-Embedding-Omni-0.9B-MLX-iOS es una conversion cuantizada en formato MLX del modelo multimodal de embeddings WeMM-Embedding-Omni-0.9B (Tencent), disenada para busqueda texto-a-imagen e imagen-a-imagen en dispositivo (iPhone) mediante mlx-swift. El modelo parte de Qwen3.5-0.8B como backbone de lenguaje, al que WeMM anade una actualizacion de bajo rango; en esta version esa diferencia se almacena como un LoRA sin fusionar de rango 128 en lugar de integrarse en los pesos.
+WeMM-Embedding-Omni-0.9B-MLX-iOS es una conversion cuantizada en formato MLX del modelo multimodal de embeddings WeMM-Embedding-Omni-0.9B (Tencent), disenada para ejecutar busqueda texto→imagen e imagen→imagen directamente en un iPhone mediante mlx-swift. El paquete combina la torre de vision de WeMM, el modelo de lenguaje Qwen3.5-0.8B con sus pesos de atencion y MLP sin modificar, y un LoRA de rango 128 extraido de la diferencia entre WeMM y Qwen3.5 que aporta la capacidad de embedding.
 
-La relevancia de esta ficha radica en su enfoque de cuantizacion mixta: el tower de vision se cuantiza a 6 bits, el embedding de tokens a 3 bits, las capas lineales del modelo de lenguaje a 4 bits y el LoRA a 4 bits, con el resto de tensores en float16. El resultado ocupa 523,7 MB en disco y mantiene un rendimiento de recuperacion texto-a-imagen R@1 de 80,14 en Flickr30K-CN, ligeramente por encima de la referencia BF16 (80,00) y muy superior a la version previa con pesos fusionados en 4 bits (78,60).
-
-El modelo esta orientado a despliegue local en iOS con requisitos de memoria reducidos, lo que lo hace adecuado para aplicaciones de recuperacion multimodal sin conexion a servidores.
+La relevancia de esta ficha radica en que demuestra una tecnica poco habitual: separar el ajuste fino de WeMM como LoRA no fusionado y cuantizar base y LoRA por separado, lo que ademas de reducir el tamano permite recuperar la generacion de texto de Qwen3.5-0.8B simplemente descartando el LoRA. El paquete pesa 523,7 MB en pesos (543,8 MB la carpeta completa con tokenizer) y mantiene un R@1 de 80,14 en Flickr30K-CN frente al 80,00 de la referencia BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (tower de vision ViT + modelo de lenguaje Qwen3.5-0.8B con LoRA de rango 128) |
-| Parametros totales | 0.9B (segun el nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: ViT 6-bit grupo 64, embedding de tokens 3-bit grupo 64, lineales del LM 4-bit grupo 64, LoRA 4-bit grupo 64, resto float16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX): model.safetensors (392 MB), vision.safetensors (85 MB), lora.safetensors (46 MB) |
+| Arquitectura | Transformer multimodal (ViT de vision + LM Qwen3.5-0.8B con LoRA de rango 128) |
+| Parametros totales | 0,9B nominales segun el nombre del paquete; recuento no verificado |
+| Parametros activos | No procede (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Vision tower 6-bit group 64; token embedding 3-bit group 64; lineales LM 4-bit group 64; LoRA A/B 4-bit group 64; tensores no cuantizados en float16 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (WeMM-Embedding-Omni, (C) 2026 Tencent; Qwen3.5-0.8B, (C) 2026 Alibaba Cloud) |
+| Formato de pesos | safetensors (MLX): `model.safetensors`, `vision.safetensors`, `lora.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion cuantizada de WeMM-Embedding-Omni-0.9B, cuyo componente de lenguaje coincide con Qwen3.5-0.8B mas una actualizacion de bajo rango. En esta version MLX, la actualizacion se mantiene separada: las capas lineales del modelo de lenguaje son los pesos originales de Qwen3.5-0.8B en 4 bits, y la diferencia de WeMM respecto a Qwen3.5 se almacena como un LoRA de rango 128 sin fusionar, obtenido mediante SVD truncada por capa de (WeMM − Qwen3.5). Cada lineal listada en la configuracion calcula W x + B (A x), por lo que el LoRA debe aplicarse; el modelo de lenguaje por si solo equivale al Qwen3.5-0.8B original.
+El modelo es un ensamblaje de tres componentes. La torre de vision proviene de WeMM (ViT cuantizado a 6 bits, group 64) y se distribuye en un archivo separado, `vision.safetensors`, para poder cargarla o descartarla de forma independiente. El modelo de lenguaje son los pesos originales de Qwen3.5-0.8B en atencion y MLP cuantizados a 4 bits, con los tensores no lineales (norms, conv, 0,34 MB) y la tabla de tokens tomados de WeMM por su casi identidad con los de Qwen3.5. El LoRA contiene la diferencia WeMM − Qwen3.5 sobre 150 lineales, obtenida por SVD truncada a rango 128 (el codo exacto de la diferencia esta en rango 160).
 
-No hubo reentrenamiento: los cambios respecto a los modelos base consisten en sustituir los pesos lineales del LM por los de Qwen3.5-0.8B, almacenar la diferencia como LoRA de rango 128, cuantizar los pesos segun la tabla especificada, convertir los tensores no cuantizados a float16 (las GPU A15 y anteriores no tienen bf16 nativo), separar el tower de vision en su propio archivo y anadir `prompt_ids.json` con los ids fijos de tokens especiales del prompt de imagen para poder embeber imagenes sin cargar el tokenizer. La tabla de embedding de tokens esta pensada para leerse fila a fila desde el archivo mapeado en memoria en lugar de cargarse completa.
+No hubo reentrenamiento: el LoRA se extrae de un ajuste ya existente de WeMM sobre Qwen3.5-0.8B y se aplica en tiempo de inferencia como `W x + B (A x)`. El embedding se obtiene del ultimo estado oculto del token especial `` al final de la secuencia, tomando las primeras 256 dimensiones y normalizando L2. Se incluye `prompt_ids.json` con los ids fijos del prompt de imagen para poder embeber imagenes sin cargar el tokenizer, y la tabla de tokens esta pensada para leerse fila a fila desde el archivo mapeado en memoria en lugar de cargarse completa.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales para recuperacion texto-a-imagen e imagen-a-imagen.
-- Extraccion de embeddings de 256 dimensiones (ultimo estado oculto del token `` final, primeras 256 dimensiones, normalizado L2).
-- Procesamiento de imagenes mediante tower de vision ViT cuantizado a 6 bits.
-- Procesamiento de texto mediante Qwen3.5-0.8B con LoRA de rango 128.
-- Ejecucion en dispositivo en iOS mediante mlx-swift, con pesos mapeados en memoria.
-- Carga independiente del tower de vision (archivo `vision.safetensors` separado que puede cargarse y liberarse de forma autonoma).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking en la informacion disponible.
+- Generacion de embeddings multimodales para busqueda texto→imagen e imagen→imagen.
+- Recuperacion cross-modal: alinear representaciones de texto e imagen en un espacio comun de 256 dimensiones.
+- Ejecucion en dispositivo (on-device) en iPhone mediante mlx-swift, sin conexion a servidor.
+- Generacion de texto y captioning de imagenes al descartar el LoRA (capacidad heredada de Qwen3.5-0.8B; no evaluada en este paquete cuantizado).
+- Separacion modular de componentes: torre de vision, LM y LoRA cargables de forma independiente.
+- No se documenta soporte de tool calling, agentes, modo thinking ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Busqueda visual en el dispositivo en iOS: la aplicacion puede embeber las fotos del usuario y las consultas de texto localmente para recuperacion texto-a-imagen sin enviar datos a la nube, gracias a que el modelo ocupa 523,7 MB y usa mlx-swift.
-- Recuperacion imagen-a-imagen en galerias locales: el tower de vision separado en `vision.safetensors` permite cargarlo y liberarlo segun necesidad, util para indexar bibliotecas de fotos grandes por lotes.
-- Clasificacion y etiquetado automatico de imagenes en apps de gestion documental: los embeddings de 256 dimensiones permiten agrupar y buscar capturas de documentos o recibos escaneados sin infraestructura de servidor.
-- Filtrado de contenido en apps de mensajeria: comparar la imagen recibida contra un conjunto de embeddings de referencia precalculados para detectar contenido no deseado antes de mostrarlo.
-- Asistentes de accesibilidad: dado que el modelo no requiere tokenizer para embeber imagenes (usa `prompt_ids.json`), puede integrarse en apps que describen o buscan imagenes en tiempo real con baja latencia en dispositivos A15 o superiores.
-- Recomendacion de productos visual: embeber el catalogo de imagenes de producto y las consultas en lenguaje natural del usuario para sugerir articulos similares en aplicaciones de comercio electronico con privacidad local.
-- Deduplicacion de imagenes en bibliotecas personales: comparar embeddings imagen-a-imagen para detectar fotos duplicadas o casi identicas sin subir archivos a un servidor.
+- Busqueda de fotos en la galeria del iPhone: indexar el catalogo local con embeddings de imagen y consultar en lenguaje natural gracias al espacio compartido de 256 dimensiones, con inferencia completamente local.
+- Deduplicacion y agrupacion de imagenes: calcular similitud coseno entre embeddings de imagen para detectar duplicados o agrupar fotos de un mismo evento en una app de gestion de galeria.
+- Clasificacion automatica de contenido en dispositivo: etiquetar imagenes por similitud contra un conjunto de referencias sin enviar datos privados a la nube.
+- Asistente de accesibilidad: dado un texto dictado por el usuario, recuperar la imagen relevante de su biblioteca local mediante busqueda texto→imagen.
+- Captioning opcional en dispositivo: descartando `lora.safetensors` se recupera la generacion de Qwen3.5-0.8B para describir imagenes, util como funcion secundaria en la misma app (calidad no evaluada con la cabeza de 3 bits).
+- Prototipado de pipelines de recuperacion multimodal: usar el paquete en Mac con mlx-swift como banco de pruebas antes de llevar la app a iOS, aprovechando los mismos archivos.
+- Aplicaciones offline en entornos sin conectividad: el paquete de ~544 MB cabe en el almacenamiento del telefono y no requiere red para embeber.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en Flickr30K-CN (1000 imagenes / 5000 captions, embeddings de 256 dimensiones, mlx-swift en Mac):
+Evaluacion en Flickr30K-CN (1000 imagenes, 5000 captions, embeddings de 256 dimensiones, mlx-swift en Mac):
 
 | Modelo | Text→image R@1 | R@5 | R@10 | cos vs BF16 (imagen) | cos vs BF16 (texto) |
 |---|---|---|---|---|---|
-| Modelo base BF16 (referencia) | 80,00 | 94,70 | 97,50 | 1 | 1 |
-| Version previa: LM fusionado 4-bit (commit 14ed583b) | 78,60 | — | — | 0,979 | 0,981 |
-| Este modelo: Qwen3.5 LM 4-bit + LoRA r128 4-bit | 80,14 | 94,68 | 97,40 | 0,974 | 0,977 |
+| Base BF16 (referencia) | 80,00 | 94,70 | 97,50 | 1 | 1 |
+| Version anterior (LM WeMM fusionado 4-bit, commit 14ed583b) | 78,60 | — | — | 0,979 | 0,981 |
+| Este modelo (Qwen3.5 LM 4-bit + LoRA r128 4-bit) | 80,14 | 94,68 | 97,40 | 0,974 | 0,977 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La generacion de texto de este paquete cuantizado no ha sido evaluada.
 
 ## Requisitos de hardware
 
-- Tamano en disco: 523,7 MB (model.safetensors 392 MB + vision.safetensors 85 MB + lora.safetensors 46 MB).
-- VRAM/RAM estimada para inferencia: no disponible de forma explicita; el diseno apunta a ejecucion en dispositivo en iPhone con pesos mapeados en memoria y lectura fila a fila de la tabla de embeddings.
-- GPU recomendadas: orientado a Apple Silicon en iPhone (A15 y posteriores, que carecen de bf16 nativo, de ahi el uso de float16 para tensores no cuantizados) y Mac con mlx-swift.
-- Cabe en GPU de consumo: si, en dispositivos Apple Silicon; no se documenta soporte para GPU NVIDIA.
-- Opciones de despliegue: mlx-swift (iOS/macOS), libreria MLX de Apple; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM: los pesos ocupan 523,7 MB (392 MB LM + 85 MB vision + 46 MB LoRA) mas 20 MB de `tokenizer.json`; la huella en memoria puede reducirse mapeando la tabla de tokens en lugar de cargarla.
+- Dispositivo objetivo: iPhone con mlx-swift; los tensores no cuantizados se emiten en float16 porque las GPU A15 y anteriores no tienen bf16 nativo.
+- GPU de escritorio: no se documentan GPU recomendadas; la evaluacion se hizo en Mac con mlx-swift.
+- Cabe en GPU de consumo con holgura por el tamano del paquete, aunque no se especifican modelos concretos en la informacion disponible.
+- Opciones de despliegue: mlx-swift en iOS/macOS como via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | R@1 texto→imagen (Flickr30K-CN) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento (Flickr30K-CN R@1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeMM-Embedding-Omni-0.9B MLX-iOS (este) | 0.9B | no disponible | 80,14 | Apache-2.0 | MLX safetensors cuantizado |
-| WeMM-Embedding-Omni-0.9B BF16 (base) | 0.9B | no disponible | 80,00 | Apache-2.0 | safetensors BF16 |
-| WeMM-Embedding-Omni-0.9B LM fusionado 4-bit (version previa) | 0.9B | no disponible | 78,60 | Apache-2.0 | MLX safetensors cuantizado |
-| Qwen3.5-0.8B | 0.8B | no disponible | no disponible (no es modelo de retrieval multimodal) | Apache-2.0 | safetensors |
+| WeMM-Embedding-Omni-0.9B-MLX-iOS (este) | 0,9B aprox. | No disponible | 80,14 (cuantizado MLX) | Apache-2.0 | Hugging Face (mlx, safetensors) |
+| WeMM-Embedding-Omni-0.9B (Tencent, BF16) | 0,9B aprox. | No disponible | 80,00 | Apache-2.0 | Hugging Face |
+| Qwen3.5-0.8B | 0,8B | No disponible | No disponible (modelo generativo, no de embeddings) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de recuperacion multimodal en la informacion proporcionada.
+No se dispone de datos de otros modelos de embeddings multimodales cuantizados para iOS en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo de lenguaje por si solo equivale al Qwen3.5-0.8B original: si no se aplica el LoRA (`lora.safetensors`), no se obtienen embeddings de WeMM. Es imprescindible aplicar el LoRA segun la configuracion (`W x + B (A x)`).
-- Los tensores no cuantizados se convierten a float16 porque las GPU A15 y anteriores no tienen bf16 nativo; en hardware mas moderno puede haber una ligera perdida de precision frente a bf16.
-- La similitud coseno frente a la referencia BF16 es de 0,974 (imagen) y 0,977 (texto), lo que indica pequenas desviaciones en los embeddings respecto al modelo sin cuantizar.
-- El alcance del recuento de parametros (0.9B) no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se mantienen las atribuciones de ambos modelos base (WeMM-Embedding-Omni, Copyright 2026 Tencent; Qwen3.5-0.8B, Copyright 2026 Alibaba Cloud), que deben conservarse en los archivos LICENSE y LICENSE-Qwen3.5.
-- El modelo esta orientado exclusivamente a extraccion de embeddings para recuperacion; no se documentan capacidades generativas, de razonamiento ni de tool calling.
-- El despliegue esta limitado al ecosistema MLX (mlx-swift en iOS/macOS); no hay soporte documentado para otros runtimes.
+- La generacion de texto del paquete cuantizado no ha sido evaluada; la cabeza de salida esta atada al token embedding en 3 bits, por lo que la calidad de captioning puede degradarse (el autor propone una cabeza separada de 4-6 bits, de 60-100 MB, como solucion).
+- La cabeza MTP de Qwen3.5 no esta incluida.
+- El LoRA debe aplicarse obligatoriamente para obtener embeddings de WeMM; sin el, el modelo es esencialmente Qwen3.5-0.8B original.
+- El recuento de parametros del nombre del paquete (0.9B) no esta verificado; no deben inferirse tamano de pesos ni VRAM a partir de el.
+- El embedding se limita a las primeras 256 dimensiones del ultimo estado oculto del token ``; usos que requieran otra dimensionalidad exigiran recalcular.
+- Teniendo en cuenta el origen del modelo base (modelo chino de Tencent/Qwen), la composicion de idiomas y los sesgos no estan documentados; la ficha no dispone de informacion sobre idiomas soportados ni sesgos conocidos.
+- La licencia Apache-2.0 permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; hay que conservar los archivos `LICENSE` y `LICENSE-Qwen3.5`.
+- Paquete orientado a mlx-swift; no se documenta compatibilidad con otros runtimes.
+- Modelo de reciente publicacion (diciembre de 2026) con 74 descargas y sin likes: comunidad y validacion externa muy escasas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wang-yang/WeMM-Embedding-Omni-0.9B-MLX-iOS
-- Modelo base WeMM: https://huggingface.co/Tencent/WeMM-Embedding-Omni-0.9B
+- Modelo en Hugging Face: https://huggingface.co/wang-yang/WeMM-Embedding-Omni-0.9B-MLX-iOS
+- Modelo base WeMM-Embedding-Omni-0.9B: https://huggingface.co/Tencent/WeMM-Embedding-Omni-0.9B
 - Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B

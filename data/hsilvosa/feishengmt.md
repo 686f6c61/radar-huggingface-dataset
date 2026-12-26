@@ -2,109 +2,118 @@
 
 ## Resumen
 
-feishengmt v2.5 es un modelo de traduccion automatica especializado en ficcion china de los generos wuxia, xianxia y novelas web, desarrollado por el usuario hsilvosa como un ajuste fino (finetune) del modelo tencent/Hy-MT2-1.8B. Se trata de un transformer denso de 32 capas y 1.791 millones de parametros en precision bf16, disenado para traducir texto chino a 12 idiomas de destino, con el ingles como idioma principal y 11 idiomas secundarios completamente localizados mediante un glosario terminologico de 175 entradas por idioma.
+feishengmt (v2.6) es un modelo de traducción automática especializado en capítulos de novelas web chinas de los géneros wuxia y xianxia, desarrollado por el autor independiente hsilvosa (usuario hsilvosa en Hugging Face). Se trata de un fine-tune del modelo tencent/Hy-MT2-1.8B, una arquitectura densa tipo transformer de 1,79 millares de millones de parámetros y 32 capas, con licencia Apache 2.0. El modelo traduce principalmente hacia inglés y cubre 12 idiomas de destino (español, francés, portugués, indonesio, japonés, coreano, alemán, ruso, tailandés, árabe y vietnamita), además de los idiomas de origen chino e inglés.
 
-El modelo resuelve un problema muy concreto: la traduccion de novelas web chinas, un dominio con terminologia recurrente (cultivacion, artes marciales, unidades de tiempo tradicionales como 时辰 o 一炷香) que los modelos genericos traducen de forma inconsistente. La version v2.5 amplia la cobertura a aleman, ruso, tailandes, arabe y vietnamita, incorpora destilacion multi-profesor con Index-Translate-9B y Gemma-3-27B, y se distribuye con un pipeline Python completo que gestiona ventanas de hasta 400 caracteres chinos, inyeccion de glosario y validacion de paridad de parrafos.
+El problema que resuelve es muy concreto: la traducción de literatura web china de gran volumen y con terminología específica del género (términos de cultivo, honoríficos, unidades temporales culturales y nombres propios que deben mantenerse coherentes entre párrafos y capítulos). Para ello incorpora dos mecanismos a nivel de capítulo: contexto de párrafo anterior (`prev_context`) para mantener la consistencia de nombres y pronombres entre ventanas de decodificación, y un glosario v3 con 210 términos de género localizados en los 12 idiomas, además de reglas culturales de unidades de tiempo y anulaciones por novela.
 
-La relevancia actual radica en que ofrece una alternativa ligera (1.8B parametros, licencia Apache-2.0) para un caso de uso de alto volumen como es la traduccion de ficcion serializada, con variantes GGUF y ONNX para despliegue en escritorio y navegador.
+Es relevante ahora por su enfoque en despliegue en hardware de consumo: la familia incluye builds GGUF cuantizados (970 MB a 1,13 GB) para llama.cpp, builds ONNX `q4f16` para ejecución en navegador con WebGPU/transformers.js (932,83 MB, ~94 tok/s en Chrome sobre RTX 3060) y un modelo hermano más pequeño de 1,2B con 24 capas. El paquete `pipeline/` incluido gestiona el troceo en ventanas de hasta 400 caracteres chinos y la validación de cada ventana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 32 capas (hunyuan_v1_dense) |
-| Parametros totales | 1.791.080.448 (1.79B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (la pipeline empaqueta ventanas de hasta 400 caracteres chinos; la variante ONNX menciona RoPE 8k) |
-| Tipos de cuantizacion | bf16 (repo principal); GGUF IQ4_XS, Q4_K_S, Q4_K_M; ONNX q4f16 (WebGPU) |
-| Idiomas soportados | 12 idiomas de destino: en, es, fr, pt, id, ja, ko, de, ru, th, ar, vi (origen: chino) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers), GGUF (llama.cpp), ONNX (transformers.js) |
+| Arquitectura | Transformer denso (`hunyuan_v1_dense`), 32 capas, bf16 |
+| Parametros totales | 1.791.080.448 (≈1,79B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha; las ventanas del pipeline trabajan con hasta 400 caracteres chinos de origen y 360 caracteres de contexto previo. El build ONNX indica RoPE de 8k |
+| Tipos de cuantizacion | bf16 (checkpoint principal); GGUF IQ4_XS, Q4_K_S, Q4_K_M con imatrix de 12 idiomas; ONNX q4f16 (WebGPU) |
+| Idiomas soportados | chino (origen), inglés (origen y destino), español, francés, portugués, indonesio, japonés, coreano, alemán, ruso, tailandés, árabe, vietnamita |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (Transformers), GGUF (llama.cpp), ONNX q4f16 |
+| Modelo base | tencent/Hy-MT2-1.8B |
+| Tarea (pipeline) | translation |
+| Tamano del repo | 25,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de tencent/Hy-MT2-1.8B, un transformer denso de 32 capas con pesos fusionados (merged weights), y se ajusta mediante DPO (Direct Preference Optimization) sobre datos de traduccion de ficcion china. La version v2.5 incorpora destilacion multi-profesor bilingue usando Index-Translate-9B y Gemma-3-27B, con ranking de calidad mediante google/metricx-24-hybrid-xl-v2p6. El entrenamiento cubre 12 idiomas de destino y un glosario terminologico v2 de 175 entradas localizadas en los 11 idiomas secundarios, incluyendo reglas para unidades de tiempo culturales chinas (时辰, 一炷香, 一盏茶, 一刻钟).
+feishengmt v2.6 es un fine-tune del checkpoint tencent/Hy-MT2-1.8B sobre la arquitectura `hunyuan_v1_dense`: un transformer denso de 32 capas y 1,79 millares de millones de parámetros en bf16. El autor indica que los pesos son modificados y que el modelo no está respaldado por Tencent. La model card etiqueta el proceso de entrenamiento con `dpo` (Direct Preference Optimization) y `model-soup` (fusión de checkpoints), aunque no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni la configuración de hiperparámetros.
 
-La innovacion tecnica principal no reside en la arquitectura sino en el ecosistema que la acompana: un pipeline Python incluido en el repositorio que empaqueta parrafos completos en ventanas de hasta 400 caracteres chinos, inyecta entradas de glosario con coincidencia de spans no solapados, aplica presets de convencion (core, ri, martial, pinyin) y valida la paridad de parrafos y comillas. Existe tambien un hermano podado de 1.2B (24 capas) con pruning balanceado en 12 idiomas y destilacion de logits de vocabulario completo desde el modelo de 1.8B.
+Los elementos técnicos más destacados son los mecanismos de decodificación y post-procesado que acompañan al modelo en el paquete `pipeline/` incluido: decodificación por ventanas de párrafo de hasta 400 caracteres chinos, paso opcional de los últimos 1 o 2 párrafos traducidos como `prev_context` (limitado a 360 caracteres) cuando se activa `use_context=True`, inyección de entradas coincidentes del Glosario v3 y anulaciones por novela, y una verificación de cada ventana que comprueba recuento de párrafos, paridad de comillas, chino residual, repeticiones léxicas y fuga de contexto. En los benchmarks, la evaluación se realizó con decodificación greedy (`do_sample=False`) y un filtro de exclusión de shingles de 20 caracteres chinos para evitar solapamiento entre ejemplos sintéticos de entrenamiento y las suites.
 
 ## Capacidades
 
-- Traduccion chino a 12 idiomas: ingles (principal), espanol, frances, portugues, indonesio, japones, coreano, aleman, ruso, tailandes, arabe y vietnamita.
-- Traduccion de ficcion wuxia, xianxia y novelas web con terminologia especializada mediante glosario integrado.
-- Gestion de glosario personalizable por novela mediante archivos JSON de overrides.
-- Traduccion de texto clasico chino (chino tradicional OOD) con calidad medida en benchmarks.
-- Procesamiento por ventanas de hasta 400 caracteres chinos con validacion de paridad de parrafos.
-- Adherencia de idioma del 99,9% y cero caracteres CJK residuales en las ventanas evaluadas.
-- No se menciona soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Traducción de chino a inglés y a 11 idiomas adicionales (español, francés, portugués, indonesio, japonés, coreano, alemán, ruso, tailandés, árabe y vietnamita).
+- Traducción especializada en literatura web de género wuxia y xianxia, con terminología de cultivo, honoríficos y unidades culturales de tiempo.
+- Mantenimiento de coherencia de entidades a nivel de capítulo mediante `prev_context` (contexto de párrafos previos traducidos).
+- Glosario v3 con 210 términos localizados en los 12 idiomas y anulaciones por novela cargadas desde JSON.
+- Decodificación por ventanas con validación automática de salida (recuento de párrafos, comillas, chino residual, repeticiones, fuga de contexto).
+- Interfaz de línea de comandos (`python -m webnovel_mt.translate`) con selección de idioma, contexto y preset de glosario.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, visión ni audio.
+- Etiquetas think: la model card no menciona etiquetas de razonamiento.
 
 ## Casos de uso
 
-- Traduccion de novelas web chinas a ingles: el modelo esta disenado especificamente para capitulos de novelas web, con un pipeline que empaqueta parrafos y aplica glosario para mantener consistencia terminologica entre capitulos.
-- Localizacion a 11 idiomas secundarios: la cobertura de 12 idiomas con glosario localizado permite traducir la misma obra a espanol, frances, portugues, aleman, ruso, etc., manteniendo terminos culturales coherentes en cada idioma.
-- Traduccion de ficcion wuxia y xianxia con terminologia especializada: el glosario v2 de 175 entradas y las reglas de unidades de tiempo chinas (时辰, 一炷香) resuelven la inconsistencia tipica de modelos genericos en este dominio.
-- Despliegue en navegador: la variante ONNX q4f16 (932,8 MB) permite traduccion en el cliente via transformers.js y WebGPU, util para lectores que quieren traducir capitulos sin enviar texto a servidores externos.
-- Traduccion en escritorio o CLI: las variantes GGUF (970 MB - 1,13 GB) permiten ejecutar el modelo con llama.cpp en equipos sin GPU dedicada, con cuantizacion imatrix de 12 idiomas.
-- Procesamiento por lotes de bibliotecas de novelas: el pipeline CLI acepta archivos de capitulos y produce traducciones con validacion de paridad de parrafos, adecuado para editoriales o plataformas que traducen volumen alto.
-- Traduccion de texto clasico chino: el modelo mantiene calidad en chino tradicional OOD (QE -32,55), util para textos historicos o literarios fuera del dominio de entrenamiento.
+- Traducción de capítulos de novelas web wuxia y xianxia a inglés: el paquete `pipeline/` trocea el capítulo en ventanas de hasta 400 caracteres chinos y usa `prev_context` para mantener nombres y pronombres coherentes, algo crítico en sagas extensas. Es el caso de uso principal declarado.
+- Localización de novelas web a 11 idiomas adicionales: usando el código de idioma correspondiente (`es`, `fr`, `pt`, `id`, `ja`, `ko`, `de`, `ru`, `th`, `ar`, `vi`), el mismo pipeline y el glosario v3 generan traducciones con terminología de género ya localizada.
+- Traducción en navegador sin servidor: el build ONNX `q4f16` de 932,83 MB se ejecuta con transformers.js y WebGPU (94 tok/s en Chrome sobre RTX 3060), adecuado para aplicaciones web donde no se quiere enviar el texto a un servidor.
+- Ejecución en portátil o equipo de escritorio de gama baja: los builds GGUF `IQ4_XS`, `Q4_K_S` y `Q4_K_M` (970 MB a 1,13 GB) con imatrix de 12 idiomas permiten traducir capítulos desde CLI con llama.cpp en hardware de consumo.
+- Glosarios por novela en proyectos editoriales: la función `glossary.load_extra_glossary("novel_terms.json")` permite fijar nombres propios y términos específicos de una obra concreta, con 100,0% en la prueba de anulaciones dinámicas de TermEval v2.
+- Control de calidad de traducciones en lote: la validación por ventana detecta chino residual (0 caracteres restantes en TermEval v2), repeticiones léxicas, fuga de contexto (0,0% en Suite 7) y desajustes de párrafos o comillas, lo que facilita marcar fragmentos problemáticos en un pipeline editorial.
+- Elección entre 1,8B y 1,2B: el hermano `feishengmt-v2-1.2B` (24 capas, 34,2% menos parámetros, GGUF de 643 a 765 MB) sirve para escenarios donde prima la velocidad sobre la calidad puntual, con puntuaciones muy próximas en el harness del autor (COMET propio 77,52 frente a 77,82).
 
 ## Benchmarks y rendimiento
 
-Resultados de la version v2.5 en bf16, ejecucion greedy unica:
+Resultados publicados en la model card (v2.6 y v2.5, bf16, decodificación greedy, `do_sample=False`, mismo harness de 8 suites):
 
-| Sistema | Parametros | Unseen (n=120) chrF / BLEU / COMET | External BWB (n=263) COMET | In-Domain (n=180) COMET | OOD Classical QE (n=22) | Runaway % (H/B/O) | CJK chars |
-|---|---:|---|---:|---:|---:|---|---:|
-| feishengmt v2.5 (1.8B) | 1.79B | 48,08 / 17,12 / 78,61 | 81,62 | 77,80 | -32,55 | 0,0 / 0,38 / 0,0 | 0 |
-| feishengmt v2.5 (1.2B) | 1,18B | 47,88 / 16,42 / 77,97 | 81,09 | 77,39 | -37,62 | 0,0 / 0,76 / 0,56 | 0 |
-| feishengmt v2.0 (1.8B) | 1.79B | 48,32 / 18,08 / 78,43 | 81,48 | 77,76 | -35,48 | 0,0 / 0,38 / 0,0 | 0 |
+| Sistema | Parametros | Holdout / BWB / Own COMET ↑ | Classical QE ↑ | Runaway % (H/B/O) ↓ | Suite 7 `prev_ctx` ECS ↓ / leak ↓ / paras ↑ | Suite 8 Probe v3 (all / role / tier / v3) ↑ |
+|---|---:|---|---:|---|---|---|
+| feishengmt v2.6 (1.8B) | 1,79B | 78,33 / 81,49 / 77,82 | -34,81 | 0,0 / 0,38 / 0,0 | 1,075 / 0,0% / 95,12% | 74,33% (78,1 / 85,0 / 93,2%) |
+| feishengmt v2.6 (1.2B) | 1,18B | 78,13 / 80,94 / 77,52 | -38,78 | 0,0 / 0,38 / 0,0 | 1,104 / 0,0% / 96,34% | 74,87% (78,1 / 80,0 / 94,9%) |
+| feishengmt v2.5 (1.8B) | 1,79B | 78,52 / 81,60 / 77,80 | -34,09 | 0,0 / 0,38 / 0,0 | 1,154 / 13,41% / 86,59% | 71,12% (71,9 / 75,0 / 91,5%) |
+| feishengmt v2.5 (1.2B) | 1,18B | 77,50 / 81,04 / 77,55 | -37,92 | 0,0 / 0,38 / 0,0 | 1,106 / 14,63% / 86,59% | 68,45% (71,9 / 55,0 / 89,8%) |
 
-Resultados multilingues (Multilang Eval v2, 1.100 items no vistos, MetricX-24, menor es mejor):
+Resultados adicionales en TermEval v2 (265 segmentos) para v2.6 (1.8B):
 
-| Metrica | v2.0 | v2.5 |
-|---|---:|---:|
-| Multilang Eval v2 MetricX-24 | 6,689 | 6,334 |
-| Index-Translate-2B (idiomas secundarios originales) | 6,300 | 6,069 (6/6) |
-| Aleman MetricX-24 | 4,34 (Index-Translate-2B) | 4,28 |
-| COMET-QE20 global | -11,10 | -10,02 |
-| Adherencia de idioma | 96,6% | 99,9% |
-| Fugas CJK | 107 | 0 |
+| Criterio | Resultado |
+|---|---|
+| Terminos de cultivo | 98,6% |
+| Honorificos | 96,3% (100,0% en coincidencia amplia) |
+| Unidades culturales de tiempo | 83,3% |
+| Trampas de falsos positivos | 100,0% limpio (frente a 95,8% en v2.5) |
+| Anulaciones dinamicas por novela | 100,0% |
+| Caracteres chinos residuales | 0 |
+
+Con `prev_context` y glosario por novela en Suite 7, el Entity Consistency Score baja a 1,034 (100,0% de acierto de entidades, 0,0% de fuga de contexto). La model card menciona una evaluación multilingüe (`Multilang Eval v2`, 1.100 ventanas no vistas), pero el texto disponible se corta antes de mostrar cifras.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 3,6 GB de pesos mas overhead de activaciones; cabe en GPUs consumer de 8 GB o superiores.
-- Variante GGUF Q4_K_M: 970 MB - 1,13 GB, ejecutable en CPU con llama.cpp y en GPUs consumer de 4 GB o superiores.
-- Variante ONNX q4f16: 932,8 MB, disenada para WebGPU en navegador.
-- Variante podada 1.2B: 2,36 GB en bf16; 643 - 765 MB en GGUF.
-- GPUs recomendadas: cualquier GPU consumer moderna (RTX 3060 8 GB o superior) para bf16; A100/H100 no son necesarias dado el tamano del modelo.
-- Opciones de despliegue: transformers (backend hf_backend incluido en el pipeline), llama.cpp (GGUF), transformers.js (ONNX/WebGPU), vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para inferencia en bf16: el checkpoint principal ocupa 3,58 GB de pesos; se requiere margen para la caché KV, por lo que se estiman en torno a 5-6 GB de VRAM según la longitud de las ventanas (el pipeline limita a 400 caracteres por ventana).
+- GGUF en llama.cpp: entre 970 MB y 1,13 GB de pesos (IQ4_XS, Q4_K_S, Q4_K_M), apto para equipos con 2-4 GB de memoria disponible.
+- ONNX q4f16 para WebGPU: 932,83 MB, diseñado para ejecución en navegador; el autor reporta 94 tok/s en Chrome sobre una RTX 3060.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en bf16, y en tarjetas de gama baja o incluso sin GPU dedicada con los cuantizados GGUF.
+- GPU recomendadas: no hay una lista oficial; los datos del autor mencionan la RTX 3060 para el build WebGPU. No se han publicado cifras de latencia o throughput en A100, H100 o RTX 4090.
+- Opciones de despliegue: Transformers (backend `hf_backend` del pipeline, requiere torch y transformers>=5.6), llama.cpp (GGUF), transformers.js con WebGPU (ONNX). No se menciona soporte de vLLM, Ollama ni TGI.
+- Modelo hermano 1,2B: bf16 de 2,36 GB, GGUF de 643 a 765 MB y ONNX de 614,61 MB (42,8% más pequeño que el ONNX de v1.2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| feishengmt v2.5 (1.8B) | 1.79B | No disponible (ventanas de 400 chars en pipeline) | COMET 78,61 unseen EN; MetricX-24 6,334 multilengua | Apache-2.0 | HF: bf16, GGUF, ONNX |
-| feishengmt v2.5 (1.2B) | 1,18B | No disponible | COMET 77,97 unseen EN; MetricX-24 similar | Apache-2.0 | HF: bf16, GGUF, ONNX |
-| tencent/Hy-MT2-1.8B (modelo base) | 1.79B | No disponible | No disponible en la informacion | Apache-2.0 | HF |
-| Index-Translate-2B | No disponible | No disponible | MetricX-24 6,300 (secundarios originales); 4,34 aleman | No disponible | No disponible |
+| feishengmt v2.6 | 1,79B | no disponible (RoPE 8k en ONNX; ventanas de 400 caracteres) | Traduccion zh→12 idiomas de novelas web wuxia/xianxia | Apache 2.0 | HF: bf16, GGUF, ONNX; demo WebGPU en feishengmt.com |
+| feishengmt v2-1.2B | 1,18B | no disponible | Mismo enfoque, 24 capas, 34,2% menos parametros | Apache 2.0 | HF: bf16, GGUF, ONNX |
+| tencent/Hy-MT2-1.8B | 1,8B (segun el nombre y el base model) | no disponible | Traduccion multilingue general (base del fine-tune) | Apache 2.0 | HF |
+
+No se dispone en la informacion proporcionada de una comparacion directa contra otros modelos de traduccion de terceros (por ejemplo, modelos generalistas multilingues); las unicas comparaciones publicadas son internas entre versiones de la propia familia feishengmt (v2.6 frente a v2.5 y 1.8B frente a 1.2B).
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en traduccion de ficcion china; su rendimiento fuera de ese dominio (texto tecnico, legal, conversacional) no esta evaluado.
-- El modelo base es tencent/Hy-MT2-1.8B y esta version modificada no cuenta con el respaldo de Tencent, segun indica la propia model card.
-- La longitud de contexto efectiva no esta documentada; la pipeline recomienda ventanas de hasta 400 caracteres chinos, lo que puede fragmentar traducciones de parrafos muy largos.
-- La evaluacion se realizo con ejecucion greedy unica; no hay datos de robustez con sampling o temperaturas variables.
-- Existe riesgo de alucinacion y de deriva terminologica fuera de las 175 entradas del glosario; se recomienda usar el pipeline con glosario y overrides por novela.
-- La adherencia de idioma es del 99,9% en las ventanas evaluadas, pero no hay garantia en entradas atipicas o muy cortas.
-- Aunque la licencia es Apache-2.0, el uso comercial debe verificar las obligaciones de atribucion y las condiciones del modelo base.
-- Las variantes cuantizadas (GGUF, ONNX) pueden degradar la calidad respecto a bf16; no se publican metricas especificas por cuantizacion.
+- Dominio restringido: el modelo está afinado para novelas web de wuxia y xianxia; no hay evidencia de su rendimiento en otros dominios (técnico, jurídico, prensa) ni en traducción fuera de esa dirección (chino como origen).
+- El inglés es el idioma objetivo prioritario; los 11 idiomas restantes son secundarios y la model card no muestra cifras completas de la evaluación multilingüe en el texto disponible.
+- Sesgos: no se documentan análisis de sesgo; al tratarse de un fine-tune sobre datos literarios chinos de género, puede heredar sesgos presentes en el corpus base y de entrenamiento.
+- Riesgo de alucinación: el autor implementa comprobaciones de chino residual, repeticiones léxicas y fuga de contexto, lo que indica que estos fallos se observan y se mitigan en post-procesado; en usos fuera del pipeline esas comprobaciones no se aplican automáticamente.
+- El checkpoint no está respaldado por Tencent; la relación con el modelo base es de fine-tune, con pesos modificados.
+- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de las condiciones de la licencia, pero conviene verificar el plano de los datos de entrenamiento del modelo base, que la ficha no detalla.
+- Requiere `torch` y `transformers>=5.6` para el backend de Hugging Face; sin el paquete `pipeline/` se pierde el troceo en ventanas, la inyección de glosario y la validación de salida, y hay que construir el formato de prompt a mano.
+- El texto de la model card disponible está truncado en la sección de evaluación multilingüe; algunos datos pueden faltar respecto al documento original.
 
 ## Enlaces
 
-- Hugging Face (repo principal): https://huggingface.co/hsilvosa/feishengmt
+- Modelo en Hugging Face: https://huggingface.co/hsilvosa/feishengmt
 - Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B
-- Variante GGUF: https://huggingface.co/hsilvosa/feishengmt-GGUF
-- Variante ONNX: https://huggingface.co/hsilvosa/feishengmt-ONNX
-- Hermano 1.2B: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B
-- Hermano 1.2B GGUF: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-GGUF
-- Hermano 1.2B ONNX: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-ONNX
-- Paper referenciado (arXiv): arxiv:2605.22064 (segun tags del Hub; no verificado)
+- Build GGUF: https://huggingface.co/hsilvosa/feishengmt-GGUF
+- Build ONNX: https://huggingface.co/hsilvosa/feishengmt-ONNX
+- Modelo hermano 1.2B: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B
+- GGUF 1.2B: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-GGUF
+- ONNX 1.2B: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-ONNX
+- Notas de desarrollo del autor: https://hsilvosa.com/projects/feishengmt/
+- Demo WebGPU: https://feishengmt.com/

@@ -49,5 +49,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Huihui-Qwen3.8-Flash-Next-abliterated-FP4-Local-Infernix",
+      "url": "https://www.orcarouter.ai/de/models/wallawalla47/huihui-qwen3.8-flash-next-abliterated-fp4-local-infernix",
+      "snippet": "vor 3 Tagen ... 8-Flash-Next-abliterated-FP4-Local-Infernix. Offene Gewichte; nvidia-open-model-agreement. Hugging-Face-IDwallawalla47/Huihui- ..."
+    },
+    {
+      "title": "GitHub - Wallawalla47/Infernix: C++/CUDA single-GPU inference ...",
+      "url": "https://github.com/wallawalla47/infernix",
+      "snippet": "vor 3 Tagen ... 8-Flash-Next, Qwen3.8-27B, Qwen3.6 and Ornith-1.5-122B (models and downloads). AI disclaimer: everything added since the fork from ..."
+    }
+  ]
 }

@@ -2,50 +2,46 @@
 
 ## Resumen
 
-Fractured-Light-26B-A4B-Version-A-GGUF es un repositorio de cuantizaciones estáticas en formato GGUF generadas por mradermacher a partir del modelo original Fractured-Light-26B-A4B-Version-A, publicado por el usuario Sorihon en Hugging Face. El nombre del modelo indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parámetros totales y unos 4.000 millones activos por token, aunque la model card no detalla la arquitectura de forma explícita.
+Fractured-Light-26B-A4B-Version-A-GGUF es una coleccion de cuantizaciones GGUF estaticas del modelo Sorihon/Fractured-Light-26B-A4B-Version-A, publicadas por mradermacher el 23 de diciembre de 2026. El modelo original es un merge generado con mergekit, segun las etiquetas de la model card, y cuenta con 25.971.339.550 parametros totales en los metadatos del Hub. La nomenclatura "26B-A4B" sugiere un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones activos por token, aunque la model card no detalla la arquitectura.
 
-Los metadatos del Hub confirman un total de 25.971.339.550 parámetros en los pesos. El repositorio ocupa 54,3 GB y ofrece 13 variantes de cuantización (desde Q2_K hasta F16, incluyendo Q4_K_M, Q5_K_M, Q8_0 e IQ4_XS), lo que lo hace relevante para usuarios que necesitan desplegar el modelo en hardware con VRAM limitada mediante llama.cpp u Ollama.
-
-La información pública disponible es muy escasa: no se especifican licencia, idiomas, pipeline ni datos de entrenamiento, y el repositorio no registra descargas ni likes en el momento de la consulta.
+La relevancia principal de este repositorio es la disponibilidad de cuantizaciones en formato GGUF, que permiten ejecutar el modelo en hardware de consumo mediante llama.cpp u Ollama, algo inviable con los pesos completos en precision original (el repositorio ocupa 187,7 GB). La model card indica que el idioma es ingles ("en") y que la libreria es transformers, pero no proporciona informacion sobre licencia, contexto, datos de entrenamiento ni evaluaciones. El repositorio acumula 2.228 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del nombre "26B-A4B"); detalles no disponibles |
+| Arquitectura | MoE inferida por la nomenclatura "26B-A4B" (no detallada en la model card) |
 | Parametros totales | 25.971.339.550 (metadatos del Hub) |
-| Parametros activos | ~4.000 millones (inferido del sufijo "A4B"; no confirmado) |
+| Parametros activos | aproximadamente 4.000 millones (inferido de "A4B"; no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS, x-f16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (variantes estaticas; existe una coleccion i1 con quants ponderados/imatrix) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas con convert_type: hf) |
+| Formato de pesos | GGUF (los pesos originales del modelo base estan en el repositorio Sorihon/Fractured-Light-26B-A4B-Version-A) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo sugiere una arquitectura de mezcla de expertos con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token, un patrón habitual en modelos tipo MoE eficientes en inferencia. Sin embargo, la model card del repositorio GGUF no incluye información sobre el número de expertos, la dimensión del modelo, el número de capas, el mecanismo de atención ni si emplea técnicas híbridas o de atención lineal.
+El modelo base fue producido mediante merge de modelos usando mergekit, segun las etiquetas del repositorio. La nomenclatura "26B-A4B" apunta a un transformer disperso tipo Mixture of Experts con 26.000 millones de parametros totales y unos 4.000 millones activos por token, pero la model card no confirma ni la arquitectura exacta ni la configuracion de expertos. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, procesos de RLHF o DPO, ni innovaciones tecnicas especificas.
 
-No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas concretas. La model card únicamente documenta los parámetros del proceso de cuantización (quantize_version: 2, output_tensor_quantised: 1, convert_type: hf) y remite al repositorio original de Sorihon para obtener información del modelo base.
+Por parte del cuantizador, mradermacher ha generado cuantizaciones estaticas (quantize_version 2, con tensor quantisation activada) derivadas de los pesos convertidos a formato Hugging Face. La model card distingue entre estas cuantizaciones estaticas y las cuantizaciones ponderadas/imatrix, publicadas en un repositorio separado.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de lenguaje de 26B, aunque no hay documentación específica en la información disponible.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que el repositorio puede servirse mediante la infraestructura de inferencia de Hugging Face.
+- Generacion de texto en ingles: el repositorio declara unicamente el idioma ingles.
+- Razonamiento y generacion de codigo: no documentado explicitamente en la model card; no disponible.
+- Tool calling / function calling: no documentado; no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no documentado; no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware con VRAM limitada: las cuantizaciones Q4_K_M y Q3_K_M permiten ejecutar un modelo de ~26B en GPU de consumo (por ejemplo, RTX 4090 con 24 GB) o en CPU con llama.cpp, algo inviable con los pesos F16 originales de ~52 GB.
-- Inferencia local con Ollama o llama.cpp: el formato GGUF es el estándar de estos runtimes, por lo que el modelo puede integrarse directamente en flujos de trabajo locales sin conversión adicional.
-- Prototipado de aplicaciones de chat: si el modelo base rinde correctamente en generación de texto, estas cuantizaciones permiten evaluar su comportamiento en entornos de desarrollo antes de invertir en infraestructura de mayor capacidad.
-- Servido con vLLM o TGI: las variantes Q8_0 y F16 pueden cargarse en servidores de inferencia compatibles con GGUF para atender peticiones concurrentes en producción.
-- Experimentación académica con modelos MoE: investigadores que estudien el comportamiento de modelos de mezcla de expertos pueden comparar el rendimiento entre cuantizaciones (Q2_K frente a Q8_0) para medir el impacto de la precisión en la calidad de salida.
-- Evaluación de calidad frente a cuantización: el repositorio ofrece 13 variantes que permiten analizar la degradación de calidad según el nivel de cuantización, útil para elegir el equilibrio adecuado entre tamaño y fidelidad.
+- Inferencia local en equipos de consumo: con Q4_K_M (17,3 GB) el modelo puede cargarse en GPU con 24 GB de VRAM usando llama.cpp y offload parcial o total, lo que permite prototipar un MoE de ~26B sin servidor dedicado.
+- Despliegue en servidores sin GPU de gran memoria: la variante Q4_K_S (16,0 GB) o Q3_K_M (13,7 GB) encaja en GPUs de 16 GB o incluso en configuraciones CPU/GPU mixtas, adecuada para entornos de desarrollo sin acceso a A100/H100.
+- Evaluacion rapida de merges comunitarios: investigadores que comparan fusiones de modelos pueden ejecutar la version GGUF con Ollama para pruebas de generacion de texto en ingles antes de descargar los pesos completos.
+- Integracion en pipelines de inferencia con llama.cpp: el formato GGUF es compatible con llama.cpp, Ollama y servidores derivados, lo que permite incrustar el modelo en herramientas CLI o scripts de generacion.
+- Experimentos de cuantizacion: el repositorio ofrece una escalera completa de Q2_K a Q8_0 (de 10,9 GB a 27,7 GB) para estudiar el impacto de la precision en la calidad de salida.
+- Servicios de generacion de texto en ingles sujetos a restricciones de memoria: el modelo puede desplegarse en contenedores con limites de 16-20 GB usando cuantizaciones Q4, aunque sin informacion de licencia no se recomienda su uso comercial sin verificarlo en el modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +49,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según tamaño del archivo GGUF):
-  - F16: ~52 GB.
-  - Q8_0: ~27-28 GB.
-  - Q6_K: ~21-22 GB.
-  - Q5_K_M: ~18-19 GB.
-  - Q4_K_M: ~15-16 GB.
-  - Q3_K_M: ~12-13 GB.
-  - Q2_K: ~9-10 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q6_K, Q5_K_M y Q4_K_M; GPUs de 12-16 GB para Q3_K_M y Q2_K.
-- Cabe en GPU de consumo: sí, en RTX 4090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 12 GB con Q3_K_M o Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" indica soporte en Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun cuantizacion: Q2_K ~10,9 GB; Q3_K_S ~12,6 GB; Q3_K_M ~13,7 GB; Q3_K_L ~14,2 GB; IQ4_XS ~14,6 GB; Q4_K_S ~16,0 GB; Q4_K_M ~17,3 GB; Q5_K_S ~18,6 GB; Q5_K_M ~19,7 GB; Q6_K ~23,3 GB; Q8_0 ~27,7 GB. A estos tamanos hay que sumar el overhead de contexto KV, no cuantificado en la informacion disponible.
+- GPUs recomendadas: no disponible. Por tamano, Q4_K_M o Q5_K_M encajan con margen ajustado en GPU de 24 GB (RTX 3090/4090) si el contexto es corto; Q6_K y Q8_0 requieren GPU de 32 GB o more (A6000, A100 40 GB, H100); las variantes Q3 y Q2 encajan en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB).
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4_K_S, Q4_K_M o Q5_K_M; en GPUs de 16 GB solo con Q2_K, Q3_K_* o IQ4_XS.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama, y servidores GGUF compatibles; el modelo base admite el pipeline de transformers con vLLM/TGI solo en su version sin cuantizar (no verificado en la informacion disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con modelos de la misma categoría (MoE de ~26B con ~4B activos), ya que no se conocen los datos de entrenamiento, la licencia ni el rendimiento del modelo base Fractured-Light-26B-A4B-Version-A.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Fractured-Light-26B-A4B-Version-A (este, GGUF) | 25,97B totales (activos no confirmados) | no disponible | no disponible | GGUF (Q2_K–Q8_0) | Hugging Face |
+| Sorihon/Fractured-Light-26B-A4B-Version-A (modelo base) | 25,97B | no disponible | no disponible | pesos en repo de transformers | Hugging Face |
+| Fractured-Light-26B-A4B-Version-A-i1-GGUF (variante imatrix) | 25,97B | no disponible | no disponible | GGUF ponderado/imatrix | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Fractured-Light-26B-A4B-Version-A-GGUF | 25,97B totales (~4B activos, inferido) | no disponible | no disponible | GGUF en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+Otros modelos comparables de la misma categoria (MoE de ~26B con ~4B activos) no estan documentados en la informacion proporcionada; no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber documentación del modelo base, no se pueden evaluar sesgos de entrenamiento.
-- Riesgo de alucinación: no evaluado; no hay benchmarks ni análisis de fiabilidad publicados.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados, lo que impide garantizar su comportamiento en tareas multilingües o de contexto largo.
-- Restricciones de licencia: la licencia no está especificada en el repositorio, por lo que no se puede confirmar si el uso comercial está permitido; es imprescindible consultar el repositorio original de Sorihon antes de cualquier despliegue en producción.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad de salida en modelos MoE, donde la precisión de los expertos es crítica.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
-- Dependencia del modelo base: la calidad final depende íntegramente del modelo original Fractured-Light-26B-A4B-Version-A, del que no se dispone de información técnica detallada.
+- Sesgos conocidos: no disponible; al ser un merge comunitario sin datos de entrenamiento documentados, el control sobre sesgos es limitado.
+- Riesgo de alucinacion: no evaluado; no se han publicado benchmarks ni evaluaciones de fidelidad.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no se indica en la informacion disponible.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible en el repositorio del modelo base ni en el GGUF, por lo que debe verificarse antes de cualquier uso en produccion.
+- Caveat importante para produccion: el repositorio tiene un tamano de 187,7 GB, aunque cada cuantizacion individual ocupa entre 10,9 y 27,7 GB; ademas, esta es una copia cuantizada de un merge de autor externo sin model card detallada, por lo que la reproducibilidad y la calidad del modelo base no estan verificadas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Fractured-Light-26B-A4B-Version-A-GGUF
-- Modelo base: https://huggingface.co/Sorihon/Fractured-Light-26B-A4B-Version-A
+- https://huggingface.co/mradermacher/Fractured-Light-26B-A4B-Version-A-GGUF
+- https://huggingface.co/Sorihon/Fractured-Light-26B-A4B-Version-A
+- https://huggingface.co/mradermacher/Fractured-Light-26B-A4B-Version-A-i1-GGUF
+- https://hf.tst.eu/model#Fractured-Light-26B-A4B-Version-A-GGUF
+- https://huggingface.co/mradermacher/model_requests
+- https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- https://www.nethype.de/

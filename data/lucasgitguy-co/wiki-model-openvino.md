@@ -2,53 +2,53 @@
 
 ## Resumen
 
-wiki-model-OpenVINO es la versión en formato OpenVINO IR del modelo wiki-model, desarrollado por el usuario Lucasgitguy-co. Se trata de una exportación cuantizada a int8 del modelo base, realizada con la librería optimum-intel y comprimida mediante NNCF (Neural Network Compression Framework) a través de la herramienta lvw-calibrate. El objetivo del artefacto es proporcionar una variante optimizada para inferencia en CPU, GPU y NPU de Intel, así como en CPUs de Apple silicon, manteniendo una fidelidad numérica alta respecto al modelo original en BF16.
+wiki-model OpenVINO es la version en formato OpenVINO IR (Intermediate Representation) de wiki-model, un modelo de generacion de texto de 135 millones de parametros desarrollado por Lucasgitguy-co. El modelo base fue entrenado sobre datos derivados de Wikipedia estructurada y conjuntos de hechos (Lucasgitguy-co/wiki-model-facts, wikimedia/structured-wikipedia, Bulutthecat/FactfulDataset), lo que lo orienta a tareas de recuperacion y generacion de conocimiento factual en ingles.
 
-El modelo base cuenta con aproximadamente 135 millones de parámetros, lo que lo sitúa en la categoría de modelos pequeños orientados a generación de texto. La versión OpenVINO ocupa 137 MiB en disco y se distribuye bajo licencia Apache 2.0. La relevancia de esta ficha radica en que documenta un caso de cuantización int8 con métricas de divergencia KL publicadas, lo que permite evaluar la pérdida de calidad de forma objetiva antes de desplegar el modelo en producción sobre hardware Intel.
+Esta variante ha sido exportada con optimum-intel y comprimida a int8 mediante NNCF con la herramienta lvw-calibrate, lo que permite ejecutarla en CPU, GPU y NPU de Intel, asi como en CPU de Apple Silicon, sin necesidad de GPU dedicada. El repositorio ocupa aproximadamente 0,1 GB, con la carpeta int8 de 137 MiB.
 
-No se dispone de información sobre el pipeline de la tarea, los idiomas soportados ni la composición del dataset de entrenamiento en la información proporcionada. El repositorio tiene un tamaño de 0,1 GB y registra 24 descargas en el momento de la consulta.
+Su relevancia actual reside en que demuestra un flujo completo de cuantizacion y evaluacion reproducible (divergencia KL frente al modelo BF16, tasa de coincidencia del token mas probable y velocidad) para un modelo pequeno que cabe en hardware de consumo y en dispositivos con NPU. La licencia Apache 2.0 facilita su integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 135M parámetros, presumiblemente transformer decoder-only) |
-| Parametros totales | ~135 millones (según model card del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (pesos) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal para generacion de texto (detalles de capas y atencion no disponibles) |
+| Parametros totales | 135 millones (segun la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la evaluacion usa fragmentos de 512 tokens; rope_theta configurado a 100.000 en el modelo base) |
+| Tipos de cuantizacion | int8 (pesos int8, carpeta `int8/`) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (carpeta `int8/`, 137 MiB) |
+| Formato de pesos | OpenVINO IR (exportado con optimum-intel y comprimido con NNCF) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base wiki-model más allá de su tamaño (135M parámetros) y de la mención a un parámetro `rope_theta` de 100.000, lo que indica el uso de embeddings posicionales rotatorios (RoPE). El proceso de entrenamiento se describe de forma genérica en la carpeta `training/` del repositorio, pero no se especifican en la información proporcionada el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base (numero de capas, dimensiones de atencion, tipo de normalizacion ni funcion de activacion). Se trata de un modelo causal de generacion de texto de 135 millones de parametros, con `rope_theta` de 100.000, lo que sugiere el uso de codificacion posicional rotatoria (RoPE). La model card no indica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica destacable de este artefacto es el pipeline de cuantización: exportación a OpenVINO IR con optimum-intel, compresión de pesos a int8 mediante NNCF y calibración con lvw-calibrate. La model card reporta métricas de fidelidad frente al modelo BF16 original (commit `e3419ae`): divergencia KL media de 0,0060, percentil 99 de 0,033 y una coincidencia del 95,3% en el token más probable. Estas cifras se obtuvieron sobre 32 fragmentos de 512 tokens (8.160 tokens puntuados) del conjunto `calibration/heldout.txt`, siguiendo la metodología de llama-perplexity.
+Los datos de entrenamiento declarados son tres conjuntos: `Lucasgitguy-co/wiki-model-facts`, `wikimedia/structured-wikipedia` y `Bulutthecat/FactfulDataset`, todos orientados a contenido enciclopedico y factual. La variante OpenVINO se obtiene exportando el modelo base a IR con optimum-intel y aplicando cuantizacion int8 con NNCF mediante lvw-calibrate. El repositorio incluye en `calibration/` el conjunto de calibracion, el conjunto de retencion (held-out), los resultados y los comandos para los cuantizados GGUF dinamicos; en `training/` se documenta el entrenamiento y el procedimiento de ajuste fino.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base wiki-model.
-- Inferencia optimizada en CPU, GPU y NPU de Intel mediante OpenVINO.
-- Ejecución en CPUs de Apple silicon a través del runtime de OpenVINO.
-- Cuantización int8 con pérdida de calidad medida y documentada (KLD 0,0060).
-- No se documentan en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking.
-- El soporte multilingüe no está especificado en la model card.
+- Generacion de texto en ingles orientada a contenido factual y enciclopedico.
+- Respuesta a preguntas sobre hechos derivados de Wikipedia estructurada.
+- Ejecucion en dispositivos Intel (CPU, GPU, NPU) y CPU de Apple Silicon mediante OpenVINO.
+- Inferencia con cuantizacion int8 que reduce el tamano del modelo a 137 MiB conservando una divergencia KL media de 0,0060 frente al modelo BF16.
+- Integracion con el ecosistema Hugging Face Transformers a traves de `optimum.intel.OVModelForCausalLM`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, modo thinking ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Despliegue en equipos de escritorio con CPU Intel sin GPU dedicada: el modelo en int8 ocupa 137 MiB y se ejecuta vía OpenVINO, lo que permite generar texto en portátiles convencionales con un throughput medido de 118,1 tok/s en un Apple M4 (CPU).
-- Prototipado rápido de aplicaciones de generación de texto: al ser un modelo de 135M parámetros, el tiempo de carga y la huella de memoria son mínimos, lo que acelera los ciclos de iteración en desarrollo.
-- Inferencia en el borde (edge computing) sobre dispositivos con NPU Intel: la exportación a OpenVINO IR está pensada para aceleradores integrados, útil en escenarios con restricciones de consumo energético.
-- Evaluación comparativa de técnicas de cuantización: las métricas de KLD y coincidencia de token publicadas permiten usar este repositorio como referencia para validar pipelines de cuantización propios con NNCF.
-- Servicio de generación de texto de baja latencia en contenedores ligeros: el tamaño reducido del artefacto (0,1 GB) simplifica la distribución de imágenes Docker y el arranque en frío.
-- Filtrado o clasificación de texto asistida por generación: para tareas donde la precisión extrema no es crítica, la variante int8 ofrece un equilibrio razonable entre calidad (95,3% de coincidencia de token) y coste computacional.
-- Integración en aplicaciones de escritorio multiplataforma (Windows, Linux, macOS) que requieran un motor de texto local sin dependencia de la nube.
+- Generacion de resumenes y articulos breves en ingles sobre entidades de Wikipedia: el modelo esta entrenado sobre Wikipedia estructurada y FactfulDataset, por lo que es adecuado para producir textos descriptivos de entidades con vocabulario enciclopedico.
+- Sistema de preguntas y respuestas factuales embebido en portales documentales: al pesar 137 MiB en int8 y ejecutarse en CPU Intel, puede desplegarse junto al servidor de aplicaciones sin GPU.
+- Prototipado rapido en portatiles con CPU de Apple Silicon: la variante OpenVINO alcanza 118,1 tokens/s en un Apple M4 de 16 GB en modo greedy, suficiente para pruebas interactivas.
+- Inferencia en edge y dispositivos con NPU Intel: el formato OpenVINO IR permite desplegar el modelo en equipos sin GPU dedicada para tareas de generacion de texto auxiliar.
+- Evaluacion y estudio de tecnicas de cuantizacion: el repositorio incluye conjunto de calibracion, held-out, resultados de KLD y scripts reproducibles (lm_kld.py), lo que lo convierte en un banco de pruebas para comparar int8 frente a MLX 8bit, MLX 4bit y GGUF.
+- Generacion de texto auxiliar en pipelines de documentacion tecnica en ingles: el modelo puede completar descripciones de entidades o resumir fichas estructuradas con baja latencia en CPU.
+- Base para ajuste fino ligero: la carpeta `training/` documenta como reentrenar o ajustar el modelo, util para adaptarlo a dominios factuales especificos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de cuantización frente al modelo BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K). Se reproducen a continuación los datos disponibles:
+La model card publica una comparativa de cuantizacion frente al modelo BF16 (commit `e3419ae`, ejecutado en PyTorch) sobre el texto de retencion `calibration/heldout.txt`: 32 fragmentos de 512 tokens, puntuando la segunda mitad de cada uno (8.160 tokens). La velocidad se mide con 128 tokens nuevos en modo greedy en un Apple M4 con 16 GB (MLX en GPU, OpenVINO en CPU).
 
 | Variante | KLD media | Percentil 99 | Mismo token top | tok/s |
 |---|---:|---:|---:|---:|
@@ -56,48 +56,45 @@ La model card publica métricas de fidelidad de cuantización frente al modelo B
 | MLX 4bit | 0,4040 | 1,754 | 67,7% | 329,8 |
 | OpenVINO int8 (CPU) (este repo) | 0,0060 | 0,033 | 95,3% | 118,1 |
 
-Las velocidades se midieron con 128 tokens nuevos, decodificación greedy, en un Apple M4 con 16 GB (MLX sobre GPU, OpenVINO sobre CPU) el 8 de diciembre de 2026. Para comparar, la tabla GGUF del mismo autor, medida con llama.cpp sobre el mismo texto, reporta Q4_K_M con KLD 0,0509 en modo plano y 0,0154 en modo dinámico.
-
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+Como referencia, la tabla GGUF medida sobre el mismo texto con llama.cpp reporta Q4_K_M con KLD 0,0509 en modo plano y 0,0154 en modo dinamico. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 137 MiB para los pesos int8; el consumo total en ejecución depende del runtime de OpenVINO y del contexto, pero es inferior a 1 GB en la mayoría de configuraciones.
-- GPU recomendadas: no se especifican modelos concretos; OpenVINO soporta GPU integradas y discretas de Intel (iGPU, Arc) y NPU de Intel.
-- CPU: procesadores Intel con soporte de instrucciones AVX2 o superiores; también CPUs de Apple silicon.
-- Cabe holgadamente en cualquier GPU de consumo, aunque el artefacto está orientado a CPU/NPU más que a GPU dedicada.
-- Opciones de despliegue: OpenVINO Runtime a través de `optimum.intel.OVModelForCausalLM`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- Throughput medido: 118,1 tok/s en CPU de Apple M4 (16 GB) con decodificación greedy y 128 tokens generados. No se reportan datos de latencia para hardware Intel.
+- VRAM estimada para inferencia: no aplica en CPU; en GPU Intel el modelo int8 ocupa 137 MiB de pesos, por lo que el consumo de memoria es inferior a 1 GB incluyendo activaciones y buffers.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica ejecucion en CPU, GPU y NPU de Intel, y en CPU de Apple Silicon.
+- Cabe en GPU de consumo: si, dado el tamano de 137 MiB en int8; tambien cabe en CPU y NPU sin GPU dedicada.
+- Opciones de despliegue: OpenVINO Runtime a traves de `optimum.intel.OVModelForCausalLM`; el modelo base dispone tambien de variantes GGUF (llama.cpp) y MLX.
+- Latencia y throughput estimados: 118,1 tokens/s en OpenVINO int8 sobre CPU de Apple M4 con 16 GB, con 128 tokens nuevos en modo greedy; no se publican datos de latencia en hardware Intel.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (135M parámetros) en la documentación proporcionada. La model card únicamente compara variantes de cuantización del mismo modelo base:
+| Modelo | Parametros | Contexto | Rendimiento (KLD vs BF16) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| wiki-model OpenVINO int8 (este repo) | 135M | No disponible | 0,0060 (media) | Apache 2.0 | Hugging Face, formato OpenVINO IR |
+| wiki-model MLX 8bit | 135M | No disponible | 0,0041 (media) | Apache 2.0 (modelo base) | Hugging Face, formato MLX |
+| wiki-model MLX 4bit | 135M | No disponible | 0,4040 (media) | Apache 2.0 (modelo base) | Hugging Face, formato MLX |
+| wiki-model GGUF Q4_K_M | 135M | No disponible | 0,0509 plano / 0,0154 dinamico | Apache 2.0 (modelo base) | Hugging Face, formato GGUF |
 
-| Variante | Formato | Tamano | KLD media | Licencia |
-|---|---|---:|---:|---|
-| OpenVINO int8 (este repo) | OpenVINO IR | 137 MiB | 0,0060 | Apache 2.0 |
-| MLX 8bit | MLX | no disponible | 0,0041 | Apache 2.0 |
-| MLX 4bit | MLX | no disponible | 0,4040 | Apache 2.0 |
-| GGUF Q4_K_M | GGUF | no disponible | 0,0509 | Apache 2.0 |
-
-Comparativa con modelos alternativos de terceros: no disponible.
+No se dispone de informacion sobre modelos comparables de otros autores de tamano y proposito similares en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base es muy pequeño (135M parámetros), por lo que su capacidad de razonamiento, conocimiento factual y coherencia en contextos largos es limitada en comparación con modelos de mayor tamaño.
-- La cuantización int8 introduce una divergencia respecto al BF16 original (KLD media 0,0060, percentil 99 de 0,033); aunque baja, no es nula y puede acumularse en generaciones largas.
-- La variante MLX 4bit del mismo modelo muestra una degradación severa (KLD 0,4040, coincidencia de token del 67,7%), lo que evidencia que este modelo es sensible a cuantizaciones agresivas; se recomienda int8 o superior.
-- No se documentan los idiomas soportados ni la composición del dataset de entrenamiento, lo que impide evaluar sesgos lingüísticos o culturales.
-- No hay información sobre sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base y de las dependencias (optimum-intel, NNCF, OpenVINO).
-- El soporte de despliegue está limitado al ecosistema OpenVINO; no se documentan integraciones con vLLM, llama.cpp u otros servidores de inferencia.
-- El repositorio tiene un historial muy corto (creado el 6 de diciembre de 2026, actualizado el 8 de diciembre de 2026) y solo 24 descargas, por lo que su madurez y mantenimiento a largo plazo no están contrastados.
-- El autor corrigió un error de configuración de `rope_theta` en los repositorios MLX el 8 de diciembre de 2026; conviene verificar que las versiones descargadas correspondan a los archivos corregidos.
+- Entrenado exclusivamente en ingles; no hay soporte documentado para otros idiomas.
+- Modelo de 135 millones de parametros: la cuantizacion a 4 bits degrada gravemente la calidad (KLD media 0,4040 y solo 67,7% de coincidencia del token top en MLX 4bit), por lo que se recomienda int8 o superior.
+- Riesgo de alucinacion factual: al ser un modelo pequeno entrenado sobre datos enciclopedicos, puede generar afirmaciones incorrectas; conviene validar las salidas en aplicaciones sensibles.
+- La longitud de contexto no esta documentada; las evaluaciones usan fragmentos de 512 tokens, por lo que no hay garantias de comportamiento estable con contextos mas largos.
+- La model card advierte de un error previo en los archivos MLX (falta de `rope_theta` de nivel superior, que provocaba el uso de 10.000 en lugar de 100.000 y desviaciones en las respuestas); los numeros publicados corresponden a los archivos corregidos el 2026-12-08.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero no se detallan condiciones adicionales de los datasets de entrenamiento.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para flujos que requieran esas funciones.
+- El repositorio tiene 43 descargas y 0 likes, sin validacion comunitaria amplia; el soporte y mantenimiento no estan garantizados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/wiki-model-OpenVINO
 - Modelo base: https://huggingface.co/Lucasgitguy-co/wiki-model
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/wiki-model-GGUF
-- Herramienta de calibración lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
-- Script de benchmark lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Script de evaluacion lm_kld.py: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Dataset Lucasgitguy-co/wiki-model-facts: https://huggingface.co/datasets/Lucasgitguy-co/wiki-model-facts
+- Dataset wikimedia/structured-wikipedia: https://huggingface.co/datasets/wikimedia/structured-wikipedia
+- Dataset Bulutthecat/FactfulDataset: https://huggingface.co/datasets/Bulutthecat/FactfulDataset

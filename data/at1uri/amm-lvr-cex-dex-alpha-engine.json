@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "At1uri/amm-lvr-cex-dex-alpha-engine",
+  "slug": "at1uri-amm-lvr-cex-dex-alpha-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/amm-lvr-cex-dex-alpha-engine",
+  "created_at": "2026-12-26T02:26:01.000Z",
+  "updated_at": "2026-12-26T02:26:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "amm_lvr_cex_dex_alpha",
+    "quantitative-finance",
+    "defi",
+    "amm",
+    "lvr",
+    "cex-dex-arbitrage",
+    "uniswap-v3",
+    "tabular-regression",
+    "dataset:At1uri/amm-lvr-cex-dex-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3477,
+  "parameters_human": "3477",
+  "storage_bytes": 14684,
+  "storage_human": "14684 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Daily Net LP Fee-minus-LVR Carry Prediction (bps/day)",
+      "dataset": "At1uri/amm-lvr-cex-dex-benchmarks",
+      "metric": "Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.9977
+    },
+    {
+      "task": "Daily Net LP Fee-minus-LVR Carry Prediction (bps/day)",
+      "dataset": "At1uri/amm-lvr-cex-dex-benchmarks",
+      "metric": "Profitable LP Range Hit Rate",
+      "value": 98.85
+    },
+    {
+      "task": "Daily Net LP Fee-minus-LVR Carry Prediction (bps/day)",
+      "dataset": "At1uri/amm-lvr-cex-dex-benchmarks",
+      "metric": "Prediction MSE (bps^2/day)",
+      "value": 77.459
+    },
+    {
+      "task": "Daily Net LP Fee-minus-LVR Carry Prediction (bps/day)",
+      "dataset": "At1uri/amm-lvr-cex-dex-benchmarks",
+      "metric": "Net Mean Carry (bps/day)",
+      "value": 121.126
+    }
+  ],
+  "sources": []
+}

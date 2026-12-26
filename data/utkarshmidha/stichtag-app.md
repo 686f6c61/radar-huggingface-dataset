@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Stichtag app models es un paquete de artefactos para recuperacion de informacion juridica en aleman, publicado por el usuario UtkarshMidha en Hugging Face. No es un modelo generativo unico, sino un conjunto que incluye dos modelos ONNX cuantizados a 8 bits (un modelo de embeddings y un reranker) junto con un fichero de vectores (`vectors.npz`) que contiene 6.934 fragmentos de texto de cinco leyes de la Union Europea extraidos de EUR-Lex. El objetivo es alimentar la aplicacion Stichtag, que localiza parrafos legales relevantes para una consulta.
+Stichtag app models es un paquete de artefactos de recuperación aumentada (RAG) orientado a normativa de la Unión Europea en alemán, publicado por UtkarshMidha bajo el identificador `UtkarshMidha/stichtag-app`. No es un modelo generativo único, sino un conjunto de dos modelos convertidos a ONNX de 8 bits (un embedder y un reranker) junto con un fichero de vectores `vectors.npz` que contiene 6.934 fragmentos de texto procedentes de cinco leyes de la UE.
 
-El componente de embeddings deriva de `intfloat/multilingual-e5-large` (licencia MIT) y el de reranking de `BAAI/bge-reranker-v2-m3` (licencia Apache-2.0), ambos convertidos a ONNX de 8 bits para reducir el coste de despliegue. El repositorio ocupa 1,2 GB y esta etiquetado con `onnx`, `legal`, `german`, `eu-law` y `de`.
+El paquete está pensado para alimentar la aplicación Stichtag, cuyo código está en GitHub: el embedder deriva de `intfloat/multilingual-e5-large` (licencia MIT) y el reranker de `BAAI/bge-reranker-v2-m3` (licencia Apache-2.0). Los textos legales provienen de EUR-Lex (© Unión Europea, CC BY 4.0) y están troceados por párrafos.
 
-Su relevancia es limitada pero concreta: ofrece un pipeline de recuperacion legal aleman listo para ejecutar en local, con metricas reportadas por el autor sobre preguntas de evaluacion. Es importante senalar que el autor advierte de que las preguntas de entrenamiento y prueba fueron generadas por el mismo modelo de IA, por lo que el rendimiento con preguntas reales puede ser inferior.
+Su relevancia radica en que ofrece un pipeline de búsqueda semántica legal ya cuantizado y empaquetado (tamaño de repositorio de 1,2 GB) con métricas publicadas de recuperación de artículos por párrafo, pensado para ejecutarse en local sin depender de modelos de gran tamaño.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos base: `intfloat/multilingual-e5-large` para embeddings y `BAAI/bge-reranker-v2-m3` para reranking) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | No disponible a nivel de modelo base; se indica únicamente que son conversiones a ONNX de 8 bits de `intfloat/multilingual-e5-large` (embedder) y `BAAI/bge-reranker-v2-m3` (reranker) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX 8 bits |
-| Idiomas soportados | Aleman (de) |
-| Licencia | MIT (embeddings), Apache-2.0 (reranker), CC BY 4.0 (textos legales); el campo `license` del repo figura como "other" con nombre `mit-apache-2.0-cc-by-4.0` |
-| Formato de pesos | ONNX; vectores en `vectors.npz` |
+| Tipos de cuantización | 8 bits (ONNX) |
+| Idiomas soportados | Alemán (`de`) |
+| Licencia | `mit-apache-2.0-cc-by-4.0` (combinación de MIT, Apache-2.0 y CC BY 4.0; metadato de la model card: `other` con `license_name: mit-apache-2.0-cc-by-4.0`) |
+| Formato de pesos | ONNX (carpetas `embed/` y `rerank/`) más `vectors.npz` con los vectores |
+| Tamaño del repositorio | 1,2 GB |
+| Fragmentos indexados | 6.934 párrafos de cinco leyes de la UE |
+| Descargas / likes | 0 / 0 |
+| Pipeline declarado | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos desde cero: reempaqueta dos modelos preentrenados de la comunidad. El modulo `embed/` se basa en `intfloat/multilingual-e5-large`, un modelo de embeddings multilingue con licencia MIT, y el modulo `rerank/` en `BAAI/bge-reranker-v2-m3`, un reranker cross-encoder con licencia Apache-2.0. Ambos se distribuyen como ONNX cuantizado a 8 bits, lo que reduce el tamano y acelera la inferencia en CPU o GPU modestas.
+El autor no proporciona detalles de arquitectura propia: el repositorio empaqueta dos modelos existentes convertidos a ONNX de 8 bits. El componente `embed/` se basa en `intfloat/multilingual-e5-large` (licencia MIT) y el componente `rerank/` en `BAAI/bge-reranker-v2-m3` (licencia Apache-2.0). Adicionalmente se incluye `vectors.npz` con los vectores de 6.934 fragmentos de texto extraídos de cinco leyes de la UE desde EUR-Lex (© Unión Europea, CC BY 4.0), divididos en párrafos.
 
-El corpus indexado son 6.934 fragmentos de texto de cinco leyes de la Union Europea obtenidos de EUR-Lex (© Union Europea, CC BY 4.0), divididos por parrafos. El fichero `vectors.npz` almacena los vectores correspondientes a esos fragmentos. No se detalla el procedimiento de chunking mas alla de la division por parrafos, ni el numero de dimensiones de los embeddings, ni la longitud maxima de secuencia utilizada.
+No hay información sobre el tamaño de los modelos base, el corpus exacto de entrenamiento de los mismos, ni sobre si se aplicó ajuste fino, RLHF o DPO en este paquete. La model card sí describe el procedimiento de evaluación: las preguntas de entrenamiento y de test fueron redactadas por el mismo modelo de IA (Qwen3.8-27B, revisadas por Gemma 4 31B), lo que el propio autor señala como limitación de los resultados.
 
 ## Capacidades
 
-- Recuperacion semantica de fragmentos legales en aleman mediante embeddings densos.
-- Reranking de candidatos recuperados para mejorar la precision del parrafo devuelto.
-- Busqueda sobre un indice precalculado de 6.934 fragmentos de cinco leyes de la UE.
-- Ejecucion en formato ONNX 8 bits, compatible con runtimes de inferencia ONNX en CPU y GPU.
-- Integracion como backend de una aplicacion (Stichtag) que consume `data/models`.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio.
+- Búsqueda semántica y recuperación de párrafos legales en alemán mediante embeddings.
+- Reordenación de candidatos (reranking) para mejorar la precisión de los artículos recuperados.
+- Recuperación orientada a "derecho por párrafo primero" sobre cinco leyes de la UE.
+- Funcionamiento local con modelos ONNX cuantizados a 8 bits y un almacén vectorial en formato `.npz`.
+- Integración directa en la aplicación Stichtag colocando los artefactos en `data/models`.
+- Soporte multilingüe potencial derivado del modelo base `multilingual-e5-large`, aunque la evaluación y los datos solo cubren alemán.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio: el paquete es exclusivamente de recuperación.
 
 ## Casos de uso
 
-- Busqueda de articulos legales: dada una consulta en aleman, el modelo de embeddings recupera los parrafos mas proximos del indice y el reranker reordena los 10 candidatos finales para devolver el mas relevante. Es adecuado porque el pipeline esta calibrado especificamente sobre textos de EUR-Lex.
-- Asistente de consulta normativa interna: integrar el pipeline en una herramienta de soporte para equipos juridicos que necesiten localizar la base legal de una obligacion concreta en legislacion europea.
-- Verificacion de cambios normativos: el autor reporta metricas especificas para "reglas cambiadas", lo que sugiere su uso para localizar articulos afectados por modificaciones legislativas.
-- Prototipado de aplicaciones legales en local: al ser ONNX 8 bits, el paquete permite levantar un buscador juridico sin depender de API externas ni de GPUs de gran memoria.
-- Filtrado previo en pipelines RAG: usar el reranker como segunda etapa para descartar candidatos irrelevantes antes de pasar el contexto a un LLM generador.
-- Evaluacion de tecnicas de recuperacion: el repositorio incluye un conjunto de vectores y metricas de referencia que sirven como linea base para comparar configuraciones de chunking o de modelos de embeddings alternativos.
+- Búsqueda de artículos concretos en normativa de la UE en alemán: indexar los 6.934 párrafos y recuperar el fragmento relevante ante una consulta, usando el embedder y el reranker.
+- Asistente de consulta legal interna en alemán para equipos de cumplimiento: responder con citas exactas de párrafo de EUR-Lex en lugar de resúmenes generados.
+- Integración en una aplicación de escritorio o móvil local: al ser ONNX de 8 bits y repositorio de 1,2 GB, el pipeline puede ejecutarse sin conexión y sin API externa.
+- Detección de cambios normativos en un conjunto de leyes: los vectores permiten comparar y localizar reglas modificadas o artículos nuevos sobre las leyes ya indexadas, escenario evaluado por el autor.
+- Preprocesado para un RAG jurídico: usar este paquete como capa de recuperación previa a un LLM generador que redacte la explicación final en alemán.
+- Construcción de evaluaciones de recuperación: el fichero de vectores y los modelos permiten reproducir las métricas por párrafo y comparar configuraciones (10 frente a 50 candidatos).
+- Indexación de un corpus adicional en alemán: sustituir los vectores por los propios párrafos legalmente accesibles y reutilizar los dos modelos ONNX.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla de aciertos del parrafo correcto en primera posicion:
+Tabla publicada en la model card, con porcentaje de acierto en recuperación de párrafo de derecho (mayor es mejor):
 
-| Configuracion | Articulos nuevos (702) | Leyes no vistas (1.413) | Reglas cambiadas, articulos nuevos (104) | Reglas cambiadas, leyes no vistas (64) |
+| Configuración | Artículos nuevos (702) | Leyes no vistas (1.413) | Reglas cambiadas, artículos nuevos (104) | Reglas cambiadas, leyes no vistas (64) |
 |---|---|---|---|---|
-| Modelos a tamano completo, 50 candidatos | 91% | 90% | 87% | 88% |
-| App: modelos 8 bits, 10 candidatos | 92% | 89% | 84% | 91% |
+| Modelos a tamaño completo, 50 candidatos | 91% | 90% | 87% | 88% |
+| App: modelos de 8 bits, 10 candidatos | 92% | 89% | 84% | 91% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores proceden exclusivamente de la model card y deben interpretarse con la cautela que el propio autor indica: las preguntas de entrenamiento y prueba fueron generadas por el mismo modelo de IA (Qwen3.8-27B, revisado por Gemma 4 31B).
+No se publican benchmarks de MMLU, HumanEval, GSM8K ni similares, ya que el paquete no es un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio completo ocupa 1,2 GB, por lo que la inferencia en 8 bits deberia caber holgadamente en GPUs de consumo con 8 GB o menos.
-- GPU recomendadas: no disponible. Al ser modelos ONNX 8 bits, no requieren GPUs de datacenter; cualquier GPU consumer reciente con soporte ONNX Runtime es suficiente.
-- Cabe en GPU consumer: si, previsiblemente en tarjetas con 4-8 GB de VRAM, aunque el dato no esta confirmado en la informacion proporcionada.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefactos.
-- Latencia y throughput: no disponible.
+- No hay datos de VRAM estimada en la información disponible más allá del tamaño del repositorio (1,2 GB) y de la cuantización a 8 bits de los dos modelos ONNX.
+- Al ser conversiones ONNX de 8 bits, el paquete está diseñado para ejecución local y cabe previsiblemente en tarjetas de consumo, aunque el autor no especifica GPU concretas (A100, H100, RTX 4090, etc.).
+- Opciones de despliegue: runtime ONNX (ONNX Runtime) sobre CPU o GPU; la aplicación de referencia carga los artefactos desde `data/models`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Stichtag app models (este repo) | Embeddings + reranker ONNX 8 bits | No disponible | No disponible | MIT / Apache-2.0 / CC BY 4.0 | Hugging Face |
-| `intfloat/multilingual-e5-large` | Embeddings multilingues | No disponible en la informacion | No disponible | MIT | Hugging Face |
-| `BAAI/bge-reranker-v2-m3` | Reranker cross-encoder | No disponible en la informacion | No disponible | Apache-2.0 | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Stichtag app models (`UtkarshMidha/stichtag-app`) | Embedder + reranker ONNX 8 bits | No disponible | No disponible | Alemán (evaluado) | MIT + Apache-2.0 + CC BY 4.0 | Hugging Face, 0 descargas |
+| `intfloat/multilingual-e5-large` | Embedder base | No disponible en la información | No disponible | Multilingüe | MIT | Hugging Face |
+| `BAAI/bge-reranker-v2-m3` | Reranker base | No disponible en la información | No disponible | Multilingüe | Apache-2.0 | Hugging Face |
 
-La comparativa relevante es directa: este repositorio es una version cuantizada y empaquetada de los dos modelos base citados, con un indice vectorial adicional de legislacion europea en aleman. No se dispone de datos para comparar con otros pipelines legales especializados.
+No se dispone de más datos comparativos (rendimiento, tamaño de corpus o disponibilidad de terceros) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las preguntas de entrenamiento y prueba fueron generadas por el mismo modelo de IA, por lo que el rendimiento con preguntas reales de usuarios puede ser inferior al reportado.
-- Solo se ha probado sobre cinco leyes de la UE en aleman; no hay evidencia de generalizacion a otras jurisdicciones, idiomas o tipos de documento.
-- El modelo no constituye asesoramiento juridico; el autor lo indica explicitamente.
-- La licencia del repositorio figura como "other" con nombre compuesto `mit-apache-2.0-cc-by-4.0`, lo que obliga a respetar simultaneamente las condiciones de MIT, Apache-2.0 y CC BY 4.0 segun el componente utilizado.
-- Los textos legales de EUR-Lex estan sujetos a CC BY 4.0 con atribucion a la Union Europea.
-- No hay informacion sobre sesgos, riesgo de alucinacion (no aplica a un modelo generativo, pero si a la recuperacion de fragmentos erroneos) ni sobre longitud maxima de contexto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Las preguntas de entrenamiento y de test fueron generadas por el mismo modelo de IA (Qwen3.8-27B, revisadas por Gemma 4 31B); el autor advierte de que los resultados con preguntas reales serán probablemente inferiores.
+- Solo se ha evaluado sobre cinco leyes de la UE en alemán; no hay validación en otros idiomas ni en otros ordenamientos.
+- No constituye asesoramiento legal: la model card lo indica explícitamente.
+- Corpus limitado a 6.934 párrafos; cualquier consulta fuera de ese conjunto no podrá recuperarse correctamente.
+- Licencia combinada MIT + Apache-2.0 + CC BY 4.0, sujeta también a la atribución de EUR-Lex (© Unión Europea) para los textos legales; conviene verificar las condiciones de cada componente antes de uso comercial.
+- No hay datos de contexto máximo ni de parámetros; no es posible estimar costes de memoria ni límites de entrada a partir de la ficha.
+- Repositorio recién publicado (creado el 2026-12-23) con 0 descargas y 0 likes: sin señales de uso en producción ni mantenimiento contrastado.
+- Es un paquete de recuperación, no un asistente: requiere un LLM u otra capa para redactar respuestas finales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UtkarshMidha/stichtag-app
-- Modelo base de embeddings: https://huggingface.co/intfloat/multilingual-e5-large
-- Modelo base de reranking: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- EUR-Lex (fuente de los textos legales): https://eur-lex.europa.eu
+- Código y aplicación en GitHub: https://github.com/UtkarshMidha/stichtag
+- Vídeo de demostración: https://huggingface.co/UtkarshMidha/stichtag-app/resolve/main/demo.mp4
+- Modelo base del embedder: `intfloat/multilingual-e5-large` (MIT)
+- Modelo base del reranker: `BAAI/bge-reranker-v2-m3` (Apache-2.0)
+- Origen de los textos legales: EUR-Lex, © Unión Europea, CC BY 4.0

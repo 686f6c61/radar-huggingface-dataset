@@ -1,85 +1,95 @@
 # Aitherium/AitherGale-422B-PTQ1_0
 
 ## Resumen
-AitherGale-422B-PTQ1_0 es una cuantización experimental del modelo Mistral 5 Flash (NemoChonk-Flash-422B-A24B-Preview) publicada por Aitherium dentro de su familia Aither. Se trata de un modelo MoE de 422.100 millones de parámetros totales con 24.100 millones activos, 512 expertos enrutados y 1 millón de tokens de contexto, con capacidad nativa de visión. El objetivo de esta variante es reducir el peso del modelo a 101,105 GiB (108.561.018.048 bytes en 9 shards) para que quepa en hardware de 128 GB como un DGX Spark o un Mac Studio de 128 GB.
 
-La relevancia de esta ficha radica en que es un artefacto de investigación sin calibrar: aplica cuantización ternaria RTN uniforme de 1,75 bits por peso a los 512 expertos enrutados sin rotación de Hadamard ni calibración Hessian/imatrix, y no ha superado todavía la validación KLD en vivo. El propio autor advierte de que la variante hermana AitherGale-95B con el mismo esquema degradó tareas de código y razonamiento con un RMSE de entre el 44 % y el 47,5 % en los expertos enrutados. Por tanto, debe considerarse una pieza de investigación, no un modelo listo para producción.
+AitherGale-422B-PTQ1_0 es una cuantización GGUF experimental del modelo MoE multimodal mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por Aitherium el 18 de diciembre de 2026. El modelo base es un MoE de Mistral 5 Flash con 422,1B de parámetros totales y 24,1B activos, 512 expertos enrutados repartidos en 37 bloques, ventana de contexto de 1M de tokens y visión nativa. Esta variante aplica cuantización ternaria uniforme de 1,75 bpw (PTQ1_0) a todos los expertos enrutados, manteniendo el tronco en precisión alta (Q8_0, Q6_K y F32).
+
+El objetivo es reducir el cuerpo del modelo a 101,105 GiB (108.561.018.048 bytes en 9 shards) frente a los 255 GB del original en MXFP4 o los 158 GB del IQ2_M, de modo que quepa en hardware de 128 GB como un DGX Spark o un Mac Studio. La relevancia ahora mismo es limitada: el propio autor lo etiqueta como artefacto de investigación sin calibrar, sin rotación Hadamard ni calibración Hessian/imatrix, y pendiente de validación KLD en vivo. En un modelo hermano de 95B, esta misma receta PTQ1_0 degradó el rendimiento de código y razonamiento con un RMSE del 44-47,5% en los expertos enrutados.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con atención, capas SSM e Hyper-Connections (arquitectura nemochonk heredada de Mistral 5 Flash) |
-| Parametros totales | 422,1 B |
-| Parametros activos | 24,1 B |
-| Longitud de contexto | 1 M tokens |
-| Tipos de cuantizacion | Ternaria 1,75 bpw RTN (TYPE_PTQ1_0) en expertos enrutados; Q8_0 en proyecciones de atención/GDP/shared/latent; Q6_K en token_embd y output; F32 en normas, router gates, Hyper-Connections y parámetros SSM |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | GGUF (9 shards, 101,105 GiB) + proyector de visión GGUF Q8_0 (1,729 GiB) |
+| Arquitectura | MoE híbrida (atención, SSM y Hyper-Connections) derivada de Mistral 5 Flash; 512 expertos enrutados en 37 bloques |
+| Parámetros totales | 422,1B (según la model card; el recuento de parámetros de HF no está verificado) |
+| Parámetros activos | 24,1B |
+| Longitud de contexto | 1M de tokens |
+| Tipos de cuantización | GGUF mixta: expertos enrutados en TYPE_PTQ1_0 ternario (1,75 bpw); tronco con Q8_0 (proyecciones 2D de atención, GDP, compartidas y latentes), Q6_K (token_embd y output) y F32 (norms, gates del router, hc_* y parámetros SSM); proyector de visión Q8_0 |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
+| Formato de pesos | GGUF (9 shards, 101,105 GiB; proyector de visión en archivo separado de 1,729 GiB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es mistralai/NemoChonk-Flash-422B-A24B-Preview, un MoE con 37 bloques y 512 expertos enrutados, 422,1 B de parámetros totales y 24,1 B activos por token. La arquitectura combina atención 2D con proyecciones GDP, shared y latent, parámetros SSM y Hyper-Connections (hc_*), con soporte nativo de visión mediante un proyector multimodal. El contexto declarado es de 1 millón de tokens.
 
-Esta variante PTQ1_0 no ha sido reentrenada: es una cuantización post-entrenamiento aplicada con el script deepseek_v4_quantizer.py (modo ptq1_0) sobre el GGUF de ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF, con un tiempo de proceso de 1809,54 s en CUDA. La cuantización ternaria uniforme de 1,75 bpw se aplica a los 512 expertos enrutados sin rotación de Hadamard ni calibración Hessian/imatrix; el tronco protegido (proyecciones de atención, router gates, normas, Hyper-Connections y SSM) se mantiene en Q8_0, Q6_K o F32 según el tensor. El resultado es un cuerpo de 101,105 GiB, 49,15 GB más pequeño que el IQ2_M upstream (157,71 GB) y frente a los 255 GB del MXFP4 original.
+El modelo base es un transformer MoE de Mistral 5 Flash con componentes de SSM y Hyper-Connections (hc_*), 512 expertos enrutados en 37 bloques y 24,1B de parámetros activos sobre 422,1B totales. Incluye visión nativa que se sirve mediante un proyector mmproj independiente (AitherGale-422B-mmproj-Q8_0.gguf, 1.856.446.400 bytes). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+
+La cuantización es un post-training quantization (PTQ) ternario uniforme sin rotación de Hadamard ni calibración Hessian/imatrix sobre los 512 expertos enrutados, con 1,75 bpw. Se generó desde ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF con el script deepseek_v4_quantizer.py (modo ptq1_0), en 1809,54 s sobre CUDA. Todos los shards, el SHA-256 reensamblado y las cabeceras de tensores están verificados bit a bit, pero la evaluación KLD en vivo y las mediciones de decodificación a batch=1 están pendientes de integrar el PR ggml-org/llama.cpp#35028 (grafo de la arquitectura nemochonk) en el runtime personalizado PTQ1_0/LB2_BIN.
 
 ## Capacidades
-- Generación de texto y razonamiento de nivel frontera heredados del modelo base Mistral 5 Flash, sujetos a la degradación introducida por la cuantización ternaria sin calibrar.
-- Capacidad multimodal de imagen a texto mediante el proyector AitherGale-422B-mmproj-Q8_0.gguf.
-- Contexto de 1 millón de tokens, adecuado para documentos largos y conversaciones multi-turno extensas.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado en esta variante).
-- Razonamiento multi-paso y uso como agente, condicionado a la calidad efectiva tras la cuantización.
+
+- Generación de texto y razonamiento de nivel frontier, heredados del modelo base Mistral 5 Flash.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de visión Q8_0.
+- Ventana de contexto de 1M de tokens, apta para documentos extensos y conversaciones multi-turno largas.
+- MoE con 24,1B de parámetros activos, lo que reduce el coste de cómputo por token frente a un modelo denso de 422B.
+- Capacidades de código y matemáticas presentes en el modelo base, pero degradadas de forma esperada en esta variante según las advertencias del autor.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no confirmado de forma explícita para esta variante en la información disponible.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Integridad verificada: los 9 shards GGUF, el SHA-256 reensamblado y las cabeceras de tensores están verificados bit a bit.
 
 ## Casos de uso
-- Investigación en cuantización extrema: sirve como banco de pruebas para medir el impacto de la cuantización ternaria RTN de 1,75 bpw en un MoE de 422 B, comparando KLD y precisión frente a variantes como MixedV3-Hadamard o PTQ2_0.
-- Evaluación de hardware de 128 GB: permite validar el despliegue de un MoE de 422 B en un DGX Spark o Mac Studio de 128 GB, un escenario que con MXFP4 (255 GB) o IQ2_M (158 GB) no cabe en una sola máquina.
-- Experimentos de visión a texto: con el proyector mmproj Q8_0 se pueden probar tareas de descripción de imágenes y VQA en entornos de investigación, siempre que se acepte la degradación de calidad.
-- Benchmarking de runtime: útil para probar la rama ggml-org/llama.cpp#35028 (grafo nemochonk) y el runtime personalizado PTQ1_0/LB2_BIN, midiendo tok/s en decodificación batch=1.
-- Docencia y divulgación: ejemplo práctico de compromisos entre tamaño, precisión y calibración en modelos MoE masivos.
-- Prototipado interno no crítico: tareas de generación de texto o resumen en las que el coste de un error de calidad sea bajo y se priorice la huella de memoria.
+
+- Investigación sobre cuantización extrema: el modelo sirve como banco de pruebas para medir el impacto de PTQ ternario sin rotar ni calibrar sobre un MoE de 422B, comparando KLD y precisión contra las variantes MixedV3-Hadamard y PTQ2_0.
+- Despliegue de demostración en equipos de 128 GB: un DGX Spark o un Mac Studio con 128 GB puede cargar los 101,105 GiB del cuerpo más el proyector de visión, algo imposible con los 255 GB en MXFP4 del original.
+- Evaluación de visión en local: el proyector mmproj Q8_0 permite experimentar con tareas image-text-to-text sin salir del hardware local, útil para prototipos de análisis documental con imágenes.
+- Pruebas de integración de runtime: valida el soporte de TYPE_PTQ1_0 y LB2_BIN en el fork de llama.cpp antes de adoptar arquitecturas nemochonk en producción.
+- Benchmarking comparativo de cuantizaciones: permite generar curvas de degradación entre 1,75 bpw ternario, IQ2_M (158 GB) y MXFP4 (255 GB) sobre la misma familia de modelos.
+- Docencia y formación técnica: ilustra de forma práctica los conceptos de MoE, cuantización ternaria, bpw y calibración en modelos de cientos de miles de millones de parámetros.
+- No se recomienda su uso en producción ni en pipelines de atención al cliente, generación de código o agentes autónomos hasta que exista una validación KLD en vivo, dado el RMSE de 44-47,5% observado en los expertos enrutados del modelo hermano.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que la validación KLD en vivo y las métricas de decodificación batch=1 están pendientes de integrar la rama ggml-org/llama.cpp#35028 en su runtime personalizado. Como referencia cualitativa, la variante hermana AitherGale-95B con el mismo esquema PTQ1_0 sin calibrar mostró un RMSE del 44–47,5 % en expertos enrutados y degradó código y razonamiento.
+
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos de rendimiento que aparecen en la model card son referencias a otros modelos de la familia (AitherApex-552B con 0,0884 KLD y 88,28% Top-1; AitherZeal-35B con 148-179 tok/s en RTX 5090), no aplicables a esta variante.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: 101,105 GiB para los pesos GGUF en 9 shards, más 1,729 GiB del proyector de visión Q8_0; el autor apunta a un único DGX Spark de 128 GB o un Mac Studio de 128 GB.
-- GPU recomendadas: hardware de 128 GB de memoria unificada o VRAM (DGX Spark, Mac Studio 128 GB); no se indica compatibilidad con A100, H100 o RTX 4090 en la información disponible.
-- GPU de consumo: no cabe en GPUs de consumo de 24–48 GB; el tamaño de pesos supera ampliamente esa horquilla.
-- Despliegue: GGUF con llama.cpp; requiere la rama ggml-org/llama.cpp#35028 (grafo nemochonk) y el runtime personalizado PTQ1_0/LB2_BIN del autor. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles; las métricas de decodificación batch=1 están pendientes de publicación.
+
+- Tamaño en disco: 101,105 GiB en 9 shards GGUF, más 1,729 GiB del proyector de visión.
+- VRAM/unified memory estimada para inferencia: aproximadamente 102-110 GB si se carga el cuerpo completo y se reserva espacio para KV cache de contexto; para contexto de 1M se necesita memoria adicional significativa no cuantificada en la información disponible.
+- Hardware objetivo declarado por el autor: una única DGX Spark de 128 GB o un Mac Studio de 128 GB.
+- No cabe en GPU de consumo (RTX 4090, 5090, etc.), salvo con offload parcial muy agresivo; la model card recomienda para consumo AitherZeal-35B (8,81 GiB en GPU, 148-179 tok/s en RTX 5090) o AitherCore Anima 14B (6,04 GiB).
+- Opciones de despliegue: llama.cpp (requiere el PR ggml-org/llama.cpp#35028 para el grafo nemochonk), y runtime propio LB2_BIN/awzeal-core. vLLM, TGI y Ollama no aparecen soportados en la información disponible.
+- Latencia y throughput: no disponibles. Las mediciones de decodificación batch=1 están pendientes; el autor reporta 1809,54 s de tiempo de cuantización en CUDA, no de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
-|---|---|---|---|---|---|
-| AitherGale-422B-PTQ1_0 (este) | 422,1 B / 24,1 B activos | 1 M | Ternaria 1,75 bpw RTN sin calibrar | Mistral 5 Ecosystem Open-Weight | Artefacto de investigación, KLD pendiente |
-| AitherGale-422B-MixedV3-Hadamard | 422,1 B / 24,1 B activos | 1 M | H_128 + PTQ2_0/PTQ2_A32/MXFP4, sin ternaria | Mistral 5 Ecosystem Open-Weight | Requiere awzeal-core LB2_BIN |
-| NemoChonk-Flash-422B-A24B-Preview (base) | 422,1 B / 24,1 B activos | 1 M | MXFP4 (255 GB) / IQ2_M (158 GB) | Mistral 5 Ecosystem Open-Weight | Preview upstream |
-| AitherApex-552B-1214-MixedV3-Hadamard | 552 B | no disponible | Mixta con Hadamard | Mistral 5 Ecosystem Open-Weight | Flagship con KLD 0,0884 y 88,28 % Top-1 |
+| Modelo | Parámetros totales / activos | Contexto | Cuantización | Tamaño en disco | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| AitherGale-422B-PTQ1_0 (este) | 422,1B / 24,1B | 1M | PTQ1_0 (1,75 bpw) + Q8_0/Q6_K | 101,1 GiB | mistral-5-ecosystem-open-weight-license | Experimental, sin KLD en vivo |
+| NemoChonk-Flash-422B-A24B-Preview (base) | 422,1B / 24,1B | 1M | MXFP4 / IQ2_M | 255 GB / 158 GB | igual | Base original de Mistral |
+| AitherGale-422B-MixedV3-Hadamard | 422,1B / 24,1B | 1M | H_128 + PTQ2_0 / PTQ2_A32 / MXFP4 | no disponible | igual | Precisión superior, sin ternario |
+| AitherApex-552B-1214-MixedV3-Hadamard | 552B | no disponible | MixedV3 con Hadamard | no disponible | igual | Frontier validado (0,0884 KLD / 88,28% Top-1) |
 
 ## Limitaciones y advertencias
-- Cuantización sin calibrar: la ternaria RTN uniforme de 1,75 bpw sobre los 512 expertos enrutados, sin rotación de Hadamard ni imatrix, degrada código y razonamiento; en la variante hermana de 95 B el RMSE en expertos enrutados fue del 44–47,5 %.
-- Sin validación KLD en vivo: el autor no ha publicado la puerta KLD ni métricas de decodificación, por lo que la calidad real está sin verificar.
-- Runtime incompleto: requiere la rama ggml-org/llama.cpp#35028 y el runtime personalizado PTQ1_0/LB2_BIN; no funciona con llama.cpp estándar.
-- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License permite uso local, benchmarks y productos embebidos, pero el alojamiento como Model-as-a-Service API independiente exige licencia comercial de Mistral.
-- Riesgo de alucinación: no cuantificado en esta variante; la degradación de la cuantización puede agravarlo.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
-- Uso recomendado por el propio autor: evitar esta variante para código diario; para Mistral 5 en llama.cpp estándar, usar el modelo upstream.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+
+- Es un artefacto de investigación sin calibrar: cuantización ternaria uniforme de 1,75 bpw sin rotación Hadamard ni calibración Hessian/imatrix, lo que provoca una pérdida notable de calidad.
+- No ha superado la validación KLD en vivo; en el modelo hermano de 95B, la misma receta produjo un RMSE del 44-47,5% en los expertos enrutados y degradó código y razonamiento.
+- Riesgo alto de alucinación y errores en tareas de precisión (código, matemáticas, razonamiento largo) hasta que se publique una medición KLD.
+- Requiere un fork específico de llama.cpp (PR #35028) y el runtime PTQ1_0/LB2_BIN; otros runtimes estándar como vLLM, TGI o Ollama no están confirmados.
+- Licencia restrictiva: free para pesos locales, benchmarks y productos embebidos, pero el alojamiento como API Model-as-a-Service independiente exige licencia comercial de Mistral.
+- No se especifican idiomas soportados ni datos de sesgo; el modelo base es propietario y con licencia "other".
+- El recuento de parámetros en Hugging Face no está verificado y no debe deducirse memoria ni tamaño a partir de él.
+- No apto para producción: el autor recomienda explícitamente usar MixedV3-Hadamard o AitherApex-552B para cargas reales.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Aitherium/AitherGale-422B-PTQ1_0
+
+- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherGale-422B-PTQ1_0
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- GGUF upstream: https://huggingface.co/ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF
-- Variante recomendada: https://huggingface.co/Aitherium/AitherGale-422B-MixedV3-Hadamard
-- Flagship AitherApex: https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedV3-Hadamard
-- AitherApex PTQ1_0: https://huggingface.co/Aitherium/AitherApex-552B-1214-PTQ1_0-Full384
-- AitherZeal-35B: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
-- AitherCore Anima 14B: https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32
-- AitherBits-4B-v3-Omni: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
-- Proyector de audio: https://huggingface.co/Aitherium/Aither-AudioProj-v3-WhisperSmall
-- Blog del autor: https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/
-- Forge: https://app.aitherium.com/forge/models
-- PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35028
+- GGUF de referencia del base: https://huggingface.co/ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF
+- Variante de mayor precisión: https://huggingface.co/Aitherium/AitherGale-422B-MixedV3-Hadamard
+- Flagship validado: https://huggingface.co/Aitherium/AitherApex-552B-1214-MixedV3-Hadamard
+- Flag Fronteriza rápida: https://huggingface.co/Aitherium/AitherApex-552B-1214-PTQ1_0-Full384
+- Alternativa de escritorio: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- Repositorio de referencia (PR llama.cpp): https://github.com/ggml-org/llama.cpp/pull/35028
+- Forge del autor: https://app.aitherium.com/forge/models
+- Blog técnico del autor: https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/
+- Licencia (LICENSE.md dentro del repo): https://huggingface.co/Aitherium/AitherGale-422B-PTQ1_0/blob/main/LICENSE.md

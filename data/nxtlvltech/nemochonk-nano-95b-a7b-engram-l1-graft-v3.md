@@ -1,101 +1,82 @@
 # nxtlvltech/NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3 es un adaptador de memoria condicional (Engram) de tipo "graft" para el modelo NemoChonk-Nano-95B-A7B, desarrollado por el usuario de Hugging Face nxtlvltech (Mark Abass). El adaptador inyecta en la red base una tabla de memoria Engram de la capa 1, congelada y procedente de DeepSeek-V4.1-Flash-1214 (384.006.168 filas FP8, dimensión de Engram de 6144), sobre una arquitectura NemoChonk de tres flujos residuales (mHC) con dimensión de modelo de 3072.
 
-NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3 es un adaptador de tipo "engram graft" publicado por el usuario nxtlvltech (Mark Abass) que inyecta una tabla de memoria externa de DeepSeek-V4.1 en la capa 1 de un modelo base denominado NemoChonk-Nano-95B-A7B (arquitectura MoE con 95.000 millones de parametros totales y 7.000 millones activos, segun la nomenclatura del identificador). El adaptador pesa 72,05 MiB en BF16 y no redistribuye pesos del modelo base ni del donante: solo contiene proyecciones y compuertas dispersas entrenadas en regimen clean-room bajo licencia Apache-2.0.
+El problema que resuelve es la ausencia de memoria n-grama condicional en modelos base densos o MoE de gran tamaño, que hasta ahora dependían exclusivamente del contexto en la ventana de atención. La incorporación de un mecanismo de memoria condicional indexada por hashes de n-gramas permite recuperar patrones repetidos y hechos factuales frecuentes sin consumir contexto, con un coste adicional muy reducido y un interruptor exacto (alpha = 0.0) para desactivarlo.
 
-El objetivo del adaptador es aumentar la precision factual del modelo base mediante recuperacion de memoria externa en tiempo de inferencia, con una compuerta calibrada que decide cuando activar la inyeccion. El repositorio incluye herramientas propias: un runner nativo en C++ con SYCL para GPU Intel Arc, un generador de manifiestos en Python y un modulo de referencia en PyTorch compatible con CUDA, ROCm, XPU, MPS y CPU.
-
-Su relevancia actual es limitada pero tecnica: propone un mecanismo de aumento de memoria (memory-augmented) desacoplado del modelo base, con un interruptor exacto (alpha = 0.0) que permite desactivar la inyeccion sin alterar los logits, y publica evaluaciones con control de contaminacion sobre 420 elementos retenidos.
+Es relevante ahora porque demuestra que se puede añadir capacidad de memoria estructurada a un modelo base sin redistribuir pesos del donante ni violar los términos de licencia: todo el adaptador es clean-room Apache-2.0, pesa 72,05 MiB y funciona sobre hardware tan diverso como Intel Arc (SYCL, B70/B60), NVIDIA CUDA, AMD ROCm, Apple MPS o CPU.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador de inyeccion residual en capa 1 sobre modelo base MoE (NemoChonk-Nano-95B-A7B, arquitectura residual de 3 flujos mHC, d_model = 3072) |
-| Parametros totales | 75.547.568 bytes en el adaptador (72,05 MiB, BF16); el modelo base no se incluye en el repositorio |
-| Parametros activos | No disponible para el adaptador; el modelo base se denomina A7B (7.000 millones activos segun nomenclatura) |
-| Longitud de contexto | 262.144 tokens en el ejemplo de despliegue con bline-server (--context 262144) |
-| Tipos de cuantizacion | El adaptador se distribuye en BF16; el modelo base de ejemplo usa MXFP4-Q8; el runner soporta KV en int4 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 (adaptador clean-room; el modelo base y las tablas donantes tienen licencias propias) |
-| Formato de pesos | safetensors (adaptador de 72,05 MiB con sha256 a4b95bbabaaa4d95b4cba3642d9ec34ac1f1c7d3381f53ec331beeb3f335601c) y bundle basalt_pr3932 de 144,5 MiB |
+| Arquitectura | Adaptador residual de capa 1 (Engram, memoria condicional) sobre red base NemoChonk-Nano-95B-A7B de tres flujos residuales (mHC); inyección en el flujo dominante `s2` |
+| Parámetros totales | El adaptador distribuye 72,05 MiB en BF16 (`75.547.568` bytes); el modelo base NemoChonk declara 95B en el nombre (no verificable en la información) |
+| Parámetros activos | No disponible (el nombre sugiere 7B activos, sin confirmar en el README) |
+| Longitud de contexto | 262.144 tokens (según ejemplo de servidor `--context 262144`); depende del modelo base |
+| Tipos de cuantización | Adaptador en BF16; el pack base citado es MXFP4-Q8; el donante Engram está en FP8 E4M3FN + UE8M0 nativo; KV cache int4 en ejemplo |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`nemochonk95b_engram_l1_graft_v3.safetensors`, 72,05 MiB, SHA-256 `a4b95bb…5601c`); bundle `basalt_pr3932/` adicional de 144,5 MiB |
 
 ## Arquitectura y entrenamiento
+El adaptador es una proyección residual de capa 1 con compuerta sparse de 24 cabezas sobre n-gramas de tamaño 2, 3 y 4 multiplicados por 8 cabezas. La inyección se realiza exclusivamente en el flujo residual dominante (`mhc_target_stream = 2`) del modelo base NemoChonk de tres flujos residuales (s0, s1, s2), sin mutar los otros dos flujos. Un puente determinista de sufijos UTF-8 convierte los tokens byte de Tekken en ventanas UTF-8 comprometidas para la tokenización del donante, y una compuerta calibrada "fail-closed" (tau = 0,705) decide cuándo activar el recuerdo Engram en cada paso.
 
-El adaptador es una proyeccion residual de capa 1 en BF16 que conecta la tabla Engram congelada de DeepSeek-V4.1 (384.006.168 filas en FP8 E4M3FN + UE8M0, con d_engram = 6144) con el modelo base NemoChonk-Nano-95B-A7B (d_model = 3072). La inyeccion se realiza exclusivamente en el flujo planar dominante s2 de la arquitectura mHC, sin modificar los flujos s0 ni s1. El puente de tokens es un sufijo UTF-8 causal determinista que traduce tokens de bytes Tekken a ventanas UTF-8 confirmadas para la tokenizacion del donante, con hashing de capa 1 de 24 cabezas sobre n-gramas de 2, 3 y 4.
-
-La compuerta dispersa es fail-closed y esta calibrada con tau = 0,705, gamma = 0,7256 y gate_bias = -0,0107. El entrenamiento parte de un warm-start de la version V2 y combina tres senales: KL frente a los logits base (0,12), entropia cruzada enfocada en incertidumbre y contraste en espacio de logits con SHUFFLED_HASH no saturado. El autor reporta una tasa de activacion del 0,000% con hashes aleatorizados en los conjuntos de QA y codigo, lo que corresponde a una selectividad de entre 41.606x y 106.936x, y 0 de 180 cambios de salida con hashes aleatorizados en el runner C++.
+La tabla Engram es completamente congelada y no se reentrena: procede de DeepSeek-V4.1-Flash-1214 (shard 47 de 48, 94,6 GiB, formato FP8 E4M3 + UE8M0). El adaptador (proyección y compuerta) entrena en modo clean-room Apache-2.0 indemnizando al usuario final respecto de pesos donantes. El servidor nativo en C++ con SYCL (`b-line` v1.5) añade +75,9 MiB por tarjeta y +0,52 ms por paso con el graft activo. No se han especificado detalles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
-
-- Generacion de texto en ingles con el modelo base NemoChonk-Nano-95B-A7B.
-- Aumento de recuperacion factual mediante la tabla Engram de capa 1 de DeepSeek-V4.1, con compuerta dispersa calibrada.
-- Interruptor exacto de desactivacion (--engram-graft-alpha 0.0) con delta maximo de logits de 0.0 y salidas identicas en 10 de 10 secuencias evaluadas.
-- Ejecucion en runner nativo C++ con SYCL sobre Intel Arc Pro B70 y B60, con sobrecoste declarado de 75,9 MiB por tarjeta y 0,52 ms por paso.
-- Modulo de referencia en PyTorch para CUDA, ROCm, Intel XPU, Apple MPS y CPU, con busqueda O(1) mediante os.pread y menos de 50 MB de RAM de host.
-- Decodificacion especulativa mediante un modelo drafter separado (NemoChonk-Nano-95B-A7B-B-Line-DBlaze-V2) en la configuracion de ejemplo.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generación de texto en inglés con memoria condicional Engram, complementando el modelo base NemoChonk-Nano-95B-A7B.
+- Recuperación O(1) de entradas de la tabla Engram mediante `os.pread` sobre el shard YAML con menos de 50 MB de RAM host.
+- Interruptor bit-exacto `alpha = 0.0` para desactivar el adaptador sin variar un solo logit (25/25 pruebas greedy idénticas).
+- Integración con drafter propio (DBlaze-V2) para decodificación especulativa en `bline-server`.
+- Ejecución multi-GPU con tensor parallel (`--tp 2`), cuantización int4 de KV cache y contexto de 262.144 tokens.
+- Compatibilidad con backend nativo SYCL (Intel Arc Pro B70/B60) y con backend PyTorch de referencia en CUDA, ROCm, Intel XPU, Apple MPS y CPU.
+- Herramientas incluidas: constructor y validador de manifiesto `make-engram-json.py` y módulo de referencia `run_engram_pytorch.py`.
 
 ## Casos de uso
-
-- Preguntas factuales de dominio cerrado: el adaptador inyecta memoria externa en la capa 1 y mejora el Entity EM del 89,17% al 92,50% en el conjunto de 120 preguntas de QA retenidas, por lo que resulta adecuado para asistentes que responden sobre una base de conocimiento fija y verificable.
-- Despliegue en GPU Intel Arc: el runner bline-server con SYCL permite servir el modelo en Intel Arc Pro B70 y B60 con un sobrecoste de 75,9 MiB por tarjeta, lo que encaja en entornos con hardware Intel y sin acceso a NVIDIA.
-- Servicio de chat con contexto largo: la configuracion de ejemplo usa --context 262144 y KV en int4, adecuada para conversaciones multi-turno o analisis de documentos extensos en ingles.
-- Evaluacion de mecanismos de memoria aumentada: el modulo run_engram_pytorch.py permite reproducir la verificacion de delta cero y la busqueda O(1) en cualquier GPU o CPU, util para investigacion sobre inyeccion de memoria externa en modelos MoE.
-- Generacion de codigo y consultas de CAD 3D: el conjunto Gate 4A.1 de 60 elementos evalua codigo y CAD, aunque los resultados completos no estan disponibles en la informacion proporcionada.
-- Inferencia con decodificacion especulativa: el uso conjunto con el drafter DBlaze-V2 reduce la latencia en el runner C++, adecuado para servicios de baja latencia en produccion.
-- Control de calidad con interruptor exacto: la opcion alpha = 0.0 permite comparar salidas con y sin memoria sin diferencias numericas, util en pruebas A/B y auditorias de regresion.
+- Servidor de chat conversacional con contexto largo: con 262.144 tokens de ventana y memoria Engram que resume patrones recurrentes, el modelo puede mantener hilos de conversación extensos sin perder referencias frecuentes ni inundar el contexto con copias del mismo hecho.
+- Asistencia sobre documentación técnica: la tabla Engram acelera la recuperación de términos y frases comunes (n-gramas de tamaño 2 a 4) en dominios técnicos interlocutores del modelo base, reduciendo latencia frente a RAG completo.
+- Ejecución local en clústeres con GPU Intel Arc Pro B70/B60: `bline-server` con SYCL permite desplegar el modelo en hardware sin CUDA, con adaptador en +75,9 MiB/card y +0,52 ms por paso.
+- Investigación sobre memoria condicional: el módulo `run_engram_pytorch.py` (con test bit-exacto `alpha = 0.0`) permite reproducir ablaciones sobre el efecto de la tabla Engram en tareas estándar.
+- Despliegue multi-GPU con tensor parallel y KV en int4: dos o más GPU combinadas con `--tp 2` ofrecen contexto amplio con huella reducida de KV cache, útil para agentes multi-turno con historial extenso.
+- Integración en pipelines de generación con decodificación especulativa: el drafter DBlaze-V2 reduce el coste por token en producción sin salir del ecosistema `b-line`.
+- Evaluación de licencias en entornos corporativos: al ser Apache-2.0 clean-room, el uso comercial exige únicamente suministrar aparte el modelo base y las tablas donantes bajo sus propias licencias.
 
 ## Benchmarks y rendimiento
-
-Evaluacion en PyTorch BF16 con tres brazos (Base, V3 +Engram y V3 +SHUFFLED_HASH) sobre 420 elementos retenidos sin solapamiento exacto, de 8-gramas ni de 5-gramas en QA:
-
-| Conjunto | Metrica | Base | V3 +Engram | V3 +SHUFFLED_HASH | Selectividad |
-|---|---|---:|---:|---:|---:|
-| Gate 1 (alpha = 0.0, 10 seq) | max abs(dlogit) / Greedy | 0.0 / 10/10 | 0.0 / 10/10 | no aplica | PASS |
-| Gate 3A (120 QA factual) | Strict Prefix EM / Entity EM | 73,33% / 89,17% | 81,67% (12W/2L, p=0,0129) / 92,50% (5W/1L) | 73,33% / 89,17% | 106.936x |
-| Gate 3A (120 QA factual) | Token F1 / Answer NLL (335 tok) | 0,7324 / 0,6084 | 0,8287 / 0,5475 (-10,01%) | 0,7324 / 0,6084 | 106.936x |
-| Gate 3B (120 prosa factual, 30.542 tok) | PPL / Top-1 | 6,4043 / 55,92% | 6,3140 (-1,41%) / 55,94% | 6,4041 / 55,93% | 362x |
-| Gate 4A.1 (60 codigo y CAD 3D) | Strict Prefix EM / Entity EM | 50,00% / 53,33% | no disponible | no disponible | no disponible |
-
-El autor declara un 0,000% de tasa de activacion con hashes aleatorizados en los conjuntos de QA y codigo, y 0 de 180 cambios de salida con hashes aleatorizados en el runner C++ nativo.
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
-
-- El adaptador ocupa 72,05 MiB en BF16 y el bundle basalt_pr3932 ocupa 144,5 MiB; el modelo base NemoChonk-Nano-95B-A7B (95B totales, 7B activos) debe aportarse por separado y no se incluye en el repositorio.
-- El runner nativo SYCL esta orientado a Intel Arc Pro B70 y B60, con un sobrecoste declarado de 75,9 MiB por tarjeta y 0,52 ms por paso.
-- El modulo de referencia PyTorch funciona en CUDA, ROCm, Intel XPU, Apple MPS y CPU, con menos de 50 MB de RAM de host para la busqueda de capa 1.
-- La configuracion de ejemplo usa --tp 2 (dos tarjetas), KV en int4 y contexto de 262.144 tokens; no se especifica la VRAM total necesaria para el modelo base.
-- No se dispone de datos sobre si el modelo completo cabe en GPU de consumo (RTX 4090 u otras) con las cuantizaciones indicadas.
-- Opciones de despliegue documentadas: bline-server (C++ con SYCL) y run_engram_pytorch.py (PyTorch). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- No se publican cifras de latencia ni throughput mas alla del sobrecoste de 0,52 ms por paso del runner SYCL.
+- VRAM del adaptador: 72,05 MiB en BF16 para los pesos del graft; el shard donante Layer-1 (94,6 GiB) vive en almacenamiento y se lee bajo demanda con `os.pread`, sin cargarse entero en memoria.
+- Coste de activación en servidor SYCL: +75,9 MiB por tarjeta y +0,52 ms por paso.
+- VRAM total: dominada por el modelo base NemoChonk-Nano-95B-A7B. Con el pack MXFP4-Q8 citado no se detalla la cifra exacta; para 95B totales/7B activos en MXFP4-Q8 es esperable un rango de decenas de GB de VRAM (no disponible como dato verificado).
+- GPU recomendadas: Intel Arc Pro B70 y B60 (backend SYCL nativo); NVIDIA CUDA y AMD ROCm mediante el módulo PyTorch de referencia; Apple MPS y CPU para depuración.
+- Compatibilidad con GPU de consumo: no disponible; el modelo base no fue probado en tarjetas consumer según la información.
+- Opciones de despliegue: `bline-server` (SYCL bare-metal), `run_engram_pytorch.py` (CUDA/ROCm/XPU/MPS/CPU), `make-engram-json.py` para validar manifiestos. No se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: solo el incremento del adaptador +0,52 ms por paso; throughput global no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas. El adaptador depende de un modelo base propietario del mismo autor (NemoChonk-Nano-95B-A7B) y de tablas Engram de DeepSeek-V4.1, por lo que no es directamente intercambiable con otros modelos de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3 (adaptador) | 75,5 M en adaptador; base 95B/A7B | 262.144 en configuracion de ejemplo | Apache-2.0 (adaptador) | Hugging Face, 0 descargas |
-| NemoChonk-Nano-95B-A7B-B-Line-MXFP4-Q8 (modelo base de ejemplo) | 95B totales / 7B activos | no disponible | no disponible | Hugging Face (referenciado) |
-| NemoChonk-Nano-95B-A7B-B-Line-DBlaze-V2 (drafter) | no disponible | no disponible | no disponible | Hugging Face (referenciado) |
+| Modelo | Categoría | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3 | Adaptador Engram sobre base tipo MoE | Adaptador 75,5 M BF16; base 95B (7B activos, sin confirmar) | 262.144 tokens (ejemplo) | Apache-2.0 | Clean-room, no redistribuye pesos donantes; requiere pack base y tablas aparte |
+| DeepSeek-V4.1-Flash-1214 | Modelo base donante | No disponible | No disponible | MIT | Fuente de las tablas Engram Layer-1; 48 shards, 208,9 GB GGUF citado |
+| NemoChonk-Nano-95B-A7B-Preview | Base NemoChonk | 95B (7B activos, sin confirmar) | No disponible | No disponible | Base sobre la que se aplica el graft |
+| Otros modelos con memoria en el contexto (p. ej. RAG externo) | Alternativa arquitectónica | Variable | Depende del modelo base | Variable | Mayor coste por token al reponer contexto en cada turno |
 
 ## Limitaciones y advertencias
-
-- El repositorio no incluye los pesos del modelo base ni las tablas Engram de DeepSeek-V4.1; sin ambos el adaptador no es funcional.
-- El modelo solo soporta ingles (en); no hay datos de rendimiento en otros idiomas.
-- La evaluacion se limita a 420 elementos retenidos y a conjuntos de QA factual, prosa factual y codigo/CAD; no se cubren tareas de razonamiento matematico, agentes ni tool calling.
-- El adaptador depende de la tokenizacion Tekken del modelo base y del formato exacto de las tablas del donante; cambios en cualquiera de los dos pueden invalidar el puente UTF-8 y el hashing.
-- La licencia Apache-2.0 cubre solo el adaptador clean-room; el uso del modelo base y de las tablas donantes queda sujeto a sus licencias respectivas, no detalladas en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el 22 de diciembre de 2026; no hay evidencia de uso en produccion ni de validacion independiente.
-- Los resultados de benchmarks son autoinformados por el autor y no se ha localizado replicacion externa.
-- El runner nativo SYCL esta orientado a hardware Intel Arc; en otras GPU se depende del modulo PyTorch de referencia, sin cifras de rendimiento publicadas.
-- No se documentan sesgos conocidos ni tasas de alucinacion especificas.
+- Solo idioma inglés: la model card declara `language: en`; no hay evidencia de capacidades multilingües.
+- No incluye modelos base ni pesos donantes: para funcionar exige descargar una copia local del modelo base NemoChonk (MXFP4-Q8 o similar) y el shard 47 de DeepSeek-V4.1-Flash-1214 (~94,6 GiB). La configuración es compleja y con dependencias de licencias de terceros.
+- La compuerta sparse está calibrada con tau = 0,705; fuera del dominio de calibración puede fallar cerrada (no activar memoria) o abrir en contextos ruidosos, con efecto sobre la coherencia.
+- Riesgo de alucinación heredado del modelo base; la tabla Engram reduce olvido de n-gramas frecuentes pero no corrige errores factuales del modelo base.
+- El interruptor `alpha = 0.0` es bit-exacto, pero no se documenta el número de pruebas fuera de 25 casos greedy.
+- Uso comercial: el adaptador es Apache-2.0, pero el shard de DeepSeek-V4.1 (MIT) y el modelo base NemoChonk tienen sus propias condiciones que el usuario debe verificar.
+- Sin benchmarks publicados: no existen métricas de calidad MMLU/HumanEval/GSM8K comparables en la información facilitada.
+- Requiere compilación o descarga de `b-line` v1.5 para el servidor SYCL; no hay binarios listos ni integración documentada con frameworks tipo vLLM.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/nxtlvltech/NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3
-- Modelo base referenciado: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo base de ejemplo (MXFP4-Q8): https://huggingface.co/nxtlvltech/NemoChonk-Nano-95B-A7B-B-Line-MXFP4-Q8
-- Runner B-Line: https://github.com/nxtlvlyt/b-line
+- Modelo en Hugging Face: https://huggingface.co/nxtlvltech/NemoChonk-Nano-95B-A7B-Engram-L1-Graft-V3
+- Repositorio B-Line (servidor SYCL): https://github.com/nxtlvlyt/b-line
+- Modelo base NemoChonk (pack MXFP4-Q8 referenciado): https://huggingface.co/nxtlvltech/NemoChonk-Nano-95B-A7B-B-Line-MXFP4-Q8
+- Donante DeepSeek-V4.1-Flash-1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Modelo base citado: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

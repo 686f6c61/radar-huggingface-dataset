@@ -2,107 +2,118 @@
 
 ## Resumen
 
-LFM3-1.7B-NPU2 es un empaquetado del modelo LiquidAI/LFM3-1.7B, desarrollado por Liquid AI y adaptado por FastFlowLM para ejecutarse sobre la NPU XDNA2 de los procesadores AMD Ryzen AI. No se trata de un modelo nuevo: los pesos son la versión oficial del vendor, cuantizada con destilación consciente de cuantización (QAD-Q4_0), reconvertida al formato propietario `model.q4nx` que consume el runtime FastFlowLM. El objetivo es permitir inferencia local de un LLM de 1.700 millones de parámetros directamente en la NPU del SoC, sin GPU dedicada.
+LFM3-1.7B-NPU2 es un paquete de despliegue del modelo LiquidAI/LFM3-1.7B, desarrollado por LiquidAI y empaquetado por el proyecto FastFlowLM para ejecutarse en la NPU AMD Ryzen AI (arquitectura XDNA2). El modelo original es un transformer hibrido de 1.700 millones de parametros con una mezcla de capas de convolucion corta con compuerta, atencion de ventana deslizante y atencion completa, disenado para generacion de texto conversacional con capacidad de razonamiento y uso de herramientas.
 
-La arquitectura es un transformer híbrido de 24 capas que combina 13 capas de convolución corta con compuerta, 5 capas de atención de ventana deslizante y 6 capas de atención completa, con un vocabulario de 128.000 tokens y soporte nativo de hasta 256k tokens de contexto (limitado a 32k en FastFlowLM). Incluye modo de razonamiento (thinking) activado por defecto y tool calling en formato XML estilo Qwen.
+La relevancia de esta ficha radica en que es una de las primeras distribuciones practicas de un modelo de 1,7B ejecutandose integramente en una NPU de consumo de AMD, sin GPU dedicada, a traves del runtime FastFlowLM. El paquete incluye los pesos ya convertidos al formato propietario `model.q4nx` desde la cuantizacion QAD-Q4_0 del modelo GGUF original de LiquidAI, junto con tokenizador y plantilla de chat.
 
-Su relevancia práctica es doble: por un lado demuestra que un modelo de este tamaño puede correr a velocidades utilizables (24-41 tokens/s de decodificación) en hardware de portátil con NPU; por otro, introduce una dependencia fuerte del runtime FastFlowLM 1.0.11 o superior, ya que los pesos no son cargables con llama.cpp, vLLM ni transformers estándar.
+El modelo soporta hasta 32.000 tokens de contexto en FastFlowLM (aunque la arquitectura original admite 256.000), activa el modo de razonamiento por defecto mediante etiquetas think y utiliza el formato XML estilo Qwen para llamadas a herramientas. La distribucion esta regida por la LFM Open License v1.0, con uso comercial libre para organizaciones por debajo del umbral de ingresos que fija la licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 13 capas de convolución corta con compuerta (ancho 7), 5 capas de atención de ventana deslizante (ventana 256), 6 capas de atención completa |
-| Parametros totales | 1.7B |
+| Arquitectura | Transformer hibrido: 24 capas (13 de convolucion corta con compuerta de ancho 7, 5 de atencion con ventana deslizante de 256 y 6 de atencion completa) |
+| Parametros totales | 1.700 millones (1,7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256k tokens en el modelo base; 32k tokens máximo en FastFlowLM |
-| Tipos de cuantizacion | QAD-Q4_0 para pesos; Q4_1 para embedding/LM head atados; formato propietario `model.q4nx` |
+| Longitud de contexto | 32.000 tokens en FastFlowLM; 256.000 tokens en la arquitectura original |
+| Tipos de cuantizacion | QAD-Q4_0 en pesos principales; Q4_1 en embeddings y cabeza LM (tied) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (uso gratuito para investigación y uso comercial bajo umbral de ingresos definido en la licencia) |
-| Formato de pesos | `model.q4nx` (propietario de FastFlowLM); el modelo base está disponible en GGUF y safetensors en LiquidAI/LFM3-1.7B |
-
-Otros detalles técnicos: hidden 2048, FFN 7680, 16 cabezas de query y 4 de KV, dimensión de cabeza 128, compuerta sigmoide de atención por cabeza, sandwich RMSNorms, vocabulario de 128.000 tokens, formato de prompt ChatML.
+| Licencia | LFM Open License v1.0 (tag: other) |
+| Formato de pesos | `model.q4nx` (formato propietario de FastFlowLM, convertido desde GGUF QAD-Q4_0) |
+| Dimension oculta | 2048 |
+| Dimension FFN | 7680 |
+| Cabezas de atencion | 16 query / 4 KV, dimension de cabeza 128, compuerta sigmoide por cabeza |
+| Normalizacion | Sandwich RMSNorms |
+| Vocabulario | 128.000 tokens |
+| Formato de prompt | ChatML |
+| Runtime requerido | FastFlowLM 1.0.11 o superior |
+| Muestreo recomendado | temperature 0.1, top_k 50, repetition penalty 1.1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-1.7B de Liquid AI emplea una arquitectura híbrida que intercala capas de convolución corta con compuerta (similares en espíritu a las convoluciones de estado finito de arquitecturas tipo Mamba pero de ventana fija) con capas de atención de ventana deslizante y de atención completa. Esta mezcla reduce el coste computacional y de memoria frente a un transformer denso puro, lo que facilita su despliegue en NPUs con presupuesto energético limitado. La compuerta sigmoide por cabeza de atención y el uso de sandwich RMSNorms son detalles de estabilización del entrenamiento.
+La arquitectura es un transformer hibrido con 24 capas que alternan tres tipos de bloque: 13 capas de convolucion corta con compuerta (ancho de kernel 7), 5 capas de atencion con ventana deslizante de 256 tokens y 6 capas de atencion completa. El modelo emplea 16 cabezas de consulta y 4 de clave/valor, con dimension de cabeza 128, una compuerta de atencion sigmoide por cabeza y normalizacion RMSNorm aplicada en configuracion sandwich. La dimension oculta es 2048 y la FFN es de 7680, con un vocabulario de 128.000 tokens. Esta combinacion de convoluciones locales y atencion de ventana reducida con pocas capas de atencion completa permite ventanas de contexto efectivas muy largas con coste cuadratico contenido.
 
-Los datos concretos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Lo que sí se documenta es el proceso de cuantización: los pesos distribuidos en este paquete son la build QAD-Q4_0 del propio vendor, es decir, una cuantización a 4 bits con destilación consciente de cuantización, no una cuantización post-hoc. El runtime FastFlowLM ejecuta los cálculos de la NPU en bf16, lo que introduce pequeñas diferencias en los logits frente a una ejecución de referencia en PyTorch sobre los mismos pesos cuantizados.
+Los pesos de esta distribucion son la version QAD-Q4_0 (cuantizacion con destilacion consciente de la cuantizacion, quantization-aware distillation) publicada por LiquidAI en formato GGUF, convertidos por FastFlowLM al formato `model.q4nx`. El embedding y la cabeza LM (con pesos ligados) se almacenan en Q4_1. No se dispone de informacion detallada en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+
+Una caracteristica destacada del despliegue es que la NPU calcula en bf16, por lo que los logits difieren ligeramente de una ejecucion de referencia en PyTorch sobre los mismos pesos cuantizados. Existe un modo alternativo (`LFM3_DECODE=conv`) que ejecuta las capas de atencion en CPU y mejora ligeramente la precision a costa de menor velocidad de decodificacion.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo thinking activado por defecto (desactivable).
-- Razonamiento matemático: 81,3% en GSM8K (primeras 150 preguntas, greedy, sin thinking) según datos del autor.
-- Tool calling / function calling en formato XML estilo Qwen.
-- Soporte de agentes y razonamiento multi-paso a través del modo thinking y del tool calling.
-- Ventana de contexto efectiva de hasta 32k tokens en FastFlowLM, suficiente para conversaciones multi-turno y documentos largos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto conversacional en formato ChatML, con plantilla de chat incluida en el paquete.
+- Razonamiento con modo de pensamiento activado por defecto mediante etiquetas think, desactivable en tiempo de ejecucion.
+- Llamadas a herramientas (tool calling / function calling) siguiendo el formato XML estilo Qwen.
+- Razonamiento matematico, evidenciado por el rendimiento en GSM8K.
+- Procesamiento de contexto largo: hasta 32.000 tokens operativos en FastFlowLM y hasta 256.000 en la arquitectura base.
+- Despliegue como servidor compatible con la API de OpenAI mediante `flm serve`.
+- Ejecucion integra en NPU AMD Ryzen AI (XDNA2) sin requerir GPU dedicada.
+- Capacidades multilingues: no disponible (la model card no detalla idiomas soportados).
 
 ## Casos de uso
 
-- Asistente conversacional local en portátiles con Ryzen AI: el modelo corre íntegramente en la NPU con 24-41 tokens/s de decodificación, lo que permite un chatbot privado sin conexión ni GPU dedicada, con contexto de hasta 32k tokens para conversaciones largas.
-- Servidor compatible con OpenAI en local: `flm serve lfm3:1.7b` expone una API compatible con OpenAI, lo que permite sustituir llamadas a la nube en prototipos y herramientas internas sin cambiar el código cliente.
-- Automatización de tareas con tool calling: el formato XML estilo Qwen permite integrar el modelo en pipelines de agentes que invocan funciones locales (lectura de ficheros, consultas a bases de datos, llamadas HTTP) en entornos de escritorio.
-- Razonamiento matemático y resolución de problemas de varios pasos: con el modo thinking activado, es adecuado para asistentes de estudio o validación de cálculos en aplicaciones educativas, con un rendimiento medido de 81,3% en GSM8K.
-- Procesamiento de documentos medianos en local: la ventana de 32k tokens permite resumir o extraer información de contratos, informes o hilos de correo sin enviar datos a terceros, un requisito habitual en sectores regulados.
-- Evaluación y desarrollo de aplicaciones edge: sirve como banco de pruebas para medir latencia y throughput reales en NPU antes de escalar a modelos mayores o a despliegues en flotas de dispositivos Ryzen AI.
-- Generación de código asistida en IDE: aunque no se publican benchmarks de código, el soporte de tool calling y el contexto de 32k permiten usarlo como autocompletado o asistente de refactorización en entornos con requisitos de privacidad.
+- Asistencia conversacional local en portatiles Ryzen AI: el modelo se ejecuta integramente en la NPU del PC, lo que permite un asistente de texto con modo de razonamiento activado por defecto sin consumir GPU ni conexion a la nube, con 32.000 tokens de contexto para mantener el hilo de conversacion.
+- Servidor local compatible con OpenAI para prototipos de agentes: con `flm serve lfm3:1.7b` se obtiene un endpoint OpenAI-compatible contra el que se pueden apuntar frameworks de agentes; el soporte de tool calling en XML estilo Qwen permite encadenar llamadas a herramientas con el esquema esperado por dichos frameworks.
+- Razonamiento matematico asistido en entornos sin GPU: el 81,3 % en las primeras 150 preguntas de GSM8K con decodificacion greedy y sin modo de pensamiento (y 84,0 % ejecutando la atencion en CPU) lo hace adecuado para tutores o calculadoras de paso a paso en dispositivos ligeros.
+- Procesamiento de documentos de hasta 32.000 tokens: tareas de resumen, extraccion de entidades o preguntas sobre articulos largos se benefician de la ventana de contexto operativa en FastFlowLM, aunque con la caida de velocidad de decodificacion esperada (24 tokens/s a 32k frente a 41 tokens/s a 1k).
+- Generacion de codigo asistida en IDE con ejecucion local: el modelo puede integrarse mediante el servidor OpenAI-compatible para autocompletar y explicar codigo en estaciones de trabajo AMD Ryzen, manteniendo los datos en el equipo.
+- Evaluacion y benchmarking de NPU para equipos de IA embebida: el paquete incluye datos de referencia (perplejidad WikiText-2 y GSM8K) que permiten reproducir y comparar el rendimiento de la NPU XDNA2 frente a ejecuciones de PyTorch.
+- Filtrado y clasificacion de texto en pipelines de datos: las altas tasas de prefill (5.011 a 7.911 tokens/s segun contexto) permiten procesar lotes de entradas con un modelo cuantizado de 1,7B antes de analisis posteriores.
+- Offline computing sensible a la privacidad: por su despliegue completamente local en NPU, sirve para aplicaciones donde los datos no pueden salir del dispositivo, con hasta 32.000 tokens de contexto.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia en AMD Ryzen AI MAX+ PRO 395 (solo NPU), según el autor:
+Rendimiento en FastFlowLM v1.0.18 sobre AMD Ryzen AI MAX+ PRO 395, solo NPU:
 
 | Contexto | 1k | 2k | 4k | 8k | 16k | 32k |
 |---|---:|---:|---:|---:|---:|---:|
-| Decodificación (tokens/s) | 41 | 40 | 39 | 36 | 31 | 24 |
-| Prefill (tokens/s) | 1092 | 1543 | 1467 | 1397 | 1346 | 1223 |
+| Decode (tokens/s) | 41 | 40 | 39 | 36 | 31 | 24 |
+| Prefill (tokens/s) | 7054 | 7911 | 7748 | 7052 | 6153 | 5011 |
 
-Precisión:
+Precision comparada con la referencia en PyTorch sobre los mismos pesos cuantizados:
 
-| Test | Referencia PyTorch | FastFlowLM en NPU |
+| Prueba | Referencia PyTorch | FastFlowLM en NPU |
 |---|---:|---:|
 | Perplejidad WikiText-2 (6,1k tokens) | 19,23 | 20,16 |
-| GSM8K, primeras 150 preguntas (greedy, sin thinking) | no disponible | 81,3% |
+| GSM8K, primeras 150 preguntas del test (greedy, sin thinking) | n/a | 81,3 % |
 
-Con las capas de atención ejecutadas en CPU (`LFM3_DECODE=conv`), GSM8K sube al 84,0% a costa de menor velocidad de decodificación. La salida greedy en los prompts dorados del proyecto es idéntica a la referencia.
+Notas adicionales publicadas: la salida greedy en los prompts dorados del proyecto es identica a la referencia; ejecutar las capas de atencion en CPU (`LFM3_DECODE=conv`) sube GSM8K al 84,0 % con menor velocidad de decodificacion. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD Ryzen AI con arquitectura XDNA2 (familias Ryzen AI 300 y Ryzen AI MAX). No funciona en GPUs NVIDIA, AMD Radeon ni CPU genérica con este paquete.
-- VRAM estimada: no aplica; el modelo reside en memoria unificada del SoC. El repositorio ocupa 1,6 GB, lo que da una idea del peso en disco y en memoria de los pesos cuantizados.
-- GPU recomendadas: no aplica; el requisito es la NPU integrada.
-- Cabe en hardware de consumo: sí, en portátiles y mini-PC con Ryzen AI (XDNA2). No cabe en GPUs de consumo convencionales con este formato.
-- Opciones de despliegue: exclusivamente FastFlowLM 1.0.11 o superior, mediante `flm run lfm3:1.7b` o `flm serve lfm3:1.7b` (servidor compatible con OpenAI). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 24-41 tokens/s de decodificación y 1.092-1.543 tokens/s de prefill según longitud de contexto, medidos en Ryzen AI MAX+ PRO 395.
+- GPU/NPU: se ejecuta en NPU AMD Ryzen AI (XDNA2). La medicion publicada corresponde a un AMD Ryzen AI MAX+ PRO 395 usando solo NPU.
+- VRAM: el repo ocupa 1,6 GB con pesos Q4_0/Q4_1; la memoria de la NPU o del sistema necesaria no se detalla en la model card y debe comprobarse con FastFlowLM.
+- Consumer GPU: no aplica como requisito principal; esta distribucion es especifica para NPU AMD Ryzen AI y no funcionara con el runtime estandar de CUDA.
+- Opciones de despliegue: unicamente FastFlowLM (version 1.0.11 o superior), mediante los comandos `flm run lfm3:1.7b` y `flm serve lfm3:1.7b`. No se ejecuta con vLLM, llama.cpp ni Ollama en este formato `model.q4nx`.
+- Latencia y throughput: publicados en la tabla de benchmarks: 41 tokens/s de decodificacion a 1k de contexto bajando a 24 tokens/s a 32k; prefill entre 5.011 y 7.911 tokens/s.
+- Modo alternativo: `LFM3_DECODE=conv` desplaza las capas de atencion a CPU, con mayor precision y menor velocidad de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| FastFlowLM/LFM3-1.7B-NPU2 | 1.7B | 32k en FastFlowLM (256k en base) | LFM Open License v1.0 | Solo NPU AMD XDNA2 con FastFlowLM | Formato propietario, 24-41 tok/s en NPU |
-| LiquidAI/LFM3-1.7B | 1.7B | 256k | LFM Open License v1.0 | GGUF, safetensors, transformers | Modelo base sin empaquetar; requiere runtime estándar |
-| Qwen2.5-1.5B-Instruct | 1.5B | 32k | Apache 2.0 | vLLM, llama.cpp, Ollama, TGI | Ecosistema amplio, licencia permisiva |
-| Llama 3.2 1B Instruct | 1.2B | 128k | Llama 3.2 Community License | vLLM, llama.cpp, Ollama, TGI | Buen soporte de tool calling, licencia con restricciones |
+Comparacion con el modelo base y con otros empaquetados de la misma familia orientados a despliegue local:
 
-La comparación con Qwen2.5-1.5B y Llama 3.2 1B es orientativa por tamaño y categoría; no se dispone de benchmarks comparativos directos en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B-NPU2 (FastFlowLM) | 1,7B | 32k en FastFlowLM (256k arquitectura) | GSM8K 81,3 % sin thinking en NPU; perplejidad WikiText-2 20,16 | LFM Open License v1.0 | Solo NPU AMD Ryzen AI via FastFlowLM |
+| LiquidAI/LFM3-1.7B (modelo base) | 1,7B | 256k | No disponible en la informacion | LFM Open License v1.0 | Hugging Face, pesos completos |
+| LFM3-1.7B-GGUF (referencia QAD-Q4_0) | 1,7B | 256k | No disponible en la informacion | LFM Open License v1.0 | GGUF para runtimes compatibles |
+
+No se dispone en la informacion proporcionada de comparaciones con modelos de otra familia.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime FastFlowLM: los pesos en `model.q4nx` no se pueden cargar con herramientas estándar, lo que limita la portabilidad y crea dependencia de una versión mínima (1.0.11).
-- Restricción de hardware: solo funciona en NPUs AMD XDNA2; no hay soporte para GPU NVIDIA, AMD Radeon ni CPU.
-- Licencia LFM Open License v1.0: el uso comercial es gratuito solo para organizaciones por debajo del umbral de ingresos indicado en la licencia; es imprescindible revisarla antes de desplegar en producción.
-- El runtime de FastFlowLM se licencia por separado del modelo, con sus propias condiciones.
-- Riesgo de alucinación: inherente a un modelo de 1.7B; no se han publicado evaluaciones de factualidad ni de sesgo.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; el rendimiento fuera del inglés no está documentado.
-- Precisión reducida por la cuantización: la perplejidad en WikiText-2 pasa de 19,23 a 20,16 en la NPU, y el cálculo en bf16 introduce diferencias en los logits frente a la referencia.
-- El modo thinking está activado por defecto, lo que incrementa el consumo de tokens y la latencia si no se desactiva explícitamente.
-- Contexto efectivo limitado a 32k en FastFlowLM aunque el modelo base soporte 256k.
+- Este paquete solo funciona con FastFlowLM 1.0.11 o superior y en NPU AMD Ryzen AI (XDNA2); no es un GGUF generico interoperable con otros runtimes.
+- La cuantizacion QAD-Q4_0 introduce una degradacion medible en precision: la perplejidad de WikiText-2 sube de 19,23 (referencia PyTorch con los mismos pesos) a 20,16 en la NPU, y los logits en bf16 difieren ligeramente de la referencia.
+- A 32.000 tokens de contexto la velocidad de decodificacion cae a 24 tokens/s, un 41 % menos que a 1k; hay que planificar la latencia en produccion segun la longitud de contexto.
+- El modelo tiene 1,7B parametros; se espera mayor riesgo de alucinacion y menor fiabilidad en tareas complejas de razonamiento que modelos sustancialmente mayores. No se publican datos de HumanEval, MMLU ni otros benchmarks generales que permitan acotar este riesgo.
+- La model card no detalla los idiomas soportados, por lo que no se garantiza un rendimiento multilingue mas alla del ingles.
+- El modo de razonamiento (etiquetas think) esta activado por defecto; en aplicaciones de baja latencia debe desactivarse y validar el impacto en calidad.
+- La licencia LFM Open License v1.0 permite uso comercial solo a organizaciones por debajo del umbral de ingresos que fija el texto de la licencia; debe leerse antes de cualquier despliegue comercial.
+- El runtime de FastFlowLM se licencia por separado del modelo; el paquete no incluye permisos implicitos sobre el runtime.
+- La precision del 81,3 % en GSM8K corresponde a las primeras 150 preguntas del conjunto de test con decodificacion greedy y sin thinking; no debe extrapolarse a modo thinking ni a otras metricas.
+- La model card no describe sesgos conocidos ni la composicion de los datos de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FastFlowLM/LFM3-1.7B-NPU2
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
-- Repositorio FastFlowLM: https://github.com/FastFlowLM/FastFlowLM
+- Licencia LFM Open License v1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Repositorio de FastFlowLM: https://github.com/FastFlowLM/FastFlowLM

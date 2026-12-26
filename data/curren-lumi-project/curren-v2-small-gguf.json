@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Curren-Lumi-Project/curren-v2-small-gguf",
+  "slug": "curren-lumi-project-curren-v2-small-gguf",
+  "author": "Curren-Lumi-Project",
+  "url": "https://huggingface.co/Curren-Lumi-Project/curren-v2-small-gguf",
+  "created_at": "2026-12-26T02:25:08.000Z",
+  "updated_at": "2026-12-26T02:29:43.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese",
+    "kana-kanji-conversion",
+    "input-method",
+    "typo-correction",
+    "ja",
+    "dataset:Miwa-Keita/zenz-v2.5-dataset",
+    "base_model:Miwa-Keita/zenz-v3.2-small",
+    "base_model:quantized:Miwa-Keita/zenz-v3.2-small",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 95058432,
+  "parameters_human": "95.1M",
+  "storage_bytes": 72461856,
+  "storage_human": "72 MB",
+  "context_length": 1024,
+  "base_model": "Miwa-Keita/zenz-v3.2-small",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "HD Porn Videos - Full High Definition Movies | EPORNER",
+      "url": "https://www.eporner.com/",
+      "snippet": "Welcome to Eporner - the most comprehensive source of HD porn videos that you can currently find on the internet. Regardless of …Read more"
+    }
+  ]
+}

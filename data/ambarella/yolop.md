@@ -2,99 +2,95 @@
 
 ## Resumen
 
-YOLOP (You Only Look Once for Panoptic Driving Perception) es una red neuronal multi-tarea disenada para percepcion de conduccion panoptica. A partir de una unica imagen de entrada, el modelo realiza simultaneamente tres tareas: deteccion de vehiculos, segmentacion del area transitable y segmentacion de lineas de carril. Fue propuesto originalmente en el articulo publicado en Springer (Machine Intelligence Research, 2022) y su implementacion de referencia esta disponible en el repositorio hustvl/YOLOP.
+YOLOP (You Only Look Once for Panoptic Driving Perception) es una red neuronal multitarea disenada para percepcion de conduccion panoptica. El checkpoint publicado por Ambarella corresponde al modelo end-to-end entrenado sobre BDD100K y ejecuta de forma conjunta tres tareas: deteccion de coches, segmentacion del area transitable y segmentacion de lineas de carril, todo ello con un encoder compartido y tres decodificadores especificos de tarea.
 
-El checkpoint publicado en Hugging Face bajo el identificador Ambarella/YOLOP es una version del modelo original entrenada de extremo a extremo sobre el conjunto de datos BDD100K. Ambarella lo distribuye empaquetado para su despliegue en hardware de borde de la propia compania (SoCs de las familias N1, X7, CV7, CV72 y CV75), con artefactos binarios optimizados para el SDK Cooper, lo que lo orienta a inferencia en dispositivos embebidos con requisitos estrictos de latencia y consumo energetico.
+Aunque el modelo original fue desarrollado por el laboratorio hustVL, esta ficha corresponde al repositorio `Ambarella/YOLOP`, que distribuye artefactos compilados y optimizados para los aceleradores de vision de Ambarella (familias N1-655, X7, CV7, CV72 y CV75), con dos variantes de cuantizacion por dispositivo. El objetivo practico es el despliegue de bajo consumo en sistemas embebidos a bordo (onboard), donde la latencia y la eficiencia energetica son criticas.
 
-La relevancia de esta ficha radica en su caracter multi-tarea con un unico codificador compartido: en lugar de desplegar tres modelos independientes, un solo pase de red resuelve deteccion y segmentacion, algo especialmente valioso en plataformas automotrices con presupuesto computacional limitado. La informacion disponible sobre parametros, contexto, licencia y benchmarks es escasa, por lo que varios campos se indican como no disponibles.
+Su relevancia radica en que ofrece una alternativa ligera y de codigo abierto a pipelines separados de deteccion y segmentacion, reduciendo costes computacionales en vehiculos y sistemas ADAS. La resolucion de entrada de referencia es 3x384x640.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional multi-tarea con codificador compartido y tres decodificadores especificos de tarea (deteccion, segmentacion de area transitable, segmentacion de carril) |
+| Arquitectura | Red convolucional multitarea con encoder compartido y tres decodificadores (deteccion de coches, segmentacion de area transitable, segmentacion de lineas de carril) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible; se distribuyen artefactos "Amba_optimized" y "Activation_fp16" para SoCs Ambarella |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de vision, resolucion de entrada 3x384x640) |
+| Tipos de cuantizacion | Artefactos binarios optimizados (Amba_optimized) y con activaciones en fp16 (Activation_fp16) para cada dispositivo |
+| Idiomas soportados | no disponible (modelo de percepcion visual) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (.pth de referencia); binarios propietarios para SoCs Ambarella (.bin) |
+| Formato de pesos | Checkpoint PyTorch (.pth) de referencia y binarios precompilados (.bin) para Cooper SDK 3.0.0 / Cooper Foundry 3.0 |
 
 ## Arquitectura y entrenamiento
 
-YOLOP sigue un diseno de una sola etapa con un codificador convolucional compartido que alimenta tres cabezas o decodificadores independientes: una para deteccion de vehiculos, otra para segmentacion del area transitable y otra para segmentacion de lineas de carril. Esta estructura permite que las tres tareas se beneficien de representaciones compartidas y que la inferencia se realice en un unico pase hacia delante, lo que reduce el coste computacional frente a soluciones que encadenan modelos separados.
+YOLOP es una arquitectura de percepcion panoptica para conduccion que comparte un unico encoder convolucional entre tres tareas: deteccion de vehiculos, segmentacion del area transitable y segmentacion de lineas de carril. Cada tarea dispone de un decodificador propio, lo que permite inferencia end-to-end con una sola pasada hacia adelante. El checkpoint de referencia se entrena de forma conjunta sobre el conjunto BDD100K, que contiene imagenes de escenarios de conduccion real con anotaciones para las tres tareas.
 
-El checkpoint alojado en Hugging Face corresponde a un entrenamiento de extremo a extremo sobre BDD100K, con resolucion de entrada de 3x384x640. La model card no detalla el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste fino adicionales como RLHF o DPO (no aplicables a este tipo de modelo). Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio diseno multi-tarea con codificador compartido. La version de Ambarella anade artefactos compilados y optimizados para su SDK Cooper (2.5.4) y Cooper Foundry (2.3), orientados a la aceleracion en NPU de sus SoCs.
+La model card no detalla el numero de tokens o iteraciones de entrenamiento, la composicion exacta del dataset ni procesos de RLHF/DPO (no aplicables a un modelo de vision). Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia arquitectura multitarea y de la compresion especifica realizada por Ambarella para sus chips (Amba_optimized y activaciones en fp16). La resolucion de inferencia de referencia es 3x384x640.
 
 ## Capacidades
 
-- Deteccion de vehiculos en imagenes de escenas de conduccion.
-- Segmentacion del area transitable (drivable area) a nivel de pixel.
-- Segmentacion de lineas de carril (lane line segmentation).
-- Percepcion panoptica multi-tarea en un unico pase de inferencia.
-- Inferencia en tiempo real en hardware de borde (SoCs Ambarella N1-655, X7, CV7, CV72, CV75).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo de razonamiento (thinking mode), vision generativa ni audio.
+- Deteccion de coches en imagenes de conduccion.
+- Segmentacion del area transitable (drivable area).
+- Segmentacion de lineas de carril.
+- Percepcion panoptica multitarea en una sola pasada, con encoder compartido.
+- Inferencia optimizada para aceleradores Ambarella (N1-655, X7, CV7, CV72, CV75) mediante binarios precompilados.
+- No incluye generacion de texto, razonamiento, codigo, matemáticas, visión generativa, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Asistencia a la conduccion (ADAS) en vehiculos de produccion: el modelo proporciona de forma conjunta deteccion de vehiculos, area transitable y carriles, lo que permite a un sistema ADAS basico tomar decisiones de mantenimiento de carril y alerta de colision frontal con una sola pasada de red.
-- Sistemas de aviso de salida de carril (LDW): la cabeza de segmentacion de carriles permite estimar la posicion del vehiculo respecto a las lineas y generar avisos cuando se detecta un cruce no intencionado.
-- Deteccion de obstaculos en camaras frontales de bajo coste: la cabeza de deteccion de vehiculos permite identificar coches en la via para funciones de frenado de emergencia o control de crucero adaptativo en plataformas con recursos limitados.
-- Percepcion en drones y robots moviles: la segmentacion del area transitable es reutilizable en navegacion de robots terrestres o vehiculos autonomos de interior que necesitan distinguir zonas seguras de obstaculos.
-- Analitica de trafico y video-vigilancia: procesamiento en el borde de grabaciones de trafico para extraer carriles, areas transitables y vehiculos sin enviar video a la nube, gracias a los binarios optimizados para SoCs Ambarella.
-- Prototipado e investigacion en percepcion multi-tarea: el checkpoint de referencia en PyTorch y el codigo del repositorio hustvl/YOLOP permiten reproducir resultados, hacer fine-tuning sobre otros datasets de conduccion y comparar arquitecturas multi-tarea.
-- Despliegue en camaras IP inteligentes con SoC Ambarella: los artefactos compilados para Cooper SDK permiten integrar el modelo directamente en el pipeline de la camara para deteccion y segmentacion en tiempo real.
+- Percepcion ADAS a bordo: el modelo genera en una sola pasada las tres salidas necesarias para asistencia a la conduccion (coches, area transitable y carriles), reduciendo la carga computacional frente a tres modelos independientes.
+- Sistemas de alerta de salida de carril: la segmentacion de lineas de carril permite calcular el desplazamiento lateral del vehiculo respecto a las marcas viales en tiempo real sobre hardware embebido.
+- Deteccion de obstaculos vehiculares: la rama de deteccion de coches identifica vehiculos en la escena para funciones de aviso de colision o control de crucero adaptativo.
+- Analisis de area transitable para navegacion: la segmentacion del area transitable sirve como entrada a modulos de planificacion de trayectoria o de estimacion de espacio libre.
+- Procesamiento de video en camaras de flota: al ejecutarse en aceleradores de bajo consumo (N1-655, CV7, CV72, CV75), es adecuado para grabadoras de conduccion o sistemas de gestion de flotas con restricciones termicas y de potencia.
+- Investigacion y prototipado: el checkpoint PyTorch de referencia y el codigo del repositorio hustVL permiten reentrenar o evaluar el modelo sobre BDD100K u otros datasets de conduccion.
+- Despliegue en produccion con Cooper SDK: los binarios compilados (Amba_optimized y Activation_fp16) facilitan la integracion directa en pipelines de Cooper Foundry 3.0 sin necesidad de recompilar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas numericas (mAP, mIoU, FPS) para este repositorio; unicamente remite al paper original para obtener los resultados del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un modelo convolucional con entrada 3x384x640, la huella de memoria es reducida en comparacion con modelos de lenguaje, pero no se especifica el valor exacto.
-- GPU recomendadas: no disponible; el modelo esta pensado principalmente para NPU de SoCs Ambarella (N1-655, X7, CV7, CV72, CV75).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el checkpoint PyTorch de referencia puede ejecutarse en GPU convencionales, pero no se documentan requisitos minimos.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3 para SoCs Ambarella; PyTorch para el checkpoint de referencia. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje y no aplicables a este modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el modelo esta pensado para ejecutarse en aceleradores de vision dedicados de Ambarella, no en GPU de proposito general.
+- GPU recomendadas: no disponibles para este repositorio; los binarios estan compilados para N1-655, X7, CV7, CV72 y CV75.
+- Compatibilidad con GPU de consumo: no disponible. El checkpoint PyTorch de referencia podria ejecutarse en GPU, pero no se especifican requisitos.
+- Opciones de despliegue: Cooper SDK 3.0.0 y Cooper Foundry 3.0 para los binarios Ambarella; PyTorch para el checkpoint de referencia.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tareas | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOP (Ambarella) | Deteccion + area transitable + carriles | no disponible | Imagen 3x384x640 | no disponible | Hugging Face + binarios SoC Ambarella |
-| Multinet (repositorio hustvl) | Deteccion + segmentacion de area + carriles | no disponible | Imagen | no disponible | GitHub hustvl |
-| HybridNets | Deteccion + area transitable + carriles + profundidad | no disponible | Imagen | no disponible | GitHub datvuthanh |
+| Ambarella/YOLOP (este repositorio) | no disponible | 3x384x640 | Deteccion de coches, segmentacion de area transitable y de lineas de carril | no disponible | Hugging Face, binarios para chips Ambarella |
+| hustVL/YOLOP (referencia original) | no disponible | 3x384x640 | Mismas tres tareas | no disponible en esta ficha | GitHub hustVL/YOLOP, checkpoint End-to-end.pth |
+| MultitaskNet de referencia en el paper YOLOP | no disponible | no disponible | Mismas tres tareas | no disponible | Paper Springer |
 
-La comparativa se limita a alternativas multi-tarea de percepcion de conduccion; no se dispone de datos de rendimiento numericos para establecer una comparacion cuantitativa fiable.
+No se dispone de datos internos de parametros, rendimiento ni licencia para realizar una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica la licencia, por lo que no puede confirmarse el uso comercial sin consultar al autor.
-- No se documentan sesgos conocidos, pero al entrenarse sobre BDD100K el modelo puede heredar los sesgos de ese dataset (condiciones climaticas, geografia, iluminacion).
-- Riesgo de alucinacion no aplicable en el sentido linguistico; sin embargo, puede producir falsos positivos o falsos negativos en deteccion y segmentacion en condiciones adversas (lluvia, noche, deslumbramiento).
-- Limitaciones de idioma no aplicables (modelo de vision sin capacidades linguisticas).
-- El modelo esta optimizado y empaquetado para SoCs Ambarella; los binarios .bin no son portables a otro hardware.
-- La resolucion de entrada fija (3x384x640) limita la adaptacion a otras relaciones de aspecto sin reentrenamiento o redimensionado.
-- No se documentan metricas de rendimiento ni condiciones de entrenamiento, lo que dificulta evaluar su robustez en produccion.
-- El tamano del repositorio es de 0.0 GB segun la informacion de Hugging Face, lo que sugiere que los pesos pueden no estar completamente alojados o que la medicion es incompleta.
+- Licencia no disponible en el repositorio: es imprescindible verificar los terminos de uso antes de un despliegue comercial.
+- El modelo esta especializado exclusivamente en percepcion de conduccion; no ofrece capacidades de generacion de texto, razonamiento ni agentes.
+- Al ser un modelo entrenado sobre BDD100K, su generalizacion a otras condiciones climaticas, geograficas o de iluminacion no documentadas debe validarse.
+- Riesgo de fallos en deteccion y segmentacion en escenarios de baja visibilidad, oclusiones o marcas viales degradadas, habituales en conduccion real.
+- Los binarios precompilados estan ligados a versiones concretas de Cooper SDK (3.0.0) y Cooper Foundry (3.0); cambios de version pueden romper la compatibilidad.
+- No se documentan sesgos ni evaluaciones de robustez especificas en la model card.
+- La informacion disponible no incluye metricas de latencia, precision ni consumo, lo que dificulta una estimacion de rendimiento previa al despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ambarella/YOLOP
-- Paper original: https://link.springer.com/article/10.1007/s11633-022-1339-y
-- Repositorio de referencia: https://github.com/hustvl/YOLOP
-- Pesos originales: https://github.com/hustvl/YOLOP/blob/main/weights/End-to-end.pth
-- Binario N1-655 Amba_optimized: https://huggingface.co/Ambarella/YOLOP/blob/main/n1-655_yolop_amba_optimized.bin
-- Binario N1-655 Activation_fp16: https://huggingface.co/Ambarella/YOLOP/blob/main/n1-655_yolop_act16.bin
-- Binario X7 Amba_optimized: https://huggingface.co/Ambarella/YOLOP/blob/main/x7_yolop_amba_optimized.bin
-- Binario X7 Activation_fp16: https://huggingface.co/Ambarella/YOLOP/blob/main/x7_yolop_act16.bin
-- Binario CV7 Amba_optimized: https://huggingface.co/Ambarella/YOLOP/blob/main/cv7_yolop_amba_optimized.bin
-- Binario CV7 Activation_fp16: https://huggingface.co/Ambarella/YOLOP/blob/main/cv7_yolop_act16.bin
-- Binario CV72 Amba_optimized: https://huggingface.co/Ambarella/YOLOP/blob/main/cv72_yolop_amba_optimized.bin
-- Binario CV72 Activation_fp16: https://huggingface.co/Ambarella/YOLOP/blob/main/cv72_yolop_act16.bin
-- Binario CV75 Amba_optimized: https://huggingface.co/Ambarella/YOLOP/blob/main/cv75_yolop_amba_optimized.bin
-- Binario CV75 Activation_fp16: https://huggingface.co/Ambarella/YOLOP/blob/main/cv75_yolop_act16.bin
+- Repositorio en Hugging Face: https://huggingface.co/Ambarella/YOLOP
+- Paper original (Springer): https://link.springer.com/article/10.1007/s11633-022-1339-y
+- Repositorio de referencia hustVL/YOLOP: https://github.com/hustvl/YOLOP
+- Pesos originales End-to-end.pth: https://github.com/hustvl/YOLOP/blob/main/weights/End-to-end.pth
+- Modelo optimizado N1-655 (Amba_optimized): https://huggingface.co/Ambarella/YOLOP/blob/main/n1-655_yolop_amba_optimized.bin
+- Modelo N1-655 (Activation_fp16): https://huggingface.co/Ambarella/YOLOP/blob/main/n1-655_yolop_act16.bin
+- Modelo X7 (Amba_optimized): https://huggingface.co/Ambarella/YOLOP/blob/main/x7_yolop_amba_optimized.bin
+- Modelo X7 (Activation_fp16): https://huggingface.co/Ambarella/YOLOP/blob/main/x7_yolop_act16.bin
+- Modelo CV7 (Amba_optimized): https://huggingface.co/Ambarella/YOLOP/blob/main/cv7_yolop_amba_optimized.bin
+- Modelo CV7 (Activation_fp16): https://huggingface.co/Ambarella/YOLOP/blob/main/cv7_yolop_act16.bin
+- Modelo CV72 (Amba_optimized): https://huggingface.co/Ambarella/YOLOP/blob/main/cv72_yolop_amba_optimized.bin
+- Modelo CV72 (Activation_fp16): https://huggingface.co/Ambarella/YOLOP/blob/main/cv72_yolop_act16.bin
+- Modelo CV75 (Amba_optimized): https://huggingface.co/Ambarella/YOLOP/blob/main/cv75_yolop_amba_optimized.bin
+- Modelo CV75 (Activation_fp16): https://huggingface.co/Ambarella/YOLOP/blob/main/cv75_yolop_act16.bin

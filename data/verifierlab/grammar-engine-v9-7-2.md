@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Grammar Engine v9.7.2 es un artefacto de investigacion de correccion gramatical del ingles, publicado por VerifierLab (iniciativa personal de investigacion) como espejo de un commit concreto del proyecto Grammar Engine en GitHub. No es un modelo Transformer al uso: combina una cascada determinista de reglas gramaticales con un etiquetador neuronal de secuencias basado en GRU bidireccional, empaquetado para ejecucion offline en JavaScript.
+Grammar Engine v9.7.2 es un artefacto de investigacion de correccion gramatical del ingles publicado por VerifierLab (iniciativa personal de investigacion) el 23 de diciembre de 2026. Combina una cascada determinista de reglas gramaticales con un etiquetador de secuencias neuronal basado en GRU bidireccional, pensado para funcionar de forma totalmente offline dentro de un editor HTML en JavaScript. No es un modelo compatible con Transformers ni un modelo frontera: se distribuye como un paquete de ficheros (checkpoint PyTorch, pesos cuantizados en base64, vocabulario de ediciones y runtime JavaScript) que replica el contenido del proyecto GitHub grammar-engine en el commit `fd8ae815314c2d5b5d0d442250cee44371692066`.
 
-El componente neuronal es un tagger de edicion de 1,54 millones de parametros con un vocabulario de 2.284 etiquetas de edicion, exportado con cuantizacion simetrica int8. En la configuracion documentada por el autor, el tagger neuronal esta inactivo (umbral 1.0) porque no mejoro los resultados de la cascada de reglas; es decir, el sistema entregado funciona esencialmente como motor de reglas.
-
-Su relevancia es acotada y de nicho: sirve como referencia reproducible para investigacion en correccion gramatical offline, no como modelo listo para produccion. El repositorio de Hugging Face no es compatible con Transformers, no incluye datasets de entrenamiento y no aporta nuevos resultados de evaluacion.
+Segun la model card original, el etiquetador tiene 1,54 millones de parametros y un vocabulario de ediciones de 2.284 etiquetas, con pesos exportados en cuantizacion simetrica int8. En la configuracion documentada, el componente neuronal esta inactivo con umbral 1.0 porque no mejoro a la cascada de reglas en las mediciones realizadas. La relevancia actual es limitada y de caracter academico: sirve como ejemplo de arquitectura hibrida reglas + GRU cuantizado para correccion gramatical en el navegador, con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada determinista de reglas gramaticales + tagger neuronal GRU bidireccional |
-| Parametros totales | 1,54 millones (tagger neuronal) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 simetrica (pesos exportados en base64) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Cascada determinista de reglas gramaticales + etiquetador de secuencias GRU bidireccional |
+| Parametros totales | 1,54 millones (etiquetador neuronal) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizacion simetrica int8 de los pesos exportados |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (.pt), JSON de metadatos, pesos int8 en base64 (engine94_weights.b64), runtime JavaScript (engine94.js) |
+| Formato de pesos | Checkpoint PyTorch (`gru3_best.pt`), pesos cuantizados en base64 (`engine94_weights.b64`), metadatos JSON y runtime JavaScript |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos capas: una cascada de reglas gramaticales determinista orientada a precision, y un etiquetador neuronal de secuencias GRU bidireccional que produce etiquetas de edicion sobre un vocabulario de 2.284 tags. El checkpoint original es `gru3_best.pt` (serializacion PyTorch), acompanado de metadatos JSON y de los pesos cuantizados en int8 que consume el runtime JavaScript `engine94.js` junto con `engine94_rules.json` y `engine94_data.json`.
+El sistema es una combinacion de dos componentes. Por un lado, una cascada determinista de reglas gramaticales orientada a precision. Por otro, un etiquetador de secuencias neuronal con GRU bidireccional que predice ediciones sobre un vocabulario de 2.284 etiquetas. Los pesos del etiquetador se exportan en cuantizacion simetrica int8 y se sirven como base64 dentro del runtime JavaScript, de modo que la inferencia se ejecuta en el navegador sin conexion. En la configuracion publicada el etiquetador neuronal queda dormido con umbral 1.0, es decir, la salida efectiva proviene de la cascada de reglas.
 
-Segun la model card original, el corpus de entrenamiento incluyo ejemplos escritos por el autor y ejemplos generados con GLM. No se especifica el numero de tokens ni la composicion detallada del dataset, y los datasets no se incluyen en este espejo. El propio autor reporta puntuaciones bajas de generalizacion externa en builds posteriores y advierte de que los ejemplos desarrollados internamente no deben tratarse como validacion no vista. En la configuracion entregada, el tagger neuronal esta dormido con umbral 1.0 al no mejorar la cascada de reglas.
+La model card original documenta un corpus de entrenamiento con ejemplos escritos por el autor y ejemplos generados con GLM, aunque los datasets no se replican en este repositorio. El propio proyecto senala bajas puntuaciones de generalizacion externa en builds posteriores y advierte de que sus ejemplos internos no deben tratarse como validacion limpia. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Correccion de errores gramaticales en ingles mediante reglas deterministas y etiquetado de ediciones.
-- Clasificacion de tokens (pipeline `token-classification`) para identificar posiciones y tipos de edicion.
-- Ejecucion completamente offline en JavaScript, sin dependencias de servidor.
-- Pesos cuantizados en int8 para reducir el tamano del artefacto.
-- Soporte multilingue: no disponible (solo ingles).
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento o agentes multi-paso: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Correccion de errores gramaticales en ingles mediante deteccion de ediciones (token classification).
+- Aplicacion de reglas gramaticales deterministas con enfoque en precision.
+- Funcionamiento completamente offline, sin llamadas a API ni dependencias de red.
+- Ejecucion en navegador mediante runtime JavaScript incluido en el paquete.
+- Inferencia con pesos cuantizados int8 para reducir el tamano del artefacto.
+- Etiquetado de tokens sobre un vocabulario de ediciones de 2.284 clases.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Correccion gramatical en el navegador: el runtime `engine94.js` puede integrarse en un editor HTML offline para revisar texto en ingles sin enviar datos a un servidor, lo que encaja con el tag `offline` del proyecto.
-- Investigacion reproducible sobre edicion gramatical: el espejo fija un commit concreto (`fd8ae81...`) y checksums SHA-256, lo que permite replicar experimentos sobre la cascada de reglas y el tagger GRU.
-- Comparacion de enfoques basados en reglas frente a modelos neuronales: el sistema documenta explicitamente que el tagger neuronal no aporto mejora sobre las reglas, lo que lo convierte en un caso de estudio util para analizar cuando un componente neuronal no justifica su coste.
-- Filtrado previo en pipelines de texto en ingles: la cascada determinista puede usarse como primera pasada de bajo coste para detectar errores frecuentes antes de un modelo mayor.
-- Prototipado de editores de texto locales: el paquete JavaScript y los JSON de reglas permiten montar demos sin infraestructura de inferencia.
-- Evaluacion de cuantizacion int8 en modelos pequenos: los pesos cuantizados en base64 permiten estudiar el impacto de la cuantizacion en un tagger de 1,54 M de parametros.
+- Revision gramatical en editores web offline: el runtime JavaScript y las reglas se pueden integrar en un editor HTML que funcione sin conexion, util en entornos air-gapped o con requisitos de privacidad estrictos.
+- Preprocesado de textos en ingles en pipelines de investigacion: la cascada de reglas puede aplicarse como paso de normalizacion antes de otras tareas de PLN, con comportamiento determinista y reproducible.
+- Filtrado de errores gramaticales en corpus generados: sirve para marcar ediciones candidatas en textos producidos por otros sistemas, aprovechando el vocabulario de 2.284 etiquetas.
+- Docencia y analisis de errores: al exponer las ediciones como etiquetas de token, permite inspeccionar que regla o etiqueta se activo en cada caso y usar el sistema como material didactico.
+- Banco de pruebas para arquitecturas hibridas reglas + red neuronal: el repositorio incluye checkpoint, metadatos y reglas separadas, lo que facilita comparar el rendimiento de la cascada frente al etiquetador GRU.
+- Prototipado de correctores ligeros en el cliente: con pesos int8 y runtime JavaScript, es viable embeber el motor en una extension de navegador o aplicacion de escritorio con requisitos minimos de recursos.
+- Reproducibilidad de investigacion: los checksums SHA-256 y el commit de origen permiten verificar la procedencia del artefacto en estudios de replicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card original menciona puntuaciones bajas de generalizacion externa en builds posteriores, pero no aporta cifras concretas, y este espejo no reclama ningun resultado nuevo de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card original menciona bajas puntuaciones de generalizacion externa en builds posteriores, pero no aporta cifras concretas ni comparaciones con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima; el tagger tiene 1,54 M de parametros y los pesos exportados estan cuantizados en int8, por lo que el artefacto cabe en cualquier equipo.
-- GPU recomendadas: no aplica; el sistema esta pensado para ejecucion offline en JavaScript, sin GPU.
-- Cabe en GPU consumer: si, en cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: runtime JavaScript propio (`engine94.js`) con `engine94_rules.json` y `engine94_data.json`; el checkpoint PyTorch `gru3_best.pt` puede cargarse en un entorno aislado y de confianza. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el etiquetador tiene 1,54 millones de parametros en int8, por lo que el peso en memoria es del orden de pocos megabytes, aunque no se detalla el consumo real.
+- GPU recomendadas: no disponible; el diseno esta orientado a ejecucion en navegador con JavaScript, sin requisito de GPU documentado.
+- Cabe en GPU de consumo: si, en cualquier GPU moderna e incluso en CPU, dado el tamano del etiquetador, aunque no hay mediciones publicadas.
+- Opciones de despliegue: runtime JavaScript propio (`engine94.js`) y ficheros de reglas y pesos; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Grammar Engine v9.7.2 | 1,54 M (tagger) | no disponible | Reglas + GRU bidireccional, offline en JS | MIT | Hugging Face + GitHub |
-| LanguageTool | no disponible | no disponible | Reglas linguisticas | LGPL (versiones comunitarias) | Servidor y librerias |
-| GECToR | no disponible en la informacion | no disponible | Tagger de ediciones basado en Transformer | MIT (segun proyecto original) | GitHub |
-| Modelos GEC tipo T5/BART | cientos de millones | 512-1024 tokens tipicos | Seq2seq Transformer | variable | Hugging Face |
+| Grammar Engine v9.7.2 | 1,54 M (etiquetador) | No disponible | Reglas + GRU bidireccional, offline en JS | MIT | Hugging Face y GitHub |
+| Alternativas de correccion gramatical en ingles | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos verificados en la informacion proporcionada para comparar rendimiento entre estas alternativas; la comparativa es estructural.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
+- El etiquetador neuronal esta inactivo con umbral 1.0 en la configuracion publicada; la correccion efectiva depende solo de la cascada de reglas.
+- No es un modelo compatible con Transformers ni un modelo listo para usar con pipelines estandar.
 - Solo soporta ingles; no hay capacidades multilingues.
-- El tagger neuronal esta dormido en la configuracion entregada (umbral 1.0), por lo que el comportamiento real depende de la cascada de reglas.
-- El autor reporta baja generalizacion externa en builds posteriores y advierte de que los ejemplos internos no son validacion no vista.
-- No es compatible con Transformers ni con runners estandar; requiere el runtime JavaScript propio o cargar el checkpoint PyTorch manualmente.
-- El checkpoint usa serializacion PyTorch: debe cargarse solo en entornos aislados y de confianza con ajustes de carga segura.
-- Los datasets de entrenamiento no se incluyen en el espejo, lo que limita la reproducibilidad del entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido habitual (no es un modelo generativo), pero las reglas pueden producir correcciones incorrectas en construcciones no cubiertas.
-- Licencia MIT para codigo, reglas, lexicos y pesos liberados; consultar la model card original para licencias especificas por componente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; proyecto de investigacion personal sin soporte comunitario demostrado.
+- La model card original reporta bajas puntuaciones de generalizacion externa en builds posteriores.
+- Los ejemplos internos de entrenamiento no deben considerarse validacion limpia; existe riesgo de sobreajuste a los datos del autor.
+- El checkpoint PyTorch (`gru3_best.pt`) no ha sido ejecutado ni inspeccionado de forma independiente; solo debe cargarse en entornos aislados y de confianza con ajustes de carga segura.
+- El repositorio tiene 0 descargas y 0 likes, y el proyecto es una iniciativa personal de investigacion sin validacion comunitaria.
+- La licencia MIT cubre codigo, reglas, lexicos y pesos liberados segun la model card original, pero conviene revisar las condiciones especificas por componente.
+- No hay datos publicados de latencia, throughput ni consumo de memoria en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Verifierlab/grammar-engine-v9.7.2
 - Repositorio GitHub: https://github.com/KalonixReal/grammar-engine
 - Commit de origen: https://github.com/KalonixReal/grammar-engine/tree/fd8ae815314c2d5b5d0d442250cee44371692066/grammar-engine-v9.7.2/model
-- Cuaderno de investigacion: https://kalonixreal.github.io/grammar-engine/
+- Cuaderno de investigacion: https://kalonixreal.github.io/VerifierLab/

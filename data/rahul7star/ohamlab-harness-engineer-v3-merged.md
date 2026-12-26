@@ -2,100 +2,102 @@
 
 ## Resumen
 
-OhamLab Harness Engineer V3 es un ajuste fino fusionado (merged) de un modelo de la familia Qwen2, orientado a asistencia técnica de ingeniería sobre el framework propietario OhamLab Harness. Lo desarrolla Rahul Singh (Rahul7star) bajo la marca OhamLab y se publica en Hugging Face como `rahul7star/ohamlab-harness-engineer-v3-merged`, con un tamaño de repositorio de 6,2 GB en formato safetensors y librería `transformers`.
+OhamLab Harness Engineer V3 es un modelo de lenguaje afinado y fusionado (merged) orientado a asistencia técnica de ingeniería sobre OhamLab Harness, desarrollo en Python y JavaScript, navegación de código fuente y resolución de problemas de configuración. Lo desarrolla Rahul Singh (Rahul7star) bajo la marca OhamLab y se publica en Hugging Face con el identificador `rahul7star/ohamlab-harness-engineer-v3-merged`. Deriva de un modelo base propio del mismo autor (`rahul7star/ohamlab-engineer-harness-merged`, revisión `51cfaac382a687b63fc9cadb8fb942aaafa43ce5`), sobre el que se aplicó un ajuste fino con QLoRA y posteriormente una fusión de adaptadores.
 
-El modelo parte de un modelo base previo del mismo autor (`rahul7star/ohamlab-engineer-harness-merged`, revisión `51cfaac382a687b63fc9cadb8fb942aaafa43ce5`) y se ha entrenado mediante QLoRA, fusionando después el adaptador en un modelo completo. Su especialización es estrecha: arquitectura e implementación de OhamLab Harness, asistencia en Python y JavaScript, navegación de código fuente, configuración, resolución de problemas y recomendaciones de ingeniería verificables.
+El modelo se etiqueta con la arquitectura `qwen2` y el pipeline `text-generation`, con pesos en `safetensors` y un tamaño de repositorio de 6,2 GB. La model card no detalla el número de parámetros ni la longitud de contexto, y el propio autor advierte explícitamente en el título («A FAILED MODEL») de que el resultado no es satisfactorio. La relevancia actual es limitada: se trata de un experimento de ajuste fino de nicho, con 156 descargas y sin resultados de evaluación finalizados.
 
-Su relevancia es limitada fuera de ese nicho. La model card documenta un protocolo de evaluación con 77 preguntas retenidas y una rúbrica manual de cinco criterios, pero solo 14 preguntas están puntuadas y los resultados se declaran explícitamente preliminares. El modelo tiene 7 descargas y 0 likes en el momento de la consulta, y no se han publicado especificaciones de parámetros, contexto, idiomas ni licencia.
+La información disponible sobre entrenamiento, licencia e idiomas es escasa. La evaluación prevista consta de 77 preguntas retenidas con una rúbrica manual de cinco criterios (máximo 10 puntos por respuesta), pero solo 14 preguntas tienen puntuación preliminar y la model card indica que no se reclama ninguna mejora de rendimiento en esta fase.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen2 (según el tag `qwen2`); detalles de capas, cabezas y dimensión no disponibles |
-| Parámetros totales | No disponible (el recuento de parámetros del repositorio no está verificado) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponibles (el repositorio se publica en safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (modelo fusionado completo) |
+| Arquitectura | qwen2 (transformer decoder-only) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card únicamente identifica la arquitectura base como Qwen2 a través de los tags del repositorio y describe el proceso de ajuste: se parte de un modelo ya fusionado (`ohamlab-engineer-harness-merged`, revisión `51cfaac382a687b63fc9cadb8fb942aaafa43ce5`), se aplica un ajuste fino con QLoRA y se fusiona el adaptador resultante para producir un modelo completo. La línea de linaje declarada es: modelo base fusionado original, ajuste fino V3, fusión del adaptador, modelo V3 fusionado y evaluación sobre conjunto retenido.
+La model card declara la arquitectura base como `qwen2`, por lo que se trata de un transformer decoder-only con atención causal estándar, sin innovaciones declaradas como atención lineal, SSM híbrido o decodificación especulativa. El linaje indicado es: modelo base fusionado original → ajuste fino V3 → fusión de adaptadores → modelo V3 fusionado → evaluación sobre conjunto retenido.
 
-No se documentan el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se indica el tamaño real del modelo base ni si el ajuste afectó a todas las capas. El repositorio ocupa 6,2 GB, dato que no permite inferir de forma fiable el número de parámetros sin conocer la precisión de los pesos.
+El ajuste fino se realizó con QLoRA, según las etiquetas del repositorio, y el resultado se fusionó en un modelo completo (merged full model). No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. El conjunto de evaluación es propio y consta de 77 preguntas retenidas, evaluadas con el mismo prompt de sistema y los mismos ajustes de generación que el modelo base original.
 
 ## Capacidades
 
 - Asistencia técnica sobre la arquitectura e implementación de OhamLab Harness.
 - Desarrollo y explicación de código en Python y JavaScript.
-- Navegación de código fuente y explicaciones técnicas con referencias a ficheros y funciones.
-- Ayuda en configuración y resolución de problemas (troubleshooting).
-- Recomendaciones de ingeniería accionables y ejecutables.
-- Guías de verificación y manejo explícito de la incertidumbre, según el criterio de evaluación "Limitations" de la rúbrica del autor.
-- Generación de texto conversacional (pipeline `text-generation`).
-- Compatibilidad declarada con endpoints y text-generation-inference mediante tags.
-- No se documentan soporte de tool calling, capacidades multimodales (visión o audio), modo de razonamiento extendido ni un conjunto de idiomas verificado.
+- Navegación de código fuente y explicaciones técnicas con referencias a ficheros y funciones (precisión no verificada).
+- Diagnóstico de configuración y resolución de problemas (troubleshooting).
+- Recomendaciones de ingeniería orientadas a la acción.
+- Guía de verificación y gestión explícita de la incertidumbre (según la model card, sin benchmarking completado).
+- Generación de texto conversacional y compatibilidad con `text-generation-inference` y endpoints.
+- Soporte de tool calling o function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponible como capacidad verificada.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia interna para desarrolladores que trabajan con OhamLab Harness: el modelo responde preguntas sobre arquitectura e implementación del framework, un nicho en el que un modelo generalista rinde peor por falta de conocimiento específico.
-- Explicación y navegación de código fuente: dado un fragmento o una ruta de fichero, el modelo puede describir funciones y proponer cambios, siempre que las referencias se contrasten con la revisión real del repositorio.
-- Soporte en configuración y troubleshooting: útil como primer nivel de diagnóstico para errores de configuración del harness, con la advertencia de que las respuestas deben verificarse antes de aplicarlas.
-- Generación de borradores de código en Python y JavaScript: el modelo puede producir esqueletos de funciones y pruebas, que el equipo debe ejecutar y revisar antes de desplegar.
-- Elaboración de listas de comprobación y planes de verificación: el criterio "Verification" de su rúbrica sugiere que se le ha entrenado para proponer tests y comprobaciones concretas.
-- Evaluación comparativa de ajustes finos: el repositorio incluye CSV de predicciones del modelo base y de V3 sobre 77 preguntas, útiles como material de referencia para quien quiera replicar el protocolo de evaluación con rúbrica manual.
-- Documentación técnica asistida: redacción de notas de implementación o guías internas sobre el harness, sujetas a revisión humana por el riesgo de alucinación en referencias a ficheros.
+- Integración en un asistente interno para desarrolladores que trabajen con OhamLab Harness: el modelo puede responder preguntas sobre ficheros y funciones del repositorio, aunque las referencias deben verificarse contra la revisión concreta.
+- Generación de borradores de código Python o JavaScript en tareas acotadas, siempre con revisión y pruebas antes de desplegar, dado que la model card advierte de errores técnicos.
+- Explicación de fragmentos de código en contextos de onboarding de equipo, usando el modelo como primer nivel de documentación.
+- Diagnóstico guiado de problemas de configuración mediante preguntas y respuestas iterativas.
+- Evaluación comparativa de técnicas de QLoRA y fusión de adaptadores en entornos de investigación pequeños y reproducibles con el conjunto de prueba aportado.
+- Revisión preliminar de hipótesis técnicas con guía de verificación explícita: el modelo está diseñado para indicar qué comprobar y cómo, no para afirmar hechos sin confirmación.
+- Segunda pasada de revisión en pipelines de documentación técnica, filtrando afirmaciones no respaldadas por el código.
+- Prototipado rápido en entornos donde se prioriza la disponibilidad local de un modelo de nicho frente a un modelo generalista más grande.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K u otros). Sí publica una evaluación propia con 77 preguntas retenidas y una rúbrica manual de cinco criterios (corrección, precisión de fuentes, accionabilidad, verificación y manejo de limitaciones), con 2 puntos por criterio y 10 por respuesta. Solo 14 de las 77 preguntas están puntuadas, y el autor califica los resultados como preliminares:
+La model card no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). El único dato numérico disponible es la evaluación preliminar interna sobre 14 de las 77 preguntas retenidas, con lógica de rúbrica de 0 a 10 puntos.
 
-| Modelo | Preguntas puntuadas | Puntuación total | Media / 10 | Porcentaje |
+| Modelo | Preguntas puntuadas | Total (sobre 14 × 10) | Media / 10 | Porcentaje |
 |---|---:|---:|---:|---:|
-| Baseline (modelo base fusionado) | 14 | 22/140 | 1,57 | 15,7 % |
-| V3 merged | 14 | 60/140 | 4,29 | 42,9 % |
+| Base original fusionado | 14 | 22 / 140 | 1,57 | 15,7 % |
+| V3 fusionado | 14 | 60 / 140 | 4,29 | 42,9 % |
 
-La diferencia reportada es de 2,72 puntos por pregunta a favor de V3. El autor advierte de que las 63 preguntas restantes están pendientes, de que las referencias a código fuente no se han verificado de forma independiente y de que estos resultados no deben interpretarse como rendimiento final. No hay comparación con modelos externos.
+Diferencia observada en la muestra parcial: 2,72 puntos por pregunta a favor de V3. La propia model card indica que estas cifras son preliminares, que las 63 preguntas restantes están pendientes y que no debe interpretarse como rendimiento final. Los resultados de las métricas individuales (correctness, source accuracy, actionability, verification, limitations) figuran como pendientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 6,2 GB en safetensors, pero el número de parámetros no está verificado y el autor no publica requisitos; cualquier cifra de VRAM sería especulativa.
-- GPU recomendadas: no disponibles. No hay datos del autor sobre A100, H100 ni RTX 4090.
-- Encaje en GPU de consumo: no se puede confirmar sin conocer el tamaño real del modelo y la precisión de los pesos.
-- Opciones de despliegue: el repositorio declara compatibilidad con `transformers`, `text-generation-inference` y endpoints; no se documentan recetas para vLLM, llama.cpp ni Ollama, y no se publican pesos en GGUF.
+- VRAM para inferencia: no disponible, porque la model card no declara el número de parámetros ni la arquitectura exacta de tamaño. El repositorio ocupa 6,2 GB en `safetensors`, dato que no debe usarse automáticamente para inferir VRAM, tal como advierte la información proporcionada.
+- GPU recomendadas: no disponibles; en función del tamaño real, habría que reevaluar entre GPU de consumo (RTX 3090/4090) y aceleradores de datacenter (A100, H100).
+- Compatibilidad con GPU de consumo: no determinada; depende del número de parámetros no publicado.
+- Opciones de despliegue: compatible con `transformers`, `text-generation-inference` y endpoints compatibles (los tags de la model card lo incluyen). Distribución en GGUF, llama.cpp, Ollama o vLLM: no documentada.
 - Latencia y throughput: no disponibles.
+- Cuantización: no se publican tipos de cuantización en el repositorio; QLoRA se refiere al método de entrenamiento, no a un formato de pesos cuantizados para inferencia.
 
 ## Comparativa con modelos similares
 
-No hay comparaciones publicadas con modelos externos. La única comparación disponible es interna, frente al modelo base del que deriva:
+No se ha publicado información sobre modelos comparables en la documentación disponible. La comparación interna que aporta el autor es exclusivamente frente a su propio modelo base anterior, la revisión `51cfaac382a687b63fc9cadb8fb942aaafa43ce5` de `rahul7star/ohamlab-engineer-harness-merged`, con resultado preliminar descrito en la sección de benchmarks.
 
-| Modelo | Preguntas puntuadas | Media / 10 | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| OhamLab Harness Engineer V3 merged | 14 de 77 | 4,29 | No disponible | Hugging Face, 7 descargas, 0 likes |
-| OhamLab Engineer Harness merged (base) | 14 de 77 | 1,57 | No disponible | Referenciado como base, revisión `51cfaac3...` |
-
-No se dispone de datos para comparar con alternativas de la misma categoría (asistentes de código de tamaño comparable), porque no se conocen los parámetros del modelo ni sus resultados en benchmarks estándar.
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OhamLab Harness Engineer V3 | no disponible | no disponible | 4,29 / 10 en 14 preguntas preliminares | no disponible | Hugging Face |
+| OhamLab Engineer Harness (base) | no disponible | no disponible | 1,57 / 10 en 14 preguntas preliminares | no disponible | Hugging Face |
+| Otros modelos de asistencia de código | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que las respuestas pueden contener información técnica incorrecta.
-- Las referencias a ficheros y funciones deben comprobarse contra la revisión concreta del repositorio; el modelo puede citar rutas o símbolos inexistentes.
-- El código generado debe probarse antes de desplegarlo en producción.
-- La evaluación es preliminar: 14 de 77 preguntas puntuadas, sin verificación independiente de las referencias de código.
-- La evaluación sobre un conjunto propio no garantiza rendimiento en otras tareas de ingeniería.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución.
-- Idiomas no disponibles: no hay garantía de calidad fuera del idioma en que se entrenó.
-- Longitud de contexto no disponible: no se puede planificar el uso en conversaciones largas o ficheros extensos.
-- El modelo está hiperespecializado en OhamLab Harness; fuera de ese dominio su utilidad frente a un modelo generalista es incierta.
-- Adopción muy baja (7 descargas, 0 likes) y sin historial de mantenimiento más allá de la fecha de creación y actualización registradas.
+- El propio autor titule el modelo como «A FAILED MODEL», lo que supone una advertencia explícita sobre la calidad del resultado.
+- La evaluación está incompleta: solo 14 de 77 preguntas han sido puntuadas manualmente. Los resultados son preliminares y no garantizan generalización a otras tareas de ingeniería.
+- Las referencias a ficheros y funciones pueden ser incorrectas y deben comprobarse contra la revisión concreta del repositorio.
+- El código generado debe probarse antes de su despliegue en producción.
+- Riesgo de alucinación no cuantificado; la propia rúbrica incluye «handles uncertainty without inventing facts», lo que implica que el fallo en esta dimensión es una limitación reconocida del proceso de ajuste.
+- Licencia no disponible: no puede confirmarse la habilitación de uso comercial sin consultar al autor.
+- Idiomas soportados no documentados: no se garantiza calidad más allá del inglés, coincidente con la documentación del autor.
+- Longitud de contexto y número de parámetros no disponibles: dificulta la planificación de infraestructura y la evaluación de costes.
+- Sesgos conocidos: no documentados.
+- El repositorio tiene un bajo nivel de validación externa (156 descargas, 0 likes) y fue creado el 22 de diciembre de 2026, con actualización el 23 de diciembre de 2026; no hay historial de uso en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/rahul7star/ohamlab-harness-engineer-v3-merged
+- Hugging Face del modelo: https://huggingface.co/rahul7star/ohamlab-harness-engineer-v3-merged
+- Repositorio base: https://huggingface.co/rahul7star/ohamlab-engineer-harness-merged
 - Perfil del autor en Hugging Face: https://huggingface.co/rahul7star
-- Modelo base referenciado: `rahul7star/ohamlab-engineer-harness-merged` (revisión `51cfaac382a687b63fc9cadb8fb942aaafa43ce5`)
-- Sitio web de OhamLab: https://ohamlab.com
-- Ficheros de evaluación citados en el repositorio: `evaluation/baseline.csv`, `evaluation/v3_merged.csv`, `evaluation/all_models_comparison.csv`, `evaluation/evaluation_summary.csv`, `evaluation/baseline_to_score.csv`, `evaluation/v3_merged_to_score.csv`, `evaluation/PRELIMINARY_EVALUATION.md`
+- Sitio web del autor: https://ohamlab.com

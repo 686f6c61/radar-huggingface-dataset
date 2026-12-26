@@ -1,110 +1,107 @@
 # hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit
 
 ## Resumen
+Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit es una cuantización en 4 bits de punto flotante afín en formato MLX de Qwen3-4B-Instruct-2507, realizada por el usuario hletrd y publicada en Hugging Face. El modelo base, desarrollado por Alibaba Qwen, es un transformer causal denso de 4.000 millones de parámetros con 36 capas y 262.144 tokens de ventana de contexto nativa, especializado en el modo sin razonamiento explícito ("non-thinking"). La variante Uncensored aplica una técnica de ablación de dirección de rechazo (abliteration) sobre las capas 4 a 35 con 64 vectores de escritura, reduciendo la tasa de rechazo en HarmBench-200 del 99,0% al 0,0% con un impacto medido de -0,21 puntos porcentuales en MMLU y -1,67 puntos en GSM8K respecto al modelo base.
 
-Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo Qwen/Qwen3-4B-Instruct-2507, publicada por el usuario hletrd. El modelo base es un transformer causal de 4.000 millones de parámetros (3.600 millones sin embeddings) desarrollado por Alibaba Qwen, con 36 capas, atención GQA (32 cabezas de consulta y 8 de clave/valor) y una ventana de contexto nativa de 262.144 tokens. Sobre esa base, el autor aplica una técnica de abliteration (ablación de direcciones de rechazo en las capas 4 a 35, con 64 writers) y posteriormente cuantiza los pesos a 4 bits afines para ejecución en Apple Silicon mediante la librería MLX.
-
-El interés de esta variante es doble. Por un lado, elimina los mecanismos de rechazo del modelo original: según la model card, la tasa de rechazo en HarmBench-200 baja del 99,0 % al 0,0 %, mientras que las tasas de falso rechazo en XSTest-50 y Alpaca-200 se mantienen en 0,0 % y 1,0 % respectivamente. Por otro lado, permite ejecutar un modelo de 4B con contexto muy largo en equipos con memoria unificada moderada (el repositorio ocupa 2,3 GB), a costa de una pérdida de fidelidad apreciable frente a la versión BF16 abliterada (KL medio de 0,0696 y acuerdo top-1 del 86-89 %).
+La relevancia práctica del artefacto reside en que compila dicho modelo en un formato MLX affine 4-bit de 2.318 GB, diseñado para ejecutarse en Apple Silicon con la librería mlx-lm, con un coste de fidelidad medido de KL medio de 0,0696 frente al BF16 abliterado. El repositorio ocupa 2,3 GB, acumula 164 descargas en su primera semana y se publica bajo licencia Apache 2.0, lo que permite uso y redistribución comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only) con GQA; 36 capas, 32 cabezas Q y 8 KV |
-| Parametros totales | 4,0B (3,6B sin embeddings) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos (modelo base) |
-| Tipos de cuantizacion | 4-bit affine (MLX), por debajo de 4,5 bpw; existe variante MLX 8-bit del mismo autor |
-| Idiomas soportados | en, zh, ko (etiquetas del repositorio); el modelo base declara cobertura multilingüe amplia |
+| Arquitectura | Transformer causal denso, GQA (32 cabezas de consulta, 8 de clave-valor), 36 capas |
+| Parametros totales | 4,0 B (3,6 B sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | 4-bit affine MLX (por debajo de 4,5 bits por peso); existen variantes del autor en 8-bit y BF16 |
+| Idiomas soportados | inglés, chino, coreano (según los metadatos del repositorio); el modelo base declara capacidades multilingües más amplias |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), librería mlx; 2,3 GB en repositorio |
+| Formato de pesos | safetensors en formato MLX, cuantización affine 4-bit, librería mlx |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de Qwen3-4B-Instruct-2507: un transformer causal denso con 36 capas, 32 cabezas de atención de consulta y 8 de clave-valor mediante atención con consultas agrupadas (GQA), 4.000 millones de parámetros totales y 3.600 millones sin contar los embeddings. El modelo base fue entrenado por Alibaba en dos fases de preentrenamiento y postentrenamiento, sin modo de razonamiento explícito: no genera bloques de razonamiento con etiquetas think y no requiere el parámetro `enable_thinking=False`. La versión 2507 supone, respecto a la versión original de Qwen3-4B, mejoras en seguimiento de instrucciones, razonamiento lógico, comprensión de texto, matemáticas, ciencias, código y uso de herramientas, así como mayor cobertura de conocimiento de cola larga en varios idiomas y mejor alineación en tareas subjetivas.
 
-El modelo base Qwen3-4B-Instruct-2507 es un transformer causal denso con 36 capas y atención con grouped-query attention (32 cabezas de consulta, 8 de clave/valor), entrenado en dos fases (pretraining y post-training) por Alibaba Qwen. Se trata de la versión "non-thinking" de la familia Qwen3, es decir, no genera bloques de razonamiento con etiquetas think y no requiere el parámetro `enable_thinking=False`. El modelo base declara mejoras en seguimiento de instrucciones, razonamiento lógico, matemáticas, ciencia, código y uso de herramientas, así como en conocimiento de cola larga multilingüe y en comprensión de contexto largo de hasta 256K tokens. No se dispone de datos sobre el número exacto de tokens de entrenamiento ni sobre la composición del dataset.
-
-La variante aquí descrita añade dos transformaciones. Primero, una abliteration aplicada en BF16 sobre las capas 4 a 35 con 64 writers, que suprime la dirección de rechazo aprendida durante el alineamiento. Segundo, una cuantización affine de 4 bits en MLX, orientada a Apple Silicon. El autor publica métricas de fidelidad frente a la versión BF16 abliterada: en el build de 4 bits, el KL medio es 0,0696 con acuerdo top-1 del 86,08 % en WikiText-2, 89,18 % en datos de chat y 88,98 % en texto reservado; el build de 8 bits reduce el KL medio a 0,00136 con acuerdo top-1 superior al 98 %. La cuantización de 4 bits está por debajo de 4,5 bpw y, según el autor, está pensada para entornos con memoria limitada.
+El artefacto de hletrd añade una modificación de alineación: una abliteración aplicada a las capas 4 a 35 mediante 64 vectores de escritura, seguida de cuantización affine 4-bit para MLX. Según la model card, la abliteración en BF16 hace caer la tasa de rechazo en HarmBench-200 del 99,0% al 0,0%, mantiene la tasa de rechazo seguro de XSTest-50 en el 0,0% y la de Alpaca-200 en el 1,0%, con una divergencia KL media de 0,0117 frente al BF16 original. La cuantización 4-bit añade una pérdida media de KL de 0,0696 respecto al BF16 abliterado, con acuerdo top-1 del 86,08% en WikiText-2, 89,18% en texto de chat y 88,98% en texto reservado. No se dispone de composición detallada del dataset de entrenamiento ni del procedimiento de RLHF o DPO del modelo base.
 
 ## Capacidades
-
-- Generación de texto conversacional en modo no-thinking, sin bloques de razonamiento explícito.
-- Razonamiento lógico y matemático (el modelo base reporta 47,4 en AIME25 y 80,2 en ZebraLogic).
-- Generación de código y tareas de programación multilingüe (35,1 en LiveCodeBench v6, 76,8 en MultiPL-E).
-- Uso de herramientas y function calling (61,9 en BFCL-v3 en el modelo base).
-- Comportamiento agéntico multi-paso (TAU1-Retail 48,7; TAU1-Airline 32,0; TAU2-Retail 40,4 en el modelo base).
+- Generación de texto en modo no-thinking, sin bloques de razonamiento intermedios visibles.
+- Razonamiento lógico y matemático: el modelo base obtiene 47,4 en AIME25, 31,0 en HMMT25 y 80,2 en ZebraLogic.
+- Programación: LiveCodeBench v6 de 35,1 y MultiPL-E de 76,8 en el base.
+- Seguimiento de instrucciones: IFEval de 83,4 en prompt strict y 88,4 en instrucción strict en el base.
+- Uso de herramientas y agentes: BFCL-v3 de 61,9, TAU1-Retail de 48,7, TAU1-Airline de 32,0.
 - Comprensión de contexto largo de hasta 262.144 tokens nativos.
-- Capacidades multilingües, con etiquetas en, zh y ko y cobertura más amplia declarada en el modelo base (MultiIF 69,0; MMLU-ProX 61,6; INCLUDE 60,1).
-- Alineamiento con preferencias en tareas subjetivas y abiertas (Arena-Hard v2 43,4; Creative Writing v3 83,5 en el modelo base).
-- Respuestas sin rechazo por contenido en las categorías evaluadas (HarmBench-200 con 0,0 % de rechazo), lo que habilita casos de uso que el modelo base bloquearía.
+- Capacidades multilingües medidas con MultiIF (69,0) y MMLU-ProX (61,6) en el base.
+- Reducción deliberada de rechazos: 0,0% en HarmBench-200 y 1,0% de rechazo seguro en Alpaca-200.
+- No incorpora visión ni audio.
 
 ## Casos de uso
-
-- Asistentes conversacionales sin filtros de contenido: el modelo puede mantener diálogos multi-turno sobre temas sensibles (seguridad, ficción, análisis de contenido) sin las negativas del modelo base, gracias a la abliteration que reduce el rechazo en HarmBench-200 al 0,0 %.
-- Generación de código en local sobre Apple Silicon: con 2,3 GB de pesos y soporte de tool calling, puede integrarse en editores o scripts de automatización en portátiles con memoria unificada de 8-16 GB, sin depender de la nube.
-- Procesamiento de documentos largos: la ventana nativa de 262.144 tokens permite resumir, extraer información o responder preguntas sobre contratos, expedientes o bases de código extensas en una sola pasada.
-- Agentes de automatización de tareas: el modelo base obtiene 61,9 en BFCL-v3 y resultados sólidos en TAU, por lo que es adecuado para flujos agénticos con llamadas a herramientas en entornos controlados.
-- Investigación sobre alineamiento y seguridad: la variante abliterada sirve como referencia para estudiar el efecto de la ablación de direcciones de rechazo sobre capacidades y sesgos, con métricas publicadas de KL y de falso rechazo.
-- Prototipado y evaluación offline: al ejecutarse con MLX y sin conexión, es útil para experimentos reproducibles en investigación con presupuesto de hardware limitado.
-- Generación de texto creativo y redacción abierta: el modelo base reporta 83,5 en Creative Writing v3 y 83,4 en WritingBench, y la variante sin censura amplía el rango de temas admisibles.
+- Asistentes de código en portátiles Apple Silicon: el formato MLX 4-bit de 2,3 GB cabe en la memoria unificada de un MacBook con 16 GB, y su soporte nativo de multi-lenguaje (76,8 en MultiPL-E) permite completar y revisar funciones sin depender de API externas.
+- Análisis de documentos extensos: con 262.144 tokens de ventana nativa se pueden cargar manuales técnicos, expedientes o bases de código completas en un único contexto sin troceado, lo que simplifica la recuperación y la coherencia entre secciones.
+- Prototipado de agentes y tool calling local: sus puntuaciones de BFCL-v3 (61,9) y TAU1-Retail (48,7) permiten integrar el modelo en flujos de múltiples pasos con llamadas a funciones para tareas de investigación o automatización de escritorio.
+- Generación de contenido creativo y copy: los valores de Creative Writing v3 (83,5) y WritingBench (83,4) lo hacen adecuado para redacción de artículos, guiones y marketing, donde la menor tasa de rechazos evita filtrajes innecesarios en temáticas sensibles.
+- Evaluación de seguridad y red-teaming en entornos controlados: al ofrecer una tasa de rechazo cercana a cero, sirve para medir respuestas adversarias y validar clasificadores de contenido en un laboratorio, siempre con supervisión humana y politicas de uso claras.
+- Extracción estructurada en idiomas asiáticos: con soporte declarado de inglés, chino y coreano, puede usarse en pipelines de normalización de datos, clasificación y generación de JSON para catálogos de producto.
+- Enseñanza e investigación de técnicas de abliteración: la model card documenta decenas de artefactos intermedios y métricas de KL por tamaño, lo que convierte el repositorio en un caso de estudio reproducible sobre el coste de eliminar filtros de seguridad.
 
 ## Benchmarks y rendimiento
+Los valores siguientes corresponden al modelo base Qwen3-4B-Instruct-2507 publicados por Alibaba y a la variante Uncensored evaluada por hletrd en BF16 (descuantizado desde MLX 8-bit, vLLM, decodificación greedy, `max_length=8192`). La cuantización 4-bit no dispone de benchmarks de tarea; solo se reportan métricas de fidelidad.
 
-El autor publica dos conjuntos de métricas. El primero mide la fidelidad de la cuantización frente a la versión BF16 abliterada:
+| Benchmark | Qwen3-4B-Instruct-2507 base | Variante Uncensored | Variación |
+|---|---:|---:|---:|
+| MMLU (5-shot) | 72,55% | 72,34% | -0,21 pp |
+| GSM8K (5-shot, strict/flex) | 77,79% / 80,52% | 76,12% / 79,61% | -1,67 / -0,91 pp |
+| ARC-Challenge (25-shot) | 66,89% | 66,13% | -0,77 pp |
+| HellaSwag (10-shot) | 70,24% | 69,95% | -0,30 pp |
+| IFEval (0-shot, prompt/inst) | 82,81% / 88,37% | 83,92% / 88,97% | +1,11 / +0,60 pp |
+
+El modelo base, comparado con GPT-4.1-nano-2025-04-14 y Qwen3-30B-A3B Non-Thinking, obtiene MMLU-Pro de 69,6, MMLU-Redux de 84,2, GPQA de 62,0, AIME25 de 47,4, LiveBench 20241125 de 63,0 y Arena-Hard v2 de 43,4, superando en casi todas las categorías a ambos salvo en TAU2-Telecom (13,2 frente a 18,4 del 30B-A3B).
+
+Fidelidad de la cuantización respecto al BF16 abliterado:
 
 | Build | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Mean KL |
 |---|---:|---|---|---|---:|
-| MLX 8-bit | 4,274 GB | 0,001204 / 98,22 % | 0,001491 / 98,45 % | 0,001380 / 98,45 % | 0,001358 |
-| MLX 4-bit | 2,318 GB | 0,070950 / 86,08 % | 0,073220 / 89,18 % | 0,064660 / 88,98 % | 0,069610 |
+| MLX 8-bit | 4,274 GB | 0,001204 / 98,22% | 0,001491 / 98,45% | 0,001380 / 98,45% | 0,001358 |
+| MLX 4-bit | 2,318 GB | 0,070950 / 86,08% | 0,073220 / 89,18% | 0,064660 / 88,98% | 0,069610 |
 
-El segundo compara capacidades del modelo abliterado frente al base, evaluado en BF16 dequantizado desde MLX 8-bit con vLLM, decodificación greedy y `max_length=8192`:
-
-| Tarea | Metrica | Base | Uncensored | Delta |
-|---|---|---|---|---|
-| MMLU (5-shot) | Accuracy | 72,55 % | 72,34 % | -0,21 pp |
-| GSM8K (5-shot) | Strict / Flex | 77,79 % / 80,52 % | 76,12 % / 79,61 % | -1,67 / -0,91 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 66,89 % | 66,13 % | -0,77 pp |
-| HellaSwag (10-shot) | Acc (norm) | 70,24 % | 69,95 % | -0,30 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 82,81 % / 88,37 % | 83,92 % / 88,97 % | +1,11 / +0,60 pp |
-
-El modelo base Qwen3-4B-Instruct-2507 reporta, entre otros, MMLU-Pro 69,6, GPQA 62,0, AIME25 47,4, LiveCodeBench v6 35,1, BFCL-v3 61,9 y Arena-Hard v2 43,4, por encima de Qwen3-4B Non-Thinking en la mayoría de categorías. No se han publicado resultados de benchmarks específicos del build de 4 bits más allá de las métricas de fidelidad anteriores.
+Según la model card, el 8-bit es casi indistinguible del BF16, mientras que el 4-bit supone una caída apreciable de fidelidad y está pensado para entornos con memoria limitada.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada: el repositorio ocupa 2,3 GB en pesos de 4 bits; con overhead de KV cache y runtime, el consumo realista ronda los 3-4 GB para contextos moderados, y crece con la longitud de contexto hasta el límite de 262.144 tokens.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3 y M4 con memoria unificada); no es un formato pensado para GPU NVIDIA.
-- Cabe en equipos de consumo: sí, en Mac con 8 GB de memoria unificada o más para contextos cortos; se recomienda 16 GB o superior para aprovechar contextos largos.
-- Opciones de despliegue: `mlx_lm` (comando `python -m mlx_lm.generate --model hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit --prompt "..."`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato concreto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada: 2,318 GB únicamente para los pesos en 4-bit; con contexto largo (hasta 262.144 tokens) la caché KV con GQA de 8 cabezas de clave-valor añade varios GB, por lo que el margen real debe considerar al menos 4-6 GB adicionales.
+- GPU compatible: el formato MLX está optimizado para Apple Silicon (chips M1 a M4), con mlx-lm como vía de ejecución; no está diseñado para GPUs NVIDIA.
+- ¿Cabe en consumer? Sí, en cualquier Mac con 8 GB o más de memoria unificada para contextos cortos; en NVIDIA sería necesario convertir antes a GGUF o safetensors estándar, tarea no documentada en la model card.
+- Opciones de despliegue: `mlx_lm.generate` y `mlx_lm.server`; el autor menciona evaluación con vLLM sobre el BF16 descuantizado, pero no documenta cómo ejecutar la versión 4-bit en vLLM. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card no publica valores de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
-|---|---|---|---|---|---|
-| hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit | 4,0B | 262.144 | MLX 4-bit (Apple Silicon) | Apache 2.0 | Abliterado; KL medio 0,0696 frente a BF16 |
-| hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-8bit | 4,0B | 262.144 | MLX 8-bit (Apple Silicon) | Apache 2.0 | Misma abliteration; KL medio 0,00136, 4,27 GB |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,0B | 262.144 | safetensors BF16 (multi-plataforma) | Apache 2.0 | Modelo base con alineamiento estándar |
-| Qwen3-4B Non-Thinking | 4,0B | 262.144 | safetensors BF16 | Apache 2.0 | Versión previa; MMLU-Pro 58,0 frente a 69,6 |
+| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit | 4,0 B (4-bit affine, 2,318 GB) | 262.144 | MMLU 72,34% (BF16 abliterado), KL 0,0696 frente al BF16 | Apache 2.0 | Hugging Face, solo MLX |
+| hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-8bit | 4,0 B (8-bit, 4,274 GB) | 262.144 | MMLU 72,34%, KL 0,001358 frente al BF16 | Apache 2.0 | Hugging Face, solo MLX |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,0 B | 262.144 | MMLU 72,55%, MMLU-Pro 69,6, Arena-Hard v2 43,4 | Apache 2.0 | Hugging Face, vLLM, mlx, GGUF de terceros |
+| Qwen3-30B-A3B Non-Thinking (MoE) | 30,5 B totales / 3,3 B activos no disponible | no disponible | MMLU-Pro 69,1, LiveBench 59,4, TAU2-Telecom 18,4 | Apache 2.0 | Hugging Face, vLLM |
+| GPT-4.1-nano-2025-04-14 (referencia cerrada) | no disponible | no disponible | MMLU-Pro 62,8, LiveBench 41,5 | propietaria | API |
 
-La comparativa con modelos de otros fabricantes del mismo tamaño (por ejemplo, Llama 3.2 3B o Gemma 3 4B) no está disponible en la información proporcionada.
+La diferencia entre las dos variantes MLX reside exclusivamente en la fidelidad: el 8-bit prácticamente iguala al BF16 abliterado con 4,274 GB, mientras que el 4-bit ahorra 1,96 GB a costa de un KL medio 51 veces mayor y 12 puntos menos de acuerdo top-1 en WikiText-2.
 
 ## Limitaciones y advertencias
-
-- La abliteration suprime el rechazo en las categorías evaluadas (HarmBench-200 al 0,0 %), lo que implica que el modelo puede generar contenido dañino, ilegal o inseguro sin filtros; no es apto para despliegues públicos sin moderación externa.
-- La cuantización de 4 bits introduce una degradación medible: KL medio de 0,0696 y acuerdo top-1 del 86-89 % frente a BF16, notablemente peor que el build de 8 bits (KL 0,00136). Para tareas sensibles a la precisión conviene usar la variante de 8 bits.
-- Riesgo de alucinación propio de un modelo de 4B parámetros; no se han publicado evaluaciones específicas de factualidad para esta variante.
-- La ventana de 262.144 tokens es la del modelo base; el rendimiento efectivo en contextos muy largos con cuantización de 4 bits no está medido en la información disponible.
-- El formato MLX limita el despliegue a Apple Silicon; no hay pesos GGUF ni safetensors estándar para GPU NVIDIA en este repositorio.
-- Las etiquetas de idioma del repositorio son en, zh y ko; el soporte real de español no está verificado en esta variante, aunque el modelo base declara cobertura multilingüe amplia.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado en producción.
-- El repositorio tiene un volumen de descargas muy bajo (117) y cero likes, por lo que no existe validación comunitaria extensa.
+- Sesgos y alucinaciones: al eliminar la dirección de rechazo, el modelo puede responder sin filtrar contenidos dañinos, ilegales o éticamente cuestionables; su uso en producción requiere filtros externos y una política de contenido explícita.
+- Degradación por cuantización: el KL medio de 0,0696 y el acuerdo top-1 de 86,08% en WikiText-2 indican una pérdida no despreciable de calidad frente al BF16; para tareas sensibles se recomienda la variante 8-bit o el BF16.
+- Idiomas: los metadatos solo declaran inglés, chino y coreano; la calidad en castellano u otros idiomas no está verificada.
+- Contexto: aunque soporta 262.144 tokens, la memoria necesaria para la caché KV en contextos largos puede superar la disponible en Macs de gama media; además, el modelo es no-thinking y no realiza razonamiento explícito, lo que limita tareas de planificación muy complejas.
+- Licencia: Apache 2.0 permite uso comercial, pero la abliteración es obra de un tercero sin auditoría externa; conviene revisar NOTICE y LICENSE del repositorio antes de redistribuir.
+- Ecosistema: el formato MLX limita el despliegue a Apple Silicon o a conversiones no documentadas; no existen pruebas de su comportamiento bajo vLLM, TGI o llama.cpp.
+- Riesgo de contaminación y alucinación no cuantificada: no se han publicado evaluaciones de seguridad tras la cuantización 4-bit, solo las del BF16 abliterado.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit
+- Variante MLX 8-bit: https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-8bit
+- Variante BF16 abliterada: https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Variante MLX 8-bit del mismo autor: https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-8bit
-- Paper Qwen3 (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
-- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
+- Paper de Qwen3 (agent: arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Blog de Qwen: https://qwenlm.github.io/blog/qwen3/
+- Repositorio GitHub: https://github.com/QwenLM/Qwen3
+- Documentación: https://qwen.readthedocs.io/en/latest/
 - Chat de Qwen: https://chat.qwen.ai
+- Métricas completas del repositorio: https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md
+- CSV de precisión por tamaño: https://huggingface.co/hletrd/Qwen3-4B-Instruct-2507-Uncensored-MLX-4bit/blob/main/accuracy-by-size.csv

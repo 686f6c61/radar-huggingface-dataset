@@ -1,108 +1,93 @@
 # Kalarislabs/Tulsi
 
 ## Resumen
+Tulsi es un modelo de razonamiento médico multimodal desarrollado por Kalaris Labs, obtenido a partir de Qwen/Qwen3.5-9B y ajustado mediante aprendizaje por refuerzo con recompensa verificable (GRPO) sobre 3.000 preguntas médicas de opción múltiple. El resultado es un adaptador LoRA (r=32) fusionado en los pesos base, orientado a tareas de razonamiento clínico en texto e imagen. Su relevancia actual radica en que logra mejoras medibles sobre el modelo base y sobre MedGemma 2 4B en casi todos los benchmarks médicos evaluados (por ejemplo, +5,6 puntos en MedQA y +2,0 en MedMCQA respecto a Qwen3.5-9B; +11,4 en PathVQA cerrado). El entrenamiento completo costó unos 51 USD en una única H200 durante aproximadamente 5,5 horas.
 
-Tulsi es un modelo multimodal de razonamiento medico desarrollado por Kalaris Labs, obtenido mediante ajuste fino por refuerzo (GRPO) sobre el modelo base Qwen/Qwen3.5-9B. El modelo parte de una arquitectura transformer de 9.409.813.744 parametros y anade capacidades de razonamiento clinico sobre preguntas de opcion multiple, manteniendo la entrada image-text-to-text del modelo original. El ajuste se realizo exclusivamente con GRPO, sin fase de SFT, sobre 3.000 preguntas medicas reservadas para entrenamiento y con un adaptador LoRA de rango 32 posteriormente fusionado en los pesos base.
+Se distribuye con licencia Apache-2.0 heredada de Qwen3.5-9B y está pensado exclusivamente para investigación, no como dispositivo médico.
 
-La relevancia de Tulsi radica en su metodologia de entrenamiento: un ciclo de RL con recompensa verificable (respuesta final correcta, formato y penalizacion de longitud) ejecutado en una sola H200 durante aproximadamente 5,5 horas y con un coste total del proyecto de unos 51 dolares. Esto lo convierte en un ejemplo de ajuste eficiente de un modelo de 9B para un dominio especializado, con mejoras medibles frente al modelo base en la mayoria de benchmarks medicos de texto e imagen.
+## Especificaciones técnicas
 
-El modelo esta publicado bajo licencia Apache-2.0 heredada de Qwen3.5-9B y se distribuye en formato safetensors con la libreria transformers. Su uso declarado por el autor es exclusivamente de investigacion: no es un dispositivo medico y no debe emplearse para decisiones clinicas.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-9B |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion; la configuracion de ejemplo usa max_model_len=16384 |
-| Tipos de cuantizacion | no disponible (repo en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen3.5-9B con adaptador LoRA r=32 fusionado |
+| Parámetros totales | 9B (heredado de Qwen/Qwen3.5-9B; el recuento del repositorio no está verificado) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 16.384 tokens configurados en el ejemplo de uso (max_model_len); la ventana nativa del modelo base no se detalla |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 37,7 GB |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Metodo de ajuste | GRPO con LoRA r=32 / alpha 64 fusionado |
-| Pipeline | image-text-to-text |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+Tulsi parte de Qwen3.5-9B, un transformer multimodal capaz de procesar texto e imágenes (pipeline image-text-to-text). Sobre los pesos base se entrenó un LoRA con r=32 y alpha=64 aplicado a todas las capas lineales, que después se fusionó en el modelo final. El entrenamiento consistió únicamente en GRPO (sin etapa SFT previa) con 8 muestras por pregunta, 68 pasos, tasa de aprendizaje 1e-5, pérdida DAPO, KL beta 0.04 y clip 0,2/0,28. La recompensa combinaba la corrección de la respuesta final (solo cuando el bloque de razonamiento se cerraba), una penalización de formato y una penalización de longitud, con un máximo de 6.144 tokens de respuesta y penalización suave por exceso en los últimos 1.536 tokens.
 
-Tulsi hereda la arquitectura transformer multimodal de Qwen3.5-9B, con capacidad de procesar imagenes y texto en la misma conversacion. El ajuste fino se realizo integramente con GRPO (Group Relative Policy Optimization), sin etapa previa de SFT. Se aplico un adaptador LoRA de rango 32 y alpha 64 sobre todas las capas lineales, que despues se fusiono en los pesos del modelo base. La configuracion de entrenamiento incluye 8 muestras por pregunta, 68 pasos, learning rate 1e-5, perdida DAPO, beta KL de 0,04, clipping 0,2/0,28 y una longitud maxima de respuesta de 6.144 tokens con penalizacion suave por exceso de longitud en los ultimos 1.536 tokens.
-
-Los datos de entrenamiento consisten en 3.000 preguntas medicas de opcion multiple extraidas de los datasets m23k, MedReason y ReasonMed, seleccionadas de forma que el modelo base resuelva algunas pero no todas en 8 intentos. La recompensa combina la correccion de la respuesta final (solo contabilizada cuando el bloque de razonamiento esta cerrado), el formato y una penalizacion de longitud. Todos los datos se sometieron a decontaminacion por n-gramas de 13 tokens contra cada benchmark de evaluacion. El entrenamiento se ejecuto en una unica GPU H200 mediante Hugging Face Jobs durante aproximadamente 5,5 horas.
+Los datos de entrenamiento fueron 3.000 preguntas de opción múltiple en texto extraídas de m23k, MedReason y ReasonMed, seleccionadas de modo que el modelo base resolviera algunas pero no todas tras 8 intentos. Todo el conjunto se descontaminó mediante 13-gramas frente a cada uno de los benchmarks de evaluación.
 
 ## Capacidades
-
-- Razonamiento clinico sobre preguntas de opcion multiple de tipo USMLE y examenes medicos equivalentes.
-- Generacion de texto con modo de razonamiento extendido (thinking mode activado por defecto, con etiquetas think).
-- Procesamiento de imagenes medicas en tareas de pregunta-respuesta visual (VQA-RAD, PathVQA, OpenMedReason).
-- Respuesta a preguntas de comprension de literatura biomedica (PubMedQA).
-- Conversacion multi-turno con la misma plantilla de chat que Qwen3.5-9B.
-- Capacidad potencial de tool calling y function calling heredada del modelo base (no documentada especificamente para Tulsi).
-- Capacidades multilingues no documentadas en la model card; se asumen las del modelo base, sin confirmacion.
+- Razonamiento clínico en texto: responde preguntas de opción múltiple de tipo USMLE, PubMedQA y subconjuntos médicos de MMLU.
+- Comprensión de imágenes médicas: evalúa imágenes en tareas de VQA (VQA-RAD, PathVQA, OpenMedReason).
+- Modo de razonamiento extendido: utiliza etiquetas think y permite cadenas de razonamiento largas (recomendado hasta 8.192 nuevos tokens o más).
+- Conversación multi-turno con la misma plantilla de chat que Qwen3.5-9B.
+- No se documenta soporte explícito de tool calling, agentes o capacidades de audio en la información disponible.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
-
-- Evaluacion de investigacion en razonamiento clinico: el modelo permite comparar estrategias de RL con recompensa verificable frente al modelo base en conjuntos de preguntas medicas estandarizados, usando el mismo script de evaluacion publicado por el autor.
-- Generacion de explicaciones razonadas para preguntas de examen medico: Tulsi produce cadenas de razonamiento largas y estructuradas que pueden servir como material docente o para analisis de errores en formacion medica, siempre con supervision experta.
-- Investigacion en interpretacion de imagenes medicas: su rendimiento en VQA-RAD y PathVQA lo hace util como linea base en estudios de VQA clinica, no como herramienta diagnostica.
-- Analisis de literatura biomedica: responder preguntas sobre abstracts y articulos (PubMedQA) para tareas de sintesis asistida en entornos de investigacion.
-- Estudio de eficiencia en ajuste fino: el proyecto documenta un ciclo completo de GRPO con LoRA en una sola GPU por unos 51 dolares, lo que lo convierte en una referencia practica para replicar recetas de RL en dominios especializados.
-- Generacion de conjuntos de datos sinteticos de razonamiento medico: las cadenas de razonamiento producidas pueden filtrarse y revisarse para construir datasets de entrenamiento, con validacion humana obligatoria.
-- Comparacion de estrategias de decodificacion: su sensibilidad al presupuesto de tokens (los cortes a 8.192 tokens penalizan resultados en preguntas largas) permite estudiar el efecto de la longitud maxima en el rendimiento.
+- Evaluación académica de preguntas clínicas: formular preguntas de opción múltiple (USMLE, MedQA) y obtener respuestas con razonamiento intermedio para investigación en educación médica.
+- Benchmarking reproducible de modelos médicos: usar el script y protocolo de evaluación del autor (6.113 preguntas, parser común, límite de 8.192 tokens) para comparar modelos con criterios homogéneos.
+- Revisión asistida de razonamiento clínico en textos: PubMedQA o resúmenes de casos donde se quiere una respuesta estructurada con justificación.
+- Investigación en aprendizaje por refuerzo: servir de referencia metodológica para aplicar GRPO con recompensa verificable a dominios específicos con LoRA.
+- Análisis de imágenes médicas de bajo riesgo en investigación: clasificación cerrada de hallazgos en VQA-RAD y PathVQA para prototipos académicos.
+- Generación de datos sintéticos de razonamiento médico: usar cadenas de razonamiento del modelo como semilla para construir datasets de entrenamiento, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, ejecutados con el mismo script de evaluacion sobre 6.113 preguntas y un limite de 8.192 tokens de respuesta. Muestreo de Qwen/Tulsi: temperatura 1,0, top_p 0,95, top_k 20, presence_penalty 1,5, thinking activado.
+Evaluación homogénea del autor sobre 6.113 preguntas, con 8.192 tokens máximos y muestreo configurado por modelo (Qwen/Tulsi: temperatura 1.0, top_p 0.95, top_k 20, presence_penalty 1.5, thinking activado; MedGemma 2: temperatura 1.0, top_p 0.95, top_k 64, thinking activado).
 
-| Benchmark | n | Qwen3.5-9B base | MedGemma 2 4B (ejecucion del autor) | Tulsi | Tulsi vs MedGemma 2 |
+| Benchmark | n | Qwen3.5-9B base | MedGemma 2 4B | Tulsi | Tulsi vs MedGemma 2 |
 |---|---|---|---|---|---|
 | MedQA (USMLE, 4 opciones) | 1.273 | 76,8 | 80,2 | 82,4 | +2,2 |
-| MedMCQA (muestra de validacion) | 1.000 | 69,9 | 64,5 | 71,9 | +7,4 |
-| PubMedQA (etiquetado por expertos) | 1.000 | 78,1 | 78,3 | 79,6 | +1,3 |
-| MMLU subconjuntos medicos | 1.089 | 86,8 | 88,1 | 89,3 | +1,2 |
+| MedMCQA (muestra validación) | 1.000 | 69,9 | 64,5 | 71,9 | +7,4 |
+| PubMedQA (etiquetado experto) | 1.000 | 78,1 | 78,3 | 79,6 | +1,3 |
+| MMLU subconjuntos médicos | 1.089 | 86,8 | 88,1 | 89,3 | +1,2 |
 | MedXpertQA Text (muestra) | 500 | 22,6 | 29,8 | 25,2 | -4,6 |
-| Media de texto | | 66,8 | 68,2 | 69,7 | +1,5 |
-| VQA-RAD closed (imagenes) | 251 | 80,5 | 70,9 | 80,9 | +10,0 |
-| PathVQA closed (imagenes, muestra) | 500 | 71,4 | 61,2 | 72,6 | +11,4 |
-| OpenMedReason test (imagenes, muestra) | 500 | 68,0 | 57,6 | 69,2 | +11,6 |
+| Promedio texto | | 66,8 | 68,2 | 69,7 | +1,5 |
+| VQA-RAD cerrado (imágenes) | 251 | 80,5 | 70,9 | 80,9 | +10,0 |
+| PathVQA cerrado (imágenes, muestra) | 500 | 71,4 | 61,2 | 72,6 | +11,4 |
+| OpenMedReason test (imágenes, muestra) | 500 | 68,0 | 57,6 | 69,2 | +11,6 |
 
-El autor senala que su ejecucion de MedGemma 2 4B se aproxima a las cifras reportadas por Google (MedQA 82,3, MedMCQA 63,8, PubMedQA 78,6), lo que respalda la comparacion. La debilidad conocida es MedXpertQA: 351 de 500 respuestas de Tulsi superan el limite de 8.192 tokens y se puntuan como incorrectas, por lo que un presupuesto mayor probablemente elevaria esa puntuacion.
+Debilidad conocida: en MedXpertQA (preguntas muy difíciles y largas) Tulsi queda por detrás de MedGemma 2. 351 de 500 respuestas se cortaron por exceder el límite de 8.192 tokens (frente a 421 del modelo base) y las cortadas se puntúan como incorrectas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (BF16): aproximadamente 19 GB solo para pesos, mas memoria para KV cache y procesamiento de imagenes; en la practica se recomiendan 24 GB o mas.
-- En cuantizacion de 8 bits: en torno a 10-11 GB de pesos; en 4 bits: en torno a 5-6 GB, aunque no se han publicado versiones GGUF oficiales.
-- GPU recomendadas: H200 (usada en entrenamiento), A100 80 GB o H100 para despliegue en BF16 con contexto largo; RTX 4090 (24 GB) viable en BF16 con contexto moderado.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 4090, RTX 3090) en BF16 con contexto limitado, o en 16 GB con cuantizacion de 8 bits.
-- Opciones de despliegue: vLLM (ejemplo oficial en la model card con max_model_len=16384), transformers; llama.cpp y Ollama no tienen artefactos publicados en la informacion disponible.
-- Latencia y throughput: no disponibles; el modo thinking con respuestas de hasta 8.192 tokens implica latencias altas por consulta.
+- VRAM estimada de inferencia: no disponible en la ficha; basado en el tamaño de 9B, la carga en bf16 rondaría los ~18 GB, aunque el autor no publica cifras verificadas.
+- GPU recomendada en entrenamiento: 1× H200, aproximadamente 5,5 horas.
+- GPU recomendadas en inferencia: no especificadas; el ejemplo de uso emplea vLLM con max_model_len=16384.
+- Compatibilidad con GPU de consumo: no disponible oficialmente; depende de cuantización y no se documenta.
+- Opciones de despliegue: vLLM (ejemplo incluido por el autor), transformers. Otros motores (llama.cpp, Ollama, TGI) no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MedQA | MedMCQA | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tulsi | 9,41 B | no disponible (ejemplo con 16.384) | 82,4 | 71,9 | Apache-2.0 | Hugging Face |
-| Qwen3.5-9B base | 9 B (aprox.) | no disponible | 76,8 | 69,9 | Apache-2.0 | Hugging Face |
-| MedGemma 2 4B | 4 B (aprox.) | no disponible | 80,2 (ejecucion del autor) | 64,5 (ejecucion del autor) | no disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Tipo | Promedio texto | MedQA | MedMCQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Tulsi (Kalarislabs) | 9B | Multimodal transformer + LoRA fusionado | 69,7 | 82,4 | 71,9 | Apache-2.0 | Hugging Face |
+| Qwen3.5-9B (base) | 9B | Multimodal transformer | 66,8 | 76,8 | 69,9 | Apache-2.0 | Hugging Face |
+| MedGemma 2 4B | 4B | Modelo médico (Google) | 68,2 | 80,2 | 64,5 | No especificada en la información | No disponible en la información |
 
-Tulsi supera al modelo base en todos los benchmarks de texto e imagen excepto MedXpertQA, y supera a MedGemma 2 4B en todas las tareas salvo MedXpertQA, con una ventaja notable en tareas visuales (entre +10 y +11,6 puntos). La comparacion con otros modelos medicos de 7-9B no esta disponible en la informacion proporcionada.
+La principal ventaja de Tulsi frente a MedGemma 2 4B se da en tareas con imágenes (entre +10 y +11,6 puntos), mientras que MedGemma 2 mantiene ventaja en MedXpertQA Text (+4,6) por el corte de respuestas largas.
 
 ## Limitaciones y advertencias
-
-- Uso exclusivamente de investigacion: el autor declara explicitamente que Tulsi no es un dispositivo medico y no debe usarse para decisiones clinicas sin supervision medica cualificada.
-- Las puntuaciones en examenes de opcion multiple no demuestran seguridad en entornos clinicos reales.
-- Puede producir respuestas incorrectas con alta confianza (alucinacion).
-- Genera cadenas de razonamiento muy largas: en MedXpertQA, 351 de 500 respuestas superaron el limite de 8.192 tokens y se puntuaron como erroneas.
-- No se ha evaluado para sesgos, consejos daninos ni tareas clinicas de texto libre.
-- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
-- Rendimiento inferior a MedGemma 2 en preguntas muy dificiles y largas (MedXpertQA).
-- Aunque la licencia es Apache-2.0, el uso comercial en ambito sanitario requeriria validacion regulatoria independiente.
+- Uso exclusivamente para investigación: Tulsi no es un dispositivo médico y no debe emplearse en decisiones clínicas ni sin supervisión médica cualificada.
+- Los resultados en exámenes de opción múltiple no demuestran seguridad en entornos clínicos reales.
+- Riesgo de alucinación: el autor advierte que el modelo puede equivocarse con confianza.
+- Riesgo de cadenas de razonamiento excesivamente largas: en MedXpertQA la mayoría de respuestas superan el límite de 8.192 tokens y se puntúan como fallos; ampliar el presupuesto de tokens puede mitigarlo.
+- Sin evaluación de sesgos, consejos perjudiciales ni tareas clínicas en texto libre.
+- Idiomas soportados no documentados.
+- Licencia Apache-2.0: permite uso comercial, pero las advertencias clínicas del autor prevalecen para cualquier aplicación sanitaria.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Kalarislabs/Tulsi
-- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset UCSC-VLAA/m23k-tokenized: https://huggingface.co/datasets/UCSC-VLAA/m23k-tokenized
-- Dataset UCSC-VLAA/MedReason: https://huggingface.co/datasets/UCSC-VLAA/MedReason
-- Dataset lingshu-medical-mllm/ReasonMed: https://huggingface.co/datasets/lingshu-medical-mllm/ReasonMed
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Datasets de entrenamiento:
+  - https://huggingface.co/datasets/UCSC-VLAA/m23k-tokenized
+  - https://huggingface.co/datasets/UCSC-VLAA/MedReason
+  - https://huggingface.co/datasets/lingshu-medical-mllm/ReasonMed

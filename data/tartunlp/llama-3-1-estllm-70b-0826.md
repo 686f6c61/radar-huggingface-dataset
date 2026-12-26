@@ -2,52 +2,56 @@
 
 ## Resumen
 
-Llama-3.1-EstLLM-70B-0826 es un modelo de lenguaje causal de 70.553.706.496 parametros desarrollado por los grupos de investigacion TartuNLP y TalTechNLP (Estonia), financiado por el Ministerio de Educacion e Investigacion de Estonia dentro del programa "Estonian Language Technology Program 2018-2027". Se obtiene mediante preentrenamiento continuado del modelo base meta-llama/Llama-3.1-70B sobre aproximadamente 60.000 millones de tokens adicionales, con el objetivo de reforzar el rendimiento en estonio y en voro (una lengua minoritaria ugrofinesa estrechamente emparentada con el estonio).
+Llama-3.1-EstLLM-70B-0826 es un modelo de lenguaje de tipo causal (solo decodificador) desarrollado conjuntamente por los grupos de investigacion TartuNLP y TalTechNLP, financiado por el Ministerio de Educacion e Investigacion de Estonia dentro del programa "Estonian Language Technology Program 2018-2027". Se construye sobre meta-llama/Llama-3.1-70B mediante preentrenamiento continuado con aproximadamente 60B tokens adicionales, con el objetivo de reforzar las capacidades del modelo en estonio (et) y en voro (vro), manteniendo el ingles (en) como idioma de soporte.
 
-El modelo es un modelo base de completado de texto, sin ajuste por instrucciones, disenado para ser reentrenado en tareas posteriores (fine-tuning) en lugar de usarse directamente como asistente conversacional. Su relevancia radica en que demuestra que un preentrenamiento continuado especifico de dominio linguistico sobre un LLM grande mejora sustancialmente tareas discriminativas y generativas en lenguas de bajos recursos: supera al Llama-3.1-70B original en gramatica estonia (0,901 frente a 0,785), flexion (0,9258 frente a 0,875), trivia (0,5000 frente a 0,421), winogrande-et (0,8042 frente a 0,742) y GlobalPIQA-et (0,80 frente a 0,66), asi como en traduccion flores en→et (29,73 BLEU frente a 24) y et→en (41,22 frente a 39,6).
+El modelo es una version base, sin ajuste de instrucciones: no esta pensado para uso directo en chat, sino como punto de partida para fine-tuning en tareas concretas. Su relevancia actual radica en que demuestra que el preentrenamiento continuado sobre un modelo base de 70B puede mejorar de forma sustancial el rendimiento en una lengua de menor presencia digital como el estonio y en una lengua regional en peligro de desaparicion como el voro, superando en varias pruebas discriminatorias y generativas a modelos mas grandes o de proposito general.
+
+La arquitectura subyacente es la de Llama 3.1 70B, un transformer denso de 70.553.706.496 parametros (segun metadatos del Hub), con licencia Llama 3.1 Community License Agreement. El repo pesa 141,1 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (decoder-only), familia Llama 3.1 |
-| Parametros totales | 70.553.706.496 (70,55 B) |
+| Arquitectura | Transformer causal denso (hereda la arquitectura de meta-llama/Llama-3.1-70B) |
+| Parametros totales | 70.553.706.496 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama-3.1-70B soporta 128.000 tokens, pero no se confirma explicitamente para este modelo) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos se distribuyen en safetensors en precision completa; la cuantizacion depende de la herramienta de despliegue) |
-| Idiomas soportados | Estonio (et), voro (vro) y ingles (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.1 soporta 128K tokens, pero la model card no lo confirma para este checkpoint) |
+| Tipos de cuantizacion | No disponible (no se documentan cuantizaciones publicadas; se infiere compatibilidad con cuantizacion estandar de transformers/GGUF al estar en safetensors) |
+| Idiomas soportados | Ingles (en), estonio (et), voro (vro) |
 | Licencia | Llama 3.1 Community License Agreement |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer causal decoder-only de Llama-3.1-70B, con 70.553.706.496 parametros densos. El proceso de entrenamiento consiste en un preentrenamiento continuado (continued pre-training) sobre aproximadamente 60.000 millones de tokens adicionales, partiendo de los pesos de meta-llama/Llama-3.1-70B. No se detalla en la informacion disponible la composicion exacta del dataset de preentrenamiento continuado, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones; de hecho, la model card indica explicitamente que se trata de un modelo base sin instruction tuning.
+El modelo parte de meta-llama/Llama-3.1-70B y aplica un preentrenamiento continuado sobre aproximadamente 60B tokens. La model card no detalla la composicion exacta del corpus ni si hubo etapas de RLHF o DPO; al tratarse de un modelo base, no se espera alineamiento por instrucciones. No se mencionan innovaciones tecnicas adicionales mas alla del propio preentrenamiento continuado.
 
-La innovacion principal es el enfoque de adaptacion linguistica: en lugar de entrenar un modelo desde cero para estonio y voro, se parte de un LLM multilingue de gran escala y se especializa con datos de estas dos lenguas. Los resultados publicados muestran mejoras notables en tareas morfologicas y gramaticales del estonio (idioma con morfologia aglutinante compleja) y en voro, una lengua de bajos recursos con muy pocos datos disponibles. El modelo tambien se evalua en tareas de traduccion generativa entre estonio, voro e ingles.
+Se trata de un fine-tune sobre el checkpoint oficial de Llama 3.1 70B, por lo que hereda su arquitectura de transformer causal con atencion por grupos (GQA) y la tokenizacion original. La model card advierte explicitamente de que se trata de un modelo de completado de texto base que no ha sido ajustado para instrucciones, por lo que debe usarse como base para fine-tuning en tareas posteriores y no directamente como asistente conversacional.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en estonio, voro e ingles.
-- Capacidades discriminativas evaluadas mediante logits: comprension lectora (belebele), gramatica (grammar-et), flexion morfologica (inflection-et), conocimiento (trivia-et), razonamiento (winogrande, xcopa, GlobalPIQA) y examenes academicos (exam-et).
-- Traduccion generativa entre estonio e ingles y entre estonio y voro (evaluada en flores).
-- Capacidad de completado de texto para fine-tuning posterior en tareas downstream.
-- No dispone de instruction tuning ni de modo conversacional por defecto.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues limitadas a los tres idiomas indicados (et, vro, en).
+- Generacion de texto y completado de secuencias en estonio, voro e ingles.
+- Razonamiento y conocimiento linguistico en estonio: la model card reporta mejoras en gramatica, inflexion, trivia, winogrande y xcopa en estonio respecto al modelo base.
+- Rendimiento en voro: evaluaciones en belebele, sib200 y smugricopa muestran capacidad para tareas de comprension en voro.
+- Traduccion generativa: traduccion estonio-ingles y estonio-voro (y viceversa) evaluada con BLEU en flores y smugri.
+- Capacidad multilingue limitada al trio et/vro/en; no se documentan capacidades en otros idiomas.
+- No se documenta soporte de tool calling, function calling, modo agente ni razonamiento multi-paso: al ser un modelo base sin ajuste de instrucciones, estas capacidades no estan garantizadas.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Traduccion automatica estonio-ingles y estonio-voro: el modelo obtiene 29,73 BLEU en flores en→et y 41,22 BLEU en et→en, por encima del Llama-3.1-70B base (24 y 39,6 respectivamente), lo que lo hace adecuado como motor de traduccion o como base para fine-tuning en dominios especificos.
-- Generacion de texto en estonio para aplicaciones editoriales o de contenidos: al haber sido preentrenado continuadamente con 60.000 millones de tokens en estonio, produce texto mas natural y gramaticalmente correcto que el modelo base original en este idioma.
-- Procesamiento de lengua voro para preservacion linguistica: es uno de los pocos modelos de 70B con competencia demostrada en voro (0,928 en sib200, 0,820 en smugricopa mc), util para digitalizacion, traduccion y documentacion de esta lengua minoritaria.
-- Fine-tuning para tareas de clasificacion y extraccion de informacion en estonio: las tareas discriminativas evaluadas (gramatica, flexion, trivia, comprension lectora) muestran que el modelo es una buena base para ajustar clasificadores o sistemas de extraccion mediante logits.
-- Sistemas de correccion gramatical y morfologica en estonio: el rendimiento en grammar-et (0,901) e inflection-et (0,9258) lo hace adecuado como base para herramientas de revision linguistica.
-- Investigacion en adaptacion linguistica de LLM: sirve como referencia metodologica para estudiar como el preentrenamiento continuado afecta a lenguas de bajos recursos sin degradar demasiado el rendimiento en ingles (MMLU-Redux 0,78 frente a 0,795 del base).
-- Generacion de preguntas y respuestas o sistemas de evaluacion academica en estonio: el resultado en exam-et (0,717) permite usarlo como base para sistemas de evaluacion o tutoria en contexto educativo estonio.
+- Fine-tuning para tareas linguisticas en estonio: el modelo sirve como base para ajustar clasificadores de texto, modelos de analisis gramatical o sistemas de correccion en estonio, aprovechando su rendimiento superior en pruebas como grammar-et (0,901) e inflection-et (0,9258).
+- Traduccion automatica estonio-ingles en produccion: con un BLEU de 29,73 en flores en→et y 41,22 en et→en, puede integrarse en pipelines de traduccion de documentacion o contenido web, siempre que se fine-tune o se envuelva en un sistema de generacion controlado.
+- Traduccion y preservacion del voro: con BLEU reportado en flores smugri et→vro y vro→et, puede emplearse en iniciativas de documentacion, subtitulado o materiales educativos en voro, un caso de uso con impacto en preservacion linguistica.
+- Desarrollo de asistentes conversacionales en estonio: tras fine-tuning con datos de instrucciones, puede servir como nucleo de chatbots o asistentes virtuales para servicios publicos o empresas estonias.
+- Generacion de contenido y resumen en estonio: el modelo puede ser fine-tuneado para redaccion, resumen o parafraseo en estonio, aprovechando su conocimiento gramatical y de dominio.
+- Investigacion en tecnicas de preentrenamiento continuado: sirve como referencia reproducible para estudiar como el preentrenamiento continuado sobre lenguas de bajos recursos afecta al rendimiento multilingue.
+- Evaluacion comparativa de modelos multilingues: los datos de la model card permiten usar este checkpoint como baseline en estudios sobre adaptacion linguistica de LLM de 70B.
 
 ## Benchmarks y rendimiento
 
-Resultados discriminativos en estonio (exactitud):
+Los datos siguientes proceden de la model card del autor. Se presentan solo para las tareas en las que hay datos; el resto no esta disponible en la informacion proporcionada.
+
+### Discriminativo en estonio (precision)
 
 | Modelo | belebele-et | exam-et | grammar-et | inflection-et | trivia-et | winogrande-et | xcopa-et | GlobalPIQA-et |
 |---|---|---|---|---|---|---|---|---|
@@ -56,20 +60,18 @@ Resultados discriminativos en estonio (exactitud):
 | **Llama-3.1-EstLLM-70B-0826** | 0,8042 | 0,717 | 0,901 | 0,9258 | 0,5000 | 0,8042 | 0,7740 | 0,80 |
 | gemma-3-27b-pt | 0,8989 | 0,824 | 0,9140 | 0,8821 | 0,3900 | 0,7702 | 0,80 | 0,70 |
 | EuroLLM-22B-2512 | 0,8133 | 0,678 | 0,9030 | 0,6186 | 0,4238 | 0,674 | 0,79 | 0,83 |
-| gemma-3-12b-pt | 0,8722 | 0,758 | 0,8510 | 0,7905 | 0,3275 | 0,69 | 0,7720 | 0,73 |
 
-Resultados discriminativos en voro:
+### Discriminativo en voro (precision)
 
-| Modelo | belebele (acc) | sib200 (acc) | smugricopa mc (acc) |
+| Modelo | belebele | sib200 | smugricopa mc |
 |---|---|---|---|
 | Qwen2.5-72B | 0,606 | 0,864 | 0,588 |
 | Llama-3.1-70B | 0,740 | 0,864 | 0,742 |
 | **Llama-3.1-EstLLM-70B-0826** | 0,764 | 0,928 | 0,820 |
 | Apertus-70B-2509 | 0,654 | 0,856 | 0,646 |
 | gemma-3-27b-pt | 0,756 | 0,864 | 0,680 |
-| EuroLLM-22B-2512 | 0,622 | 0,856 | 0,674 |
 
-Resultados discriminativos en ingles:
+### Discriminativo en ingles
 
 | Modelo | belebele-en | MMLU-Redux | winogrande |
 |---|---|---|---|
@@ -78,7 +80,7 @@ Resultados discriminativos en ingles:
 | **Llama-3.1-EstLLM-70B-0826** | 0,9278 | 0,78 | 0,7987 |
 | gemma-3-27b-pt | 0,9411 | 0,797 | 0,7845 |
 
-Resultados generativos de traduccion estonio-ingles (BLEU en flores):
+### Traduccion estonio-ingles (BLEU, flores)
 
 | Modelo | en→et | et→en |
 |---|---|---|
@@ -87,46 +89,47 @@ Resultados generativos de traduccion estonio-ingles (BLEU en flores):
 | **Llama-3.1-EstLLM-70B-0826** | 29,73 | 41,22 |
 | gemma-3-27b-pt | 15,98 | 25,87 |
 | EuroLLM-22B-2512 | 19,89 | 22,33 |
-| EuroLLM-9B | 29,0 | 41,177 |
 
-Los resultados de traduccion estonio-voro se muestran parcialmente en la informacion disponible (la tabla aparece truncada), por lo que no se reproducen completos.
+### Traduccion estonio-voro (BLEU, flores smugri)
+
+| Modelo | et→vro | vro→et |
+|---|---|---|
+| Qwen2.5-72B | 15,517 | 25,118 |
+| Llama-3.1-70B | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 141 GB de pesos, por lo que se necesitan al menos 2 GPU de 80 GB (A100/H100) o configuraciones equivalentes con sharding.
-- En cuantizacion de 8 bits: aproximadamente 70-75 GB de VRAM, viable en una unica GPU de 80 GB (A100/H100) o en dos RTX 4090 de 24 GB con offloading.
-- En cuantizacion de 4 bits: aproximadamente 35-40 GB de VRAM, viable en dos RTX 4090 (48 GB combinados) o en una RTX A6000 de 48 GB.
-- No cabe en una unica GPU de consumo (RTX 4090 de 24 GB) en precision completa ni en 8 bits; en 4 bits requiere al menos dos GPU o tecnicas de offloading a CPU.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta endpoints_compatible), y en general cualquier runtime compatible con arquitectura Llama (vLLM, llama.cpp con GGUF, Ollama) si se convierten los pesos.
+- Inferencia en precision completa (bf16): el modelo tiene 70.553.706.496 parametros, lo que requiere aproximadamente 141 GB de VRAM solo para los pesos, mas memoria para el contexto y el estado de atencion. Esto implica GPU de clase A100 80GB (par de ellas o mas), H100 80GB o configuraciones multi-GPU.
+- Cuantizacion en 8 bits: reduce los pesos a aproximadamente 70 GB, lo que permite inferencia en un solo H100/A100 de 80GB o en configuraciones duales de RTX 4090 24GB. No obstante, no se documentan cuantizaciones publicadas para este checkpoint concreto, por lo que la disponibilidad de GGUF/AWQ/GPTQ es no disponible.
+- Cuantizacion en 4 bits (si se generase): aproximadamente 35-40 GB, lo que requeriria al menos dos RTX 4090 24GB o una GPU de 48GB (A6000, L40S). No confirmado en la informacion disponible.
+- No cabe en una unica GPU de consumo (RTX 3090/4090 24GB) ni siquiera en 4 bits sin tecnicas de offloading.
+- Opciones de despliegue: la model card indica compatibilidad con transformers, safetensors y text-generation-inference (TGI), con endpoints compatibles. No se mencionan vLLM, llama.cpp, Ollama ni otros servidores.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estonio (grammar/inflection) | Voro (sib200) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| **Llama-3.1-EstLLM-70B-0826** | 70,55 B | No disponible | 0,901 / 0,9258 | 0,928 | Llama 3.1 Community | Hugging Face |
-| Llama-3.1-70B (base) | 70 B | 128.000 tokens | 0,785 / 0,875 | 0,864 | Llama 3.1 Community | Hugging Face |
-| Qwen2.5-72B | 72 B | No disponible | 0,8080 / 0,6177 | 0,864 | Apache 2.0 (Qwen) | Hugging Face |
-| EuroLLM-22B-2512 | 22 B | No disponible | 0,9030 / 0,6186 | 0,856 | No disponible | Hugging Face |
-| gemma-3-27b-pt | 27 B | No disponible | 0,9140 / 0,8821 | 0,864 | Gemma Terms | Hugging Face |
-
-El modelo supera al Llama-3.1-70B original en la mayoria de tareas estonias y de voro, a costa de una ligera perdida en ingles (MMLU-Redux 0,78 frente a 0,795). Frente a modelos mas pequenos como EuroLLM-22B o gemma-3-27b, ofrece mejor rendimiento en voro y en flexion estonia, aunque gemma-3-27b-pt obtiene mejores resultados en exam-et y grammar-et.
+| Modelo | Parametros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| **Llama-3.1-EstLLM-70B-0826** | 70,55B | no disponible | Mejor en grammar-et, inflection-et, trivia-et, winogrande-et, xcopa-et, GlobalPIQA-et y en voro (belebele, sib200, smugricopa) | Llama 3.1 Community License | Hugging Face (tartuNLP) |
+| meta-llama/Llama-3.1-70B | 70B | 128K (modelo base) | Mejor en belebele-et, exam-et y en MMLU-Redux/belebele-en; peor en voro | Llama 3.1 Community License | Hugging Face (meta-llama) |
+| Qwen2.5-72B | 72B | no disponible | Mejor en MMLU-Redux-en y belebele-en; peor en voro y traduccion et-en | Apache 2.0 (modelo base) | Hugging Face (Qwen) |
+| google/gemma-3-27b-pt | 27B | no disponible | Mejor en exam-et y grammar-et; peor en traduccion y en varias tareas de voro | Gemma Terms of Use | Hugging Face (google) |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin instruction tuning: no debe usarse directamente como chatbot ni para seguir instrucciones; requiere fine-tuning o tecnicas de prompting especificas.
-- No se dispone de datos sobre sesgos; al estar entrenado con datos web, es probable que herede sesgos presentes en el corpus original de Llama-3.1 y en los datos adicionales de estonio y voro.
-- Riesgo de alucinacion: como todo LLM generativo, puede producir contenido factualmente incorrecto, especialmente en tareas de conocimiento (trivia-et 0,5000, el mejor de la comparativa pero aun lejos de la fiabilidad total).
-- La licencia Llama 3.1 Community License Agreement impone restricciones para uso comercial (requiere cumplir la politica de uso aceptable y, para empresas con mas de 700 millones de usuarios mensuales, solicitar licencia adicional a Meta).
-- El rendimiento en ingles es ligeramente inferior al del modelo base original (MMLU-Redux 0,78 frente a 0,795; belebele-en 0,9278 frente a 0,95), por lo que no es la mejor opcion si el ingles es el idioma principal.
-- La longitud de contexto no se documenta explicitamente para este modelo; conviene verificar si mantiene los 128.000 tokens del Llama-3.1-70B base.
-- La cobertura linguistica se limita a estonio, voro e ingles; no se garantiza un buen rendimiento en otras lenguas.
-- El tamano del repositorio (141,1 GB) y los 70,55 B de parametros implican requisitos de hardware elevados para inferencia en precision completa.
+- Modelo base sin ajuste de instrucciones: no debe usarse directamente como asistente conversacional; la model card advierte explicitamente de que requiere fine-tuning para tareas posteriores.
+- Sesgos conocidos: no se documentan; al heredar de Llama 3.1 70B, es previsible que arrastre los sesgos del modelo base, pero no hay datos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se documenta, aunque es inherente a los modelos de lenguaje generativos y al no estar alineado por instrucciones.
+- Contexto: la model card no especifica la longitud de contexto de este checkpoint; aunque Llama 3.1 soporta 128K, no se confirma que se mantenga tras el preentrenamiento continuado.
+- Cobertura de idiomas limitada a et, vro y en; el rendimiento en otros idiomas (incluido el castellano) no esta documentado.
+- Licencia: Llama 3.1 Community License Agreement, con restricciones de uso comercial que deben revisarse antes de desplegar en produccion; no es una licencia permisiva como Apache 2.0 o MIT.
+- El modelo no tiene cuantizaciones publicadas documentadas y el repo pesa 141,1 GB, lo que complica su despliegue en infraestructura modesta.
+- Los enlaces a paper y demo no estan disponibles en la informacion proporcionada (solo se referencia el ID arXiv 2603.02041 en los tags del Hub).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tartuNLP/Llama-3.1-EstLLM-70B-0826
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-70B
-- Organizacion TartuNLP: https://huggingface.co/tartuNLP
-- Organizacion TalTechNLP: https://huggingface.co/TalTechNLP
-- Articulo arXiv referenciado en los tags: arxiv:2603.02041 (no se dispone de URL directa en la informacion proporcionada)
+- Grupo TartuNLP: https://huggingface.co/tartuNLP
+- Grupo TalTechNLP: https://huggingface.co/TalTechNLP
+- Paper (referencia en tags del Hub, ID arXiv): arxiv:2603.02041 (no se proporciona URL directa en la informacion disponible)

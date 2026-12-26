@@ -2,35 +2,28 @@
 
 ## Resumen
 
-LTX-2.5 High add-on for Mac (MLX) es un paquete de pesos derivado de LTX-2.5, el modelo de generación de vídeo de Lightricks, convertido al formato MLX y cuantizado a 8 bits para su ejecución nativa en Apple Silicon. Lo publica el desarrollador independiente Mrbizarro dentro del ecosistema de Phosphene, una aplicación de escritorio gratuita y de código abierto para macOS que permite ejecutar modelos de vídeo, imagen, audio y voz de forma local y sin conexión. El paquete contiene dos ficheros: el transformer completo (no destilado) de LTX-2.5 en 8 bits y la LoRA destilada oficial de Lightricks para la receta de alta calidad en dos etapas.
+LTX-2.5 High add-on for Mac (MLX) es una conversión y cuantización a 8 bits del transformer de LTX-2.5 de Lightricks, preparada por el usuario Mrbizarro para ejecutarse en Apple Silicon mediante la librería MLX. El paquete contiene dos ficheros: el transformer completo (no destilado) convertido a MLX y cuantizado a 8 bits (20,6 GB) y el LoRA destilado oficial de Lightricks para la receta High en dos etapas (8,9 GB en bf16 sin modificar). Es un complemento opcional que desbloquea los modos High, Extend y Keyframes dentro de la aplicación Phosphene.
 
-El modelo base, LTX-2.5, es un sistema de generación de vídeo condicionado por texto, imagen o audio, con capacidad de generar también la pista de audio asociada. Esta variante no entrena ni modifica el modelo: únicamente convierte el layout a MLX y aplica cuantización de 8 bits, por lo que hereda íntegramente las capacidades y limitaciones del original. Su relevancia radica en que permite ejecutar generación de vídeo de 22 000 millones de parámetros en un Mac de sobremesa con 64 GB de memoria unificada, sin GPU dedicada ni servicios en la nube.
-
-El paquete está pensado como complemento opcional del pack de 8 bits de Phosphene (ltx-2.5-mlx-q8): desbloquea el nivel de calidad "High", la función de extensión de clips y los keyframes. La licencia es la LTX-2.x Community License Agreement, con restricciones de uso comercial para entidades con ingresos anuales iguales o superiores a 10 millones de dólares.
+El modelo resuelve la generación de vídeo local y sin conexión en Mac, cubriendo text-to-video, image-to-video, audio-to-video y text-to-audio-video. Su relevancia radica en que permite ejecutar un modelo de vídeo de 22.000 millones de parámetros en hardware de consumo Apple (se recomienda un Mac de 64 GB) sin depender de servicios en la nube. El repositorio ocupa 29,5 GB en total y requiere aceptar la LTX-2.x Community License Agreement antes de la descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para generacion de video (LTX-2.5), convertido a MLX |
-| Parametros totales | 22 000 millones (segun el nombre del fichero LoRA: 22b) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (transformer); LoRA en bf16 sin cuantizar |
-| Idiomas soportados | en (ingles) |
-| Licencia | ltx-2.x-community-license-agreement (uso comercial restringido por ingresos) |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del repo | 29,5 GB (transformer 8-bit 20,6 GB + LoRA 8,9 GB) |
-| Modalidades de entrada | texto, imagen, audio |
-| Modalidades de salida | video con audio |
-| Resolucion de referencia | 1280x720 (nivel High) |
-| Duracion de clip de referencia | 5 segundos |
+| Arquitectura | Transformer de difusion para video (LTX-2.5), convertido a MLX; no se detalla en la model card la variante exacta |
+| Parametros totales | 22.000 millones (segun el nombre del LoRA destilado `ltx-2.5-22b-distilled-lora-450`) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit para el transformer; LoRA en bf16 sin cuantizar |
+| Idiomas soportados | Ingles (en) |
+| Licencia | ltx-2.x-community-license-agreement (licencia comunitaria con restricciones de uso; uso comercial por encima de 10 millones de USD de ingresos anuales requiere licencia de pago) |
+| Formato de pesos | safetensors (MLX), 8-bit el transformer y bf16 el LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es LTX-2.5 de Lightricks, un transformer de difusión para generación de vídeo condicionada de forma multimodal (texto, imagen y audio) que produce simultáneamente vídeo y pista de audio. Esta variante MLX no introduce ningún entrenamiento nuevo: el autor indica explícitamente en el NOTICE que solo se ha realizado conversión de layout y cuantización, sin eliminar componentes ni reentrenar. El transformer incluido es la versión completa (no destilada) cuantizada a 8 bits, mientras que la LoRA destilada de Lightricks se mantiene en bf16 sin modificar.
+El paquete es una derivada de LTX-2.5 de Lightricks: el transformer de generación de vídeo se ha convertido al formato MLX y cuantizado a 8 bits mediante los scripts `scripts/convert_ltx_mlx.py` y `scripts/quantize_ltx.py` de Phosphene, sobre el layout de runtime `dgrauet/ltx-2-mlx` (MIT). El segundo fichero es el LoRA destilado oficial de Lightricks `ltx-2.5-22b-distilled-lora-450.safetensors`, sin cambios en bf16, pensado para la receta High en dos etapas.
 
-La receta de calidad "High" es de dos etapas y emplea la LoRA destilada oficial (ltx-2.5-22b-distilled-lora-450) para reducir el número de pasos de muestreo. El runtime MLX procede del proyecto dgrauet/ltx-2-mlx (licencia MIT), y los scripts de conversión y cuantización (convert_ltx_mlx.py y quantize_ltx.py) forman parte del repositorio de Phosphene. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni las técnicas de alineación empleadas por Lightricks.
+La model card indica explícitamente que no se ha realizado ningún entrenamiento y que no se ha eliminado nada del modelo base: solo conversión de layout y cuantización. No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset, pipeline de alineación (RLHF/DPO) ni innovaciones de atención. La arquitectura subyacente es un transformer de difusión para vídeo, pero la variante concreta (atención estándar, lineal o híbrida) no está detallada.
 
 ## Capacidades
 
@@ -38,76 +31,76 @@ La receta de calidad "High" es de dos etapas y emplea la LoRA destilada oficial 
 - Generación de vídeo a partir de imagen (image-to-video).
 - Generación de vídeo a partir de audio (audio-to-video).
 - Generación conjunta de vídeo y audio a partir de texto (text-to-audio-video).
-- Extensión de clips existentes (función "Extend").
-- Generación con keyframes intermedios (función "Keyframes").
-- Nivel de calidad "High" mediante receta de dos etapas con LoRA destilada.
-- Ejecución local y offline en Apple Silicon mediante MLX.
-- Soporte de LoRA (la propia destilada es un ejemplo de integración).
-- Idioma de prompting: inglés.
+- Modo High (nivel de calidad superior) mediante el transformer completo no destilado en combinación con el LoRA destilado oficial.
+- Extend: alargar la duración de un clip existente.
+- Keyframes: generación guiada por fotogramas clave.
+- Ejecución local y totalmente offline en macOS sobre Apple Silicon (M1, M2, M3, M4, M5), con un único sistema de memoria unificada.
+- Soporte de LoRA.
+- Soporte de tool calling, agentes, razonamiento conversacional, visión y matemáticas: no disponible (el modelo es un generador de vídeo, no un LLM de propósito general).
 
 ## Casos de uso
 
-- Prototipado rápido de vídeo publicitario: un equipo de marketing puede generar clips de 5 segundos a 720p en local para validar conceptos antes de producir en alta calidad, sin coste por API ni envío de material a terceros.
-- Generación de vídeo con audio sincronizado para redes sociales: el modelo produce imagen y sonido en una sola pasada, lo que simplifica la creación de piezas cortas para formatos verticales u horizontales.
-- Iteración sobre storyboards: a partir de una imagen clave (image-to-video) se pueden animar bocetos o frames de concepto y revisar el movimiento antes de comprometer recursos de producción.
-- Doblaje y musicalización de clips existentes: la modalidad audio-to-video permite condicionar la generación visual a una pista de audio dada, útil para vídeos musicales o contenido locutado.
-- Ampliación de metraje: la función Extend permite alargar un clip ya generado, lo que resulta práctico para crear transiciones o planos más largos sin regenerar desde cero.
-- Trabajo en entornos con requisitos de confidencialidad: al ejecutarse de forma completamente offline en un Mac, es apto para estudios, sanidad o sector público que no pueden enviar material a servicios en la nube.
-- Docencia e investigación en generación de vídeo: al ser un paquete MLX abierto con scripts de conversión y cuantización, sirve como base para experimentar con cuantización y recetas de muestreo en hardware de consumo.
+- Generación de vídeo promocional en Mac sin conexión: un editor o creador de contenidos puede generar clips de 5 segundos a 1280x720 en modo High directamente en su Mac, sin subir material a la nube, usando text-to-video con el transformer completo y el LoRA destilado.
+- Iteración de vídeo a partir de storyboard (image-to-video): convertir ilustraciones o renders fijos en secuencias animadas para previsualizar escenas antes de una producción 3D completa, con control por imagen inicial.
+- Prototipado de anuncios sincronizados con audio (audio-to-video): generar vídeo a partir de una pista de voz o música para validar montajes de forma rápida.
+- Ampliación de clips existentes (Extend): extender la duración de una toma generada previamente sin regenerar todo el plano, útil para construir secuencias más largas por tramos.
+- Dirección por keyframes: definir fotogramas clave intermedios para forzar la evolución de la escena y reducir la variabilidad de la generación.
+- Generación de vídeo con audio integrado (text-to-audio-video): crear clips con sonido coherente sin un pipeline separado de síntesis de audio.
+- Flujos de trabajo privados o con datos sensibles: al ejecutarse offline en Apple Silicon, el material no sale del equipo, lo que encaja en entornos con restricciones de confidencialidad.
+- Instalación desatendida mediante Pinokio o la app Phosphene: equipos que quieran reproducir el entorno en varios Mac sin gestionar manualmente dependencias ni pesos.
 
 ## Benchmarks y rendimiento
 
+La model card no publica puntuaciones de benchmarks estandar (MMLU, HumanEval, GSM8K, VBench, etc.). Solo incluye una medición de rendimiento operativo:
+
 | Metrica | Valor |
 |---|---|
-| Clip de referencia | 5 s, nivel High, 1280x720 |
-| Tiempo medio de render | 14 min 50 s (mediana) |
-| Hardware de medida | Apple M4 Max |
-| Muestra | 63 renders en 5 Macs, del 10 de agosto al 22 de octubre de 2026, incluida la carga del modelo |
-| Memoria pico a High 720p | 49,7 GB |
-| Memoria recomendada | 64 GB de memoria unificada |
+| Clip de 5 s, modo High, 1280x720 | Mediana de 14 min 50 s en M4 Max (wall-clock de extremo a extremo, incluida la carga del modelo) |
+| Memoria pico en High 720p | 49,7 GB |
+| Memoria recomendada del equipo | 64 GB |
 
-No se han publicado resultados de benchmarks de calidad (FVD, CLIP score u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (VBench u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 64 GB recomendados para el nivel High a 720p (pico medido de 49,7 GB).
-- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4, M5); no hay soporte para CUDA ni ROCm en este paquete.
-- Cabe en equipos de consumo Apple: sí, en configuraciones de 64 GB o superiores; los modelos con menos memoria no podrán ejecutar el nivel High a 720p.
-- Despliegue: app Phosphene (macOS) o instalación mediante Pinokio; runtime MLX (dgrauet/ltx-2-mlx). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Almacenamiento: 29,5 GB para este add-on, más el pack de 8 bits base que debe instalarse en la misma carpeta.
-- Latencia: mediana de 14 min 50 s por clip de 5 s a 720p en M4 Max; el throughput no se detalla para otras configuraciones.
+- Memoria: se recomienda un Mac con 64 GB de memoria unificada; el pico medido en modo High a 720p es de 49,7 GB.
+- GPU: no hay GPU discreta; la ejecución usa la GPU integrada de Apple Silicon (la model card menciona M1, M2, M3, M4 y M5). El benchmark se midió en un M4 Max.
+- ¿Cabe en GPU de consumo? No es su objetivo: está diseñado para Mac con memoria unificada. No se dispone de datos para CUDA (RTX 4090, A100, H100) en la información proporcionada.
+- Opciones de despliegue: la app Phosphene (Mac, open source) o instalación mediante Pinokio; el runtime de referencia es `dgrauet/ltx-2-mlx`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia: mediana de 14 min 50 s por clip de 5 s a 1280x720 en modo High en M4 Max. No se proporciona throughput en fotogramas por segundo.
+- Ficheros: `transformer-dev.safetensors` (20,6 GB) y `ltx-2.5-22b-distilled-lora-450.safetensors` (8,9 GB); total del repo 29,5 GB. Se recomienda instalar primero el paquete de 8 bits (`Mrbizarro/ltx-2.5-mlx-q8`), ya que los dos ficheros de este complemento van en la misma carpeta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LTX-2.5 High add-on (MLX, este) | 22 000 M | clip de 5 s a 720p | MLX safetensors 8-bit | LTX-2.x Community (comercial restringida) | Hugging Face, via Phosphene |
-| LTX-2.5 original (Lightricks) | 22 000 M | no disponible | safetensors | LTX-2.x Community | Hugging Face, codigo en GitHub |
-| ltx-2.5-mlx-q8 (mismo autor) | 22 000 M | no disponible | MLX safetensors 8-bit | LTX-2.x Community | Hugging Face, via Phosphene |
+| Modelo | Parametros | Contexto / formatos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LTX-2.5 (Lightricks, base) | 22B (segun nombre del LoRA) | No disponible | LTX-2.x Community License Agreement | Hugging Face, requiere aceptar licencia |
+| Mrbizarro/ltx-2.5-mlx-hq (este paquete) | 22B, transformer en 8-bit + LoRA bf16 | MLX, safetensors | LTX-2.x Community License Agreement (derivada) | Hugging Face, requiere aceptar licencia |
+| Mrbizarro/ltx-2.5-mlx-q8 (paquete base 8-bit) | No disponible | MLX | LTX-2.x Community License Agreement | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de salida con alternativas de otros fabricantes; la comparativa se limita a parametros, formato y licencia.
+No se dispone en la información proporcionada de comparativas con otros modelos de text-to-video (por ejemplo, modelos de otros fabricantes) ni de datos de calidad que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el prompt debe formularse en inglés; no hay soporte multilingüe declarado.
-- Exclusivo de Apple Silicon: no se puede ejecutar en GPU NVIDIA, AMD ni en CPU convencional mediante este paquete.
-- Requisito de memoria elevado: el nivel High a 720p necesita 64 GB de memoria unificada; por debajo, la calidad o la resolución deben reducirse.
-- Licencia restrictiva: cualquier entidad con ingresos anuales de 10 millones de dólares o más necesita una licencia de pago de Lightricks para usos distintos del no comercial; la licencia debe propagarse con cualquier redistribución.
-- Riesgo de alucinación visual y artefactos: como todo modelo generativo de vídeo, puede producir incoherencias temporales, anatomías incorrectas o texto ilegible; no se han publicado evaluaciones cuantitativas en la información disponible.
-- Sesgos: no se documentan sesgos específicos, pero al heredar el modelo base y entrenarse presumiblemente con datos web, es esperable un sesgo cultural y demográfico hacia contenidos occidentales y en inglés.
-- Dependencia de la app: el flujo recomendado está ligado a Phosphene, que gestiona la descarga y verificación de los ficheros; su uso fuera de la app requiere montar el runtime MLX manualmente.
-- Sin garantías del autor del paquete: Phosphene es independiente de Lightricks y no ofrece soporte oficial sobre el modelo base.
-- Fecha de referencia: los datos de rendimiento corresponden a mediciones de 2026 y pueden no reflejar el comportamiento en versiones posteriores de MLX o macOS.
+- Licencia restrictiva: es una derivada bajo la LTX-2.x Community License Agreement. Una entidad con ingresos anuales de 10.000.000 USD o más necesita una licencia de pago de Lightricks para cualquier uso que no sea no comercial (contacto: ltxv-licensing@lightricks.com).
+- Obligación de propagar la licencia: al compartir cualquier derivado hay que incluir el acuerdo; el texto completo está en `LICENSE-LTX-2.x-Community-License.md` y los cambios realizados en `NOTICE.md`.
+- El modelo está orientado a Apple Silicon y macOS: no se documenta soporte en CUDA ni en otros sistemas.
+- Idioma: solo inglés según la etiqueta de idioma; no se garantiza calidad con prompts en otros idiomas.
+- Hidratación obligatoria: los ficheros están tras un gate de Hugging Face que exige aceptar la licencia antes de descargar.
+- Requisito de memoria alto: 49,7 GB de pico a 720p en modo High obligan a equipos de 64 GB.
+- Es un complemento, no un modelo autónomo: necesita el paquete 8-bit `Mrbizarro/ltx-2.5-mlx-q8` instalado en la misma carpeta.
+- El proyecto Phosphene es independiente y no está afiliado a Lightricks.
+- No se documentan sesgos, tasas de alucinación ni métricas de calidad; no hay datos de benchmarks de calidad en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-hq
-- Modelo base LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
-- Codigo de LTX-2: https://github.com/Lightricks/LTX-2
-- Licencia LTX-2.x Community: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
-- Runtime MLX: https://github.com/dgrauet/ltx-2-mlx
-- Repositorio de Phosphene: https://github.com/mrbizarro/Phosphene
-- Aplicacion Phosphene: https://phosphene.video
-- Requisitos en Mac: https://phosphene.video/mac-requirements/
+- Hugging Face: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-hq
+- Modelo base: https://huggingface.co/Lightricks/LTX-2.5
+- Código de Lightricks: https://github.com/Lightricks/LTX-2
+- Licencia: https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x
+- App Phosphene: https://phosphene.video
+- Requisitos en Mac: https://phosphene.video/mac-requirements
 - Benchmarks: https://phosphene.video/benchmarks/
-- Pack de 8 bits base: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-q8
+- Repositorio Phosphene: https://github.com/mrbizarro/Phosphene
+- Runtime MLX de referencia: https://github.com/dgrauet/ltx-2-mlx
+- Paquete 8-bit base: https://huggingface.co/Mrbizarro/ltx-2.5-mlx-q8

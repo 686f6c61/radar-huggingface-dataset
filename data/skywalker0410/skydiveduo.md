@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Skydive Duo es un modelo de voz a voz (speech-to-speech) en modo full-duplex desarrollado por Skywalker0410 (equipo academico; primer autor Qize Yu) que se construye sobre el modelo de lenguaje congelado Qwen/Qwen3.8-27B. Su propuesta central es un "puente latente diferenciable" (CrossLink) que conecta una torre de voz especializada con el LLM congelado sin necesidad de disponer de transcripcion textual intermedia: la torre de audio y el modelo de lenguaje intercambian estados ocultos a traves de un cuello de botella de bajo rango en cada capa acoplada, permitiendo que los gradientes atraviesen el LM congelado durante el entrenamiento.
+Skydive Duo es un modelo de voz a voz en modalidad full-duplex (escucha mientras habla) publicado por el usuario Skywalker0410 el 22 de diciembre de 2026. Se construye sobre el modelo de lenguaje congelado Qwen/Qwen3.8-27B, al que se acopla una torre de voz (speech tower) mediante un mecanismo de puente latente diferenciable denominado CrossLink. Su reclamo principal es que el usuario pueda interrumpir o corregir una respuesta a mitad de ruta y el modelo ajuste el rumbo sin perder el hilo conversacional.
 
-El modelo resuelve el problema de la conversacion por voz natural con interrupciones: puede escuchar mientras habla y reaccionar a correcciones a mitad de respuesta sin perder el hilo. Para ello reutiliza un unico LM congelado y una unica torre de voz repartidos en cuatro flujos independientes (S1 escucha, L1 razona, L2 planifica y controla el turno de palabra, S2 genera codigos de voz), cada uno con su propio historial. Segun el articulo, en los experimentos de 27B y 313B se actualizaron menos del 1 % de los parametros y, con la ruta de voz desactivada, los logits de texto del LM permanecen inalterados.
+El planteamiento tecnico es inusual: en lugar de reentrenar el LM, mantiene sus pesos congelados y aprende unicamente proyecciones de bajo rango que inyectan y extraen estados ocultos entre corrientes. Segun la model card, en los experimentos con modelos de 27B y 313B se actualiza menos del 1 % de los parametros y los logits de texto del LM permanecen inalterados cuando la ruta de voz esta desactivada.
 
-El repositorio contiene tres checkpoints de voz (Skydive Duo para full-duplex, Audio MoT para reconocimiento y sintesis, y EditX para dialogo hablado y continuacion de voz) que suman 26,29 GB. Es relevante ahora porque publica pesos, codigo y documentacion bajo CC0 1.0, lo que permite uso comercial sin atribucion de las contribuciones originales.
+El release incluye tres checkpoints de voz: Skydive Duo (interaccion full-duplex), Audio MoT (reconocimiento y sintesis) y EditX (renderizado de planes de texto y continuacion de voz). El autor indica que ha cancelado la publicacion del modelo de 15B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM congelado (Qwen/Qwen3.8-27B) acoplado mediante CrossLink (puente latente de bajo rango) a una torre de voz; cuatro flujos independientes en full-duplex (S1, L1, L2, S2) |
-| Parametros totales | No disponible de forma desglosada; el modelo base es de 27B y el articulo menciona experimentos de 27B y 313B |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | LM congelado (Qwen/Qwen3.8-27B) acoplado a torre de voz mediante puentes latentes diferenciables CrossLink de bajo rango; cuatro corrientes para full-duplex (S1, L1, L2, S2) |
+| Parametros totales | No disponible (repo de 26,5 GB; modelo base Qwen/Qwen3.8-27B) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | CC0 1.0 Universal (codigo, pesos y documentacion propios); los componentes de terceros y parametros heredados mantienen sus licencias originales |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | No disponible (solo se indica formato safetensors) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | CC0 1.0 Universal (contribuciones originales; componentes de terceros bajo sus licencias originales) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en CrossLink: un mecanismo que proyecta los estados ocultos a traves de un cuello de botella de bajo rango y los suma al flujo receptor en cada capa acoplada. Al ser diferenciable, permite propagar gradientes a traves del modelo de lenguaje congelado para entrenar unicamente el puente y la torre de voz, con menos del 1 % de parametros actualizados en los experimentos de 27B y 313B. El modelo Audio MoT intercambia estados ocultos mediante CrossLinks de bajo rango y predice texto y audio con cabezas separadas.
+CrossLink proyecta los estados ocultos a traves de un cuello de botella de bajo rango y los suma a la corriente receptora en cada capa acoplada. Los gradientes pueden atravesar el LM congelado para entrenar el puente. En el modelo full-duplex se reutilizan un unico LM congelado y una unica torre de voz en cuatro corrientes: S1 escucha audio entrante, L1 razona sobre el, L2 planifica la respuesta y decide cuando hablar, y S2 genera codigos de voz. Cada corriente mantiene su propio historial; ante una interrupcion del usuario, una compuerta silencia S2 mientras las cuatro historias siguen avanzando.
 
-En la variante full-duplex, un mismo LM congelado y una misma torre de voz se reutilizan en cuatro flujos con historiales independientes: S1 recibe el audio entrante, L1 razona sobre el, L2 planifica la respuesta y decide cuando hablar, y S2 produce los codigos de voz. Cuando el usuario interrumpe, una compuerta (gate) silencia S2 mientras los cuatro historiales siguen avanzando, lo que permite retomar la conversacion sin perder contexto. El articulo menciona tambien exploraciones en vision, generacion de video y control de robots. No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+No se proporcionan en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La card cita experimentos adicionales en vision, generacion de video y control de robots, aunque los checkpoints publicados en el repositorio son los tres de voz.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) y sintesis de texto a voz (TTS) mediante los checkpoints Audio MoT.
-- Conversacion de voz a voz en modo full-duplex: escucha mientras habla y gestiona interrupciones del usuario.
-- Control de turno de palabra mediante el flujo L2, que decide cuando emitir voz.
-- Razonamiento y respuesta a preguntas directamente desde el audio sin transcripcion intermedia; el articulo cita el ejemplo de responder "43" a "What is 17 plus 26?" con el flujo de escucha sin emitir texto.
-- Dialogo hablado y continuacion de voz con el checkpoint EditX.
-- Capacidades multilingues limitadas a ingles y chino.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio generativo distinto de voz ni modo de razonamiento explicito en la informacion disponible.
+- Speech-to-speech full-duplex: escucha audio mientras genera voz, con interrupciones y correcciones a mitad de respuesta.
+- Reconocimiento automatico de voz (checkpoint Audio MoT).
+- Sintesis de voz (text-to-speech) mediante torre de voz y codec DuoCodec.
+- Audio-to-audio como pipeline principal del repositorio.
+- Razonamiento transmitido a traves del puente sin transcripcion intermedia: la card relata que, con la corriente de escucha sin emitir texto, el modelo respondio "43" en voz alta a la pregunta "What is 17 plus 26?".
+- Soporte multilingue limitado a ingles y chino.
+- No se documenta soporte de tool calling, function calling ni uso agente en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente por voz con interrupciones: el modelo puede gestionar conversaciones telefonicas en las que el usuario corrige o interrumpe a mitad de respuesta, gracias a la compuerta que pausa S2 mientras los cuatro historiales siguen activos.
-- Asistentes de voz para manos libres: en entornos donde el usuario no puede usar pantalla ni teclado (conduccion, cocina, operacion de maquinaria), el modo full-duplex permite dialogos naturales en ingles o chino.
-- Transcripcion y sintesis integradas: el checkpoint Audio MoT sirve para pipelines de ASR y TTS con un unico modelo acoplado a un LM de 27B, reduciendo la fragmentacion de la pila de voz.
-- Sistemas de interpretacion y traduccion oral ingles-chino: la combinacion de ASR, razonamiento del LM y TTS permite traducir voz a voz en conversaciones entre hablantes de ambos idiomas.
-- Prototipado de agentes conversacionales de investigacion: al liberarse bajo CC0 1.0 y con pesos safetensors, es adecuado para experimentos academicos sobre acoplamiento de torres de voz a LMs congelados sin coste de licencia.
-- Continuacion de voz y edicion de dialogo hablado: el checkpoint EditX permite generar continuaciones coherentes de una intervencion hablada, util en doblaje asistido o generacion de podcasts sinteticos.
-- Evaluacion de tecnicas de puente latente: el codigo y los pesos permiten reproducir los experimentos de CrossLink del articulo y comparar el efecto de activar o desactivar el puente.
+- Interaccion de voz full-duplex en tiempo real: el modelo puede gestionar turnos con interrupciones del usuario, algo util en asistentes conversacionales donde el usuario corrige sobre la marcha.
+- Transcripcion y sintesis en una unica tuberia: el checkpoint Audio MoT combina ASR y TTS, simplificando el despliegue de un asistente de voz en un idioma (ingles o chino).
+- Pruebas de investigacion sobre acoplamiento multimodales sin reentrenar el LM: CrossLink permite experimentar con un LM congelado y actualizar menos del 1 % de los parametros, lo que reduce coste computacional frente a un fine-tuning completo.
+- Prototipos de asistencia de voz con correccion en curso: el modelo puede pausar su voz, procesar una rectificacion y continuar sin perder el historial de las cuatro corrientes.
+- Edicion y continuacion de planes de texto con EditX: renderizado de planes textuales y continuacion de audio a partir de estos.
+- Evaluacion academica de arquitecturas de puente latente: el diseño de bajo rango inyectado por capa permite ablaciones sobre el numero de capas acopladas y el rango del puente.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +52,23 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 26,29 GB (tres checkpoints), pero la model card indica que se descargue solo la rama necesaria; el checkpoint full-duplex se apoya en un LM base de 27B, por lo que la VRAM requerida para inferencia es la de un modelo de ese tamano mas la torre de voz.
-- VRAM estimada para inferencia: no disponible de forma explicita; como referencia orientativa, un LM de 27B en precision de 16 bits requiere del orden de 54 GB solo para pesos, y en cuantizacion de 8 bits alrededor de 27 GB, sin contar la torre de voz ni las cache de los cuatro flujos.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria esperar despliegue en A100 80 GB o H100, y no es viable en GPU de consumo de 24 GB sin cuantizacion agresiva.
-- Cabe en consumer GPU: no disponible; con el LM base de 27B no se espera que quepa en RTX 4090 (24 GB) sin cuantizacion de 4 bits y aun asi con margen muy ajustado.
-- Opciones de despliegue: la model card indica `inference: false` y remite a un loader propio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- El repositorio ocupa 26,5 GB en safetensors; la VRAM necesaria para inferencia no esta documentada.
+- No se indican GPUs recomendadas ni si cabe en GPUs de consumo.
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencias o throughput estimados.
+- La etiqueta `inference: false` en la model card sugiere que el autor no garantiza inferencia directa mediante el pipeline automatico de Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Full-duplex | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Skydive Duo | Base LM de 27B + torre de voz | No disponible | Si (cuatro flujos, gate de interrupcion) | CC0 1.0 (propios) | Hugging Face, ModelScope, GitHub |
-| Moshi (Kyutai) | No disponible en esta informacion | No disponible | Si | No disponible en esta informacion | No disponible en esta informacion |
-| GPT-4o Realtime | No disponible | No disponible | Si | Propietaria | API |
-
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada para establecer una comparativa cuantitativa rigurosa.
+No disponible. No se identifican en la informacion modelos equivalentes de voice-to-voice full-duplex con acoplamiento latente diferenciable para comparar parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ingles y chino; no se documenta soporte de castellano.
-- La longitud de contexto no esta publicada, lo que dificulta dimensionar conversaciones largas en produccion.
-- Riesgo de alucinacion: al ser un LM de 27B acoplado a voz, la generacion de respuestas factuales puede contener errores; el articulo no reporta tasas de alucinacion.
-- La model card marca `inference: false` y el despliegue depende de un loader propio, por lo que no hay integracion estandar con servidores de inferencia habituales.
-- La licencia CC0 1.0 cubre solo las contribuciones originales; los parametros heredados de Qwen/Qwen3.8-27B y los componentes de terceros siguen sujetos a sus licencias originales, que deben revisarse antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria publicada.
-- No se documentan sesgos conocidos, pero al entrenarse sobre datos de habla en ingles y chino es esperable un sesgo hacia esos idiomas y acentos.
-- No se especifican requisitos de hardware ni latencias, lo que complica la planificacion de despliegues en tiempo real.
+- Solo se soportan ingles y chino; no hay soporte documentado para castellano ni otros idiomas.
+- El modelo base Qwen/Qwen3.8-27B conserva sus sesgos y riesgos de alucinacion originales; el puente latente no los mitiga documentalmente.
+- La licencia CC0 1.0 cubre las contribuciones originales del autor, pero "los componentes de terceros y los parametros heredados permanecen sujetos a sus terminos de licencia originales", lo que exige revisar la licencia de Qwen3.8-27B antes de uso comercial.
+- La publicacion del modelo de 15B fue cancelada y sus archivos retirados del release, lo que evidencia inestabilidad en la disponibilidad del artefacto.
+- No hay datos de cuantizacion, contexto maximo, latencia ni resultados de benchmark publicados, por lo que el despliegue en produccion requiere evaluacion propia.
+- El uso de `inference: false` implica que no hay pipeline automatico habilitado en Hugging Face; habria que recurrir al codigo del repositorio para ejecutar el modelo.
 
 ## Enlaces
 
@@ -88,7 +77,7 @@ No se dispone de datos de benchmarks ni de especificaciones detalladas de altern
 - Pagina del proyecto: https://skywalker-yqz.github.io/SkydiveDuo/
 - Repositorio GitHub: https://github.com/Skywalker-yqz/SkydiveDuo
 - Repositorio DuoCodec: https://github.com/Skywalker-yqz/DuoCodec
-- Articulo arXiv: https://arxiv.org/abs/2612.27098
-- PDF del articulo: https://arxiv.org/pdf/2612.27098
+- Paper (arXiv): https://arxiv.org/abs/2612.27098
+- PDF del paper: https://arxiv.org/pdf/2612.27098
 - Muestras de voz: https://skywalker-yqz.github.io/SkydiveDuo/#listen
 - Licencia: https://huggingface.co/Skywalker0410/SkydiveDuo/blob/main/LICENSE

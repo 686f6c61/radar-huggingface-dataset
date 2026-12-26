@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix es un artefacto de cuantización y empaquetado del modelo NVIDIA Qwen3.8-Flash-Next-FP4-Local, publicado por el usuario wallawalla47. No es un modelo nuevo, sino una conversión de un checkpoint de NVIDIA a un formato propio (`infernix`) para el motor de inferencia Infernix, un motor en C++/CUDA desarrollado por el mismo autor. El objetivo declarado es ejecutar un modelo MoE de gran tamaño en una única GPU de consumo (RTX 5090, 32 GB de VRAM) apoyándose en RAM del host, caché de expertos en VRAM y lectura de la tabla n-gram desde NVMe.
+Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix es un artefacto cuantizado y empaquetado para el motor de inferencia Infernix, desarrollado por el usuario de Hugging Face wallawalla47 a partir del checkpoint NVIDIA Qwen3.8-Flash-Next-FP4-Local. Se trata de una destilación con conciencia de cuantización de Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) multimodal de 48 capas con 512 expertos enrutados por capa, selección top-10 y un drafter MTP integrado, que NVIDIA preparó para ejecutarse en una única GPU RTX 5090 de 32 GB.
 
-El modelo base es una destilación con cuantización consciente (quantization-aware distillation) de Qwen3.8-Flash-Next, con 48 capas, 512 expertos enrutados por capa y top-10 de selección, más un drafter MTP y un módulo de visión. El artefacto ocupa 106,8 GB repartidos en tres ficheros `.infernix` y un volumen n-gram de 29,1 GB. La conversión es bit-exacta para los expertos NVFP4, las proyecciones MXFP8 y la tabla n-gram; solo el drafter MTP se recuantiza.
+El valor diferencial del artefacto es su empaquetado específico: los 24.576 expertos enrutados residen en memoria RAM del host anclada (pinned), una caché en VRAM mantiene los más calientes, la CPU calcula parte de los fallos de cada capa y la tabla PLE de n-gramas de 29 GB se lee desde un NVMe. La conversión es bit-exacta respecto al checkpoint de NVIDIA para los expertos NVFP4, las proyecciones MXFP8 y la tabla de n-gramas, y solo re-cuantiza el drafter MTP.
 
-Su relevancia es práctica: demuestra una vía para servir modelos MoE de decenas de miles de expertos en hardware de consumo mediante una combinación de offload a RAM, caché selectiva y cuantización NVFP4/MXFP8 en Blackwell. La licencia es la NVIDIA Open Model Agreement (etiquetada como `other` en Hugging Face), con restricciones que conviene revisar antes de cualquier uso comercial.
+Es relevante ahora porque demuestra una vía práctica para servir un MoE multimodal de escala muy superior a la VRAM de una GPU de consumo, con decodificación especulativa opcional (DFlash2) y soporte de contexto largo. El propio autor advierte que el trabajo es amateur, generado en gran parte con IA, y que puede no estar completo ni ser del todo preciso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (48 capas, 512 expertos enrutados por capa, top-10) con drafter MTP y visión; proyecciones GDN y de atención |
-| Parametros totales | no disponible (24.576 expertos enrutados en total; tamaño del repo 106,8 GB) |
-| Parametros activos | no disponible (top-10 sobre 512 expertos por capa) |
-| Longitud de contexto | 262.144 tokens (valor de ejemplo en el comando de ejecución de la model card) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, MLP de visión, merger y tabla n-gram), MXFP8 (proyecciones GDN, atención e indexer, expertos compartidos), BF16 (activaciones por defecto, proyecciones a/b de GDN y atención de visión), FP32 (normas entrenadas); copias 2-bit del LM head y del proposal head; opción `--expert-a4-activations` para activaciones de 4 bits |
-| Idiomas soportados | no disponible |
-| Licencia | NVIDIA Open Model Agreement (`other`); el repositorio incluye además Qwen Community License 1.0 en `LICENSE` |
-| Formato de pesos | `.infernix` (tres partes: 32 GB + 32 GB + 13,38 GB), `.ngram` (29,13 GB), `.conversion.json`, `loop-adapter/` |
+| Arquitectura | Transformer MoE (48 capas, 512 expertos enrutados por capa, top-10) con MTP drafter y visión |
+| Parametros totales | no disponible (24.576 expertos enrutados en total) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 262.144 tokens (configurado con `--max-context 262144`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados y tabla de n-gramas), MXFP8 (proyecciones GDN, atención e indexador, expertos compartidos), BF16 (proyecciones a/b de GDN y atención de visión), FP32 (normas entrenadas), 2-bit (copias del LM head y del proposal head) |
+| Idiomas soportados | no disponibles |
+| Licencia | nvidia-open-model-agreement (con Qwen Community License 1.0 en LICENSE/NOTICE) |
+| Formato de pesos | infernix dividido en 3 partes (00001/00002/00003, 77,4 GB) + volumen `.ngram` (29,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE multimodal con 48 capas y 512 expertos enrutados por capa, de los cuales se activan los 10 mejores (top-10), lo que da un total de 24.576 expertos enrutados. Incorpora además un drafter MTP (multi-token prediction) para decodificación especulativa, un módulo de visión con MLP y merger, proyecciones GDN (gated delta network) y proyecciones de atención con indexer. El modelo base es una destilación con cuantización consciente de Qwen3.8-Flash-Next realizada por NVIDIA; la model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Arquitectura MoE multimodal de 48 capas con 512 expertos enrutados por capa y selección top-10, un drafter MTP y torre de visión. El checkpoint de NVIDIA es una destilación con conciencia de cuantización de Qwen3.8-Flash-Next. El empaquetado para Infernix reubica los 24.576 expertos enrutados en RAM anclada del host, usa una caché en VRAM para los expertos calientes, reparte el cálculo de los fallos en CPU y lee la tabla PLE de n-gramas (320.001.536 filas NVFP4, 29,1 GB) desde un NVMe en bloques aleatorios de 4 KiB.
 
-La innovación técnica del artefacto está en el empaquetado y la ejecución, no en el entrenamiento. La conversión preserva literalmente los códigos NVFP4 y las escalas de bloque de los expertos, las palabras MXFP8 de las proyecciones y las filas NVFP4 de la tabla n-gram; la verificación con `tools.flash_next.verify_artifact` reporta 24.576 expertos, 1.616 tensores y 320.001.536 filas n-gram sin discrepancias. Solo se recuantiza el drafter MTP (1.556 tensores) y se añaden un proposal head y copias 2-bit del LM head para los "screened heads" experimentales de Infernix. El motor reparte los expertos entre RAM del host fijada (pinned), una caché de expertos calientes en VRAM, cálculo parcial en CPU de los fallos de caché por capa y lectura aleatoria en bloques de 4 KiB de la tabla n-gram desde NVMe. Se soporta además el drafter DFlash2 de Inco AI (776 MB), que según la model card decodifica entre un 8 % y un 11 % más rápido que el MTP propio, y hasta un 26 % en código muestreado.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Sí se documenta la innovación de empaquetado: la conversión es bit-exacta (24.576 expertos, 1.616 tensores y 320.001.536 filas de n-gramas sin discrepancias y sin redondeo), solo se re-cuantiza el drafter MTP (1.556 tensores) y se añaden el proposal head del MTP (`--lm-head-draft`) más copias de 2 bits del LM head y el proposal head (273 MB) para los "screened heads" experimentales de Infernix. Los expertos enrutados usan por defecto activaciones BF16; `--expert-a4-activations` los ejecuta con activaciones de 4 bits a las escalas calibradas por NVIDIA.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Procesamiento de imagen y texto (`image-text-to-text`), con módulo de visión cuantizado en NVFP4.
-- Razonamiento y matemáticas: no hay datos específicos en la información disponible, pero el pipeline multimodal y el tamaño del modelo son compatibles con tareas de razonamiento.
-- Generación de código: la model card menciona explícitamente el muestreo de código en el contexto del drafter DFlash2.
-- Decodificación especulativa mediante drafter MTP propio y, opcionalmente, DFlash2.
-- Contexto largo de hasta 262.144 tokens según el comando de ejemplo.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio está vacío.
+- Generación de texto conversacional multi-turno con contexto muy largo (hasta 262.144 tokens).
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`, torre de visión con MLPs NVFP4 y merger).
+- Razonamiento y decodificación de código (el drafter DFlash2 reporta 26 % más rápido en código muestreado).
+- Decodificación especulativa: drafter MTP propio y drafter externo DFlash2 (`--spec dflash2 --draft-model`).
+- Cuantización NVFP4/MXFP8 orientada a GPU Blackwell (RTX 5090).
+- Modo "screened heads" experimental para puntuar filas del LM head desde copias de 2 bits.
+- Tool calling / function calling y capacidades de agente: no disponibles en la información proporcionada.
+- Idiomas adicionales al inglés: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande en una RTX 5090: el artefacto está diseñado para ejecutarse en una única GPU de 32 GB con offload a RAM y NVMe, lo que permite probar un modelo de 106,8 GB en hardware de consumo.
-- Investigación sobre cuantización NVFP4 y MXFP8: al ser una conversión bit-exacta con informe de conversión (`conversion.json`), sirve para estudiar el impacto de formatos de bloque y escalas en modelos MoE.
-- Evaluación de decodificación especulativa: permite comparar el drafter MTP integrado con el drafter DFlash2 externo usando `--spec dflash2 --draft-tokens auto`.
-- Desarrollo de motores de inferencia: el formato `.infernix` y el motor Infernix son un caso de estudio de gestión de expertos fuera de VRAM, caché de expertos calientes y cálculo en CPU.
-- Asistentes multimodales con contexto largo: el pipeline `image-text-to-text` y la ventana de 262.144 tokens permiten conversaciones con documentos o imágenes extensas, siempre que el hardware lo soporte.
-- Prototipado de aplicaciones de visión-lenguaje: el módulo de visión cuantizado en NVFP4 y el merger permiten tareas de descripción de imagen y respuesta a preguntas visuales.
-- Benchmarking de "screened heads": las copias 2-bit del LM head y del proposal head permiten experimentar con puntuación aproximada de filas y cálculo exacto solo de las mejores.
+- Asistente conversacional de contexto largo: el modelo admite hasta 262.144 tokens de contexto, lo que permite mantener conversaciones muy extensas o procesar documentos enteros sin truncar; encaja en entornos donde la VRAM es limitada pero se dispone de RAM abundante y un NVMe rápido.
+- Análisis de documentos con imágenes: el pipeline `image-text-to-text` permite alimentar capturas, escaneos o gráficos junto con texto para extracción de información o resúmenes, siempre que la torre de visión NVFP4 sea de utilidad suficiente.
+- Generación de código asistida con decodificación especulativa: combinando el drafter DFlash2 se obtiene un 8-11 % de velocidad extra (hasta 26 % en código muestreado), útil en asistentes de programación locales sobre una RTX 5090.
+- Prototipado e investigación de cuantización: el artefacto ofrece la opción de activaciones de 4 bits en expertos (`--expert-a4-activations`) frente a BF16 por defecto, ideal para comparar fidelidad y rendimiento en estudios de cuantización.
+- Experimentos de inferencia single-GPU para MoE de gran escala: sirve como banco de pruebas para evaluar políticas de caché de expertos en VRAM, distribución CPU/GPU y lectura de tablas de n-gramas desde NVMe.
+- Servicio local de chat con concurrencia limitada: la línea de arranque recomienda `--max-concurrency 2` y `--kv-dtype int8`, adecuado para un usuario o un pequeño grupo en una máquina de escritorio con RTX 5090.
+- Evaluación de "screened heads": los usos experimentales del proposal head y las copias de 2 bits permiten investigar técnicas de poda de vocabulario en la cabeza de salida.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-Los únicos datos de rendimiento que aparecen son relativos a la decodificación especulativa: DFlash2 decodifica entre un 8 % y un 11 % más rápido que el drafter MTP propio con `--draft-tokens auto`, y hasta un 26 % en código muestreado. No hay cifras absolutas de latencia ni throughput.
-
 ## Requisitos de hardware
 
-- VRAM: el modelo está pensado para una RTX 5090 de 32 GB. El repo ocupa 106,8 GB; el volumen n-gram (29,13 GB) se lee desde NVMe y los 24.576 expertos residen en RAM del host, con una caché de expertos calientes en VRAM.
-- GPU recomendadas: RTX 5090 (Blackwell, 32 GB) es el objetivo declarado por los tags `blackwell` y `rtx-5090`. No se indican otras GPU compatibles.
-- Cabe en GPU de consumo: sí, en RTX 5090, con apoyo obligado de RAM del host y NVMe.
-- Almacenamiento: los tres ficheros `.infernix` (77,38 GB en total) en un mismo directorio; el `.ngram` (29,13 GB) en una unidad NVMe por el acceso aleatorio en bloques de 4 KiB.
-- Despliegue: motor Infernix (`infernix-serve`), build de GitHub `main` en el commit `51bdd498` o posterior. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Opciones de ejecución relevantes: `--kv-dtype int8`, `--max-context 262144`, `--max-concurrency 2`, `--vram-past-budget` (en Windows), `--expert-a4-activations` y `--lm-head-draft`.
-- Latencia y throughput: no disponibles.
+- GPU: una RTX 5090 de 32 GB (arquitectura Blackwell) es el objetivo declarado; también requiere Infernix compilado desde GitHub `main` en commit `51bdd498` o posterior para ejecutar las MLPs de visión en NVFP4.
+- VRAM: el modelo completo no cabe en 32 GB; los expertos se sirven desde RAM anclada del host, con una caché en VRAM para los más calientes. Se recomienda `--kv-dtype int8` y `--max-context 262144`.
+- RAM del host: no disponible en cifras exactas, pero debe alojar los 24.576 expertos enrutados anclados.
+- Almacenamiento: NVMe para el volumen `.ngram` de 29,1 GB, leído en bloques aleatorios de 4 KiB; los tres ficheros `.infernix` suman 77,4 GB y deben residir en un mismo directorio.
+- Despliegue: motor Infernix (`infernix-serve`), con descarga vía `hf download`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Decodificación especulativa: drafter DFlash2 opcional (776 MB) con `--spec dflash2 --draft-model`, que mejora la velocidad entre un 8 % y un 11 % (26 % en código muestreado).
+- Latencia y throughput absolutos: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix | no disponible (24.576 expertos enrutados, top-10) | 262.144 tokens (ejemplo de ejecución) | `.infernix` / Infernix | NVIDIA Open Model Agreement | Hugging Face, 201 descargas, 11 likes |
-| nvidia/Qwen3.8-Flash-Next-FP4-Local | no disponible | no disponible | checkpoint NVIDIA | NVIDIA Open Model Agreement | Hugging Face (modelo base) |
-| Qwen3.8-Flash-Next-DFlash2-Infernix | drafter de 776 MB | no aplica (drafter) | `.infernix` / Infernix | no disponible | Hugging Face (drafter complementario) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix (este) | no disponible (MoE 48 capas, 512 expertos/capa, top-10) | hasta 262.144 | nvidia-open-model-agreement | Hugging Face (repo infernix, 106,8 GB) |
+| nvidia/Qwen3.8-Flash-Next-FP4-Local (base) | mismos que el anterior | no disponible | nvidia-open-model-agreement | Hugging Face |
+| Huihui-Qwen3.8-Flash-Next-abliterated-FP4-Local-Infernix | no disponible | no disponible | nvidia-open-model-agreement | Hugging Face (variante abliterated del mismo linaje) |
+| Qwen3.8-Flash-Next-DFlash2-Infernix (drafter complementario) | 776 MB | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La propia model card advierte de que el artefacto, la receta de conversión, el motor y buena parte de la documentación se hicieron con IA (mayoritariamente Claude Opus 5.5) y que es trabajo de aficionado, probablemente incompleto o no del todo exacto.
-- Licencia NVIDIA Open Model Agreement: es necesario revisar sus términos antes de cualquier uso comercial; el repositorio incluye también Qwen Community License 1.0, lo que añade condiciones adicionales.
-- Dependencia fuerte de un motor propio (Infernix) y de una versión concreta (commit `51bdd498` o posterior); no hay soporte en ecosistemas estándar como vLLM, llama.cpp u Ollama.
-- Requiere RAM del host amplia, NVMe para la tabla n-gram y una RTX 5090; el rendimiento depende de la tasa de aciertos de la caché de expertos y de la velocidad de la CPU en los fallos.
-- La opción `--expert-a4-activations` cambia la salida respecto al comportamiento por defecto de NVIDIA; hay que documentar qué modo se usa en producción.
-- El campo de idiomas está vacío y no hay información sobre sesgos, alucinación o cobertura lingüística.
-- No hay benchmarks publicados, por lo que no se puede validar la calidad frente a alternativas.
-- El drafter MTP se recuantiza en la conversión, a diferencia del resto de componentes, que son bit-exactos.
-- El repositorio tiene pocas descargas (201) y likes (11), lo que sugiere un uso limitado y poca validación comunitaria.
+- El propio autor declara que el artefacto y la receta se hicieron con IA (principalmente Claude Opus 5.5) y que es trabajo amateur, probablemente incompleto y no del todo preciso.
+- Uso comercial restringido por la NVIDIA Open Model Agreement y la Qwen Community License 1.0: revisar ambos textos antes de desplegar en producción.
+- Dependencia dura del motor Infernix (C++/CUDA) y de una build reciente de `main`; no es portable a otros runners.
+- Requiere hardware muy específico (RTX 5090/Blackwell), RAM del host abundante y un NVMe dedicado para la tabla de n-gramas.
+- El modo `--expert-a4-activations` altera la salida respecto al comportamiento por defecto en BF16; no es intercambiable sin revalidar.
+- Los "screened heads" son experimentales y pueden introducir diferencias frente a la cabeza completa.
+- Riesgo de alucinación no evaluado en la información disponible; idiomas soportados no disponibles.
+- Tamaño del repositorio grande (106,8 GB) y descarga lenta; conviene comprobar espacio antes de descargar.
+- El autor indica que el artefacto se actualizó el 2026-10-24 y requiere commits concretos de Infernix; builds anteriores fallan al ejecutar visión en NVFP4.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix
-- Modelo base: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local
-- Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Drafter DFlash2 empaquetado para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
-- Drafter DFlash2 original de Inco AI: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Tablas n-gram alternativas: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix#ple-n-gram-tables
+- Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix
+- Modelo base NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local
+- Motor Infernix (GitHub): https://github.com/Wallawalla47/Infernix
+- Drafter DFlash2 para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
+- Drafter DFlash2 (Inco AI): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Tablas PLE de n-gramas: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix#ple-n-gram-tables
 - Licencia NVIDIA Open Model Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-agreement/
+- Variante abliterated: https://www.orcarouter.ai/de/models/wallawalla47/huihui-qwen3.8-flash-next-abliterated-fp4-local-infernix

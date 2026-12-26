@@ -2,84 +2,93 @@
 
 ## Resumen
 
-EX-AI-STT-10M-Persian es un modelo de reconocimiento automático del habla (ASR) para persa desarrollado por EXAiStudio, entrenado desde cero sin partir de pesos preentrenados de ningún modelo de voz. Convierte audio de habla persa en texto persa mediante una arquitectura Wav2Vec2 con decodificador CTC. El modelo tiene aproximadamente 9 millones de parámetros reales (el nombre "10M" es un redondeo) y un tamaño de archivo de unos 36 MB en `model.safetensors`.
+EX-AI-STT-10M-Persian es un modelo de reconocimiento automático del habla (ASR) para persa (farsi) desarrollado por EXAiStudio. Convierte audio hablado en persa a texto escrito en persa y se entrenó desde cero, sin partir de pesos preentrenados de ningún otro modelo de voz. Su nombre comercial indica "10M", aunque el recuento real de pesos en el Hub es de 9.606.309 parámetros (unos 9 millones).
 
-Se trata de un modelo de investigación, no de producción: fue entrenado sobre los primeros 8000 ejemplos del dataset `pymmdrza/Common-Voice-Speech-26.0-Persian-Clean` (que contiene 33 452 ejemplos en total), en 6 etapas (V1 a V6) con un total de 26 épocas sobre los mismos 8000 ejemplos, empleando una NVIDIA Tesla T4 de 16 GB durante aproximadamente 7 horas. Su relevancia radica en ser un modelo muy ligero (36 MB) y de licencia MIT, útil para prototipado y experimentación en ASR persa con recursos mínimos.
+La arquitectura es Wav2Vec2 con decodificador CTC (clase Wav2Vec2ForCTC) y trabaja con audio mono a 16 kHz. El repositorio ocupa aproximadamente 0,1 GB, con un fichero model.safetensors de unos 36 MB, lo que lo hace muy ligero para experimentación en local.
 
-La entrada debe ser audio mono a 16 kHz y la salida es texto persa mediante decodificación CTC. Soporta exclusivamente persa (`fa`); no está entrenado para inglés ni otros idiomas.
+Su relevancia es acotada: se trata de un modelo de investigación presentado por el autor como una versión final (V6) de una serie de seis etapas de entrenamiento. No está pensado para producción ni para decisiones críticas, sino para aprendizaje, pruebas y prototipado de transcripción de persa. Se publica bajo licencia MIT y solo admite el idioma persa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Wav2Vec2 con decodificador CTC (Wav2Vec2ForCTC) |
-| Parametros totales | 9 606 309 (aproximadamente 9 M; "10M" es un redondeo) |
+| Parametros totales | 9.606.309 (nombre comercial "10M") |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo ASR; la ventana depende de la longitud del audio de entrada, no se especifica) |
-| Tipos de cuantizacion | No disponible (se distribuye en safetensors y ONNX; no se detallan cuantizaciones) |
-| Idiomas soportados | Persa (`fa`) únicamente |
+| Longitud de contexto | No disponible (modelo de ASR basado en frames de audio; no se documenta ventana de entrada) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos en safetensors y ONNX; no se documentan cuantizaciones concretas) |
+| Idiomas soportados | Persa (fa) únicamente |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors, ~36 MB) y ONNX |
+| Formato de pesos | safetensors (model.safetensors, ~36 MB); también exportación ONNX |
+| Entrada de audio | Mono, 16 kHz (WAV) |
+| Salida | Texto persa mediante decodificación CTC |
+| Dataset de entrenamiento | pymmdrza/Common-Voice-Speech-26.0-Persian-Clean (primeros 8000 ejemplos del split train) |
+| Hardware de entrenamiento | NVIDIA Tesla T4 (16 GB) |
+| Tiempo total de entrenamiento | ~7 horas (etapas V1 a V6) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Wav2Vec2ForCTC entrenado desde cero, sin utilizar pesos preentrenados de ningún modelo de voz. La arquitectura combina un extractor de características convolucional con un transformer codificador y una cabeza de clasificación CTC para la transcripción directa de secuencias de audio a texto. La frecuencia de muestreo esperada es de 16 kHz, con entrada mono en WAV.
+El modelo es un Wav2Vec2 con cabeza CTC y se entrenó desde cero, sin inicializar a partir de un modelo de voz preentrenado. La entrada es audio mono a 16 kHz y la salida se obtiene decodificando los logits CTC del vocabulario persa del modelo. No se documentan innovaciones adicionales como decodificación especulativa, atención lineal ni arquitecturas híbridas.
 
-El entrenamiento se realizó en 6 etapas consecutivas (V1 a V6), donde cada etapa continuaba el entrenamiento desde el modelo final de la anterior. V1 fue de 1 época y V2 a V6 de 5 épocas cada una, sumando 26 épocas totales sobre los mismos 8000 ejemplos del split de entrenamiento de `pymmdrza/Common-Voice-Speech-26.0-Persian-Clean`. El hardware empleado fue una NVIDIA Tesla T4 de 16 GB, con un tiempo total de entrenamiento de aproximadamente 7 horas para todas las etapas. No se menciona el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El entrenamiento se repartió en seis etapas encadenadas (V1 a V6): cada etapa continuó desde el modelo final de la anterior. V1 supuso 1 época y de V2 a V6 se hicieron 5 épocas por etapa, para un total de 26 épocas sobre los mismos 8000 ejemplos. La fuente es el dataset pymmdrza/Common-Voice-Speech-26.0-Persian-Clean, que en su versión original contiene 33.452 ejemplos; el autor usó solo los primeros 8000 del split de entrenamiento. Todo el proceso se ejecutó en una Tesla T4 de 16 GB durante unas 7 horas. La información disponible no indica si se aplicó RLHF, DPO u otros ajustes de preferencias.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) para persa: transcripción de audio persa a texto persa mediante CTC.
-- Entrada de audio mono a 16 kHz en formato WAV.
-- Decodificación CTC directa (sin modelo de lenguaje externo mencionado).
-- Salida en texto persa.
-- No soporta otros idiomas distintos del persa.
-- No se menciona soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada más allá del ASR ni modo de razonamiento (thinking mode).
-- Capacidad multilingüe: no disponible (solo persa).
+- Reconocimiento automático del habla (ASR) orientado a transcripción de persa hablado a texto persa.
+- Decodificación CTC sobre audio mono a 16 kHz.
+- Carga mediante la librería transformers, con pipeline de ASR o con processor y modelo直接 (Wav2Vec2ForCTC).
+- Exportación ONNX disponible en el repositorio, además de safetensors.
+- Uso en modo investigación: resultados correctos en frases cortas, claras y limpias de persa, como muestran los ejemplos de la model card.
+- No dispone de soporte multilingüe, ni de tool calling, ni de visión, ni de capacidades de agente o razonamiento multi-paso: es exclusivamente un modelo de reconocimiento de voz.
+- No es un modelo conversacional y no tiene modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Prototipado de ASR persa: el modelo permite construir rápidamente una demo de transcripción de voz a texto en persa con solo 36 MB de pesos, adecuado para validar pipelines de audio antes de invertir en modelos mayores.
-- Investigación académica sobre entrenamiento desde cero: sirve como referencia reproducible para estudiar cómo se comporta un Wav2Vec2 pequeño entrenado con 8000 ejemplos y 26 épocas en un idioma concreto.
-- Transcripción de notas de voz cortas y limpias: para audios breves de habla persa clara, el modelo puede generar transcripciones utilizables con revisión manual posterior.
-- Aplicaciones educativas de aprendizaje de persa: integración en herramientas que conviertan ejercicios de pronunciación en texto para comparar con la referencia.
-- Evaluación de calidad de datasets de voz persa: usar el modelo para transcribir muestras y detectar discrepancias con las etiquetas del dataset como control de calidad aproximado.
-- Experimentación con despliegue ligero: al caber en CPU y en GPUs de gama baja, permite probar pipelines de inferencia (transformers, ONNX) en entornos con recursos limitados.
-- Base para fine-tuning posterior: al estar entrenado desde cero y con licencia MIT, puede servir como punto de partida para ajustes con datos propios de habla persa.
+- Prototipado de transcripción de persa: cargar el modelo con transformers y transcribir ficheros WAV mono de 16 kHz para evaluar la viabilidad de un pipeline ASR en persa antes de optar por un modelo mayor.
+- Ejercicio académico de entrenamiento desde cero: replicar el esquema de seis etapas (V1 a V6) sobre los mismos 8000 ejemplos de Common Voice en una GPU de 16 GB como la Tesla T4, con un coste aproximado de 7 horas de entrenamiento.
+- Validación de infraestructura de ASR: exportar los pesos a ONNX e integrarlos en un servicio de transcripción local para medir latencia, precisión y consumo en entornos sin acceso a modelos de voz más pesados.
+- Investigación sobre reconocimiento de habla de bajo recurso: usar el modelo como línea base ligera (menos de 10 millones de parámetros) al comparar técnicas de augmente de datos o currículos de entrenamiento en persa.
+- Etiquetado asistido preliminar: transcribir automáticamente fragmentos cortos y limpios de audio persa para una primera revisión manual, dado que el propio autor recomienda comprobar siempre la salida en casos importantes.
+- Demostraciones y pruebas de concepto educativas: servir el modelo en un script sencillo con el pipeline de transformers para mostrar a estudiantes cómo funciona un sistema CTC de extremo a extremo en un idioma distinto del inglés.
+- Filtrado de corpus de audio persa: ejecutar transcripciones rápidas para detectar audios vacíos, ruidosos o fuera de dominio antes de pasarlos a un sistema ASR de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente muestra 5 ejemplos de transcripción donde la salida coincide total o parcialmente con la referencia (por ejemplo, "خب تو چیکار می کنی" transcrito exactamente, y casos con errores como "زاهر" en lugar de "ظاهر" o "تفقیقات" en lugar de "تحقیقات"), sin métricas agregadas como WER o CER.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card incluye una tabla de ejemplos de transcripción, pero no es un conjunto de evaluación: algunos de los cinco pares mostrados contienen diferencias entre referencia y salida (por ejemplo, "ظاهر" transcrito como "زاهر" y "تحقیقات" como "تفقیقات"), y el autor no reporta métricas agregadas como WER o CER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con ~9 M de parámetros y pesos de ~36 MB, la inferencia cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU moderna sirve; el propio entrenamiento se realizó en una NVIDIA Tesla T4 de 16 GB, muy por encima de lo necesario para inferencia.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer (incluso integradas) y en CPU.
-- Opciones de despliegue: transformers (pipeline o processor + model), ONNX (el repo incluye formato ONNX), y cualquier runtime compatible con safetensors/ONNX; no se mencionan vLLM, llama.cpp ni Ollama (no aplican a este tipo de modelo ASR).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera baja latencia, pero no hay cifras publicadas.
+- VRAM para inferencia: no disponible de forma oficial; con 9,6 millones de parámetros y un fichero de unos 36 MB, el modelo cabe holgadamente en cualquier GPU de consumo actual y en memoria de CPU.
+- GPU recomendadas: no hay requisitos documentados para inferencia. Para entrenamiento, la model card indica una NVIDIA Tesla T4 de 16 GB.
+- Cabe en GPU de consumo: sí, por el tamaño de pesos (aproximadamente decenas de MB en precisión completa y menos con cuantización a 8 bits o 16 bits), aunque no se enumeran modelos concretos probados.
+- Opciones de despliegue: transformers (pipeline de ASR y Wav2Vec2ForCTC); también hay pesos en ONNX disponibles en el repositorio. No se documenta soporte específico en llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni comparativas con otros modelos en la información disponible. Como referencia estructural, este modelo (~9 M de parámetros, Wav2Vec2 CTC, solo persa, MIT) es de escala mucho menor que los modelos ASR multilingües habituales tipo Whisper (que parten de cientos de millones de parámetros y soportan muchos idiomas), pero no se dispone de cifras comparativas de rendimiento en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables ni resultados de evaluación que permitan contrastar este modelo con alternativas de la misma categoría o tamaño.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EX-AI-STT-10M-Persian | ~9 M | No disponible | Persa | MIT | Hugging Face (EXAiStudio) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EX-AI-STT-10M-Persian | 9.606.309 | No disponible | Sin benchmarks publicados | MIT | Hugging Face (EXAiStudio) |
+| Alternativa comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no de producción: el autor indica explícitamente que no debe usarse para decisiones médicas, legales, de seguridad o de alto riesgo.
-- Entrenado con solo 8000 ejemplos y 26 épocas: la cobertura de vocabulario, acentos y condiciones acústicas es limitada.
-- Funciona mejor con habla persa clara, corta y limpia; puede fallar con audio ruidoso, habla rápida, acentos marcados, audio largo, solapamiento de hablantes, música, números, nombres propios y palabras poco frecuentes.
-- Puede omitir o repetir caracteres en la transcripción.
-- Solo persa: el audio en otros idiomas produce salidas no fiables.
-- La calidad de salida depende fuertemente de la calidad del audio de entrada.
-- Licencia MIT: permite uso comercial, pero el propio autor desaconseja su uso en entornos de producción o de alto riesgo sin revisión manual.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Modelo de investigación: el autor indica explícitamente que no es un modelo de producción y que no debe usarse para decisiones médicas, legales, de seguridad ni de alto riesgo.
+- Rendimiento condicionado al audio: funciona mejor con habla persa clara, corta y limpia; puede fallar con ruido, habla rápida, acentos marcados, audios largos, solapamiento de hablantes, música, números, nombres propios y palabras poco frecuentes.
+- Artefactos de salida: puede omitir o repetir caracteres, y la calidad depende directamente de la calidad del audio de entrada.
+- Idioma único: solo persa. El audio en inglés u otros idiomas produce salidas no fiables.
+- Entrenamiento reducido: 8000 ejemplos y 26 épocas, un volumen pequeño que limita la generalización del vocabulario y de la cobertura de dominios.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, más allá de los derivados del dataset Common Voice y de su composición de hablantes.
+- Riesgo de alucinación: es un modelo CTC de ASR, no generativo en sentido amplio, pero sí puede producir transcripciones incorrectas plausibles; se recomienda revisión manual en usos relevantes.
+- Licencia MIT: permite uso comercial sin restricciones específicas documentadas, si bien el autor desaconseja usarlo fuera de investigación y prototipado.
+- Sin métricas de evaluación agregadas (WER, CER), lo que dificulta estimar su calidad real en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EXAiStudio/EX-AI-STT-10M-Persian
+- Modelo en Hugging Face: https://huggingface.co/EXAiStudio/EX-AI-STT-10M-Persian
 - Dataset de entrenamiento: https://huggingface.co/datasets/pymmdrza/Common-Voice-Speech-26.0-Persian-Clean
+- Organización desarrolladora: https://huggingface.co/EXAiStudio

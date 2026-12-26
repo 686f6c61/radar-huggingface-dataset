@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3_2-1B-suicide-related-text-classification-GGUF",
+  "slug": "mradermacher-llama-3_2-1b-suicide-related-text-classification-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3_2-1B-suicide-related-text-classification-GGUF",
+  "created_at": "2024-10-16T05:26:55.000Z",
+  "updated_at": "2026-12-25T21:32:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:AndresR2909/Llama-3_2-1B-suicide-related-text-classification",
+    "base_model:quantized:AndresR2909/Llama-3_2-1B-suicide-related-text-classification",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 152,
+  "trending_score": 0,
+  "parameters": 1235814432,
+  "parameters_human": "1.24B",
+  "storage_bytes": 11604206720,
+  "storage_human": "11.6 GB",
+  "context_length": 131072,
+  "base_model": "AndresR2909/Llama-3_2-1B-suicide-related-text-classification",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

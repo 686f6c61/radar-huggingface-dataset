@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "Aishaaaaaahdiei3u/arabic-sentiment-professional-v2",
+  "slug": "aishaaaaaahdiei3u-arabic-sentiment-professional-v2",
+  "author": "Aishaaaaaahdiei3u",
+  "url": "https://huggingface.co/Aishaaaaaahdiei3u/arabic-sentiment-professional-v2",
+  "created_at": "2026-12-25T21:11:37.000Z",
+  "updated_at": "2026-12-25T21:11:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "joblib",
+    "arabic",
+    "sentiment-analysis",
+    "text-classification",
+    "nlp",
+    "scikit-learn",
+    "tfidf",
+    "arabic-nlp",
+    "ar",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 207075873,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Dubai chocolate - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Dubai_chocolate",
+      "snippet": "Dubai chocolate (Arabic: شوكولاتة دبي, romanized: shūkūlātat Dubayy) is a style of chocolate bar filled with chopped kadayif (spun filo …Read more"
+    }
+  ]
+}

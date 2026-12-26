@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Thinkingless-GGUF es la distribucion en formato GGUF del modelo Qwen4-35B-A3B-Thinkingless, una variante derivada de Qwen/Qwen4-35B-A3B obtenida mediante Weight-Space Programming (fusion de pesos sin entrenamiento adicional) y publicada por el usuario Ash-Eriga. El modelo conserva la arquitectura Mixture of Experts (MoE) del original, con 55.518.065.792 parametros totales en los metadatos del Hub y una designacion "35B-A3B" que indica aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. La variante "Thinkingless" elimina el modo de razonamiento explicito, de modo que el modelo responde directamente sin generar etiquetas think.
+Qwen4-35B-A3B-Thinkingless (GGUF) es la exportacion cuantizada en formato GGUF del modelo `Ash-Eriga/Qwen4-35B-A3B-Thinkingless`, una variante fusionada y sin entrenamiento adicional ("Weight-Space Programming") de `Qwen/Qwen4-35B-A3B`. Lo publica el usuario Ash-Eriga en Hugging Face el 23 de diciembre de 2026, con licencia Apache 2.0 y 7005 descargas acumuladas hasta la fecha de la consulta.
 
-El paquete incluye cuantizaciones listas para llama.cpp (Q4_K_M a 5,12 BPW y IQ4_XS) junto con un proyector multimodal BF16 (`mmproj`), lo que confirma que el modelo acepta entradas de imagen y texto (pipeline `image-text-to-text`). Esta publicacion es relevante porque permite ejecutar localmente un MoE multimodal de gran tamano en hardware de consumo o estaciones de trabajo con GPUs de 24-48 GB, sin necesidad de infraestructura de servidor, y con una licencia Apache 2.0 permisiva.
+El modelo es un MoE (Mixture of Experts) multimodal de tipo image-text-to-text: los metadatos del Hub declaran 55.518.065.792 parametros totales en el checkpoint base, aunque el nombre comercial indica 35B-A3B (35.000 millones totales y 3.000 millones activos por token segun la nomenclatura habitual de Qwen). La caracteristica diferencial de esta variante es el sufijo "Thinkingless": elimina el modo de razonamiento explicito del modelo original, de modo que las respuestas se generan directamente sin bloque de pensamiento.
 
-El modelo esta pensado para desarrolladores que quieren inferencia local de un modelo MoE de ~35B con vision integrada y sin sobrecarga de tokens de razonamiento, usando el ecosistema llama.cpp (llama-server, llama.cpp CLI, bindings compatibles). No dispone de descargas ni likes en el momento de la consulta, por lo que es una publicacion reciente y poco validada por la comunidad.
+Su relevancia practica radica en que el repositorio ofrece un abanico completo de cuantizaciones (desde IQ3_XS de 24,4 GiB hasta Q8_0 de 55,0 GiB) mas un proyector multimodal `mmproj` en BF16, lo que permite ejecutar el modelo con llama.cpp en GPUs de consumo y en servidores sin necesidad de pesos BF16 completos. El repo ocupa 395,7 GB en total por acumular las once variantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 55.518.065.792 (segun metadatos del Hub) |
-| Parametros activos | Aproximadamente 3B (inferido de la nomenclatura "A3B"; no confirmado en la informacion) |
-| Longitud de contexto | No disponible (la model card menciona GPQA-Diamond a 64k en el modelo base, sin especificar contexto maximo) |
-| Tipos de cuantizacion | Q4_K_M (5,12 BPW), IQ4_XS (~4 bits); proyector multimodal en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (Mixture of Experts); arquitectura base no detallada en la informacion disponible |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | ~3B segun la nomenclatura "A3B" del nombre del modelo; no confirmado en la model card |
+| Longitud de contexto | no disponible (la model card remite al modelo base para benchmarks a 64k) |
+| Tipos de cuantizacion | IQ3_XS, IQ3_M, Q3_K_S, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, mas proyector vision en BF16 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 36,4 GB |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts heredada de Qwen4-35B-A3B, con aproximadamente 55.500 millones de parametros totales y unos 3.000 millones activos por token segun la designacion A3B. La variante Thinkingless se obtuvo mediante Weight-Space Programming, una tecnica de fusion de pesos que modifica el comportamiento del modelo sin entrenamiento adicional (zero-training), eliminando el modo de razonamiento explicito del modelo original. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO; esos datos corresponderian al modelo Qwen4-35B-A3B original, no publicados en esta ficha.
+La model card identifica el modelo como un MoE de la familia Qwen4, en concreto la variante 35B-A3B, y el pipeline declarado en el Hub es image-text-to-text, lo que confirma capacidades multimodales de vision. La variante "Thinkingless" procede de un proceso de fusion ("merged, zero-training Weight-Space Programming") aplicado sobre `Qwen/Qwen4-35B-A3B`: no se ha realizado entrenamiento adicional, sino una modificacion en el espacio de pesos del modelo original para desactivar el modo de razonamiento prolongado. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO.
 
-La publicacion GGUF se genero directamente desde BF16 con llama.cpp, e incluye un proyector multimodal (`mmproj-Qwen4-35B-A3B-Thinkingless-BF16.gguf`, 0,9 GiB) que habilita la entrada de imagenes. El comando de referencia en la model card usa `--reasoning-format deepseek`, lo que indica que el servidor llama.cpp puede gestionar el formato de razonamiento aunque el modelo no emita cadenas de pensamiento por defecto. Los parametros de muestreo recomendados son temperatura 1.0, top-p 0.95 y top-k 20.
+En el plano de la cuantizacion, las variantes IQ3_XS (24,4 GiB) e IQ3_M (25,3 GiB) se han calibrado con la importance matrix conversacional `calibration-v6` (`Qwen4-35B-A3B-imatrix.gguf`) procedente de `bartowski/Qwen4-35B-A3B-GGUF`, con credito a bartowski, kalomaze y Dampf. El uso recomendado en llama.cpp es `llama-server` con `--mmproj` cargando el proyector BF16 y `--reasoning-format deepseek`, mas los parametros de muestreo `--temp 1.0 --top-p 0.95 --top-k 20`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento directo sin cadenas de pensamiento explicitas (modo thinkingless).
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con proyector vision BF16 incluido.
-- Razonamiento y resolucion de problemas: la model card referencia resultados de GPQA-Diamond a 64k y LiveCodeBench v6 en el modelo base.
-- Generacion de codigo, evaluada mediante LiveCodeBench v6 segun la model card.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; el formato `--reasoning-format deepseek` sugiere compatibilidad con flujos de razonamiento en llama-server.
-- Capacidades multilingues: no disponibles (idiomas no listados).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en llama.cpp.
+- Generacion de texto conversacional multirronda; el pipeline es image-text-to-text y la model card la describe como conversacional.
+- Procesamiento multimodal de imagenes: el repositorio incluye el proyector `mmproj-Qwen4-35B-A3B-Thinkingless-BF16.gguf` (0,8 GiB) necesario para entrada de imagen.
+- Inferencia sin modo de razonamiento explicito (variante Thinkingless): el modelo responde directamente, lo que reduce tokens generados y latencia frente al modelo base con razonamiento.
+- Ejecutable en llama.cpp con soporte de `--reasoning-format deepseek`, lo que permite seguir usando el formateo de razonamiento del backend si se necesita.
+- Razonamiento y codigo: la model card remite a benchmarks GPQA-Diamond y LiveCodeBench v6 del modelo base, lo que indica que se evalua en razonamiento cientifico y generacion de codigo (los valores concretos no estan en el repositorio GGUF).
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el Hub no declara idiomas.
 
 ## Casos de uso
 
-- Asistente local de codigo en estacion de trabajo: con cuantizacion Q4_K_M (33,9 GiB) y un MoE de ~3B activos, el modelo puede ejecutarse en una GPU de 48 GB o en configuracion CPU+GPU, ofreciendo generacion de codigo y evaluacion de LiveCodeBench v6 sin depender de la nube.
-- Analisis de imagenes y documentos tecnicos: el proyector multimodal BF16 permite pasar capturas de pantalla, diagramas o figuras a traves de llama-server con `--mmproj`, util para extraer informacion de documentacion tecnica o interfaces de usuario.
-- Razonamiento cientifico de dominio: los datos de GPQA-Diamond a 64k del modelo base lo hacen adecuado para preguntas de nivel doctoral en fisica, quimica y biologia, con la ventaja de no consumir tokens en cadenas de pensamiento.
-- Despliegue en entornos con requisitos de privacidad: al ser un GGUF ejecutable en local con licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir de la organizacion (sanidad, legal, defensa).
-- Integracion en pipelines de CI/CD para revision de codigo: el modelo puede recibir fragmentos de codigo y contexto de repositorio, y su modo thinkingless reduce la latencia y el coste de tokens frente a variantes con razonamiento explicito.
-- Prototipado rapido de aplicaciones multimodales: gracias a `endpoints_compatible` y a llama-server, se puede exponer una API compatible con OpenAI para pruebas de concepto de asistentes que combinan texto e imagen.
-- Evaluacion comparativa de tecnicas de fusion de pesos: investigadores interesados en Weight-Space Programming pueden usar esta variante como referencia frente al Qwen4-35B-A3B original.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multirronda sin bloques de razonamiento intermedios, lo que reduce la latencia percibida por el usuario y el coste de tokens de salida; la cuantizacion Q4_K_M (33,1 GiB) es suficiente para servir en una GPU unica de 48 GB.
+- Asistentes con entrada de imagen: el proyector `mmproj` BF16 permite pasar capturas de pantalla, documentos escaneados o fotos junto al prompt; encaja en flujos de soporte técnico o extraccion de informacion de documentos.
+- Generacion de codigo en entornos locales: la licencia Apache 2.0 y el formato GGUF permiten integrar el modelo en estaciones de trabajo con llama-server y exponer una API compatible con OpenAI para completado de codigo.
+- Razonamiento cientifico y tecnico: la model card referencia resultados en GPQA-Diamond, por lo que el modelo es candidato para consultas de dominio STEM donde se prefiere respuesta directa frente a cadenas de pensamiento largas.
+- Despliegue en hardware limitado: la variante IQ3_XS (24,4 GiB) permite ejecutar un MoE de 55.518 millones de parametros totales en GPUs de consumo con 24 GB de VRAM mediante offload parcial o en GPUs de 32 GB, algo inviable con el checkpoint BF16.
+- Procesamiento por lotes sin supervisión: la variante Q8_0 (55,0 GiB) sirve para tareas offline de clasificacion, resumen o generacion masiva en servidores con A100/H100, donde la cercania a la precision de referencia es prioritaria.
+- Evaluacion comparativa de variantes "thinkingless": util para investigadores que quieran medir la perdida de calidad al eliminar el razonamiento respecto a `Qwen/Qwen4-35B-A3B`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta variante GGUF. La model card remite al modelo base (`Ash-Eriga/Qwen4-35B-A3B-Thinkingless`) para los resultados completos de GPQA-Diamond (64k) y LiveCodeBench v6, pero no incluye las cifras en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los benchmarks GPQA-Diamond (64k) y LiveCodeBench v6 del modelo base `Ash-Eriga/Qwen4-35B-A3B-Thinkingless`, pero los valores numericos no figuran en el repositorio GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M ocupa 33,9 GiB en disco; en ejecucion se requiere aproximadamente esa cantidad mas overhead de contexto KV (variable segun longitud de contexto). IQ4_XS ocupa ~32 GiB, ligeramente menos.
-- El proyector multimodal BF16 anade 0,9 GiB.
-- GPU recomendadas: A100 80GB, H100 80GB, RTX A6000 48GB, RTX 6000 Ada 48GB o dos RTX 4090 24GB en configuracion multi-GPU.
-- En GPU de consumo: no cabe en una unica RTX 4090 24GB con Q4_K_M; es posible con IQ4_XS en configuracion multi-GPU (2x24GB) o mediante offload parcial a CPU (llama.cpp soporta split GPU/CPU).
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), bindings compatibles con llama.cpp; vLLM, TGI y Ollama no estan confirmados en la informacion disponible para este GGUF.
-- Latencia y throughput: no disponibles. Con ~3B parametros activos por token, se espera un throughput superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache): entre 24,4 GiB (IQ3_XS) y 55,0 GiB (Q8_0), segun la cuantizacion elegida; Q4_K_M es la recomendada por el autor con 33,1 GiB.
+- Proyector de vision: 0,8 GiB adicionales en BF16 si se usa entrada de imagen.
+- KV cache y contexto: no cuantificada en la informacion disponible; el tamaño de KV cache depende de la longitud de contexto efectiva del modelo base (la model card menciona 64k), por lo que a contexto largo habra que sumar varios GiB o usar cuantizacion de cache.
+- GPUs recomendadas: A100 40/80 GB, H100 o L40S para Q8_0 y Q6_K; A6000, RTX 4090/5090 (24 GB) o GPU con 32 GB para IQ3_XS e IQ3_M con offload parcial.
+- Cabe en consumer GPU: IQ3_XS (24,4 GiB) e IQ3_M (25,3 GiB) estan al limite de una RTX 4090 de 24 GB; Q4_K_M (33,1 GiB) no cabe en 24 GB y requiere 48 GB o reparto de capas con CPU/SSD.
+- Opciones de despliegue: llama.cpp (`llama-server` segun la model card), Ollama y otros frontends compatibles con GGUF; el repositorio no menciona vLLM ni TGI, que trabajarian mejor con safetensors del modelo base.
+- Latencia y throughput estimados: no disponibles; al ser un MoE con ~3B parametros activos, el coste de computo por token seria propio de un modelo de 3B, pero no hay cifras medidas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Thinkingless-GGUF (este) | ~55,5B totales / ~3B activos | No disponible | Apache 2.0 | GGUF | Variante thinkingless, multimodal |
-| Qwen4-35B-A3B-Thinkingless (BF16) | ~55,5B totales / ~3B activos | No disponible | Apache 2.0 | safetensors (BF16) | Modelo base del GGUF; requiere mas VRAM |
-| Qwen4-35B-A3B (original) | ~55,5B totales / ~3B activos | No disponible | No disponible | No disponible | Modelo original de Qwen con modo razonamiento |
-| Alternativas MoE de ~30-40B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF | 55.518M totales (~3B activos) | no disponible | GGUF (11 cuantizaciones) | Apache 2.0 | Variante sin modo de razonamiento |
+| Ash-Eriga/Qwen4-35B-A3B-Thinkingless | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base de esta exportacion |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo original de la familia Qwen4 |
+| bartowski/Qwen4-35B-A3B-GGUF | no disponible | no disponible | GGUF | no disponible | GGUF del modelo sin el ajuste "Thinkingless"; fuente de la importance matrix |
+
+No se dispone de datos de parametros ni de benchmarks de las alternativas dentro de la informacion proporcionada, por lo que la comparativa se limita a licencia, formato y relacion de derivacion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al derivar de Qwen4-35B-A3B, hereda los sesgos del modelo original, no documentados aqui.
-- Riesgo de alucinacion: presente como en cualquier LLM; la ausencia de cadena de pensamiento explicita puede reducir la capacidad de autocorreccion en tareas complejas.
-- Limitaciones de contexto o idioma: la longitud maxima de contexto no esta especificada; los idiomas soportados no estan listados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no hay restricciones adicionales documentadas.
-- Caveat de produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad; la cuantizacion IQ4_XS figuraba como "uploading" en la model card, por lo que puede no estar completa.
-- La tecnica de Weight-Space Programming (fusion sin entrenamiento) puede introducir degradaciones no documentadas frente al modelo original; no hay benchmarks publicados de esta variante que lo confirmen.
-- El uso de `--reasoning-format deepseek` en llama-server esta recomendado en la model card, pero el modelo es thinkingless; conviene verificar el comportamiento real del servidor con esta combinacion.
+- El proceso "zero-training" de fuse de pesos no esta documentado en detalle en la model card; no hay garantias publicadas de conservacion de capacidades respecto al modelo original.
+- Eliminar el modo de razonamiento (Thinkingless) puede degradar el rendimiento en tareas que requieren cadenas de deduccion largas, como GPQA-Diamond o LiveCodeBench, sin que haya numeros publicados que cuantifiquen la perdida.
+- No se declaran idiomas soportados en el Hub; el rendimiento fuera del ingles y del chino (idiomas tipicos de la familia Qwen) es desconocido.
+- Riesgo de alucinacion: no hay evaluaciones de seguridad o factualidad publicadas en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- La cuantizacion a 3 bits (IQ3_XS, IQ3_M, Q3_K_S) puede degradar de forma apreciable la calidad en tareas sensibles; el autor recomienda Q4_K_M como cuantizacion de uso general.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen4; conviene verificar las condiciones del modelo original antes de produccion.
+- El repo ocupa 395,7 GB: la descarga selectiva de un solo GGUF es imprescindible.
+- La etiqueta `endpoints_compatible` aparece en los tags, pero no se detallan las condiciones de servicio gestionado.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF
-- Modelo base BF16: https://huggingface.co/Ash-Eriga/Qwen4-35B-A3B-Thinkingless
-- Modelo original referenciado: Qwen/Qwen4-35B-A3B (no se proporciona URL directa en la informacion disponible)
-- llama.cpp: no se proporciona URL en la informacion disponible
+- Repositorio GGUF: https://huggingface.co/Ash-Eriga/Qwen4-35B-A3B-Thinkingless-GGUF
+- Modelo base (BF16): https://huggingface.co/Ash-Eriga/Qwen4-35B-A3B-Thinkingless
+- GGUF del modelo original y fuente de la importance matrix: https://huggingface.co/bartowski/Qwen4-35B-A3B-GGUF
+- Modelo original de la familia Qwen4: `Qwen/Qwen4-35B-A3B` (referenciado en la model card, sin URL directa en la informacion disponible)

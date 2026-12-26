@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Lumi Ember v1 es un modelo de lenguaje decoder-only de 18.880.896 parametros (aproximadamente 19M) desarrollado por LordYuya (Thembeni, Luminux XD). Se presenta como un tutor para el curriculum CAPS sudafricano, acompanante de lenguas oficiales de Sudafrica, generador de poesia y asistente de matematicas y razonamiento para estudiantes. Es relevante no por su rendimiento, sino como prueba de concepto reproducible de un pipeline completo de entrenamiento (pretraining + SFT) ejecutado con recursos de CPU y con metricas de evaluacion publicadas de forma honesta.
+Lumi Ember v1 es un modelo de linguaje decoder-only de 18,9 millones de parametros desarrollado por LordYuya (con el modelo atribuyendose a si mismo la personalidad de "Lumi Ember" y autoridad a "Thembeni"). Se presenta como un asistente educativo para el curriculo sudafricano CAPS, con soporte para las 11 lenguas oficiales de Sudafrica, poesia, matematicas paso a paso y preguntas y respuestas de desarrollo web. La arquitectura es un transformer decoder-only personalizado (denominado LumiEmber) con atencion de consultas agrupadas (GQA), 8 capas, hidden size de 384 y una ventana de contexto de 4.096 tokens.
 
-El modelo emplea una arquitectura transformer decoder-only con Grouped Query Attention (GQA), RoPE, RMSNorm, SwiGLU, embeddings atados y generacion con KV-cache. El vocabulario es de 16.384 tokens BPE con tokens especiales para pad, bos, user, assistant, end_turn y system. El repositorio incluye pesos en safetensors, una exportacion GGUF Q8_0, scripts de entrenamiento, metricas reales y documentacion del proceso.
+El modelo se entrena de extremo a extremo en un entorno de CPU y se distribuye con pesos en float32 (safetensors de 75,5 MB) y en formato GGUF, con licencia Apache 2.0. Su relevancia radica en ser un ejercicio documentado de escalado de modelos pequenos con un pipeline de entrenamiento completo (tokenizador BPE propio, pretraining sobre corpus abiertos, ciclos de SFT con replay, GRPO y seleccion de checkpoints con benchmark gating), lo que lo hace interesante para investigacion sobre limites de escalado y no como un asistente de produccion a gran escala.
 
-Los resultados son modestos: perplejidad de holdout de 211,19 tras pretraining, 230,7 tras SFT y 316,67 en la evaluacion final, con 0,0 en evaluacion de identidad y 0,0 en matematicas con respuestas verificadas. El propio autor lo describe como una prueba de pipeline, no como un modelo de produccion.
+El propio autor advierte explicitamente de que el modelo es debil en aritmetica exacta con numeros no vistos, por lo que debe tratarse como una demostracion de pipeline y no como un sistema fiable para calculos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, RoPE, RMSNorm, SwiGLU, embeddings atados, KV-cache |
+| Arquitectura | LumiEmber: transformer decoder-only personalizado con GQA |
 | Parametros totales | 18.880.896 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (verificado); Q4_0 con bug conocido en el cuantizador |
-| Idiomas soportados | Ingles y las 11 lenguas oficiales de Sudafrica (saludos, numeros 1-10, palabras basicas y code-switching) |
-| Licencia | Apache-2.0 para el codigo; licencias de datos en LICENCES.md |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | Pesos en float32 (safetensors) y version GGUF; no se detallan niveles de cuantizacion especificos |
+| Idiomas soportados | 11 lenguas oficiales de Sudafrica: en, af, zu, xh, nso, st, tn, ts, ss, ve, nr |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
+
+Detalles adicionales de arquitectura: 8 capas, hidden size 384, 6 cabezas de consulta y 2 cabezas KV (head_dim 64), FFN intermedio de 1.024, vocabulario BPE de 16.384 tokens con sobremuestreo 10x de lenguas sudafricanas, codificacion posicional RoPE (theta 10.000) y embeddings de entrada y salida atados. Precision float32; tamano del repositorio 0,4 GB. Formato de chat con ids especiales: `[2]`=USER, `[3]`=ASSISTANT, `[4]`=END_TURN.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 18,9M de parametros con GQA, RoPE, RMSNorm, SwiGLU y embeddings atados. El pretraining se realizo sobre 2.295.934 tokens durante 560 pasos, alcanzando una perplejidad de holdout de 211,19. Posteriormente se aplico un SFT con learning rate 3e-05, con la identidad sobremuestreada, que llevo la perplejidad de holdout a 230,7. La evaluacion final registro una perplejidad de 316,67.
+Lumi Ember es un transformer decoder-only con atencion de consultas agrupadas (GQA) de 6 cabezas de consulta y 2 de KV, 8 capas y dimension oculta de 384, con FFN de 1.024 y embeddings atados. El tokenizador es un BPE de 16.384 tokens entrenado sobre el corpus con un sobremuestreo de 10x de las lenguas sudafricanas, con medicion de fertilidad por idioma antes de su aceptacion.
 
-El entrenamiento incluyo datos de tutorizacion CAPS (grados R-12), lenguas sudafricanas (numeros verificados contra referencias de omniglot), problemas aritmeticos, algebraicos, financieros y geometricos generados y verificados, cadenas de razonamiento de GSM8K, poesia original y analisis de poesia de dominio publico (Shakespeare, Dickinson, Whitman), y datos de identidad y empatia. El repositorio incluye un archivo `config_3b.json` con una configuracion de produccion planificada de 3.221.400.576 parametros, aunque los pesos publicados corresponden al modelo de 19M.
+El pretraining usa un corpus abierto y descontaminado: TinyStories (CDLA-Sharing-1.0), Wikitext-2 (CC-BY-SA 3.0), Wikipedia en af, zu, xh, st, tn, ts, ss, ve y nso (CC-BY-SA 3.0), poesia de dominio publico de Project Gutenberg y Wikipedia en ingles sobre temas sudafricanos. El SFT se compone de 2.790 ejemplos escritos a mano y verificados con Python (sin material escolar extraido ni libros de texto con copyright), cubriendo explicaciones del curriculo CAPS, matematicas con pasos resueltos, acertijos logicos, las 11 lenguas oficiales, poesia, preguntas y respuestas de codigo front-end, back-end y Three.js, e identidad y seguimiento de instrucciones.
+
+El procedimiento de entrenamiento incluyo ciclos de replay-SFT (sft a sft11) alternando lotes de chat con paquetes de replay anclados al dominio de pretraining para evitar deriva; se documenta un incidente de deriva en la etapa 3 con perplejidad de 2.075 que se reparo volviendo al mejor checkpoint, siendo el ciclo 7 el ganador final. Tambien hubo experimentos de GRPO con recompensas verificables. El checkpoint enviado (`sft7/best`) se selecciono mediante un benchmark de 55 elementos retenidos (parametros y formulaciones nuevos, coincidencia exacta en matematicas), primando el rendimiento en benchmark frente a la perplejidad.
 
 ## Capacidades
 
-- Generacion de texto en ingles y en las 11 lenguas oficiales de Sudafrica (saludos, numeros 1-10, vocabulario basico y code-switching).
-- Tutorizacion CAPS para grados R-12: fases, listas de asignaturas, palabras de instruccion, correccion estilo memo, tecnica de examen, horarios de estudio y metodo de flashcards.
-- Matematicas y razonamiento: problemas de aritmetica, algebra, finanzas y geometria, patrones de razonamiento (logica, secuencias, analogias, relaciones, direcciones, codigos) y cadenas de razonamiento de GSM8K.
-- Poesia: composicion original (poesia de alabanza, soneto, haiku, spoken word) y analisis de poesia de dominio publico.
-- Identidad y empatia: persona estable bajo parafraseo y repreguntas adversariales.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo de vision, audio ni etiquetas think.
+- Generacion de texto y conversacion con formato de chat propio (USER / ASSISTANT / END_TURN).
+- Explicaciones del curriculo educativo sudafricano CAPS de grado 1 a 12 en asignaturas como Matematicas, Ciencias Naturales, Historia, Geografia, EMS, LO, Artes Creativas, CAT/IT, Turismo, EGD, Contabilidad, Estudios de Negocios e introducciones universitarias como Psicologia.
+- Saludos, palabras clave, conteo y uso de frases en las 11 lenguas oficiales de Sudafrica (en, af, zu, xh, nso, st, tn, ts, ss, ve, nr).
+- Conocimiento de poesia: poemas de dominio publico y figuras literarias (metafora, simil, personificacion, ironia, yuxtaposicion, alusion, cesura), con poetas sudafricanos como Mtshali, Serote y Marais.
+- Matematicas con desarrollo paso a paso antes de la respuesta (estilo de respuesta verificada), aunque con debilidades documentadas en aritmetica exacta sobre numeros no vistos.
+- Preguntas y respuestas de desarrollo web: front-end (HTML semantico, accesibilidad, CSS flexbox/grid/responsive/animaciones, JavaScript ES6+, DOM, eventos, fetch/async-await), back-end (Node/Express REST con autenticacion y subida de archivos con multer, PHP/PDO con sentencias preparadas, CRUD, hash de contrasenas, sesiones) y Three.js (escenas, camaras, luces, materiales, OrbitControls, bucles de animacion).
+- Acertijos de razonamiento y logica (problemas de trabajo-tasa, conteo de apretones de manos, preguntas trampa, secuencias, algebra de diferencias de edad).
+- Disciplina de formato e identificacion (pasos numerados, "mostrar el trabajo", finales tipo "Answer: X").
 
 ## Casos de uso
 
-- Prueba de concepto de pipeline de entrenamiento: util para desarrolladores que quieran reproducir un flujo completo de pretraining + SFT con recursos de CPU, usando `REPRODUCE.md` y `LOOP_LOG.md` como referencia.
-- Tutorizacion basica de asignaturas CAPS: el modelo puede responder preguntas sobre contenido curricular y tecnicas de examen, aunque sus respuestas deben verificarse contra documentos actuales del DBE.
-- Practica de lenguas sudafricanas: para ejercicios de saludos, numeros y vocabulario basico en las 11 lenguas oficiales, con code-switching.
-- Generacion de poesia y ejercicios creativos: composicion de poemas en formatos concretos (soneto, haiku, spoken word) y analisis de textos de dominio publico.
-- Investigacion sobre modelos de juguete: como referencia para estudiar el efecto del sobremuestreo de identidad en SFT y la relacion entre perplejidad y capacidades emergentes en modelos de menos de 20M de parametros.
-- Integracion en demos locales: el repositorio incluye una app Gradio y un servidor compatible con la API de OpenAI, lo que permite desplegarlo como demo educativa en CPU.
-- Evaluacion de cuantizacion: la exportacion GGUF Q8_0 permite probar inferencia con llama.cpp y comparar con el bug conocido del cuantizador Q4_0.
+- Demostracion de asistente educativo CAPS: explicar conceptos de grado 1 a 12 en Matematicas o Ciencias Naturales con lenguaje sencillo, aprovechando los 2.790 ejemplos de SFT especificos del curriculo para generar explicaciones alineadas con el plan de estudios sudafricano y una ventana de 4.096 tokens suficiente para una leccion corta.
+- Prototipo multilingue para escuelas sudafricanas: generar saludos, frases basicas y vocabulario en las 11 lenguas oficiales, util en un demo de interfaz educativa donde se quiera mostrar cobertura linguistica sin coste elevado de despliegue.
+- Ayuda con poesia en aula: identificar y explicar figuras literarias (metafora, simil, personificacion, ironia, cesura) y comentar poemas de dominio publico o poetas sudafricanos, con citas cortas respetuosas con derechos de autor.
+- Practica guiada de matematicas de procedimiento: mostrar desarrollo paso a paso de porcentajes, ecuaciones lineales, fracciones, interes simple y compuesto o BODMAS para conceptos vistos en entrenamiento; debe evitarse para resultados numericos exactos no vistos.
+- Asistencia de codigo en formacion tecnica: responder patrones concretos de HTML semantico, CSS grid/flexbox, JavaScript fetch/async-await, Express con autenticacion, PHP/PDO o Three.js, adecuado como ejemplo didactico y no como copiloto de produccion.
+- Investigacion sobre limites de escalado en modelos pequenos: evaluar hasta donde llega un modelo de 18,9 M de parametros con 4.096 tokens de contexto y pipeline completo documentado, sirviendo de linea base reproducible en CPU.
+- Demo de chat de bajo coste en CPU: el modelo cabe en memoria muy limitada (safetensors de 75,5 MB en float32, repositorio de 0,4 GB) y puede ejecutarse en entornos sin GPU para pruebas de interfaz conversacional.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad de holdout (pretraining) | 211,19 |
-| Perplejidad de holdout (SFT) | 230,7 |
-| Perplejidad de holdout (evaluacion final) | 316,67 |
-| Evaluacion de identidad | 0,0 |
-| Matematicas (respuestas verificadas) | 0,0 |
+La model card incluye una tabla de evaluacion sobre un benchmark retenido de 55 elementos, de la que solo se proporciona de forma completa la categoria de matematicas:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Categoria | Puntuacion | Nota |
+|---|---|---|
+| Matematicas (coincidencia exacta) | 0,0 | Memoriza el procedimiento, no generaliza a numeros nuevos |
+
+No se han publicado en la informacion disponible resultados completos de otras categorias ni cifras comparables de MMLU, HumanEval o GSM8K. El autor menciona que el checkpoint enviado se selecciono por su rendimiento en este benchmark de 55 elementos y cita metadatos de perplejidad, pero no se proporcionan valores finales de perplejidad del checkpoint publicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (18,9M de parametros), aproximadamente 100 MB en Q8_0.
-- GPU recomendadas: no requiere GPU; el autor indica que se entreno y ejecuta en CPU.
-- Cabe en cualquier GPU consumer, incluso en GPUs integradas, y en CPU.
-- Opciones de despliegue: llama.cpp (GGUF Q8_0), app Gradio incluida en `apps/`, servidor compatible con la API de OpenAI incluido en `apps/`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 18,9 M de parametros en float32 (75,5 MB de pesos) se requiere menos de 1 GB de memoria; las cuantizaciones GGUF reducen aun mas la huella, aunque no se especifican los niveles publicados.
+- GPU recomendadas: no requiere GPU; cabe en cualquier GPU consumer o incluso en CPU. Una RTX 4090, A100 o H100 estarian sobredimensionadas para este modelo.
+- Cabe en consumer GPU: si, en cualquier GPU consumer con mas de 1 GB de memoria, y tambien en CPU.
+- Opciones de despliegue: pesos safetensors y GGUF; por el formato GGUF se puede usar llama.cpp y herramientas derivadas como Ollama, aunque la model card no detalla compatibilidad especifica.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al haber sido entrenado en un entorno de CPU y con solo 18,9 M de parametros, se espera una inferencia en CPU con latencias bajas para respuestas cortas, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Lumi Ember v1 | 18,9M | No disponible | Apache-2.0 (codigo) | Hugging Face |
-| SmolLM-135M | 135M | 2.048 tokens | Apache-2.0 | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32.768 tokens | Apache-2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1B | 2.048 tokens | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Lumi Ember v1 | 18,9 M | 4.096 | 11 lenguas sudafricanas + en | Apache 2.0 | Transformer decoder-only con GQA; enfocado a CAPS y multilingue sudafricano |
+| TinyStories (modelos de referencia) | Rango de millones, segun variante | no disponible | en | CDLA-Sharing-1.0 (datos) | Corpus base de Lumi Ember; mismo dominio narrativo, sin enfasis en educacion |
+| SmolLM / modelos pequenos de 100 M+ | Tipicamente >100 M | Tipicamente 2K-8K | en u otros | variable | Alternativas de mayor tamano para chat ligero; no disponibles cifras comparables en esta ficha |
 
-Lumi Ember v1 es entre uno y dos ordenes de magnitud menor que las alternativas, con metricas de calidad muy inferiores (perplejidad de holdout superior a 200 frente a valores tipicamente por debajo de 20 en modelos de 100M o mas). Su interes es educativo y de reproducibilidad, no de rendimiento.
+No se dispone de comparativas directas publicadas en la informacion proporcionada; las alternativas de la misma categoria (modelos decoder-only de menos de 50 M de parametros con foco educativo y multilingue africano) no estan identificadas en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo de 19M de parametros entrenado en CPU: es una prueba de pipeline, no un modelo de produccion.
-- Perplejidad de holdout muy alta (211-317) y evaluacion de identidad y matematicas en 0,0.
-- Riesgo elevado de alucinacion y de respuestas incorrectas en contenido curricular; el autor recomienda verificar los detalles de examen contra documentos actuales del DBE.
-- Sin acceso a navegacion ni herramientas; el conocimiento esta limitado a los datos de entrenamiento.
-- La licencia de los pesos no esta explicitada en la model card; la licencia Apache-2.0 se declara para el codigo, y las licencias de datos estan en `LICENCES.md`, por lo que el uso comercial de los pesos requiere revisar ese archivo.
-- La cuantizacion Q4_0 tiene un bug conocido en el cuantizador; solo Q8_0 esta verificada.
-- La longitud de contexto no esta documentada.
-- El soporte multilingue se limita a saludos, numeros y vocabulario basico, no a conversacion fluida.
+- Aritmetica exacta debil: el modelo memoriza procedimientos pero no genera resultados numericos correctos con numeros no vistos (puntuacion 0,0 en coincidencia exacta en matematicas); no debe usarse para calculos de alta criticidad.
+- Uso no recomendado para asesoramiento medico, legal o financiero, ni para sistemas criticos de seguridad.
+- Riesgo de alucinacion en contenidos fuera del dominio: al ser un modelo de 18,9 M entrenado en un corpus acotado, es previsible que invente datos fuera del curriculo, poesia o codigo cubiertos.
+- Cobertura linguistica limitada: aunque declara las 11 lenguas oficiales, el volumen de datos en varias de ellas es pequeno y las respuestas pueden tener calidad desigual; el contexto maximo de 4.096 tokens limita conversaciones largas.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el autor recomienda explicitamente no tratarlo como modelo de chat de produccion a escala; ademas, las fuentes de pretraining tienen licencias propias (CDLA-Sharing-1.0, CC-BY-SA 3.0) que conviene revisar en `LICENCES.md`.
+- Incidente documentado de deriva en la etapa 3 del entrenamiento (perplejidad 2.075) reparado volviendo a un checkpoint anterior; conviene usar el checkpoint publicado (`sft7/best`) y no versiones intermedias.
+- Personalidad del modelo: se identifica como "Lumi Ember" creado por "Thembeni", lo que puede producir respuestas de identidad no deseadas en aplicaciones que requieran otra persona.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LordYuya/lumi-ember
+- Hugging Face: https://huggingface.co/LordYuya/lumi-ember
+- Fichero de licencias del corpus de entrenamiento citado en la model card: `LICENCES.md` (en el repositorio de Hugging Face)
+- Corpus citados: roneneldan/TinyStories, Salesforce/wikitext-2-raw-v1, wikimedia Wikipedia (af, zu, xh, st, tn, ts, ss, ve, nso), Project Gutenberg, Wikipedia en ingles
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, demos ni repositorios adicionales.

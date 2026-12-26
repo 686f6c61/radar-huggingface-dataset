@@ -2,111 +2,110 @@
 
 ## Resumen
 
-`taipham1803/rustpdf-models` es un repositorio de modelos Core ML convertidos a partir de modelos de codigo abierto de restauracion de imagen, empaquetados para su uso en la aplicacion iOS RustPDF (un escaner de documentos). No se trata de un unico modelo, sino de una coleccion de cuatro redes independientes, cada una especializada en una tarea concreta de mejora de imagenes de documentos: eliminacion de desenfoque por movimiento, eliminacion de sombras, mejora de apariencia y superresolucion 4x.
+`taipham1803/rustpdf-models` es un repositorio de modelos Core ML convertidos a partir de modelos open source de restauracion de imagen para documentos, publicados por el autor `taipham1803` como soporte del escaner de documentos RustPDF para iOS. No es un modelo de lenguaje ni un modelo generativo: es un paquete de cinco modelos de imagen a imagen (eliminacion de desenfoque de movimiento, eliminacion de sombras en documentos, mejora de apariencia, superresolucion 4x y desarrugado de paginas) mas un modelo auxiliar de reduccion de ruido incluido dentro de la aplicacion.
 
-El repositorio esta pensado para descarga bajo demanda desde la aplicacion: cada modelo se distribuye como un ML Program en fp16 para iOS 17 o superior, dentro de un archivo Apple Archive (`.mlpackage.aar`). El tamano total del repositorio es de 0,1 GB y todos los modelos comparten un contrato de entrada y salida comun (tensor RGB float32 de `[1, 3, T, T]` a `[1, 3, T*s, T*s]`), lo que facilita su integracion en un pipeline de procesamiento por mosaicos.
+El problema que resuelve es la restauracion de fotos de documentos capturadas con movil: paginas curvadas o arrugadas, sombras proyectadas, desenfoque por movimiento y baja resolucion. Cada modelo se distribuye como un ML Program en fp16 para iOS 17 o superior, empaquetado en Apple Archive (`.mlpackage.aar`) y descargado bajo demanda por la aplicacion, con un `catalog.json` que incluye tamano, SHA-256 y el plan de teselado.
 
-Su relevancia es practica: demuestra como llevar modelos de restauracion de documentos de ultima generacion (NAFNet, DocShadow-SD7K, DocRes, Real-ESRGAN) a inferencia local en dispositivos Apple mediante Core ML, con fidelidad numerica verificada frente a PyTorch (PSNR entre 58,5 y 73,6 dB en el pipeline por mosaicos). No es un modelo de lenguaje ni un modelo generativo de texto: es un conjunto de modelos de vision image-to-image.
+La relevancia es acotada pero clara: permite ejecutar en el dispositivo (sin nube) modelos de investigacion recientes como NAFNet, DocShadow-SD7K, DocRes, Real-ESRGAN y UVDoc, con licencias permisivas (MIT, BSD-3-Clause), en un repositorio de 0,2 GB. No hay datos de benchmarks estandar de IA, pero si metricas propias de fidelidad de la conversion (PSNR y SSIM frente a la implementacion original en PyTorch).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cuatro modelos independientes: NAFNet (width32), FSENet (DocShadow-SD7K), Restormer (DocRes) y Real-ESRGAN x4plus |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelos de imagen; tamano de mosaico T entre 256 y 1024 px) |
-| Tipos de cuantizacion | fp16 (ML Program Core ML); pesos originales en fp32 en los proyectos upstream |
-| Idiomas soportados | no disponible (no aplica; modelos de imagen) |
-| Licencia | Mixta permisiva: MIT (NAFNet, DocShadow-SD7K, DocRes/Restormer) y BSD-3-Clause (Real-ESRGAN) |
-| Formato de pesos | Apple Archive `.mlpackage.aar` (ML Program Core ML, fp16), descomprimible con `aa extract` |
+| Arquitectura | Multiples CNN de restauracion de imagen: NAFNet (DeblurPro), FSENet (ShadowRemove, DocShadow-SD7K), Restormer (MagicDoc, DocRes), RRDBNet (HDUpscale, Real-ESRGAN), UVDoc (Unwarp); todos convertidos a Core ML ML Program en fp16 |
+| Parametros totales | No disponible (no se declara el conteo; solo NAFNet se describe como "width32") |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de entrada fija por modelo: tesela de 384x384 (deblur), 1024x1024 (shadow), 512x512 (magic-doc), 256x256 con factor 4 (upscale) y 488x712 completos (unwarp) |
+| Tipos de cuantizacion | fp16 (ML Program); no se ofrecen otras precisiones |
+| Idiomas soportados | No aplica (modelos de vision; no hay capacidades linguisticas) |
+| Licencia | Mixta permisiva (`mixed-permissive`): MIT para NAFNet, DocShadow-SD7K, DocRes, Restormer y UVDoc; BSD-3-Clause para Real-ESRGAN |
+| Formato de pesos | Core ML ML Program `.mlpackage.aar` (Apple Archive; se desempaqueta con `aa extract -i <file> -d <dir>`), mas `catalog.json` con tamanos y SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa cuatro conversiones independientes a Core ML, realizadas con coremltools 9 y PyTorch 2.15 desde los scripts en `tools/models/` del repositorio RustPDF. Cada modelo conserva la matematica de su proyecto upstream, con cambios de grafo minimos para garantizar compatibilidad con Core ML y con fp16:
+El repositorio no entrena modelos propios: convierte a Core ML pesos ya entrenados de proyectos open source y mantiene su matematica. `DeblurPro` parte de NAFNet width32 con pesos GoPro; `ShadowRemove` de DocShadow-SD7K (FSENet) con pesos `SD7K.pth`; `MagicDoc` de DocRes (basado en Restormer) con `docres.pkl` y tarea "appearance"; `HDUpscale` de `RealESRGAN_x4plus`; `Unwarp` de UVDoc con `model/best_model.pkl`; y la "Quick Clean" integrada en la app usa FFDNet color de KAIR (`ffdnet_color.pth`) con nivel de ruido 10 seguido de una mascara de enfoque suave.
 
-- **DeblurPro** (NAFNet width32, pesos GoPro): se sustituye la LayerNorm con autograd personalizado por una LayerNorm de operaciones planas. Con T = 384, el pooling TLC de NAFNetLocal equivale exactamente a un average pooling global.
-- **ShadowRemove** (DocShadow-SD7K, FSENet, pesos `SD7K.pth`): los redimensionados bicubicos se reescriben como multiplicaciones de matrices constantes (resultado bicubico exacto); la atencion por capas (TAA) y LayerNorm se reescriben con la misma matematica para mantenerse en rango fp16 y evitar la fusion en un kernel de atencion sobredimensionado.
-- **MagicDoc** (DocRes, basado en Restormer, pesos `docres.pkl`, tarea "appearance"): la entrada de 6 canales (BGR mas "appearance prompt") se construye dentro del grafo a partir del mosaico RGB. La estimacion de fondo original (dilate-7 y mediana-21) se calcula a media resolucion con una pseudo-mediana separable y normalizacion fija, de modo que mosaicos vecinos coincidan. La atencion por canales se reescribe en forma segura para fp16.
-- **HDUpscale** (Real-ESRGAN `RealESRGAN_x4plus`): superresolucion 4x con T = 256.
-
-No hay informacion sobre el numero de tokens, composicion del dataset ni procesos de RLHF/DPO, ya que no son modelos de lenguaje. Los entrenamientos corresponden a los trabajos publicados upstream (NAFNet, ECCV 2022; DocShadow-SD7K, ICCV 2023; DocRes, CVPR 2024; Real-ESRGAN, ICCVW 2021). La fidelidad numerica de las conversiones se verifico con PSNR entre Core ML (fp16) y PyTorch (fp32) a traves del pipeline por mosaicos de la aplicacion: 64,6 dB en deblur, 66,9 dB en shadow, 73,6 dB en magic-doc y 58,5 dB en upscale.
+Las modificaciones durante la conversion son de grafo, no de comportamiento: en NAFNet se sustituye la LayerNorm personalizada por una de operadores simples (a T = 384 el pooling TLC de NAFNetLocal equivale a un average pooling global); en DocShadow los redimensionados bicubicos se escriben como multiplicaciones de matriz constantes, y la atencion por capas (TAA) y LayerNorm se reescriben en forma segura para fp16; en DocRes la entrada de 6 canales (BGR mas prompt de apariencia) se construye dentro del grafo, con la estimacion de fondo (dilate-7 y mediana-21 en el original) calculada a media resolucion mediante una pseudo-mediana separable y normalizacion fija para que teselas vecinas coincidan; en UVDoc solo se conserva la salida de rejilla 2D. Las herramientas usan coremltools 9 y PyTorch 2.15, y el contrato de los modelos de imagen a imagen es entrada `[1, 3, T, T]` en float32 RGB 0..1 y salida `[1, 3, T*s, T*s]` en 0..1 recortada, procesando paginas grandes por teselas con solapes difuminados.
 
 ## Capacidades
 
-- Eliminacion de desenfoque por movimiento en imagenes de documentos (DeblurPro, NAFNet, T = 384, escala 1).
-- Eliminacion de sombras en documentos capturados con camara (ShadowRemove, DocShadow-SD7K, T = 1024, escala 1).
-- Mejora de apariencia de documentos (MagicDoc, DocRes, T = 512, escala 1).
-- Superresolucion 4x de imagenes de documentos (HDUpscale, Real-ESRGAN, T = 256, escala 4).
-- Procesamiento por mosaicos con solapamientos difuminados (feathered overlaps) para paginas grandes.
-- Contrato de entrada/salida homogeneo: entrada `image` float32 `[1, 3, T, T]` RGB en 0..1; salida `output` float32 `[1, 3, T*s, T*s]` RGB en 0..1 con recorte (clamp).
-- Ejecucion en dispositivo (on-device) en iOS 17 o superior mediante Core ML.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- Eliminacion de desenfoque por movimiento en fotografias de documentos (`DeblurPro`), tesela 384x384, factor de escala 1.
+- Eliminacion de sombras en documentos (`ShadowRemove`), tesela 1024x1024, factor 1.
+- Mejora de apariencia de documentos (`MagicDoc`), tesela 512x512, factor 1, con estimacion de fondo integrada en el grafo.
+- Superresolucion 4x (`HDUpscale`), tesela 256x256, factor 4.
+- Desarrugado de paginas plegadas y curvadas (`Unwarp`): enter de 488x712 y salida de rejilla de muestreo hacia atras `[1, 2, 45, 31]` con coordenadas x e y normalizadas en -1..1 (`align_corners=True`); la aplicacion reescala y remuestrea la foto a resolucion completa fuera de Core ML.
+- Reduccion de ruido ("Quick Clean") con FFDNet color a nivel de ruido 10, incluida en la app y no descargada.
+- Procesado de paginas grandes por teselado con solapes difuminados.
+- Ejecucion en dispositivo sin conectividad, con descarga bajo demanda desde el catalogo.
+- Nosoporta tool calling, agentes, razonamiento multi-paso, texto, vision semantica ni capacidades multilingues: es exclusivamente procesamiento de imagen a imagen.
+- No dispone de modo "thinking" ni de etiquetas think.
 
 ## Casos de uso
 
-- Escaneo de documentos en iOS: la aplicacion RustPDF descarga bajo demanda el modelo adecuado y procesa cada pagina por mosaicos, aplicando primero eliminacion de sombras y deblur y despues mejora de apariencia, todo en local sin enviar imagenes a la nube.
-- Digitalizacion de documentos fotografiados con movil: ShadowRemove corrige sombras de iluminacion no uniforme en capturas de camara (T = 1024), un caso frecuente en fotos de paginas sobre superficies irregulares.
-- Recuperacion de documentos desenfocados: DeblurPro (NAFNet con pesos GoPro) corrige desenfoque por movimiento en capturas tomadas con pulso o en movimiento, manteniendo la escala original.
-- Mejora de legibilidad para OCR: MagicDoc (DocRes, tarea "appearance") normaliza la apariencia de la pagina antes de pasarla a un motor de OCR, reduciendo errores de reconocimiento en documentos con fondo degradado.
-- Ampliacion de documentos de baja resolucion: HDUpscale aplica superresolucion 4x con Real-ESRGAN x4plus para aumentar la resolucion de recortes o paginas escaneadas a baja calidad antes de su archivado o impresion.
-- Archivado y comparticion de documentos: el pipeline combinado de los cuatro modelos permite producir PDFs escaneados de calidad uniforme en el propio dispositivo, sin coste de servidor ni problemas de privacidad.
-- Integracion en pipelines de vision fuera de iOS: los pesos upstream (NAFNet, DocShadow-SD7K, DocRes, Real-ESRGAN) pueden usarse directamente en PyTorch para procesamiento por lotes en servidor, ya que las conversiones Core ML conservan la matematica original.
+- Escaner movil en iOS: captura de una pagina con el movil y paso por `ShadowRemove` y `MagicDoc` para obtener un escaneo limpio; el modelo adecuado porque ambos trabajan con teselas de 1024 y 512 respectivamente y la app compone la pagina completa por teselas.
+- Digitalizacion de libros y apuntes con paginas curvadas: `Unwarp` calcula la rejilla de desarrugado de 45x31 que la app reescala para remuestrear la foto de 12 MP, con SSIM de 0,96 a 0,98 frente al pipeline oficial de UVDoc.
+- Recuperacion de fotos con desenfoque de movimiento: `DeblurPro` sobre teselas de 384x384 antes de la mejora de apariencia, con fidelidad de 64,6 dB de PSNR frente a la referencia en PyTorch.
+- Mejora de legibilidad antes de OCR: `HDUpscale` con factor 4 sobre teselas de 256x256 eleva la resolucion de recortes de texto de baja calidad, con 58,5 dB de PSNR en el pipeline teselado.
+- Escaneo de recibos y facturas en exteriores con sombras duras: `ShadowRemove` ataca directamente el modelo de sombreado (FSENet entrenado en SD7K), evitando tecnicas de umbralado que destruyen trazos finos.
+- Reduccion de ruido previa en capturas con poca luz: modo "Quick Clean" con FFDNet color a nivel de ruido 10 y mascara de enfoque suave, integrado en la aplicacion sin descarga adicional.
+- Pipeline offline de digitalizacion en lote en macOS/iOS: reutilizar los `.mlpackage.aar` desempaquetados con `aa extract` en un flujo Core ML propio, verificando integridad con los SHA-256 de `catalog.json`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (PSNR/SSIM sobre conjuntos publicos) en la informacion disponible. El unico dato numerico proporcionado es la fidelidad de la conversion Core ML (fp16) frente a PyTorch (fp32) medida en PSNR a traves del pipeline por mosaicos de la aplicacion:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) porque no son modelos de lenguaje. La model card si reporta metricas propias de fidelidad de la conversion, comparando Core ML en fp16 frente a PyTorch en fp32 a traves del pipeline teselado de la aplicacion:
 
-| Modelo | Tarea | T | Escala | PSNR Core ML vs PyTorch |
-|---|---|---|---|---|
-| DeblurPro (NAFNet) | motion deblur | 384 | 1 | 64,6 dB |
-| ShadowRemove (DocShadow-SD7K) | document shadow removal | 1024 | 1 | 66,9 dB |
-| MagicDoc (DocRes) | document appearance enhancement | 512 | 1 | 73,6 dB |
-| HDUpscale (Real-ESRGAN) | 4x super-resolution | 256 | 4 | 58,5 dB |
-
-Estos valores miden la equivalencia numerica de la conversion, no la calidad absoluta de la restauracion frente a las imagenes originales.
+| Modelo | Metrica | Valor |
+|---|---|---|
+| DeblurPro (NAFNet) | PSNR | 64,6 dB |
+| ShadowRemove (DocShadow-SD7K) | PSNR | 66,9 dB |
+| MagicDoc (DocRes) | PSNR | 73,6 dB |
+| HDUpscale (Real-ESRGAN) | PSNR | 58,5 dB |
+| Unwarp (UVDoc) | Diferencia maxima de rejilla | 0,0012 en unidades normalizadas (unos 2,5 px en una foto de 12 MP) |
+| Unwarp (UVDoc) | SSIM frente al pipeline oficial | 0,96 a 0,98 en cinco fotos de paginas plegadas y curvadas |
 
 ## Requisitos de hardware
 
-- Inferencia en dispositivo Apple con iOS 17 o superior (ML Program Core ML en fp16); no se especifican modelos de iPhone o iPad concretos.
-- VRAM unificada estimada: no disponible; el repositorio completo ocupa 0,1 GB y cada modelo se descarga bajo demanda, por lo que el peso en disco de cada archivo es reducido.
-- GPU recomendadas: no aplica en el sentido de GPU de escritorio; el destino es el Neural Engine y la GPU integrada de los SoC Apple. Para ejecutar los pesos upstream en PyTorch se requiere una GPU convencional, pero no se proporcionan requisitos concretos.
-- Cabe en hardware consumer: si, en dispositivos Apple compatibles con iOS 17; no hay datos sobre ejecucion en GPU consumer x86.
-- Opciones de despliegue: Core ML (unico formato distribuido en el repositorio); los pesos upstream pueden desplegarse con PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de imagen.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo completo ocupa 0,2 GB y los modelos son fp16, por lo que el consume de memoria unificada en un SoC Apple es del orden de cientos de megabytes, cifra no confirmada por el autor.
+- GPU recomendadas: no se indican; el requisito declarado es Core ML ML Program en iOS 17 o superior, lo que implica ejecucion en Apple Neural Engine y/o GPU del SoC.
+- Cabe en hardware de consumo: si, en iPhone y iPad compatibles con iOS 17; no hay soporte documentado para GPU NVIDIA o AMD.
+- Opciones de despliegue: Core ML nativo en iOS/macOS (desempaquetando antes los `.mlpackage.aar` con `aa extract`); no se documenta vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos Core ML de imagen.
+- Latencia y rendimiento estimados: no disponible. El coste por pagina depende del teselado: una pagina grande se recorre por teselas de 384, 512, 1024 o 256 px segun el modelo, con solapes difuminados.
+- Nota de ejecucion: en UVDoc se midio con todas las unidades de computo activadas; la rejilla resultante difiere de PyTorch en 0,0012 como maximo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rustpdf-models (este repo) | Coleccion Core ML de restauracion de documentos | no disponible | Mosaicos T = 256 a 1024 px | Mixta permisiva (MIT + BSD-3-Clause) | Hugging Face y GitHub release `models-v1` |
-| NAFNet (upstream) | Red de restauracion de imagen | width32 (no disponible en detalle) | Imagen completa en PyTorch | MIT | GitHub megvii-research/NAFNet |
-| DocRes (upstream) | Modelo generalista de restauracion de documentos | no disponible | Imagen completa en PyTorch | MIT | GitHub ZZZHANG-jx/DocRes |
-| Real-ESRGAN (upstream) | Superresolucion ciega | no disponible | Imagen completa en PyTorch | BSD-3-Clause | GitHub xinntao/Real-ESRGAN |
+| Modelo | Tipo | Entrada | Contexto / formato | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `taipham1803/rustpdf-models` | Paquete Core ML de restauracion de documentos | Imagen RGB; teselas 384, 512, 1024, 256 (x4) y 488x712 | Core ML ML Program fp16, iOS 17+ | PSNR 58,5 a 73,6 dB frente a PyTorch; SSIM 0,96-0,98 en unwarp | Mixta permisiva (MIT y BSD-3-Clause) | Hugging Face y release `models-v2` de GitHub |
+| NAFNet (original) | Red de restauracion de imagen | Imagen RGB completa | Pesos PyTorch | Referencia upstream | MIT | GitHub megvii-research/NAFNet |
+| DocRes (original) | Modelo generalista de restauracion de documentos | Imagen RGB mas prompt de tarea | Pesos PyTorch (`docres.pkl`) | Referencia upstream | MIT | GitHub ZZZHANG-jx/DocRes |
+| UVDoc (original) | Desarrugado de documentos por rejilla | Foto completa 488x712 | Pesos PyTorch | Referencia upstream | MIT | GitHub tanguymagne/UVDoc |
+| Real-ESRGAN (original) | Superresolucion ciega | Imagen RGB | Pesos PyTorch, `RealESRGAN_x4plus` | Referencia upstream | BSD-3-Clause | GitHub xinntao/Real-ESRGAN |
 
-La diferencia principal frente a los proyectos upstream es el formato: este repositorio ofrece conversiones Core ML fp16 listas para iOS, con un contrato de entrada/salida comun y procesamiento por mosaicos, mientras que los upstream se distribuyen como pesos PyTorch para ejecucion en servidor o escritorio.
+No se dispone de comparativa cuantitativa frente a otras soluciones de escaneo en dispositivo (por ejemplo, paquetes de OCR o pipelines de terceros), porque el autor no publica esas mediciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni capacidades multilingues; cualquier expectativa en ese sentido es erronea.
-- La licencia es mixta y hereda las condiciones de cada proyecto upstream (MIT para NAFNet, DocShadow-SD7K y DocRes/Restormer; BSD-3-Clause para Real-ESRGAN); es necesario revisar los textos completos en `LICENSES/` antes de uso comercial.
-- Los modelos estan pensados para imagenes de documentos; su comportamiento en otros dominios (fotografia natural, video, imagenes medicas) no esta documentado.
-- El procesamiento por mosaicos con solapamientos difuminados puede introducir artefactos en los bordes de cada mosaico; la conversion de DocRes usa una estimacion de fondo a media resolucion con pseudo-mediana separable para que mosaicos vecinos coincidan, pero no hay evaluacion publicada de artefactos.
-- La cuantizacion fp16 puede degradar ligeramente la salida frente a fp32; la fidelidad medida es alta (PSNR de 58,5 a 73,6 dB), pero no se han publicado metricas de calidad absoluta (PSNR/SSIM frente a imagenes de referencia).
-- Dependencia de plataforma: los archivos `.mlpackage.aar` solo son ejecutables en el ecosistema Apple con iOS 17 o superior; para otras plataformas hay que usar los pesos upstream en PyTorch.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado resultados de benchmarks en la informacion disponible; la madurez y el soporte comunitario son limitados.
-- No se dispone de informacion sobre sesgos, ya que no aplica a modelos de restauracion de imagen, ni sobre limites de idioma.
+- No son modelos de lenguaje: no existe generacion de texto, razonamiento, codigo ni capacidades multilingues; cualquier uso fuera de restauracion de imagen es invalido.
+- La licencia es `mixed-permissive`: cada archivo hereda la licencia de su proyecto de origen (MIT o BSD-3-Clause) y conviene revisar `LICENSES/` antes de un uso comercial; BSD-3-Clause exige mantener el aviso de copyright y la clausula de no endoso.
+- Los modelos estan restringidos a Core ML en fp16 y a iOS 17 o superior; no hay pesos en safetensors, GGUF ni PyTorch en este repositorio, lo que impide su uso directo en servidores Linux con GPU.
+- Las entradas son de tamano fijo por modelo: no admiten imagenes completas sin teselado, y el teselado con solapes puede introducir costuras si se usa fuera del pipeline previsto.
+- En DocRes la estimacion de fondo se simplifica (media resolucion, pseudo-mediana separable y normalizacion fija) para que las teselas vecinas coincidan; el resultado es equivalente en la practica, pero no identico bit a bit al original.
+- En UVDoc el remuestreo final se hace fuera de Core ML y los muestreos fuera de la foto repiten el borde, en lugar de la interpolacion bilineal del original.
+- No se declaran sesgos, tasas de alucinacion ni evaluaciones en dominios distintos al de documentos; el comportamiento en imagenes no documentales no esta caracterizado.
+- La ficha del repositorio no incluye conteo de parametros, latencias, consumo de memoria ni requisitos minimos de dispositivo: cualquier planificacion de produccion debe medirse en el dispositivo objetivo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el soporte y mantenimiento dependen de un unico autor y de una aplicacion propietaria asociada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/taipham1803/rustpdf-models
-- Licencias del repositorio: https://huggingface.co/taipham1803/rustpdf-models/tree/main/LICENSES
-- Mirror en GitHub release `models-v1`: https://github.com/taipham1803/rustpdf-releases/releases/tag/models-v1
-- NAFNet (upstream): https://github.com/megvii-research/NAFNet
-- DocShadow-SD7K (upstream): https://github.com/CXH-Research/DocShadow-SD7K
-- DocRes (upstream): https://github.com/ZZZHANG-jx/DocRes
-- Real-ESRGAN (upstream): https://github.com/xinntao/Real-ESRGAN
-- Paper NAFNet, "Simple Baselines for Image Restoration" (ECCV 2022)
-- Paper DocShadow-SD7K, "High-Resolution Document Shadow Removal via a Large-Scale Real-World Dataset and a Frequency-Aware Shadow Erasing Net" (ICCV 2023)
-- Paper DocRes, "DocRes: A Generalist Model Toward Unifying Document Image Restoration Tasks" (CVPR 2024)
-- Paper Real-ESRGAN, "Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data" (ICCVW 2021)
+- Textos de licencias: https://huggingface.co/taipham1803/rustpdf-models/tree/main/LICENSES
+- Espejo de los modelos (release `models-v2`): https://github.com/taipham1803/rustpdf-releases/releases/tag/models-v2
+- NAFNet: https://github.com/megvii-research/NAFNet
+- DocShadow-SD7K: https://github.com/CXH-Research/DocShadow-SD7K
+- DocRes: https://github.com/ZZZHANG-jx/DocRes
+- Restormer: https://github.com/swz30/Restormer
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- UVDoc: https://github.com/tanguymagne/UVDoc
+- KAIR (FFDNet): https://github.com/cszn/KAIR
+- BasicSR: https://github.com/XPixelGroup/BasicSR

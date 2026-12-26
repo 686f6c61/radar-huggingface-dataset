@@ -2,96 +2,99 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-4bit-paged es una build cuantizada a 4 bits del modelo DeepSeek-V4.1-Flash de DeepSeek, publicada por GreenBitAI. Se trata de una arquitectura de mezcla de expertos (MoE) con capacidad multimodal imagen-texto, distribuida en un formato de "expert paging" que separa los pesos residentes de los expertos enrutados en contenedores independientes, de modo que la maquina carga solo lo que necesita en cada momento en lugar de todo el modelo. El repositorio ocupa 436 GB, con 8.784 millones de parametros totales reportados en safetensors.
+DeepSeek-V4.1-Flash-4bit-paged es una compilacion cuantizada a 4 bits con paginacion de expertos del modelo DeepSeek-V4.1-Flash, publicada por GreenBitAI sobre el checkpoint intermedio `pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit`. Se trata de un modelo de mezcla de expertos (MoE) multimodal de tipo image-text-to-text, orientado a inferencia local en Apple Silicon mediante el motor propietario `gbx_lm`, y tambien en NVIDIA DGX Spark (GB10) bajo Linux arm64. Su propuesta central es separar los pesos residentes de los expertos enroutados en contenedores independientes, de modo que la maquina cargue en memoria solo lo que cabe y transmita el resto desde disco.
 
-La relevancia de esta publicacion radica en que hace viable ejecutar un modelo de gran tamano en hardware de consumo profesional (Apple Silicon de gama alta y NVIDIA DGX Spark) mediante paginacion desde SSD, en lugar de exigir un cluster con VRAM agregada. El modelo no funciona con `mlx-lm` estandar: requiere el binario propietario `gbx_lm`, firmado y notarizado para macOS, que expone una API compatible con OpenAI en el puerto 11688.
+El repositorio ocupa 436,0 GB, con 406,10 GiB declarados en sus componentes: 10,48 GiB de pesos residentes (`model.safetensors`), 284,77 GiB de expertos enroutados (`experts.bin`), dos tablas engram de 51,50 GiB cada una (capas 1 y 14) y 7,85 GiB de cabeza draft `mtp/`, desactivada por defecto. La cuantizacion, el tokenizer, la plantilla de chat y la licencia son heredados del checkpoint intermedio y no se han modificado.
 
-La licencia es MIT, lo que facilita su uso comercial, aunque el binario de ejecucion y el formato de contenedores son especificos del ecosistema GreenBitAI. La build conserva la cuantizacion mixta 4/8 bits, el tokenizador, la plantilla de chat y la licencia del checkpoint intermedio `pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit`.
+Es relevante ahora porque demuestra un patron de despliegue practico para modelos MoE de gran escala en hardware de consumo y estaciones de trabajo: en lugar de exigir que todos los expertos quepan en VRAM o memoria unificada, la arquitectura paginada permite ejecutar el modelo completo en equipos desde 64 GB, a costa de latencias dependientes de la velocidad del SSD. Ademas incluye la cabeza draft DSpark de DeepSeek para decodificacion especulativa, ausente en las compilaciones MLX publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (imagen-texto), familia deepseek_v41 |
-| Parametros totales | 8.784.305.264 |
+| Arquitectura | Mixture of Experts (MoE), tipo transformer; arquitectura `deepseek_v41` segun tags; multimodal image-text-to-text |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit mixta (4/8 bits, heredada de `pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit`) |
+| Tipos de cuantizacion | 4-bit mixta (heredada de `DeepSeek-V4.1-Flash-MLX-mixed-4_8bit`, combinacion 4/8 bits); tag `fp8`; formato paginado con expertos en contenedores separados |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (residentes) + `.bin` (expertos enrutados) + contenedores `engram-layer-*` y `mtp/`; no compatible con `mlx-lm` |
-| Tamano del repositorio | 436 GB (406,10 GiB efectivos) |
-| Desglose de contenedores | `model.safetensors` 10,48 GiB; `experts.bin` 284,77 GiB; `engram-layer-1/` 51,50 GiB; `engram-layer-14/` 51,50 GiB; `mtp/` 7,85 GiB |
-| Libreria de ejecucion | `gbx_lm` (binario unico, no instalable via pip) |
-| Pipeline | image-text-to-text |
+| Licencia | MIT (los pesos derivados de DeepSeek-V4.1-Flash conservan la licencia del modelo base, no detallada) |
+| Formato de pesos | safetensors (`model.safetensors`), `experts.bin`, directorios `engram-layer-1/`, `engram-layer-14/` y `mtp/`; libreria `mlx` |
+| Tamano del repo | 436,0 GB (406,10 GiB en componentes declarados) |
+| Runtime requerido | `gbx_lm` (binario firmado), version Linux 0.8.1 o superior |
+| Plataformas soportadas | macOS 15.0+ en Apple Silicon (arm64); Linux arm64 glibc 2.39+ unicamente en NVIDIA DGX Spark (GB10) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos (MoE) con capacidad multimodal, identificado en los tags como `deepseek_v41` y `mixture-of-experts`. El modelo base es DeepSeek-V4.1-Flash de DeepSeek; esta build no reentrena ni modifica la arquitectura, sino que reorganiza los pesos cuantizados en contenedores paginables. Los pesos residentes (10,48 GiB) se mantienen en memoria, mientras que los expertos enrutados (284,77 GiB) y las tablas "engram" de las capas 1 y 14 (51,50 GiB cada una) se leen desde disco bajo demanda.
+El modelo base es DeepSeek-V4.1-Flash, un MoE multimodal de DeepSeek con capacidad de entrada de imagen y texto. Esta compilacion no reentrena el modelo: cuantiza y reorganiza los pesos del checkpoint `DeepSeek-V4.1-Flash-MLX-mixed-4_8bit`. La innovacion tecnica principal es la paginacion de expertos: los pesos que se leen de forma fraccionada se alojan en contenedores propios (`experts.bin` y las dos tablas engram), de modo que el runtime decide en tiempo de ejecucion que porcion mantiene residente y que porcion transmite desde SSD. No hay flag obligatorio para activarlo: el sistema inspecciona la memoria disponible. Existen interruptores manuales `GBX_PAGING=off` y `GBX_ENGRAM=off` para forzar residencia completa.
 
-La innovacion tecnica principal es el "expert paging": cada token enruta a unos pocos expertos, y los que ya estan en memoria no cuestan nada de leer, mientras que los ausentes deben cargarse desde SSD antes de completar el token. El sistema incluye ademas un cabezal draft DSpark de DeepSeek (`mtp/`, 7,85 GiB) para decodificacion especulativa, desactivado por defecto y activable con `GBX_DEEPSEEK_MTP=on`. Segun la model card, la build fue verificada en tiempo de compilacion contra el checkpoint fuente: logits identicos bit a bit en 5 prompts hasta 160 tokens (uno mas largo difiere en como maximo 15, mismo token greedy) y comparacion capa por capa contra la version residente (40 capas x 2 muestras exactas, pico de 377,86 GiB). No se detallan volumen de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO, ya que esta build hereda el entrenamiento del modelo base sin modificarlo.
+El repositorio incluye la cabeza draft DSpark de DeepSeek en `mtp/` (7,85 GiB), desactivada salvo con `GBX_DEEPSEEK_MTP=on`, que habilita decodificacion especulativa. El autor afirma que ninguna compilacion MLX publicada incorpora esta cabeza. En compilacion se verifico equivalencia numerica frente al checkpoint fuente: logits bit-identicos en 5 prompts hasta 160 tokens, y una prueba de 160 tokens adicionales con divergencia maxima de 15 y el mismo token greedy en todo el recorrido; tambien una comprobacion capa a capa frente a la version residente con 40 capas y 2 muestras exactas, con un pico de 377,86 GiB en esa verificacion. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagenes: acepta entradas `image_url` (URL http(s) o base64 `data:`) en formato OpenAI, y ficheros via `--images` en CLI.
-- API compatible con OpenAI (`/v1/chat/completions`) servida en el puerto 11688.
-- Decodificacion especulativa opcional mediante el cabezal draft DSpark (`GBX_DEEPSEEK_MTP=on`), compatible tambien con entradas de imagen.
-- Ejecucion en Apple Silicon (macOS 15.0+) y en NVIDIA DGX Spark (GB10, arm64, glibc 2.39+, driver CUDA 13).
-- Control de paginacion mediante variables de entorno: `GBX_PAGING=off` mantiene los expertos residentes y `GBX_ENGRAM=off` mantiene las tablas engram residentes.
-- No se documentan capacidades de tool calling, function calling, agentes, audio ni modo thinking en la informacion disponible.
+- Generacion de texto y razonamiento conversacional via API compatible con OpenAI (`/v1/chat/completions`).
+- Comprension de imagenes: acepta partes `image_url` con la imagen incrustada como URL `data:` en base64; el servidor no descarga imagenes de la web.
+- Procesamiento multimodal en el mismo bucle que el texto, tambien cuando se activa la decodificacion especulativa con `GBX_DEEPSEEK_MTP=on`.
+- Decodificacion especulativa opcional mediante la cabeza draft DSpark (`mtp/`).
+- Ejecucion con paginacion de expertos desde SSD, lo que permite servir el modelo completo en maquinas con menos memoria que el total de pesos.
+- Servicio de API compatible con OpenAI en el puerto 11688 por defecto, accesible a toda la red local salvo que se restrinja con `--host 127.0.0.1`.
+- Gestion de cache y descarga de pesos mediante `HF_HOME` y `HF_TOKEN`.
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni otros idiomas distintos de los del modelo base, y no hay datos disponibles al respecto.
 
 ## Casos de uso
 
-- Inferencia local de un modelo MoE grande en un Mac Studio de 512 GB: con aproximadamente 306 GB residentes y el resto paginado desde SSD, permite servir el modelo sin cluster ni VRAM agregada.
-- Prototipado multimodal en estacion de trabajo Apple Silicon: analisis de imagenes junto a texto conversacional mediante la API OpenAI-compatible, util para validacion de pipelines de vision-lenguaje antes de escalar a produccion.
-- Despliegue en NVIDIA DGX Spark (128 GB): el modelo no cabe completo, pero la paginacion de expertos desde SSD permite ejecutarlo en un equipo compacto para demos y pruebas de integracion.
-- Experimentacion con decodificacion especulativa: activar `GBX_DEEPSEEK_MTP=on` para medir el impacto del cabezal DSpark en latencia sobre cargas reales, algo que ninguna build MLX publicada incluye segun la model card.
-- Evaluacion de cuantizacion 4-bit mixta en tareas de razonamiento: comparar la salida de esta build contra el checkpoint original usando las pruebas de equivalencia de logits documentadas.
-- Servicio de chat interno con contexto de imagen: montar un endpoint local compatible con OpenAI para herramientas internas que ya consumen ese formato, sin dependencia de proveedores cloud.
-- Investigacion sobre estrategias de paginacion de expertos: el repositorio separa residentes, expertos y tablas engram en contenedores distintos, lo que facilita estudiar el efecto del tamano de cache en el throughput.
+- Asistente multimodal local en Mac Studio: servir el modelo en una estacion de trabajo Apple Silicon con 192 GB o mas (el autor reporta unos 306 GB residentes en una maquina de 512 GB) y consultar imagenes y texto mediante la API compatible con OpenAI, sin salida de datos a la nube.
+- Analisis de imagenes en flujos internos: envio de fotografias en base64 desde scripts o aplicaciones internas para descripcion o preguntas sobre el contenido, aprovechando el pipeline image-text-to-text y la ausencia de peticiones salientes del servidor.
+- Prototipado de inferencia MoE de gran escala en DGX Spark: en una maquina de 128 GB donde el modelo no cabe, los expertos se paginan desde SSD, lo que permite validar pipelines y prompts sobre el modelo completo antes de mover la carga a hardware con mas memoria.
+- Experimentacion con decodificacion especulativa: activar `GBX_DEEPSEEK_MTP=on` para comparar latencias con y sin la cabeza draft DSpark en el mismo entorno, algo no disponible en otras compilaciones MLX publicadas.
+- Evaluacion de cuantizacion 4/8 bits mixta: comparar respuestas del build paginado frente al checkpoint `pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit` para estudiar el impacto de la cuantizacion en tareas concretas, dado que el autor reporta logits identicos en las pruebas de compilacion.
+- Integracion en herramientas de desarrollo: exposicion del endpoint compatible con OpenAI en red local para conectarlo a clientes que ya hablan ese protocolo, con `--host 127.0.0.1` para limitar el acceso.
+- Laboratorio de investigacion sobre memoria y E/S en MoE: medir como varia la latencia por token segun cuantos expertos caben en memoria y la velocidad del SSD, usando los interruptores `GBX_PAGING` y `GBX_ENGRAM`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta pruebas de equivalencia funcional: logits identicos bit a bit en 5 prompts hasta 160 tokens (el mas largo difiere en como maximo 15, con el mismo token greedy en todo momento) y verificacion capa por capa contra la version residente (40 capas x 2 muestras exactas, pico de 377,86 GiB). No se ofrecen cifras de latencia ni throughput, y el autor indica explicitamente que no ha medido el rendimiento de paginacion en distintas configuraciones de maquina.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Las unicas cifras de rendimiento publicadas son las comprobaciones de fidelidad numerica de la compilacion: logits bit-identicos en 5 prompts hasta 160 tokens; en un prompt mas largo, diferencia maxima de 15 y mismo token greedy en toda la generacion; y comprobacion capa a capa con 40 capas y 2 muestras exactas, con 377,86 GiB de pico de memoria en esa prueba. El autor indica explicitamente que no ha medido la penalizacion por paginacion en funcion del tamano de la maquina y no ofrece cifras de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM/RAM residente: aproximadamente 306 GB en un Mac Studio de 512 GB con espacio de sobra; en maquinas menores se retiene menos y se lee mas desde SSD.
-- Almacenamiento: el repositorio ocupa 436 GB; se recomienda SSD rapido, ya que la latencia de paginacion depende de la velocidad de disco.
-- Apple Silicon: macOS 15.0 o superior, arm64, sin build para Intel; binario `gbx_lm-darwin-arm64.tar.gz` firmado con Developer ID y notarizado.
-- Linux: exclusivamente NVIDIA DGX Spark (GB10), arm64 con glibc 2.39 o superior (DGX OS / Ubuntu 24.04) y driver NVIDIA con soporte CUDA 13; no se requiere toolkit CUDA porque el binario incluye las librerias.
-- GPU de consumo: no se documenta soporte para RTX 4090 ni otras GPU consumer; el soporte Linux esta limitado a DGX Spark.
-- Despliegue: unicamente mediante el binario `gbx_lm` (v0.8.1 o superior en Linux); no hay soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato de contenedores no lo lee `mlx-lm`.
-- Latencia y throughput: no disponibles; el autor no publica cifras y senala que la espera depende de cuantos expertos quepan en memoria y de la velocidad del SSD.
+- Memoria: 192 GB o mas en Mac; el modelo arranca en equipos de 64 GB pero resulta muy lento. En un Mac Studio de 512 GB se estabiliza en torno a 306 GB residentes.
+- Apple Silicon obligatorio en macOS (arm64); no hay build para Intel. Requiere macOS 15.0 o superior.
+- Linux: unicamente NVIDIA DGX Spark (GB10), con arm64, glibc 2.39 o superior (DGX OS / Ubuntu 24.04) y driver NVIDIA con soporte CUDA 13. El binario incluye las bibliotecas CUDA. En una DGX Spark de 128 GB el modelo no cabe y los expertos se paginan desde SSD.
+- GPU recomendadas: no se indican modelos concretos; no hay soporte documentado para A100, H100 ni RTX 4090, y no hay build CUDA para x86.
+- Opciones de despliegue: solo `gbx_lm` (binario firmado, sin `pip install` y sin Python). Los contenedores de este repositorio no los lee `mlx-lm`, y no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no aplica como cifra fija en un build paginado; la memoria residente depende de la maquina y el resto se transmite desde disco.
+- Latencia y throughput: no medidos por el autor. La penalizacion depende de cuantos expertos queden residentes y de la velocidad del SSD; cada token enruta a unos pocos expertos, y los que no estan en memoria deben leerse antes de completar el token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Ejecucion |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-4bit-paged (esta build) | 8.784 M totales | no disponible | 4-bit mixta con paginacion | MIT | `gbx_lm` en Apple Silicon y DGX Spark |
-| `pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit` | no disponible | no disponible | 4/8-bit mixta | no disponible | MLX (sin paginacion) |
-| `deepseek-ai/DeepSeek-V4.1-Flash` (base) | no disponible | no disponible | fp8 (segun tags) | no disponible | requiere infraestructura completa |
+| GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged | no disponible (MoE) | no disponible | Contenedores paginados, `gbx_lm` para Apple Silicon | MIT | Hugging Face, 167 descargas, 1 like |
+| pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit | no disponible | no disponible | MLX estandar | no disponible | Hugging Face (fuente directa de esta compilacion) |
+| deepseek-ai/DeepSeek-V4.1-Flash | no disponible | no disponible | Checkpoint original | licencia del modelo base, no detallada | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La diferencia principal frente al MLX estandar es el almacenamiento de expertos en contenedores propios, que permite ejecutar en maquinas con menos memoria que el total de pesos. Frente al checkpoint original, anade cuantizacion 4/8 bits mixta y una cabeza draft DSpark convertida para decodificacion especulativa. No se dispone de datos de parametros, contexto ni rendimiento de ninguno de los tres en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un binario propietario: `gbx_lm` es un ejecutable unico firmado, sin instalacion via pip y sin codigo fuente publicado en la informacion disponible; esto limita la auditabilidad y la portabilidad.
-- Compatibilidad restringida: solo Apple Silicon (macOS 15.0+) y NVIDIA DGX Spark; no hay soporte para GPU consumer, Intel ni otros servidores Linux.
-- Rendimiento dependiente del disco: la latencia por token crece cuando los expertos enrutados no estan en memoria; el autor no cuantifica esta penalizacion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad en la informacion disponible.
-- Sesgos: no se documentan evaluaciones de sesgo ni composicion del dataset de entrenamiento.
-- Idiomas: no se especifican los idiomas soportados.
-- Contexto: no se publica la longitud maxima de contexto.
-- Licencia MIT sobre los pesos, pero el cabezal draft `mtp/` se convierte desde `deepseek-ai/DeepSeek-V4.1-Flash` y mantiene la licencia de ese modelo, que puede diferir de MIT.
-- Instalacion fragil: actualizar requiere borrar `~/.libra/cache/onefile/gbx_lm`; en caso contrario macOS puede matar el proceso con `Killed: 9`.
-- Verificacion funcional limitada: las pruebas de equivalencia cubren 5 prompts y 40 capas, no una evaluacion exhaustiva de calidad.
+- Dependencia total de un binario propietario (`gbx_lm`): no funciona con `mlx-lm` ni con herramientas estandar de inferencia, y no hay instalacion via `pip`.
+- Compatibilidad de hardware muy restringida: solo macOS 15+ en Apple Silicon y Linux arm64 en DGX Spark. No hay soporte para GPUs NVIDIA x86.
+- La paginacion degrada fuertemente el rendimiento en equipos por debajo de los 192 GB recomendados; el propio autor describe el funcionamiento en 64 GB como muy lento.
+- Riesgo de alucinacion: no se han publicado evaluaciones de calidad que permitan estimar la tasa de alucinacion del build cuantizado.
+- Licencia: el repositorio declara MIT, pero los pesos derivan de DeepSeek-V4.1-Flash y de la cabeza DSpark, que conservan la licencia del modelo base; conviene revisar esa licencia antes de un uso comercial.
+- Idiomas soportados y longitud de contexto no documentados: no se pueden planificar aplicaciones multilingues o de contexto largo sin verificacion propia.
+- Las diferencias de logits reportadas en compilacion (divergencia maxima de 15 en una secuencia larga) indican que la cuantizacion no es exacta en todas las generaciones, aunque el token greedy coincida.
+- Adopcion muy baja segun las metricas de Hugging Face (167 descargas, 1 like), con poca comunidad para resolver incidencias.
+- En Linux solo se lista un modelo de maquina (DGX Spark); otros equipos Linux "no estan soportados todavia" segun el autor.
+- El servidor de la API escucha por defecto en todas las interfaces de red; hay que usar `--host 127.0.0.1` para restringirlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Checkpoint intermedio: https://huggingface.co/pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit
-- Repositorio del runtime: https://github.com/GreenBitAI/gbx-lm
-- Releases del binario: https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Modelo en Hugging Face: https://huggingface.co/GreenBitAI/DeepSeek-V4.1-Flash-4bit-paged
+- Release de `gbx_lm` para macOS: https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-darwin-arm64.tar.gz
+- Release de `gbx_lm` para Linux: https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-linux-arm64.tar.gz
+- Repositorio `gbx-lm`: https://github.com/GreenBitAI/gbx-lm
+- Checkpoint base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Checkpoint MLX cuantizado de origen: https://huggingface.co/pipenetwork/DeepSeek-V4.1-Flash-MLX-mixed-4_8bit

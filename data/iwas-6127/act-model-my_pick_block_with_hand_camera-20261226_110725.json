@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "Iwas-6127/act-model-my_pick_block_with_hand_camera-20261226_110725",
+  "slug": "iwas-6127-act-model-my_pick_block_with_hand_camera-20261226_110725",
+  "author": "Iwas-6127",
+  "url": "https://huggingface.co/Iwas-6127/act-model-my_pick_block_with_hand_camera-20261226_110725",
+  "created_at": "2026-12-26T02:30:12.000Z",
+  "updated_at": "2026-12-26T02:30:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "act",
+    "robotics",
+    "dataset:Iwas-6127/my_pick_block_with_hand_camera_20261226_104230",
+    "arxiv:2304.13705",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206713000,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Top 10 cryptocurrencies with the lowest transaction fees",
+      "url": "https://www.finexplain.com/en/investments-and-cryptocurrencies/top-10-cryptocurrencies-with-the-lowest-transaction-fees",
+      "snippet": "Discover the top 10 cryptocurrencies with the lowest transaction fees. Learn about Nano, Stellar, Ripple, and more, and find out how …Read more"
+    },
+    {
+      "title": "Tired of High Gas Fees? Finding the Cheapest Crypto Networks",
+      "url": "https://switchere.com/trading/lowest-fee-blockchains",
+      "snippet": "Jul 30, 2026 · Tired of High Gas Fees? Finding the Cheapest Crypto Networks An expert guide to understanding transaction costs …Read more"
+    },
+    {
+      "title": "Best Crypto Exchanges With the Lowest Trading Fees in 2026",
+      "url": "https://beincrypto.com/top-picks/crypto-exchanges-lowest-fees/",
+      "snippet": "Dec 15, 2025 · 👉 Learn more in our Advertiser Disclosure Low fees is what many traders look for. Many crypto exchanges with 0% …Read more"
+    },
+    {
+      "title": "Top 10 Cryptocurrencies with the Lowest Transaction Fees in 2026",
+      "url": "https://bitcoinfoundation.org/news/altcoins/top-10-cryptocurrencies-with-the-lowest-transaction-fees-in-2026/",
+      "snippet": "Apr 15, 2026 · Top 10 low-fee cryptocurrencies in 2026: discover the cheapest coins for fast, low-cost transfers and maximize your …Read more"
+    }
+  ]
+}

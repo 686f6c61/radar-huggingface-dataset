@@ -1,98 +1,85 @@
 # HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-Hybrid-GGUF
 
 ## Resumen
+Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-Hybrid-GGUF es una cuantizacion hibrida de Muse Glimmer 1.5 30B INT4 (modelo base de meta-models), creada por el usuario HCHs y publicada en Hugging Face el 23 de diciembre de 2026. El modelo combina pesos ternarios en {-1, 0, +1} para las matrices gate_proj y up_proj de las 52 capas del FFN, junto con pesos Q4_1 para down_proj, atencion, embeddings, LM head y vision. Esta pensado para ejecutarse con un fork especifico de llama.cpp (rama muse-glimmer-ffn-1.58bit) que anade el tipo de tensor GGML_TYPE_TQ1_58 y FP4 en KV cache.
 
-Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-Hybrid-GGUF es una cuantización híbrida experimental del modelo multimodal Muse Glimmer 1.5 30B INT4, publicada por el usuario HCHs. El objetivo es reducir el peso de las matrices FFN (`gate_proj` y `up_proj`) a formato ternario de 1,58 bits por peso (`GGML_TYPE_TQ1_58`) en las 52 capas del transformer, manteniendo el resto de pesos (atención, embeddings, LM head, normalización, visión y `down_proj`) en el formato INT4 original convertido a GGUF Q4_1.
-
-El paquete se distribuye en dos variantes: una solo texto de 11,65 GB y otra con visión integrada de 13,31 GB, ambas con licencia Apache 2.0 heredada del modelo base. Es relevante porque demuestra una ruta práctica de cuantización ternaria con QAT (quantization-aware training) por capas sobre un modelo de 29,78 mil millones de parámetros, reduciendo el peso del FFN aproximadamente a un tercio respecto al Q4_1, a costa de un aumento medible de la perplejidad.
-
-Requiere un fork específico de llama.cpp (`hanchangha1127/llama.cpp`, rama `muse-glimmer-ffn-1.58bit`) que define los tipos `GGML_TYPE_TQ1_58` y `GGML_TYPE_FP4`; el llama.cpp upstream no los soporta.
+La relevancia de esta variante radica en que reduce el tamano total del modelo de 29.776.640.000 parametros originales a ficheros de entre 11,6 GB (texto) y 13,3 GB (vision-lenguaje), manteniendo una calidad razonable: el PPL en WikiText-2 es de 8,35 frente a los 6,305 del Q4_K oficial (una brecha del 30,7% reducida respecto a la version v2). El modelo soporta pipeline image-text-to-text y llama-server, lo que permite desplegar tanto chat textual como vision-lenguaje en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con 52 capas; cuantización híbrida ternaria + INT4 en FFN |
+| Arquitectura | Transformer (según metadatos de transformers en el modelo base; no se detalla en la model card) |
 | Parametros totales | 29.776.640.000 (metadatos Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (los ejemplos de uso emplean `-c 512`, `-c 1024` y `-c 4096`) |
-| Tipos de cuantizacion | TQ1_58 ternario (1,65625 bits/peso) en `gate_proj`/`up_proj`; Q4_1 (5 bits/peso) en `down_proj`, atención, embeddings, LM head, normalización y visión; KV cache FP4 (E2M1, 4,25 bits/peso) o F16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con USAGE_POLICY.md del modelo base) |
-| Formato de pesos | GGUF (`LLAMA_FTYPE_MOSTLY_TQ1_58_HYBRID`, tipo 145) |
+| Longitud de contexto | no disponible en la model card; los ejemplos usan -c 4096 y -c 512 (posible ventana superior) |
+| Tipos de cuantizacion | Híbrida: TQ1_58 ternario (1,65625 bits/peso) en gate_proj y up_proj (104 matrices); Q4_1 (5 bits/peso) en down_proj (52 matrices), atencion, embeddings, LM head y vision; KV cache FP4 opcional; repacks TQ1_0 para llama.cpp upstream |
+| Idiomas soportados | no disponibles (la model card menciona datos de entrenamiento en coreano e inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (LLAMA_FTYPE_MOSTLY_TQ1_58_HYBRID, tipo 145) |
 
 ## Arquitectura y entrenamiento
+El modelo base Muse-Glimmer-1.5-30B-INT4 tiene aproximadamente 29,7 mil millones de parametros. La cuantizacion se aplica a las 52 capas del FFN: gate_proj y up_proj contienen 13.822.328.832 pesos ternarios agrupados en bloques de 256 con escala FP16 (53 bytes por bloque, base-3), mientras que down_proj conserva 6.911.164.416 pesos en Q4_1 (grupo 32, 5 bits/peso). La conversion de down_proj se hace a partir del formato INT4 de origen (fractional_q4 con grupo 256) para mantener la fidelidad de los valores originales. Ademas se conserva ffn_norm.weight en FP16.
 
-El modelo base es Muse Glimmer 1.5 30B INT4, un transformer multimodal de 52 capas con torre de visión. Esta cuantización no reentrena el modelo completo: aplica QAT únicamente sobre las escalas de los pesos ternarios de `gate_proj` y `up_proj` (104 matrices, 13.822.328.832 pesos en {-1, 0, +1}, grupo de 256, bloques de 53 bytes con base-3 más escala FP16). Las escalas parten de una solución ternaria de mínimos cuadrados ponderada por imatrix y se refinan durante 40 pasos por capa minimizando el MSE frente a la salida FFN del Q4_K oficial sobre 1536 tokens de entrenamiento de WikiText-2.
-
-Las 52 matrices `down_proj` (6.911.164.416 pesos) se convierten de INT4 `fractional_q4` grupo 256 a GGUF Q4_1 grupo 32 (5 bits/peso). El fork de llama.cpp añade kernels MMQ Stream-K para RDNA3.5, MMVQ Q4_1 de salida única, fusión Q/gate en atención, fusión MMQ de FFN TQ2_0 y fusión de logit softcap. En GPU se asigna de forma perezosa un shadow TQ2_0 de unos 0,65 GB para los 104 tensores ternarios.
+El proceso de cuantizacion emplea QAT v4 capa por capa: comienza con una solucion de minimos cuadrados ternarios ponderada por imatrix, seguida de 120 pasos de QAT por capa con cosine LR, split gradient clipping, --trit-ste --trit-lr 1e-2, perdida residual MSE post-FFN-norm (--post-norm-loss), suavizado de entradas AWQ/SmoothQuant por capa (--auto-smooth-in), minibatches de 2.048 tokens, checkpointing por mejor validacion y 20 pasos de pulido con trits congelados. El conjunto de ajuste incluye 16.384 tokens de entrenamiento y 2.048 de validacion en multiples dominios: WikiText-2, plantilla de chat de Muse Glimmer, codigo y razonamiento en coreano e ingles (--parse-special). La tasa media de cambio de trits es del 3,91% y down_proj permanece fijo. El fork de llama.cpp (hanchangha1127/llama.cpp, rama muse-glimmer-ffn-1.58bit, licencia MIT) anade GGML_TYPE_TQ1_58, GGML_TYPE_FP4 (KV cache E2M1, 4,25 bits/peso, nativo en CPU, CUDA/HIP y Vulkan), MMQ Stream-K para RDNA3.5, fusión de Q/gate en atencion, fusión MMQ de FFN en base-81, shaders Vulkan para TQ1_58 y FP4, y fusión de logit softcap.
 
 ## Capacidades
-
-- Generación de texto conversacional con formato de canales compatible con `/v1/chat/completions` de `llama-server`.
-- Comprensión de imagen y texto en la variante VL, con el mismo SHA-256 de proyector de visión que el mmproj oficial.
-- Inferencia en llama.cpp mediante `llama-completion`, `llama-server` y `llama-mtmd-cli`.
-- Soporte de KV cache en FP4 (E2M1) o F16 y FlashAttention.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas o modo thinking en la información disponible.
-- No se documenta soporte multilingüe.
+- Generacion de texto y chat conversacional con salida en formato de canal (`to=self`, `to=user`) validada en llama-server /v1/chat/completions.
+- Capacidad de vision-lenguaje en la variante VL (pipeline image-text-to-text), con integracion de pesos de vision en Q4_1.
+- Razonamiento multi-dominio (la cuantizacion se ajusto con datos de razonamiento en coreano e ingles).
+- Generacion de codigo (incluido en el conjunto de ajuste QAT).
+- Soporte multilingue parcial (coreano e ingles documentados en el dataset de cuantizacion; no se detalla la lista completa de idiomas).
+- Compatible con servidor OpenAI-compatible via llama-server.
+- Ejecucion en CPU, CUDA/HIP y Vulkan gracias al fork.
+- KV cache en FP4 (E2M1) para reducir memoria, opcional.
 
 ## Casos de uso
-
-- Servidor compatible con OpenAI para chat local: el archivo híbrido de 11,65 GB se carga con `llama-server` en 4K de contexto y responde en `/v1/chat/completions`, por lo que encaja en despliegues on-premise con GPU de consumo.
-- Descripción de imágenes en local: la variante VL de 13,31 GB con `llama-mtmd-cli` permite generar descripciones de imágenes sin depender de API externa, útil en flujos de etiquetado o accesibilidad.
-- Evaluación de cuantizaciones ternarias: el repo incluye `quantization_report.json` y scripts de QAT, lo que lo convierte en banco de pruebas para estudiar la degradación de perplejidad al bajar FFN a 1,58 bits.
-- Investigación en hardware AMD RDNA3.5: los kernels Stream-K MMQ y la fusión TQ2_0 están orientados a gfx1151 (Radeon 8060S), por lo que sirve para validar rendimiento en iGPU con memoria unificada.
-- Prototipado de asistentes multimodales en portátiles: con 11,65 GB de pesos y KV FP4, el modelo puede ejecutarse en equipos con 16 GB de memoria compartida.
-- Reproducción de benchmarks de cuantización: las métricas de WikiText-2 (PPL y KLD frente al Q4_K oficial) permiten comparar variantes ternarias con un protocolo fijo de 32 chunks de 512 tokens.
+- Atencion al cliente automatizada: se puede desplegar con llama-server y exponer /v1/chat/completions como API compatible con OpenAI; el modelo mantiene transiciones limpias de canal (`to=self` a `to=user`) en modo chat greedy, lo que evita bucles conversacionales.
+- Asistentes con vision en hardware de consumo: la variante VL (13,3 GB) permite describir imagenes con llama-mtmd-cli y el mismo fichero como mmproj, adecuada para prototipos de analisis de imagenes en equipos con GPU RDNA3.5 o tarjetas con 16 GB de VRAM.
+- Generacion de codigo en local: el modelo fue ajustado con datos de codigo durante QAT v4, por lo que puede integrarse en editores o pipelines locales de asistencia a programacion sin depender de APIs externas.
+- Investigacion sobre cuantizacion ternaria: este repositorio es un caso de estudio reproducible (incluye quantization_report.json, docs/muse-glimmer-tq1_58.md y scripts) para comparar QAT v4 frente a v2 y frente a Q4_K oficial en PPL y KLD.
+- Evaluacion de latencia y calidad en RDNA3.5: las mejoras del fork (Stream-K MMQ, Q4_1 MMVQ, fusion de Q/gate y MMQ base-81) permiten validar el impacto real de la cuantizacion en GPU integrada Radeon 8060S.
+- Despliegue en servidores con poca memoria: el fichero de texto (11,6 GB) con KV cache FP4 y FlashAttention reduce el uso de memoria respecto a un Q4_K de 30B, permitiendo servir el modelo en maquinas con 16-24 GB de VRAM.
+- Pipelines CI/CD de pruebas de modelos: los repacks TQ1_0 en compat/ permiten ejecutar el mismo modelo en llama.cpp upstream para verificar consistencia entre forks.
 
 ## Benchmarks y rendimiento
+WikiText-2 test, 32 chunks x 512 tokens, Radeon 8060S (gfx1151), FlashAttention activado. KLD medido frente a los logits del GGUF Q4_K oficial en los mismos chunks.
 
-WikiText-2 test, 32 chunks de 512 tokens, Radeon 8060S (gfx1151), FlashAttention activado. KLD medida frente a los logits del GGUF Q4_K oficial en los mismos chunks.
-
-| Modelo | Disposición FFN | KV | PPL | KLD vs oficial |
-|---|---|---|---:|---:|
+| Modelo | Layout FFN | KV | PPL | KLD vs oficial |
+|---|---|---|---|---|
 | Q4_K oficial | Q4_K | FP4 | 6,305 +/- 0,180 | 0 |
 | Q4_K oficial | Q4_K | F16 | 6,241 +/- 0,178 | - |
-| Hybrid QAT (este repo) | gate/up ternario QAT, down Q4_1 | FP4 | 9,88 +/- 0,29 | 0,572 |
-| Hybrid QAT (este repo) | gate/up ternario QAT, down Q4_1 | F16 | 9,657 +/- 0,281 | - |
-| Pure QAT | todo ternario QAT | FP4 | 19,38 +/- 0,59 | 1,325 |
-
-Verificación de kernels con `test-backend-ops`: Q4_1 MUL_MAT 102/102, TQ2_0 MUL_MAT 51/51, FLASH_ATTN_EXT 4722/4722, SET_ROWS 212/212. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Hybrid QAT v4 (este repo) | gate/up ternario QAT v4, down Q4_1 | FP4 | 8,35 +/- 0,24 | 0,382 |
+| Pure QAT v4 | todo ternario QAT v4 | FP4 | 13,14 +/- 0,39 | 0,904 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: 11,65 GB para el GGUF solo texto y 13,31 GB para el VL, más overhead de contexto y el shadow TQ2_0 de aproximadamente 0,65 GB en GPU.
-- GPU recomendadas: el autor publica binarios precompilados para gfx1151 (Radeon 8060S); el fork incluye kernels HIP para RDNA3.5. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo con 16 GB o más de VRAM o memoria unificada; con 12 GB el archivo VL queda muy ajustado.
-- Despliegue: llama.cpp del fork `hanchangha1127/llama.cpp`, rama `muse-glimmer-ffn-1.58bit`; no funciona con llama.cpp upstream. Se ofrecen `run-text.bat`, `run-server.bat` y `run-vl.bat` en los GitHub Releases del fork.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- No se incluye MTP ni drafter; Muse Glimmer 1.5 no tiene tensores nextn integrados, por lo que no hay decodificación especulativa nativa.
+- VRAM estimada: ~11,6 GB en disco para el GGUF de texto (11.649.811.616 bytes) y ~13,3 GB para la variante VL (13.314.105.344 bytes); la RAM/VRAM necesaria en inferencia es algo superior por la KV cache (FP4 opcional).
+- GPU recomendadas: el entorno de pruebas documentado es una Radeon 8060S (gfx1151) con llama.cpp-HIP; el fork incluye binarios precompilados para Windows gfx1151. Tambien soporta CUDA/HIP y Vulkan.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM (por ejemplo RTX 4080/4090 con 16-24 GB) usando el GGUF hibrido y KV FP4; para la variante VL hace falta ~13,3 GB solo de pesos.
+- Opciones de despliegue: llama.cpp rama `muse-glimmer-ffn-1.58bit` (llama-completion, llama-server, llama-mtmd-cli), repacks TQ1_0 para llama.cpp upstream; no se menciona soporte de vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato FFN | PPL WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (WikiText-2 PPL) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (híbrido) | 29,78B | gate/up TQ1_58 + down Q4_1 | 9,88 (FP4 KV) | Apache 2.0 | GGUF en HF, requiere fork |
-| HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-GGUF | 29,78B | todo ternario QAT | 19,38 (FP4 KV) | Apache 2.0 | GGUF en HF, requiere fork |
-| Q4_K oficial de Muse Glimmer 1.5 30B INT4 | 29,78B | Q4_K | 6,305 (FP4 KV) | Apache 2.0 | GGUF oficial |
-
-La variante híbrida ocupa 2.888.650.752 bytes más que el GGUF ternario puro solo texto porque `down_proj` se mantiene a 5 bits/peso en lugar de 1,65625 bits/peso.
+| Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-Hybrid (este repo) | ~29,78B (metadatos) | no disponible | 8,35 +/- 0,24 (FP4 KV) | apache-2.0 | Hugging Face GGUF + fork llama.cpp |
+| Muse-Glimmer-1.5-30B-INT4 oficial (Q4_K) | 29,776,640,000 | no disponible | 6,305 +/- 0,180 (FP4 KV) / 6,241 +/- 0,178 (F16 KV) | apache-2.0 | GGUF oficial |
+| HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-GGUF (variante todo ternario) | ~29,78B | no disponible | 13,14 +/- 0,39 (Pure QAT v4) | apache-2.0 | Hugging Face GGUF |
 
 ## Limitaciones y advertencias
-
-- La perplejidad sube de 6,305 a 9,88 respecto al Q4_K oficial, con KLD de 0,572; es una degradación apreciable que conviene validar en la tarea objetivo.
-- Requiere el fork de llama.cpp; upstream no define `GGML_TYPE_TQ1_58` ni `GGML_TYPE_FP4`.
-- El KV cache FP4 es con pérdida y puede alterar continuaciones greedy frente a F16 o Q4_0.
-- Es una cuantización experimental independiente, no una publicación oficial de Meta.
-- El modelo base incluye un USAGE_POLICY.md que debe revisarse antes de uso comercial, aunque la licencia sea Apache 2.0.
-- No se dispone de datos sobre sesgos, idiomas soportados ni robustez frente a alucinaciones.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria.
-- No hay MTP ni drafter, lo que limita el throughput en generación larga.
+- La cuantizacion ternaria degrada la calidad: el PPL sube de 6,305 a 8,35 y el KLD frente al Q4_K oficial es de 0,382, por lo que no es equivalente al modelo original en tareas sensibles.
+- Requiere un fork especifico de llama.cpp (`muse-glimmer-ffn-1.58bit`); fuera de el no funcionaran los tensores TQ1_58 (tipo GGML 144). Para llama.cpp upstream existen repacks TQ1_0 en `compat/`, pero no se describe el coste de calidad de esos repacks.
+- La model card no detalla la lista completa de idiomas soportados; solo se documentan datos de ajuste en coreano e ingles.
+- Riesgo de alucinacion: no se documenta en la model card; al tratarse de un modelo cuantizado, la alucinacion puede ser mayor que en el original.
+- El contexto maximo no se especifica; los ejemplos usan 512, 1024 y 4096 tokens.
+- La cuantizacion se midio solo en Radeon 8060S (gfx1151); el comportamiento en otras GPU no esta documentado en la informacion disponible.
+- La licencia apache-2.0 cubre los pesos del cuantizador, pero conviene verificar los terminos del modelo base meta-models/Muse-Glimmer-1.5-30B-INT4 y el fichero USAGE_POLICY.md del repositorio.
+- El repositorio pesa 150,1 GB porque incluye tanto los GGUF principales como los repacks compat/; hay que descargar solo los ficheros necesarios.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-Hybrid-GGUF
-- Variante ternaria pura: https://huggingface.co/HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-GGUF
-- Fork de llama.cpp: https://github.com/hanchangha1127/llama.cpp (rama `muse-glimmer-ffn-1.58bit`)
-- Releases con binarios Windows gfx1151: https://github.com/hanchangha1127/llama.cpp/releases
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B-INT4 (referenciado en los metadatos del Hub)
+- https://huggingface.co/HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-Hybrid-GGUF
+- https://huggingface.co/HCHs/Muse-Glimmer-1.5-30B-INT4-FFN-1.58bit-GGUF (variante todo ternario)
+- https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4 (modelo base)
+- https://github.com/hanchangha1127/llama.cpp (rama `muse-glimmer-ffn-1.58bit`, MIT)
+- https://github.com/hanchangha1127/llama.cpp/releases (binarios precompilados para Windows gfx1151)

@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Second-1.1-27B es un adaptador LoRA de tipo PEFT desarrollado por joebos, entrenado sobre el modelo base Qwen/Qwen3.5-27B para tareas de analisis y revision de partidas de ajedrez. El adaptador se ha entrenado con una combinacion de SFT y GRPO (con recompensas verificables, en la linea de DAPO) sobre un dataset propio de ajedrez, y actua como "teacher" (profesor) del que se han destilado 6.087 filas verificadas para entrenar los modelos estudiantes de la familia Second v1.1 (0.8B, 2B y 4B).
+Second-1.1-27B es un adaptador LoRA de PEFT entrenado sobre el modelo base Qwen/Qwen3.5-27B por el autor joebos, orientado específicamente al análisis de partidas de ajedrez. Su función principal no es jugar, sino actuar como "profesor" (teacher adapter) para generar datos de destilación verificados que después se usan para entrenar los modelos estudiante más pequeños de la familia Second-1.1 (0.8B, 2B y 4B). El entrenamiento combina SFT y GRPO (Group Relative Policy Optimization) con recompensas verificables (Reward v3), un enfoque de RL que penaliza movimientos ilegales y no fundamentados.
 
-El modelo resuelve un problema muy concreto: la revision post-partida de ajedrez con movimientos fundamentados (grounded) en el tablero, evitando jugadas ilegales y alucinaciones. Su relevancia radica en que demuestra un pipeline completo de RL con recompensas verificables aplicado a un dominio cerrado y medible, con metricas publicadas (0,28% de movimientos ilegales en la destilacion y 0,0% en el devset de 160 items). El repositorio ocupa 1,0 GB y contiene unicamente los pesos del adaptador (adapter_model.safetensors), no el modelo base completo.
+El adaptador produjo 6.087 filas de destilación verificadas con una tasa de aprobación del 91,4% sobre los prompts y solo un 0,28% de movimientos ilegales, lo que lo convierte en la pieza central de la cadena de entrenamiento de la familia Second. El modelo está pensado para revisión post-partida y estudio, no para asistencia en vivo, y se distribuye bajo licencia Apache 2.0. Tiene 100 descargas y un tamaño de repositorio de 1,0 GB (solo el adaptador, no los pesos completos).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-27B |
-| Parametros totales | No disponible (adaptador sobre un modelo base de 27B; el repo pesa 1,0 GB) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de llama.cpp de los estudiantes usa -c 1024, pero no se especifica la del adaptador) |
-| Tipos de cuantizacion | No disponible para el adaptador; se menciona AWQ 4-bit del modelo base (cyankiwi/Qwen3.5-27B-AWQ-4bit) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-27B |
+| Parámetros totales | 27B (modelo base) + adaptador LoRA (tamaño exacto del adaptador no disponible) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | El modelo base admite AWQ 4-bit (se menciona cyankiwi/Qwen3.5-27B-AWQ-4bit); los estudiantes destilados se publican en GGUF (Q4_K_M) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, formato PEFT) |
+| Formato de pesos | safetensors (adapter_model.safetensors, PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre Qwen/Qwen3.5-27B, un transformer de 27.000 millones de parametros. El adaptador se entreno con una fase de SFT seguida de GRPO (Group Relative Policy Optimization) bajo un esquema de recompensas verificables denominado "Reward v3", ejecutado en una Colab A100. La combinacion de GRPO con recompensas verificables y DAPO apunta a un entrenamiento por refuerzo orientado a la correccion de movimientos legales y fundamentados en el estado del tablero.
+Second-1.1-27B es un adaptador LoRA acoplado a Qwen/Qwen3.5-27B. El entrenamiento se realizó en una A100 de Colab mediante dos fases: primero SFT (supervised fine-tuning) y después GRPO con recompensas verificables (Reward v3). Las etiquetas del modelo incluyen también DAPO y verifiable-rewards, lo que indica el uso de técnicas de RL con recompensas programáticas comprobables, adecuadas para tareas con respuesta verificable como el ajedrez (legalidad de movimientos, evaluación, veredicto y mejor jugada).
 
-El adaptador actua como profesor para la destilacion de la familia de modelos estudiantes Second v1.1. Genero 6.087 filas verificadas con una tasa de aprobacion de prompts del 91,4% y un 0,28% de movimientos ilegales, datos empleados para entrenar los modelos Second-1.1-0.8B, Second-1.1-2B y Second-1.1-4B. En el devset de 160 items con Reward v3, el modelo registra un 5,6% de fallos duros, 0,0% de movimientos ilegales, 0,0% de movimientos no fundamentados, una puntuacion media suave de 0,9888, un 100,0% de precision en el veredicto y un 100,0% de cumplimiento del rango de longitud. No se especifican el numero de tokens de entrenamiento ni la composicion detallada del dataset.
+El adaptador generó 6.087 filas de destilación verificadas (RFT) usando AWQ 4-bit y LoRA nativo sobre vLLM en una L4 de 24 GB, con una tasa de aprobación de prompts del 91,4% y un 0,28% de movimientos ilegales. En el devset de 160 ítems (Reward v3) obtuvo un 5,6% de fallos graves, 0,0% de movimientos ilegales, 0,0% de movimientos no fundamentados, una puntuación suave media de 0,9888, un 100% de precisión en el veredicto y un 100% de longitud dentro de banda. La innovación técnica clave es la verificación programática de las respuestas ajedrecísticas mediante Stockfish, que se usa como oráculo para evaluación, veredicto y mejor jugada.
 
 ## Capacidades
 
-- Revision y analisis de partidas de ajedrez con movimientos fundamentados en el estado del tablero.
-- Generacion de veredictos sobre posiciones y jugadas con precision reportada del 100,0% en el devset.
-- Razonamiento estructurado orientado a un dominio cerrado (ajedrez) con salida en formato controlado.
-- Capacidad de profesor para destilacion: genera datos de entrenamiento verificados para modelos estudiantes mas pequenos.
-- Integracion con Stockfish y Lichess segun las etiquetas del modelo.
-- Soporte de plantilla de prompt estructurada y modo no-thinking (documentado en docs/prompt_format.md).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No se documentan capacidades de tool calling, agentes genericos, vision ni audio.
+- Análisis de partidas de ajedrez en formato estructurado, con evaluación de posiciones, veredicto y propuesta de mejor jugada.
+- Generación de explicaciones en lenguaje natural sobre la posición y las jugadas (con aviso explícito del autor de que los detalles pueden ser incorrectos).
+- Verificación de legalidad de movimientos gracias al entrenamiento con recompensas verificables.
+- Modelado de partidas de Lichess (etiquetas lichess y stockfish).
+- Generación de texto conversacional en inglés.
+- Actúa como modelo profesor para generar datos de destilación usados en los modelos estudiante Second-1.1 de 0.8B, 2B y 4B.
+- No se menciona soporte de tool calling, agentes, visión, audio ni razonamiento multi-paso genérico fuera del ámbito ajedrecístico.
+- Se menciona el uso de una plantilla "non-thinking" en la documentación del proyecto (docs/prompt_format.md).
 
 ## Casos de uso
 
-- Revision post-partida de ajedrez: el modelo analiza una partida y emite veredictos fundamentados sobre las jugadas, con 0,0% de movimientos ilegales en el devset, lo que lo hace adecuado para herramientas de estudio.
-- Extension de navegador para analisis de ajedrez: la extension Chrome/Edge del proyecto usa el modelo en local y se bloquea durante partidas en vivo y puzzles, encajando en un flujo de revision posterior.
-- Generacion de datos de entrenamiento por destilacion: el adaptador produce filas verificadas (6.087 con 91,4% de aprobacion) para entrenar modelos estudiantes de 0.8B, 2B y 4B desplegables en local.
-- Evaluacion automatizada de motores de ajedrez: el dataset second-chess-bench-1.1 y el esquema Reward v3 permiten medir movimientos ilegales y fundamentacion de otros modelos.
-- Integracion con vLLM para servir el adaptador sobre el modelo base: soporta `vLLM --enable-lora` contra Qwen/Qwen3.5-27B, util para servir revision de partidas a escala.
-- Despliegue en GPU de 24 GB: el adaptador puede cargarse sobre la version AWQ 4-bit del modelo base (cyankiwi/Qwen3.5-27B-AWQ-4bit), permitiendo inferencia en una L4 o similar.
-- Estudio de tecnicas de RL con recompensas verificables: el pipeline SFT + GRPO + DAPO sobre un dominio medible sirve como referencia reproducible para investigadores.
+- Generación de datos de destilación: el adaptador sirve como profesor para producir filas verificadas (6.087 ya generadas) con las que entrenar estudiantes de 0.8B, 2B y 4B más ligeros y desplegables en local.
+- Revisión de partidas post-partida: un usuario carga una partida de Lichess junto con el análisis de Stockfish y el modelo explica los errores, evalúa posiciones y sugiere mejoras, tarea para la que fue entrenado con recompensas verificables.
+- Estudio de ajedrez asistido: el modelo puede explicar por qué una jugada es mejor que otra en posiciones concretas, apoyándose en la evaluación de Stockfish que recibe como entrada.
+- Integración en la extensión de navegador Second (Chrome/Edge): el modelo da soporte al panel de revisión en el separador de Lichess, que falla cerrado (fail closed) durante partidas en vivo y acertijos.
+- Aplicaciones de coaching ajedrecístico: mediante la API de texto generación, un servicio puede pedir análisis estructurados de posición y recibir veredicto, evaluación y mejor jugada en el formato definido por el proyecto.
+- Plataforma de evaluación comparativa: el devset reward v3 (160 ítems) permite medir el rendimiento de otros modelos en tareas de análisis ajedrecístico con métricas programáticas (movimientos ilegales, movimientos no fundamentados, precisión de veredicto).
+- Fine-tuning posterior sobre el dominio del ajedrez: el adaptador LoRA puede reutilizarse como punto de partida para otros ajustes de ajedrez o de dominios con respuestas verificables similares (cadenas de pensamiento cortas, salidas estructuradas).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Devset (160 items, Reward v3) - fallo duro | 5,6% |
-| Movimientos ilegales (devset) | 0,0% |
-| Movimientos no fundamentados (devset) | 0,0% |
-| Puntuacion media suave (devset) | 0,9888 |
-| Precision del veredicto (devset) | 100,0% |
-| Cumplimiento del rango de longitud (devset) | 100,0% |
-| Destilacion RFT - filas verificadas | 6.087 |
-| Destilacion RFT - tasa de aprobacion de prompts | 91,4% |
-| Destilacion RFT - movimientos ilegales | 0,28% |
+| Evaluación | Métrica | Valor |
+|---|---|---|
+| Devset Reward v3 (160 ítems) | Fallo grave | 5,6% |
+| Devset Reward v3 (160 ítems) | Movimientos ilegales | 0,0% |
+| Devset Reward v3 (160 ítems) | Movimientos no fundamentados | 0,0% |
+| Devset Reward v3 (160 ítems) | Puntuación suave media | 0,9888 |
+| Devset Reward v3 (160 ítems) | Precisión de veredicto | 100,0% |
+| Devset Reward v3 (160 ítems) | Longitud dentro de banda | 100,0% |
+| Destilación RFT | Filas verificadas generadas | 6.087 |
+| Destilación RFT | Tasa de aprobación de prompts | 91,4% |
+| Destilación RFT | Movimientos ilegales | 0,28% |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No hay datos publicados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible. El autor ofrece informes completos en el repositorio de GitHub (eval/reports/Second-1.1-27B-dev.md), pero no se reproducen en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador pesa 1,0 GB y requiere cargar el modelo base Qwen/Qwen3.5-27B (27B parametros). Con cuantizacion AWQ 4-bit del base se menciona ejecucion en una GPU de 24 GB.
-- GPU recomendadas: A100 (usada en el entrenamiento en Colab), L4 de 24 GB (usada para la destilacion con vLLM LoRA y AWQ 4-bit).
-- Cabe en GPU consumer: no confirmado para el adaptador de 27B; los modelos estudiantes destilados (0.8B, 2B, 4B) en GGUF Q4_K_M ocupan aproximadamente 1,2 GB (2B) y 2,5 GB (4B), aptos para GPU consumer.
-- Opciones de despliegue: PEFT, vLLM con `--enable-lora`, y llama.cpp para los estudiantes GGUF.
+- Entrenamiento y generación de la destilación: el autor indica Colab A100 para el entrenamiento y una L4 de 24 GB con AWQ 4-bit + vLLM LoRA para la fase de destilación RFT.
+- Inferencia del modelo base completo: los 27B requieren aproximadamente 54 GB en FP16 o 27 GB en 8-bit, con lo que no cabe en tarjetas de consumo de 24 GB en precisión alta.
+- Opción práctica: usar cyankiwi/Qwen3.5-27B-AWQ-4bit (alrededor de 16-17 GB) con el adaptador LoRA, lo que permite ejecutarlo en una GPU de 24 GB (RTX 3090/4090, L4, A6000).
+- GPUs recomendadas para el modelo base 27B sin cuantizar: A100 80 GB, H100 80 GB o A6000 48 GB.
+- Estudiantes destilados: los GGUF de 2B (Q4_K_M, unos 1,2 GB) y 4B (Q4_K_M, unos 2,5 GB) se ejecutan en CPU y GPU de consumo con llama.cpp y contexto 1024.
+- Motores de despliegue: vLLM (con --enable-lora), llama.cpp para los estudiantes GGUF. No se menciona soporte para Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Second-1.1-27B | Adaptador sobre 27B | No disponible | 0,0% movimientos ilegales (devset) | Apache 2.0 | Hugging Face (71 descargas) |
-| Second-1.1-4B-GGUF | 4B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Second-1.1-2B-GGUF | 2B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Second-1.1-0.8B-GGUF | 0.8B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+No hay datos disponibles en la información proporcionada para comparar con modelos similares de análisis ajedrecístico, ni se mencionan otros modelos de la misma categoría. El único punto de comparación explícito en la model card es el propio Qwen/Qwen3.5-27B como modelo base, frente al que el adaptador añade entrenamiento específico de ajedrez con RL verificado.
 
-No se dispone de datos de benchmarks comparables con otros modelos de ajedrez en la informacion proporcionada.
+| Modelo | Base | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Second-1.1-27B | Qwen3.5-27B | Análisis de ajedrez (profesor LoRA) | Apache 2.0 | Hugging Face |
+| Qwen3.5-27B | — | Modelo generalista | No disponible | Hugging Face |
+| Second-1.1-0.8B / 2B / 4B | Destilados del anterior | Análisis de ajedrez (estudiantes) | No disponible | Hugging Face (GGUF) |
 
 ## Limitaciones y advertencias
 
-- Uso restringido por diseno: el modelo es estrictamente para revision post-partida y estudio; la extension falla cerrada durante partidas en vivo y puzzles, y su uso en juego competitivo en vivo puede violar las normas de fair play.
-- Idioma: solo ingles segun la model card.
-- Riesgo de alucinacion: aunque el devset reporta 0,0% de movimientos no fundamentados, el 5,6% de fallos duros indica que persisten errores en una fraccion de casos.
-- Dependencia del modelo base: el adaptador no es autonomo; requiere cargar Qwen/Qwen3.5-27B, con el coste de VRAM asociado a 27B parametros.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones de fair play del proyecto deben respetarse.
-- No se documentan sesgos especificos ni datos de entrenamiento detallados (composicion del dataset, numero de tokens).
-- El modelo tiene muy poca traccion (71 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la validacion comunitaria es limitada.
+- El propio autor advierte de que las explicaciones pueden contener detalles incorrectos; para evaluación, veredicto y mejor jugada debe confiarse en Stockfish, no en el modelo.
+- Solo está entrenado y validado en inglés.
+- Diseñado exclusivamente para revisión de partidas y estudio: el uso en partidas en vivo viola la intención del proyecto y la extensión bloquea (fail closed) su uso en partidas y acertijos en el separador de Lichess, aunque el bloqueo no comprueba otras pestañas o ventanas.
+- Al ser un adaptador LoRA, no funciona solo: requiere cargar Qwen/Qwen3.5-27B o una versión cuantizada AWQ como base.
+- No hay información sobre longitud de contexto, sesgos o alucinaciones más allá del aviso del autor.
+- El devset de 160 ítems es pequeño, por lo que las métricas de 100% de precisión de veredicto pueden no generalizar a posiciones o aperturas no vistas.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la condición de "fair play" del proyecto (solo estudio post-partida) es una restricción de uso del ecosistema, no de la licencia.
+- Las extensiones de navegador no auditan otras pestañas o ventanas, lo que deja una puerta abierta a uso indebido en vivo si el usuario lo intenta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/joebos/Second-1.1-27B
+- Hugging Face del modelo: https://huggingface.co/joebos/Second-1.1-27B
 - Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
-- Extension Chrome/Edge: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
-- Landing page: https://kleinebossie.github.io/second
-- Second-1.1-2B-GGUF: https://huggingface.co/joebos/Second-1.1-2B-GGUF
-- Second-1.1-0.8B-GGUF: https://huggingface.co/joebos/Second-1.1-0.8B-GGUF
-- Second-1.1-4B-GGUF: https://huggingface.co/joebos/Second-1.1-4B-GGUF
+- Extensión Chrome/Edge: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
+- Página de presentación: https://kleinebossie.github.io/second
+- Estudiantes GGUF: https://huggingface.co/joebos/Second-1.1-2B-GGUF · https://huggingface.co/joebos/Second-1.1-0.8B-GGUF · https://huggingface.co/joebos/Second-1.1-4B-GGUF
 - Dataset de benchmark y RL: https://huggingface.co/datasets/joebos/second-chess-bench-1.1
-- Codigo fuente y reportes de evaluacion: https://github.com/kleinebossie/second
+- Código fuente e informes de evaluación: https://github.com/kleinebossie/second
 - Formato de prompt: https://github.com/kleinebossie/second/blob/main/docs/prompt_format.md
-- Reporte dev: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-27B-dev.md
-- Bloqueo fair play en la extension: https://github.com/kleinebossie/second/blob/main/extension/src/lock.ts
+- Informe de evaluación del devset: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-27B-dev.md
+- Bloqueo en la extensión: https://github.com/kleinebossie/second/blob/main/extension/src/lock.ts
+
+No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

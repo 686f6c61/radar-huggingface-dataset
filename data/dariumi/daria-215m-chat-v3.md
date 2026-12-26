@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Daria 215M Chat v3 es un modelo de lenguaje causal de tipo transformer, desarrollado por el usuario dariumi, disenado para generacion de texto conversacional en ruso e ingles. Cuenta con 213.945.344 parametros, una longitud de contexto de hasta 4096 tokens y un vocabulario de 32.768 tokens. Su arquitectura sigue el esquema de Qwen3 (16 bloques, 16 cabezas de consulta y 4 cabezas de clave-valor), lo que permite cargarlo con las clases estandar de Transformers.
+Daria-215M-Chat-v3 es un modelo de lenguaje causal de tipo transformer, basado en la arquitectura Qwen3 (`Qwen3ForCausalLM`), con 213.945.344 parametros y 16 bloques. Lo desarrolla el usuario dariumi y esta orientado a generacion de texto conversacional e instrucciones en ruso e ingles. El vocabulario cuenta con 32.768 tokens y el limite arquitectonico de contexto es de 4096 tokens, aunque el autor advierte de que la calidad en contexto completo no se ha verificado por separado.
 
-El modelo fue preentrenado con 32,1 mil millones de tokens y posteriormente ajustado para dialogo con el dataset Vikhrmodels/GrandMaster-PRO-MAX, usando conversaciones en ruso e ingles de hasta 1024 tokens. Se trata de una version experimental orientada a la investigacion y al reentrenamiento, no a un uso en produccion sin validacion previa. Su relevancia radica en ser un ejemplo de modelo pequeno (215M) entrenado desde cero con un pipeline reproducible y metricas de ajuste publicadas.
+Su relevancia reside en el caracter experimental y en la publicacion de una metodologia de evaluacion reproducible (script `benchmark215.py` y `results.json`). El modelo fue preentrenado sobre 32,1 mil millones de tokens y posteriormente ajustado mediante instrucciones en dos fases: 5219 pasos sobre 53.595 dialogos de GrandMaster-PRO-MAX y una fase adicional de ajuste completo con 391 pasos AdamW sobre 9208 ejemplos (1.069.971 tokens de entrada), combinando SberQuAD en ruso, dialogos y tareas sinteticas.
 
-La model card documenta de forma transparente sus limitaciones: el modelo puede repetirse, incumplir el formato de instrucciones y fallar en calculos, traducciones y tareas de seguimiento de instrucciones. El ajuste conversacional redujo la entropia cruzada media de las respuestas de 2,0674 a 1,7577 sobre 1038 dialogos reservados, aunque el propio autor advierte que esta metrica no mide la veracidad de las respuestas.
+El modelo es de tamano reducido (215M), lo que permite inferencia en hardware modesto, pero presenta limitaciones severas en razonamiento aritmetico (0/100 aciertos en suma y resta) y en generacion de codigo, segun los propios datos del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (esquema compatible con Qwen3) |
-| Parametros totales | 213.945.344 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantizacion estandar de Transformers) |
-| Idiomas soportados | Ruso (ru), ingles (en) |
-| Licencia | No disponible |
+| Arquitectura | Transformer causal (Qwen3), 16 bloques |
+| Parametros totales | 213.945.344 (215M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (limite arquitectonico) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ruso (ru), ingles (en) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Bloques | 16 |
-| Cabezas de consulta | 16 |
-| Cabezas de clave-valor | 4 |
+| Cabezas de atencion | 16 cabezas de consulta, 4 cabezas clave/valor |
 | Vocabulario | 32.768 tokens |
-| Tokens de preentrenamiento | 32,1 mil millones |
-| Tamano del repositorio | 0,9 GB |
+| Tamano del repositorio | 1,7 GB |
+| Libreria | Transformers (`Qwen3ForCausalLM`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso con 16 bloques, 16 cabezas de consulta y 4 cabezas de clave-valor (esquema de atencion agrupada), con un vocabulario de 32.768 tokens y una ventana de contexto maxima de 4096 tokens. Los pesos se presentan en formato compatible con Qwen3 para su uso con Transformers. El preentrenamiento se realizo sobre 32,1 mil millones de tokens.
+El modelo sigue una arquitectura transformer causal de Qwen3 con atencion agrupada (16 cabezas de consulta y 4 cabezas clave/valor, es decir, GQA con 4 grupos), 16 bloques y un vocabulario de 32.768 tokens. El limite de contexto arquitectonico es de 4096 tokens. El codigo de inferencia usa `transformers` con la clase `Qwen3ForCausalLM` y plantilla de chat aplicada mediante `apply_chat_template`.
 
-El ajuste conversacional utilizo el dataset Vikhrmodels/GrandMaster-PRO-MAX, compuesto por dialogos en ruso e ingles de hasta 1024 tokens, considerando unicamente respuestas completas del asistente. El checkpoint seleccionado corresponde al paso 5219, tras procesar 53.595 ejemplos y 31.351.099 tokens de entrada. Sobre 1038 dialogos reservados, la entropia cruzada media por token de las respuestas bajo de 2,0674 a 1,7577; 64 dialogos adicionales se emplearon para seleccionar los pesos. No se documenta el uso de RLHF ni DPO.
+El entrenamiento se divide en tres etapas segun la model card: preentrenamiento sobre 32,1 mil millones de tokens (composicion no detallada); un ajuste de 5219 pasos sobre 53.595 dialogos del dataset GrandMaster-PRO-MAX; y un ajuste adicional de todos los parametros durante 391 pasos AdamW sobre 9208 ejemplos (1.069.971 tokens de entrada). Esa tercera fase combina 3000 ejemplos del split de entrenamiento de SberQuAD (excluyendo duplicados de contexto y pregunta respecto a validation), 4400 tareas sinteticas y 1808 dialogos remuestreados de GrandMaster-PRO-MAX. No se menciona uso de RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles.
-- Soporte de plantilla de chat mediante `apply_chat_template` de Transformers.
-- Generacion autoregresiva con parametros de control como `repetition_penalty` y `no_repeat_ngram_size`.
-- Capacidad basica de respuesta a preguntas factuales simples (el autor indica que identifica Paris como capital de Francia).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de razonamiento (thinking) ni capacidades de vision o audio.
-- No se documenta capacidad multilingue mas alla de ruso e ingles.
+- Generacion de texto conversacional en ruso e ingles, con plantilla de chat.
+- Respuesta a preguntas sobre un texto breve proporcionado (extractiva, orientada a SberQuAD), con 99,40% de tasa de finalizacion de respuesta tras el ajuste.
+- Copia de numeros de seis digitos en formato de respuesta numerica (86% de acierto).
+- Seleccion de opciones en tareas de estilo ARC-Easy y ARC-Challenge, aunque con rendimiento cercano al azar (33,00% y 24,83% respectivamente).
+- Completado de respuestas breves con fin controlado (EOS) en 7 de 8 pruebas internas tras el ajuste.
+- No dispone de tool calling, function calling, soporte de agentes, vision, audio ni modo de razonamiento explicito (no disponible en la documentacion).
+- No resuelve aritmetica sencilla en el formato pedido (0/100) ni genera funciones Python.
 
 ## Casos de uso
 
-- Prototipado de chatbots conversacionales en ruso: el modelo puede gestionar turnos simples de conversacion con hasta 4096 tokens de contexto, adecuado para pruebas de concepto en entornos de investigacion donde se requiera un modelo pequeno y de bajo coste computacional.
-- Experimentacion academica en ajuste fino: al ser un modelo de 215M con licencia no especificada y pipeline documentado, sirve como base para estudiar tecnicas de SFT y evaluacion de entropia cruzada en dialogos.
-- Generacion de texto en ingles y ruso para tareas de baja exigencia: redaccion de respuestas cortas o completado de texto en aplicaciones internas donde no se requiera precision factual.
-- Benchmarking de tecnicas de decodificacion: el autor documenta el efecto de `repetition_penalty` y `no_repeat_ngram_size` sobre la finalizacion de respuestas, lo que permite usar el modelo para comparar estrategias de generacion.
-- Educacion y formacion en LLM: su tamano reducido (0,9 GB en safetensors) facilita la inspeccion de pesos, la comprension de arquitecturas transformer y la reproduccion de pipelines de entrenamiento en equipos modestos.
-- Evaluacion de riesgos de alucinacion: al documentarse fallos concretos (calculos aritmeticos, traduccion, seguimiento de instrucciones), el modelo puede emplearse en estudios sobre fiabilidad de modelos pequenos.
+- Extraccion de respuestas sobre textos cortos en ruso: el modelo puede recibir un parrafo y una pregunta y devolver una respuesta extractiva, con F1 de 30,53% y finalizacion del 99,40% en SberQuAD validation. Adecuado como componente de pruebas o prototipos de QA extractivo.
+- Experimentacion academica con ajuste fino de modelos pequenos: su tamano de 215M parametros y el codigo de evaluacion publicado permiten reproducir el pipeline de entrenamiento en una sola GPU.
+- Comparacion de tecnicas de post-entrenamiento: la existencia de una revision previa al ajuste adicional (`b8c7c69...`) permite medir el efecto de 391 pasos de ajuste completo sobre un conjunto controlado de tareas.
+- Prototipos de chat de bajo coste en ruso o ingles: con 1,7 GB de pesos y clase Qwen3, se puede desplegar en entornos con poca VRAM para pruebas internas, siempre que no se requiera razonamiento fiable.
+- Normalizacion y copia de identificadores numericos: la tasa de 86% en copia de numeros de seis digitos permite usarlo en tareas de reformateo muy acotadas, como extraer identificadores de un texto y devolverlos aislados.
+- Evaluacion de alucinacion y seguimiento de instrucciones en modelos pequenos: su comportamiento documentado (responde "17" a 17+25, repite el enunciado en lugar de escribir una funcion) lo convierte en un caso de referencia para estudiar fallos en modelos de esta escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas internas de ajuste conversacional:
+Resultados publicados por el autor comparando la revision previa al ajuste adicional y la version actual. Todas las tareas se ejecutaron en BF16; ARC y SberQuAD con protocolo propio, no directamente comparable con tablas externas.
 
-| Metrica | Antes del ajuste | Despues del ajuste |
-|---|---|---|
-| Entropia cruzada media por token de respuesta (1038 dialogos reservados) | 2,0674 | 1,7577 |
+| Tarea y metrica | Ejemplos | Antes | Despues |
+|---|---:|---:|---:|
+| ARC-Easy, proporcion de opciones correctas | 2376 | 30,68% | 33,00% |
+| ARC-Challenge, proporcion de opciones correctas | 1172 | 25,60% | 24,83% |
+| SberQuAD, coincidencia exacta | 500 | 0,00% | 14,20% |
+| SberQuAD, F1 por palabras | 500 | 5,47% | 30,53% |
+| SberQuAD, finalizacion de respuesta | 500 | 1,00% | 99,40% |
+| Suma y resta, respuesta exacta | 100 | 0,00% | 0,00% |
+| Copia de numero, respuesta exacta | 100 | 0,00% | 86,00% |
+| GrandMaster-PRO-MAX, loss por tokens de respuesta (menor es mejor) | 1038 | 1,7577 | 1,8119 |
+| Finalizacion de respuestas de prueba en 96 tokens | 8 | 0/8 | 7/8 |
 
-Ademas, se documenta una prueba cualitativa de generacion: con generacion voraz sin penalizaciones, ninguno de los 8 intentos de respuesta se completo en 96 tokens nuevos; con `repetition_penalty` 1.12, `no_repeat_ngram_size` 8 y limite de 512 tokens, se completaron 4 de 8 respuestas. El autor advierte que se cambiaron simultaneamente el limite y los ajustes, por lo que no puede atribuirse el efecto a la penalizacion por si sola.
+Notas del protocolo: ARC se evaluo sobre los splits de test completos en ingles sin ejemplos few-shot, en formato de chat, eligiendo la opcion con menor log-verosimilitud media. SberQuAD se evaluo sobre 500 ejemplos aleatorios de validation (muestra con seed 9215). Los tests numericos usan operandos entre 61 y 99 y numeros de seis digitos, con generacion greedy hasta 48 tokens y sin penalizacion por repeticion. Las pruebas internas (loss y finalizacion en FP32) no forman parte del script publico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,86 GB solo para pesos (213,9M parametros x 4 bytes), mas overhead de activaciones y cache KV para 4096 tokens.
-- VRAM estimada en fp16/bf16: aproximadamente 0,43 GB para pesos.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,21 GB; en 4 bits: aproximadamente 0,11 GB.
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1660, etc.) e incluso en CPU con suficiente RAM.
-- Opciones de despliegue: Transformers (documentado en la model card con Transformers 5.16.1), text-generation-inference (tag incluido en el repositorio) y endpoints compatibles. No se documenta compatibilidad con llama.cpp, Ollama ni vLLM, aunque el formato safetensors y la arquitectura Qwen3 podrian facilitar su conversion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 0,45 GB de pesos (213,9M parametros x 2 bytes) mas la cache KV correspondiente a un contexto de hasta 4096 tokens con 16 bloques y 4 cabezas KV; el consumo total esperado se situa por debajo de 2 GB en configuraciones habituales.
+- En cuantizacion de 8 bits o 4 bits el modelo cabria holgadamente en cualquier GPU consumer, aunque el autor no publica formatos ni tamanos cuantizados concretos.
+- GPU recomendadas: cualquier GPU con BF16 (RTX 3060 en adelante, RTX 4090, A100, H100). La referencia del autor es CUDA con BF16.
+- Cabe en GPU consumer: si, siempre que soporte BF16 o permita ejecucion en FP32; el modelo es lo bastante pequeno para CPU en inferencia puntual.
+- Opciones de despliegue: `transformers` (verificado con 5.16.1), text-generation-inference segun los tags del repositorio y endpoints compatibles con Hugging Face. No se confirma soporte GGUF ni llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento documentado |
-|---|---|---|---|---|---|
-| Daria 215M Chat v3 | 213,9M | 4096 | ru, en | No disponible | Entropia cruzada 1,7577 en dialogos reservados |
-| Qwen3 (variantes pequenas) | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
-| Modelos de ~200M en Hugging Face | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
+|---|---:|---:|---|---|---|
+| Daria-215M-Chat-v3 | 215M | 4096 | ru, en | no disponible | SberQuAD F1 30,53%; ARC-Easy 33,00%; aritmetica 0% |
+| Qwen3 base de 0,6B (referencia de la familia) | ~600M | no disponible en esta ficha | multilingue | no disponible en esta ficha | no disponible en esta ficha |
+| Modelos QA extractivos en ruso tipo mBERT/TinyBERT-ru | ~100M-180M | no disponible | ru, en | no disponible en esta ficha | no disponible en esta ficha |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria. La arquitectura es compatible con Qwen3, por lo que las variantes pequenas de esa familia serian las candidatas naturales a comparar, pero no se aportan sus especificaciones en el material disponible.
+No se dispone de datos verificados en la informacion proporcionada para establecer comparaciones numericas con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: el autor documenta errores en calculos (no resolvio 17 + 25), en traduccion de un saludo simple y en el seguimiento de instrucciones (no respondio con una sola palabra cuando se le pidio).
-- Tendencia a la repeticion: con generacion voraz sin penalizaciones, ninguna de las 8 respuestas de prueba se completo en 96 tokens nuevos.
-- Incumplimiento de formato: el modelo puede violar el formato de instruccion y no garantiza respuestas correctas aunque las complete.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Limitaciones de idioma: solo ruso e ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Limitacion de contexto: 4096 tokens; el ajuste conversacional se realizo con dialogos de hasta 1024 tokens, por lo que el comportamiento en contextos cercanos al limite no esta validado.
-- Restricciones de licencia: la licencia no esta disponible, por lo que no puede asumirse su uso comercial sin consultar al autor.
-- Caveat de produccion: el propio autor indica que la version esta destinada a experimentos y a reentrenamiento posterior, no a uso en produccion sin validacion.
-- La metrica de entropia cruzada no mide la veracidad de las respuestas, segun advierte explicitamente la model card.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Riesgo alto de alucinacion: el autor documenta que el modelo puede inventar hechos y violar instrucciones.
+- Razonamiento aritmetico nulo en el formato requerido: 0 de 100 ejercicios de suma y resta resueltos; ante "17 + 25" respondio "17".
+- Generacion de codigo no funcional: en lugar de escribir una funcion Python, repitio parte del enunciado.
+- El ajuste adicional degrada ligeramente ARC-Challenge (de 25,60% a 24,83%) y aumenta la loss en dialogos previos (de 1,7577 a 1,8119), por lo que no hay mejora uniforme.
+- La evaluacion de ARC usa un protocolo propio de log-verosimilitud por opcion; los resultados no son comparables con tablas estandar.
+- No se ha comprobado el solapamiento entre los conjuntos de test y el corpus de preentrenamiento, segun la propia model card.
+- La calidad con la ventana completa de 4096 tokens no se ha verificado por separado.
+- Licencia no especificada en el repositorio: no hay autorizacion explicita de uso comercial.
+- Solo soporta ruso e ingles; no hay capacidades multilingues declaradas fuera de esos dos idiomas.
+- No existen datos sobre cuantizacion, tool calling, agentes ni despliegue en llama.cpp/Ollama.
+- El modelo es experimental y con solo 53 descargas y 0 likes en el momento de la consulta; la documentacion de entrenamiento es incompleta (no se detalla la composicion del corpus de preentrenamiento).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dariumi/Daria-215M-Chat-v3
-- Dataset de ajuste: Vikhrmodels/GrandMaster-PRO-MAX (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- Repositorio en Hugging Face: https://huggingface.co/dariumi/Daria-215M-Chat-v3
+- Revision previa al ajuste adicional: https://huggingface.co/dariumi/Daria-215M-Chat-v3/tree/b8c7c69cd15ea26199b9ef0753eea289090a3417
+- Dataset GrandMaster-PRO-MAX: https://huggingface.co/datasets/Vikhrmodels/GrandMaster-PRO-MAX
+- Dataset SberQuAD: https://huggingface.co/datasets/kuznetsoffandrey/sberquad
+- Dataset ARC: https://huggingface.co/datasets/allenai/ai2_arc
+- Script de evaluacion (referenciado como `benchmark215.py` en el repositorio) y resultados (`results.json`): incluidos en el repositorio de Hugging Face

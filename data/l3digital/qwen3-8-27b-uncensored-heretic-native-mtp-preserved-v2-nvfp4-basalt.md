@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2-NVFP4-Basalt es un paquete de inferencia (pack) en formato Basalt, cuantizado a NVFP4, del modelo Qwen3.8-27B en su variante "uncensored" (abliterated) editada por llmfan46. El pack lo convierte y valida L3Digital y agrupa en un único fichero de 21,15 GB los pesos cuantizados, el bloque de predicción multi-token (MTP), la torre de visión y un drafter DFlash 2 para decodificación especulativa.
+Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2-NVFP4-Basalt es un pack de pesos cuantizados en NVFP4 para el motor de inferencia Basalt, creado por L3Digital a partir del edit uncensored de llmfan46 sobre Qwen3.8-27B. El modelo base es un transformer denso de 27.000 millones de parametros y 64 capas, con una edicion que elimina los rechazos (refusal-ablated) y mantiene activado el modo thinking por defecto. La cuantizacion NVFP4A16 reduce el peso a 19,7 GiB (21,15 GB) en un unico fichero que empaqueta el modelo, el bloque MTP (multi-token prediction), el tower de vision y un drafter DFlash 2.
 
-El modelo base es un transformer denso de 27.000 millones de parámetros y 64 capas, con una arquitectura híbrida que combina 48 capas gated-DeltaNet (atención lineal) con 16 capas de atención clásica, y una ventana de contexto nativa de 262.144 tokens. La edición "Heretic" elimina los mecanismos de rechazo (refusal ablation) y mantiene el modo de razonamiento (thinking) activado por defecto. El pack está pensado para el motor Basalt sobre GPU NVIDIA Blackwell, que es el único hardware que soporta NVFP4 de forma nativa.
+La relevancia de este lanzamiento radica en que permite ejecutar un modelo de 27B con contexto nativo de 262.144 tokens y decodificacion especulativa integrada en hardware NVIDIA Blackwell, sin necesidad de cargar un segundo fichero para el drafter. Incluye validaciones publicadas por el autor de la conversion: GPQA Diamond del 84,8%, GSM8K (primeros 200 problemas) del 97,5%, HumanEval del 96,3% y una media de 96,7 sobre 100 en tool-eval-bench, ademas de una tasa de rechazos del 26% y 14% segun dos jueces, frente al 90% y 97% del pack stock.
 
-Su relevancia actual radica en que permite ejecutar un modelo de 27B con contexto de 256K y visión en una sola GPU Blackwell de 96 GB con unos 20,5 GiB de VRAM tras la carga, gracias a la cuantización de solo pesos a 4 bits (NVFP4A16) y a la decodificación especulativa integrada en el propio pack.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido denso: 64 capas, 48 gated-DeltaNet (atención lineal) + 16 capas de atención clásica; torre de visión incluida |
-| Parámetros totales | 27B (24,3B cuantizados a NVFP4 + 3,45B en BF16) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativos; prompt más largo probado: 133.120 tokens |
-| Tipos de cuantización | NVFP4A16 (solo pesos): códigos E2M1 de 4 bits, escala E4M3 por cada 16 valores y escala FP32 por tensor; resto de componentes en BF16 |
-| Idiomas soportados | No disponible (la model card no detalla idiomas; hereda los del Qwen3.8-27B base) |
+| Arquitectura | Transformer denso con 64 capas; 48 capas gated-DeltaNet y 16 capas de atencion, mas tower de vision y bloque MTP |
+| Parametros totales | 27,75 B (24,3 B cuantizados a NVFP4 + 3,45 B en BF16) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos (prompt maximo probado: 133.120 tokens) |
+| Tipos de cuantizacion | NVFP4A16 (4-bit E2M1, escala E4M3 por grupo de 16 valores, escala FP32 por tensor); partes en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt pack (`.basalt`, 21.149.508.198 bytes, SHA-256 `c608e44dbcdc810a861a265d2274a70763206f4955ff92ffdf7ae5d6f51f0051`) |
+| Formato de pesos | Basalt pack (`.basalt`, 21.149.508.198 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B, un transformer denso de 64 capas con una mezcla de capas de atención lineal gated-DeltaNet (48 capas) y capas de atención estándar (16 capas), lo que reduce el coste de atención en contextos largos manteniendo la ventana nativa de 262.144 tokens. La edición de llmfan46 aplica ablación de rechazo ("Heretic") sobre los pesos BF16 originales y conserva el bloque MTP nativo, el modo thinking por defecto y la torre de visión del modelo original. No se dispone de datos sobre el volumen de tokens de entrenamiento ni sobre el proceso de alineación (RLHF/DPO) del modelo base.
+El modelo base es Qwen3.8-27B en su variante densa, con 64 capas: 48 capas gated-DeltaNet (un mecanismo de atencion lineal/state-space) y 16 capas de atencion clasica. Sobre ese esqueleto, llmfan46 aplico una edicion "heretic" de ablation de rechazos y preservo el bloque MTP nativo, con thinking activado por defecto. El pipeline de la variante image-text-to-text indica que el tower de vision forma parte del modelo.
 
-La conversión realizada por L3Digital consta de dos pasos. Primero, cuantización de solo pesos con `llm-compressor 0.15.0` (`model_free_ptq`, esquema NVFP4A16, sin datos de calibración) usando el observador `nvfp4_expanded_mse`, que busca el rango de cada grupo entre 1,8 y 0,8 veces su valor máximo para minimizar el error cuadrático. Se cuantizaron 400 tensores (24,3B parámetros): proyecciones gate, up y down del MLP de las 64 capas, `in_proj_qkv`, `in_proj_z` y `out_proj` de las 48 capas DeltaNet, y las proyecciones q, k, v y o de las 16 capas de atención. Los 799 tensores restantes (3,45B parámetros: torre de visión, embeddings, cabeza de salida, normas, convolución DeltaNet, proyecciones `a` y `b` de 48 filas y el bloque MTP completo) se mantienen en BF16. Segundo, empaquetado con `convert.py` de Basalt 0.10.0 sin modificar, que copia los códigos y escalas NVFP4 tal cual y añade el drafter DFlash 2 para decodificación especulativa sin necesidad de un segundo fichero.
+La cuantizacion a NVFP4 se realizo con `llm-compressor 0.15.0` y `model_free_ptq`, esquema NVFP4A16 sin datos de calibracion, usando el observador `nvfp4_expanded_mse` (busqueda del rango de grupo entre 1,8 y 0,8 del valor maximo). Se cuantizaron 400 tensores (24,3 B parametros) y se dejaron en BF16 799 tensores (3,45 B), incluidos el tower de vision, embeddings, head de salida, normas y el bloque MTP completo. La conversion final al formato Basalt se hizo con `convert.py` sin modificar, anadiendo el drafter DFlash 2. El error relativo medio de redondeo fue del 8,2% en una muestra de 40 tensores, y la fidelidad frente a BF16 dio un KLD medio de 0,0315 con un 91,94% de coincidencia top-1.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking activado por defecto (etiquetas think).
-- Capacidad de visión: el pack incluye la torre de visión; se validó con una única petición con una imagen pequeña de un solo color, respondida correctamente, sin benchmark de imagen.
-- Tool calling / function calling: media de 96,7 sobre 100 en `tool-eval-bench` en tres ejecuciones con el muestreo de Qwen, igual que el pack stock.
-- Razonamiento matemático: 97,5% en los primeros 200 problemas de test de GSM8K.
-- Generación de código: 96,3% en HumanEval.
-- Conocimiento científico: 84,8% en GPQA Diamond (168 de 198).
-- Contexto largo: ventana nativa de 262.144 tokens; probado con prompts de hasta 133.120 tokens.
-- Decodificación especulativa integrada mediante drafter DFlash 2, activada por defecto.
-- Edición sin censura (refusal-ablated): reduce los rechazos del modelo original (cuantificados en la model card mediante conteo por palabras clave y por un modelo juez).
+- Generacion de texto con modo thinking activado por defecto (el autor menciona etiquetas think).
+- Razonamiento y matematicas: 84,8% en GPQA Diamond y 97,5% en los primeros 200 problemas de GSM8K.
+- Generacion de codigo: 96,3% en HumanEval.
+- Vision: pipeline image-text-to-text; probada una solicitud con una imagen pequena de un solo color, sin benchmark de imagen.
+- Tool calling / function calling: media de 96,7 sobre 100 en tool-eval-bench en tres ejecuciones.
+- Decodificacion especulativa integrada mediante el drafter DFlash 2 incluido en el mismo pack.
+- Edicion uncensored: tasa de rechazo reducida (26 y 14 sobre 100 frente a 90 y 97 del pack stock, segun dos jueces).
+- Idiomas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 262.144 tokens) gracias a la ventana nativa y a las 48 capas DeltaNet, que abaratan la atención sobre prompts extensos; encaja en despliegues con GPU Blackwell donde se quiera mantener el historial completo sin resumir.
-- Generación de código en producción: con 96,3% en HumanEval y soporte de tool calling (96,7/100 en tool-eval-bench), puede integrarse en pipelines de CI/CD o asistentes de IDE que invocan herramientas y ejecutan pasos de razonamiento encadenados.
-- Análisis de documentos con imágenes: al incluir torre de visión y contexto de 256K, sirve para extraer información de documentos escaneados o capturas junto con texto largo, aunque la validación de visión es mínima y debería verificarse en el caso concreto.
-- Investigación sobre alineación y seguridad: la variante sin censura permite estudiar el comportamiento del modelo ante peticiones que el original rechazaría, comparando tasas de rechazo con el modelo stock.
-- Asistentes de agentes multi-paso: el modo thinking por defecto y el soporte de function calling lo hacen adecuado para tareas de planificación y ejecución de herramientas en entornos controlados.
-- Evaluación de cuantización NVFP4: el pack es un caso de referencia para medir la fidelidad de NVFP4A16 frente a BF16 (KLD medio de 0,0315 y 91,94% de mismo top-1) en un modelo de 27B con arquitectura híbrida.
-- Procesamiento de contexto largo en una sola GPU: con 20.492 MiB de VRAM tras la carga en una RTX PRO 6000 Blackwell (96 GB), permite servir prompts de más de 130.000 tokens sin sharding.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto nativo puede mantener conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar, y el tool calling validado (96,7/100) permite invocar APIs de pedidos o CRM.
+- Generacion de codigo en produccion: el 96,3% en HumanEval y el soporte de function calling lo hacen apto para integrarse en pipelines de CI/CD como generador de patches o revisor de cambios, con el drafter DFlash 2 reduciendo la latencia de decodificacion.
+- Analisis de documentos largos con vision: el tower de vision y el contexto de 262k permiten procesar informes extensos con figuras y extraer datos estructurados, aunque el autor no ha publicado benchmarks de imagen.
+- Investigacion sobre modelos sin censura: util para estudiar el efecto de la ablation de rechazos en tareas de evaluacion de seguridad, comparando las tasas de rechazo (26/14 frente a 90/97) con el modelo original.
+- Asistentes agenticos multi-paso: el bloque MTP y el drafter integrado aceleran la generacion en bucles de razonamiento y uso de herramientas, y el contexto largo evita perder el estado de la tarea.
+- Resolucion de problemas cientificos y matematicos: el 84,8% en GPQA Diamond lo sitúa como opcion para asistencia en dominios tecnicos, con la advertencia de que el modelo esta ablacionado en rechazos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Este pack (NVFP4) | Pack stock (referencia) | Notas |
-|---|---|---|---|
-| GPQA Diamond | 84,8% (168/198) | 87,9% (174/198) | Diferencia dentro del ruido, según el autor |
-| GSM8K (primeros 200 problemas de test) | 97,5% | No disponible | Ejecución única |
-| HumanEval | 96,3% | No disponible | Ejecución única |
-| tool-eval-bench | 96,7/100 (media de 3 ejecuciones) | Igual que el pack stock | Muestreo de Qwen |
-| Fidelidad vs BF16: KLD medio | 0,0315 | No aplica | Mismo top-1: 91,94% |
-| Error relativo de redondeo (muestra de 40 tensores) | 8,2% medio (máx. 8,25%) | No aplica | La variante `memoryless_mse` dio 8,9% |
-
-Memoria medida en RTX PRO 6000 Blackwell (96 GB): 20.492 MiB de VRAM tras la carga y 54.986 MiB al final de las pruebas de velocidad con prompts de 133.120 tokens; la RAM del host no se midió.
+| Benchmark | Resultado | Referencia |
+|---|---|---|
+| GPQA Diamond | 84,8% (168/198) | Pack stock: 87,9% (174/198), diferencia dentro del ruido |
+| GSM8K (primeros 200 problemas) | 97,5% | No disponible |
+| HumanEval | 96,3% | No disponible |
+| tool-eval-bench | 96,7/100 (media de 3 ejecuciones) | Igual que el pack stock |
+| Refusals (juez 1 / juez 2) | 26 / 14 de 100 | Pack stock: 90 / 97 |
+| KLD medio vs BF16 | 0,0315 | — |
+| Coincidencia top-1 vs BF16 | 91,94% | — |
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell obligatoria: NVFP4 requiere soporte nativo de FP4 (RTX 50xx, RTX PRO 6000 Blackwell, B200, etc.).
-- VRAM estimada: 20.492 MiB tras la carga del pack de 21,15 GB; hasta 54.986 MiB con prompts de 133.120 tokens en la prueba del autor.
-- No cabe en GPUs consumer anteriores a Blackwell (RTX 30xx/40xx, A100, H100) porque no soportan NVFP4.
-- Motor de inferencia: Basalt compilado con la familia de modelos `qwen35` (probado en 0.10.0; `BASALT_MODELS` debe incluir `qwen35` o `all`, valor por defecto en el Dockerfile de Basalt).
-- No se indican opciones alternativas (vLLM, llama.cpp, Ollama, TGI) para este formato `.basalt`.
-- Latencia y throughput: no se publican cifras concretas en la información disponible; la decodificación especulativa con drafter DFlash 2 está activada por defecto.
+- GPU obligatoria: NVIDIA Blackwell (el formato NVFP4 requiere esta generacion).
+- VRAM medida: 20.492 MiB tras la carga en una RTX PRO 6000 Blackwell (96 GB); 54.986 MiB al final de las pruebas de velocidad con prompts de 133.120 tokens.
+- RAM host: no medida por el autor.
+- No cabe en GPUs consumer de generaciones anteriores (Ampere, Ada); requiere Blackwell.
+- Software: Basalt 0.10.0 compilado con la familia `qwen35` (`BASALT_MODELS` debe incluir `qwen35` o `all`).
+- Latencia y throughput: no se publican cifras concretas de tokens por segundo en la informacion disponible; el autor menciona una prueba de velocidad con llama-benchy 0.4.0 pero sin valores en el extracto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (L3Digital, Qwen3.8-27B uncensored NVFP4 Basalt) | 27B denso | 262.144 | NVFP4A16, pack Basalt | Apache 2.0 | Hugging Face, requiere Basalt + Blackwell |
-| `jesdga/Qwen3.8-27B-Basalt` (pack stock del autor de Basalt) | 27B denso | 262.144 | Pack Basalt (stock) | Apache 2.0 | Hugging Face |
-| `llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2` (modelo base del pack) | 27B denso | 262.144 | BF16 (checkpoint) | Apache 2.0 | Hugging Face |
-
-El pack de L3Digital se distingue del stock por la edición sin censura y por la cuantización NVFP4; frente al checkpoint BF16 de llmfan46, reduce el tamaño a 21,15 GB a cambio de un error de redondeo medio del 8,2% en los tensores cuantizados y una caída de GPQA Diamond de 84,8% frente a 87,9% del stock.
+| Este pack (NVFP4 Basalt) | 27,75 B (24,3 B NVFP4) | 262.144 | GPQA 84,8%; tool-eval 96,7/100 | Apache 2.0 | Hugging Face, requiere Blackwell y Basalt |
+| `jesdga/Qwen3.8-27B-Basalt` (stock) | 27 B | 262.144 | GPQA 87,9%; tool-eval 96,7/100; rechazos 90/97 | Apache 2.0 | Hugging Face, pack Basalt stock |
+| `llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2` | 27 B (BF16) | 262.144 | Benchmark no disponible en la informacion | Apache 2.0 | Hugging Face, pesos BF16 |
+| Otros packs Basalt de Qwen3.8-27B editados | 27 B | 262.144 | No disponible | Apache 2.0 | Coleccion Basalt Model Packs de L3Digital |
 
 ## Limitaciones y advertencias
 
-- La edición "uncensored" (refusal-ablated) elimina mecanismos de rechazo: el modelo puede generar contenido que el original bloquearía; debe evaluarse el riesgo antes de usarlo en producción.
-- La cuantización NVFP4 introduce error de redondeo (8,2% medio en la muestra de 40 tensores) y una ligera pérdida de precisión (KLD 0,0315, mismo top-1 91,94%).
-- La validación de visión es mínima (una sola petición con una imagen de un solo color); no hay benchmark de imagen.
-- Los resultados de GPQA, GSM8K y HumanEval son ejecuciones únicas, salvo tool calling (tres ejecuciones); la diferencia de GPQA respecto al stock está dentro del ruido según el autor.
-- Requiere hardware NVIDIA Blackwell y el motor Basalt; no hay variante de 8 bits ni formatos alternativos publicados.
-- No se dispone de información sobre idiomas soportados ni sobre sesgos conocidos del modelo base.
-- La conversión es independiente y no está respaldada por Qwen/Alibaba, llmfan46, z-lab ni el autor de Basalt.
-- La licencia Apache 2.0 se hereda del modelo base; conviene verificar las condiciones del modelo Qwen3.8-27B original antes de uso comercial.
+- Modelo ablacionado en rechazos: puede generar contenido que el modelo original rechazaria; no hay filtros de seguridad integrados, lo que exige moderacion externa en produccion.
+- Requiere hardware NVIDIA Blackwell y el motor Basalt compilado con la familia `qwen35`; no es desplegable en vLLM, llama.cpp u Ollama en su formato `.basalt`.
+- La validacion de vision es minima (una sola solicitud con una imagen de un solo color); no hay benchmark de imagen publicado.
+- Los benchmarks de tarea son ejecuciones unicas salvo tool calling y velocidad (tres cada una); la diferencia en GPQA Diamond frente al stock (84,8% vs 87,9%) se declara dentro del ruido.
+- Riesgo de alucinacion propio de un modelo de 27B y de la cuantizacion a 4 bits (error relativo medio de redondeo del 8,2% en los tensores cuantizados).
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- Conversion independiente no avalada por Qwen/Alibaba, llmfan46, z-lab ni el autor de Basalt.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin censura recae en el desplegador.
 
 ## Enlaces
 
@@ -98,5 +92,5 @@ El pack de L3Digital se distingue del stock por la edición sin censura y por la
 - Modelo base (llmfan46): https://huggingface.co/llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2
 - Pack stock de Basalt: https://huggingface.co/jesdga/Qwen3.8-27B-Basalt
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Perfil del autor: https://huggingface.co/L3Digital
+- Coleccion Basalt Model Packs: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Perfil de L3Digital: https://huggingface.co/L3Digital

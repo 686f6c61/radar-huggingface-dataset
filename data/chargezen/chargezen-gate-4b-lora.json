@@ -5,7 +5,7 @@
   "author": "Chargezen",
   "url": "https://huggingface.co/Chargezen/Chargezen-Gate-4B-LoRA",
   "created_at": "2026-12-25T16:16:30.000Z",
-  "updated_at": "2026-12-25T16:16:39.000Z",
+  "updated_at": "2026-12-25T18:00:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

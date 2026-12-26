@@ -4,8 +4,8 @@
   "slug": "asdbzvczxqf-myawesomemodel-testrepo",
   "author": "ASDBZVCZXQF",
   "url": "https://huggingface.co/ASDBZVCZXQF/MyAwesomeModel-TestRepo",
-  "created_at": "2026-11-12T23:17:02.000Z",
-  "updated_at": "2026-11-12T23:17:52.000Z",
+  "created_at": "2026-12-22T21:12:15.000Z",
+  "updated_at": "2026-12-22T21:13:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 84,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -33,37 +33,11 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-11-15T02:10:48.307Z",
-  "removal_pattern": "short_lived",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FR.PORN.COM - Vidéo Porno Gratuites! Porn Tube, XXX, Film X! Porno ...",
-      "url": "https://fr.porn.com/",
-      "snippet": "PORN.COM est Ton Hub pour les Vidéos Porno Gratuites & les Films de Sexe mis à jour quotidiennement. Regarde du Porno HD et …"
-    },
-    {
-      "title": "Film Porno Français Gratuit en HD | Vidéos XXX Françaises",
-      "url": "https://www.filmpornofrancais.fr/",
-      "snippet": "Bienvenue sur FilmPornoFrancais.fr, le site de film porno français gratuit en HD. Mate des vidéos XXX françaises avec les plus belles …"
-    },
-    {
-      "title": "Les films PORNO FRANÇAIS sont gratuits! - PORNOFRANCAIS",
-      "url": "https://www.pornofrancais.xxx/",
-      "snippet": "Si vous cherchez ️ PORNO EN FRANÇAIS ️ vous êtes au bon endroit, ici vous trouverez les vidéos porno les plus excitantes, …"
-    },
-    {
-      "title": "Film – Vidéos Porno | Pornhub.com",
-      "url": "https://fr.pornhub.com/video/search?search=film",
-      "snippet": "Regarde les vidéos porno de Film gratuitement, ici sur Pornhub.com. Découvre la collection plus importante de films et de clips XXX …"
-    },
-    {
-      "title": "Film Porno",
-      "url": "https://www.filmporno.net/",
-      "snippet": "Découvrez des milliers de vidéos porno gratuites en HD sur FilmPorno.net : films XXX amateurs, anal, MILF, beurette, lesbienne et …"
-    }
-  ]
+  "sources": []
 }

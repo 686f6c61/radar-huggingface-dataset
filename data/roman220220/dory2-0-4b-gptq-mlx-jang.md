@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Dory 2.0 4B es un modelo de lenguaje de NVIDIA con una arquitectura poco habitual: un bloque compartido de 24 capas que se ejecuta entre una y cuatro veces por token (modelo "looped" o recurrente). Esta ficha corresponde a una conversión cuantizada y adaptada a MLX realizada por el usuario roman220220 (IPSupport LLC), que reduce el tamaño de los pesos de 8,2 GB en BF16 a 4,1 GB sin pérdida medible de perplejidad según las mediciones del autor.
+Dory2.0-4B-gptq-mlx-jang es una cuantizacion en formato MLX del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, publicada por el usuario roman220220 (IPSupport LLC) el 23 de diciembre de 2026. Se trata de un modelo de generacion de texto de 4B parametros con una arquitectura poco habitual: un bloque compartido de 24 capas que se ejecuta entre una y cuatro veces por token (modelo "looped"), de modo que el mismo conjunto de pesos produce respuestas mas elaboradas segun el numero de iteraciones.
 
-La relevancia de esta variante es práctica: permite ejecutar un modelo de 4B parámetros en Apple Silicon con un runtime MLX modificado, manteniendo la calidad del original. La cuantización combina GPTQ a 8 bits en capas de atención y delta y 6 bits en el MLP, con grupo de tamaño 64, y conserva en BF16 la condicionamiento de bucle, la actualización de estado y las puertas de la regla delta.
-
-El modelo base está orientado a generación de texto conversacional y razonamiento en inglés, con soporte de tool calling. Su rasgo distintivo es el control del número de bucles en inferencia: más bucles mejoran la respuesta y acortan el razonamiento, usando los mismos pesos.
+La relevancia de esta ficha radica en que reduce el tamano del repositorio a 4,1 GB frente a los 8,2 GB del BF16 original, manteniendo practicamente intacta la perplejidad (variaciones de entre 0,0 % y -0,2 % en wikitext-2 y codigo Python), lo que facilita su ejecucion en hardware Apple Silicon mediante la libreria MLX. El modelo base esta orientado a generacion de texto y conversacion en ingles, con soporte de razonamiento de cadena larga y llamadas a herramientas, y se distribuye bajo licencia OpenMDW 1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloque compartido de 24 capas ejecutado en bucle (1 a 4 iteraciones por token) |
-| Parametros totales | 4B (según el nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ: 8 bits en atención y capas delta, 6 bits en MLP, grupo 64; embeddings y cabeza de salida en 8 bits con redondeo simple; condicionamiento de bucle, actualización de estado y puertas de la regla delta en BF16 |
-| Idiomas soportados | en (inglés) |
-| Licencia | OpenMDW License Agreement 1.1 (etiqueta `other` en el repo) |
-| Formato de pesos | safetensors para MLX (librería `mlx`) |
+| Arquitectura | Transformer con bloque compartido de 24 capas ejecutado en bucle (looped model), 1 a 4 iteraciones por token |
+| Parametros totales | 4B (segun el nombre del modelo base; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GPTQ mixto: 8 bits en atencion y capas delta, 6 bits en MLP, grupo de 64; embeddings y cabeza de salida a 8 bits con redondeo simple; conditioning del bucle, actualizacion de estado y compuertas de la regla delta en BF16 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | OpenMDW 1.1 |
+| Formato de pesos | safetensors en formato MLX (repositorio de 4,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, es un modelo "looped": dispone de un único bloque de 24 capas cuyos pesos se reutilizan en cada iteración, con un número de bucles configurable entre 1 y 4 por token. El valor por defecto es 4; NVIDIA recomienda empezar con 2 y usar 4 para tareas agénticas. El modelo razona extensamente antes de responder, a menudo entre 1000 y 3000 tokens en preguntas simples.
+El modelo base es un transformer "looped": dispone de un unico bloque compartido de 24 capas cuyos pesos se reutilizan entre una y cuatro veces por token. Mas iteraciones producen respuestas mejores y razonamientos mas breves usando exactamente los mismos pesos, lo que convierte el numero de bucles en un parametro de inferencia ajustable (por defecto 4; NVIDIA recomienda 2 como punto de partida y 4 para trabajo agentico). La cuantizacion se realizo con GPTQ, asignando 8 bits a las capas de atencion y delta y 6 bits al MLP, con tamano de grupo 64; las estadisticas GPTQ del bloque compartido agregan las entradas de todas las iteraciones, combinando ejecuciones de 2 y 4 bucles. Los escalados y sesgos se redondearon a BF16 antes de elegir los codigos, de forma que GPTQ compensa tambien ese redondeo. La calibracion empleo 128 secuencias de 512 tokens, mitad wikitext-2 de entrenamiento y mitad codigo Python.
 
-Esta variante no ha sido entrenada: es una conversión cuantizada del modelo base. El proceso de cuantización usó GPTQ con 8 bits para atención y capas delta y 6 bits para el MLP, con grupo de 64. Las estadísticas de GPTQ del bloque compartido agregan las entradas de todos los bucles, a partir de ejecuciones con 4 y con 2 bucles. Las escalas y sesgos se redondean a BF16 antes de elegir los códigos, de modo que GPTQ corrige también ese redondeo. La calibración empleó 128 secuencias de 512 tokens, mitad de wikitext-2 train y mitad de código Python. El port a MLX se validó frente a la rama de llama.cpp de NVIDIA sobre los pesos BF16, con KL de 0,00003 a 0,00005 en fp32 sobre los mismos tokens.
+No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La validacion del port a MLX frente a la rama de llama.cpp de NVIDIA sobre los pesos BF16 arrojo una divergencia KL de 0,00003 a 0,00005 en fp32 sobre los mismos tokens. Es obligatorio usar el fork de mlx-lm de IPSupport (rama main), ya que la version publicada de mlx-lm no puede cargar Dory 2.0.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento extenso con modo de pensamiento implícito (el modelo genera cadenas de razonamiento largas antes de la respuesta final).
-- Soporte de tool calling / function calling: el autor verificó una llamada correcta a herramienta en una prueba de humo.
-- Control del esfuerzo de cómputo mediante el número de bucles (1 a 4), ajustable por petición con `recurrent_loops`.
-- Razonamiento aritmético básico (verificado en prueba de humo con 2 bucles).
-- Capacidad de razonamiento multi-paso orientada a flujos agénticos cuando se usan 4 bucles.
-- No se documentan capacidades de visión, audio ni multilingüismo más allá del inglés.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Razonamiento de cadena larga: el modelo razona extensamente antes de responder, a menudo entre 1000 y 3000 tokens incluso en preguntas simples.
+- Razonamiento con profundidad ajustable mediante el numero de bucles (1 a 4) por token.
+- Soporte de tool calling y function calling; la model card confirma que, cargado con 2 bucles, realizo una llamada a herramienta correcta en una prueba de humo.
+- Razonamiento aritmetico basico (resolucion de un prompt aritmetico en la prueba de humo, sin datos de benchmark publicados).
+- Capacidad para trabajo agentico cuando se configura con 4 bucles.
+- Capacidad de cache de atencion unica entre bucles mediante la opcion `last_loop` (`--recurrent-kv-cache last_loop`), que comparte un solo cache de atencion para todas las iteraciones.
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el modelo se sirve con `mlx_lm.server` y una API compatible con OpenAI, adecuado para aplicaciones de chat en escritorio con modelos locales sin depender de la nube.
-- Agente de código en repositorios: con 4 bucles y tool calling, puede integrarse en herramientas como IPSupport Code para analizar, corregir y probar código, aprovechando su razonamiento multi-paso.
-- Automatización de tareas con herramientas: su soporte de function calling permite construir flujos que invocan APIs o scripts locales desde un entorno de escritorio.
-- Evaluación e investigación de modelos recurrentes: el control de bucles por petición lo hace útil para estudiar el compromiso entre calidad y coste computacional en arquitecturas looped.
-- Prototipado de pipelines de razonamiento: para preguntas que requieren varios pasos, el modo de 4 bucles ofrece respuestas más elaboradas sin cambiar de modelo.
-- Inferencia en equipos con memoria limitada: la versión de 4,1 GB permite ejecutar un 4B en Apple Silicon donde el BF16 de 8,2 GB resultaría ajustado.
-- Servidor local compatible con OpenAI para equipos de desarrollo: útil como backend de pruebas en estaciones de trabajo Mac antes de desplegar en infraestructura mayor.
+- Asistentes conversacionales en local para macOS: gracias al formato MLX y a sus 4,1 GB, el modelo puede servirse con `mlx_lm.server` ofreciendo una API compatible con OpenAI en equipos Apple Silicon sin GPU dedicada, manteniendo los datos en el dispositivo.
+- Agentes de codigo que requieren tool calling: el modelo puede insertarse en un bucle de agente que invoque herramientas y encadene pasos multiples, utilizando 4 bucles para maximizar la calidad en tareas de varias decisiones consecutivas.
+- Automatizacion de tareas aritmeticas y de calculo sencillo en pipelines offline: la prueba de humo confirma que resuelve prompts aritmeticos basicos, util como componente de validacion de flujos donde la privacidad impide enviar datos a APIs externas.
+- Prototipado de investigación sobre modelos en bucle: permite estudiar el efecto del numero de iteraciones por token (1 a 4) en la profundidad del razonamiento sin cambiar de pesos, lo que resulta util para experimentos academicos sobre computacion adaptativa en inferencia.
+- Servidores de desarrollo en local integrados con entornos de CI: al exponer una API compatible con OpenAI mediante mlx_lm.server, puede actuar como backend de pruebas en equipos de desarrollo sin coste de API ni dependencia de la nube.
+- Analisis y generacion de codigo en entornos locales: el calibrado incluyo codigo Python y la evaluacion de perplejidad sobre la biblioteca estandar de Python muestra resultados practicamente identicos al BF16 (PPL 4,612 frente a 4,615), por lo que es adecuado para asistencia de codigo en local.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de perplejidad y divergencia KL frente al modelo BF16 en el mismo código MLX, sobre 20 × 512 tokens de wikitext-2 test y de código de la biblioteca estándar de Python:
+La model card publica comparativas de perplejidad (PPL) y divergencia KL contra el modelo BF16 original, medidas en el mismo codigo MLX sobre 20 secuencias de 512 tokens de wikitext-2 test y de la biblioteca estandar de Python:
 
-| Bucles | Corpus | PPL BF16 | PPL esta build | KL | Mismo token top |
-|---|---|---|---|---|---|
-| 4 | wikitext | 8,528 | 8,528 (0,0 %) | 0,0027 | 96,9 % |
-| 4 | código | 4,615 | 4,612 (-0,1 %) | 0,0028 | 98,1 % |
-| 2 | wikitext | 8,818 | 8,817 (0,0 %) | 0,0028 | 96,8 % |
-| 2 | código | 4,727 | 4,720 (-0,2 %) | 0,0028 | 98,3 % |
+| Bucles | Corpus | PPL BF16 | PPL esta build | Variacion | KL | Mismo token top |
+|---|---|---|---|---|---|---|
+| 4 | wikitext | 8,528 | 8,528 | 0,0 % | 0,0027 | 96,9 % |
+| 4 | codigo | 4,615 | 4,612 | -0,1 % | 0,0028 | 98,1 % |
+| 2 | wikitext | 8,818 | 8,817 | 0,0 % | 0,0028 | 96,8 % |
+| 2 | codigo | 4,727 | 4,720 | -0,2 % | 0,0028 | 98,3 % |
 
-El port a MLX sobre pesos BF16 se comparó con la rama de llama.cpp de NVIDIA: KL de 0,00003 a 0,00005 en fp32. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta build; las puntuaciones de NVIDIA corresponden al modelo BF16 y no se incluyen en la información disponible.
+El port a MLX se comparo frente a la rama de llama.cpp de NVIDIA sobre los pesos BF16, obteniendo una KL de 0,00003 a 0,00005 en fp32. La model card advierte expresamente que la prueba aritmetica y de tool calling realizada con 2 bucles es solo una prueba de humo y no un benchmark, y que las puntuaciones de NVIDIA corresponden al modelo BF16. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de velocidad en Mac en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,1 GB de pesos en disco para esta build de 6/8 bits; el modelo BF16 ocupa 8,2 GB.
-- GPU recomendadas: Apple Silicon con runtime MLX (el autor no especifica modelos concretos de chip).
-- No hay datos sobre ejecución en GPU NVIDIA o AMD con esta build; el formato es MLX y requiere el fork de mlx-lm.
-- Opciones de despliegue: `mlx_lm.server` del fork `ipsupport-llc/mlx-lm` (PR #79), o LLMTray tras una actualización de su runtime. Existe una variante GGUF (`Dory2.0-4B-GGUF-jang-imatrix`) para llama.cpp.
-- Latencia y throughput: no medidos en Mac según el autor.
-- La build pequeña (3,4 GB) sacrifica entre 0,6 y 1,1 % de perplejidad.
+- Tamano de pesos: 4,1 GB en este build, frente a 8,2 GB del BF16 original; la variante small ocupa 3,4 GB con un coste de +0,6 a +1,1 % de perplejidad.
+- Inferencia orientada a Apple Silicon con memoria unificada: el formato MLX solo se ejecuta en equipos con soporte de MLX (Macs con chip Apple). Como orientacion, 4,1 GB de pesos requieren al menos 8 GB de memoria unificada, aunque la model card no publica una estimacion oficial de VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada; para entornos con GPU NVIDIA existe la variante GGUF Dory2.0-4B-GGUF-jang-imatrix del mismo autor.
+- Opciones de despliegue: mlx_lm.server del fork de IPSupport (`pip install "git+https://github.com/ipsupport-llc/mlx-lm.git@main"`), con opciones `--recurrent-loops` (1 a 4, por defecto 4) y `--recurrent-kv-cache last_loop`; LLMTray lo soportara con una actualizacion posterior de su runtime.
+- Latencia y throughput: no medidos en Mac segun la model card.
+- Nota de memoria: el cache de atencion puede compartirse entre bucles con `last_loop` para reducir el consumo frente a mantener uno por bucle.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Dory2.0-4B-gptq-mlx-jang (esta build) | 4B | no disponible | MLX safetensors, 6/8 bits | OpenMDW 1.1 | Requiere fork de mlx-lm; 4,1 GB |
-| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4B | no disponible | BF16 | OpenMDW 1.1 | Modelo base; 8,2 GB |
-| Dory2.0-4B-gptq-mlx-jang-small | 4B | no disponible | MLX safetensors | OpenMDW 1.1 | 3,4 GB, +0,6 a +1,1 % PPL |
-| Dory2.0-4B-GGUF-jang-imatrix | 4B | no disponible | GGUF | OpenMDW 1.1 | Para llama.cpp |
+| Modelo | Parametros | Contexto | Formato / libreria | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Dory2.0-4B-gptq-mlx-jang | 4B | No disponible | MLX, 4,1 GB | PPL practicamente igual al BF16 (variacion 0,0 a -0,2 %) | OpenMDW 1.1 | Hugging Face, fork requerido de mlx-lm |
+| Dory2.0-4B-gptq-mlx-jang-small | 4B | No disponible | MLX, 3,4 GB | +0,6 a +1,1 % de perplejidad frente al BF16 | OpenMDW 1.1 | Hugging Face |
+| Dory2.0-4B-GGUF-jang-imatrix | 4B | No disponible | GGUF (llama.cpp) | No disponible | OpenMDW 1.1 | Hugging Face |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4B | No disponible | BF16, 8,2 GB | Referencia de perplejidad (8,528 wikitext, 4,615 codigo con 4 bucles) | OpenMDW 1.1 | Hugging Face |
 
-No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+No se dispone de datos en la informacion proporcionada sobre otros modelos de la misma categoria distintos de las variantes del propio Dory 2.0.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- El modelo razona de forma muy extensa (1000 a 3000 tokens en preguntas simples), lo que consume presupuesto de contexto y aumenta la latencia; hay que dejar margen en el límite de tokens.
-- Requiere un fork no publicado oficialmente de mlx-lm (PR #79); mlx-lm estándar y LLMTray no pueden cargarlo todavía.
-- La temperatura debe mantenerse en 1,0 según el autor.
-- La cuantización introduce pequeñas diferencias (KL ~0,0028, coincidencia de token top del 96,8–98,3 %); no es idéntica al BF16.
-- La licencia OpenMDW 1.1 es la del modelo base; deben revisarse sus términos para uso comercial.
-- El repositorio es una conversión de terceros sin garantía; IPSupport LLC no formó el modelo ni responde por sus salidas.
-- Riesgo de alucinación no evaluado en la información disponible.
-- No hay mediciones de velocidad ni de rendimiento en benchmarks estándar para esta build.
+- Idioma: segun la model card, el modelo solo soporta ingles; no hay datos de rendimiento en castellano.
+- Razonamiento muy extenso: el modelo razona entre 1000 y 3000 tokens antes de responder incluso a preguntas simples, por lo que hay que reservar un limite de tokens amplio y fijar la temperatura en 1,0 (con top-p 0,95).
+- Dependencia critica de software: la version publicada de mlx-lm no puede cargar Dory 2.0; es necesario el fork `ipsupport-llc/mlx-lm` en la rama main. LLMTray solo lo admitira tras una actualizacion de su runtime.
+- Compatibilidad de hardware: al estar en formato MLX, no se ejecuta en GPU NVIDIA ni en Linux con CUDA; para esos entornos debe usarse la variante GGUF.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni benchmarks de alucinacion; el modelo razona a longitud sin un modo de pensamiento acotado verificado.
+- Benchmarking insuficiente: la validacion publicada se limita a perplejidad, divergencia KL y una prueba de humo; no hay resultados de tareas de razonamiento, codigo o math ni mediciones de latencia.
+- Restricciones de licencia: se distribuye bajo OpenMDW 1.1, la misma que el modelo base; el aviso legal del repositorio indica que la cuantizacion se ofrece "tal cual", sin garantia, y que el usuario es responsable de cumplir la licencia del modelo base. No se ofrecen garantias implicitas.
+- Autor no oficial: la cuantizacion ha sido realizada por un tercero (roman220220 / IPSupport LLC), no por NVIDIA, que no respalda el build ni sus salidas.
+- Sesgos: no se han documentado sesgos conocidos ni analisis de sesgo en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/roman220220/Dory2.0-4B-gptq-mlx-jang
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Fork de mlx-lm (PR #79): https://github.com/ipsupport-llc/mlx-lm/pull/79
-- Build pequeña: https://huggingface.co/roman220220/Dory2.0-4B-gptq-mlx-jang-small
-- Build GGUF: https://huggingface.co/roman220220/Dory2.0-4B-GGUF-jang-imatrix
+- Repositorio de la cuantizacion: https://huggingface.co/roman220220/Dory2.0-4B-gptq-mlx-jang
+- Modelo base NVIDIA (BF16): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Fork de mlx-lm requerido: https://github.com/ipsupport-llc/mlx-lm
+- Variante small en MLX: https://huggingface.co/roman220220/Dory2.0-4B-gptq-mlx-jang-small
+- Variante GGUF: https://huggingface.co/roman220220/Dory2.0-4B-GGUF-jang-imatrix
 - LLMTray: https://www.ipsupport.us/llmtray/
 - IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/
+- Licencia (OpenMDW 1.1): archivo LICENSE del repositorio

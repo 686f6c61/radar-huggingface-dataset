@@ -2,87 +2,97 @@
 
 ## Resumen
 
-`BuboAI/gemma4-e4b-vision-lora-sk-v3` es un adaptador LoRA de precisión FP16 publicado por BuboAI sobre el modelo base `google/gemma-4-E4B-it`. No es un modelo completo, sino un conjunto de pesos de ajuste fino (rango 32, 516 tensores distribuidos en 42 capas, 139,6 MB) diseñado para ser intercambiable en tiempo de ejecución en runtimes MLX y CoreML sobre Apple Silicon.
+`BuboAI/gemma4-e4b-vision-lora-sk-v3` es un adaptador LoRA de precisión FP16 desarrollado por BuboAI y diseñado para acoplarse al modelo base `google/gemma-4-E4B-it`. El adaptador se ha ajustado sobre el conjunto de datos propietario `BuboAI/bubo-vlm-sft-v3` con el objetivo de añadir capacidades específicas de tool calling con esquema JSON de OpenAI, integración con Home Assistant (`hyb5`), citas RAG mediante el marcador `# KNOWLEDGE` y concisión propia de modo voz.
 
-El adaptador se entrenó sobre el dataset `BuboAI/bubo-vlm-sft-v3` con el objetivo de dotar al modelo base de capacidades específicas: tool calling con esquemas JSON de OpenAI, integración con Home Assistant (`hyb5`), citas RAG mediante la sección `# KNOWLEDGE`, concisión en modo voz y fluidez nativa en eslovaco (SK) e inglés (EN). El checkpoint publicado corresponde al paso 120 de entrenamiento, con una pérdida de evaluación de 1,2386.
+Su relevancia radica en el enfoque de portabilidad: un único conjunto de pesos FP16 (139,6 MB, 516 tensores en 42 capas) es utilizable por tres runtimes distintos —`mlx-swift-lm`, `BuboCoreMLRunner` sobre Apple Neural Engine y `peft` de Hugging Face—, lo que permite desplegar el mismo comportamiento ajustado en aplicaciones de Apple Silicon sin reentrenar. El adaptador tiene rango `r=32`, `scale=1.0000` y `use_rslora=False`, y alcanzó una pérdida de evaluación de 1,1167 en el paso 420.
 
-Su relevancia radica en que demuestra un flujo de trabajo de adaptación de bajo coste (menos de 1 GB de artefactos) para modelos multimodales sobre hardware de consumo Apple, con compatibilidad con tres runtimes distintos (mlx-swift-lm, BuboCoreMLRunner y PEFT de Hugging Face).
+El repositorio se publica bajo licencia Apache 2.0, tiene 0,5 GB de tamaño total y fue creado el 23 de diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer multimodal Gemma 4 E4B |
-| Parametros totales | No disponible (adaptador de 139,6 MB en FP16; parametros del base no disponibles) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA (rango 32) sobre `google/gemma-4-E4B-it` |
+| Parámetros totales | No disponible (adaptador de 516 tensores, 139,6 MB en FP16) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16 (adaptador); cuantizaciones del modelo base no disponibles |
-| Idiomas soportados | Ingles y eslovaco (segun la model card) |
+| Tipos de cuantización | FP16 (el adaptador se distribuye en FP16) |
+| Idiomas soportados | Inglés (`en`) y SK (etiqueta presente en el repositorio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapters.safetensors` + `adapter_config.json`); compatible con PEFT (`lora_adapter/`) y CoreML (`lora_pack`) |
+| Formato de pesos | `safetensors` (MLX / PEFT), empaquetado CoreML (`lora_pack` ANE IOSurface) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 32 (`r=32`), con `scale=1.0000` y `use_rslora=False`, compuesto por 516 tensores repartidos en 42 capas del modelo base `google/gemma-4-E4B-it`. El adaptador se distribuye en FP16 con un tamano de 139,6 MB y el repositorio completo ocupa 0,8 GB.
+El artefacto no es un modelo completo sino un adaptador LoRA de baja rango (`r=32`, `scale=1.0000`, `use_rslora=False`) montado sobre el modelo multimodal base `google/gemma-4-E4B-it`. Según la model card, el adaptador ocupa 516 tensores distribuidos a lo largo de 42 capas y se almacena en FP16 con un tamaño de 139,6 MB. La innovación principal es su formato unificado: los mismos pesos pueden cargarse en `mlx-swift-lm` mediante un `LoRAContainer` (con `adapters.safetensors` y `adapter_config.json` en la raíz), en `BuboCoreMLRunner` como `lora_pack` sobre una IOSurface del Apple Neural Engine, o en `peft` de Hugging Face desde la subcarpeta `lora_adapter/`.
 
-El ajuste fino se realizo sobre el dataset `BuboAI/bubo-vlm-sft-v3`, orientado a cuatro competencias: tool calling con esquemas JSON de OpenAI, integracion con Home Assistant mediante `hyb5`, generacion de citas RAG a partir de bloques `# KNOWLEDGE` y respuestas breves para modo voz. El checkpoint publicado corresponde al paso 120, con una perdida de evaluacion de 1,2386. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La innovacion principal es la portabilidad del adaptador entre runtimes: el mismo fichero puede cargarse en `mlx-swift-lm` mediante `LoRAContainer`, en `BuboCoreMLRunner` como `lora_pack` sobre IOSurface de la Neural Engine, o en PEFT de Hugging Face desde la subcarpeta `lora_adapter/`.
+El ajuste se realizó sobre el dataset `BuboAI/bubo-vlm-sft-v3`, orientado a tool calling con JSON Schema de OpenAI, control de dispositivos Home Assistant (`hyb5`), generación de citas RAG con el marcador `# KNOWLEDGE` y respuestas breves para modo voz, además de fluidez nativa en SK e inglés. La model card reporta una pérdida de evaluación mínima de 1,1167 en el paso 420, y una evaluación posterior de humo con 7 de 8 sondas superadas. No se detallan el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y vision sobre el modelo base Gemma 4 E4B (multimodal segun la denominacion del adaptador).
-- Tool calling y function calling con esquemas JSON de OpenAI.
-- Integracion con Home Assistant (`hyb5`).
-- Generacion de citas RAG a partir de bloques `# KNOWLEDGE`.
-- Modo voz con respuestas concisas.
-- Multilinguee: ingles y eslovaco con fluidez nativa declarada.
-- Compatible con agentes multi-paso (implicito en el soporte de tool calling y RAG).
-- No se mencionan modo de razonamiento extendido, audio ni otras capacidades especiales.
+- Generación de texto y comportamiento multimodal heredado del modelo base `google/gemma-4-E4B-it`.
+- Tool calling y function calling con esquemas JSON compatibles con la especificación de OpenAI.
+- Integración con Home Assistant mediante el formato `hyb5` para control de dispositivos.
+- Generación de citas para flujos RAG utilizando el marcador `# KNOWLEDGE`.
+- Modo voz con respuestas deliberadamente concisas.
+- Fluidez en inglés (`en`) y SK.
+- Compatibilidad con razonamiento multirrazo y agentes como consecuencia del ajuste SFT sobre tool calling.
+- Ejecución en Apple Silicon a través de MLX Swift y del Apple Neural Engine vía CoreML.
+- Carga directa en pipelines de PEFT/Hugging Face para entornos de servidor.
 
 ## Casos de uso
 
-- Asistente de domotica con Home Assistant: el adaptador incorpora el formato `hyb5` para invocar servicios y entidades, por lo que puede desplegarse en un dispositivo Apple Silicon local para controlar luces, climatizacion y sensores sin depender de la nube.
-- Agente con tool calling en produccion: gracias al soporte de esquemas JSON de OpenAI, puede integrarse en pipelines que requieran invocar APIs externas de forma estructurada y verificable.
-- Sistemas RAG con citas: la capacidad de generar citas a partir de bloques `# KNOWLEDGE` permite construir asistentes documentales que referencien la fuente exacta de cada afirmacion.
-- Asistente de voz en dispositivo: el ajuste para modo voz y brevedad reduce la latencia percibida en interfaces habladas sobre macOS o iOS.
-- Atencion al cliente en eslovaco e ingles: la fluidez nativa en ambos idiomas permite desplegar un chatbot bilinguee sin modelos adicionales.
-- Prototipado rapido en Apple Silicon: el formato MLX y CoreML permite ejecutar el adaptador en portatiles y equipos de escritorio con Neural Engine, sin GPU dedicada.
-- Evaluacion de tecnicas de adaptacion LoRA: como ejemplo reproducible de un adaptador de menos de 140 MB compatible con tres runtimes distintos.
+- Automatización del hogar: integrar el adaptador en una aplicación nativa de Apple Silicon que hable con Home Assistant; el ajuste con `hyb5` permite generar llamadas de servicio directamente desde el modelo, sin plantillas manuales intermedias.
+- Asistente conversacional de modo voz en iOS y macOS: el adaptador prioriza respuestas breves, adecuadas para respuestas en audio generado por voz sintética, y se ejecuta en el Apple Neural Engine mediante `BuboCoreMLRunner`.
+- RAG con citas verificables: el modelo emite referencias `# KNOWLEDGE` sobre los fragmentos recuperados, lo que facilita auditar qué fuente sustentó cada afirmación en bases documentales internas.
+- Orquestación de herramientas mediante JSON Schema: el ajuste sobre tool calling con formato OpenAI permite integrar el adaptador en un cliente compatible sin reescribir el esquema de la aplicación.
+- Prototipado local en portátiles Mac: con un adaptador de 139,6 MB sobre el modelo base cuantizado, es posible probar nuevos prompts y flujos de agente en un Mac sin GPU dedicada.
+- Despliegue multi-runtime: un mismo artefacto sirve para clientes Swift (MLX), apps CoreML y servicios Python con PEFT, lo que reduce el riesgo de divergencia de comportamiento entre plataformas.
+- Fine-tuning incremental en dominios concretos: al ser un LoRA de rango 32, se puede tomar como punto de partida para ajustes adicionales en dominios como domótica o atención al cliente sin tocar el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de evaluacion de 1,2386 en el paso 120.
+No se han publicado resultados de benchmarks convencionales en la información disponible. La model card únicamente reporta métricas internas de entrenamiento y validación:
+
+| Métrica | Valor |
+|---|---|
+| Pérdida de evaluación mínima | 1,1167 (paso 420) |
+| Evaluación de humo posterior | 7/8 sondas superadas |
+| Estado del artefacto | `FINAL COMPLETE` |
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 139,6 MB en FP16, pero requiere cargar el modelo base `google/gemma-4-E4B-it` para la inferencia; la VRAM total depende del base, cuyo tamano no esta disponible en la informacion proporcionada.
-- Disenado para Apple Silicon: MLX (`mlx-swift-lm`) y CoreML con Neural Engine (`BuboCoreMLRunner`).
-- Compatible con PEFT de Hugging Face, lo que permite cargarlo en GPUs NVIDIA si se dispone del modelo base.
-- No se proporcionan estimaciones de latencia ni throughput.
+- Tamaño del adaptador: 139,6 MB en FP16 (516 tensores en 42 capas). La VRAM y la memoria unificada efectivas dependen del modelo base `google/gemma-4-E4B-it`, no solo del adaptador.
+- Memoria unificada en Mac: al ser MLX y CoreML, el modelo y el adaptador se ejecutan en memoria unificada de Apple Silicon; para el modelo base en FP16 se requiere un equipo con capacidad holgada, y en cuantizaciones reducidas el requisito baja de forma proporcional. La ficha no proporciona cifras específicas de memoria del modelo base.
+- GPUs recomendadas: Apple Silicon para los runtimes MLX Swift y CoreML ANE. Para GPU NVIDIA (A100, H100, RTX 4090), el adaptador puede cargarse en PEFT sobre el modelo base desplegado en Hugging Face, sin datos de latencia ni throughput publicados.
+- Cabe en portátiles Mac con chip Apple Silicon, dado el tamaño reducido del adaptador; el modelo base debe caber en la memoria unificada disponible.
+- Opciones de despliegue: `mlx-swift-lm` (LoRAContainer), `BuboCoreMLRunner` (ANE IOSurface) y `peft` de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BuboAI/gemma4-e4b-vision-lora-sk-v3 | LoRA sobre Gemma 4 E4B | Adaptador 139,6 MB; base no disponible | No disponible | Apache 2.0 | Hugging Face |
-| google/gemma-4-E4B-it | Modelo base multimodal | No disponible | No disponible | No disponible en la informacion | Hugging Face |
-| BuboAI/bubo-vlm-sft-v3 | Dataset SFT | No aplica | No aplica | No disponible | Hugging Face |
+| Modelo | Base | Tipo de artefacto | Tamaño | Rango | Licencia | Runtimes |
+|---|---|---|---|---|---|---|
+| `BuboAI/gemma4-e4b-vision-lora-sk-v3` | `google/gemma-4-E4B-it` | LoRA FP16 | 139,6 MB | 32 | Apache 2.0 | MLX Swift, CoreML ANE, PEFT |
+| `BuboAI/bubo-vlm-sft-v3` (dataset citado) | No aplica | Dataset SFT | No disponible | No aplica | No disponible | No aplica |
+| Otros adaptadores sobre Gemma 4 E4B | `google/gemma-4-E4B-it` | LoRA | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de modelos comparables adicionales en la informacion proporcionada.
+No se dispone de comparativas publicadas frente a adaptadores equivalentes en el momento de redactar esta ficha.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere el modelo base `google/gemma-4-E4B-it` para funcionar.
-- La model card solo declara soporte para ingles y eslovaco; el comportamiento en otros idiomas no esta verificado.
-- No se han publicado evaluaciones independientes de sesgo, alucinacion o robustez.
-- El checkpoint corresponde al paso 120 con perdida 1,2386; no se documenta si es el mejor global o solo el ultimo disponible.
-- La licencia Apache 2.0 del adaptador no exime de cumplir los terminos del modelo base, que no se detallan en la informacion disponible.
-- El despliegue esta orientado a runtimes Apple Silicon (MLX, CoreML); en otros entornos solo es viable via PEFT.
-- No se documentan longitudes de contexto ni limites de tokens para las capacidades de RAG o tool calling.
+- Al ser un LoRA sobre `google/gemma-4-E4B-it`, no es un modelo autónomo: requiere el modelo base y un runtime compatible para funcionar.
+- Los idiomas documentados son inglés y SK; no se han publicado evaluaciones para castellano ni para otros idiomas.
+- La evaluación de humo superada es de 7/8 sondas; una de las pruebas falló, aunque la model card no detalla cuál ni su impacto.
+- Métricas de entrenamiento (pérdida 1,1167) no equivalen a rendimiento en producción; no hay benchmarks externos ni comparativas oficiales.
+- El adaptador está ajustado a convenciones muy específicas (formato `# KNOWLEDGE` para RAG, esquema de tool calling de OpenAI, `hyb5` de Home Assistant, respuestas brevísimas en modo voz). Usarlo fuera de ese contexto puede degradar el comportamiento general del modelo base.
+- Licencia Apache 2.0 en el adaptador, pero el uso comercial debe verificar además la licencia del modelo base `google/gemma-4-E4B-it`.
+- Riesgo de alucinación inherente al modelo base y fomentado indirectamente por el formato de citas si el marcador `# KNOWLEDGE` se emite sin sustento real en el contexto recuperado.
+- El repositorio registra 0 descargas y 0 likes en el momento de la publicación y la fecha de creación es del 23 de diciembre de 2026; no hay evidencia externa de uso en producción.
+- La librería declarada es `mlx`; cargar el adaptador fuera de los tres runtimes soportados puede requerir conversiones manuales.
+- El tamaño total del repo (0,5 GB) incluye el adaptador y metadatos; no incluye el modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BuboAI/gemma4-e4b-vision-lora-sk-v3
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Dataset de entrenamiento: https://huggingface.co/BuboAI/bubo-vlm-sft-v3
+- Dataset citado (BuboAI/bubo-vlm-sft-v3): no disponible como URL directa en la información proporcionada.

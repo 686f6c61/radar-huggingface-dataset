@@ -2,53 +2,51 @@
 
 ## Resumen
 
-LatLM-482M es un modelo de lenguaje publicado en Hugging Face bajo el identificador Shawn86/LatLM-482M por el usuario Shawn86. Por el nombre se deduce que se trata de un modelo de aproximadamente 482 millones de parametros, una escala propia de modelos pequenos orientados a inferencia eficiente en hardware modesto. La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion, sin datos de arquitectura y sin informacion sobre entrenamiento.
+LatLM-482M es un modelo de lenguaje de 482 millones de parametros desarrollado por Shawn86 (proyecto LatLM) que propone una aproximacion distinta a la generacion autoregresiva clasica: la prediccion en paralelo por lineas con compromiso diferido (line-parallel language models with deferred commitment). En lugar de generar token a token, el modelo dispone las predicciones sobre una rejilla bidimensional (6 filas x 66 columnas) y un unico transformer puntua todas las posiciones elegibles a la vez, aceptando un subconjunto de predicciones en cada ronda segun la politica de decodificacion.
 
-La relevancia de este tipo de publicaciones es limitada pero real: los modelos de ~500M de parametros son utiles para experimentacion, prototipado rapido y despliegue en CPU o GPUs de gama de entrada. Sin embargo, la ausencia total de documentacion tecnica, de resultados de evaluacion y de datos sobre el corpus de entrenamiento impide recomendar su uso en produccion o en contextos donde se requiera trazabilidad.
+La arquitectura es un transformer de 24 capas, tamano oculto 1.280, 16 cabezas de atencion y tamano feed-forward 5.120, con embeddings rotatorios de dos ejes y embeddings de entrada y salida compartidos. El tokenizador es BPE a nivel de byte con 8.192 entradas (cuatro de ellas tokens estructurales). El contexto util de salida esta acotado por la rejilla de 6 filas y 66 columnas, y la entrada del prompt ocupa el inicio de la primera fila con un maximo de 64 tokens.
 
-En el momento de redactar esta ficha, el repositorio registra 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad. Toda la informacion no declarada explicitamente en la model card se marca como "no disponible".
+Es relevante ahora porque explora una via alternativa a la decodificacion especulativa y a la generacion no autoregresiva dura: cambia la programacion de decodificacion para variar cuantas predicciones se aceptan por ronda, lo que abre la puerta a nuevos compromisos entre latencia, diversidad y consistencia global del documento. Es un checkpoint preentrenado, sin ajuste por instrucciones ni plantilla de chat, orientado a completar documentos a partir de una frase inicial breve.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, se infiere un transformer decoder-only de ~482M de parametros, sin confirmar) |
-| Parametros totales | ~482M (inferido del nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de 24 capas con decodificacion en rejilla bidimensional (line-parallel con compromiso diferido); embeddings rotatorios de dos ejes y embeddings de entrada/salida compartidos |
+| Parametros totales | 482.481.920 (~482M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Prompt de hasta 64 tokens en la primera fila; salida acotada a una rejilla de 6 filas x 66 columnas (incluye posiciones estructurales) |
+| Tipos de cuantizacion | No disponible en la documentacion oficial; los pesos se publican en FP32 Safetensors |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | Safetensors (FP32), con `custom_code` en transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura. El identificador "LatLM-482M" sugiere un modelo de lenguaje de tipo transformer decoder-only con aproximadamente 482 millones de parametros, pero no hay confirmacion de si emplea atencion estandar, atencion lineal, arquitectura hibrida o alguna variante especifica. Tampoco se indica el numero de capas, dimensiones de embedding ni numero de cabezas de atencion.
+LatLM-482M sustituye la generacion secuencial por un esquema de rejilla: cada posicion de la rejilla se vuelve elegible cuando las posiciones situadas por encima y a su izquierda han sido comprometidas. Un unico transformer puntua todas las posiciones elegibles en cada ronda y el decodificador decide que predicciones acepta. Las politicas disponibles son `raster` (compromete la primera posicion legal en orden de fila), `fixed` (acepta hasta `width` posiciones legales en orden de fila) y `defer` (acepta posiciones con entropia igual o inferior a un umbral en nats; si ninguna cumple, toma los candidatos de menor entropia hasta el limite de `width`). La arquitectura cuenta con 24 capas, hidden size 1.280, 16 cabezas de atencion, tamano feed-forward 5.120, RoPE de dos ejes y pesos de embedding compartidos entre entrada y salida. El tokenizador es BPE a nivel de byte con 8.192 entradas, cuatro de ellas tokens estructurales de la rejilla.
 
-No hay informacion sobre el corpus de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El preentrenamiento se realizo sobre ClimbMix con aproximadamente 13,1 miles de millones de exposiciones muestreadas a tokens de contenido, y el checkpoint corresponde al paso 589.687. La model card no documenta fases de RLHF, DPO u otros ajustes por preferencias; de hecho indica explicitamente que los resultados especificos de tareas de razonamiento requieren fine-tuning separado. Una innovacion tecnica destacable es la traza de compromiso (`return_trace=True`), que registra candidatos, entropia y decisiones por ronda, lo que permite auditar el comportamiento del decodificador y experimentar con programaciones de decodificacion.
 
 ## Capacidades
 
-No se documentan capacidades en la model card. Dado el tamano (~482M de parametros) y la ausencia de informacion, no es posible confirmar ninguna de las siguientes:
-
-- Generacion de texto: probable por la naturaleza del modelo, sin confirmar.
-- Razonamiento, codigo, matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Vision o audio: no disponible.
+- Generacion de texto orientada a completar documentos a partir de una frase inicial breve (hasta 64 tokens de prompt).
+- Decodificacion en paralelo por lineas con tres politicas seleccionables (`raster`, `fixed`, `defer`) y control de umbral de entropia y ancho de compromiso (`width`).
+- Muestreo con temperatura y semilla fija para reproducibilidad; temperatura 0 para seleccion voraz.
+- Trazabilidad del proceso de decodificacion: tokens candidatos, entropia y decisiones de compromiso (contadas en rondas, celdas y rondas).
+- Capacidad de salida parcial de la rejilla mediante `max_rounds`.
+- Generacion condicionada a partir de prefijos en ingles.
+- No dispone de plantilla de chat ni de ajuste por instrucciones; no incorpora tool calling, function calling ni soporte de agentes documentado.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-Dada la ausencia de documentacion tecnica, los casos de uso son orientativos y requieren validacion previa por parte del usuario:
-
-- Prototipado y experimentacion academica: un modelo de ~482M de parametros puede servir como base para pruebas de fine-tuning, comparacion de tecnicas de cuantizacion o experimentos de destilacion, siempre que se valide su calidad real con evaluaciones propias.
-- Inferencia en CPU o GPUs de gama de entrada: por su tamano reducido, es plausible que quepa en memoria de una GPU consumer con cuantizacion, aunque no se ha publicado informacion sobre formatos GGUF ni requisitos.
-- Generacion de texto en aplicaciones de bajo coste: podria emplearse en tareas de generacion simple (autocompletado, resumenes cortos) si una evaluacion previa confirma calidad aceptable.
-- Educacion y demostraciones: util como ejemplo didactico de despliegue de un modelo de lenguaje pequeno con licencia permisiva (MIT).
-- Base para fine-tuning especifico de dominio: al ser pequeno y con licencia MIT, puede adaptarse a tareas concretas con recursos limitados, previa verificacion de que los pesos son funcionales.
-- Investigacion sobre sesgos y seguridad: su tamano permite analisis exhaustivos de comportamiento en entornos controlados.
+- **Completado de documentacion tecnica:** a partir de un encabezado o frase inicial breve (por ejemplo, una seccion de guia), el modelo rellena varias lineas simultaneamente de forma coherente dentro de la rejilla de 6 x 66, util para generar borradores de parrafos explicativos donde la consistencia entre lineas importa.
+- **Investigacion sobre decodificacion en paralelo:** el checkpoint sirve como banco de pruebas reproducible (semilla fija, traza de compromiso) para estudiar el impacto de las politicas `raster`, `fixed` y `defer` en aceptacion de predicciones, entropia y calidad del texto.
+- **Generacion de texto con presupuesto de latencia estricto:** la aceptacion de hasta `width` posiciones por ronda reduce el numero de rondas frente a decodificacion token a token, adecuado para prototipos donde se prioriza el throughput en entornos con GPU modesta.
+- **Fine-tuning para tareas de dominio especifico:** al ser un modelo preentrenado sin instrucciones, puede usarse como base para ajustar tareas como clasificacion de texto, extraccion de entidades o resumen de secciones cortas, aprovechando sus ~482M de parametros y su licencia MIT.
+- **Prototipado de rellenado de formularios o fichas estructuradas:** la rejilla bidimensional se adapta a documentos con estructura en filas y columnas (tablas, fichas, registros), donde las celdas pueden comprometerse en orden parcial.
+- **Educacion e interpretabilidad:** la traza por ronda permite visualizar decisiones de prediccion y entropia por posicion, util en cursos de modelos de lenguaje para explicar como se forma la salida y donde el modelo esta mas o menos seguro.
+- **Experimentacion con decodificadores en codigo abierto:** al incluir `demo.py` y un espacio interactivo, sirve para validar integraciones propias en transformers y para comparar frente a decodificacion especulativa clasica.
 
 ## Benchmarks y rendimiento
 
@@ -56,24 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa para un modelo de ~482M de parametros en precision FP16, se requeririan aproximadamente 1 GB de pesos, mas overhead de activaciones y cache KV; en cuantizacion de 4 bits, alrededor de 0,3-0,4 GB. Estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible. Por tamano, cabria en GPUs consumer como RTX 3060, RTX 4060 o superiores, y en GPUs de datacenter como A100 o H100, pero no hay datos publicados.
-- Cabe en consumer GPU: probablemente si, en funcion del contexto y la cuantizacion, sin confirmar.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada para inferencia:** con pesos en FP32 (~482M parametros, ~1,9 GB de repo), la inferencia en precision completa requiere aproximadamente 2,5-3 GB de VRAM incluyendo activaciones y cache de la rejilla; con cast a FP16/BF16 el peso baja a ~1 GB y la VRAM total estimada ronda 1,5-2 GB. La model card no documenta requisitos de memoria medidos.
+- **GPU recomendadas:** cualquier GPU con al menos 4 GB de VRAM para FP32; una GPU consumer tipo RTX 3060/4060/4090 es suficiente. En entornos de servidor, A100/H100 no aportan ventaja practica para un modelo de este tamano.
+- **Cabe en GPU consumer:** si, en cualquier GPU NVIDIA moderna con 4 GB o mas de memoria; incluso puede ejecutarse en CPU, aunque la model card indica que usar GPU acelera la generacion.
+- **Opciones de despliegue:** la model card documenta uso con `transformers` (probado con PyTorch 2.8 y Transformers 4.57.3 y 5.5.0), `safetensors` y una demo local en Gradio (`demo.py`) mas un Space interactivo. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; ademas la model card advierte que los pipelines estandar de generacion causal de texto esperan un formato de entrada distinto y que debe usarse `generate_lines`.
+- **Latencia y throughput:** no se proporcionan cifras oficiales; la model card indica que el decodificador incluido prioriza la legibilidad de la implementacion y no implementa las optimizaciones con CUDA graphs usadas en los experimentos de medicion, por lo que el rendimiento real puede diferir.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han publicado datos de rendimiento ni especificaciones detalladas que permitan una comparacion rigurosa con alternativas de la misma categoria (modelos de ~500M de parametros como GPT-2 medium, Qwen2.5-0.5B o SmolLM-360M). Cualquier comparacion seria especulativa.
+No hay comparativa directa disponible en la informacion proporcionada. Como referencia de categoria (modelos preentrenados de ~400-500M en transformers), el modelo se situa en el rango de GPT-2 Large (774M) o de modelos tipo Qwen2.5-0.5B, pero la model card no aporta datos de benchmarks ni condiciones de comparacion, y la arquitectura de decodificacion en rejilla no es directamente comparable con modelos autoregresivos clasicos.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LatLM-482M | 482M | Prompt hasta 64 tokens; rejilla 6x66 | MIT | Hugging Face, custom_code | Decodificacion en paralelo por lineas con compromiso diferido |
+| Alternativas directas | No disponible | No disponible | No disponible | No disponible | No hay datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion: no evaluado. Los modelos de este tamano suelen presentar tasas elevadas de alucinacion, pero no hay datos especificos.
-- Limitaciones de contexto o idioma: no disponible. Se desconoce la longitud de contexto soportada y los idiomas cubiertos.
-- Restricciones de licencia: la licencia MIT es permisiva y permite uso comercial, modificacion y redistribucion, siempre que se incluya el aviso de copyright y la licencia original. No obstante, al no haber documentacion sobre el origen de los datos de entrenamiento, el usuario debe valorar el riesgo legal asociado.
-- Caveats para produccion: la ausencia total de documentacion tecnica, benchmarks y validacion comunitaria (0 descargas, 0 likes) desaconseja su uso en produccion sin una evaluacion exhaustiva previa. No se garantiza que los pesos sean funcionales ni que el modelo haya sido entrenado hasta convergencia.
+- **Sin ajuste por instrucciones:** es un modelo preentrenado de completado; no tiene plantilla de chat y no seguira instrucciones ni mantendra dialogos sin fine-tuning.
+- **Longitud acotada por la rejilla:** la salida maxima esta limitada a 6 filas x 66 columnas (incluyendo posiciones estructurales); una linea puede cortarse a mitad de frase al alcanzar su limite.
+- **Inconsistencias entre lineas paralelas:** el propio autor advierte que las lineas generadas en paralelo pueden contradecirse entre si.
+- **Confianza mal calibrada:** la model card senala que la confianza puede estar mal situada; seleccionar por entropia no garantiza correccion.
+- **Sesgos y contenido nocivo:** el texto generado puede contener material inexacto, sesgado u ofensivo; no se documentan medidas de mitigacion especificas.
+- **Idioma:** solo se haya documentado el ingles.
+- **Riesgo de alucinacion:** al ser un modelo preentrenado sobre ClimbMix (datos web), puede generar afirmaciones factuelles incorrectas sin aviso.
+- **Licencia MIT:** permite uso comercial y modificacion, con atribucion; aun asi, no hay garantias de idoneidad ni soporte del autor.
+- **Codigo personalizado (`custom_code`):** el uso requiere `trust_remote_code=True`; el autor recomienda revisar el codigo del repositorio y fijar una revision concreta con `revision` para reproducibilidad.
+- **Compatibilidad:** los pipelines estandar de `transformers` para generacion causal no son compatibles directamente con la rejilla; hay que usar `generate_lines`.
+- **Rendimiento no optimizado:** el decodificador publicado no incluye optimizaciones con CUDA graphs, por lo que las latencias de produccion no deben extrapolarse a partir de las mediciones de laboratorio del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Shawn86/LatLM-482M
+- Modelo en Hugging Face: https://huggingface.co/Shawn86/LatLM-482M
+- Pagina del proyecto: https://szhan311.github.io/latlm-page/
+- Codigo en GitHub: https://github.com/szhan311/latlm
+- Demo interactiva en Hugging Face Spaces: https://huggingface.co/spaces/Shawn86/LatLM-Demo
+- Script de demo local: https://huggingface.co/Shawn86/LatLM-482M/resolve/main/demo.py

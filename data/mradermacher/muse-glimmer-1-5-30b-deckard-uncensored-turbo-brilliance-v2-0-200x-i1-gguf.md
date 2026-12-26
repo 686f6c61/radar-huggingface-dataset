@@ -2,85 +2,100 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-i1-GGUF es una cuantizacion en formato GGUF, generada por mradermacher, del modelo base DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x. Se trata de un finetune denso de tipo "uncensored" y "abliterated", orientado a casos de uso sin restricciones de contenido, con soporte declarado para herramientas, agentes y modos de razonamiento.
+Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x (i1-GGUF) es una recuantización en formato GGUF, generada por mradermacher mediante quants ponderados con imatrix, del modelo base DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x. Se trata de un modelo de unos 27.854.794.240 parámetros (etiquetado como 30B) afinado con Unsloth, con estilo denso y también etiquetado como Mixture of Experts, orientado a generación conversacional, razonamiento, escritura creativa, rol y agentes, y con la censura eliminada mediante técnicas de abliteración.
 
-El modelo base cuenta con 27.854.794.240 parametros segun los metadatos del Hub, lo que lo situa en la categoria de 30B. La model card menciona etiquetas de "Mixture of Experts" y "MOE", aunque tambien incluye la etiqueta "dense"; esta contradiccion no se resuelve en la informacion disponible. El repositorio ocupa 23,5 GB e incluye cuantizaciones ponderadas con imatrix.
+El modelo destaca por incorporar un sistema de "modos" declarado por el autor: 54 modos de instrucción, 54 de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento Xhigh, además de constructos especializados (15 AI Constructs, 5 Super AI Constructs, 21 AGI Constructs, y constructos específicos como Brainstorm, Brainstorm Business, Universal Teacher, Agent y Coder). Soporta etiquetas think para razonamiento explícito y está pensado para cubrir múltiples casos de uso con un único checkpoint.
 
-La relevancia de esta ficha radica en que permite ejecutar localmente un modelo de ~30B en hardware de consumo mediante cuantizacion GGUF, con licencia Apache 2.0 y soporte para despliegue en herramientas como llama.cpp u Ollama. No obstante, la ausencia de benchmarks publicados y de documentacion tecnica detallada limita la evaluacion rigurosa de su rendimiento.
+Su relevancia radica en que ofrece una versión cuantizada y desplegable localmente (hasta 6,6 GB en IQ1_S y 12,9 GB en IQ3_M) de un modelo de ~28B con capacidades de razonamiento, herramientas y agentes, bajo licencia Apache 2.0, con más de 11.800 descargas registradas en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (etiqueta "dense"); la model card tambien menciona "Mixture of Experts" y "MOE" sin aclarar la contradiccion |
+| Arquitectura | Transformer denso (etiquetado también como Mixture of Experts en la model card) |
 | Parametros totales | 27.854.794.240 (~27,9B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | i1-Q2_K (10,8 GB) e imatrix; el repositorio estatico asociado lista Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion de un modelo base en bfloat16) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q4_0, Q4_1, Q5_K_S, Q5_K_M, IQ6_K, Q6_K, entre otras listadas en la model card |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 ponderadas con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del Hub: se indica "dense" junto a "Mixture of Experts" y "MOE", lo que genera ambiguedad sobre si el modelo base emplea atencion densa o un esquema MoE. Tampoco se especifican el numero de capas, dimensiones de atencion ni la longitud de contexto nativa.
+El modelo base es un finetune de unos 27,9B parámetros realizado con Unsloth sobre una arquitectura de tipo transformer. La model card lo etiqueta simultáneamente como "dense", "Mixture of Experts" y "MOE", y también como "abliterated" y "uncensored", lo que indica que se han aplicado técnicas de eliminación de dirección de rechazo. La cuantización i1-GGUF de mradermacher se ha generado con ficheros imatrix y cuantización ponderada de tensores, con tensores cuantizados y conversión de tipo hf.
 
-Respecto al entrenamiento, la model card unicamente indica que el modelo base es un finetune de DavidAU con las etiquetas "unsloth", "finetune", "uncensored" y "abliterated", lo que sugiere un proceso de ajuste fino sobre un modelo previo y una eliminacion parcial de mecanismos de rechazo. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card menciona "Turbo-Brilliance V 2.0" y multiples modos de razonamiento (54 modos instruct, 54 de razonamiento bajo, 54 de razonamiento alto y 54 de razonamiento Xhigh), ademas de "AI Constructs", pero sin explicar su implementacion tecnica.
+La model card menciona un sistema de 216 modos de operación repartidos en cuatro bloques de 54 (instrucción, razonamiento bajo, razonamiento alto y razonamiento Xhigh), además de 15 AI Constructs, 5 Super AI Constructs, 21 AGI Constructs y constructos especializados de dominio. También incluye etiquetas think para activar razonamiento explícito. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni los métodos de alineación (RLHF, DPO, etc.) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Modos de razonamiento con etiquetas think, segun las etiquetas "thinking" y "reasoning" del Hub.
-- Soporte declarado de tool calling y function calling (etiquetas "tools" y "agents").
-- Soporte de agentes y razonamiento multi-paso (etiqueta "agents", "harness").
-- Escritura creativa, ficcion y roleplaying (etiquetas "creative writing", "story", "roleplaying").
-- Generacion de codigo (etiqueta "coder").
-- Capacidad de vision: la model card indica que es un modelo de vision y que los archivos mmproj, si existen, estan en el repositorio estatico.
-- Contenido sin censura (etiqueta "uncensored", "abliterated").
+- Generación de texto conversacional y de largo formato.
+- Razonamiento explícito mediante etiquetas think, con modos diferenciados de razonamiento bajo, alto y Xhigh.
+- 54 modos de instrucción y 216 modos totales de operación declarados por el autor.
+- Escritura creativa: ficción, narrativa, guiones, todos los géneros y estilos.
+- Roleplaying y conversación inmersiva.
+- Programación (constructo Coder AI y modo coder).
+- Soporte de tool calling y function calling (tags `tools`, `agents`, `harness`).
+- Capacidades de agente y razonamiento multi-paso (Agent AI Construct).
+- Constructos especializados: Brainstorm, Brainstorm Business, Universal Teacher, Agent, Coder.
+- Capacidades multimodales (el repositorio indica que es un modelo de visión y que los ficheros mmproj, si existen, están en el repositorio estático; no obstante, los mmproj no se incluyen en la cuantización i1-GGUF).
+- Idioma principal: inglés (`en`).
 
 ## Casos de uso
 
-- Generacion de codigo en local: el modelo puede integrarse en entornos de desarrollo con llama.cpp u Ollama para autocompletado y generacion de funciones, aprovechando su soporte de tool calling en pipelines de CI/CD.
-- Agentes autonomos en local: gracias a las etiquetas de agentes y harness, puede emplearse en flujos multi-paso que invocan herramientas, aunque la ausencia de benchmarks obliga a validar su fiabilidad antes de produccion.
-- Escritura creativa y ficcion: el modelo esta explicitamente orientado a generacion creativa sin filtros, adecuado para proyectos de narrativa, guiones y roleplaying.
-- Asistente conversacional sin restricciones: para aplicaciones donde se requiere evitar rechazos de contenido, como investigacion creativa o prototipado.
-- Analisis de imagenes en local: si se dispone de los archivos mmproj del repositorio estatico, puede procesar imagenes junto con texto en entornos sin conexion.
-- Experimentacion con modos de razonamiento: los multiples modos declarados permiten comparar respuestas con distinto nivel de razonamiento en tareas de matematicas o logica, aunque sin datos de rendimiento publicados.
+- Asistente conversacional sin filtros para investigación: el modelo puede mantener conversaciones multi-turno sin las restricciones de rechazo habituales, indicado para estudios de seguridad y análisis de comportamiento de modelos abliterados.
+- Escritura creativa y narrativa larga: sus modos de instrucción y constructos de escritura permiten generar ficción, guiones y relatos de varios géneros con un solo checkpoint.
+- Roleplaying y desarrollo de personajes: la combinación de modo instructivo y etiquetas think permite mantener personajes consistentes en sesiones largas, útil para prototipado de juegos de texto y herramientas de ocio.
+- Generación de código en pipelines locales: el constructo Coder y el soporte de tool calling permiten integrar el modelo en flujos de asistencia de código, revisión de parches o generación de tests dentro de entornos aislados.
+- Agentes autónomos y automatización: el soporte de agents/harness y de razonamiento multi-paso posibilita construir agentes locales que planifiquen y ejecuten tareas con herramientas externas.
+- Despliegue en local con presupuesto reducido: las cuantizaciones IQ2_XS (8,8 GB), IQ3_S (12,6 GB) y IQ4_XS permiten ejecutar un modelo de ~28B en GPU de consumo (por ejemplo, 16-24 GB de VRAM) con llama.cpp/Ollama.
+- Enseñanza y tutoría: el constructo Universal Teacher y los modos de razonamiento Xhigh permiten generar explicaciones detalladas paso a paso para entornos educativos.
+- Brainstorming y ideación empresarial: el constructo Brainstorm Business permite generar propuestas de negocio y lluvia de ideas en un entorno local sin dependencia de API externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 11 GB para la cuantizacion i1-Q2_K (10,8 GB de archivo); las cuantizaciones superiores del repositorio estatico (hasta Q6_K) requieren mas memoria, proporcional al tamano del archivo.
-- GPU recomendadas: no disponible de forma especifica; por tamano, una RTX 4090 (24 GB) o una A100/H100 permiten cargar cuantizaciones de mayor calidad.
-- Compatibilidad con GPU de consumo: si, la cuantizacion i1-Q2_K cabe en GPUs de 12 GB o superiores; cuantizaciones Q4/Q5 requieren aproximadamente 16-20 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base tambien es compatible con transformers.
+- VRAM estimada para inferencia (solo pesos, sin KV cache):
+  - i1-IQ1_S (6,6 GB): ~7-8 GB de VRAM.
+  - i1-IQ2_XS (8,8 GB): ~10 GB de VRAM.
+  - i1-Q3_K_S / IQ3_S (12,6 GB): ~14 GB de VRAM.
+  - i1-IQ3_M (12,9 GB): ~14-15 GB de VRAM.
+  - i1-Q4_K_S / Q4_K_M (tamaños no listados en la model card): estimado ~17-20 GB de VRAM.
+  - i1-Q6_K / IQ6_K: estimado ~22-26 GB de VRAM.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, RTX 4090 24 GB, RTX 3090 24 GB, RTX 4080 16 GB (solo con cuantizaciones IQ2/IQ3).
+- Cabe en GPU de consumo: sí, con cuantizaciones IQ2_XS o IQ3_S/IQ3_M en tarjetas de 16-24 GB; las cuantizaciones Q4+ requieren 24 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp; también vLLM y TGI si se dispone del formato safetensors del modelo base y hardware suficiente.
 - Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio completo: 303,4 GB (todas las cuantizaciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-i1-GGUF | ~27,9B | No disponible | Apache 2.0 | GGUF | Finetune uncensored/abliterated, solo ingles |
-| Modelo base DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x | ~27,9B | No disponible | Apache 2.0 | bfloat16 (transformers) | Version sin cuantizar del mismo modelo |
-| Versiones GGUF estaticas de mradermacher | ~27,9B | No disponible | Apache 2.0 | GGUF | Mismo modelo con cuantizaciones sin imatrix |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento con modelos de la misma categoria.
+| Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x (i1-GGUF) | ~27,9B | no disponible | apache-2.0 | GGUF (i1, imatrix) | Finetune de Unsloth, abliterado, 216 modos, constructos múltiples |
+| DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x | ~27,9B | no disponible | apache-2.0 | safetensors (bfloat16) | Modelo base del que deriva esta cuantización |
+| mradermacher/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-GGUF | ~27,9B | no disponible | apache-2.0 | GGUF estático | Variante con cuantizaciones estáticas (sin i1) |
+| Modelos similares de 30B abliterados | no disponible | no disponible | no disponible | no disponible | No se dispone de datos específicos de comparativa en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un modelo "uncensored" y "abliterated", es probable que genere contenido que otros modelos rechazan, lo que exige supervision en produccion.
-- Riesgo de alucinacion: no cuantificado; no hay benchmarks publicados.
-- Limitaciones de idioma: solo soporta ingles segun los metadatos del Hub.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base es un finetune de terceros y conviene revisar la licencia y condiciones del modelo original.
-- Caveats para produccion: la model card no documenta la longitud de contexto, la arquitectura real (dense frente a MoE) ni datos de entrenamiento; las etiquetas de "54 modos" y "AI Constructs" no tienen explicacion tecnica verificable. La cuantizacion i1-Q2_K es de baja calidad; para uso serio se recomienda una cuantizacion superior del repositorio estatico.
+- El modelo es "uncensored" y "abliterated": puede generar contenido sin filtros de seguridad, lo que constituye un riesgo si se despliega sin moderación adicional. No es apto para producción orientada a usuarios finales sin capas de control.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar hechos; no se dispone de datos de benchmarks que cuantifiquen su fiabilidad.
+- Limitaciones de idioma: el modelo solo declara soporte de inglés (`en`); su rendimiento en castellano u otros idiomas no está documentado.
+- Longitud de contexto: no disponible; el despliegue con cuantizaciones bajas (IQ1, IQ2) reduce la calidad general y puede afectar a la coherencia en contextos largos.
+- Las cuantizaciones IQ2_XXS, IQ2_XS e IQ1_* se describen como de "baja calidad" o "para desesperados" en la model card; no se recomiendan para tareas que requieran precisión.
+- Licencia Apache 2.0: permite uso comercial, pero la etiqueta "abliterated/uncensored" y el origen del finetune requieren revisar los términos del modelo base y del dataset de entrenamiento antes de producción.
+- Los ficheros mmproj (proyección multimodal) no están incluidos en la cuantización i1-GGUF; si se quiere visión, debe consultarse el repositorio estático.
+- El repositorio completo ocupa 303,4 GB; conviene descargar solo la cuantización deseada.
+- No hay resultados de benchmarks que permitan validar las afirmaciones de 216 modos ni de los constructos especializados; dichas capacidades dependen de la model card del autor y no han sido verificadas de forma independiente.
 
 ## Enlaces
 
-- Hugging Face (cuantizacion i1-GGUF): https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-i1-GGUF
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-GGUF
-- Modelo base: https://huggingface.co/DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x
-- Pagina de resumen de mradermacher: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-i1-GGUF
-- Preguntas frecuentes de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Página principal del modelo en Hugging Face: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-i1-GGUF
+- Repositorio del modelo base: https://huggingface.co/DavidAU/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Deckard-Uncensored-Turbo-Brilliance-V2.0-200x-GGUF
+- Página de vista general de mradermacher: https://hf.tst.eu/model
+- Ejemplo de README de referencia sobre GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

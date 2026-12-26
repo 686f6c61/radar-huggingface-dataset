@@ -1,92 +1,82 @@
 # MIThridate/Qwen3-Omni-35B-A3B-SAMI-AsymQ
 
 ## Resumen
+Qwen3-Omni-35B-A3B-SAMI-AsymQ es una cuantización GGUF del backbone de razonamiento y visión (Thinker) del modelo Qwen/Qwen3-Omni-30B-A3B-Instruct, preparada por Valentin Spiridon (TSV Consulting SRL, Timișoara, Rumanía) mediante la metodología SAMI (Structured Architecture for Modular Inference). Se distribuye en formato llama.cpp y está pensada para ejecutarse en estaciones de trabajo de consumo con una GPU de 6 GB de VRAM y 32 GB de RAM del sistema, mediante offloading CPU-MoE (`-cmoe`).
 
-Qwen3-Omni-35B-A3B-SAMI-AsymQ es una cuantizacion GGUF del backbone Thinker del modelo multimodal Qwen/Qwen3-Omni-30B-A3B-Instruct, publicada por el usuario MIThridate (Valentin Spiridon, TSV Consulting SRL, Timisoara, Rumania) bajo la metodologia SAMI (Structured Architecture for Modular Inference). El paquete incluye el backbone de razonamiento textual y el proyector visual SigLIP, pero no el modulo Talker de sintesis de voz, por lo que no ofrece audio de extremo a extremo dentro del propio GGUF.
+La arquitectura es un transformer MoE de 48 capas con 128 expertos enrutados dispersos por capa (6.144 expertos en total) y una ruta activa Top-8 por token, lo que da aproximadamente 3,2B de parámetros activos por pasada sobre un backbone de 30,5B. Aunque la familia base se denomina 30B-A3B, el autor documenta un censo completo de 35,26B parámetros incluyendo el proyector visual, el codificador de audio y el módulo talker; este GGUF empaqueta únicamente el Thinker (30,5B) junto con el proyector SigLIP de visión.
 
-La propuesta central es ejecutar un modelo MoE de 30.500 millones de parametros (unos 3.200 millones activos por token) en hardware de consumo: una GPU de 6 GB de VRAM y 32 GB de RAM de sistema. La cuantizacion asimetrica combina Q8_0, Q5_K, Q3_K y Q4_K, dejando las capas densas en VRAM y descargando los expertos dispersos a RAM mediante el flag `-cmoe` de llama.cpp. El autor reporta un rendimiento medido de 15,5 a 16,0 tokens por segundo en un Intel i5-8400 con una GTX 1060 de 6 GB.
-
-Ademas, el autor aplica intervenciones direccionales sobre los pesos BF16 antes de cuantizar: ablacion de dimensiones asociadas a rechazos, eliminacion de dimensiones de expertos inactivos y amplificacion de rasgos tecnicos y de morfosintaxis rumana. El resultado es un modelo etiquetado como "uncensored" y orientado a ingles y rumano. Es relevante ahora porque demuestra una via practica para servir arquitecturas MoE multimodales grandes en equipos modestos, aunque con caveats importantes de calidad y soporte.
+El modelo incorpora además intervenciones direccionales sobre pesos en BF16 antes de la cuantización asimétrica, orientadas a reforzar razonamiento técnico y morfosintaxis rumana y a eliminar plantillas de rechazo ("uncensored"). La síntesis de audio nativa del módulo Talker no está incluida en el GGUF, por lo que las interfaces de voz requieren acoplar servidores TTS/STT externos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (48 capas, 128 expertos enrutados por capa, top-8 activos) con proyector visual SigLIP |
-| Parametros totales | 30.532.646.912 (backbone Thinker); 35.259.818.545 contando todos los submodulos del modelo base |
-| Parametros activos | Aproximadamente 3.200 millones por forward pass |
+| Arquitectura | Transformer MoE (48 capas, 128 expertos dispersos por capa, Top-8 activos); incluye proyector visual SigLIP |
+| Parametros totales | 30.532.646.912 (Thinker, según metadatos del Hub); familia completa documentada: 35,26B |
+| Parametros activos | Aproximadamente 3,2B por pasada (Top-8 de 128 expertos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | SAMI-AsymQ asimetrica: Q8_0 / Q5_K / Q3_K / Q4_K (GGUF); proyector visual en BF16 |
-| Idiomas soportados | Ingles (en) y rumano (ro) |
+| Tipos de cuantizacion | SAMI-AsymQ: Q8_0 / Q5_K / Q3_K / Q4_K; proyector visual en BF16 |
+| Idiomas soportados | Inglés y rumano (`ro`, `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repositorio de 16,1 GB |
+| Formato de pesos | GGUF (llama.cpp; llama-server / llama-cli); archivos: `Qwen3-Omni-35B-A3B-SAMI-AsymQ.gguf` (14,8 GB) y `mmproj-SAMI-Omni-Vision-BF16.gguf` (861 MB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos con 48 capas, dimensión intermedia de los expertos $d_{\text{ff}} = 768$, 6.144 expertos dispersos y enrutamiento Top-8 por token. El autor cuantifica la huella densa residente en GPU en aproximadamente 1,54B parámetros (proyecciones de autoatención, RMSNorm y matrices de Router Gate), que ocupan unos 2,4 GB de VRAM, mientras que los expertos activados (unos 1,8B parámetros por token) se evalúan en RAM del sistema con `-cmoe`, transfiriendo entre 1,4 GB y 1,6 GB por token a precisión asimétrica Q3_K/Q4_K. No hay datos disponibles sobre el volumen de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base.
 
-El modelo base es Qwen3-Omni-30B-A3B-Instruct, un transformer MoE multimodal. El backbone Thinker consta de 48 capas con 128 expertos enrutados por capa (6.144 expertos en total) y una dimension intermedia de 768; en cada token se activan los 8 mejores expertos, lo que resulta en unos 3.200 millones de parametros activos. Las proyecciones de atencion, las matrices RMSNorm y las compuertas del router suman aproximadamente 1.540 millones de parametros densos, que residen en VRAM. El modulo visual es un proyector SigLIP de dimension 2.048 en BF16.
-
-El autor no documenta el proceso de entrenamiento original (numero de tokens, composicion del dataset, RLHF o DPO), por lo que esos datos deben consultarse en la model card del modelo base. Lo que si documenta son las intervenciones posteriores sobre los pesos BF16: ablacion de 6.259 dimensiones de caracteristicas de rechazo (aproximadamente el 0,13 % de las columnas de expertos, identificadas por proyeccion de activaciones contrastivas con z > 2,0 en las matrices de down-projection); puesta a cero de 10.128 dimensiones de expertos dormidos (0,21 %, con varianza de activacion inferior a 10^-5); atenuacion de 1.491 vectores especulativos para reducir alucinaciones; y amplificacion de 32.789 dimensiones tecnicas (0,69 %) correlacionadas con programacion de sistemas y morfosintaxis rumana. Estas modificaciones no son un reentrenamiento y no hay evaluacion publicada de su efecto neto sobre la calidad.
+Sobre los pesos BF16 originales (13 shards) se aplicaron intervenciones direccionales antes de la cuantización: ablación de 6.259 dimensiones de características de rechazo (aproximadamente 0,13% de las columnas de expertos, identificadas mediante proyección contrastiva de activaciones con $z > 2,0$ en las matrices $W_{\text{down}}$); puesta a cero de 10.128 dimensiones de expertos inactivas ($\sigma^2 < 10^{-5}$, 0,21%); atenuación de 1.491 vectores especulativos para suprimir alucinaciones; y escalado direccional de 32.789 dimensiones de características técnicas (0,69%), vinculadas a programación de sistemas de bajo nivel y a morfosintaxis del rumano, junto con estabilización de manifold. La etiqueta de razonamiento interna no se especifica en la información disponible más allá de las referencias a plantillas de rechazo.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en ingles y rumano, heredados del backbone Thinker de Qwen3-Omni.
-- Comprension de imagenes mediante el proyector visual SigLIP incluido en el paquete (`mmproj-SAMI-Omni-Vision-BF16.gguf`).
-- Ejecucion de tareas de programacion de sistemas: el autor afirma haber amplificado rasgos asociados a concurrencia, gestion de memoria y punteros.
-- Reduccion de plantillas de rechazo por ablacion de direcciones de activacion, orientada a usos tecnicos sin friccion conversacional.
-- Soporte de inferencia con llama.cpp (`llama-server`, `llama-cli`) y descarga de expertos a CPU con `-cmoe`.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
-- No incluye sintesis de voz: el modulo Talker (3.300 millones de parametros y vocoder) no esta empaquetado, por lo que las interfaces de voz requieren TTS/STT externos.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso con agentes en la informacion disponible.
+- Generación de texto y razonamiento mediante el backbone MoE.
+- Comprensión multimodal de imagen y texto (pipeline `image-text-to-text`) mediante el proyector SigLIP de 861 MB en BF16 (pooler único, $d=2048$).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte explicado de agentes y razonamiento multi-paso: no disponible; el modelo procede de la línea Qwen3-Omni Instruct.
+- Capacidades multilingües limitadas a inglés y rumano según los metadatos.
+- Modo "thinking" / razonamiento extendido: no disponible en la documentación; las intervenciones mencionan plantillas de rechazo, no etiquetas de razonamiento.
+- E/S de voz nativa: no incluida; el módulo Talker (3,3B parámetros más vocoder) no forma parte del GGUF y requiere TTS/STT externos.
+- Comportamiento "uncensored": alineación ablacionada para reducir rechazos en tareas técnicas, con riesgo asociado de menor adherencia a políticas de seguridad.
 
 ## Casos de uso
-
-- Inferencia local en estaciones de trabajo modestas: con una GTX 1060 de 6 GB y 32 GB de RAM se puede servir el modelo a unos 16 tokens/s, adecuado para prototipado y demostraciones sin cloud.
-- Procesamiento de documentacion tecnica en ingles: el modelo puede resumir y responder preguntas sobre manuales y especificaciones, con el proyector visual para capturas y diagramas.
-- Asistencia de programacion de sistemas: generacion y explicacion de codigo C/C++ o Rust en torno a concurrencia y gestion de memoria, aprovechando la amplificacion de rasgos tecnicos declarada por el autor.
-- Atencion al cliente en rumano: conversaciones multi-turno en un idioma con poca cobertura en modelos abiertos, aunque la longitud de contexto no esta documentada.
-- Analisis de imagenes con texto asociado (image-text-to-text): extraccion de informacion de capturas, formularios o graficos combinada con explicaciones textuales.
-- Escenarios de investigacion sobre alineacion y ablacion: el checkpoint sirve para estudiar el efecto de eliminar direcciones de rechazo y dimensiones dormidas en un MoE multimodal.
-- Despliegue en entornos con GPU limitada y CPU potente: pipelines por lotes que toleran latencia moderada y priorizan coste de hardware bajo.
+- Razonamiento técnico local en estaciones de consumo: el modelo puede ejecutar análisis de código o consultas técnicas en una máquina con GTX 1060 6 GB y 32 GB de RAM usando `llama-server -cmoe`, con un throughput medido de 15,5-16,0 tok/s, lo que permite flujos interactivos sin depender de nube.
+- Asistente de programación de sistemas en entornos con restricciones de privacidad: las intervenciones de escalado refuerzan dimensiones de experto correlacionadas con concurrencia, gestión de memoria y punteros, y el despliegue local evita exfiltrar código propietario a servicios externos.
+- Procesamiento documental con imágenes en rumano: el proyector SigLIP permite pasar capturas de formularios, facturas o documentación escaneada junto a instrucciones en rumano, aprovechando el refuerzo de morfosintaxis rumana del checkpoint.
+- Servidor de inferencia en pruebas y prototipado de pipelines MoE: el GGUF permite estudiar el comportamiento de enrutamiento Top-8 y el offloading CPU-MoE en hardware modesto antes de desplegar la familia Qwen3-Omni completa en servidores con más VRAM.
+- Integración en aplicaciones de escritorio con LLM local (llama.cpp/Ollama): el tamaño de los archivos (14,8 GB + 861 MB) cabe en discos de portátil convencionales y permite ofrecer funciones de chat y descripción de imágenes sin servicio externo.
+- Generación de contenido técnico sin rechazos automáticos: tras la ablación de dimensiones de rechazo, el modelo es adecuado para tareas de red teaming o auditoría de seguridad en las que las plantillas de negativa del modelo base resultan un obstáculo, siempre que se apliquen salvaguardas externas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento medido es el throughput de inferencia reportado por el autor: 15,5 a 16,0 tokens/s en un Intel i5-8400 con GTX 1060 6 GB y DDR4 de doble canal, con aproximadamente 2,4 GB de VRAM activa y 11,8 GB de RAM de sistema para el archivo principal de 14,8 GB.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es un throughput medido de 15,5-16,0 tok/s en un Intel i5-8400 con NVIDIA GTX 1060 6GB, con aproximadamente 2,4 GB de VRAM activa y 11,8 GB de RAM del host para el archivo principal, y proyector visual ejecutado en RAM del host con `--no-mmproj-offload`.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 2,4 GB para las capas densas del backbone; el proyector visual puede ejecutarse en RAM con `--no-mmproj-offload` (0 GB de VRAM).
-- RAM de sistema: aproximadamente 11,8 GB para el modelo principal y 0,86 GB para el proyector visual; el autor recomienda 32 GB.
-- GPU recomendadas: el autor valida una NVIDIA GTX 1060 de 6 GB; cualquier GPU con 6 GB o mas deberia bastar para las capas densas, aunque no se documentan pruebas en A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, al menos en GTX 1060 6 GB; el cuello de botella es el ancho de banda de la RAM del sistema (30-35 GB/s en DDR4 de doble canal).
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) con `-cmoe`; no se documenta soporte de vLLM, TGI u Ollama.
-- Latencia y throughput: 15,5-16,0 tokens/s medidos en el hardware indicado; el autor estima teoricamente 16-18 tokens/s segun el ancho de banda de host.
+- VRAM estimada: aproximadamente 2,4 GB para las capas densas del backbone; 0 GB adicionales de VRAM para el proyector visual si se ejecuta en RAM con `--no-mmproj-offload`.
+- RAM del sistema: aproximadamente 11,8 GB para el GGUF principal y unos 0,86 GB para el proyector visual.
+- GPU recomendadas: el autor valida una NVIDIA GeForce GTX 1060 de 6 GB; cualquier GPU con al menos 3-4 GB de VRAM debería alojar la parte densa, pero no se han publicado validaciones en modelos superiores (A100, H100, RTX 4090).
+- Cabe en GPU de consumo: sí, en GPU como la GTX 1060 6GB citada por el autor, siempre que se complemente con RAM del sistema mediante `-cmoe`.
+- Opciones de despliegue: `llama-server` y `llama-cli` de llama.cpp con CPU-MoE offloading (`-cmoe`) y `--no-mmproj-offload` para el proyector visual. No se indica compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: 15,5-16,0 tok/s en un i5-8400 con GTX 1060 6GB y DDR4 de doble canal (30-35 GB/s), según el autor.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-Omni-35B-A3B-SAMI-AsymQ | 30,5 B (3,2 B activos) | No disponible | Apache 2.0 | GGUF | Cuantizacion con ablaciones, enfocada a hardware de consumo |
-| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30,5 B (3,2 B activos) | No disponible | Apache 2.0 | Safetensors | Modelo base sin modificar; incluye modulo Talker de audio |
-| Alternativas de tamano y categoria similares | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Qwen3-Omni-35B-A3B-SAMI-AsymQ | 30,5B / ~3,2B (Thinker) | No disponible | 15,5-16,0 tok/s en GTX 1060 6GB + i5-8400 | Apache 2.0 | GGUF en Hugging Face (477 descargas, 1 like) |
+| Qwen/Qwen3-Omni-30B-A3B-Instruct | ~35,26B totales de familia | No disponible | No disponible | Apache 2.0 | Checkpoint BF16 y safetensors en Hugging Face |
+| Otros modelos de la misma categoría (MoE multimodal local) | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparación directa con alternativas no cuantizadas del mismo tamaño no está disponible en la documentación; el propio autor indica que este GGUF cubre solo el Thinker (30,5B) y no el módulo Talker ni el codificador de audio, por lo que la comparación frente al Qwen3-Omni-30B-A3B-Instruct completo no es directa.
 
 ## Limitaciones y advertencias
-
-- Las ablaciones de direcciones de rechazo y la amplificacion de rasgos tecnicos no han sido evaluadas con benchmarks publicos; el efecto sobre la calidad general, la coherencia y la seguridad es desconocido.
-- El modelo esta etiquetado como "uncensored": puede producir contenido que los modelos alineados rechazan, lo que exige filtros y politicas de uso en produccion.
-- Riesgo de alucinacion: el autor afirma haber atenuado 1.491 vectores especulativos, pero no aporta metricas de tasa de alucinacion.
-- Cobertura linguistica limitada a ingles y rumano; el rendimiento en castellano no esta documentado.
-- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar cargas con ventanas largas.
-- No incluye el modulo Talker ni vocoder: no hay sintesis de voz nativa en este GGUF.
-- El rendimiento de 16 tokens/s depende del ancho de banda de RAM; en portatiles con DDR4 de un solo canal o memorias lentas sera inferior.
-- Aunque la licencia es Apache 2.0, la modificacion de pesos y la etiqueta "uncensored" pueden chocar con politicas de plataformas de despliegue y con requisitos regulatorios.
-- El repositorio tiene 314 descargas y 1 like, con actualizacion en octubre de 2026; la validacion comunitaria es muy escasa.
-- Los resultados de busqueda web disponibles no aportan informacion tecnica sobre el modelo (corresponden al rey Mitridates VI), por lo que no se han podido contrastar datos externos.
+- Sesgos conocidos no documentados; las intervenciones sobre pesos (ablación de dimensiones de rechazo y escalado selectivo) pueden alterar el comportamiento fuera de los dominios objetivo y reducir la adherencia a políticas de seguridad del modelo base.
+- Riesgo de alucinación: el autor menciona 1.491 vectores especulativos atenuados para reducirla, pero no se han publicado evaluaciones cuantitativas de alucinación.
+- Contexto: la longitud de contexto no está documentada; el despliegue en CPU con offloading MoE limita el throughput (15,5-16 tok/s) y probablemente impide ventanas de contexto muy largas en hardware modesto.
+- Idiomas: solo inglés y rumano según metadatos; el castellano no figura entre los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la intervención "uncensored" puede no cumplir las políticas de uso de algunos proveedores o marcos regulatorios.
+- Modo de voz: la síntesis de audio nativa del upstream no está incluida; las interfaces de voz requieren acoplar este servidor a pipelines externos de TTS/STT.
+- Madurez: 477 descargas y 1 like a fecha de LA actualización (2026-12-25); el ecosistema de pruebas es reducido y el autor no publica benchmarks de tareas.
+- La cuantización asimétrica Q8_0/Q5_K/Q3_K/Q4_K y la compresión a 14,8 GB pueden introducir pérdidas de calidad respecto al checkpoint BF16 original, no cuantificadas en la documentación.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/MIThridate/Qwen3-Omni-35B-A3B-SAMI-AsymQ
+- Hugging Face: https://huggingface.co/MIThridate/Qwen3-Omni-35B-A3B-SAMI-AsymQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
 - llama.cpp: https://github.com/ggerganov/llama.cpp
 - TSV Consulting SRL: https://tsvconsulting.online/
-- Referencia arXiv 2406.11717: https://arxiv.org/abs/2406.11717
-- Referencia arXiv 2303.15343: https://arxiv.org/abs/2303.15343
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- arXiv 2406.11717: https://arxiv.org/abs/2406.11717
+- arXiv 2303.15343: https://arxiv.org/abs/2303.15343

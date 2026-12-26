@@ -2,103 +2,103 @@
 
 ## Resumen
 
-`MHkhan50/heart-disease-uci-logreg` es un modelo de clasificacion tabular basado en regresion logistica, entrenado sobre los 918 registros unicos del conjunto de datos UCI Heart Disease procedente de cuatro hospitales (Cleveland, Hungria, Suiza y VA Long Beach). Lo publica Muzammal Hussain (MHkhan50) como modelo de referencia del articulo *Duplicates, Hospital Shift and Missingness Shortcuts: A Leakage Audit and Leave-One-Hospital-Out Re-evaluation of Machine Learning on the UCI Heart Disease Data* (Zenodo, 2026).
+`MHkhan50/heart-disease-uci-logreg` es una regresion logistica entrenada sobre los 918 registros unicos del conjunto de datos UCI Heart Disease, procedente de cuatro hospitales (Cleveland, Hungria, Suiza y VA Long Beach). No es un modelo de lenguaje ni una red neuronal profunda: es un pipeline de scikit-learn (imputacion, escalado, one-hot encoding y regresion logistica) publicado como modelo de referencia del articulo de Hussain (2026) sobre fugas de datos, sesgo entre hospitales y atajos por valores ausentes en este dataset.
 
-No es un modelo de lenguaje ni una red neuronal profunda: es un pipeline de scikit-learn (imputacion, escalado, one-hot encoding y regresion logistica) empaquetado en `joblib` y replicado en JSON plano. Su relevancia no reside en el rendimiento bruto, sino en la metodologia: documenta una auditoria de fuga de datos en el popular `heart.csv` de 1.025 filas (que solo contiene 302 filas unicas) y evalua la transferencia entre hospitales mediante validacion leave-one-hospital-out, mostrando que la calibracion no se transfiere entre centros.
+Su relevancia no radica en el rendimiento bruto, sino en la metodologia: el articulo demuestra que la validacion aleatoria infla las metricas (AUROC 0,999 con duplicados frente a 0,909 sin ellos) y que la calibracion de las probabilidades no se transfiere entre hospitales. El modelo se publica para hacer verificables y reutilizables los resultados del estudio, no para uso clinico.
 
-El modelo esta publicado explicitamente para fines de investigacion y verificacion de resultados, no para uso clinico.
+La licencia es MIT y el repositorio ocupa aproximadamente 0,0 GB, con pesos en `model.joblib` (scikit-learn 1.6.1) y una version equivalente en `model.json` ejecutable sin scikit-learn.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (pipeline scikit-learn: imputacion, escalado, one-hot encoding y regresion logistica) |
-| Parametros totales | no disponible (coeficientes de regresion logistica; el numero exacto no se publica) |
+| Arquitectura | Regresion logistica (pipeline de scikit-learn: imputacion, escalado, one-hot encoding, regresion logistica) |
+| Parametros totales | no disponible (13 caracteristicas de entrada codificadas en one-hot; numero exacto de coeficientes no disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular; 13 atributos de entrada) |
-| Tipos de cuantizacion | no disponible (no aplica; artefactos `joblib` y JSON) |
-| Idiomas soportados | no disponible (no aplica; entrada tabular numerica) |
-| Licencia | MIT (modelo y codigo); datos UCI Heart Disease bajo CC BY 4.0 |
-| Formato de pesos | `model.joblib` (scikit-learn 1.6.1) y `model.json` (equivalente en JSON plano, sin dependencia de scikit-learn) |
+| Longitud de contexto | no disponible (clasificacion tabular por fila, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (formato joblib y JSON, sin cuantizacion) |
+| Idiomas soportados | no disponible (modelo tabular, sin componente linguistico) |
+| Licencia | MIT |
+| Formato de pesos | `model.joblib` (scikit-learn 1.6.1) y `model.json` (equivalente en JSON plano, verificado con tolerancia 1e-9 sobre los 918 registros) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion logistica clasica dentro de un pipeline de scikit-learn 1.6.1. El pipeline imputa valores ausentes (permitiendo `NaN`), anade indicadores de valores faltantes porque la ausencia de datos difiere fuertemente entre hospitales, aplica escalado, codifica `cp` mediante one-hot encoding y ajusta una regresion logistica.
+El modelo es una regresion logistica binaria sobre las 13 caracteristicas originales del dataset UCI (`age`, `sex`, `cp`, `trestbps`, `chol`, `fbs`, `restecg`, `thalach`, `exang`, `oldpeak`, `slope`, `ca`, `thal`), todas en formato flotante. El pipeline incluye imputacion de valores ausentes con indicadores de ausencia, escalado y codificacion one-hot de las variables categoricas. La variable objetivo es `num > 0`. Los datos provienen de UCI Machine Learning Repository (Janosi, Steinbrunn, Pfisterer y Detrano, 1989), con licencia CC BY 4.0; el articulo procesa los ficheros de los cuatro hospitales (920 registros) y elimina 2 duplicados exactos, quedando 918.
 
-Los datos de entrenamiento son los 920 registros procesados de los cuatro hospitales del UCI Heart Disease (Janosi, Steinbrunn, Pfisterer y Detrano, 1989), de los que se eliminaron 2 duplicados exactos, quedando 918 registros. La variable objetivo es `num > 0` (estrechamiento angiografico superior al 50 % en pacientes ya derivados a angiografia). Las 13 caracteristicas son `age`, `sex`, `cp`, `trestbps`, `chol`, `fbs`, `restecg`, `thalach`, `exang`, `oldpeak`, `slope`, `ca` y `thal`, con sus codigos originales.
-
-La eleccion de regresion logistica se justifica por obtener el mejor AUROC medio en los hospitales de validacion; segun el articulo, gradient boosting, random forest y TabPFN no superaron este resultado. El articulo asociado (arXiv:2611.33248, Pattabhi 2026) documenta ademas que los codigos de `cp` estan almacenados en orden inverso a la documentacion de UCI (`cp = 4` corresponderia a angina tipica), si bien el one-hot encoding hace que las predicciones no dependan de esa interpretacion.
+La eleccion de la regresion logistica es deliberada: segun el articulo, fue el modelo con mejor AUROC medio en validacion dejando un hospital fuera, por delante de gradient boosting, random forest y TabPFN. El estudio aplica validacion leave-one-hospital-out y reporta intervalos bootstrap al 95%; tambien documenta que los codigos de `cp` estan almacenados en orden inverso a la documentacion de UCI (segun Pattabhi, 2026, arXiv:2611.33248), aunque al aplicar one-hot las predicciones no dependen de esa interpretacion.
 
 ## Capacidades
 
-- Clasificacion binaria tabular de enfermedad cardiaca a partir de 13 atributos clinicos codificados numericamente.
-- Gestion de valores ausentes mediante imputacion e indicadores de ausencia (`NaN` permitido en la entrada).
-- Prediccion de probabilidad (`predict_proba`) y clase.
-- Ejecucion sin scikit-learn mediante `model.json`, verificado para coincidir con `model.joblib` con tolerancia de 1e-9 en los 918 registros.
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues.
+- Clasificacion binaria tabular: predice la probabilidad de enfermedad cardiaca a partir de 13 atributos clinicos.
+- Manejo de valores ausentes: acepta `NaN` y aplica imputacion con indicadores de ausencia; los ceros en colesterol o presion arterial deben pasarse como `NaN`.
+- Inferencia con scikit-learn o sin dependencias: el modelo se puede ejecutar con `model.joblib` (scikit-learn 1.6.1) o con `model.json` en cualquier entorno que lea JSON.
+- Salida probabilistica: `predict_proba` devuelve una puntuacion para comparaciones de investigacion, no un riesgo clinico.
+- Capacidades multilingues: no aplica.
+- Tool calling, agentes y razonamiento multi-paso: no aplica.
+- Vision, audio y generacion de texto: no aplica.
 
 ## Casos de uso
 
-- Auditoria de fuga de datos en conjuntos tabulares: el modelo y su articulo sirven como referencia para demostrar como un `heart.csv` de 1.025 filas con 302 unicas produce AUROC 0.999 en particion aleatoria frente a 0.909 tras eliminar duplicados.
-- Validacion externa entre centros: util como linea base de regresion logistica para comparar tecnicas de generalizacion entre hospitales mediante leave-one-hospital-out.
-- Reproducibilidad de investigacion: permite verificar los numeros publicados en el articulo sin depender de scikit-learn, cargando `model.json`.
-- Docencia en evaluacion de modelos clinicos: ilustra el impacto de la calibracion (Observed/expected y pendiente de calibracion) frente a la discriminacion (AUROC).
-- Comparacion de modelos tabulares: linea base sencilla frente a gradient boosting, random forest o TabPFN en tareas de clasificacion tabular con cambio de dominio.
-- Revision de metodologia en publicaciones: el repositorio incluye tests y codigo para comprobar cada cifra reportada.
+- Auditoria de fugas de datos: verificar si un pipeline de clasificacion tabular sobre UCI Heart Disease esta inflando sus metricas por duplicados; el modelo sirve como referencia de AUROC 0,909 sin duplicados frente a 0,999 con ellos.
+- Replicacion del articulo: ejecutar `model.json` o `model.joblib` para reproducir las cifras de validacion leave-one-hospital-out (Cleveland 0,891; Hungria 0,904; Suiza 0,718; VA Long Beach 0,717) y comprobar la reproducibilidad del estudio.
+- Evaluacion de calibracion entre centros: usar el modelo para medir el desplazamiento de calibracion entre hospitales (razon observado/esperado de 0,76 en Hungria a 1,39 en Cleveland; pendiente de calibracion de 0,54 en VA Long Beach a 1,22 en Hungria) en estudios metodologicos.
+- Docencia e investigacion en estadistica clinica: ejemplo de referencia para explicar validacion externa, bootstrap y calibracion en datos tabulares pequenos.
+- Comparativa de modelos tabulares: linea base contra gradient boosting, random forest o TabPFN en el mismo dataset y protocolo de validacion.
+- Pruebas de integracion de inferencia tabular: validar pipelines de despliegue (servicios Python con scikit-learn o evaluadores JSON sin dependencias) con un modelo ligero de apenas kilobytes.
+- Analisis de subgrupos: usar las metricas por sexo (AUROC 0,916 en mujeres, n=193; 0,882 en hombres, n=725) y por edad (0,920 en menores de 50; 0,837 en 60 o mas) como caso de estudio de equidad.
 
 ## Benchmarks y rendimiento
 
-Validacion leave-one-hospital-out (entrenado en tres hospitales, evaluado en el cuarto, con los 13 atributos y duplicados eliminados; intervalos bootstrap al 95 %):
+Validacion leave-one-hospital-out; entre corchetes, intervalos bootstrap al 95%.
 
-| Hospital reservado | n | Prevalencia | AUROC | Brier | Observado / esperado | Pendiente de calibracion |
+| Hospital retenido | n | Prevalencia | AUROC | Brier | Observado / esperado | Pendiente de calibracion |
 |---|---|---|---|---|---|---|
-| Cleveland | 303 | 46 % | 0.891 [0.853, 0.925] | 0.150 | 1.39 | 0.95 |
-| Hungria | 293 | 36 % | 0.904 [0.865, 0.940] | 0.130 | 0.76 | 1.22 |
-| Suiza | 123 | 93 % | 0.718 [0.488, 0.937] | 0.155 | 1.36 | 0.60 |
-| VA Long Beach | 199 | 74 % | 0.717 [0.635, 0.802] | 0.181 | 1.05 | 0.54 |
+| Cleveland | 303 | 46% | 0,891 [0,853; 0,925] | 0,150 | 1,39 | 0,95 |
+| Hungria | 293 | 36% | 0,904 [0,865; 0,940] | 0,130 | 0,76 | 1,22 |
+| Suiza | 123 | 93% | 0,718 [0,488; 0,937] | 0,155 | 1,36 | 0,60 |
+| VA Long Beach | 199 | 74% | 0,717 [0,635; 0,802] | 0,181 | 1,05 | 0,54 |
 
-Validacion cruzada agrupada 5x5 con todos los hospitales mezclados: AUROC 0.904 ± 0.015, Brier 0.122 ± 0.011.
+Validacion cruzada agrupada 5x5 (todos los hospitales mezclados): AUROC 0,904 ± 0,015 y Brier 0,122 ± 0,011. La diferencia frente a Suiza y VA Long Beach es el desplazamiento entre centros descrito en el articulo.
 
-AUROC out-of-fold por subgrupo: mujeres 0.916 [0.866, 0.955] (n = 193), hombres 0.882 [0.857, 0.907] (n = 725); edad < 50: 0.920, 50-59: 0.898, >= 60: 0.837 [0.774, 0.893].
+AUROC out-of-fold por subgrupo: mujeres 0,916 [0,866; 0,955] (n = 193); hombres 0,882 [0,857; 0,907] (n = 725); edad < 50: 0,920; 50-59: 0,898; ≥ 60: 0,837 [0,774; 0,893].
+
+No se han publicado comparativas numericas detalladas frente a gradient boosting, random forest y TabPFN en la informacion disponible; el articulo indica que ninguno fue superior en AUROC medio entre hospitales retenidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo es un pipeline de regresion logistica que se ejecuta en CPU con uso de memoria del orden de kilobytes a megas.
-- GPU recomendadas: ninguna; no requiere GPU.
-- Cabe en cualquier equipo, incluido un portatil o un entorno sin GPU.
-- Opciones de despliegue: ejecucion directa con Python y scikit-learn 1.6.1 (`joblib`), o con cualquier entorno capaz de leer JSON mediante `model.json`; integrable en APIs o scripts de analisis.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM: no aplica; el modelo es una regresion logistica y se ejecuta en CPU.
+- GPU recomendadas: ninguna.
+- Cabe en cualquier ordenador: el repositorio ocupa aproximadamente 0,0 GB y la inferencia se hace en milisegundos por fila.
+- Opciones de despliegue: Python con scikit-learn 1.6.1 (`joblib`), o cualquier entorno capaz de leer `model.json` sin scikit-learn; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma explicita; para un pipeline de imputacion, escalado, one-hot y regresion logistica sobre 13 variables se trata de microsegundos a milisegundos por lote pequeno.
+- Precaucion de seguridad: cargar ficheros `joblib` solo de fuentes de confianza; `model.json` es la alternativa segura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| heart-disease-uci-logreg | Regresion logistica tabular | no disponible | no aplica | AUROC 0.904 (CV agrupada); 0.717-0.904 en validacion entre hospitales | MIT | Hugging Face, GitHub |
-| Gradient boosting | Arboles tabulares | no disponible | no aplica | Inferior al de regresion logistica segun el articulo | no disponible | no disponible |
-| Random forest | Arboles tabulares | no disponible | no aplica | Inferior al de regresion logistica segun el articulo | no disponible | no disponible |
-| TabPFN | Transformer tabular | no disponible | no disponible | Inferior al de regresion logistica segun el articulo | no disponible | no disponible |
-
-Los tres modelos alternativos se citan como comparadores en el articulo asociado, pero no se publican sus cifras concretas en la informacion disponible.
+| Modelo | Tipo | Datos | AUROC relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MHkhan50/heart-disease-uci-logreg | Regresion logistica | 918 registros unicos, 4 hospitales | 0,904 CV agrupada; 0,718-0,904 leave-one-hospital-out | MIT | Hugging Face |
+| Gradient boosting (estudiado en el articulo) | Arboles potenciados | Mismo dataset | No superior en AUROC medio entre hospitales retenidos (sin cifras en la informacion disponible) | no disponible | No publico |
+| Random forest (estudiado en el articulo) | Bosque aleatorio | Mismo dataset | No superior en AUROC medio entre hospitales retenidos (sin cifras en la informacion disponible) | no disponible | No publico |
+| TabPFN (estudiado en el articulo) | Prior-data fitted network | Mismo dataset | No superior en AUROC medio entre hospitales retenidos (sin cifras en la informacion disponible) | no disponible | Publico, pero no empaquetado como este modelo |
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico: no debe emplearse para diagnosticar, cribar ni tratar a pacientes. Las probabilidades no representan el riesgo real de un paciente.
-- Datos de la decada de 1980 y etiqueta definida como estrechamiento angiografico > 50 % en pacientes ya derivados a angiografia, lo que sesga la poblacion.
-- La calibracion no se transfiere entre hospitales: los valores Observado/esperado van de 0.76 a 1.39 y la pendiente de calibracion de 0.54 a 1.22, con AUROC que cae a 0.718-0.717 en Suiza y VA Long Beach.
-- Riesgo de interpretacion erronea de los coeficientes de `cp`: los codigos estan invertidos respecto a la documentacion de UCI (arXiv:2611.33248).
-- Un valor de 0 en colesterol o presion arterial significa "no medido" y debe pasarse como `NaN`.
-- Restricciones de licencia: el modelo y el codigo son MIT, pero los datos de origen son CC BY 4.0 y requieren atribucion.
-- Seguridad al cargar artefactos: solo deben cargarse ficheros `joblib` de fuentes de confianza; `model.json` es la alternativa segura.
-- El modelo no ofrece capacidades de lenguaje, vision ni agentes; su alcance se limita a clasificacion tabular con 13 atributos.
+- No es un modelo clinico: no debe usarse para diagnosticar, cribar ni tratar a pacientes. Los datos son de los anos 80 y la etiqueta es un estrechamiento angiografico > 50% en pacientes ya derivados a angiografia.
+- Calibracion no transferible: la razon observado/esperado va de 0,76 (Hungria) a 1,39 (Cleveland) y la pendiente de calibracion de 0,54 (VA Long Beach) a 1,22 (Hungria). Una probabilidad del modelo no es el riesgo de un paciente.
+- Rendimiento degradado en centros con prevalencia alta: en Suiza (prevalencia 93%) el AUROC baja a 0,718 con un intervalo muy ancho [0,488; 0,937].
+- Sesgo de entrenamiento: el dataset tiene una proporcion de hombres (725 de 918) muy superior a la de mujeres (193), y el rendimiento cae con la edad (0,837 en mayores de 60 frente a 0,920 en menores de 50).
+- Dependencia de convenciones de entrada: los ceros en colesterol o presion arterial deben pasarse como `NaN`; los codigos de `cp` estan en orden inverso a la documentacion de UCI, lo que invalida leer sus coeficientes segun las etiquetas oficiales.
+- Uso de `joblib` conlleva riesgo de ejecucion de codigo al deserializar; se recomienda `model.json`.
+- No es una red neuronal: no ofrece generacion de texto, soporte multilingue, tool calling ni capacidades de agente.
+- Licencia MIT para modelo y codigo, pero los datos originales son CC BY 4.0; cualquier redistribucion debe respetar la atribucion del dataset.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MHkhan50/heart-disease-uci-logreg
-- Repositorio de codigo y tests: https://github.com/MHKhan50/Heart-Disease
-- Software (Zenodo): https://doi.org/10.5281/zenodo.23833910
-- Articulo (Zenodo): https://doi.org/10.5281/zenodo.23841456
-- Articulo sobre codificacion de `cp` (arXiv): https://arxiv.org/abs/2611.33248
-- Conjunto de datos UCI Heart Disease: https://doi.org/10.24432/C52P4X
-- Demo de comprobacion de fuga tabular: https://huggingface.co/spaces/MHkhan50/tabular-leakage-check
-- Perfil del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html
-- ORCID: https://orcid.org/0009-0001-2570-5686
+- Modelo en Hugging Face: https://huggingface.co/MHkhan50/heart-disease-uci-logreg
+- Articulo en Zenodo: https://doi.org/10.5281/zenodo.23841456
+- Software en Zenodo: https://doi.org/10.5281/zenodo.23833910
+- Codigo y pruebas en GitHub: https://github.com/MHKhan50/Heart-Disease
+- Dataset UCI Heart Disease: https://doi.org/10.24432/C52P4X
+- Demostracion de comprobacion de fugas en Hugging Face Spaces: https://huggingface.co/spaces/MHkhan50/tabular-leakage-check
+- Articulo sobre la codificacion de `cp`: https://arxiv.org/abs/2611.33248

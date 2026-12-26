@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "mindy-larkin-lab4341/little-bert-base-uncased",
+  "slug": "mindy-larkin-lab4341-little-bert-base-uncased",
+  "author": "mindy-larkin-lab4341",
+  "url": "https://huggingface.co/mindy-larkin-lab4341/little-bert-base-uncased",
+  "created_at": "2026-12-25T22:43:10.000Z",
+  "updated_at": "2026-12-25T23:18:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "tf",
+    "jax",
+    "rust",
+    "coreml",
+    "onnx",
+    "safetensors",
+    "bert",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:quantized:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110106428,
+  "parameters_human": "110.1M",
+  "storage_bytes": 3453216078,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "R6 Inverse Kinematics - Community Resources - Roblox",
+      "url": "https://devforum.roblox.com/t/r6-inverse-kinematics/2278937",
+      "snippet": "Apr 9, 2023 · Hello! robert_stevey here. I wanted to contribute to the community by releasing this module I have been working on for …"
+    }
+  ]
+}

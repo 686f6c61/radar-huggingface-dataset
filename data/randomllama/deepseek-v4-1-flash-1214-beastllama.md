@@ -2,105 +2,112 @@
 
 ## Resumen
 
-BeastLlama-dsv41-1214-v1 es un checkpoint cuantizado en EXL3 del modelo DeepSeek V4.1 Flash 1214, publicado por el usuario randomllama. Se trata de una build experimental (SuperV2 StageB, build `c66a`) pensada para ejecutarse en dos NVIDIA DGX Spark (GB10, 128 GB de memoria unificada cada uno) con enlace RDMA y almacenamiento NVMe local, mediante un runtime EXL3 específico de DeepSeek V4.1, un empaquetador de rangos en tensor-parallel y las tablas Engram originales.
+BeastLlama-dsv41-1214-v1 es un checkpoint cuantizado en EXL3 de DeepSeek-V4.1-Flash-1214, publicado por el usuario randomllama. Se trata de una cuantizacion SuperV2 StageB orientada a ejecucion en dos NVIDIA DGX Sparks (GB10, 128 GB de memoria unificada cada uno) con enlace RDMA y almacenamiento NVMe local, usando paralelismo tensorial TP=2. El modelo base es un transformer de mezcla de expertos (MoE) de DeepSeek con 106.816.389.330 parametros totales y una longitud de contexto configurada de 1.048.576 tokens.
 
-El checkpoint conserva los 384 expertos enrutados de cada capa objetivo, selecciona seis por token más el experto compartido e incluye pesos de visión y de predicción multi-token nativa. La longitud de contexto configurada es de 1.048.576 tokens. El repositorio ocupa 214,1 GB y los 41 ficheros safetensors suman 213.737.416.248 bytes; los metadatos del Hub indican 106.816.389.330 parámetros.
+La relevancia de este release es practica: demuestra que un MoE de mas de 100.000 millones de parametros puede servirse en hardware de escritorio de gama alta (dos Sparks) mediante cuantizacion EXL3 agresiva, manteniendo los 384 expertos enrutados por capa, seleccionando seis por token mas el experto compartido, e incluyendo pesos de vision y de prediccion multi-token nativa. El repositorio ocupa 214,1 GB y los 41 ficheros safetensors suman 213.737.416.248 bytes.
 
-Su relevancia radica en que demuestra la viabilidad de servir un modelo MoE de gran escala con cuantización de ~3 bits por peso en hardware de escritorio de gama alta (dos DGX Spark), con resultados medidos de decodificación y recuperación de largo contexto, aunque con limitaciones explícitas de latencia y de uso autónomo de herramientas.
+No es un modelo para cargar con Transformers de forma estandar: requiere un runtime EXL3 especifico de DeepSeek V4.1, un empaquetador de rangos para paralelismo tensorial y las tablas Engram originales del modelo base (203.073.077.576 bytes adicionales por nodo). La licencia declarada es MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (deepseek_v41), con pesos de visión y predicción multi-token nativa |
-| Parámetros totales | 106.816.389.330 (metadatos del Hub) |
-| Parámetros activos | No disponible (se seleccionan 6 de 384 expertos enrutados por token más el experto compartido) |
-| Longitud de contexto | 1.048.576 tokens (configurada) |
-| Tipos de cuantización | EXL3 mixta con codebook `mul1`; `avg_bits=2.9988` en config; 2,95694 bits por peso medidos en expertos enrutados (incluyendo escalas) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de mezcla de expertos (MoE), con pesos de vision y prediccion multi-token nativa |
+| Parametros totales | 106.816.389.330 |
+| Parametros activos | 6 expertos enrutados + 1 experto compartido por token (numero de parametros activos no disponible) |
+| Longitud de contexto | 1.048.576 tokens (limite configurado) |
+| Tipos de cuantizacion | EXL3 (SuperV2 StageB) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (41 shards, 213.737.416.248 bytes) + tokenizer, template, índice, config, dos ficheros de draft-head y manifiestos de checksums |
+| Formato de pesos | safetensors (41 ficheros shardeados, 213.737.416.248 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek V4.1 Flash 1214, un transformer de tipo Mixture-of-Experts con 384 expertos enrutados por capa objetivo y un experto compartido; en inferencia se activan seis expertos por token. El checkpoint incorpora además cabezas de visión y de predicción multi-token nativa (multi-token prediction), lo que permite decodificación especulativa con los dos ficheros de draft-head incluidos en el repositorio.
+El checkpoint deriva de DeepSeek-V4.1-Flash-1214, un modelo MoE con 384 expertos enrutados por capa de las que se activan seis por token, mas un experto compartido. Esta cuantizacion conserva todos los expertos enrutados en cada capa objetivo, junto con los pesos de vision y los cabezales de prediccion multi-token nativa (MTP). La cuantizacion aplicada es EXL3 en la variante SuperV2 StageB, disenada para reducir el peso de los expertos sin eliminar ninguno, lo que permite mantener la capacidad del modelo base a costa de un mayor requisito de memoria agregada.
 
-Esta release no es un entrenamiento nuevo, sino una cuantización EXL3 (SuperV2 StageB, build `c66a`) del modelo base. La cuantización usa precisión fraccionaria mixta con el codebook `mul1`, con un promedio configurado de 2,9988 bits y 2,95694 bits por peso medidos en los expertos enrutados incluyendo escalas. El despliegue requiere un runtime EXL3 de DeepSeek V4.1, un tensor-parallel rank packer (TP=2) y las dos tablas Engram originales del modelo base (203.073.077.576 bytes por nodo). No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en el modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. Tampoco se detallan innovaciones de atencion mas alla de la mencion en la model card a una atencion comprimida R32 con row-gating para secuencias de 2.048 filas o mas en la version v1.3 del motor, que no forma parte de este repositorio de pesos. El checkpoint incluye dos ficheros pequenos de cabezales draft (K4) para decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo con etiquetas think (Thinking) y sin ellas (No-Think), según las pruebas Tool-Eval del autor.
-- Capacidades de visión, gracias a los pesos de visión incluidos (requiere mantener el checkpoint completo en el nodo head).
-- Predicción multi-token nativa con draft-heads incluidas, orientada a decodificación especulativa.
-- Recuperación de largo contexto: 24/24 en recuperación de dos saltos a profundidades de 16K a 128K tokens.
-- Soporte de tool calling simulado: 197/218 en Thinking y 207/218 en No-Think en pruebas Tool-Eval de cuatro vías.
-- Generación de código, prosa y salida estructurada (medidos en el benchmark del autor).
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento en contexto largo, con ventana configurada de 1.048.576 tokens.
+- Capacidades de vision, al conservar los pesos multimodales del modelo base.
+- Prediccion multi-token nativa (MTP) y cabezales draft K4 para decodificacion especulativa.
+- Soporte de tool calling y uso de herramientas, evaluado en Tool-Eval en modo simulado de cuatro vias.
+- Modos de razonamiento con etiquetas think (Thinking) y sin ellas (No-Think), ambos medidos en Tool-Eval.
+- Recuperacion multi-salto (two-hop retrieval) verificada de 16K a 128K de profundidad.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos con contexto de hasta 1M tokens: el modelo mantiene recuperación de dos saltos fiable hasta 128K en las pruebas publicadas, lo que permite resumir o consultar contratos, informes o bases de código completas en una sola pasada.
-- Asistente de código en local sobre dos DGX Spark: con 72,72 tokens/s en decodificación de código, es adecuado para autocompletado y generación de parches en entornos con requisitos de privacidad donde no se puede usar API externa.
-- Procesamiento de documentos con visión: al incluir pesos de visión, puede extraer información de capturas, diagramas o páginas escaneadas en flujos de digitalización internos.
-- Generación de salida estructurada (JSON, formularios): los 127,31 tokens/s en decodificación estructurada lo hacen apto para pipelines de extracción de datos y rellenado de esquemas.
-- Evaluación de agentes con tool calling en entorno simulado: las pruebas Tool-Eval indican que puede encadenar llamadas a herramientas, siempre con permisos y confirmación para acciones de escritura.
-- Inferencia batch de larga duración en infraestructura propia: con dos nodos GB10 y TP=2, permite servir un MoE de ~107B parámetros sin depender de GPUs de centro de datos.
-- Investigación sobre cuantización extrema (~3 bits): sirve como referencia reproducible para estudiar el impacto de EXL3 en calidad y latencia en modelos MoE grandes.
+- Servicio de inferencia en contexto muy largo: el modelo admite hasta 1.048.576 tokens configurados, lo que permite procesar repositorios completos, expedientes o historiales extensos en una sola pasada sin troceado agresivo.
+- Recuperacion multi-salto sobre documentacion tecnica: los resultados de two-hop retrieval 24/24 entre 16K y 128K lo hacen adecuado para preguntas que requieren encadenar referencias entre documentos.
+- Agentes con uso de herramientas en entorno controlado: el soporte de tool calling y los modos Thinking/No-Think permiten integrarlo en flujos de automatizacion, siempre con permisos y confirmacion para escrituras, mensajes y transacciones.
+- Analisis de imagenes y documentos escaneados: al conservar los pesos de vision, puede extraer informacion de capturas, formularios o diagramas combinada con razonamiento textual.
+- Generacion de codigo y prosa estructurada: los caudales medianos medidos (72,72 tok/s en codigo, 48,66 en prosa, 127,31 en salida estructurada) lo sitúan como opcion viable para asistentes de programacion en equipos de dos Sparks.
+- Procesamiento por lotes de peticiones largas escalonadas: el benchmark de cuatro peticiones largas escalonadas completo 12/12 con 33,93 s de mediana de tiempo total, util para pipelines nocturnos de analisis documental.
+- Evaluacion e investigacion de cuantizacion EXL3: el checkpoint sirve como referencia reproducible para estudiar el impacto de la cuantizacion SuperV2 StageB en un MoE de gran tamano.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en SparkModelBench (dos DGX Spark, TP=2, 22 de diciembre de 2026, relojes de GPU de serie, RoCE de doble raíl, esfuerzo `xhigh`):
+Los datos provienen de la suite SparkModelBench ejecutada el 22 de diciembre de 2026 en dos DGX Sparks locales con relojes de GPU de fabrica, RoCE de doble raiz y esfuerzo `xhigh` donde estaba soportado.
 
 | Medida | Resultado |
 |---|---|
-| SparkIndex 2.2 (global) | 75,4402 (25/25 calidad, 20/20 fidelidad; 1.º de 7 entradas en el tablero two-Spark DeepSeek V4.1 Flash) |
+| SparkIndex 2.2 global | 75,4402 (primero entre siete entradas en la tabla de dos Sparks) |
+| Calidad | 25/25 |
+| Fidelidad | 20/20 |
 | RigMark Quality | 12/12 comprobaciones de trabajo, 11/12 conversaciones finalizadas |
-| Finalización de decodificación | 15/15 |
-| Recuperación de dos saltos | 24/24 a profundidades de 16K a 128K |
-| Prompt NLL | 1,302225 corto; 0,558421 largo 32K; 54.957 tokens puntuados, cero valores no finitos |
-| Decodificación mediana (código / prosa / estructurado) | 72,72 / 48,66 / 127,31 tokens/s |
-| Primera salida en frío 32K / 256K | 8,142 / 61,449 segundos |
-| Cuatro peticiones largas escalonadas | 12/12 completadas en tres rondas; 33,93 s de mediana de tiempo total, 17,04 s de primer token más lento, 485,17 ms de pausa visible más larga |
-| Tool-Eval simulado (Thinking / No-Think) | 197/218 con 2 avisos / 207/218 sin avisos |
+| Finalizacion de decodificacion | 15/15 |
+| Recuperacion two-hop | 24/24 en profundidades de 16K a 128K |
+| Prompt NLL | 1,302225 corto; 0,558421 largo 32K; 54.957 tokens puntuados sin valores no finitos |
+| Decodificacion mediana (codigo / prosa / estructurado) | 72,72 / 48,66 / 127,31 tokens por segundo |
+| Primera salida en frio 32K / 256K | 8,142 / 61,449 segundos |
+| Cuatro peticiones largas escalonadas | 12/12 completas en tres rondas puntuadas; 33,93 s de mediana de tiempo total; 17,04 s de primera token mas lenta; 485,17 ms de pausa visible mas larga |
+| Tool-Eval cuatro vias (Thinking) | 197/218 con dos avisos |
+| Tool-Eval cuatro vias (No-Think) | 207/218 sin avisos |
 
-La conversación `statement-redact` alcanzó el límite de 300 segundos (304,6 s registrados con la evaluación), aunque superó la comprobación pública y las dos ocultas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La conversacion `statement-redact` alcanzo el limite de 300 segundos; el ejecutor registro 304,6 segundos incluyendo la evaluacion. La puntuacion de calidad de RigMark informa por separado de la finalizacion de conversacion. En la version v1.3 del motor, no incluida en este repositorio de pesos, se reporta un prefill en frio de 262K a 5.489 tok/s y needles 24/24 en 97,9 s.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: dos NVIDIA DGX Spark (GB10) con 128 GB de memoria unificada cada uno; el pack de rango 0 ocupa 107.756.449.056 bytes y el de rango 1, 107.756.876.241 bytes.
-- Almacenamiento: 214,1 GB para el checkpoint, más 203.073.077.576 bytes por nodo para las tablas Engram, más espacio temporal para packs, imágenes de runtime y build.
-- Red: enlace RDMA rápido (el benchmark usó RoCE de doble raíl) y NVMe local.
-- No cabe en GPUs de consumo convencionales (RTX 4090, etc.); el diseño está específicamente orientado a dos DGX Spark con TP=2.
-- Despliegue: runtime EXL3 de DeepSeek V4.1, tensor-parallel rank packer y las tablas Engram originales; no es posible cargarlo con Transformers estándar. El repositorio GitHub del autor incluye fuentes del motor, scripts de lanzamiento y GPU kit.
-- Latencia y throughput: 72,72 / 48,66 / 127,31 tokens/s medianos (código / prosa / estructurado); primera salida en frío de 8,142 s a 32K y 61,449 s a 256K; primer token más lento de 17,04 s en peticiones largas escalonadas.
+- VRAM/memoria: el repositorio de pesos ocupa 214,1 GB; las dos tablas Engram originales suman 203.073.077.576 bytes adicionales por nodo. El objetivo declarado son dos DGX Sparks con 128 GB de memoria unificada cada uno (256 GB agregados) y TP=2.
+- GPU recomendadas: NVIDIA DGX Spark (GB10) en configuracion de dos nodos con enlace RDMA rapido y NVMe local. No se documenta soporte en A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en ninguna GPU de consumo individual; el diseno exige dos nodos con memoria unificada de 128 GB cada uno.
+- Despliegue: runtime EXL3 especifico de DeepSeek V4.1, empaquetador de rangos para paralelismo tensorial y servidor API local segun el quick start del repositorio GitHub. No es compatible con una carga estandar de Transformers, ni se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: decodificacion mediana de 72,72 tok/s en codigo, 48,66 en prosa y 127,31 en salida estructurada; primera salida en frio de 8,142 s a 32K y 61,449 s a 256K. El objetivo interno del laboratorio (10 s de primera token mas lenta, 26 s de mediana, 200 ms de pausa maxima) no se cumplio en esta compilacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| BeastLlama-dsv41-1214-v1 (este) | 106,8B totales (MoE, 6+1 expertos activos) | 1.048.576 | SparkIndex 75,4402; 72,72 tok/s código en 2x DGX Spark | MIT | Hugging Face, build experimental |
-| DeepSeek V4.1 Flash 1214 (base) | 106,8B+ (incluye tablas Engram) | 1.048.576 | No disponible | No disponible | Hugging Face (deepseek-ai) |
-| Otras entradas del tablero two-Spark DeepSeek V4.1 Flash | No disponible | No disponible | Por debajo de BeastLlama en SparkIndex (1.º de 7) | No disponible | SparkModelBench |
+| BeastLlama-dsv41-1214-v1 (este) | 106.816.389.330 | 1.048.576 | MIT | Hugging Face, 76 descargas | Cuantizacion EXL3 para dos DGX Sparks, TP=2 |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo original sin cuantizar; requiere las tablas Engram |
+| Otras entradas de SparkModelBench dos Sparks | no disponible | no disponible | no disponible | no disponible | Seis entradas adicionales en la tabla; BeastLlama figura primero a 22 de diciembre de 2026 |
 
-No se dispone de datos detallados de las seis entradas restantes del tablero para una comparación cuantitativa completa.
+No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria fuera de las entradas de SparkModelBench.
 
 ## Limitaciones y advertencias
 
-- Release experimental: el autor indica que los objetivos internos para peticiones largas escalonadas (10 s de primer token más lento, 26 s de mediana de tiempo total, 200 ms de pausa máxima) no se cumplieron (17,04 s, 33,93 s y 485,17 ms respectivamente).
-- Precisión en contexto completo no verificada: las pruebas de recuperación a 128K usaron prompts renderizados de 72.325 tokens de mediana; la precisión al límite configurado de 1M tokens queda sin probar.
-- Uso de herramientas no certificado: en pruebas simuladas el modelo puede actuar antes de recibir el resultado de una herramienta requerida; hay que exigir permisos y confirmación para escrituras, mensajes y transacciones.
-- La puntuación de SparkModelBench no certifica uso autónomo de herramientas, cargas de trabajo de día completo ni equivalencia con cuatro Sparks.
-- Despliegue no estándar: requiere runtime EXL3, rank packer, tablas Engram por nodo y un procedimiento de preparación propio; una carga con Transformers no reproduce el entorno.
-- Sesgos, idiomas soportados y riesgo de alucinación: no disponible en la información proporcionada.
-- Licencia MIT en el checkpoint, pero conviene verificar las condiciones del modelo base DeepSeek V4.1 Flash 1214 antes de uso comercial.
-- La cuantización a ~3 bits por peso puede degradar la calidad respecto al modelo base; no hay comparación publicada frente al original.
+- Release experimental: el propio autor lo califica como tal y advierte de que la puntuacion de SparkModelBench no certifica uso autonomo de herramientas, cargas de trabajo de dia completo ni equivalencia con cuatro Sparks.
+- Objetivos de latencia incumplidos: los objetivos internos de 10 s de primera token mas lenta, 26 s de mediana y 200 ms de pausa maxima no se alcanzaron en esta compilacion.
+- Contexto completo sin verificar: la recuperacion se evaluo hasta 128K (mediana de prompt renderizado de 72.325 tokens) y el prefill hasta 256K; la precision en el limite configurado de 1.048.576 tokens queda sin probar.
+- Riesgo en uso de herramientas: en Tool-Eval el modelo puede actuar antes de recibir el resultado de una herramienta requerida. Toda accion real debe estar permisada y las escrituras, mensajes y transacciones deben exigir confirmacion.
+- Dependencia de infraestructura: requiere runtime EXL3 de DeepSeek V4.1, empaquetador de rangos y las tablas Engram originales en cada nodo; una carga estandar de Transformers no reproduce el entorno.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles en la informacion proporcionada.
+- Licencia MIT: permite uso comercial, pero el modelo base y las tablas Engram externas pueden tener condiciones propias no detalladas aqui.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/randomllama/DeepSeek-V4.1-Flash-1214-BeastLlama
+- Repositorio GitHub: https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama
+- Release v1.3: https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/releases/tag/v1.3
+- Quick start en dos DGX Sparks: https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama/blob/main/README.md#quick-start-on-two-dgx-sparks
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio GitHub (receta, motor y scripts): https://github.com/random-llama/DeepSeek-V4.1-Flash-1214-BeastLlama
-- Envío de benchmark: https://github.com/Enntity/sparkmodelbench/pull/164
+- Envio de benchmark (PR #164): https://github.com/Enntity/sparkmodelbench/pull/164
 - Resultados originales: https://github.com/Enntity/sparkmodelbench/blob/13805ee71e384d45d202e584f51c7bc9cb9d4488/leaderboard/runs/deepseek-v41-flash-1214-beastllama-c66a-tp2/result.json
-- Configuración de servicio: https://github.com/Enntity/sparkmodelbench/blob/13805ee71e384d45d202e584f51c7bc9cb9d4488/leaderboard/runs/deepseek-v41-flash-1214-beastllama-c66a-tp2/RECIPE.md
-- Tablero SparkModelBench: https://enntity.github.io/sparkmodelbench/?tier=tp2-256gb&model=DeepSeek-V4.1-Flash
+- Configuracion de servicio (RECIPE): https://github.com/Enntity/sparkmodelbench/blob/13805ee71e384d45d202e584f51c7bc9cb9d4488/leaderboard/runs/deepseek-v41-flash-1214-beastllama-c66a-tp2/RECIPE.md
+- Tablero SparkModelBench dos Sparks: https://enntity.github.io/sparkmodelbench/?tier=tp2-256gb&model=DeepSeek-V4.1-Flash
+- PR #205 de SparkModelBench (v1.2): https://github.com/Enntity/sparkmodelbench/pull/205
+- Ejecucion ReceiptBench v1.2.1: https://receiptbench.dev/run/0d4bf7fd-36ec-4ca5-9588-d00760c4c1a4
+- Documentacion de puntuacion RigMark Quality: https://github.com/Enntity/sparkmodelbench/blob/479627b0a8669e0df210e1c8685c459108a57f62/README.md#reading-quality-and-prompt-nll

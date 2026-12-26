@@ -2,104 +2,102 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-12B-it-NVFP4 es una version cuantizada en NVFP4 del modelo multimodal google/gemma-4-12B-it, publicada por Xylolabs. Se trata de un checkpoint de 8,25 GB que reduce el peso original en BF16 (23,92 GB) a aproximadamente un tercio mediante cuantizacion FP4 E2M1 con escalas por grupo de 16 elementos, aplicada con OBS/GPTQ sobre 328 proyecciones lineales.
+`Xylolabs/gemma-4-12B-it-NVFP4` es una versión cuantizada en NVFP4 de `google/gemma-4-12B-it`, desarrollada por Xylolabs. El modelo mantiene la modalidad original de entrada imagen-texto-salida texto (`image-text-to-text`) y está pensado para ejecutarse en entornos de inferencia compatibles con vLLM y `compressed-tensors`. El repositorio pesa 17,6 GB, pero los pesos NVFP4 ocupan 9,30 GB según la model card.
 
-El modelo conserva la tarea image-text-to-text del modelo base, es decir, acepta imagenes y texto como entrada y genera texto. Su relevancia practica esta en que permite desplegar un modelo de 12B parametros multimodal en una unica GPU NVIDIA H200 con vLLM 0.35.0 y una longitud de contexto de hasta 32.768 tokens, con una perdida de fidelidad medida frente a BF16 de un 12,5 % de perplejidad adicional sobre respuestas de chat.
+La cuantización afecta de forma selectiva: las capas de atención usan FP8 con una escala por fila, la MLP de las 48 capas del decodificador usa FP4 con grupos de 16 y cuantización mediante OBS/GPTQ, y el resto de tensores permanece en BF16. El modelo base tiene 7.712.997.424 parámetros en los metadatos del Hub y se distribuye con licencia Apache 2.0.
 
-La ficha se centra en las caracteristicas del checkpoint cuantizado; los datos de arquitectura y entrenamiento del modelo original no se detallan en la informacion disponible y se remiten a la model card de google/gemma-4-12B-it.
+Su interés práctico está en la reducción de huella de memoria manteniendo una alineación alta con el modelo BF16: la model card reporta una divergencia KL de 0,0581 y una concordancia top-1 del 95,2 % sobre las propias respuestas del modelo BF16 en 120 preguntas (60 en inglés y 60 en coreano).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base google/gemma-4-12B-it, tipo gemma4_unified) |
-| Parametros totales | no disponible (el identificador indica 12B, dato no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (ModelOpt, FP4 E2M1, escalas por grupo de 16), W4A16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal del tipo `gemma4_unified` (detalles internos de la arquitectura no disponibles) |
+| Parametros totales | 7.712.997.424 según metadatos del Hub |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la información del modelo cuantizado; el ejemplo de vLLM usa `--max-model-len 32768` |
+| Tipos de cuantizacion | NVFP4 en MLP (grupos de 16, OBS/GPTQ), FP8 en atención (una escala por fila), BF16 en el resto de tensores; formato `compressed-tensors` |
+| Idiomas soportados | No disponible (la model card incluye evaluación en inglés y coreano, pero no declara el conjunto completo de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors cuantizados con `compressed-tensors` (NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una conversion cuantizada del modelo google/gemma-4-12B-it (revision `43c9d014`). La cuantizacion se aplica sobre 328 proyecciones lineales con el metodo OBS/GPTQ de ModelOpt, en formato NVFP4 con escalas de grupo de 16 elementos. Las capas de vision quedan sin cuantizar y se incluyen en la lista de capas excluidas; las capas que vLLM fusiona comparten una unica escala. En la actualizacion del 23 de diciembre de 2026 se eliminaron las escalas de activacion porque el redondeo de activaciones penalizaba demasiado la precision.
+El modelo es una conversión cuantizada de `google/gemma-4-12B-it`, identificado en la model card con la revisión `43c9d014`. La arquitectura subyacente figura en los metadatos como `gemma4_unified`, con 48 capas de decodificador y capacidad de procesamiento conjunto de imagen y texto. No se detallan en la información disponible el número de cabezas de atención, la dimensión oculta ni la composición exacta del dataset de entrenamiento original.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO. Tampoco se detallan innovaciones de arquitectura del modelo original mas alla de la etiqueta `gemma4_unified` y su naturaleza multimodal image-text-to-text.
+La innovación técnica de esta ficha es el esquema de cuantización: las capas de atención se cuantizan a FP8 con una escala por fila, las MLP de las 48 capas se cuantizan a FP4 con grupos de 16 usando OBS/GPTQ, y el resto de tensores se conserva en BF16. La model card reporta que la versión más reciente cambió las capas de atención a FP8 y recuantizó las capas MLP. No se indica si el modelo base recibió RLHF, DPO u otras técnicas de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional a partir de entradas de texto e imagen (pipeline image-text-to-text).
-- Procesamiento multimodal: acepta imagenes junto con texto como entrada.
-- Conversacion multi-turno, segun la etiqueta `conversational` del repositorio.
-- Razonamiento, codigo y matematicas: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (thinking): no disponible.
+- Generación de texto conversacional en formato chat (`conversational`).
+- Procesamiento de imagen y texto como entrada (`image-text-to-text`), con salida de texto.
+- Razonamiento y respuesta a preguntas en inglés y coreano según la evaluación publicada; no se detalla la cobertura completa de idiomas.
+- Integración con `transformers` y despliegue mediante vLLM.
+- Compatibilidad declarada con endpoints (`endpoints_compatible`).
+- No se indica soporte explícito de tool calling, function calling, agentes o modo de razonamiento extendido en la información disponible.
+- No se indica soporte de audio ni de otras modalidades distintas de imagen y texto.
 
 ## Casos de uso
 
-- Asistente multimodal en produccion con requisitos de memoria ajustados: el checkpoint de 8,25 GB cabe en una H200 con vLLM y permite servir conversaciones con imagenes y hasta 32.768 tokens de contexto, reduciendo el coste de VRAM frente al BF16 de 23,92 GB.
-- Analisis de documentos con imagenes: preguntas y respuestas sobre capturas, diagramas o paginas escaneadas combinadas con texto largo, aprovechando la ventana de 32.768 tokens.
-- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta imagenes (por ejemplo, capturas de error) y mantener el contexto de la sesion.
-- Evaluacion de calidad de cuantizacion en pipelines internos: el repositorio publica metricas de KL y perplejidad frente a BF16, lo que permite usar este checkpoint como referencia para decidir entre variantes cuantizadas.
-- Despliegue en entornos con GPU Hopper: el formato NVFP4 esta pensado para ejecutarse con `--quantization modelopt_fp4` en vLLM sobre H200, adecuado para servicios con presupuesto de VRAM limitado.
-- Prototipado de aplicaciones image-text-to-text: al cargarse con transformers y safetensors, sirve para validar flujos multimodales antes de pasar a un despliegue con vLLM.
+- Atención al cliente multimodal: el modelo puede recibir capturas, fotografías de productos o documentos junto con texto y mantener conversaciones en formato chat; su cuantización NVFP4 reduce el coste de servir el modelo en GPU con memoria limitada.
+- Descripción y análisis de imágenes en producción: el pipeline `image-text-to-text` permite generar descripciones, extraer información de capturas o responder preguntas sobre una imagen en flujos automatizados.
+- Asistentes visuales para documentación técnica: integración en herramientas internas que reciben diagramas o capturas y devuelven explicaciones en texto, aprovechando el despliegue con vLLM y una ventana configurable de hasta 32.768 tokens en el ejemplo publicado.
+- Evaluación de cuantización en pipelines de investigación: el modelo sirve como referencia para comparar latencia, memoria y calidad frente al BF16 original usando las métricas KL y top-1 publicadas.
+- Despliegue en entornos con GPU de memoria reducida: al ocupar 9,30 GB los pesos NVFP4, puede ejecutarse en una única GPU con memoria suficiente para el modelo y la caché KV, reduciendo requisitos frente a los pesos BF16.
+- Procesamiento por lotes de preguntas sobre imágenes en inglés y coreano: la evaluación publicada cubre ambos idiomas, por lo que es adecuado para flujos bilingües de clasificación o respuesta visual breve.
+- Integración en servicios compatibles con OpenAI mediante vLLM: el modelo puede exponerse como endpoint de chat multimodal para aplicaciones existentes que ya consumen APIs compatibles.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor frente al modelo BF16, evaluadas con vLLM 0.35.0 en una NVIDIA H200:
+La model card publica métricas de fidelidad de la cuantización frente al modelo BF16, no benchmarks estándar como MMLU o HumanEval. La evaluación se realizó con las respuestas greedy del modelo BF16 a 120 preguntas (60 en inglés y 60 en coreano, 27.626 tokens), además de WikiText-2 y texto reservado dentro de un turno de chat.
 
-| Metrica | Xylolabs NVFP4 (W4A16) | BF16 |
+| Texto evaluado | KL | Top-1 |
 |---|---:|---:|
-| Tamano | 8,25 GB | 23,92 GB |
-| KL WikiText-2 (80 ventanas de 512 tokens) | 0,70298 | - |
-| KL Chat (39 ventanas) | 0,52585 | - |
-| KL Held-out (40 ventanas) | 0,88167 | - |
-| KL media | 0,70350 | - |
-| Top-1 agreement | 69,40 % | - |
-| Respuestas correctas | 7/7 | 7/7 |
-| Perplejidad sobre respuestas de chat (4.051 tokens) | 1,210 | 1,076 |
-| Incremento de perplejidad sobre BF16 | +12,5 % | - |
+| Propias respuestas, 120 preguntas | 0,0581 | 95,2 % |
+| Propias respuestas, inglés | 0,0615 | 95,4 % |
+| Propias respuestas, coreano | 0,0552 | 94,9 % |
+| WikiText-2 | 0,0428 | 92,8 % |
+| Texto reservado | 0,0446 | 93,3 % |
 
-El autor indica que otro archivo de precision mixta de mayor tamano (9,30 GB, perplejidad 1,178) obtiene mejor resultado en la prueba de perplejidad sobre chat, mientras que este archivo va por delante en divergencia KL frente a los otros cuatro archivos publicados comparados. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Además, la model card indica 7/7 respuestas correctas en siete preguntas cortas en inglés y coreano, igual que el modelo BF16 (7/7). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 8,25 GB; el consumo total dependera de la cache KV y del contexto configurado, no disponible con precision.
-- GPU recomendadas: NVIDIA H200, unica GPU en la que el autor ha validado el arranque con vLLM 0.35.0.
-- Compatibilidad con GPU consumer: no disponible; el formato NVFP4 requiere soporte de FP4 en hardware, no confirmado para tarjetas consumer en la informacion proporcionada.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando de ejemplo: `vllm serve Xylolabs/gemma-4-12B-it-NVFP4 --quantization modelopt_fp4 --max-model-len 32768 --max-num-batched-tokens 4096`); carga con transformers y safetensors.
-- Latencia y throughput: no disponible.
+- Pesos NVFP4: 9,30 GB según la model card; el repositorio completo ocupa 17,6 GB.
+- El ejemplo oficial arranca en una NVIDIA DGX Spark con vLLM 0.35.0rc1.dev1031 y los parámetros `--max-model-len 32768 --max-num-batched-tokens 4096 --gpu-memory-utilization 0.8`.
+- VRAM total estimada: no disponible de forma exacta; depende de la caché KV para la longitud de contexto configurada y del resto de tensores en BF16.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible; el único hardware citado es NVIDIA DGX Spark.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; los kernels NVFP4 requieren hardware compatible con FP4, por lo que no se puede asumir funcionamiento en GPUs consumer sin verificación.
+- Opciones de despliegue: vLLM (comando publicado) y `transformers`; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Perplejidad en chat | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Xylolabs/gemma-4-12B-it-NVFP4 | 8,25 GB | 32.768 tokens | 1,210 (+12,5 % sobre BF16) | apache-2.0 | Hugging Face |
-| google/gemma-4-12B-it (BF16) | 23,92 GB | no disponible | 1,076 | no disponible | Hugging Face |
-| Archivo de precision mixta de otro publicador (sin identificar) | 9,30 GB | no disponible | 1,178 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/gemma-4-12B-it-NVFP4 | 7.712.997.424 | No disponible (ejemplo con 32.768) | NVFP4 en MLP, FP8 en atención, BF16 en resto | Apache 2.0 | Hugging Face, vLLM |
+| google/gemma-4-12B-it | No disponible en la información proporcionada | No disponible | BF16 (modelo base) | No disponible en la información proporcionada | Hugging Face |
+| Otras cuantizaciones de gemma-4-12B-it | No disponible | No disponible | La model card menciona "other quants" y `accuracy-by-size.csv`, sin detallar | No disponible | Referenciadas en el repositorio |
 
-El autor menciona otros cuatro archivos cuantizados publicados con los que compara en divergencia KL, pero no se detallan sus identificadores ni sus cifras en la informacion disponible.
+No se dispone de datos suficientes para comparar con modelos de otros autores de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de precision: +12,5 % de perplejidad sobre las respuestas de chat del modelo BF16 y un 69,40 % de acuerdo top-1.
-- El autor advierte de que, en texto plano, incluso el modelo BF16 tiene perplejidades en el orden de miles, por lo que esa metrica dice poco sobre la calidad del modelo de chat.
-- La version anterior del archivo no arrancaba en versiones actuales de vLLM porque la lista de capas sin cuantizar omitia las capas de vision; conviene usar la revision actualizada del 23 de diciembre de 2026.
-- El despliegue validado requiere vLLM 0.35.0 y una NVIDIA H200; no hay datos de compatibilidad con otras GPU ni con llama.cpp, Ollama o TGI.
-- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible.
-- Licencia apache-2.0 declarada por el publicador; deben revisarse tambien los terminos del modelo base google/gemma-4-12B-it, cuyo regimen de licencia no se detalla en la informacion disponible.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
+- La cuantización introduce degradación medible: KL de 0,0581 y top-1 del 95,2 % frente a BF16 en las respuestas propias; no es una copia exacta del modelo original.
+- Las métricas publicadas se basan en 120 preguntas y en texto de evaluación; no cubren tareas complejas de razonamiento, código o matemáticas.
+- La model card no declara la lista completa de idiomas soportados; la evaluación solo cubre inglés y coreano.
+- No se documentan sesgos conocidos, riesgos de alucinación ni limitaciones específicas del modelo base en la información disponible.
+- El soporte de tool calling, agentes y modos de razonamiento extendido no está confirmado.
+- El despliegue con NVFP4 requiere kernels y versiones de vLLM compatibles; la model card cita una versión de desarrollo (`0.35.0rc1.dev1031`), lo que puede implicar inestabilidad en producción.
+- La licencia declarada es Apache 2.0, pero los pesos derivan de `google/gemma-4-12B-it`; conviene verificar las condiciones del modelo upstream antes de uso comercial.
+- El repositorio incluye tensores en BF16 además de los cuantizados, por lo que el consumo real de memoria y almacenamiento es mayor que los 9,30 GB de pesos NVFP4.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-12b-it-nvfp4/
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/gemma-4-12b-it-nvfp4/
 - Repositorio vLLM: https://github.com/vllm-project/vllm
-- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/blob/main/BENCHMARKS.md
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/blob/main/accuracy-by-size.csv
+- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/gemma-4-12B-it-NVFP4/blob/main/accuracy-by-size.csv

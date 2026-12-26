@@ -2,99 +2,109 @@
 
 ## Resumen
 
-Nanite-Labs/nanites-kogumo-pico-tabular es un modelo fundacional tabular de escala "pico" (0,72 millones de parametros) especializado en regresion, derivado de KumoTabular de NVIDIA (arXiv:2611.23001). Implementa un enfoque de aprendizaje en contexto (ICL): un codificador de tabla comprime cada fila en un embedding y un transformer en contexto predice 99 cuantiles del objetivo para filas sin etiquetar a partir de filas de contexto etiquetadas, todo en un unico pase hacia adelante y sin entrenamiento por conjunto de datos.
+Nanites Kogumo pico es un modelo fundacional tabular a escala nano (724.715 parametros) especializado en regresion que predice 99 cuantiles (niveles 0,01 a 0,99) del objetivo para filas sin etiquetar a partir de filas etiquetadas en contexto, en una sola pasada hacia delante y sin entrenamiento por dataset. Lo desarrolla Nanite-Labs como una version reducida de KumoTabular de NVIDIA (arXiv:2611.23001), con codigo de backbone derivado de NVIDIA structured-data-models.
 
-El modelo se ha preentrenado exclusivamente con tablas sinteticas generadas a partir de un prior estructural-causal reducido (2-32 columnas), lo que evita dependencias de datos reales y simplifica la distribucion. Su relevancia radica en que demuestra que un modelo de menos de un millon de parametros puede acercarse al rendimiento de un RandomForest por defecto (geo-RMSE 0,974 frente a RF) en el subconjunto de regresion de TabArena, con tiempos de ajuste e inferencia muy reducidos (32,4 s y 17,7 s acumulados en 222 particiones).
+La arquitectura combina un codificador de tablas con atencion inducida de columna y fila (celda d48, dos etapas intercaladas, lectura F12 K2) y un transformer de aprendizaje en contexto de 128 de anchura, 4 capas y 4 cabezas, con embeddings de celda de Fourier agrupadas (grupos de 3 columnas), escalado de atencion dependiente de la longitud (LogScale) y una cabeza de cuantiles de dos capas. El modelo se preentreno exclusivamente con tablas sinteticas generadas por un prior estructural-causal reducido (2-32 columnas).
 
-La ficha se centra en un checkpoint concreto de la familia Kogumo (pico), con licencia Apache-2.0 y distribuido en formato PyTorch (`model.pt` y `stage1.pt`).
+Es relevante ahora porque demuestra que con menos de un millon de parametros se puede obtener un rendimiento competitivo frente a Random Forest por defecto en TabArena (geo-RMSE 0,974 y 8 victorias de 13 datasets con 4 estimadores) con un coste de ajuste de 32,4 s e inferencia de 17,7 s acumulados en 222 splits, una alternativa ligera y con licencia Apache-2.0 frente a los modelos fundacionales tabulares de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de tabla con atencion de columna y fila inducida + transformer ICL (128 de ancho, 4 capas, 4 cabezas) con embeddings de celda grouped-Fourier y cabeza de cuantiles de dos capas |
-| Parametros totales | 0,72 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 4096 filas de contexto en el protocolo de evaluacion; el prior de preentrenamiento cubre 2-32 columnas y hasta 4096 filas (receta de inferencia: maximo 100 columnas por estimador) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo numerico tabular, sin capacidades linguisticas) |
-| Licencia | Apache-2.0 (codigo y pesos) |
-| Formato de pesos | PyTorch (`model.pt` checkpoint de etapa 2, `stage1.pt` checkpoint de etapa 1) |
+| Arquitectura | Codificador tabular con atencion inducida de columna y fila + transformer de aprendizaje en contexto (128 de anchura, 4 capas, 4 cabezas) y cabeza de cuantiles de dos capas |
+| Parametros totales | 724.715 |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 4096 filas en preentrenamiento; sin embeddings posicionales de fila y con escalado LogScale se puede extrapolar por encima de 4096 |
+| Tipos de cuantizacion | no disponible con cuantizaciones publicadas; pesos en float32 (safetensors) y checkpoint PyTorch |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (espejo exacto en float32 de `model.pt`), PyTorch (`model.pt` de la etapa 2, `stage1.pt` de la etapa 1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de KumoTabular adaptada a escala nano. Un codificador de tabla con celda de dimension 48 y dos etapas intercaladas (inducing 48, F12, lectura K2) procesa las filas mediante atencion de columna y de fila inducida, con escalado de atencion sensible a la longitud (LogScale) y embeddings de celda grouped-Fourier en grupos de 3 columnas. La salida del codificador alimenta un transformer de aprendizaje en contexto de 128 dimensiones, 4 capas y 4 cabezas, seguido de una cabeza de cuantiles de dos capas que produce 99 cuantiles (`q001`..`q099`, niveles 0,01 a 0,99). La prediccion puntual se obtiene como media o mediana de los cuantiles.
+El modelo sigue un diseno de dos bloques: un codificador de tabla que comprime cada fila en un embedding (celda d48, dos etapas intercaladas con atencion inducida de columna y de fila, con dimensiones 48, F12 y lectura K2, y embeddings de celda de Fourier agrupadas en grupos de 3 columnas) y un transformer de aprendizaje en contexto de 128 de anchura, 4 capas y 4 cabezas que predice 99 cuantiles (`q001`..`q099`, niveles 0,01..0,99) del objetivo para las filas de consulta a partir de filas de contexto etiquetadas. La prediccion puntual se obtiene como media o mediana sobre los cuantiles. El escalado de atencion `LogScale` (proporcional a log n) y la ausencia de embeddings posicionales de fila permiten extrapolar a contextos superiores a las 4096 filas del preentrenamiento.
 
-El preentrenamiento consta de dos etapas sobre muestras frescas del prior sintetico. La etapa 1 usa 512 filas, 40.000 pasos con 64 tablas por paso y tasa de aprendizaje 3e-4 con decaimiento coseno. La etapa 2 emplea entre 256 y 4096 filas, 10.000 pasos, tasa 4e-5 y aumentos de realismo y valores faltantes activados. La funcion de perdida es pinball promediada sobre los 99 cuantiles con objetivos estandarizados por contexto, y se usan los optimizadores Muon y AdamW. No se ha utilizado RLHF ni DPO, ya que el modelo no es generativo de texto.
+El preentrenamiento se realizo desde cero en dos etapas sobre muestreos frescos del prior sintetico: etapa 1 con 512 filas, 40.000 pasos y 64 tablas por paso, tasa de aprendizaje 3e-4 con decaimiento coseno; etapa 2 con 256-4096 filas, 10.000 pasos, tasa de aprendizaje 4e-5 y aumentos de realismo y valores faltantes activados. La funcion de perdida es pinball promediada sobre los 99 cuantiles con objetivos estandarizados por contexto, optimizada con Muon y AdamW. Los pesos no redistribuyen el modelo KumoTabular original (licencia OpenMDW-1.1).
 
 ## Capacidades
 
-- Regresion tabular en contexto (ICL): predice 99 cuantiles del objetivo para filas sin etiquetar a partir de filas de contexto etiquetadas, en un unico pase hacia adelante y sin reentrenamiento por conjunto de datos.
-- Prediccion puntual derivada de los cuantiles (media o mediana) y estimacion de incertidumbre mediante la distribucion de cuantiles.
-- Manejo de tablas con valores faltantes y aumentos de realismo incorporados durante el preentrenamiento.
-- Soporte de hasta 4096 filas de contexto y hasta 100 columnas por estimador en la receta de inferencia.
-- Numero configurable de estimadores (`num_estimators`, 4 en el protocolo de evaluacion).
-- No dispone de cabeza de clasificacion.
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues.
+- Regresion tabular en contexto: predice 99 cuantiles del objetivo para filas sin etiquetar en una sola pasada, sin reentrenamiento por dataset.
+- Aprendizaje en contexto (in-context learning) a partir de filas etiquetadas de contexto.
+- Predictiva distribucional: media, mediana e intervalos de prediccion derivados de los cuantiles.
+- Prediccion puntual mediante media o mediana sobre los cuantiles.
+- Extrapolacion de contexto por encima de 4096 filas gracias al escalado de atencion LogScale.
+- Inferencia por lotes mediante `num_estimators` configurable (4 estimadores en la receta de referencia, hasta 8 en ablaciones).
+- No dispone de cabeza de clasificacion en esta version.
 
 ## Casos de uso
 
-- Prediccion de demanda y series de negocio con incertidumbre: el modelo devuelve 99 cuantiles por fila, lo que permite construir intervalos de prediccion calibrados para planificacion de inventario o prevision de ingresos sin entrenar un modelo por producto.
-- Regresion en conjuntos de datos tabulares pequenos y medianos: al funcionar por aprendizaje en contexto, basta con proporcionar filas etiquetadas como contexto y consultar filas nuevas, lo que resulta adecuado para escenarios con cambios frecuentes de datos donde reentrenar es costoso.
-- Evaluacion rapida de modelos en pipelines de ciencia de datos: con 0,72 M de parametros y tiempos de ajuste e inferencia de decenas de segundos en 222 particiones, sirve como linea base ligera frente a RandomForest o Gradient Boosting.
-- Analisis de riesgo y scoring con cuantiles: la prediccion de cuantiles extremos (`q001`, `q099`) permite estimar escenarios pesimistas y optimistas en tareas de credito, seguros o mantenimiento predictivo.
-- Prototipado en entornos con recursos limitados: al caber en CPU y en GPU de consumo, es util para experimentar con modelos fundacionales tabulares en portatiles o entornos sin acelerador dedicado.
-- Rellenado y auditoria de datos sinteticos: al estar preentrenado solo con tablas sinteticas, puede emplearse para validar pipelines tabulares sobre datos generados antes de pasar a datos reales.
-- Investigacion sobre aprendizaje en contexto tabular: su escala reducida y su codigo abierto facilitan reproducir experimentos de ICL tabular y comparar con las variantes micro, nano, femto y zepto de la misma familia.
+- Estimacion de riesgo en tablas sinteticas o anonimizadas: el modelo ajusta y predice sobre filas etiquetadas en contexto sin reentrenar, util cuando no se puede exponer el dataset real a un proceso de entrenamiento.
+- Priorizacion de inmuebles: con el caso documentado en TabArena (`diamonds`, mejora del 7,0 % con contexto de 16k filas frente a Random Forest), se pueden generar intervalos cuantilicos para tasar precios.
+- Prediccion de propiedades fisico-quimicas de proteinas: en el caso `physiochemical_protein` del protocolo de extrapolacion la mejora frente a Random Forest alcanza el 12,9 % con contexto 16384.
+- Modelado de superconductividad y propiedades de materiales: en `superconductivity` la mejora documentada es del 7,5 % con contexto ampliado, adecuado para regresion cuantilica en cribrado de candidatos.
+- Prediccion de tiempos de entrega y logistica: el modelo reporta el caso `Food_Delivery_Time` en TabArena, con una degradacion leve del 0,6 % al ampliar el contexto; util cuando se prioriza distribucion cuantilica sobre prediccion puntual.
+- Prototipado rapido en entornos con recursos limitados: con 724.715 parametros funciona en CPU (`device = "cuda" if ... else "cpu"`), lo que permite pruebas exploratorias sin GPU.
+- Modelado probabilistico en pipelines de ML: la salida de 99 cuantiles permite construir intervalos de prediccion y metricas de calibracion en lugar de una unica salida puntual.
+- Evaluacion comparativa de modelos fundacionales tabulares: las cifras TabArena por tier permiten replicar ablaciones de tamano frente a Random Forest por defecto (AutoGluon).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el subconjunto de regresion de TabArena (13 conjuntos de datos, 222 particiones, metrica RMSE):
+Resultados publicados en el subconjunto de regresion de TabArena (13 datasets, 222 splits, RMSE geomeetrica frente a Random Forest por defecto):
 
-| Tier | Parametros | Geo-RMSE vs RF-default | Victorias vs RF | Ajuste / inferencia total (222 particiones) |
+| Tier | Parametros | Geo-RMSE vs RF | Victorias vs RF | Ajuste / inferencia totales (222 splits) |
 |---|---|---|---|---|
-| micro | 3,67 M | 0,942 | 10/13 | 45,6 s / 32,2 s |
-| nano | 2,22 M | 0,943 | 10/13 | 45,0 s / 30,5 s |
-| pico (este checkpoint) | 0,72 M | 0,974 | 8/13 | 32,4 s / 17,7 s |
-| femto | 0,40 M | 1,017 | 7/13 | 26,5 s / 11,9 s |
-| zepto (destilado) | 0,18 M | 1,025 | 6/13 | 26,1 s / 11,2 s |
-| Kumo-Small (referencia upstream) | 28,5 M | 0,859 | 12/13 | 272,8 s / 209,1 s |
+| micro | 3,67M | 0,942 | 10/13 | 45,6 s / 32,2 s |
+| nano | 2,22M | 0,943 | 10/13 | 45,0 s / 30,5 s |
+| pico (este checkpoint) | 0,72M | 0,974 | 8/13 | 32,4 s / 17,7 s |
+| femto | 0,40M | 1,017 | 7/13 | 26,5 s / 11,9 s |
+| zepto (destilado) | 0,18M | 1,025 | 6/13 | 26,1 s / 11,2 s |
+| Kumo-Small (referencia) | 28,5M | 0,859 | 12/13 | 272,8 s / 209,1 s |
 
-Protocolo: contexto limitado a 4096 filas (zepto recomienda 8192), maximo 100 columnas por estimador y 4 estimadores (zepto recomienda 8). RF corresponde a los valores por defecto de AutoGluon RandomForest sobre las mismas particiones. El cociente geo pico/nano es 1,032, lo que marca el primer tier con una degradacion medible frente a nano.
+Ablacion de contexto ampliado (222 splits, 8 estimadores donde se indica):
+
+| Configuracion | Geo vs RF | Victorias vs RF | Ajuste | Inferencia | Total |
+|---|---|---|---|---|---|
+| e4, ctx 4096 (cifra principal) | 0,974 | 8/13 | 32,4 s | 17,7 s | 50,1 s |
+| e8, ctx 4096 | 0,964 | 9/13 | 42,2 s | 30,0 s | 72,1 s |
+| e8, ctx 16384 | 0,940 | 12/13 | 76,0 s | 33,0 s | 109,0 s |
+
+El paso de contexto 4k a 16k con 8 estimadores reduce la RMSE geomeetrica un 2,58 % y convierte tres datasets frente a RF (`diamonds` -7,0 %, `physiochemical_protein` -12,9 %, `superconductivity` -7,5 %), sin cambios en tablas de 4096 filas o menos, a costa de 1,80x el tiempo de ajuste y 1,51x el total frente a e8/c4k (2,18x total frente a e4/c4k). Protocolo: contexto limitado a 4096 filas, maximo de 100 columnas por estimador y 4 estimadores; RF corresponde a los valores por defecto de AutoGluon. Relacion pico/nano en geo: 1,032.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 0,72 M de parametros los pesos ocupan unos pocos megabytes, por lo que la memoria dominante sera la de las activaciones y el contexto tabular.
-- GPU recomendadas: no se especifican; el modelo cabe en cualquier GPU de consumo y en CPU. La model card indica que los tiempos se midieron en una unica GPU de portatil.
-- Cabe en GPU de consumo: si, con margen amplio dado el tamano del modelo.
-- Opciones de despliegue: la libreria `kogumo` (`NanoKumoTabular.from_pretrained`) sobre PyTorch, con seleccion automatica de CUDA o CPU. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en el protocolo de TabArena, 32,4 s de ajuste y 17,7 s de inferencia acumulados sobre 222 particiones (13 conjuntos de datos).
+- VRAM estimada: muy reducida por el tamano de 724.715 parametros en float32 (del orden de unos pocos MB de pesos); el consumo dominado por el coste de atencion al escalar filas y columnas de contexto, no disponible en cifras exactas.
+- GPU recomendadas: el autor mide los tiempos con una unica GPU de portatil, sin especificar modelo; el codigo admite ejecucion en CPU.
+- Cabe en cualquier GPU de consumo y en CPU; los datos publicados corresponden a un portatil.
+- Opciones de despliegue: PyTorch (`torch.inference_mode()`), paquete `kogumo` (`NanoKumoTabular.from_pretrained`) y la libreria `sdm` de NVIDIA structured-data-models para los tensores `TableTensors`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 222 splits de TabArena en 32,4 s de ajuste y 17,7 s de inferencia con 4 estimadores y contexto 4096; 109,0 s totales con 8 estimadores y contexto 16384.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / filas | Rendimiento (geo-RMSE vs RF) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Geo vs RF (TabArena regresion) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kogumo pico (este) | 0,72 M | 4096 filas, max. 100 cols/estimador | 0,974, 8/13 victorias | Apache-2.0 | Hugging Face (Nanite-Labs) |
-| Kogumo nano | 2,22 M | 4096 filas | 0,943, 10/13 victorias | Apache-2.0 (familia) | Hugging Face |
-| Kogumo femto | 0,40 M | 4096 filas | 1,017, 7/13 victorias | Apache-2.0 (familia) | Hugging Face |
-| Kumo-Small (NVIDIA) | 28,5 M | No disponible | 0,859, 12/13 victorias | OpenMDW-1.1 | Upstream NVIDIA |
-
-La comparativa se limita a la familia Kogumo y a Kumo-Small, ya que la informacion disponible no incluye otros modelos fundacionales tabulares.
+| Kogumo pico (este) | 0,72M | 4096 (extrapolable) | 0,974 (8/13) | Apache-2.0 | Hugging Face |
+| Kogumo nano | 2,22M | 4096 | 0,943 (10/13) | Apache-2.0 (misma familia) | Hugging Face |
+| Kogumo micro | 3,67M | 4096 | 0,942 (10/13) | Apache-2.0 (misma familia) | Hugging Face |
+| Kumo-Small (NVIDIA, referencia) | 28,5M | no disponible | 0,859 (12/13) | OpenMDW-1.1 | Upstream NVIDIA |
+| Random Forest por defecto (AutoGluon) | n/a | n/a | 1,000 (referencia) | n/a | Libreria |
 
 ## Limitaciones y advertencias
 
-- Solo regresion: no existe cabeza de clasificacion en este checkpoint.
-- Preentrenado sobre tablas sinteticas iid de hasta 4096 filas y 32 columnas; los cambios de distribucion agrupados o temporales quedan fuera del alcance, en linea con las limitaciones declaradas de KumoTabular.
-- La receta de inferencia limita a 100 columnas por estimador; no se garantiza comportamiento fuera de ese rango.
-- Un unico seed de preentrenamiento por tier, lo que limita la estimacion de varianza entre ejecuciones.
-- Los tiempos publicados corresponden a una unica GPU de portatil, no a un entorno de servidor controlado.
-- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de extrapolacion incorrecta en regiones del espacio tabular no cubiertas por el prior sintetico.
-- Sesgos conocidos: no disponibles; al entrenarse solo con datos sinteticos, el modelo puede no reflejar sesgos presentes en datos reales.
-- Licencia Apache-2.0 para codigo y pesos, con avisos de NVIDIA structured-data-models retenidos; los pesos upstream de KumoTabular (OpenMDW-1.1) no se redistribuyen.
-- El repositorio aparece con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
+- Solo regresion con 99 cuantiles; no hay cabeza de clasificacion en esta version.
+- Preentrenado con tablas sinteticas iid de 4096 filas o menos y 32 columnas o menos; la receta de inferencia limita a 100 columnas por estimador.
+- Los cambios de distribucion agrupados o temporales quedan fuera de alcance, en linea con las limitaciones declaradas de KumoTabular.
+- Un unico seed de preentrenamiento por tier; los tiempos son mediciones de reloj en una unica GPU de portatil y no deben extrapolarse a otros entornos.
+- Las mejoras por encima de 4096 filas de contexto solo se observan en tablas mayores; las de 4096 filas o menos no cambian (0,00 %) y el coste de ajuste e inferencia crece hasta 1,80x / 1,51x.
+- Rendimiento por debajo de Random Forest en 5 de 13 datasets con la configuracion principal (e4/ctx 4096).
+- Riesgo de alucinacion no evaluado en la informacion disponible; los cuantiles pueden ser no calibrados en distribuciones alejadas del prior sintetico.
+- Licencia Apache-2.0 para codigo y pesos; los pesos upstream de KumoTabular están bajo OpenMDW-1.1 y no se redistribuyen. El backbone deriva de NVIDIA structured-data-models (Apache-2.0) con avisos conservados.
+- Idiomas y sesgos no evaluados ni documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Nanite-Labs/nanites-kogumo-pico-tabular
-- Paper de referencia: https://arxiv.org/abs/2611.23001
-- Repositorio de la libreria kogumo: https://github.com/frankiethull/kogumo
+- Paper de referencia de KumoTabular: https://arxiv.org/abs/2611.23001
+- Repositorio del paquete `kogumo`: https://github.com/frankiethull/kogumo
+- NVIDIA structured-data-models (libreria y backbone): https://github.com/NVIDIA/structured-data-models
+- TabArena (protocolo de evaluacion): https://tabarena.ai/

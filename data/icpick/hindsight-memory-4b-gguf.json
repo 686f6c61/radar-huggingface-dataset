@@ -5,7 +5,7 @@
   "author": "IcPick",
   "url": "https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF",
   "created_at": "2026-12-25T10:52:06.000Z",
-  "updated_at": "2026-12-25T11:07:57.000Z",
+  "updated_at": "2026-12-25T11:53:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

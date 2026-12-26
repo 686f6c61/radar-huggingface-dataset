@@ -47,5 +47,11 @@
   "renamed_to": "ktquant/nemochonk-nano-95B-a7b-preview-ktq",
   "renamed_at": "2026-12-25T10:05:37.530Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mistral 5 Nano (95B-A7B IQ8R) auf 2x Radeon AI PRO R9700 via ...",
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1yop27m/mistral_5_nano_95ba7b_iq8r_on_2x_radeon_ai_pro/?tl=de",
+      "snippet": "vor 6 Tagen ... Update: Mistral 5 Nano IQ8R (Radiance 2.11.0, MTP-7, 1M Kontext) Modell (Engine) | Gewichteter Median (t/s) | code | prose | reasoning ..."
+    }
+  ]
 }

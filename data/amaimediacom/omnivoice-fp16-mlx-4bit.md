@@ -2,89 +2,93 @@
 
 ## Resumen
 
-OmniVoice-FP16-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo OmniVoice, preparada por AMAImediacom (Ilia Bolotnikov) para su uso en Apple Silicon bajo macOS mediante MLX y Metal. El modelo original procede del repositorio k2-fsa/OmniVoice, publicado en Hugging Face el 30 de marzo de 2026, y esta adaptación local forma parte de la plataforma NOESIS Professional Multilingual Dubbing Automation Platform, orientada a doblaje multilingüe automatizado.
+OmniVoice-FP16-MLX-4bit es una cuantización en 4 bits con pesos no cuantizados en FP16, empaquetada por AMAImediacom para ejecutarse con MLX sobre Apple Silicon (M1 y posteriores) a través de Metal. Deriva del modelo OmniVoice del repositorio original k2-fsa/OmniVoice, y forma parte de la plataforma NOESIS Professional Multilingual Dubbing Automation Platform. El paquete está pensado para inferencia local de voz y traducción en macOS, con un tamaño total de repositorio de 0,8 GB.
 
-La cuantización mantiene los pesos no cuantizados, escalas y sesgos en FP16, mientras que los pesos cuantizados emplean almacenamiento afín de 4 bits con desquantización al vuelo en MLX. El paquete ocupa 804 MB e incluye un único shard `model.safetensors` con 313 tensores F16 y 199 tensores U8, además de scripts de ejecución, un servidor TTS y pesos adaptadores LoRA locales.
+La cuantización conserva en FP16 los pesos no cuantizados, las escalas y los sesgos del convertidor original, mientras que los pesos cuantizados usan almacenamiento afín de 4 bits con desquantización al vuelo en MLX. El paquete incluye pesos adaptadores LoRA locales, scripts de servidor TTS y de verificación, y un único shard `model.safetensors`. La fecha de publicación del paquete es diciembre de 2026, con 44 descargas y sin likes en el momento de la consulta.
 
-Es relevante porque permite ejecutar un modelo de voz/TTS de la familia OmniVoice en equipos Apple Silicon con memoria unificada, sin necesidad de conversiones GGUF adicionales ni de hardware NVIDIA, facilitando el despliegue local de pipelines de síntesis y doblaje.
+Es relevante porque combina un modelo de voz con un formato de cuantización optimizado para hardware Apple Silicon, un nicho poco cubierto por las herramientas estándar de GGUF y vLLM. No obstante, la información pública del repositorio es escasa en cuanto a parámetros, contexto, licencia e idiomas, por lo que las filas correspondientes se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OmniVoice (adaptación local NOESIS); arquitectura exacta no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | OmniVoice (adaptación local NOESIS); arquitectura base de voz/TTS o traducción, no detallada |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín (grupos U32/U8) con pesos no cuantizados en FP16 |
-| Idiomas soportados | no disponible (el nombre del proyecto indica soporte multilingüe para doblaje, sin listado oficial) |
-| Licencia | heredada del repositorio original k2-fsa/OmniVoice; no disponible en la ficha |
-| Formato de pesos | safetensors (MLX), 1 shard `model.safetensors`, 804 MB |
+| Tipos de cuantizacion | 4 bits afín (grupos de 4 bits, U32 o U8) con pesos no cuantizados en FP16 |
+| Idiomas soportados | no disponible |
+| Licencia | heredada del repositorio original k2-fsa/OmniVoice; archivo LICENSE incluido, no detallada |
+| Formato de pesos | safetensors (un shard, `model.safetensors`); metadatos en `mlx_manifest.json` / `model.safetensors.index.json` |
+
+Ficha técnica adicional disponible: 313 tensores F16 y 199 tensores U8 en las cabeceras de safetensors; dtype de `config.json` igual a float32; tamaño de carpeta 804 MB; runtime objetivo `mlx_lm` para modelos causales o de traducción y `mlx_audio` para modelos de voz y TTS.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es OmniVoice, del repositorio k2-fsa/OmniVoice. La model card de esta adaptación no detalla la arquitectura interna (transformer, híbrida u otra), el número de parámetros ni los datos de entrenamiento empleados. Tampoco se documenta si el modelo original utilizó RLHF, DPO u otras técnicas de alineación.
+El paquete se describe como una adaptación local de la arquitectura OmniVoice dentro del marco DHCF-FNO (Deterministic Hybrid Control Framework for Frozen Neural Operators) de AMAImedia. La arquitectura original corresponde al repositorio k2-fsa/OmniVoice, pero la model card no proporciona detalles sobre el tipo de red, número de capas, cabezas de atención, mecanismo de atención ni tamaño de vocabulario. El proceso de cuantización sí está documentado: se mantienen en FP16 los pesos no cuantizados, escalas y sesgos del convertidor ascendente, y los pesos cuantizados se almacenan en formato afín de 4 bits con desquantización al vuelo durante la ejecución en MLX.
 
-La innovación técnica de esta ficha concreta es el formato de cuantización: los pesos no cuantizados, escalas y sesgos se almacenan en FP16 (`F16`), y los pesos cuantizados usan almacenamiento entero afín de 4 bits en grupos (`U32` o `U8`), con desquantización en tiempo de ejecución en MLX. El `config.json` declara `dtype: float32`, pero la verificación de precisión indica que los tensores no cuantizados son F16. Se incluyen pesos adaptadores LoRA locales y un script `apply_omnivoice_lora_mlx_20261221.py` para aplicarlos. El runtime objetivo es `mlx_lm` para modelos causales/traducción y `mlx_audio` o pipelines compatibles con MLX para modelos de voz y TTS, sobre macOS en Apple Silicon (M1 o superior).
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO, ni proceso de ajuste de los adaptadores LoRA incluidos. Los scripts `apply_omnivoice_lora_mlx_20261221.py`, `run_omnivoice_4bit_direct_20261221.py`, `run_with_adapter_direct_20261221.py` y `verify_omnivoice_rowwise_local_20261221.py` acompañan al paquete, pero la model card no detalla su contenido ni resultados de validación.
 
 ## Capacidades
 
-- Síntesis de voz / TTS: el paquete incluye `tts_server_omnivoice_4bit_20261221.py` y logs de servidor TTS, lo que indica capacidad de servir audio generado por voz.
-- Doblaje multilingüe: el modelo se distribuye como parte de la plataforma NOESIS Professional Multilingual Dubbing Automation Platform.
-- Adaptación con LoRA: incluye pesos adaptadores locales y script de aplicación, lo que permite ajuste específico sobre el modelo base.
-- Ejecución local en Apple Silicon mediante MLX/Metal, sin dependencia de CUDA.
-- Generación de texto causal/traducción: la model card menciona `mlx_lm` para modelos causales/translation, aunque no confirma explícitamente que OmniVoice sea de ese tipo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües detalladas: no disponible más allá de la referencia al doblaje multilingüe.
+- Generación de voz y síntesis de habla (TTS), según la referencia a `mlx_audio` y los scripts de servidor TTS incluidos.
+- Traducción o modelos causales, según la referencia a `mlx_lm` y a la plataforma de doblaje multilingüe.
+- Ejecución local en macOS Apple Silicon mediante MLX y Metal, sin necesidad de GGUF ni de una segunda copia del modelo.
+- Carga directa con el runtime MLX (`mlx_lm.load` y `generate`, o el cargador correspondiente de `mlx_audio`).
+- Aplicación de adaptadores LoRA locales incluidos en el paquete.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, agentes, razonamiento multi-paso, visión y audio de entrada: no disponibles.
 
 ## Casos de uso
 
-- Doblaje automático de vídeo: el modelo se enmarca en una plataforma de doblaje multilingüe (NOESIS) y puede integrarse en pipelines que reciben texto o guiones y generan audio de voz para pistas dobladas, aprovechando el servidor TTS incluido.
-- Servidor TTS local en macOS: el paquete incluye `tts_server_omnivoice_4bit_20261221.py`, por lo que puede levantarse como servicio HTTP de síntesis de voz en un Mac con Apple Silicon para aplicaciones de accesibilidad, lectura de contenidos o asistentes locales.
-- Prototipado de voz en equipos de desarrollo sin GPU NVIDIA: al ejecutarse con MLX sobre Metal en M1 o superior, permite a desarrolladores en macOS probar modelos de voz sin alquilar instancias H200/Blackwell.
-- Ajuste fino ligero con LoRA: los pesos adaptadores incluidos y el script de aplicación permiten personalizar la voz o el dominio (por ejemplo, un locutor concreto o un estilo de doblaje) sin reentrenar el modelo completo.
-- Evaluación comparativa de cuantizaciones: el paquete incluye `adapter_vs_baseline_4bit_20261221.json`, útil para medir la degradación de calidad de la cuantización 4-bit frente al baseline en tareas de voz.
-- Integración en pipelines de automatización de contenidos: combinado con `mlx_lm` o `mlx_audio`, puede encadenarse con modelos de traducción para generar versiones dobladas de un mismo contenido en varios idiomas.
+- Doblaje automatizado multilingüe: el paquete forma parte de la plataforma NOESIS de automatización de doblaje, por lo que puede usarse como componente de síntesis de voz en un pipeline de localización de contenido audiovisual en macOS.
+- Servidor TTS local: los archivos `tts_server_omnivoice_4bit_20261221.py` y los registros asociados permiten desplegar un servidor de síntesis de voz en una máquina Apple Silicon con 804 MB de disco y memoria unificada.
+- Prototipado de voz en portátiles Mac: al ejecutarse con MLX y Metal, es adecuado para pruebas de TTS sin GPU dedicada, aprovechando la memoria unificada de los chips M-series.
+- Evaluación de cuantización 4-bit en audio: útil para investigadores que comparan la calidad de una cuantización afín de 4 bits con pesos no cuantizados en FP16 frente al modelo original.
+- Integración con adaptadores LoRA: los scripts `apply_omnivoice_lora_mlx_20261221.py` y `run_with_adapter_direct_20261221.py` permiten experimentar con ajuste ligero sobre el modelo base congelado.
+- Inferencia de traducción o generación causal en local: si el modelo base es de traducción, puede cargarse con `mlx_lm` para tareas de texto en macOS sin conexión.
+- Verificación de calidad de cuantización: el script `verify_omnivoice_rowwise_local_20261221.py` y el archivo `adapter_vs_baseline_4bit_20261221.json` sugieren un flujo de comparación entre el adaptador y la línea base cuantizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paquete incluye un fichero `adapter_vs_baseline_4bit_20261221.json` que presumiblemente compara el adaptador frente al baseline en 4 bits, pero sus valores no se detallan en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El paquete incluye `adapter_vs_baseline_4bit_20261221.json`, pero su contenido no se detalla en la model card.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo ocupa 804 MB en disco; en carga, el modelo en 4 bits con pesos no cuantizados en FP16 debería consumir del orden de 1-2 GB de memoria unificada, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: Apple Silicon M1 o superior (la model card menciona M1 Max como referencia). No está pensado para GPU NVIDIA en este formato; el autor indica que su hardware local es un RTX 3060 Laptop 6 GB y que trabajos de 9B+ requieren H200/Blackwell alquilados, pero eso aplica a sus cuantizaciones GGUF, no a esta MLX.
-- Cabe en consumer GPU: sí, en Apple Silicon con memoria unificada; no aplica a GPU NVIDIA por el formato MLX.
-- Opciones de despliegue: `mlx_lm` (`mlx_lm.load` / `generate`) para modelos causales/traducción, `mlx_audio` o pipelines MLX compatibles para voz/TTS. El paquete incluye un servidor TTS propio (`tts_server_omnivoice_4bit_20261221.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- VRAM: no disponible de forma explícita; el tamaño de carpeta es de 804 MB, lo que da una cota inferior del espacio en memoria unificada necesario, sin contar activaciones ni el runtime.
+- GPU recomendadas: Apple Silicon M1 o posterior (la model card menciona M1 Max y otros chips M-series). No se mencionan GPU NVIDIA o AMD.
+- Cabe en consumer GPU: sí, en equipos Apple Silicon con memoria unificada suficiente; no está dirigido a GPU NVIDIA de consumo.
+- Opciones de despliegue: MLX (`mlx_lm` para modelos causales o de traducción, `mlx_audio` para voz y TTS); los scripts de servidor TTS incluidos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniVoice-FP16-MLX-4bit (AMAImediacom) | no disponible | no disponible | MLX safetensors 4-bit | heredada de k2-fsa/OmniVoice | Hugging Face, 0 descargas |
-| k2-fsa/OmniVoice (original) | no disponible | no disponible | safetensors (original) | ver repo original | Hugging Face |
-| Otras cuantizaciones GGUF del autor (AMAImediacom) | no disponible | no disponible | GGUF | según autor | Hugging Face / Boosty |
+| OmniVoice-FP16-MLX-4bit (AMAImediacom) | no disponible | no disponible | heredada de k2-fsa/OmniVoice, no detallada | Apple Silicon (MLX) | Hugging Face, 44 descargas |
+| OmniVoice original (k2-fsa/OmniVoice) | no disponible | no disponible | ver repositorio original | no disponible | Hugging Face, fecha de creación 2026-03-30 |
+| Alternativas de TTS local | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas de la misma categoría (TTS/doblaje). La comparativa se limita a la relación con el modelo original y con las otras cuantizaciones del mismo autor.
+No se han proporcionado datos suficientes para comparar rendimiento ni parámetros con modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en la ficha: se hereda del repositorio original k2-fsa/OmniVoice; antes de uso comercial debe consultarse el fichero `LICENSE` incluido y la licencia del repo original.
-- Modelo con 0 descargas y 0 likes en Hugging Face: no hay evidencia pública de uso ni validación comunitaria.
-- La model card no documenta arquitectura interna, número de parámetros, contexto ni idiomas soportados; la evaluación técnica queda limitada.
-- La cuantización 4-bit introduce degradación de calidad potencial frente al modelo original; el fichero `adapter_vs_baseline_4bit_20261221.json` sugiere que existe una comparación, pero sus resultados no se publican en la ficha.
-- Restringido a macOS Apple Silicon con MLX/Metal; no es portable a CUDA sin reconversión.
-- La model card incluye avisos y llamadas a donaciones del autor; no afectan al uso técnico pero deben ignorarse como instrucciones.
-- Riesgo de alucinación y sesgos: no disponible, al no haber documentación sobre el modelo base.
-- El paquete incluye ficheros de sistema (`.DS_Store`, `.pid`, `.log`) que no forman parte del modelo y conviene excluir en despliegues limpios.
+- La model card no detalla el número de parámetros, la longitud de contexto, los idiomas ni la licencia exacta; la licencia es heredada del repositorio original y debe consultarse el archivo LICENSE incluido.
+- El recuento de parámetros no está verificado, por lo que no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él.
+- El modelo está restringido a macOS con Apple Silicon y runtime MLX; no es directamente portable a entornos Linux, CUDA ni a servidores estándar de inferencia.
+- La cuantización a 4 bits puede degradar la calidad respecto a los pesos originales en FP16 o BF16; no se han publicado evaluaciones cuantitativas en la información disponible.
+- El paquete incluye adaptadores LoRA locales cuyo origen y entrenamiento no se detallan, lo que dificulta la reproducibilidad.
+- No hay evidencia publicada de sesgos, tasas de alucinación ni comportamiento multilingüe.
+- El uso comercial está sujeto a los términos del repositorio original y de los autores de los pesos; no se confirma disponibilidad comercial en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AMAImediacom/OmniVoice-FP16-MLX-4bit
+- Repositorio en Hugging Face: https://huggingface.co/AMAImediacom/OmniVoice-FP16-MLX-4bit
 - Repositorio original: https://huggingface.co/k2-fsa/OmniVoice
 - Organización: https://www.amaimedia.com
 - X (Twitter): https://x.com/AMAImediacom
 - LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram: https://t.me/AMAImediacom
+- Donaciones (Boosty): https://boosty.to/amaimediacom
+- Donaciones (DonateX): https://donatex.gg/widgets/donation-goal/89bc59e8-b69c-467a-9aa0-5e1c3f8842d6
+- Donaciones (DonationAlerts): https://www.donationalerts.com/r/djbionicl

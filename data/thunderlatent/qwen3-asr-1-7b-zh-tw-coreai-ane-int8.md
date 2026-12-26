@@ -2,81 +2,87 @@
 
 ## Resumen
 
-`thunderlatent/Qwen3-ASR-1.7B-zh-TW-CoreAI-ANE-int8` es una conversión cuantizada a int8 de un modelo de reconocimiento automático de voz (ASR) de 1.700 millones de parámetros, derivado de la familia Qwen3-ASR y adaptado para ejecutarse en la Neural Engine (ANE) de Apple mediante Core AI. El identificador del repositorio indica que la variante está orientada al reconocimiento de voz en chino tradicional (`zh-TW`) y que el formato de despliegue es int8 para el acelerador neuronal de los chips de Apple.
+Qwen3-ASR 1.7B zh-TW Core AI ANE INT8 es una version convertida del modelo de reconocimiento automatico del habla Qwen3-ASR en su variante de 1.700 millones de parametros, ajustada para mandarin de Taiwan (zh-TW). Lo publica el usuario thunderlatent y deriva del fine-tune Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8, que a su vez parte de Qwen/Qwen3-ASR-1.7B. El objetivo no es mejorar la precision linguistica, sino empaquetar el modelo para que se ejecute sobre la Apple Neural Engine (ANE) mediante Core AI en iOS 27 y posterior.
 
-El modelo está publicado por el usuario `thunderlatent` bajo licencia CC BY-SA 4.0 y no presenta descargas ni interacciones registradas en el momento de la consulta. La model card disponible es mínima: únicamente reproduce el bloque de metadatos de licencia, sin documentación técnica, datos de entrenamiento, benchmarks ni instrucciones de uso.
+La conversion separa la pila en tres piezas: un codificador de audio en Core ML en fp16 (archivo `e17m.mlmodelc`), un decodificador de texto cuantizado a INT8 compilado en formato Core AI (carpeta `cai_i8/`) y los embeddings de tokens en `embed.f16`. El repositorio ocupa 3,0 GB e incluye un `manifest.json` con el listado de ficheros y sus tamanos. No hubo entrenamiento adicional durante la conversion.
 
-Su relevancia radica en el nicho concreto que ocupa: modelos ASR de tamaño medio (1,7B) cuantizados para inferencia local en hardware Apple, lo que permite transcripción de voz en dispositivo sin depender de servicios en la nube. No obstante, la ausencia de documentación y de métricas publicadas limita seriamente su evaluación objetiva.
+Es relevante para desarrolladores de aplicaciones iOS que necesiten dictado o transcripcion de mandarin taiwanes en local, sin subir audio a la nube y aprovechando la NPU del dispositivo. Requiere iOS 27 o superior y hardware A17 Pro o posterior (iPhone 15 Pro y modelos mas recientes). El modelo se distribuye bajo CC BY-SA 4.0, la misma licencia del modelo de origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen3-ASR; arquitectura concreta no documentada) |
-| Parametros totales | 1,7 mil millones (según el identificador del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 |
-| Idiomas soportados | no disponible (el identificador sugiere chino tradicional, `zh-TW`) |
+| Arquitectura | Modelo ASR de tipo encoder-decoder (encoder de audio + decoder de texto); procede de Qwen3-ASR 1.7B. Detalle interno de capas y atencion no disponible |
+| Parametros totales | 1.700 millones (segun el nombre del modelo; desglose exacto no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Decodificador de texto en INT8; codificador de audio en fp16; embeddings en fp16 |
+| Idiomas soportados | zh (mandarin de Taiwan, zh-TW), segun las etiquetas del repo y la model card |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | no disponible (orientado a Core AI / ANE de Apple) |
+| Formato de pesos | Core ML (`.mlmodelc` para el encoder) y Core AI (`cai_i8/` para el decoder), mas `embed.f16` y `manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna en la model card. Por el identificador se infiere que parte de Qwen3-ASR, un modelo de reconocimiento de voz de la familia Qwen, y que ha sido convertido a un formato compatible con Core AI y la Neural Engine (ANE) de Apple con cuantización int8. Se desconoce si el modelo original emplea un codificador de audio acoplado a un decoder basado en transformer, el número de tokens de entrenamiento, la composición del dataset o si hubo etapas de ajuste fino supervisado o preferencias.
+El modelo sigue la arquitectura Qwen3-ASR en su version de 1.7B, esto es, un sistema de reconocimiento automatico de voz con encoder acustico y decoder de texto. En esta publicacion el encoder de audio se ha convertido a Core ML en precision fp16 y el decoder se ha cuantizado a INT8 y compilado al formato Core AI que ejecuta la Apple Neural Engine. Los embeddings de tokens se mantienen en fp16 como fichero independiente.
 
-Tampoco se documentan innovaciones técnicas específicas de esta conversión, como técnicas de decodificación, optimizaciones de atención o estrategias de compresión más allá de la cuantización int8. El repositorio no incluye scripts de conversión, ficheros de configuración ni referencias al proceso seguido.
+No se realizo ningun tipo de entrenamiento adicional ni ajuste fino durante la conversion; se trata de un re-exportado puro de pesos. El fine-tune zh-TW original proviene de Maxkuo (revision `46519f6`), que adapta el Qwen3-ASR 1.7B de la organizacion Qwen al mandarin taiwanes. El proceso de conversion utilizo las herramientas de luokelabs/qwen3-asr-ane (commit `40b19e45`, Apache 2.0) y ANEMLL Forge (commit `703131eb`, MIT). No se dispone de datos sobre tokens de entrenamiento, composicion del dataset, ni tecnicas de RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (transcripción de audio a texto), según se deduce del nombre del modelo.
-- Orientación probable al chino tradicional (`zh-TW`), aunque no se documenta el conjunto exacto de idiomas soportados.
-- Ejecución en la Neural Engine (ANE) de Apple mediante Core AI, lo que sugiere inferencia local en dispositivos con chips de la serie M o A.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales adicionales.
-- No se documentan modos especiales como thinking mode, visión o audio bidireccional más allá de la propia tarea ASR.
+- Reconocimiento automatico del habla en mandarin de Taiwan (zh-TW) a partir de audio.
+- Ejecucion local en la Apple Neural Engine mediante Core AI, sin conexion a red.
+- Codificador acustico en fp16 y decoder de texto en INT8 para reducir consumo de memoria y latencia en dispositivo.
+- Integracion prevista en aplicaciones iOS 27+ sobre hardware A17 Pro o superior.
+- Compatibilidad con el pipeline `automatic-speech-recognition` de Hugging Face a nivel de metadatos.
+- No se documentan capacidades de vision, audio generativo, tool calling, agentes ni modo de razonamiento; no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripción local en macOS/iOS: el modelo puede integrarse en aplicaciones nativas que usen Core AI para transcribir audio en el dispositivo, evitando el envío de datos a servicios externos y reduciendo la latencia de red.
-- Subtitulado de reuniones y notas de voz: con 1,7B parámetros y cuantización int8, es viable procesar grabaciones en un portátil con chip Apple sin GPU dedicada, generando transcripciones de forma offline.
-- Accesibilidad: dictado por voz en aplicaciones de productividad para usuarios con dificultades motoras, aprovechando la ejecución en ANE para mantener la batería.
-- Procesamiento por lotes de archivos de audio en pipelines locales: transcripción de archivos en un flujo automatizado en un Mac mini o Mac Studio, sin coste por API.
-- Privacidad en entornos sanitarios o legales: transcripción de consultas o declaraciones que no pueden salir del dispositivo, gracias a la inferencia local.
-- Prototipado de asistentes de voz en chino tradicional: base para experimentos con ASR en dispositivos Apple antes de escalar a modelos mayores o servicios en la nube.
+- Dictado en aplicaciones iOS: transcribir voz del usuario a texto en mandarin taiwanes directamente en el dispositivo, aprovechando la ANE para minimizar el consumo bateria y evitar enviar audio a servidores externos.
+- Subtitulado y transcripcion de reuniones locales: grabar audio y generar transcripciones en el propio iPhone 15 Pro o superior, sin depender de servicios en la nube y con datos que no salen del dispositivo.
+- Asistentes de voz offline: integrar el modelo en asistentes personales que deben funcionar en modo avion o con conectividad limitada, ejecutando la inferencia en la NPU del dispositivo.
+- Accesibilidad: convertir la voz en texto para personas con dificultades auditivas o para usuarios que necesiten dictar en mandarin taiwanes en entornos ruidosos donde no sea viable escribir.
+- Aplicaciones de grabacion y notas: transcribir notas de voz, entrevistas o clases en zh-TW dentro de apps de productividad para iOS que requieran privacidad y baja latencia.
+- Investigacion en procesamiento del habla: servir como referencia reproducible de un ASR de 1.7B cuantizado a INT8 para comparar precision y latencia entre ejecucion en ANE y ejecucion en GPU o CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,7B parámetros en int8 el peso ronda los 1,7 GB, aunque el modelo está pensado para memoria unificada de Apple y no para VRAM de GPU dedicada.
-- GPU recomendadas: no aplica en el sentido convencional; el destino es la Neural Engine (ANE) de chips Apple (series M y A compatibles con Core AI).
-- Compatibilidad con GPU de consumo: no se documenta soporte para RTX 4090, A100, H100 ni otras GPU NVIDIA o AMD.
-- Opciones de despliegue: Core AI / ANE de Apple; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores estándar.
+- Dispositivos compatibles: iPhone 15 Pro y posteriores con chip A17 Pro o superior, y sistemas con iOS 27 o posterior.
+- VRAM/memoria: el repositorio pesa 3,0 GB, lo que da una cota superior del espacio de almacenamiento; el modelo se ejecuta sobre memoria unificada del dispositivo, no sobre una GPU de escritorio. No hay una cifra oficial de memoria en ejecucion.
+- Aceleracion recomendada: Apple Neural Engine (ANE) mediante Core AI. No se ha validado inferencia sobre GPU de NVIDIA ni AMD en la informacion proporcionada.
+- Cabe en hardware consumer: si, en dispositivos Apple con A17 Pro o posterior; no en Mac ni en iPhone con chips anteriores segun la model card.
+- Opciones de despliegue: Core AI y Core ML en iOS 27+; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| thunderlatent/Qwen3-ASR-1.7B-zh-TW-CoreAI-ANE-int8 | 1,7B | no disponible | no disponible | CC BY-SA 4.0 | Hugging Face (0 descargas) |
-| Qwen3-ASR (familia original) | ~1,7B (según variante) | no disponible | no disponible | no disponible | Hugging Face |
-| Whisper large-v3 (OpenAI) | 1,55B | 30 s de audio por ventana | benchmarks públicos extensos | MIT | Hugging Face / múltiples motores |
-| Whisper medium (OpenAI) | 769M | 30 s de audio por ventana | benchmarks públicos extensos | MIT | Hugging Face / múltiples motores |
+| thunderlatent/Qwen3-ASR-1.7B-zh-TW-CoreAI-ANE-int8 | 1,7B | No disponible | Core ML + Core AI (INT8) | CC BY-SA 4.0 | Hugging Face, 62 descargas |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8 | 1,7B | No disponible | MLX (q8) | CC BY-SA 4.0 | Hugging Face |
+| Qwen/Qwen3-ASR-1.7B | 1,7B | No disponible | Safetensors (no confirmado) | No disponible | Hugging Face |
 
-La comparativa es aproximada: no hay datos de rendimiento del modelo evaluado ni de la variante Qwen3-ASR original en la información disponible. Whisper se incluye como referencia de categoría (ASR de tamaño similar), pero no se dispone de una comparación directa publicada.
+El modelo aqui descrito se diferencia de sus dos antecesores por el destino de ejecucion: mientras que el modelo de Qwen y el fine-tune de Maxkuo estan pensados para GPUs y Apple Silicon en servidor o escritorio, esta version se compila para la ANE de dispositivos iOS. No hay datos de benchmarks publicados para ninguno de los tres en la informacion disponible, por lo que no se puede comparar su precision relativa.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene documentación técnica: no hay información sobre arquitectura, datos de entrenamiento, idiomas exactos ni métricas.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso ni validación por parte de la comunidad.
-- La cuantización int8 puede degradar la precisión de transcripción respecto al modelo original, especialmente en audio ruidoso o con acentos marcados; no se han publicado evaluaciones al respecto.
-- La licencia CC BY-SA 4.0 obliga a atribuir y a compartir bajo la misma licencia las obras derivadas, lo que puede ser restrictivo para uso comercial propietario.
-- El despliegue está ligado a Core AI y a la Neural Engine de Apple; no se documenta portabilidad a otros entornos.
-- Riesgo de alucinación en ASR: los modelos de transcripción pueden generar texto plausible en segmentos de silencio o ruido; no hay datos sobre el comportamiento en esos casos.
-- No se documentan sesgos conocidos ni limitaciones específicas de idioma más allá de la orientación probable al chino tradicional.
+- Modelo limitado al idioma zh-TW y a la tarea de reconocimiento del habla; no se documentan capacidades multilingues adicionales ni tareas generativas.
+- Requiere iOS 27 o posterior y chip A17 Pro o superior, lo que restringe su uso a iPhone 15 Pro y posteriores.
+- La cuantizacion del decoder a INT8 puede introducir una perdida de precision no cuantificada respecto a los pesos originales; no hay datos publicados.
+- No se han publicado resultados de benchmarks; no se puede asumir su rendimiento sin evaluacion propia.
+- Licencia CC BY-SA 4.0: obliga a atribuir y a compartir bajo la misma licencia las obras derivadas; revisar compatibilidad en proyectos comerciales.
+- El modelo hereda los sesgos y alucinaciones del Qwen3-ASR 1.7B original y del fine-tune de Maxkuo; no se documentan evaluaciones de sesgo.
+- La model card no documenta politicas de datos, manejo de audios ruidosos, soporte de code-switching ni limites de duracion de las grabaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thunderlatent/Qwen3-ASR-1.7B-zh-TW-CoreAI-ANE-int8
+- Modelo base (fine-tune zh-TW): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
+- Modelo original Qwen3-ASR 1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Repositorio de conversion: https://github.com/luokelabs/qwen3-asr-ane
+- ANEMLL Forge: commit `703131eb` (MIT), sin URL publica en la informacion disponible
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

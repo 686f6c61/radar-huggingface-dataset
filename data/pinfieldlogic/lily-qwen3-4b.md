@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Lily (Qwen3-4B, GGUF Q4_K_M) es un ajuste fino de Qwen/Qwen3-4B desarrollado por Pinfield Logic como companero de investigacion sin spoilers para lectores de la novela *The Source Protocol* de John Harris Coffman. El modelo responde exclusivamente a preguntas sobre la Biblia, 1 a 3 Enoch, los Manuscritos del Mar Muerto, Jubileos, el Libro de los Gigantes, los Apocrifos y textos religiosos judios, citando libro, capitulo y versiculo o fragmento de rollo, y rechaza de forma explicita cualquier consulta sobre la trama, personajes o final de la novela.
+Lily es un modelo de lenguaje de 4.022.468.096 parámetros derivado de Qwen/Qwen3-4B y publicado por pinfieldlogic. Se presenta como un asistente de investigación sin spoilers para lectores de la novela *The Source Protocol* de John Harris Coffman, especializado en responder preguntas sobre la Biblia, 1 a 3 Enoch, los Rollos del Mar Muerto, Jubileos, el Libro de los Gigantes, los Apócrifos y textos religiosos judíos, siempre con citas de libro, capítulo y versículo o de rollo y fragmento.
 
-El repositorio distribuye unicamente la cuantizacion Q4_K_M en formato GGUF (2,5 GB) para uso local en Ollama, LM Studio y otras aplicaciones basadas en llama.cpp. Existe una build para navegador (WebLLM) en un repositorio hermano. El modelo base es Qwen3-4B, con 4.022.468.096 parametros y licencia Apache 2.0, lo que permite uso comercial siempre que se respete la licencia del modelo original.
+El repositorio distribuye únicamente la cuantización Q4_K_M en formato GGUF (un archivo de 2.497.288.064 bytes), pensada para uso local y sin conexión en Ollama, LM Studio u otras aplicaciones basadas en llama.cpp. El modelo aplica un system prompt y unos ajustes de muestreo fijados en el archivo Modelfile incluido, y declina de forma explícita cualquier consulta fuera del ámbito de las escrituras y los textos religiosos antiguos, incluido cualquier detalle de la trama de la novela.
 
-Su relevancia es acotada: no es un modelo de proposito general, sino un asistente de dominio muy restringido con un system prompt que fuerza un comportamiento concreto (tono calmo y preciso, sin saludos, sin contracciones, con citas verificables y rechazo de temas fuera de alcance). Es util como ejemplo de ajuste fino de nicho sobre un modelo pequeno y de despliegue local.
+Es relevante ahora como ejemplo de ajuste de un modelo base compacto de 4B orientado a una tarea cerrada de alto control de alcance: el system prompt impone reglas estrictas de citación, neutralidad entre tradiciones religiosas y rechazo de temas ajenos, lo que ilustra cómo un LLM pequeño puede especializarse en dominio acotado con una ventana de contexto configurada en 8192 tokens.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (configuracion recomendada en el Modelfile) |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica incluida en el repo); build Q4F16_1 para WebLLM en repo separado |
-| Idiomas soportados | no disponibles en metadatos; el system prompt esta en ingles |
+| Arquitectura | Transformer derivado de Qwen/Qwen3-4B (detalles internos no disponibles en la model card) |
+| Parámetros totales | 4.022.468.096 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (valor recomendado en el Modelfile) |
+| Tipos de cuantización | Q4_K_M (GGUF); también existe una versión q4f16_1-MLC para navegador en otro repositorio |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`lily-q4_k_m.gguf`, 2.497.288.064 bytes) |
+| Formato de pesos | GGUF (lily-q4_k_m.gguf); archivo Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B, un transformer decoder-only de 4.022 millones de parametros. El autor no documenta en la model card el proceso de ajuste fino: no se indica numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas como SFT, DPO o RLHF. Tampoco se detalla si el ajuste se hizo con LoRA o con actualizacion completa de pesos.
+No se dispone de detalles sobre la arquitectura interna más allá de que el modelo se obtiene a partir de Qwen/Qwen3-4B, un transformer de 4B parámetros. No se publican en la model card datos sobre número de tokens de entrenamiento, composición del dataset de ajuste, técnicas de alineación (RLHF, DPO, SFT) ni innovaciones técnicas añadidas por el ajuste.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el diseno de comportamiento: el Modelfile incluye un system prompt extenso que fija el rol (companero de investigacion), el tono (calmo, preciso, cortes, breve, sin saludos ni small talk, sin contracciones), las reglas de citacion (libro, capitulo y versiculo, o rollo y fragmento, prohibiendo inventar referencias), la neutralidad entre tradiciones (judia, catolica, ortodoxa, protestante, ortodoxa etiopica) y el rechazo explicito de cualquier tema ajeno a las escrituras. Las etiquetas think de Qwen3 no aparecen mencionadas en la model card.
+La innovación funcional del modelo es de comportamiento, no estructural: el system prompt incluido fuerza al modelo a citar fuente (libro, capítulo y versículo, o rollo y fragmento), a declarar la incertidumbre cuando no se conoce la referencia exacta, a distinguir entre canon según la tradición (judía, católica, ortodoxa, protestante, ortodoxa etíope), literatura del Segundo Templo y comentario rabínico, y a rechazar cualquier pregunta sobre la trama, personajes, secretos o final de la novela. Se recomiendan temperature 0.5, top_p 0.9 y repeat_penalty 1.12, valores aplicados automáticamente por el Modelfile.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a consultas sobre textos biblicos y literatura del Segundo Templo.
-- Citacion estructurada de referencias: libro, capitulo y versiculo, o identificador de rollo y fragmento (por ejemplo 1QS, 4Q521).
-- Distincion entre escritura canonica, literatura del Segundo Templo y comentario rabinico segun la tradicion.
-- Explicacion breve de terminos en hebreo, arameo y griego.
-- Reconocimiento explicito de incertidumbre: el prompt indica decir cuando no se esta seguro de una referencia o cuando las fuentes discrepan.
-- Rechazo educado de temas fuera de alcance (codigo, clima, deportes, politica, matematicas, charla general).
-- Restriccion fuerte contra spoilers de la novela *The Source Protocol*.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional centrada en textos religiosos antiguos y escrituras.
+- Citación estructurada de fuentes: libro, capítulo y versículo, o rollo y fragmento (por ejemplo, Génesis 6:1-4, 1 Enoch 6:1-8, 1QS, 4Q521, Jubileos 10:7-11, b. Chagigah 12a).
+- Distinción entre cánones y tradiciones religiosas, con explicación breve de términos en hebreo, arameo y griego.
+- Neutralidad ante fuentes que discrepan: expone las lecturas y no predice ni afirma sin respaldo.
+- Control de alcance: rechaza de forma educada preguntas de programación, tiempo, deportes, política, matemáticas o charla general.
+- Política de no spoilers: no confirma ni desmiente conjeturas sobre la novela y devuelve la conversación a los textos antiguos.
+- No se indican capacidades de razonamiento extendido, tool calling, function calling, agentes, visión, audio ni búsqueda web integrada en esta versión local; el autor recomienda la versión de navegador (WebLLM) para búsqueda web.
 
 ## Casos de uso
 
-- Acompanamiento de lectura de la novela: el lector consulta pasajes o conceptos que aparecen en *The Source Protocol* y Lily responde solo desde las fuentes antiguas, sin revelar trama ni personajes, gracias al system prompt que prohibe confirmar o negar conjeturas sobre el libro.
-- Consulta de referencias biblicas: un usuario pregunta por un pasaje concreto (por ejemplo Genesis 6:1-4) y el modelo devuelve la cita y su contexto, con la instruccion de no inventar versiculos.
-- Estudio de literatura del Segundo Templo: preguntas sobre 1 Enoch, Jubileos, el Libro de los Gigantes o los Manuscritos del Mar Muerto con identificacion de rollo y fragmento (1QS, 4Q521).
-- Comparacion entre tradiciones: el modelo indica si un texto es canonico en la tradicion judia, catolica, ortodoxa, protestante o etiopica, manteniendose neutral, lo que resulta util para estudiantes de teologia comparada.
-- Glosario de terminos originales: explicacion breve de vocablos hebreos, arameos y griegos que aparecen en los textos, aprovechando la instruccion especifica del prompt.
-- Despliegue local sin conexion: al ser un GGUF Q4_K_M de 2,5 GB, cabe en un portatil con GPU de consumo y se ejecuta en Ollama o LM Studio sin depender de la nube, lo que permite consultas privadas sobre textos religiosos.
-- Demo educativa de ajuste fino de nicho: sirve como ejemplo reproducible de como un system prompt detallado mas un ajuste sobre Qwen3-4B puede restringir el dominio de un modelo pequeno.
+- Consulta de referencias bíblicas con cita exacta: un lector pregunta por un pasaje concreto y el modelo responde con libro, capítulo y versículo, declarando la incertidumbre cuando no puede fijar la referencia.
+- Estudio de literatura del Segundo Templo: preguntas sobre 1 Enoch, Jubileos, el Libro de los Gigantes o los Rollos del Mar Muerto con identificación de rollo y fragmento (por ejemplo, 1QS, 4Q521).
+- Comparación de cánones entre tradiciones: el modelo explica si un texto es canon judío, católico, ortodoxo, protestante o etíope, o si pertenece a la literatura del Segundo Templo o al comentario rabínico.
+- Aclaración terminológica: explicación breve de términos en hebreo, arameo y griego dentro de una consulta bíblica o talmúdica.
+- Clubs de lectura de *The Source Protocol*: los lectores pueden preguntar sobre las fuentes antiguas relacionadas con los temas de la novela sin recibir spoilers, ya que el modelo bloquea cualquier detalle de trama, personajes o final.
+- Despliegue local sin conexión en una estación de trabajo: con 2,5 GB de pesos Q4_K_M y Ollama o LM Studio, se ejecuta en portátiles con GPU de gama media o incluso en CPU para una consulta interactiva ocasional.
+- Integración como endpoint compatible en aplicaciones conversacionales con requisitos de privacidad, ya que no se envían textos del usuario a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 a 3 GB con la cuantizacion Q4_K_M incluida en el repo (el archivo pesa 2.497.288.064 bytes); el contexto de 8192 tokens anade unos cientos de MB de cache KV.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM. Cabe con holgura en RTX 3060, RTX 4060, RTX 4070 y superiores; en A100 o H100 es sobredimensionada para este tamano.
-- Cabe en GPU de consumo: si, en tarjetas de 4 GB o mas; tambien puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
-- Opciones de despliegue: Ollama (`ollama run hf.co/pinfieldlogic/lily-qwen3-4b` o `ollama create lily -f Modelfile`), LM Studio (`lms get pinfieldlogic/lily-qwen3-4b`), llama.cpp y cualquier runtime compatible con GGUF. Existe build WebLLM (Q4F16_1) para navegador en repositorio separado.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Configuracion de muestreo recomendada por el autor: temperature 0.4, top_p 0.9, repeat penalty 1.05, contexto 8192.
+- VRAM estimada: alrededor de 3 GB para el archivo Q4_K_M de 2,5 GB con contexto de 8192 tokens y caché KV; la memoria exacta depende del backend y del tamaño de lote.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; una RTX 3060, RTX 4060 o RTX 4090 son opciones sobradas. En tarjetas de 6-8 GB funciona con margen amplio.
+- GPU de consumo: sí, cabe en GPU de consumo prácticamente cualquiera con al menos 4 GB de VRAM, y también en CPU mediante llama.cpp, aunque sin datos de velocidad publicados.
+- Opciones de despliegue: Ollama (`ollama run hf.co/pinfieldlogic/lily-qwen3-4b`), construcción local con el Modelfile incluido (`ollama create lily -f Modelfile`), LM Studio (`lms get pinfieldlogic/lily-qwen3-4b`) y cualquier aplicación basada en llama.cpp. Existe una variante q4f16_1-MLC para WebLLM en el navegador.
+- Latencia y throughput: no disponibles; el autor solo publica ajustes de muestreo (temperature 0.5, top_p 0.9, repeat_penalty 1.12, contexto 8192).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Distribución |
 |---|---|---|---|---|---|
-| Lily (pinfieldlogic/lily-qwen3-4b) | 4.022 M | 8192 (recomendado) | Asistente de dominio sobre escrituras y textos del Segundo Templo | Apache 2.0 | GGUF Q4_K_M en HF; build WebLLM |
-| Qwen/Qwen3-4B (modelo base) | 4.022 M | no disponible en esta ficha | Proposito general, multilingue, razonamiento | Apache 2.0 | Pesos completos y cuantizaciones en HF |
-| Modelos de 4B de proposito general (por ejemplo familias Llama o Gemma de tamano equivalente) | ~4.000 M | variable | Proposito general | variable | amplia |
-
-La comparativa directa con alternativas de nicho no esta disponible: no se conocen en la informacion proporcionada otros ajustes finos de Qwen3-4B orientados a consultas sobre escrituras con restriccion anti-spoiler. Frente al modelo base Qwen3-4B, Lily sacrifica cobertura general y capacidades multilingues a cambio de un comportamiento muy controlado en su dominio.
+| Lily (pinfieldlogic/lily-qwen3-4b) | 4B (4.022.468.096) | 8192 recomendado | Textos bíblicos y del Segundo Templo, sin spoilers de novela | Apache 2.0 | GGUF Q4_K_M (Ollama, LM Studio, WebLLM) |
+| Qwen/Qwen3-4B (base) | 4B | no disponible en esta ficha | Modelo general de texto y código | Apache 2.0 | Múltiples formatos en el Hub |
+| pinfieldlogic/lily-qwen3-4b-q4f16_1-MLC | 4B | no disponible | Misma especialización, orientada a navegador | Apache 2.0 | MLC (WebLLM) |
+| Alternativas generales de 4B | no disponible | no disponible | No aplicables, sin especialización comparable | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: el system prompt fuerza el rechazo de temas generales (codigo, matematicas, clima, politica), por lo que no es adecuado como asistente generalista.
-- Riesgo de alucinacion en referencias: aunque el prompt prohibe inventar versiculos o fragmentos, el modelo base puede generar citas incorrectas; conviene verificar toda referencia.
-- Sesgo de dominio: el ajuste esta orientado a un publico lector de una novela concreta y a un conjunto especifico de textos; puede mostrar sesgos en la seleccion de fuentes o tradiciones.
-- Idioma: la model card y el system prompt estan en ingles; no se documenta soporte multilingue del ajuste, aunque el modelo base Qwen3-4B es multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el del modelo base Qwen/Qwen3-4B.
-- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el mismo dia (2026-12-23), sin historial de validacion por la comunidad; no hay benchmarks publicados.
-- Solo se distribuye la cuantizacion Q4_K_M; no hay pesos en safetensors ni otras cuantizaciones en este repositorio.
-- La fecha de creacion indicada en los metadatos (2026-12-23) es posterior a la fecha actual; conviene verificar la procedencia del repositorio antes de usarlo.
+- Riesgo de alucinación en referencias: el propio system prompt advierte de que el modelo puede inventar versículos o fragmentos si no se controla; hay que verificar las citas en fuentes primarias antes de usarlas en cualquier publicación.
+- Sesgos: no se documentan sesgos conocidos, pero el ajuste está orientado a un tratamiento neutral de tradiciones religiosas que no se puede garantizar con procesos de evaluación publicados.
+- Limitaciones de idioma: la model card no declara idiomas soportados; el system prompt y las instrucciones están en inglés y no hay datos sobre calidad en castellano u otros idiomas.
+- Limitación funcional deliberada: rechaza preguntas de programación, matemáticas, política, deportes y charla general, por lo que no sirve como modelo de propósito general.
+- Alcance restringido: la negativa a hablar de la trama de la novela está impuesta por prompt, no por un mecanismo de seguridad verificado; en usos de investigación conviene monitorizar la salida.
+- Licencia: Apache 2.0 permite uso comercial, pero el uso previsto del autor es como compañero de lectura; no se especifican restricciones adicionales ni una model card de licencia separada.
+- Distribución: solo se ofrece cuantización Q4_K_M en GGUF; no hay pesos en safetensors ni cuantizaciones de mayor precisión en este repositorio, lo que limita la evaluación de degradación por cuantización.
+- Datos de evaluación: ausencia total de benchmarks publicados; no se puede comparar su calidad con el Qwen3-4B base de forma cuantitativa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pinfieldlogic/lily-qwen3-4b
-- Build WebLLM (Q4F16_1): https://huggingface.co/pinfieldlogic/lily-qwen3-4b-q4f16_1-MLC
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Versión WebLLM: https://huggingface.co/pinfieldlogic/lily-qwen3-4b-q4f16_1-MLC
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Versión de navegador con búsqueda web: https://theproofofus.com/lily/
+- Archivo de pesos: lily-q4_k_m.gguf (2.497.288.064 bytes, SHA-256 58dcf9c821c2fc424cf4ea5718f8dd1898d8c0aea6c4c3dfe8c995e2300c84fa)
+- Modelfile: 2.351 bytes (SHA-256 fbf18c1999ba3b0f2bc05b8ab42e85fc2dbec46114822646fc78e28d98e6e903)

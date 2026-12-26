@@ -2,48 +2,61 @@
 
 ## Resumen
 
-VLA (ConvDelta, bytes) es un modelo de lenguaje a nivel de byte desarrollado por siliconperception. Se trata de una arquitectura recurrente basada en convoluciones sobre una rejilla de 9 × 9, con memoria asociativa de tamaño fijo escrita mediante la regla delta con puerta (gated delta rule) y sin codificación posicional. El modelo no utiliza tokenizador: lee y escribe bytes UTF-8, un byte por paso, y su estado (5,4 M de valores) no crece con la longitud de la secuencia.
+VLA (ConvDelta, bytes) es un modelo de lenguaje a nivel de byte desarrollado por SiliconPerception, publicado en Hugging Face con licencia MIT y liberado en su version v791 (pesos del paso 30.000.000). A diferencia de los transformers habituales, emplea una arquitectura recurrente basada en convoluciones sobre una rejilla de 9x9 y memorias asociativas actualizadas mediante la regla delta con puertas (gated delta rule). No utiliza tokenizador: lee y escribe bytes UTF-8, uno por tick, con un estado de tamano fijo de 5.388.768 valores que nunca crece.
 
-Con 23,9 M de parámetros entrenados desde cero en una única GPU de consumo (NVIDIA RTX 4090), el modelo se presenta como el núcleo entrenado en texto de un diseño visión-lenguaje-acción orientado a robótica autónoma con latencia determinista. Su relevancia actual radica en su enfoque de eficiencia extrema: al eliminar el tokenizador, las tablas de embeddings y la memoria externa, todos los pesos pueden residir en SRAM en chip, lo que apunta a despliegues embebidos con presupuestos de potencia reducidos. El entrenamiento sigue en curso (release v791, paso 18.000.000).
+Con 23,9 millones de parametros entrenados desde cero en una unica NVIDIA RTX 4090, el modelo esta concebido como nucleo entrenado en texto para un diseno vision-lenguaje-accion (VLA) orientado a robotica autonoma y control embebido. Su propuesta es que toda la memoria y los pesos quepan en SRAM de un unico chip sin DRAM externa, con coste computacional constante por tick (aproximadamente 1,95 G de multiplicaciones-acumulaciones) y latencia determinista, lo que lo hace relevante para aplicaciones de control a alta frecuencia mas que como alternativa generalista a los LLM basados en transformers.
+
+El modelo sigue en entrenamiento activo: los pesos, la model card y las metricas se actualizan de forma conjunta a medida que mejora.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Recurrente con convoluciones (ConvDelta) sobre rejilla 9 × 9, 4 bloques residuales, memoria asociativa por regla delta con puerta |
-| Parametros totales | 23,9 M (24.041.404 segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (estado fijo de 5.388.768 valores; el modelo procesa un byte por paso sin ventana de contexto explicita) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Recurrente ConvDelta: CNN sobre rejilla 9x9, sin normalizacion, con memorias asociativas por la regla delta con puertas |
+| Parametros totales | 23,9 M (24.041.404 segun metadatos del Hub); la entrada one-hot y la salida identidad no tienen pesos |
+| Parametros activos | No aplica (dense, no MoE) |
+| Longitud de contexto | Sin longitud de contexto fija en tokens: estado fijo de 5.388.768 valores; ventana de memoria por cabeza de 0,49 a 9,6 ticks, estirable sin limite superior por el byte de entrada |
+| Tipos de cuantizacion | No disponible (no se documenta soporte de cuantizacion) |
+| Idiomas soportados | Ingles (en); al operar sobre bytes UTF-8, procesa cualquier texto codificado, aunque solo se documenta ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors + config.json (carga mediante vla.py, no es un modelo de transformers) |
+
+Especificaciones adicionales relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Estado fijo | 5.388.768 valores (memorias: 3.919.104; buffer de 3 ticks de q, k, v: 1.469.664) |
+| Entrada | Byte actual en one-hot sobre 256, copiado a las 81 posiciones de la rejilla y mezclado 1x1 (256 a 256) |
+| Bloques | 4 bloques ConvDelta de 256 canales |
+| Salida | Media de la rejilla del ultimo bloque: 256 logits de siguiente byte, sin capa de salida |
+| Computo por tick | Aproximadamente 1,95 G de multiplicaciones-acumulaciones, constante |
+| Tamano del repositorio | 0,4 GB |
+| Descargas | 407 |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa un byte por paso: la entrada es el byte actual en codificacion one-hot sobre 256 valores, copiado a las 81 posiciones de la rejilla y mezclado mediante una convolucion 1 × 1 (256 → 256), lo que equivale a un embedding de byte aprendido. Le siguen cuatro bloques residuales ConvDelta de 256 canales. Cada bloque incluye nueve capas de convolucion 3 × 3 con ReLU (sin normalizacion en ningun punto del modelo), una convolucion 1 × 1 alrededor de un skip, proyecciones 1 × 1 para q, k, v (con una convolucion depthwise causal 3 × 3 sobre los ultimos 4 pasos), y una memoria asociativa de 21 cabezas de 24 × 24 por posicion de rejilla, escrita con la regla delta con puerta y leida mediante una query. La salida es el promedio de la rejilla del ultimo bloque: esos 256 numeros son los logits del siguiente byte, sin capa de salida con pesos.
+Cada bloque ConvDelta parte de la entrada x y calcula u = x + 1x1(9 x (conv 3x3, ReLU)), es decir, nueve capas de convolucion 3x3 con ReLU, suficientes para que cada posicion de la rejilla de 9x9 vea a todas las demas dentro del bloque, seguidas de una convolucion 1x1 alrededor del skip residual. A continuacion se proyectan q, k y v mediante convoluciones 1x1 (con una convolucion depthwise causal 3x3 sobre los ultimos 4 ticks para k y v), y se calculan las puertas beta y alfa. Cada posicion y cabeza mantiene una memoria asociativa de 24x24 escrita con la regla delta con puertas, M <- alfa M (I - beta k k^T) + beta v k^T, y leida con M q; q y k tienen norma unitaria. Alfa = exp(-2 sigma(g) / w), donde w es una ventana base aprendida por cabeza (inicializada a 1 tick y ahora en un rango de 0,49 a 9,6 ticks), de modo que la ventana efectiva de cada byte es w / (2 sigma(g)), con un minimo de w/2 y sin limite superior. La salida del bloque es x' = u + 1x1 out(read). No hay normalizacion en ninguna parte del modelo.
 
-La memoria se actualiza segun M ← α M (I − β k kᵀ) + β v kᵀ y se lee como M q, con q y k de longitud unitaria. Cada cabeza tiene una ventana base aprendida w (inicializada a 1 paso, actualmente entre 0,52 y 12 pasos) que la entrada puede reducir a la mitad o estirar sin limite byte a byte. El estado completo (memorias mas un buffer de 3 pasos de sus entradas) ocupa 5.388.768 valores fijos. El computo es de aproximadamente 1,95 G de multiplicaciones-acumulaciones por paso, identico en cada paso.
-
-El entrenamiento se realiza desde cero en una sola ejecucion (v791) con una unica arquitectura, sobre el dataset HuggingFaceFW/fineweb, acumulando 18.000.000 pasos, un byte por fila por paso, 16 filas por paso (288,0 M de bytes, 70.312 actualizaciones del optimizador). Cada fila entrena sobre ventanas de 256 pasos procesadas en paralelo mediante un scan paralelo por chunks exacto, con el estado propagandose entre ventanas y el gradiente detenido al inicio de cada ventana. El optimizador es SGD simple (la informacion disponible se interrumpe en este punto).
+El entrenamiento se realiza desde cero en una sola ejecucion (v791) con una unica arquitectura, acumulando 30.000.000 pasos, un byte por fila por paso y 16 filas por paso: 480,0 M de bytes y 117.187 actualizaciones del optimizador. Cada fila entrena sobre ventanas de 256 ticks, procesando todos los ticks de la ventana a la vez mediante un scan paralelo por bloques exacto para las memorias; el estado se conserva entre ventanas y el gradiente se corta al inicio de cada ventana. El dataset indicado es HuggingFaceFW/fineweb. El optimizador aparece como "plain" en la informacion disponible, sin mas detalles. El entrenamiento completo cabe en una unica GPU de consumo (RTX 4090), lo que facilita la reproducibilidad.
 
 ## Capacidades
 
-- Generacion de texto a nivel de byte en ingles, sin tokenizador.
-- Modelado de lenguaje autoregresivo con estado recurrente de tamano fijo.
-- Memoria asociativa de ventana adaptativa por cabeza (0,52 a 12 pasos base, extensible sin limite por la entrada).
-- Procesamiento de UTF-8 byte a byte, lo que permite manejar cualquier secuencia de bytes sin vocabulario predefinido.
-- Capacidad de inicio de documento mediante el simbolo `<NUL>` como entrada (todo ceros).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto a nivel de byte (UTF-8), un byte por tick, sin tokenizador ni tablas de embedding de gran tamano.
+- Estado recurrente de tamano fijo: la memoria se mantiene entre ticks sin crecimiento con la longitud de la secuencia.
+- Ventanas de memoria adaptativas por cabeza, ajustables byte a byte (de w/2 en adelante, sin limite superior).
+- Coste computacional constante por tick (aproximadamente 1,95 G MAC), con latencia determinista adecuada para control embebido.
+- Procesamiento de texto en ingles de forma nativa; al ser byte-level, puede manejar cualquier secuencia UTF-8, aunque solo se documenta ingles.
+- Generacion desde prompt vacio (comenzando por `<NUL>`), util para muestreo libre.
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito segun la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de texto en dispositivos embebidos: el modelo cabe en SRAM en chip y su estado de tamano fijo permite un computo determinista por paso, adecuado para microcontroladores o SoC con presupuesto de potencia limitado.
-- Investigacion en arquitecturas recurrentes sin tokenizador: sirve como banco de pruebas reproducible (entrenado en una RTX 4090) para estudiar reglas delta con puerta, memorias asociativas y convoluciones sobre rejilla.
-- Prototipado de control de robots con latencia determinista: al procesar un byte por paso con coste constante (1,95 G MAC), encaja en bucles de control que requieren tiempos de respuesta predecibles.
-- Experimentos de modelado de lenguaje a nivel de byte: permite comparar el rendimiento de modelos byte-level frente a modelos con tokenizador en tareas de generacion de texto en ingles.
-- Base para extension multimodal: al ser el nucleo entrenado en texto de un diseno vision-lenguaje-accion, puede servir como componente linguistico en investigaciones de sistemas multimodales.
-- Evaluacion de eficiencia energetica en inferencia: la ausencia de DRAM externa y de tablas de embeddings facilita estudios de consumo energetico por token generado en hardware embebido.
+- Generacion de texto en ingles en entornos con recursos muy limitados: el modelo ocupa 0,4 GB en el repositorio y 23,9 M de parametros, por lo que puede ejecutarse en dispositivos embebidos o GPU de gama baja para completar frases o generar texto breve sin dependencias de tokenizador.
+- Control embebido de robots y sistemas VLA: al ser el nucleo entrenado en texto de un diseno vision-lenguaje-accion, puede integrarse como modulo de comprension y dialogo en un robot cuyo control exija latencia determinista y coste computacional constante por tick.
+- Investigacion en arquitecturas recurrentes y memorias asociativas: la implementacion de la regla delta con puertas sobre rejilla convolucional sirve como referencia reproducible (entrenada en una sola RTX 4090) para estudiar alternativas a la atencion y a los transformers.
+- Prototipado de modelos byte-level: al carecer de tokenizador, permite experimentar con modelado de lenguaje directo sobre bytes, incluida la generacion desde cero con `<NUL>`, sin riesgo de errores de particionado de tokens.
+- Sistemas de bajo consumo para hardware a medida: el diseno busca que todos los pesos y el estado quepan en SRAM de un unico chip sin DRAM externa, lo que lo hace adecuado como prueba de concepto para aceleradores dedicados.
+- Generacion de texto asistida en pipelines de investigacion: via el script vla.py con `--pretrained --generate --n <bytes>` se pueden producir continuaciones de longitud controlada en bytes para experimentos de evaluacion o comparativa arquitectonica.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +64,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,3 GB y los pesos son de 23,9 M de parametros, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo; el estado fijo de 5,4 M de valores anade un consumo de memoria constante independiente de la longitud generada.
-- GPU recomendadas: el modelo fue entrenado en una NVIDIA RTX 4090; para inferencia es suficiente cualquier GPU con unos pocos GB de VRAM.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo.
-- Opciones de despliegue: el modelo no es compatible con `transformers`; debe cargarse mediante el script `vla.py` del repositorio de GitHub (etiqueta v791 o posterior `main`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el computo es de aproximadamente 1,95 G de multiplicaciones-acumulaciones por byte generado, constante en cada paso.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 23,9 M de parametros (unos 96 MB en fp32 o unos 48 MB en fp16) y un estado fijo de 5.388.768 valores, la huella es muy reducida y cabe ampliamente en GPU de consumo.
+- GPU recomendadas: entrenado en una NVIDIA RTX 4090; la inferencia se muestra con `--device cuda`, por lo que cualquier GPU CUDA moderna deberia ser suficiente. No se especifican requisitos minimos de modelos concretos como A100 u H100.
+- GPU de consumo: si, cabe en GPU de consumo; el propio entrenamiento se completo en una RTX 4090.
+- Opciones de despliegue: la carga y generacion se realizan mediante el script `vla.py` del repositorio de GitHub (requiere clonar el repo e instalar `requirements.txt`); no es un modelo de `transformers` y no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles numericamente; el coste por tick es de aproximadamente 1,95 G de multiplicaciones-acumulaciones, constante, con latencia determinista por diseno. El diseno apunta a frecuencias de hasta 500 Hz en el contexto VLA, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VLA (ConvDelta, bytes) | 23,9 M | Estado fijo (sin ventana explicita) | Recurrente convolucional byte-level con regla delta | MIT | Hugging Face + GitHub |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No disponible: la informacion proporcionada no incluye modelos comparables de la misma categoria (recurrentes byte-level con regla delta o nucleos VLA de este tamano) ni datos de rendimiento para contrastar.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles; no hay evidencia de capacidades multilingues.
-- El entrenamiento sigue en curso (paso 18.000.000, 288,0 M de bytes); los pesos, la model card y `metrics.json` se reemplazan periodicamente y no se conservan versiones anteriores.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad de generacion frente a modelos establecidos.
-- Al operar a nivel de byte sin tokenizador, la generacion puede ser mas lenta por unidad de texto que modelos con vocabulario subword, aunque el coste por paso es constante.
-- No es compatible con la libreria `transformers`; requiere el codigo del repositorio de GitHub para cargar los pesos.
-- Riesgo de alucinacion no evaluado en la informacion disponible; al ser un modelo pequeno entrenado con 288 M de bytes, su cobertura factual es limitada.
-- La licencia MIT permite uso comercial, pero el estado de entrenamiento incompleto y la ausencia de evaluaciones desaconsejan su uso en produccion sin validacion adicional.
-- El estado recurrente de tamano fijo implica que la informacion de pasos muy lejanos se olvida segun las ventanas aprendidas por cabeza (0,52 a 12 pasos base), lo que limita la retencion de contexto largo.
+- Modelo en entrenamiento activo: los pesos se reemplazan en cada actualizacion y las versiones anteriores no se conservan; cualquier evaluacion queda ligada al paso concreto (en este caso, paso 30.000.000).
+- Solo se documenta ingles como idioma; aunque opera sobre bytes UTF-8, el comportamiento en otros idiomas no esta validado.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar continuaciones plausibles pero incorrectas; no se han publicado evaluaciones de fidelidad.
+- Sesgos: no se documenta analisis de sesgos; el entrenamiento sobre FineWeb puede heredar los sesgos del corpus web.
+- Licencia MIT: permite uso comercial sin restricciones documentadas, pero el modelo no es un producto terminado y no se ofrecen garantias.
+- No es compatible con la libreria `transformers`: requiere cargar los pesos mediante el codigo de GitHub, lo que limita la integracion con herramientas estandar.
+- Sin soporte documentado de cuantizacion, tool calling ni capacidades multimodales; es un nucleo de texto, no un sistema VLA completo.
+- Longitud de contexto: no hay ventana de contexto tradicional; la memoria efectiva es fija (5,4 M valores) con ventanas por cabeza que pueden estirarse sin limite, pero el alcance practico no se cuantifica.
+- Restricciones de despliegue: no se documentan servidores de inferencia escalables (vLLM, TGI); el uso previsto es via script local o hardware a medida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/siliconperception/vla
-- Repositorio GitHub: https://github.com/siliconperception/vla
-- Codigo de la release v791: https://github.com/siliconperception/vla/tree/v791
+- Repositorio GitHub (etiqueta v791): https://github.com/siliconperception/vla/tree/v791
+- Repositorio GitHub (principal): https://github.com/siliconperception/vla
 - Especificacion funcional: https://github.com/siliconperception/vla/blob/v791/docs/spec/README.md
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Papers referenciados en los tags: arxiv:2412.06464, arxiv:2406.06484, arxiv:2102.11174, arxiv:2006.16236, arxiv:2405.21060, arxiv:1506.04214, arxiv:1512.03385, arxiv:1502.01852, arxiv:2212.14052, arxiv:2312.00752, arxiv:2103.00065, arxiv:2406.17557
+- Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
+- Referencias arXiv citadas en los metadatos: 2412.06464, 2406.06484, 2102.11174, 2006.16236, 2405.21060, 1506.04214, 1512.03385, 1502.01852, 2212.14052, 2312.00752, 2103.00065, 2406.17557

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "brightonliuzZ/qwen3-8b-go-v6b",
+  "slug": "brightonliuzz-qwen3-8b-go-v6b",
+  "author": "brightonliuzZ",
+  "url": "https://huggingface.co/brightonliuzZ/qwen3-8b-go-v6b",
+  "created_at": "2026-12-26T03:58:09.000Z",
+  "updated_at": "2026-12-26T03:59:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "go",
+    "baduk",
+    "katago",
+    "sft",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:quantized:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 5027783520,
+  "storage_human": "5.0 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

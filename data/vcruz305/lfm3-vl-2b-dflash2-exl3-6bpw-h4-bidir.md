@@ -1,88 +1,83 @@
 # vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir
 
 ## Resumen
+`vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir` es una cuantizacion EXL3 con calibracion de 6 bits por peso (bpw) del borrador especulativo multimodal `LiquidAI/LFM3-VL-2B-DFlash2`, orientado al decodificado especulativo "sin perdida" contra el objetivo `vcruz305/LFM3-VL-2B-SAGE-REXL3-8.00bpw`. El modelo deriva del modelo base `LiquidAI/LFM3-VL-2B` y conserva la arquitectura de borrador `DFlash2DraftLfm3` con 5 capas transformadoras y bidireccionales (atencion no causal), bloque de 16 tokens y 15 tokens predichos por paso.
 
-LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir es una cuantizacion en formato EXL3 (ExLlamaV3) a 6 bits por peso (6bpw) del modelo borrador (draft model) LiquidAI/LFM3-VL-2B-DFlash2, publicado por el usuario vcruz305. El modelo subyacente pertenece a la familia LFM3-VL de LiquidAI, un modelo multimodal de vision y lenguaje de aproximadamente 2.000 millones de parametros, y la variante DFlash2 esta disenada como modelo borrador para decodificacion especulativa sobre el modelo base LiquidAI/LFM3-VL-2B.
+El paquete ocupa aproximadamente 0,46 GiB (481,67 MB) en un unico shard `model.safetensors`, y reutiliza en tiempo de ejecucion los embeddings y la cabeza de salida del checkpoint objetivo. Su funcion principal es acelerar la generacion autoregresiva de texto e imagen a texto del modelo objetivo manteniendo la misma distribucion de salida que la version sin cuantizar. Es relevante hoy porque permite servir modelos multimodales con memoria reducida y mayor rendimiento en entornos con GPU de escritorio o nodos unicos.
 
-El artefacto publicado pesa 0,5 GB y contiene 240.825.600 parametros en los pesos almacenados, lo que refleja la compresion propia de la cuantizacion EXL3 a 6bpw y la naturaleza reducida de un modelo borrador. La nomenclatura "h4-bidir" indica una configuracion de cabezas y atencion bidireccional propia de este tipo de draft models para decodificacion especulativa.
-
-Su relevancia es acotada pero tecnica: permite acelerar la inferencia del modelo LFM3-VL-2B en GPUs de consumo mediante decodificacion especulativa con ExLlamaV3, reduciendo la huella de memoria del borrador a unos pocos cientos de megabytes. El acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face, y la licencia LFM1.0 impone restricciones adicionales de uso.
+La informacion disponible indica que el modelo fue creado y actualizado en diciembre de 2026, utiliza la biblioteca `exllamav3` y mantiene la licencia LFM Open License v1.0 (identificada como `lfm1.0`), por lo que las condiciones comerciales y de redistribucion dependen de dicha licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo borrador DFlash2 para decodificacion especulativa sobre LFM3-VL-2B); detalles internos no disponibles |
-| Parametros totales | 240.825.600 (pesos almacenados en la cuantizacion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 6 bits por peso (6bpw), variante h4-bidir |
-| Idiomas soportados | no disponible |
-| Licencia | LFM1.0 (licencia "other" en el Hub) |
-| Formato de pesos | safetensors, libreria exllamav3 (EXL3) |
-| Modelo base | LiquidAI/LFM3-VL-2B-DFlash2 y LiquidAI/LFM3-VL-2B |
-| Tamano del repositorio | 0,5 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
+| Arquitectura | `DFlash2DraftLfm3` (`lfm3_dflash2_draft`), 5 capas bidireccionales de borrador, `block_size = 16`, `prediction_tokens = 15`, capas de extraccion del objetivo `[2, 6, 10, 18, 22]` |
+| Parametros totales | 240.825.600 segun metadatos del Hub (no equivalente al conteo completo del modelo base LFM3-VL-2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 6 bpw; REXL3; SAGE (metodo propio de cuantizacion de precision mixta, no publicado) |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (`lfm1.0`); etiqueta Hub `other` |
+| Formato de pesos | `safetensors` (`model.safetensors`, 481.670.484 B), compatible con `exllamav3` |
 
 ## Arquitectura y entrenamiento
+El modelo es un borrador especulativo multimodal que acompaña al modelo objetivo en un esquema de decodificado especulativo. La arquitectura declarada es `DFlash2DraftLfm3`, con 5 capas de borrador que emplean atencion bidireccional, lo que permite generar y verificar un bloque de 16 posiciones anticipando hasta 15 tokens por paso. Los pesos cuantizados se almacenan en `safetensors` y se cargan mediante `exllamav3`/REXL3; los embeddings de tokens y la cabeza de salida se comparten en tiempo de ejecucion con el checkpoint objetivo.
 
-El artefacto es una cuantizacion, no un entrenamiento nuevo. Se parte del modelo borrador LiquidAI/LFM3-VL-2B-DFlash2, que forma parte de la familia LFM3-VL de LiquidAI: modelos multimodales de vision y lenguaje de escala 2B. La variante DFlash2 actua como draft model en un esquema de decodificacion especulativa, donde un modelo pequeno propone varios tokens candidatos y el modelo base LFM3-VL-2B los verifica en paralelo, reduciendo el numero de pasos de decodificacion.
-
-La cuantizacion emplea EXL3 (ExLlamaV3) a 6 bits por peso con la variante h4-bidir, que segun la nomenclatura del repositorio combina una configuracion de cabezas "h4" con atencion bidireccional. Los detalles concretos de la arquitectura interna del borrador (numero de capas, dimensiones, mecanismo de atencion exacto) y los datos de entrenamiento del modelo original no estan disponibles en la informacion proporcionada.
+El modelo original `LiquidAI/LFM3-VL-2B-DFlash2` pertenece a la familia LFM3 de Liquid AI y esta orientado a tareas de imagen-texto a texto (`image-text-to-text`). La informacion disponible no incluye datos sobre el corpus de entrenamiento, el numero de tokens vistos, tecnicas de ajuste como RLHF o DPO ni detalles del proceso de calibracion SAGE. La cuantizacion se anuncia como calibrada y con garantia de salida sin perdida cuando se utiliza junto al paquete objetivo indicado por el autor.
 
 ## Capacidades
-
-- Generacion de tokens candidatos para decodificacion especulativa sobre LFM3-VL-2B.
-- Verificacion acelerada de secuencias en pipelines ExLlamaV3.
-- Capacidades multimodales heredadas del modelo base LFM3-VL-2B (vision y lenguaje), aunque el borrador en si esta orientado a la propuesta de tokens.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion especulativa de texto para modelos objetivo LFM3-VL de 2.000 millones de parametros.
+- Prediccion de bloques de hasta 16 posiciones con 15 tokens anticipados por paso en el borrador.
+- Soporte multimodal indirecto: el pipeline declarado es `image-text-to-text` y puede integrarse en flujos LFM3-VL con imagenes.
+- Verificacion exacta de la distribucion de salida cuando se combina con el objetivo `LFM3-VL-2B-SAGE-REXL3-8.00bpw`.
+- Compatibilidad con EXL3 y REXL3 para carga en entornos de inferencia de exllamav3.
+- No se declaran capacidades especificas de tool calling, agentes, modo de razonamiento ni idiomas; no disponibles.
 
 ## Casos de uso
-
-- Aceleracion de inferencia local de LFM3-VL-2B: usar este borrador EXL3 junto con el modelo base en ExLlamaV3 para aplicar decodificacion especulativa y reducir la latencia de generacion en GPUs de consumo, aprovechando que el borrador ocupa solo 0,5 GB.
-- Despliegue en equipos con VRAM limitada: al comprimir el borrador a 6bpw, se libera memoria para el modelo base y la cache KV en GPUs de 8-12 GB, permitiendo servir el modelo multimodal en estaciones de trabajo modestas.
-- Prototipado de pipelines de vision y lenguaje: integrar el par borrador + base en aplicaciones de descripcion de imagenes o respuesta visual donde la latencia interactiva sea critica.
-- Evaluacion de tecnicas de decodificacion especulativa: el repositorio sirve como referencia para investigar el impacto de la cuantizacion EXL3 en la tasa de aceptacion de tokens del borrador.
-- Servicio de inferencia con ExLlamaV3: desplegar el modelo en un servidor con la libreria exllamav3 para atender peticiones de generacion multimodal con throughput mejorado.
-- Experimentacion con configuraciones h4-bidir: comparar el rendimiento de esta variante frente a otras cuantizaciones del mismo borrador en terminos de velocidad y calidad de propuesta de tokens.
+- Aceleracion de servidores LFM3-VL: desplegar este borrador junto al objetivo para reducir la latencia de generacion manteniendo salidas equivalentes a las del modelo sin cuantizar.
+- Atencion al cliente multimodal: procesar consultas con capturas o imagenes y respuestas de texto dentro de un despliegue LFM3-VL, usando el borrador para disminuir el coste por token generado.
+- Analisis de documentos con imagenes: extraer texto y responder preguntas sobre PDFs escaneados o capturas, aprovechando la velocidad del decodificado especulativo en cargas por lotes.
+- Evaluacion en GPU de escritorio: servir una pila LFM3-VL de 2.000 millones de parametros en equipos con 16-24 GB de VRAM mediante EXL3 y este borrador de 0,46 GiB.
+- Prototipado de agentes de vision: construir asistentes que describen o razonan sobre imagenes en entornos locales, con menor consumo de memoria que el modelo objetivo sin cuantizar.
+- Investigacion sobre cuantizacion y decodificado especulativo: comparar REXL3/EXL3/SAGE frente a alternativas de bits por peso y medir tasas de aceptacion en borradores con atencion bidireccional.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para el borrador: aproximadamente 0,5 GB en disco y en torno a 0,6-0,8 GB en VRAM segun overhead de ExLlamaV3; el modelo base LFM3-VL-2B requiere memoria adicional (no disponible en la informacion proporcionada).
-- GPU recomendadas: cualquier GPU compatible con ExLlamaV3; por el tamano reducido, cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, siempre que se sume la memoria del modelo base.
-- Cabe en GPU de consumo: si, el borrador por si solo ocupa menos de 1 GB; el conjunto borrador + base depende de la cuantizacion del base.
-- Opciones de despliegue: ExLlamaV3 (libreria nativa del formato EXL3); otras opciones como vLLM, llama.cpp u Ollama no estan confirmadas para este formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para el borrador: aproximadamente 0,46 GiB en EXL3 de 6 bpw, mas la memoria del objetivo `LFM3-VL-2B-SAGE-REXL3-8.00bpw` y la cache KV.
+- GPU recomendadas: no se indican de forma explicita; el autor menciona una receta de servicio en DGX Spark GB10 y un soporte de prefill FP8 en REXL3.
+- GPU de consumo: cabe en GPU de escritorio siempre que se añada la memoria del modelo objetivo y la cache KV; el borrador por si solo es inferior a 0,5 GiB.
+- Opciones de despliegue: `exllamav3` con soporte REXL3 y la PR `REXL3/REXL3#250`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; dependen del objetivo, la tasa de aceptacion del borrador y la longitud de la cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Acceso |
-|---|---|---|---|---|---|
-| LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir (este) | 240,8 M (pesos almacenados) | no disponible | EXL3 / safetensors | LFM1.0 | Restringido |
-| LiquidAI/LFM3-VL-2B-DFlash2 | no disponible | no disponible | safetensors | LFM1.0 | no disponible |
-| LiquidAI/LFM3-VL-2B | ~2B (modelo base) | no disponible | safetensors | LFM1.0 | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir` | 240,8 M (borrador) | No disponible | LFM 1.0 | Borrador EXL3 bidireccional de 6 bpw para LFM3-VL-2B |
+| `LiquidAI/LFM3-VL-2B-DFlash2` | No disponible | No disponible | LFM 1.0 | Modelo original de borrador; mayores requisitos de memoria al no estar cuantizado |
+| `vcruz305/LFM3-VL-2B-SAGE-REXL3-8.00bpw` | Modelo base LFM3-VL-2B (no confirmado) | No disponible | LFM 1.0 | Modelo objetivo compatible; consume mas VRAM que el borrador |
+| `LiquidAI/LFM3-VL-2B` | Modelo base de 2B (familia LFM3-VL) | No disponible | LFM 1.0 | Modelo base sin cuantizar ni rol especulativo |
 
 ## Limitaciones y advertencias
-
-- Es un modelo borrador para decodificacion especulativa: no esta pensado para usarse como modelo generativo autonomo sin el modelo base.
-- La cuantizacion a 6bpw puede reducir la tasa de aceptacion de tokens del borrador frente a la version en precision completa, afectando a la ganancia real de velocidad.
-- Licencia LFM1.0: revisar las condiciones de uso comercial y las restricciones asociadas antes de desplegar en produccion.
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar el repositorio.
-- Idiomas soportados y longitud de contexto no disponibles; no asumir capacidades multilingues sin verificar el modelo base.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion proporcionada; dependen del modelo base y del esquema de verificacion.
-- Compatibilidad limitada: el formato EXL3 requiere ExLlamaV3, lo que restringe las opciones de despliegue frente a GGUF o safetensors estandar.
+- La cuantizacion SAGE es un metodo propio no publicado; su reproducibilidad y validacion externa no estan documentadas.
+- El borrador solo resulta util junto a un objetivo compatible y con el mismo tokenizador y espacio de embeddings; no es un modelo autonomo.
+- No se dispone de evaluacion independiente de calidad, sesgos o alucinacion para esta cuantizacion.
+- No se detallan idiomas soportados ni longitud de contexto; la cobertura multilingue no puede afirmarse.
+- La licencia LFM Open License v1.0 debe revisarse antes de uso comercial, redistribucion o despliegue en produccion.
+- El autor declara salidas sin perdida frente al objetivo, pero cualquier aplicacion productiva deberia validar la tasa de aceptacion y la calidad en su propio dominio.
+- El uso de atencion bidireccional en el borrador exige un motor con soporte especifico (exllamav3/REXL3); otros motores no se han verificado.
+- Los metadatos del Hub informan de un unico autor y un numero muy bajo de descargas (29); conviene contrastar el estado del repositorio antes de adoptarlo.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir
-- Modelo base (borrador): https://huggingface.co/LiquidAI/LFM3-VL-2B-DFlash2
-- Modelo base (principal): https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Libreria ExLlamaV3: no disponible en la informacion proporcionada.
+- [Repositorio Hugging Face](https://huggingface.co/vcruz305/LFM3-VL-2B-DFlash2-EXL3-6bpw-h4-bidir)
+- [Modelo base LFM3-VL-2B](https://huggingface.co/LiquidAI/LFM3-VL-2B)
+- [Modelo base LFM3-VL-2B-DFlash2](https://huggingface.co/LiquidAI/LFM3-VL-2B-DFlash2)
+- [Objetivo compatible LFM3-VL-2B-SAGE-REXL3-8.00bpw](https://huggingface.co/vcruz305/LFM3-VL-2B-SAGE-REXL3-8.00bpw)
+- [Receta de servicio en dos modelos para DGX Spark](https://github.com/vcruz305/TWOMODELS-ONESPARK-Muse-Glimmer-1.5-and-LFM3-REXL3)
+- [PR de soporte REXL3 para la familia LFM3, vision y DFlash-2](https://github.com/REXL3/REXL3/pull/250)
+- [Documentacion de Liquid AI sobre decodificado especulativo](https://docs.liquid.ai/lfm/key-concepts/speculative-decoding)
+- [Blog de Liquid AI sobre LFM3-DFlash2](https://www.liquid.ai/blog/lfm3-dflash2)
+- [Playground de Liquid AI](https://playground.liquid.ai/)
+- [Consola de Liquid AI](https://console.liquid.ai/dashboard)

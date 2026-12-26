@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-Mixed-3.66bpw es una cuantizacion mixta de precision en formato MLX del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario precisit. Se trata de una build orientada a Apple Silicon que combina una asignacion de bits guiada por sensibilidad (metodo SegKGB) con la torre de vision intacta en BF16, pesos de la cabeza MTP y una tabla de embeddings n-gram PLE de 20,5B parametros cuantizada de forma uniforme a 2 bits con streaming opcional desde SSD NVMe.
+Qwen4-35B-A3B-MLX-Mixed-3.66bpw es una cuantización mixta de precisión en formato MLX del modelo Qwen/Qwen4-35B-A3B, orientada a Apple Silicon (chips de la serie M) y publicada por el usuario precisit. El checkpoint completo del modelo original ronda los 56,8 mil millones de parámetros, una cifra que incluye una tabla de embeddings n-gram de 20,5B, una torre de visión de 0,45B y la cabeza MTP; el nombre "35B-A3B" corresponde al modelo base y no al número real de parámetros del checkpoint.
 
-El checkpoint completo contiene 56.823.261.843 parametros (el nombre "35B" es heredado del modelo upstream), con un peso efectivo de 3,663 bits por parametro y un payload de 26.015.453.016 bytes (24,23 GiB) repartidos en 5 shards. El modelo base es un MoE multimodal con arquitectura Qwen4 (etiqueta `qwen4_moe`), capaz de procesar imagen y texto, y esta pensado para ejecutarse en Macs de 32 GB de RAM unificada.
+El interés de esta versión radica en la asignación de bits guiada por sensibilidad: el autor mide la divergencia KL de segundo orden (KL-Fisher) frente al modelo BF16 original para cada tensor y reparte bits de forma no uniforme. Los tensores de "espina dorsal" siempre activos (hyper-connection, self_attn, shared_expert, lm_head, linear_attn) reciben 5 a 8 bits, mientras que la tabla n-gram, más fría, se cuantiza a 2 bits, reduciendo el tamaño a 24,23 GiB de disco frente a un 4-bit uniforme, con un KLD a 32K de 2,11× menor según el autor.
 
-Su relevancia radica en que demuestra que una cuantizacion mixta bien disenada reduce la divergencia KL respecto al modelo en BF16 a la mitad que una cuantizacion uniforme de 4 bits, manteniendo un tamano de disco 6,2 GiB menor y sin degradar la torre de vision.
+La ficha corresponde a una cuantización para inferencia local en equipos con 32 GB de memoria unificada, con soporte de visión mediante la torre BF16 sin cuantizar y con capacidad de descargar la tabla n-gram a SSD NVMe para liberar unos 7,2 GiB de RAM durante contextos largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE multimodal (tag `qwen4_moe`), con attention lineal DeltaNet, atencion dispersa con indexador, bloques hyper_connection y torre de vision |
-| Parametros totales | 56.823.261.843 (checkpoint completo, incluyendo tabla n-gram de 20,48B y torre de vision de 0,45B) |
-| Parametros activos | 3B (segun la nomenclatura A3B del modelo base) |
-| Longitud de contexto | No disponible (no se especifica en la informacion proporcionada) |
-| Tipos de cuantizacion | Mixta afina con asignacion por sensibilidad SegKGB: `2@128` (1 unidad), `2@32` (128), `3@128` (38), `3@64` (10), `4@128` (35), `4@64` (17), `5@64` (102), `6@64` (178), `8@32` (54), `8@64` (61); tabla PLE n-gram uniforme `2@32`; torre de vision en BF16 sin cuantizar |
-| Idiomas soportados | No disponible (el modelo card menciona evaluacion en ingles y sueco) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (5 shards, 26.015.453.016 bytes) |
+| Arquitectura | Transformer MoE híbrido con atención lineal (DeltaNet), sparse-attention indexer, hyper-connection y tabla n-gram PLE; torre de visión separada (BF16) |
+| Parametros totales | 56,8B en el checkpoint (incluye 20,5B de tabla n-gram, 0,45B de torre de visión y MTP); el modelo base se denomina 35B-A3B |
+| Parametros activos | no disponible en la información proporcionada (el nombre indica A3B, activos aproximados de 3B, sin desglose detallado) |
+| Longitud de contexto | no disponible explícitamente; la evaluación reportada se realizó sobre una ventana de 32.768 tokens |
+| Tipos de cuantizacion | MLX affine mixed-precision con distintas combinaciones: 2@128, 2@32, 3@128, 3@64, 4@128, 4@64, 5@64, 6@64, 8@32, 8@64; tabla n-gram uniforme a 2@32; torre de visión y routers en BF16 |
+| Idiomas soportados | no disponible (la evaluación del autor cubre inglés, sueco y código, pero no se declara una lista oficial de idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (5 shards, 26.015.453.016 bytes / 24,23 GiB); biblioteca mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE multimodal con innovaciones arquitectonicas especificas: atencion lineal DeltaNet (`linear_attn`), atencion dispersa con indexador dedicado, bloques `hyper_connection` de 4 flujos, expertos compartidos (`shared_expert`) y una cabeza MTP (multi-token prediction). El checkpoint incluye ademas una tabla de embeddings n-gram PLE de 20,48B parametros repartida en 128 shards, y una torre de vision de 446,6M parametros en 333 tensores.
+La arquitectura es la del modelo base Qwen4-35B-A3B: un transformer Mixture-of-Experts con componentes híbridos, en concreto atención lineal (DeltaNet), un indexador de atención dispersa, bloques hyper-connection de 4 flujos con pesos de inyección y expertos compartidos. El checkpoint incluye además una tabla de embeddings n-gram PLE de 20,5B de parámetros, una torre de visión de 0,45B (333 tensores) y una cabeza MTP con pesos (4@64) que `mlx-vlm` descarta al cargar.
 
-La cuantizacion de esta build se realizo mediante SegKGB, un metodo de asignacion de bits en precision mixta guiado por sensibilidad KL-Fisher de segundo orden medida en BF16 completo sobre los 624 tensores cuantizables del modelo de lenguaje. El analisis revelo un rango de sensibilidad de ~1.000x por byte: el 4,1% de la columna vertebral computacional siempre activa (hyper_connection, self_attn, shared_expert, lm_head, linear_attn) concentra entre el 79% y el 85% del error de cuantizacion uniforme a 4 bits, mientras que la tabla n-gram de 20,48B parametros (36,9% de los pesos) es ~1.000x menos sensible por byte. La asignacion resultante protege la columna vertebral con 5-8 bits y reduce la tabla n-gram a 2 bits. Se mantienen sin cuantizar los routers MoE, las puertas de expertos compartidos, los pesos de inyeccion de bloques hyper_connection, `in_proj_a`/`in_proj_b` de DeltaNet, el indexador de atencion dispersa, las normas, las conv1d y los buffers hash n-gram en I64.
+Lo distintivo de esta versión no es el entrenamiento (heredado del modelo base, no detallado en la información proporcionada) sino el proceso de cuantización: el autor calcula la sensibilidad KL-Fisher en BF16 completo sobre los 624 tensores cuantizables del modelo de lenguaje y detecta un rango de sensibilidad de aproximadamente 1.000× por byte. Los tensores siempre activos (el 4,1% de los parámetros) acumulan el 79–85% del error de la cuantización uniforme a 4 bits, mientras que la tabla n-gram (36,9% de los pesos) presenta una sensibilidad unas 1.000× menor por byte. El algoritmo `SegKGB` (minimax RDO multi-eje sobre inglés, código y matemáticas, con ponderación por margen de decisión β = 1,0 y sin mínimos manuales) reasigna bits de acuerdo con esa medición. El resultado: 3,663 bits por parámetro efectivos sobre los 56,82B parámetros del checkpoint, con routers MoE, gates de expertos compartidos, normas, conv1d, `in_proj_a`/`in_proj_b` de DeltaNet, indexador de atención dispersa y tampones hash n-gram I64 mantenidos sin cuantizar.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Comprension de imagen y texto (pipeline `image-text-to-text`), con torre de vision intacta en BF16 y procesador de imagen/video incluido.
-- Generacion de codigo, con rendimiento medido de 90,85% en HumanEval+ (n=164, p=0,049).
-- Razonamiento matematico, con evaluacion en GSM8K (n=200) mencionada en el model card.
-- Modo de razonamiento configurable mediante las plantillas Jinja de Qwen, con soporte de `enable_thinking` y `reasoning_effort`.
-- Cabeza MTP (multi-token prediction) incluida en los pesos, aunque `mlx-vlm` la descarta al cargar.
-- Streaming bit-exacto de la tabla n-gram PLE desde SSD NVMe mediante `ple-store.json`.
+- Generación de texto y razonamiento en modo pensamiento: la plantilla de chat incluye soporte para `enable_thinking` y `reasoning_effort`.
+- Generación de código: evaluado en HumanEval+ con 88,4% (145/164).
+- Matemáticas: evaluado en MATH-500 (nivel 4–5) en la batería del autor.
+- Razonamiento científico: evaluado en GPQA-Diamond con 73,2% (198 preguntas).
+- Tool calling / function calling: evaluado con 12/12 llamadas correctas en la batería del autor.
+- Capacidades de visión: tarea image-text-to-text con torre de visión BF16 sin cuantizar, más procesadores de imagen y vídeo incluidos en el repositorio.
+- Soporte multilingüe parcial: la evaluación de calibración cubre inglés, sueco y código; no hay declaración oficial de idiomas.
+- Streaming de contexto largo: soporte de PLE n-gram desde SSD NVMe con `QuantizedMMapNGramEmbedding` (verificado bit-exacto, `max_abs_diff = 0.0`).
+- Configuración por defecto residente en memoria (~23,78 GiB de carga) o modo SSD-PLE (~16,64 GiB).
 
 ## Casos de uso
 
-- Inferencia local en Mac de 32 GB: el modelo se carga residente con ~23,78 GiB de RAM y deja ~8 GiB de margen, lo que permite ejecutar un modelo MoE multimodal de 56,8B parametros en hardware de consumo Apple Silicon sin GPU dedicada.
-- Procesamiento de documentos con imagenes: la torre de vision en BF16 sin cuantizar y el pipeline image-text-to-text permiten describir, extraer informacion o responder preguntas sobre capturas, diagramas y fotografias desde linea de comandos con `mlx_vlm.generate`.
-- Contexto ultralargo en memoria limitada: el toggle de streaming SSD-PLE reduce la RAM de carga de 23,78 GiB a 16,64 GiB (18,24 GiB a 1,6k de contexto), habilitando conversaciones o analisis de documentos extensos en Macs de 32 GB.
-- Generacion de codigo asistida: con 90,85% en HumanEval+ y perplejidad de codigo de 3,062 (frente a 3,836 en 4 bits uniforme), es adecuado para autocompletado y generacion de funciones en entornos de desarrollo locales.
-- Razonamiento matematico y analisis paso a paso: el soporte de `reasoning_effort` permite ajustar el presupuesto de razonamiento segun la tarea, desde respuestas rapidas hasta cadenas de razonamiento extendidas.
-- Evaluacion comparativa de cuantizaciones: al estar verificada la equivalencia byte a byte de los 2.415 tensores del modelo de lenguaje con la build solo-texto, sirve como referencia reproducible para medir el impacto de distintas estrategias de cuantizacion.
+- Asistente multimodal local en Mac: el modelo acepta imagen y texto en una única ventana de 32K tokens, lo que permite analizar capturas, documentos escaneados o vídeo corto junto a una pregunta de seguimiento sin salir del equipo, usando la torre de visión BF16 intacta.
+- Generación de código asistida en estación de trabajo Apple Silicon: con 88,4% en HumanEval+ y soporte de tool calling, puede integrarse en un flujo local de autocompletado o revisión de parches sin enviar código a la nube.
+- Evaluación de razonamiento científico y matemáticas: GPQA-Diamond al 73,2% y MATH-500 nivel 4–5 lo hacen útil como evaluador local de hipótesis o resolución de problemas con `reasoning_effort` configurable para controlar el coste de tokens.
+- Procesamiento de contexto largo con memoria limitada: activando el modo SSD-PLE, la tabla n-gram (7,2 GiB) se descarga a disco y la carga de RAM baja a 16,64 GiB, lo que permite contextos largos en Mac de 32 GB sin penalización verificada en los logits.
+- Atención al cliente o asistencia técnica sobre documentación extensa: la ventana de 32K tokens permite incluir manuales o contratos y mantener conversaciones multi-turno con referencias cruzadas.
+- Agentes de varios pasos con herramientas: el soporte de function calling verificado (12/12) y el modo pensamiento permiten encadenar búsquedas, ejecución de código o consultas a APIs locales en un flujo agéntico.
+- Análisis de imagen y vídeo en entornos privados: el procesador de vídeo incluido en el repositorio permite segmentar fotogramas y describir escenas sin conectividad externa.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Full-BF16 (105 GiB) | 4-bit uniforme (`4@64`, 29,6 GiB) | Este modelo | Delta vs 4-bit uniforme |
-|---|---:|---:|---:|---:|
-| KL verdadera `KL(p_BF16 \|\| q)` (32.768 tokens held-out) | 0,00000 | 0,39077 | 0,18562 | -52,5% (2,11x menor, p=0,0001, 60/64 victorias) |
-| Concordancia top-1 con BF16 | 100,00% | 77,96% | 84,40% | +6,44 pp |
-| Perplejidad chat held-out (169 docs, 217k tokens, EN+SV) | — | 10,6896 (8,25 EN / 12,05 SV) | 9,7420 (7,57 EN / 10,95 SV) | -0,9476 |
-| Perplejidad codigo held-out (8,2k tokens) | 2,968 | 3,836 | 3,062 | -0,774 |
-| GSM8K (n=200) | — | — | dato truncado en la informacion disponible | — |
-| HumanEval+ (n=164) | — | — | 90,85% (p=0,049) | — |
+Los datos proceden de la batería `precisit_eval_v3` del autor, con decodificación codiciosa (`temperature=0.0`, `reasoning_effort="low"`, `max_tokens=2048`), `mlx 0.33.0` y comparación frente al profesor BF16 de 32.768 tokens. La tabla mostrada en la model card solo incluye la referencia BF16 y el encabezado de la siguiente fila, por lo que faltan los valores del modelo 4-bit uniforme y del propio tier mixto; únicamente se citan en el texto los resultados del tier mixto 3,66bpw.
 
-Mediciones realizadas en Mac mini M5 Pro (64 GB, macOS 27, limite cableado 56 GB), `mlx 0.32.5`, `mlx-vlm bb224121`, decodificacion greedy con `reasoning_effort=low` y `max_tokens=2048`.
+| Modelo | Disco (GiB) | KLD medio 32K | P99 KLD | Top-1 | GPQA-Diamond (198) | MATH-500 L4–5 (120) | HumanEval+ (164) | Tool-Call (12) | Decode |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| BF16 (referencia) | 105,84 | 0,00000 | 0,0000 | 100,0% | 74,2% (147/198) | 79,2% (95/120) | 87,8% (144/164) | 12/12 (100%) | 53,0 tok/s |
+| 4-bit uniforme (precisit/Qwen4-35B-A3B-MLX-4bit) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Mixto 3,66bpw (este modelo) | 24,23 | 2,11× menor que 4-bit uniforme | no disponible | no disponible | 73,2% | no disponible | 88,4% (145/164) | no disponible | 55,6 tok/s |
+
+Resumen de las cifras reportadas para este tier mixto en el texto de la model card: 73,2% en GPQA-Diamond (+6,5 pp frente al 4-bit uniforme, igualando al flagship de 30,43 GiB del autor), 88,4% en HumanEval+ (145/164), KLD a 32K 2,11× menor que el 4-bit uniforme y 55,6 tokens por segundo en decodificación.
 
 ## Requisitos de hardware
 
-- RAM unificada: ~23,78 GiB en modo residente (por defecto); ~16,64 GiB de carga y ~18,24 GiB a 1,6k de contexto con streaming SSD-PLE activado.
-- Disco: 26.015.453.016 bytes (24,23 GiB) en 5 shards safetensors.
-- Hardware objetivo: Apple Silicon; probado en Mac mini M5 Pro de 64 GB con limite cableado de 56 GB.
-- Cabe en Macs de 32 GB de RAM unificada con ~8 GiB de margen en modo residente.
-- Despliegue: libreria `mlx` y `mlx-vlm` con soporte `qwen4_moe` (commit `bb224121e7f5a88ba727635a2f1ae7a4a9b0ccb1`, `mlx 0.32.5`). No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
-- En macOS, el modo SSD-PLE con 128 shards requiere `ulimit -n 4096` (384 handles mmap superan el limite por defecto de 256).
-- Latencia y throughput: no disponibles.
+- RAM: 23,78 GiB en modo residente (por defecto) y 16,64 GiB en modo SSD-PLE; el autor indica que cabe en Macs de 32 GB con unos 8 GiB de margen.
+- VRAM estimada: no disponible; el modelo está pensado para memoria unificada de Apple Silicon, no para GPU discretas.
+- GPU recomendadas: Apple Silicon (serie M) con 32 GB o más de memoria unificada. No hay indicación de soporte para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: sí en equipos Apple Silicon de 32 GB con `mlx-vlm` con soporte `qwen4_moe` (probado en el commit `bb224121e7f5a88ba727635a2f1ae7a4a9b0ccb1` con `mlx 0.32.5`). En GPU NVIDIA no aplica por el formato MLX.
+- Opciones de despliegue: `mlx-vlm` (comando `python -m mlx_vlm.generate --model ... --image photo.jpg --prompt ... --max-tokens 512`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 55,6 tokens por segundo en decodificación según la medición del autor.
+- Requisito adicional en macOS para el modo SSD-PLE: incrementar `ulimit -n` a 4096, porque 128 shards abren 384 descriptores mmap frente al valor por defecto de 256.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MLX-Mixed-3.66bpw (este) | 56,8B totales / 3B activos | No disponible | KL 0,18562 vs BF16; 90,85% HumanEval+ | Apache 2.0 | MLX safetensors, 24,23 GiB |
-| Qwen4-35B-A3B (base, BF16) | 56,8B totales / 3B activos | No disponible | Referencia BF16 (KL 0,00000) | Apache 2.0 | BF16, ~105 GiB |
-| Cuantizacion uniforme 4-bit (`4@64`) del mismo base | 56,8B totales / 3B activos | No disponible | KL 0,39077 vs BF16; PPL chat 10,6896 | Apache 2.0 | 29,6 GiB texto |
-
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+| Qwen/Qwen4-35B-A3B (BF16) | 56,8B en el checkpoint | 32K verificado en evaluación | GPQA 74,2%, MATH-500 79,2%, HumanEval+ 87,8%; 53,0 tok/s | apache-2.0 (la del base) | Hugging Face |
+| precisit/Qwen4-35B-A3B-MLX-4bit | 56,8B (4-bit uniforme) | 32K verificado en evaluación | no disponible en la información proporcionada | apache-2.0 | Hugging Face |
+| Este modelo (mixto 3,66bpw) | 56,8B (3,663 bits/parámetro) | 32K verificado en evaluación | GPQA 73,2%, HumanEval+ 88,4%; 55,6 tok/s | apache-2.0 | Hugging Face |
+| Alternativas de la misma categoría fuera de la familia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3,663 bits por parametro introduce perdida de calidad medible: la concordancia top-1 con BF16 es del 84,40%, no del 100%.
-- La tabla n-gram PLE esta cuantizada uniformemente a 2 bits; aunque el streaming SSD-PLE es bit-exacto respecto a la carga residente, la tabla en si ya esta cuantizada.
-- El model card no documenta sesgos conocidos ni tasas de alucinacion; el riesgo de alucinacion es el inherente al modelo base Qwen4-35B-A3B.
-- Los idiomas soportados no estan documentados; las evaluaciones de perplejidad solo cubren ingles y sueco.
-- La longitud de contexto no se especifica en la informacion disponible.
-- Requiere `mlx-vlm` en un commit concreto con soporte `qwen4_moe`; versiones anteriores no cargaran el modelo.
-- La cabeza MTP incluida en los pesos es descartada por `mlx-vlm` al cargar, por lo que no aporta aceleracion en ese runtime.
-- El modo SSD-PLE depende de mmap sobre 128 shards y de un limite de descriptores elevado en macOS; sin `ulimit -n 4096` la carga puede fallar.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus pesos derivados deben verificarse contra los terminos del repositorio upstream Qwen/Qwen4-35B-A3B.
-- El recuento de parametros del repositorio figura como no verificado por Hugging Face.
+- Esta cuantización está diseñada exclusivamente para MLX y Apple Silicon; no se indica compatibilidad con GPU NVIDIA ni con backends estándar como vLLM, TGI o llama.cpp.
+- El checkpoint contiene los pesos MTP, pero `mlx-vlm` los descarta al cargar según la propia model card, por lo que la decodificación especulativa basada en MTP no está disponible en esta ruta.
+- Requiere `mlx-vlm` en un commit concreto con soporte `qwen4_moe`; una versión sin ese soporte fallará al cargar.
+- Los benchmarks provienen de la evaluación del propio autor (`precisit_eval_v3`) con decodificación codiciosa y `reasoning_effort="low"`; no hay resultados independientes ni comparativa pública con modelos similares.
+- La cuantización a 2@32 de la tabla n-gram puede degradar la calidad en dominios de vocabulario raro o multilingüe no cubiertos por la evaluación (inglés, sueco y código).
+- No hay lista oficial de idiomas soportados ni datos sobre sesgos; al tratarse de una cuantización del modelo base, hereda los sesgos del mismo.
+- Riesgo de alucinación no cuantificado en la información proporcionada.
+- El modo SSD-PLE requiere un SSD NVMe y macOS con `ulimit -n 4096`; en macOS se han abierto 384 descriptores mmap y sin ese ajuste la carga falla.
+- La licencia apache-2.0 permite uso comercial y modificación, pero no se adjuntan avisos legales más allá del archivo LICENSE referenciado.
+- Algunas métricas del tier mixto (MATH-500, Tool-Call, P99 KL, Top-1) no aparecen en la información disponible, aunque la tabla las incluye para el BF16 de referencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/precisit/Qwen4-35B-A3B-MLX-Mixed-3.66bpw
+- Hugging Face: https://huggingface.co/precisit/Qwen4-35B-A3B-MLX-Mixed-3.66bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Visualizacion de asignacion de bits (TensorLens): https://tensorlens.dev/precisit/Qwen4-35B-A3B-MLX-Mixed-3.66bpw
-- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Versión 4-bit del mismo autor: https://huggingface.co/precisit/Qwen4-35B-A3B-MLX-4bit
+- wiki

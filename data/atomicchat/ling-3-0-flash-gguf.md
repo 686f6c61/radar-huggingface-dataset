@@ -2,101 +2,116 @@
 
 ## Resumen
 
-Ling 3.0 flash es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por inclusionAI, con 124.400 millones de parámetros totales y 5.100 millones de parámetros activos por token. Emplea una arquitectura híbrida de atención lineal: 35 bloques KDA (Kimi Delta Attention) intercalados en proporción 5:1 con 7 bloques de atención MLA con compuerta, sobre una capa MoE de 512 expertos. El repositorio analizado, AtomicChat/Ling-3.0-flash-GGUF, contiene cuantizaciones GGUF optimizadas para llama.cpp, no los pesos originales.
+Ling-3.0-flash-GGUF es la versión cuantizada en formato GGUF del modelo Ling-3.0-flash, desarrollado originalmente por inclusionAI y redistribuido por AtomicChat. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 124.414 millones de parámetros totales y 5.100 millones de parámetros activos, lo que permite una inferencia sustancialmente más económica que un modelo denso de tamaño equivalente. La arquitectura combina atención lineal híbrida mediante bloques KDA (35 bloques intercalados 5:1 con 7 bloques MLA con compuertas) sobre una capa MoE de 512 expertos.
 
-La relevancia de esta ficha reside en la estrategia de cuantización: el autor (AtomicChat) aplica un esquema propio denominado Atomic Dynamic (AD) que asigna bits de forma selectiva por rol de tensor, por proyección y por profundidad, en lugar de usar las reglas por defecto de `llama-quantize`. Según las mediciones publicadas, este esquema reduce la divergencia KL media entre un 31 % y un 41 % respecto a los presets estándar de llama.cpp con tamaños comparables.
+La aportación principal de este repositorio no es el modelo en sí, sino el método de cuantización: AtomicChat aplica una distribución manual de bits denominada AD (Atomic Dynamic) que, según los datos publicados por el autor, reduce la divergencia KL media entre un 31 % y un 41 % respecto a los presets estándar de `llama-quantize` con el mismo tamaño de archivo. El repositorio publica asimismo las mediciones crudas y los ficheros de control (`*_STOCK` y `*_FLAT`) para que la afirmación sea verificable.
 
-El modelo base está pensado para generación de texto conversacional con modo de razonamiento (thinking) y soporte de tool calling, ambos integrados en la plantilla de chat incluida en los ficheros GGUF. La licencia MIT del repositorio de cuantización facilita su uso comercial, aunque conviene verificar las condiciones del modelo base original.
+Su relevancia destaca ahora porque los archivos requieren una compilación específica de llama.cpp con correcciones sobre el soporte `bailingmoe3` (build TurboQuant, release `b10269-1.5.1` o posterior), y porque la model card documenta una escalera de cuantizaciones desde 32,4 GB hasta 89,4 GB que permite ejecutar el modelo en equipos de consumo y estaciones con 48-128 GB de memoria.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con atención lineal (35 bloques KDA + 7 bloques gated MLA, intercalados 5:1) |
-| Parámetros totales | 124.414.211.552 (124,4 B) |
+| Arquitectura | MoE con atención lineal híbrida: 35 bloques KDA intercalados 5:1 con 7 bloques MLA con compuertas, sobre 512 expertos |
+| Parámetros totales | 124.414.211.552 (≈124 B) |
 | Parámetros activos | 5,1 B |
-| Longitud de contexto | no disponible (los ejemplos de ejecución usan `-c 32768`) |
-| Tipos de cuantización | GGUF: AD-Q5_K_M, AD-Q4_K_S, AD-IQ4_XXS, AD-IQ3_M, AD-IQ2_M, AD-IQ1_S (más controles `*_STOCK` y `*_FLAT`) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | No disponible de forma explícita en la información; el ejemplo de CLI usa `-c 32768` |
+| Tipos de cuantización | GGUF en cuantizaciones AD (Atomic Dynamic): AD-Q5_K_M, AD-Q4_K_S, AD-IQ4_XXS, AD-IQ3_M, AD-IQ2_M, AD-IQ1_S; además de ficheros de control `*_STOCK` y `*_FLAT` |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), con plantilla de chat Jinja embebida |
+| Formato de pesos | GGUF (llama.cpp), con imatrix; plantilla de chat incluida en el GGUF |
+| Precisión de componentes especiales | Router (`ffn_gate_inp`) y sesgo de expertos en F32; atención, compuertas KDA y experto compartido en Q8_0; `output` en F16 |
+| Tamaño del repositorio | 2.339,4 GB |
+| Repositorio base | inclusionAI/Ling-3.0-flash |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 124,4 B de parámetros con 5,1 B activos, construido sobre una columna vertebral de atención híbrida: 35 bloques de KDA (Kimi Delta Attention, atención lineal) intercalados con 7 bloques de MLA con compuerta en proporción 5:1. La capa MoE consta de 512 expertos. Los expertos enrutados representan el 97,1 % del total de pesos, lo que concentra el esfuerzo de compresión en esa parte de la red. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es un MoE de 124 B de parámetros totales con 5,1 B activos por token. La espina dorsal combina dos mecanismos de atención: 35 bloques KDA (atención lineal) intercalados en proporción 5:1 con 7 bloques MLA con compuertas, es decir, 42 bloques en total. La capa MoE consta de 512 expertos. Los expertos enrutados representan el 97,1 % de los pesos, lo que concentra la pérdida de precisión de la cuantización en esa parte mientras el resto se mantiene a alta precisión por un coste aproximado de 4 GB.
 
-El valor técnico diferencial de este repositorio es la cuantización AD (Atomic Dynamic), que distribuye los bits siguiendo tres ejes: por rol de tensor (el router `ffn_gate_inp` y el sesgo de expertos se mantienen en F32 para no alterar la selección de expertos; atención, compuertas KDA y experto compartido en Q8_0; `output` en F16), por proyección (dentro de los expertos, `down_proj` recibe más bits que `gate/up` por ser la mitad más sensible del SwiGLU) y por profundidad (los bloques MoE de los extremos —2, 3, 39, 40, 41— reciben más bits que los centrales). Los tensores no comprimidos suman unos 4 GB. Las mediciones de divergencia KL frente a BF16 se publican junto a los ficheros, con los controles correspondientes, para permitir su verificación.
+La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco documenta innovaciones de entrenamiento específicas más allá de la propia arquitectura híbrida KDA/MLA. La cuantización AD distribuye los bits intencionadamente en tres ejes: por rol del tensor (router y sesgo en F32, atención y compuertas en Q8_0, capa de salida en F16), por proyección (más bits a `down_proj` que a `gate/up`, por ser la mitad más sensible del SwiGLU) y por profundidad (más bits a los bloques MoE de los bordes, 2, 3, 39, 40 y 41, que a los centrales).
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla Jinja embebida en el GGUF.
-- Modo de razonamiento (thinking mode) integrado en la plantilla de chat.
-- Tool calling / function calling soportado por la plantilla incluida.
-- Razonamiento multi-paso orientado a flujos de agente (el autor comercializa una app de agentes compatible).
-- Capacidades multilingües: no documentadas en la información disponible.
-- No se documentan capacidades de visión, audio ni otras modalidades.
+- Generación de texto conversacional en un solo turno y en conversaciones multi-turno.
+- Modo de razonamiento explícito ("thinking mode"), incluido en la plantilla de chat embebida en el GGUF.
+- Llamada a herramientas (tool calling / function calling) según la plantilla de chat incluida.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en los metadatos del repositorio).
+- Ejecución local mediante llama.cpp.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Capacidades de visión y audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: con `-c 32768` y una cuantización AD-Q5_K_M (89,4 GB) puede mantener diálogos multi-turno extensos en una estación de trabajo con 128 GB de memoria unificada o dos GPU de 24 GB, sin depender de la nube.
-- Agente con herramientas en local: la plantilla incluye tool calling, lo que permite construir agentes que invoquen APIs o scripts mediante function calling ejecutados en el mismo equipo, útil en entornos con requisitos de privacidad.
-- Razonamiento con traza explícita: el thinking mode permite obtener cadenas de razonamiento intermedias para tareas de análisis, depuración de lógica o generación de explicaciones auditables.
-- Despliegue en estaciones Mac Studio: la cuantización AD-Q5_K_M encaja en 128 GB de memoria unificada, lo que habilita un modelo de 124 B en hardware de sobremesa sin GPU dedicada.
-- Servicio en GPU de 80 GB: con AD-IQ4_XXS (69,3 GB) el modelo cabe en una H100 o A100 de 80 GB, dejando margen para pesos y contexto compartiendo memoria, y permite atender peticiones concurrentes con llama.cpp.
-- Evaluación de técnicas de cuantización: los ficheros de control (`*_STOCK`, `*_FLAT`) y las métricas KL públicas permiten reproducir y comparar estrategias de asignación de bits en un MoE grande.
-- Prototipado con presupuesto de memoria reducido: AD-IQ2_M (49,1 GB) permite probar el modelo en equipos de 48 GB asumiendo una pérdida de calidad apreciable, útil para validar pipelines antes de escalar hardware.
+- Asistente conversacional local en estación de trabajo: con el archivo AD-Q5_K_M (89,4 GB) en un Mac Studio o dos RTX 4090, el modelo ofrece 124 B de capacidad con 5,1 B activos por token, lo que permite conversaciones fluidas sin depender de la nube para datos sensibles.
+- Agente con llamada a herramientas en local: la plantilla de chat del GGUF incluye tool calling, por lo que puede integrarse en un bucle de agente que consulte APIs internas o ejecute funciones del sistema sin tráfico saliente.
+- Generación asistida de código en un IDE con backend propio: el modo de razonamiento y la ventana de contexto configurable (el ejemplo usa 32.768 tokens) permiten dar contexto de repositorio y mantener el modelo en equipos con 64-96 GB de memoria.
+- Evaluación de cuantizaciones para ingeniería de producto: los ficheros de control `*_STOCK` y `*_FLAT` y las métricas KL publicadas permiten auditar si el ahorro de memoria elegido degrada la tarea concreta antes de desplegar en producción.
+- Investigación sobre métodos de cuantización: el repositorio sirve como caso de estudio reproducible al comparar la colocación por rol, proyección y profundidad frente al preset automático de llama-quantize sobre el mismo tamaño de archivo.
+- Servicio de chat en estaciones con una H100 o A100 de 80 GB: el archivo AD-IQ4_XXS ocupa 69,3 GB y deja margen para la caché de contexto, con una KL media de 0,0329.
+- Procesamiento por lotes en equipos de CPU o Apple silicon: existe un archivo `llama-turboquant-macos-arm64` y otro `-cpu` que permiten ejecutar la cuantización AD aunque el rendimiento sea menor.
+- Servicio multi-turno con contexto largo: al ser un MoE de 5,1 B activos, el coste por token es bajo respecto al total de parámetros, lo que hace viable mantener sesiones largas dentro de una huella de memoria fija.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí publica métricas de fidelidad de cuantización (divergencia KL media frente a BF16):
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares). Sí publica métricas de calidad de cuantización medidas como divergencia KL media frente a BF16, junto con la memoria recomendada y el tamaño del archivo:
 
-| Cuantización | Tamaño (GB) | KL media | Control | Tamaño control (GB) | KL control | Mejora |
-|---|---:|---:|---|---:|---:|---|
-| AD-Q5_K_M | 89,4 | 0,02420 | Q5_K_M_STOCK | 88,3 | 0,03509 | 31 % menor |
-| AD-Q4_K_S | 74,2 | 0,03178 | Q4_K_M_STOCK | 75,3 | 0,05121 | 38 % menor y más pequeño |
-| AD-IQ4_XXS | 69,3 | 0,03293 | IQ4_XS_STOCK | 66,4 | 0,05605 | 41 % menor |
-| AD-IQ3_M | 62,2 | 0,04810 | no disponible | — | — | — |
-| AD-IQ2_M | 49,1 | 0,08820 | no disponible | — | — | — |
-| AD-IQ1_S | 32,4 | 0,24520 | no disponible | — | — | — |
+| Memoria | Archivo | Tamaño | KL media |
+|---|---|---:|---:|
+| 128 GB (Mac Studio, 2x 4090) | AD-Q5_K_M | 89,4 GB | 0,0242 |
+| 96 GB | AD-Q4_K_S | 74,2 GB | 0,0318 |
+| 80 GB (H100, A100) | AD-IQ4_XXS | 69,3 GB | 0,0329 |
+| 64 GB | AD-IQ3_M | 62,2 GB | 0,0481 |
+| 48 GB | AD-IQ2_M | 49,1 GB | 0,0882 |
+| 32 GB | AD-IQ1_S | 32,4 GB | 0,2452 |
+
+El autor indica que, a igual tamaño, su diseño AD queda entre un 31 % y un 41 % más cerca de BF16 que lo que produce `llama-quantize` de forma automática. Esa afirmación se apoya en las mediciones publicadas en `AtomicChat/Ling-3.0-flash-GGUF-metrics`.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 89,4 GB (AD-Q5_K_M), 74,2 GB (AD-Q4_K_S), 69,3 GB (AD-IQ4_XXS), 62,2 GB (AD-IQ3_M), 49,1 GB (AD-IQ2_M), 32,4 GB (AD-IQ1_S). Pesos y contexto comparten memoria, por lo que hay que dejar margen adicional.
-- GPU recomendadas: H100 o A100 de 80 GB para AD-IQ4_XXS; dos RTX 4090 (48 GB en total no bastan para Q5, sí para IQ2_M) o Mac Studio de 128 GB para AD-Q5_K_M; DGX Spark (arm64) con soporte CUDA.
-- GPU de consumo: solo las cuantizaciones de 32-49 GB caben en configuraciones de 1-2 GPU de consumo, con degradación de calidad notable en IQ2_M e IQ1_S.
-- Opciones de despliegue: exclusivamente el fork `atomic-llama-cpp-turboquant` (release `b10269-1.5.1` o superior), con binarios precompilados para Linux x64 (CUDA 13.3/12.4, ROCm, Vulkan, CPU), Linux arm64 (DGX Spark), macOS Apple Silicon y Windows x64. No hay binario SYCL para GPU Intel; requiere compilación desde fuentes. Los ficheros no funcionan con llama.cpp upstream sin los bugfixes del fork.
-- Latencia y throughput: no disponibles. El modelo activa 5,1 B de parámetros por token, lo que reduce el coste computacional frente a un denso de 124 B, pero no se publican cifras medidas.
+- VRAM/memoria unificada estimada: desde 32 GB con AD-IQ1_S (último recurso, la KL media sube a 0,2452) hasta 128 GB con AD-Q5_K_M (opción por defecto recomendada).
+- Es necesario dejar margen por encima del tamaño del archivo, porque pesos y caché de contexto comparten memoria del sistema.
+- GPU recomendadas: H100 o A100 de 80 GB para AD-IQ4_XXS (69,3 GB); Mac Studio con 128 GB o dos RTX 4090 para AD-Q5_K_M; DGX Spark con archivo arm64 CUDA.
+- Cabe en GPU de consumo: RTX 4090 única solo con cuantizaciones muy agresivas o por debajo de 24 GB no hay nivel listo (el mínimo documentado es 32 GB); con dos RTX 4090 cubre el escalón de 128 GB.
+- Opciones de despliegue: llama.cpp con build TurboQuant de AtomicBot (release `b10269-1.5.1` o posterior), con binarios para Linux x64 CUDA 13.3 o 12.4, Linux arm64 CUDA (DGX Spark), ROCm, Vulkan, CPU, macOS Apple silicon y Windows x64 CUDA. La plantilla de chat se carga con `--jinja`.
+- Parámetros de muestreo recomendados por los autores: `temperature 0.6`, `top_p 0.95`, `top_k 20`.
+- Intel GPUs no están cubiertas: no hay archivo SYCL y esa ruta exigiría compilar desde fuentes.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks que permitan una comparación de rendimiento con alternativas. La comparación se limita a características estructurales:
+| Aspecto | Ling-3.0-flash (GGUF AD) | inclusionAI/Ling-3.0-flash (BF16) | Presets estándar llama-quantize (`*_STOCK`) |
+|---|---|---|---|
+| Parámetros totales | ≈124 B | ≈124 B | ≈124 B |
+| Parámetros activos | 5,1 B | 5,1 B | 5,1 B |
+| Arquitectura | MoE híbrido KDA + MLA, 512 expertos | Idéntica | Idéntica |
+| Tamaño de pesos | 32,4–89,4 GB según nivel AD | No disponible | Igual o cercano al nivel AD equivalente |
+| Calidad (KL frente a BF16) | 0,0242–0,2452 | Referencia (0) | 31–41 % peor que AD a igual tamaño, según el autor |
+| Licencia | MIT | MIT | MIT |
+| Requisitos de ejecución | Build TurboQuant de llama.cpp | Formato original (no GGUF) | llama.cpp upstream |
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato disponible |
-|---|---|---|---|---|---|
-| Ling 3.0 flash (este repo) | 124,4 B | 5,1 B | no disponible | MIT | GGUF (fork TurboQuant) |
-| Ling 3.0 flash (base) | 124,4 B | 5,1 B | no disponible | no disponible | safetensors (inclusionAI) |
-| Alternativas de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han encontrado en la información proporcionada comparativas con otros modelos de terceros de tamaño o categoría similares; los únicos puntos de comparación documentados son el modelo base en BF16 y los ficheros de control del propio autor.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un fork: los GGUF requieren el build `atomic-llama-cpp-turboquant`; llama.cpp upstream incluye `bailingmoe3` pero sin los bugfixes del autor, por lo que la ejecución con la versión estándar puede fallar o dar resultados incorrectos.
-- Calidad degradada en cuantizaciones bajas: el propio autor advierte que a partir de AD-IQ2_M (49,1 GB) la calidad empieza a resentirse y que AD-IQ1_S (32,4 GB) es "último recurso" con daño real esperado (KL 0,2452).
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos, agravado por la compresión en cuantizaciones agresivas.
-- Idiomas soportados no documentados: no se puede garantizar el rendimiento en castellano ni en otros idiomas distintos del inglés sin evaluación propia.
-- Sesgos: no documentados.
-- Longitud de contexto no especificada: los ejemplos usan 32 768 tokens, pero se desconoce el máximo nativo del modelo base.
-- Licencia: el repositorio de cuantización declara MIT, pero conviene verificar la licencia del modelo base `inclusionAI/Ling-3.0-flash` antes de un uso comercial, ya que la información disponible no la detalla.
-- Sin soporte SYCL: las GPU Intel no tienen binario precompilado.
-- Ausencia de benchmarks de tareas: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares que permitan validar la calidad más allá de la fidelidad a BF16.
+- Los archivos requieren una build TurboQuant de llama.cpp con correcciones al soporte `bailingmoe3`; con llama.cpp upstream pueden aparecer defectos no documentados.
+- Los tests documentados por el autor cubren el flujo por línea de comandos, no la compatibilidad con la aplicación Atomic Chat.
+- Los niveles por debajo de AD-IQ2_M degradan la calidad de forma sustancial: la KL media pasa de 0,0882 a 0,2452 en AD-IQ1_S, que el autor califica como "último recurso, espera daño real".
+- Los ficheros sin prefijo `AD-` (`*_STOCK`, `*_FLAT`) son controles de verificación y no deben usarse en producción.
+- No hay datos publicados de sesgos, idiomas soportados, benchmarks estándar de tareas ni rendimiento en throughput/latencia en la información disponible.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; el modo de razonamiento no elimina este riesgo.
+- Restricciones de licencia: MIT permite uso comercial y modificación con atribución; conviene verificar la licencia del modelo base inclusionAI/Ling-3.0-flash de forma independiente.
+- El repositorio ocupa 2.339,4 GB por contener todos los niveles y los controles; descargar solo el archivo necesario.
+- En cuantizaciones de 2 bits o menos, el enrutado de expertos puede verse afectado si se usan herramientas distintas de las del build TurboQuant, ya que el router se mantiene en F32 para evitar justamente ese fallo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AtomicChat/Ling-3.0-flash-GGUF
+- Repositorio GGUF: https://huggingface.co/AtomicChat/Ling-3.0-flash-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash
 - Métricas de cuantización: https://huggingface.co/datasets/AtomicChat/Ling-3.0-flash-GGUF-metrics
-- Fork de llama.cpp con TurboQuant: https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant
-- Release de binarios `b10269-1.5.1`: https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant/releases/b10269-1.5.1
+- Release de llama.cpp TurboQuant: https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant/releases/b10269-1.5.1
 - Aplicación Atomic Chat: https://atomic.chat/
-- Repositorio de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
 - Discord: https://discord.gg/8wGSsvmg4V
-- X (Twitter): https://x.com/atomic_chat_hq
+- X/Twitter: https://x.com/atomic_chat_hq
+- API externa: https://aimlapi.com/models/ling-3-0-flash

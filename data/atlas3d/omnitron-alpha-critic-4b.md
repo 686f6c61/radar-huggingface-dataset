@@ -2,106 +2,93 @@
 
 ## Resumen
 
-Omnitron-Alpha-Critic-4B es un adaptador LoRA de 61 MB entrenado por Atlas3D sobre el modelo base Qwen/Qwen3.5-4B. Su funcion es actuar como critico verificador: dada una tarea (codigo o matematicas) y una respuesta candidata, estima si la solucion es correcta o incorrecta, con el objetivo de habilitar enrutamiento condicionado por critico (critic-gated routing) en pipelines de generacion.
+Omnitron-Alpha-Critic-4B es un adaptador LoRA publicado por Atlas3D sobre el modelo base Qwen/Qwen3.5-4B, diseñado como un crítico binario de riesgo de bugs en una sola token: puntúa una solución candidata calculando la diferencia de logits entre los tokens "YES" (id 13602) y "NO" (id 8725). El adaptador ocupa unos 61 MB (30.474.240 parámetros entrenables, r=16, lora_alpha=32, 200 proyecciones lineales) y se fusiona directamente en el modelo base mediante PyTorch, transformers y safetensors, sin dependencia de PEFT.
 
-El adaptador se entrena exclusivamente sobre 645 completions generadas por Qwen3.5-4B en cuantizacion Q4_K_M en los conjuntos HumanEval, MBPP-Sanitized y MATH-500. La model card es inusualmente honesta: documenta explicitamente que el adaptador no supera de forma consistente a Qwen/Qwen3.5-4B en BF16, ni en generadores Qwen3.5 mas grandes (9B, 27B, 35B-A3B), ni en slices prompt-disjoint clean/noisy/preselected. Varias de las afirmaciones pre-registradas del autor aparecen marcadas como "falsified".
+Su relevancia es fundamentalmente metodológica. Atlas3D lo publica y mantiene en abierto como artefacto reproducible de resultado negativo: su actualización de falsificación ciega posterior al lanzamiento documenta que el adaptador no supera de forma consistente al Qwen/Qwen3.5-4B preentrenado en la generación BF16, en generadores Qwen3.5 más grandes ni en 17 de 18 particiones disjuntas de prompt. La propia model card advierte explícitamente de que no debe usarse para verificación entre generadores ni para enrutado en producción.
 
-Es relevante ahora por su enfoque metodologico: la model card incluye condiciones binarias de falsacion (kill conditions) y un ledger de verificacion, lo que lo convierte en un caso de estudio sobre evaluacion rigurosa de adaptadores criticos. No obstante, su utilidad practica en produccion esta limitada por los propios resultados negativos reportados.
+El contexto citado procede íntegramente de la model card y la información de Hugging Face; los datos no cubiertos se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen/Qwen3.5-4B (200 modulos r=16, alpha=32) |
-| Parametros totales | 30.474.240 (adaptador LoRA); base Qwen3.5-4B no especificado en la informacion |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1280 tokens por defecto en el loader (`max_tokens=1280`) |
-| Tipos de cuantizacion | Entrenado sobre completions Q4_K_M; cuantizaciones del adaptador no disponibles |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, 60.993.080 B, sha256: 65379c3b...) |
+| Arquitectura | LoRA sobre transformer Qwen/Qwen3.5-4B (r=16, lora_alpha=32, 200 proyecciones lineales) |
+| Parametros totales | 30.474.240 parámetros entrenables (adaptador; base Qwen3.5-4B aparte) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la info del adaptador; el script de inferencia limita a 1280 tokens y recorta prompts a 1800 caracteres y soluciones a 2600 |
+| Tipos de cuantizacion | Entrenado sobre salidas Q4_K_M; cuantizaciones del adaptador no verificadas |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adapter_model.safetensors, 60.993.080 bytes) + adapter_config.json |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA con 200 modulos de rango 16 y alpha 32, que se fusionan sobre Qwen/Qwen3.5-4B mediante `load_critic.py`. El modelo base Qwen3.5-4B emplea una arquitectura hibrida con atencion y capas DeltaNet (se menciona "KV+DeltaNet prefix cache" en la model card). El adaptador anade 30.474.240 parametros entrenables sobre el modelo base.
+El adaptador es un LoRA estándar (r=16, alpha=32) aplicado a 200 proyecciones lineales del modelo base (down_proj, gate_proj, in_proj_qkv, in_proj_z, k_proj, o_proj, out_proj, q_proj, up_proj, v_proj). El uso previsto es de clasificación binaria de un solo token: la puntuación de riesgo se obtiene como logit("YES") − logit("NO"). El repo incluye load_critic.py, un cargador sin PEFT que fusiona el LoRA en FP32 y lo vuelve a convertir al dtype del modelo base (BF16 por defecto).
 
-El entrenamiento se realizo unicamente sobre 645 completions generadas por Qwen3.5-4B en cuantizacion Q4_K_M, procedentes de HumanEval, MBPP-Sanitized y MATH-500. No se reporta RLHF ni DPO. El adaptador se evalua como critico binario (correcto/incorrecto) mediante AUROC macro. Se mencionan experimentos A1-A5 y B1-B2: evaluacion con prompt omitido, prefijos parciales (25%, 50%), slices prompt-disjoint, generadores mas grandes y LoRAs suffix-only de 48 tokens. El loader recorta prompts a 1800 caracteres y candidatos a 2600 caracteres, y trunca secuencias a 1280 tokens.
+El entrenamiento se realizó únicamente sobre 645 completions generadas en Q4_K_M por Qwen3.5-4B a partir de HumanEval, MBPP-Sanitized y MATH-500, con etiquetas binarias passa/no pasa y sin código de tests ocultos en los prompts. El repositorio incorpora evidencia de falsificación ciega (prompt omission, truncado a los últimos 64 tokens, transferencia BF16/entre escalas, particiones disjuntas de prompt) y un archivo SHA256SUMS.txt. Los pesos no cambiaron entre commits; la información sobre innovaciones como decodificación especulativa o attention linear no está disponible.
 
 ## Capacidades
 
-- Verificacion de soluciones de codigo (Python) y matematicas de competicion: estima correccion de una respuesta candidata dada la tarea.
-- Critico binario con salida de puntuacion para enrutamiento condicionado (critic-gated routing).
-- Deteccion de errores en trazas completas: macro AUROC de 0.7593 en los ultimos 64 tokens (frente a 0.5531 del modelo base sin adaptador).
-- Evaluacion bajo prompt omitido: macro AUROC 0.8106 (frente a 0.8133 con prompt).
-- Analisis de prefijos parciales: AUROC cercano al azar en prefijos del 25% y 50% (0.508 y 0.515).
-- Soporte de tool calling: no disponible.
-- Capacidades multilingues: solo ingles (en).
-- Modo thinking, vision o audio: no disponible.
+- Clasificación binaria de riesgo de bug en una solución candidata de código o matemáticas (salida YES/NO por logit).
+- Verificación de respuestas generadas por el propio Qwen3.5-4B (diseño original, pero su generalización está falsificada según la evidencia del autor).
+- Reproducción de experimentos de falsificación: omisión de prompt, truncado de cola, transferencia entre genes y particiones disjuntas.
+- Integración directa con Qwen/Qwen3.5-4B en BF16 sin PEFT.
+- No hay soporte documentado de tool calling, agentes, visión, audio, thinking mode ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Verificacion de soluciones en pipelines de generacion de codigo: el adaptador puede puntuar candidatos generados por Qwen3.5-4B en Q4_K_M para descartar respuestas incorrectas antes de devolverlas al usuario, aprovechando su AUROC de 0.7593 en la cola de la traza.
-- Enrutamiento condicionado por critico: en un sistema con varios generadores, el critico decide si una respuesta requiere regeneracion o escalado a un modelo mayor, aunque la model card advierte que la ventaja no se generaliza a generadores mas grandes.
-- Filtrado de candidatos en evaluacion de matematicas de competicion (MATH-500): puntuar respuestas antes de calcular exactitud final para reducir coste de evaluacion.
-- Analisis postmortem de fallos: la model card menciona tags de "postmortem" y "falsification", orientados a auditar por que un generador produce respuestas incorrectas.
-- Investigacion sobre calibracion de criticos: como referencia metodologica para disenar evaluaciones con kill conditions binarias y ledger de verificacion.
-- Deteccion de prefijos erroneos en cache KV: el adaptador se uso para estudiar si el sufijo de 48 tokens lee estado de la cache KV+DeltaNet del generador (resultado: overlap del 0% con el wrapper token-0, afirmacion falsada).
-- Prototipado de verificadores suffix-only: los experimentos B1 comparan LoRAs de sufijo de 48 tokens frente al control pretrained (resultado: los LoRAs entrenados puntuan por debajo del stock).
+- Investigación de criticidad reproducible: usar el adaptador como banco de pruebas para estudiar cuándo un LoRA crítico de una token realmente aporta señal frente al modelo base; adecuado porque incluye evidencia de falsificación y script de carga sin dependencias.
+- Auditoría de resultados negativos: replicar las comprobaciones de prompt omission y truncado para validar el procedimiento experimental en nuevos dominios; el repositorio contiene los datos de referencia.
+- Docencia sobre ingeniería de evaluación: demostrar el impacto de intervenciones ciegas en un AUROC macro (0,8133 → 0,8106 al omitir el prompt) con un caso real y ligero (61 MB).
+- Desarrollo de pipelines de verificación: punto de partida para experimentos propios de critic routing en entornos controlados, con la advertencia de no desplegarlo en producción sin validación adicional.
+- Estudio de eficiencia energética: comparar la telemetría NVML de GPU documentada en la evidencia con mediciones propias de sistema completo (limitación declarada: solo se midió energía de la placa GPU, per arXiv:2312.02741).
+- Reproducibilidad en CI: verificar la integridad de pesos y scripts con SHA256SUMS.txt antes de reentrenar o comparar con nuevas variantes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Adaptador | Qwen3.5-4B pretrained | Notas |
+Según la evidencia de falsificación publicada por el autor (no son benchmarks clásicos de MMLU/HumanEval, sino resultados de AUROC macro en evaluaciones ciegas):
+
+| Prueba | Adaptador | Base Qwen/Qwen3.5-4B (matched) | Notas |
 |---|---|---|---|
-| Macro AUROC con prompt (A1/A2, n=234) | 0.8133 | no disponible | Q4_K_M, held-out |
-| Macro AUROC prompt omitido | 0.8106 | no disponible | Delta -0.0027 |
-| Macro AUROC ultimos 64 tokens | 0.7593 | 0.5531 | Ventaja clara en cola |
-| AUROC prefijo 25% | 0.508 | no disponible | Cerca del azar |
-| AUROC prefijo 50% | 0.515 | no disponible | Cerca del azar |
-| AUROC BF16 matched (A3) | 0.5182 | 0.6400 | Pretrained superior |
-| AUROC BF16 same-prompt (A3) | 0.3889 | 0.6333 | Pretrained superior |
-| Generadores 9B/27B/35B-A3B (A4) | sin ganancia significativa | no disponible | Pooled p=0.134, 0/6 slices significativos |
-| OOF PPV (A4) | 28.89% | 31.46% | Pretrained superior |
-| Slices prompt-disjoint (A5) | inferior en 17/18 | superior | 3/4 clean, 14/14 noisy |
-| Suffix-only 48 tokens (B1, n=791) | 0.6030 Z CV / 0.5309 Z LODO | 0.6603 Z | Stock superior |
-| Energia GPU-board (NVML) | -18.7% J/pass, ~11.3 J/check | 48.91 J/req (B1) | Solo telemetria GPU, no wall-PDU |
+| Prompt omission | 0,8106 AUROC macro | 0,8133 AUROC macro | Degradación de −0,0027; el prompt no aporta señal |
+| Truncado a últimos 64 tokens | 0,7593 AUROC macro | No disponible | Retiene rendimiento sin contexto completo |
+| A3 (BF16, same-prompt) | 0,3889 vs 0,6333 | 0,6400 vs 0,6400 | El adaptador no supera al base |
+| A4 (generadores Qwen3.5 9B/27B/35B-A3B) | 0/6 slices significativos, p=0,134 | PPV más alto del base (31,46% vs 28,89%) | Sin ventaja consistente |
+| A5 (particiones disjuntas de prompt) | Falla en 17/18 | — | Generalización falsificada |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa ~61 MB; el modelo base Qwen3.5-4B en BF16 requiere aproximadamente 8 GB de VRAM, y en Q4_K_M alrededor de 2.5-3 GB (estimacion estandar para 4B, no reportada en la model card).
-- GPU recomendadas: no especificadas en la informacion; por tamano del base, cabe en RTX 3060/4060 (8-12 GB) en cuantizacion y en A100/H100 para BF16.
-- Cabe en GPU consumer: si, en GPUs de 8 GB o mas con cuantizacion Q4_K_M; en BF16 requiere ~8 GB.
-- Opciones de despliegue: `load_critic.py` (wrapper propio del autor) sobre transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI. La model card advierte que la inferencia en CPU, las fusiones con base cuantizada y la deriva de API de transformers no estan verificadas.
-- Latencia y throughput: no disponibles. Se reportan estimaciones de energia GPU-board (~11.3 J/check, 12.69 J/req vs. 48.91 J/req en B1) pero no latencias.
+- VRAM estimada: ~8 GB para los pesos BF16 de Qwen/Qwen3.5-4B más activaciones y KV; el adaptador añade ~61 MB. Inferencia en CPU y cuantizaciones no verificadas.
+- GPU recomendadas: cualquier GPU con ~8–10 GB o más (el script usa cuda:0 y bfloat16 por defecto); modelos como A100, H100 o RTX 4090 son sobredimensionados para esta tarea.
+- Consumer GPU: cabe en GPUs de 8–10 GB como RTX 3060 12GB o RTX 3070/4060 Ti (estimación a partir del tamaño de los pesos base en BF16).
+- Despliegue: carga directa con PyTorch + transformers + safetensors mediante load_critic.py (sin PEFT). No hay integración documentada con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; solo se menciona que la fusión bajo el wrapper token-0 produce 0% de reutilización de prefijo KV+DeltaNet con generador congelado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Omnitron-Alpha-Critic-4B | 30,47 M (LoRA) sobre Qwen3.5-4B | 1280 tokens (loader) | Critico verificador | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-4B | 4B (base) | no disponible | Generador general | no disponible en la informacion | Hugging Face |
-| Qwen3.5-9B / 27B / 35B-A3B | 9B / 27B / 35B-A3B | no disponible | Generadores mayores | no disponible en la informacion | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Estado |
+|---|---|---|---|---|---|---|
+| Omnitron-Alpha-Critic-4B | LoRA crítico binario (1 token) | 30,4 M entrenables | No disponible | Inferior o igual al base en evidencia publicada (A3 0,3889 vs 0,6333) | Apache-2.0 | Experimento negativo reproducible |
+| Qwen/Qwen3.5-4B | Modelo base denso | ~4B | No disponible | Base de referencia; superior en A3 y A4 | Apache-2.0 | Producción viable |
+| Verificadores/traductores de recompensa tipo critic LoRA de código | LoRA domain-specific | Variable | Variable | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otros criticos o verificadores de la misma categoria en la informacion proporcionada. La comparativa disponible es contra el propio modelo base y generadores mayores de la familia Qwen3.5, donde el adaptador no muestra ventaja consistente.
+No se dispone de datos públicos comparativos de otros críticos LoRA comparables en la información proporcionada. La única alternativa evaluada por el autor es el propio Qwen/Qwen3.5-4B, frente al que el adaptador no obtiene ventaja.
 
 ## Limitaciones y advertencias
 
-- La model card declara `certifies_zero_unknowns: false`: pasar checks held-out, cross-GPU o Leave-One-Domain-Out no certifica ausencia de atajos ocultos.
-- Sin garantia de verificacion en produccion ni cross-generator: entrenado solo sobre 645 completions Q4_K_M de Qwen3.5-4B; no establece ventaja consistente sobre el base en BF16 ni en generadores 9B/27B/35B-A3B.
-- Afirmaciones falsadas: el adaptador no supera al base en BF16 (0.5182 vs. 0.6400 matched; 0.3889 vs. 0.6333 same-prompt), no generaliza a generadores mayores (pooled p=0.134), y pierde en 17/18 slices prompt-disjoint.
-- Cache KV+DeltaNet: el wrapper token-0 no reutiliza la cache del generador (overlap 0%, afirmacion falsada).
-- LoRAs suffix-only de 48 tokens: puntuan por debajo del stock pretrained (0.6030 Z CV / 0.5309 Z LODO vs. 0.6603 Z).
-- Energia: todas las cifras son telemetria NVML de GPU-board; no se midio energia de sistema completo (GPU+CPU+DRAM+PSU) en wall PDU.
-- Descomposicion de cues incompleta: AUROC macro igual bajo omision de prompt puede ocultar cambios de ranking por item; veredicto A3 pre-registrado es INCONCLUSIVE.
-- Fronteras no testadas: familias no-Qwen3.5, backbones mayores (27B), dominios fuera de Python y matematicas de competicion (SQL, C++/CUDA, tool calling, QA cientifica), inyeccion adversaria en prompts/comentarios, ruido en test-suites con etiquetas debiles.
-- Loader con recortes duros: prompts a 1800 caracteres, candidatos a 2600 caracteres, secuencias a 1280 tokens; no fija revision del modelo base; inferencia CPU y fusiones cuantizadas no verificadas.
-- Idioma: solo ingles.
-- Uso comercial: licencia apache-2.0 permite uso comercial, pero el rendimiento reportado no respalda su uso en produccion sin validacion propia.
-- Riesgo de alucinacion del critico: AUROC cercano al azar en prefijos cortos (25%/50%) indica que la senal depende de la traza completa.
+- La model card prohíbe explícitamente su uso para verificación entre generadores y para enrutado en producción.
+- La evidencia de falsificación muestra que el adaptador no supera al Qwen/Qwen3.5-4B preentrenado en BF16 (A3), en generadores mayores (A4) ni en 17/18 particiones disjuntas de prompt (A5).
+- `certifies_zero_unknowns: false`: no garantiza conocimiento completo del dominio.
+- Entrenado solo sobre 645 completions propias en Q4_K_M de HumanEval, MBPP-Sanitized y MATH-500; la distribución y volumetría son muy limitadas, lo que explica la falta de generalización.
+- No probado en dominios no Python/matemáticos, familias no Qwen3.5, backbones verificadores mayores (27B), inyección adversarial en comentarios/prompts ni test suites con etiquetas ruidosas.
+- Limitación de idioma: solo inglés, y en un dominio técnico restringido.
+- La licencia Apache-2.0 permite uso comercial del componente, pero la evidencia de rendimiento desaconseja cualquier uso productivo.
+- load_critic.py no fija un commit SHA del modelo base Qwen/Qwen3.5-4B, lo que compromete la reproducibilidad exacta.
+- La energía reportada corresponde solo a telemetría NVML de placa GPU (arXiv:2312.02741), sin medición completa de sistema (CPU, DRAM, PSU).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Atlas3D/Omnitron-Alpha-Critic-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper referenciado (arxiv:2312.02741): https://arxiv.org/abs/2312.02741
-- Evidencia de falsacion post-release: `post_release_falsification_evidence_20261208.json` (referenciado en la model card, sin URL directa disponible)
-- Script de carga: `load_critic.py` (referenciado en la model card, sin URL directa disponible)
+- [Hugging Face: Atlas3D/Omnitron-Alpha-Critic-4B](https://huggingface.co/Atlas3D/Omnitron-Alpha-Critic-4B)
+- [Revisión inicial (a6fcabf6)](https://huggingface.co/Atlas3D/Omnitron-Alpha-Critic-4B/tree/a6fcabf6e361399188fdc12bb2d48d79e5623c94)
+- Modelo base: Qwen/Qwen3.5-4B (referenciado en la model card; no se proporciona URL directa en la información)
+- Paper citado: arXiv:2312.02741 (referenciado para la medición energética)

@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`sri891/my-finetuned-model` es un modelo de generacion de texto derivado de `Qwen/Qwen2.5-0.5B-Instruct` mediante un ajuste fino con LoRA (rango 16, alpha 32, cuantizacion 4-bit NF4) sobre un conjunto de datos propio de 40 filas denominado `kaveri_kirana_items_train_40.jsonl`. El autor, el usuario `sri891`, lo publica bajo licencia Apache 2.0 con la libreria `transformers` y la tarea `text-generation`.
+`sri891/my-finetuned-model` es un ajuste fino mediante LoRA del modelo `Qwen/Qwen2.5-0.5B-Instruct`, creado por el usuario `sri891` y alojado en Hugging Face. Se trata de un adaptador de bajo rango (rank 16, alpha 32, cuantización 4-bit NF4) entrenado sobre un dataset personalizado denominado `kaveri_kirana_items_train_40.jsonl`, orientado a la generación de conversación en el dominio de artículos de tienda kirana.
 
-El repositorio se encuentra en estado de staging: la model card indica que el entrenamiento en GPU esta despachado pero no completado, y que los pesos `.safetensors` definitivos se subiran automaticamente al finalizar el worker. En el momento de la consulta el modelo acumula 0 descargas y 0 likes, y no declara idiomas soportados.
+El proyecto se presenta como un entorno de entrenamiento BYOC (bring your own compute) gestionado por la plataforma Kaveri, con el modelo base de 0,5 mil millones de parámetros y una ventana de contexto de 32 768 tokens heredada de Qwen2.5. A fecha de la ficha, el entrenamiento figura como «staging-pending-gpu»: los pesos finales en safetensors no están publicados y el repositorio contiene la plantilla de model card y los ficheros de configuración del proceso de entrenamiento.
 
-Su relevancia es limitada y de caracter experimental: se trata de un adaptador LoRA de muy bajo presupuesto de computo (Kaggle Spot T4) sobre un modelo base de 0,5 mil millones de parametros, con un dataset de 40 ejemplos. Resulta util como plantilla reproducible de pipeline BYOC (bring your own compute) con controles de privacidad DPDP, no como un modelo listo para produccion.
+Es relevante como caso de estudio de un flujo de ajuste fino LoRA reproducible y de bajo coste sobre GPU consumer (Kaggle T4), con controles de privacidad (redacción de PII conforme al DPDP indio) y una declaración de conformidad con el EU AI Act, aunque su utilidad práctica en producción queda condicionada a la publicación efectiva de los pesos entrenados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) con adaptador LoRA |
-| Parametros totales | No disponible (modelo base de 0,5B; el adaptador LoRA no se cuantifica en la informacion) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Entrenamiento en 4-bit NF4; exportacion prevista en `model.safetensors` (float16 en el ejemplo de inferencia) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (rank 16, alpha 32) |
+| Parametros totales | no disponible (modelo base Qwen2.5-0.5B-Instruct: ~0,49B; adaptador entrenable de bajo rango) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha (modelo base Qwen2.5-0.5B-Instruct: 32 768 tokens) |
+| Tipos de cuantizacion | 4-bit NF4 para entrenamiento LoRA; exportación objetivo en safetensors float16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (pesos completos tras el merge); el repositorio incluye `Modelfile` para Ollama y `chat_template.jinja` |
+| Formato de pesos | safetensors (pesos completos fusionados; no publicados todavía) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de 0,5 mil millones de parametros, y aplica un ajuste fino con LoRA de rango 16 y alpha 32 sobre pesos cuantizados en 4-bit NF4. El entrenamiento se configura a 3 epocas sobre el dataset `kaveri_kirana_items_train_40.jsonl`, de 40 filas, con un filtro de PII basado en la comprobacion de Verhoeff de 12 digitos (0 tokens redactados segun el informe del autor).
+El modelo parte de `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only de aproximadamente 0,49 mil millones de parámetros con atención causal estándar. Sobre esa base se aplica un ajuste fino con LoRA de rango 16 y alpha 32, cuantizado en 4-bit NF4 (QLoRA), lo que reduce el consumo de memoria durante el entrenamiento a los requisitos propios de una GPU T4 de Kaggle. El entrenamiento se configura a 3 épocas con el motor BYOC de Kaveri y exporta los pesos completos fusionados (`model.safetensors`) al finalizar.
 
-El pipeline se ejecuta mediante el script `train_byoc.py` sobre un Kaggle Spot T4 GPU, con un motor denominado Kaveri Crash-Immune BYOC Engine. El repositorio incluye artefactos de gobernanza y trazabilidad (`trust_certificate.json`, `bla_defense_certificate.json`, `EU_AI_ACT_MODEL_CARD.md`, `byoc_sync_manifest.json`, `dataset_filter_report.json`) y una firma `BLA-MODEL-SHIELD-2D0878558E636667`. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; el modelo base Qwen2.5-0.5B-Instruct si incorpora ajuste por instrucciones en su origen, pero este adaptador no detalla su procedimiento.
+El dataset utilizado es un JSONL personalizado de 40 filas (`kaveri_kirana_items_train_40.jsonl`), sometido a un proceso de redacción de PII mediante validación Verhoeff para identificadores de 12 dígitos; la model card indica 0 filas y 0 tokens PII redactados, lo que sugiere que el archivo se encontraba vacío o no cargado en el momento de la sincronización. No se documentan datos de RLHF, DPO ni composición lingüística del corpus. El repositorio incluye además una firma contrarrestante BLA (`BLA-MODEL-SHIELD-2D0878558E636667`) y una declaración de conformidad con el EU AI Act.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct, heredada del modelo base.
-- Razonamiento basico y respuesta a instrucciones de un solo turno o multi-turno, limitado por el tamano de 0,5B.
-- Generacion de codigo y matematicas sencillas, acotada al rendimiento del modelo base.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende del modelo base, no se documenta en este adaptador).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor no declara idiomas soportados.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
-- Integracion con Ollama mediante el `Modelfile` incluido en el repositorio.
+- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Ajuste orientado al dominio de artículos de tienda kirana, según el nombre del dataset de entrenamiento.
+- Compatibilidad con el template de chat de Qwen2.5 (`chat_template.jinja` incluido).
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think) específicas para este adaptador.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado de pipelines de ajuste fino LoRA en entornos BYOC: el repositorio sirve como plantilla reproducible para ejecutar `train_byoc.py` en una GPU T4 gratuita y validar el flujo completo de entrenamiento, merge de adaptadores y publicacion en Hugging Face.
-- Clasificacion o etiquetado de un catalogo de productos de tienda de proximidad (kirana): el dataset de 40 filas sugiere un caso de dominio muy acotado; el modelo podria usarse para generar descripciones breves o normalizar nombres de articulos si el ajuste se completa.
-- Demostracion de controles de privacidad DPDP: los artefactos de limpieza de PII (Verhoeff 12 digitos) permiten ilustrar un flujo de anonimizacion antes del entrenamiento en un contexto regulatorio indio.
-- Chatbot de baja latencia en dispositivos con recursos limitados: al derivar de un modelo de 0,5B, puede ejecutarse en CPU o en GPU consumer con cuantizacion, adecuado para asistentes simples sin requisitos de razonamiento complejo.
-- Evaluacion comparativa de adaptadores LoRA: util como caso de estudio para medir el efecto de 3 epocas y rango 16 sobre un dataset minimo frente al modelo base sin ajustar.
-- Generacion de texto auxiliar en scripts de automatizacion (resumenes cortos, reformulacion de mensajes) donde no se requiere alta precision y se prioriza el coste cero de computo.
+- Asistente de catálogo para tiendas de barrio: el modelo puede responder consultas sobre productos, precios y disponibilidad si el ajuste LoRA sobre el dataset kirana se completa; su tamaño reducido permite desplegarlo en hardware modesto.
+- Clasificación o normalización de nombres de artículos en un inventario: dado el dominio del dataset, su uso natural es mapear descripciones informales a categorías de producto consistentes.
+- Prototipado rápido de chatbots con plantilla de chat de Qwen2.5: el repositorio incluye `chat_template.jinja` y un `Modelfile`, lo que facilita probar el flujo con Ollama o transformers antes de integrar en producción.
+- Evaluación de pipelines BYOC de entrenamiento LoRA: sirve como plantilla reproducible (`train_byoc.py`) para equipos que quieran validar ajuste fino QLoRA en GPU T4 gratuita de Kaggle.
+- Generación de respuestas cortas de bajo coste en entornos edge: con 0,5B parámetros base, es viable en CPU o GPU consumer tras cuantización a GGUF.
+- Base para derivaciones adicionales de otros dominios: el adaptador LoRA puede reutilizarse como punto de partida y reentrenarse con otros datasets de 40 filas siguiendo el mismo pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en float16 para un modelo de 0,5B (0,5B x 2 bytes), y menos de 1 GB con cuantizacion de 4 u 8 bits; el adaptador LoRA anade una sobrecarga minima.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el propio autor entrena en una Kaggle Spot T4. Tambien cabe en CPU.
-- Cabe en GPU consumer: si, en RTX 3060, RTX 4060, RTX 4090 y similares, con margen amplio.
-- Opciones de despliegue: `transformers` (ejemplo incluido en la model card), Ollama mediante el `Modelfile` del repositorio, y potencialmente llama.cpp o vLLM si se exporta a GGUF o se sirve el modelo completo tras el merge.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Entrenamiento: GPU T4 de Kaggle (16 GB VRAM) en configuración QLoRA 4-bit NF4, según la model card.
+- Inferencia en float16: entorno de 1,5-2 GB de VRAM para el modelo base fusionado de 0,5B parámetros más overhead del runtime.
+- Inferencia en 4-bit (GGUF Q4): aproximadamente 0,4-0,6 GB de memoria, apto para CPU y GPU consumer básicas (RTX 3050, RTX 4060, incluso Raspberry Pi 5 con llama.cpp).
+- GPU recomendadas: cualquier GPU con >=4 GB VRAM para float16; T4, A100 y H100 para despliegue servido con throughput alto.
+- Opciones de despliegue: transformers (según quickstart), llama.cpp/GGUF tras conversión, Ollama (hay `Modelfile`), vLLM y TGI para serving compatible con el formato Qwen2.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| sri891/my-finetuned-model | 0,5B (base Qwen2.5-0.5B-Instruct) + LoRA | No disponible | Apache 2.0 | Staging, entrenamiento pendiente |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32K (segun documentacion del modelo base) | Apache 2.0 | Publicado y estable |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun documentacion del modelo base) | Apache 2.0 | Publicado y estable |
-| SmolLM2-360M-Instruct | 360M | 8K (segun documentacion del modelo) | Apache 2.0 | Publicado y estable |
-
-El adaptador no aporta ventajas medibles frente al modelo base Qwen2.5-0.5B-Instruct, que ya esta disponible y con pesos completos; su interes es exclusivamente metodologico (pipeline BYOC y trazabilidad). Los datos de contexto de los modelos comparables provienen de la documentacion publica de sus respectivos proyectos y no de la informacion proporcionada en esta ficha.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `sri891/my-finetuned-model` | ~0,49B (base) + LoRA | no disponible (base: 32 768) | Apache 2.0 | Staging, pesos no publicados | Ajuste LoRA sobre Qwen2.5-0.5B-Instruct |
+| `Qwen/Qwen2.5-0.5B-Instruct` | ~0,49B | 32 768 | Apache 2.0 | Publicado | Modelo base oficial, benchmarks publicados |
+| `Qwen/Qwen2.5-1.5B-Instruct` | ~1,54B | 32 768 | Apache 2.0 | Publicado | Misma familia, mayor capacidad y consumo |
+| `HuggingFaceTB/SmolLM2-360M-Instruct` | ~0,36B | 8 192 | Apache 2.0 | Publicado | Alternativa de tamaño similar para entornos edge |
 
 ## Limitaciones y advertencias
 
-- Estado incompleto: la model card indica que el entrenamiento esta despachado pero no finalizado; los pesos `.safetensors` definitivos pueden no estar disponibles o no corresponder al adaptador entrenado.
-- Dataset extremadamente pequeno (40 filas): alto riesgo de sobreajuste y de degradacion del rendimiento general del modelo base.
-- Riesgo de alucinacion elevado, agravado por el tamano de 0,5B y por un ajuste fino con tan pocos ejemplos.
-- Idiomas no declarados: no hay garantia de comportamiento multilingue; se recomienda asumir ingles o el idioma predominante del dataset.
-- Sin benchmarks publicados: no existe evidencia cuantitativa de calidad frente al modelo base.
-- Sesgos: no documentados; hereda los sesgos del modelo base Qwen2.5-0.5B-Instruct y los del dataset propio.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluacion y el estado de staging desaconsejan su uso en produccion sin validacion previa.
-- Los artefactos de gobernanza (certificados, firmas, EU AI Act model card) son generados por el pipeline del autor y no constituyen una certificacion regulatoria independiente.
+- Los pesos finales no están publicados: el repositorio se encuentra en estado «staging-pending-gpu» y los safetensors definitivos sustituirán la tarjeta provisional tras finalizar el entrenamiento.
+- El dataset de entrenamiento se describe con 0 filas y 0 tokens PII redactados, lo que sugiere que el archivo pudo estar vacío; el ajuste efectivo puede no haberse aplicado.
+- Riesgo de alucinación: al partir de un modelo de 0,5B parámetros, la tasa de invención de datos es mayor que en modelos de mayor tamaño.
+- Limitaciones de idioma: no se documenta la composición lingüística del dataset; el modelo base Qwen2.5-0.5B-Instruct está optimizado para inglés y chino, por lo que el rendimiento en castellano u otros idiomas será limitado.
+- Categoría de riesgo: la declaración EU AI Act y la firma BLA son documentos autoemitidos por el pipeline del autor; no equivalen a certificación externa.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5 tiene su propia licencia Apache 2.0 con términos que conviene revisar antes de desplegar.
+- Etiquetas de naturaleza operativa (`staging-pending-gpu`, `byoc`, `kaveri-ai`) indican que el repositorio es un artefacto de pipeline, no un modelo validado para producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sri891/my-finetuned-model
+- Repositorio Hugging Face: https://huggingface.co/sri891/my-finetuned-model
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Ficheros de configuración BYOC incluidos en el repo: `train_byoc.py`, `Modelfile`, `byoc_sync_manifest.json`, `trust_certificate.json`, `EU_AI_ACT_MODEL_CARD.md`
+- Otros enlaces (paper, blog, demo): no disponibles

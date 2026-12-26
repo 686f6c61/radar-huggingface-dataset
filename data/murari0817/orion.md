@@ -1,86 +1,78 @@
 # Murari0817/Orion
 
 ## Resumen
+Orion es un modelo de lenguaje decoder-only de 113,3 millones de parámetros desarrollado por Murari0817 y publicado en Hugging Face bajo licencia Apache 2.0. Su rasgo distintivo es que se ha preentrenado desde cero —sin ajuste fino posterior, sin fusiones de checkpoints y sin destilación de otro modelo— sobre 5,60 mil millones de tokens, lo que lo convierte en un caso poco habitual de "small language model" con trazabilidad completa del entrenamiento.
 
-Orion es un modelo de lenguaje de tipo decoder-only con 113,3 millones de parámetros, publicado por el usuario Murari0817 en Hugging Face y entrenado desde cero (sin fine-tuning, sin merging y sin destilación de otro checkpoint). Emplea una arquitectura transformer pre-norm con RMSNorm, atención con GQA (12 cabezas de consulta y 4 de clave/valor), RoPE con theta 500000, QK-norm, activación SwiGLU y sin sesgos, almacenada en el formato del módulo `Qwen3` de la librería `transformers`. El vocabulario es de 32768 tokens y la longitud de contexto es de 4096 tokens, aunque el entrenamiento se realizó con 1024 tokens y solo el último 15 % de los tokens se procesó a 4096.
+La arquitectura sigue el esquema del transformer denso de Qwen3: 14 capas, anchura de 768, 12 cabezas de atención con 4 cabezas KV (GQA), RMSNorm pre-norm, RoPE con theta 500000, QK-norm y SwiGLU sin sesgos, con embeddings atados y un vocabulario de 32 768 tokens. El contexto declarado es de 4096 tokens, aunque el entrenamiento se hizo principalmente a 1024 tokens y solo el último 5 % de los tokens se procesó con la ventana completa de 4096.
 
-El modelo se entrenó sobre 2.000 millones de tokens con el optimizador Muon (Muon para matrices más AdamW) y un esquema de learning rate WSD. Su interés radica en ser un experimento reproducible de preentrenamiento a pequeña escala: el autor publica el código de entrenamiento (`model.py`, `train.py`, `run_cfg.json`) y el checkpoint crudo en el directorio `training/`, lo que permite auditar el proceso completo. La licencia es Apache 2.0 y el repositorio ocupa 0,7 GB.
-
-Se trata de un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, orientado a investigación y experimentación con modelos de lenguaje pequeños (SLM) más que a despliegue en producción.
+El modelo resulta relevante para quienes investigan el entrenamiento desde cero de modelos pequeños, el uso del optimizador Muon en lugar de AdamW convencional y la inclusión de idiomas indios (hindi, bengalí, tamil y odia) en la mezcla de datos. Su tamaño permite ejecutarlo en hardware de consumo y experimentar con él sin infraestructura de nivel empresarial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only pre-norm; RMSNorm, GQA, RoPE (theta 500000), QK-norm, SwiGLU, sin sesgos; layout `Qwen3` de `transformers` |
-| Parametros totales | 113.270.272 (113,3 M, con embeddings atados) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (entrenado a 1024; último 15 % de tokens a 4096) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se publican variantes GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only denso (layout Qwen3): pre-norm RMSNorm, GQA, RoPE con theta 500000, QK-norm, SwiGLU, sin sesgos |
+| Parametros totales | 113.270.272 (embeddings atados) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens (entrenado a 1024 durante el 95 % de los tokens) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos en safetensors y ONNX; no se declaran cuantizaciones concretas) |
+| Idiomas soportados | Inglés, indio (hindi, bengalí, tamil, odia) y código; no se publica lista formal de idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (también checkpoint crudo en `training/`) |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
+Orion es un transformer denso de 14 capas con anchura 768, 12 cabezas de atención y 4 cabezas KV, configurado en el layout `Qwen3` de la librería `transformers`. Emplea RMSNorm en posición pre-norm, atención con GQA, RoPE con theta 500000, QK-norm para estabilizar la atención, activación SwiGLU y eliminación de sesgos en las proyecciones lineales. Los embeddings están atados, de modo que los 113,3 M de parámetros corresponden al total con matriz de entrada y salida compartidas. El vocabulario es de 32 768 tokens.
 
-Orion es un transformer decoder-only de 14 capas, anchura 768, 12 cabezas de atención y 4 cabezas KV (GQA), con embeddings atados. Usa normalización pre-norm con RMSNorm, RoPE con theta 500000, QK-norm para estabilizar la atención y SwiGLU como activación, todo sin términos de sesgo. La implementación reutiliza el layout de `Qwen3` de `transformers`, de modo que puede cargarse con `AutoModelForCausalLM`.
-
-El preentrenamiento cubrió 2.000 millones de tokens con el optimizador Muon (Muon para matrices y AdamW para el resto de parámetros) y un schedule WSD. La ventana de entrenamiento fue de 1024 tokens durante la mayor parte del proceso, ampliándose a 4096 en el último 15 % de los tokens. No se documenta en la model card la composición del dataset (el campo de mezcla de datos queda como TODO), ni si hubo fases de RLHF, DPO o SFT; el autor indica explícitamente que no hay fine-tuning, merging ni destilación. El vocabulario es de 32768 tokens.
+El entrenamiento consumió 5,60 mil millones de tokens en dos fases: una mezcla inicial de 2 B de tokens con web, datos sintéticos, código, matemáticas y texto en hindi, bengalí, tamil y odia; a continuación, una continuación sobre esa misma mezcla más 2 B de tokens de FineWeb-Edu y FineMath. El optimizador declarado es Muon (Muon para matrices más AdamW para el resto) con un schedule WSD (warmup-stable-decay). No se menciona RLHF ni DPO. El código de entrenamiento original (`model.py`, `train.py`, `run_cfg.json`) y el checkpoint sin procesar están incluidos en la carpeta `training/` del repositorio, lo que facilita la reproducibilidad.
 
 ## Capacidades
-
-- Generación de texto autoregresiva en inglés (la model card solo incluye un ejemplo en inglés; no se declaran idiomas soportados).
-- Razonamiento y conocimiento general limitados por el tamaño (113 M de parámetros) y por el volumen de entrenamiento (2 B de tokens).
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documenta modo de razonamiento con etiquetas think, visión, audio ni otras modalidades.
-- Contexto efectivo de 4096 tokens, aunque el modelo solo vio secuencias de 4096 en el último 15 % del entrenamiento, por lo que el rendimiento en contextos largos es incierto.
-- Reproducibilidad: se publican el código de entrenamiento y el checkpoint crudo, lo que permite reentrenar o auditar el proceso.
+- Generación de texto en inglés y lenguas indias incluidas en la mezcla de datos (hindi, bengalí, tamil, odia).
+- Generación de código y contenido matemático básico, aprovechando la presencia de código y FineMath durante el preentrenamiento.
+- Continuación de secuencias y prompts de contexto medio-largo gracias a una ventana declarada de 4096 tokens, si bien el modelo estuvo expuesto a esa longitud solo en el tramo final del entrenamiento.
+- Razonamiento y matemáticas de nivel básico, sin capa de instrucción explícita (el modelo es base, no instruct).
+- Soporte de tool calling / function calling: no disponible (no se declara ni se entrena para ello).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
-
-- Investigación en preentrenamiento a pequeña escala: Orion sirve como referencia reproducible para estudiar el efecto del optimizador Muon y del schedule WSD en modelos de ~100 M de parámetros, comparando curvas de pérdida con configuraciones alternativas.
-- Experimentos de escalado de contexto: al haberse entrenado con 1024 tokens y ampliado a 4096 en el tramo final, es un caso de estudio útil para medir la degradación de perplejidad al extrapolar la ventana de contexto.
-- Prototipado de pipelines de `transformers`: su carga directa con `AutoModelForCausalLM` y su licencia Apache 2.0 lo hacen adecuado para probar integraciones de inferencia (por ejemplo, servidores TGI o endpoints compatibles) sin coste de licencia.
-- Generación de texto corto en entornos con recursos muy limitados: con 113 M de parámetros en fp32 ocupa unos 450 MB de pesos, por lo que puede ejecutarse en CPU o en GPU de gama baja para tareas de relleno de texto o demostraciones.
-- Educación y docencia: el código de entrenamiento incluido (`model.py`, `train.py`, `run_cfg.json`) permite ilustrar un ciclo completo de preentrenamiento desde cero con un presupuesto de cómputo reducido.
-- Base para fine-tuning experimental: al ser un checkpoint preentrenado sin ajuste, puede servir como punto de partida para probar técnicas de instrucción o alineamiento en modelos pequeños, siempre que se valide su calidad base.
+- Investigación en entrenamiento desde cero: el repositorio incluye `model.py`, `train.py` y `run_cfg.json`, por lo que se puede reproducir la receta con Muon y el schedule WSD sobre 5,6 B de tokens y comparar curvas de pérdida frente a AdamW.
+- Banchmark de arquitecturas: la configuración `Qwen3` a escala de 113 M permite contrastar el efecto de GQA, QK-norm y RoPE con theta 500000 frente a configuraciones más clásicas sin reentrenar desde cero por falta de recursos.
+- Demo educativa de modelos de lenguaje: su tamaño (1,9 GB el repositorio completo, probablemente menos en FP16/BF16) y su licencia Apache 2.0 permiten desplegarlo en una GPU de consumo para ilustrar cómo funciona un transformer decoder-only sin cajas negras.
+- Generación de texto en lenguas indias a pequeña escala: la mezcla incluye hindi, bengalí, tamil y odia, de modo que sirve para explorar calidad multilingüe en un modelo de 113 M antes de escalar.
+- Prototipado de pipelines de inferencia con `text-generation-inference` y endpoints compatibles, aprovechando los tags `transformers` y `onnx` para validar exportaciones a ONNX y despliegue en TGI.
+- Elaboración de modelos base para posteriores ajustes: al ser un modelo preentrenado puro, es un punto de partida limpio para aplicar después SFT o DPO propio sin heredar sesgos de un checkpoint ya instruido.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en fp32, unos 450 MB de pesos (113,3 M × 4 bytes) más la caché KV; en fp16/bf16, unos 230 MB. La caché KV con 14 capas, 4 cabezas KV y dimensión de cabeza 64 es pequeña (del orden de decenas de MB para contextos de 4096 tokens).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; no requiere A100 ni H100. Funciona en RTX 3060, RTX 4090 o incluso en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (y en CPU).
-- Opciones de despliegue: `transformers` (librería declarada), `text-generation-inference` (tag `text-generation-inference` en el Hub) y `endpoints_compatible`. No se publican pesos GGUF, por lo que `llama.cpp` u `Ollama` requerirían conversión previa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en BF16/FP16: alrededor de 0,45 GB de activaciones de pesos (113 M × 2 bytes ≈ 226 MB) más overhead de contexto y KV cache; el repositorio ocupa 1,9 GB porque incluye ONNX, checkpoint bruto y código de entrenamiento.
+- Con cuantización a 8 bits bajaría a ~120 MB y a 4 bits a ~60 MB de pesos, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: por tamaño, cabe en RTX 2060/3060/4060, RTX 4080/4090 y también en GPUs profesionales como A10, A100 o H100 para ejecuciones por lotes.
+- Cabe holgadamente en cualquier GPU de consumo (incluso en iGPU con llama.cpp o en CPU con cuantización GGUF), con contexto 4096 el KV cache es mínimo (14 capas × 4 cabezas KV × 768/12 × 2 × 4096 × 2 bytes ≈ 28 MB en FP16).
+- Opciones de despliegue: `transformers` (referencia declarada), `text-generation-inference` (tag `text-generation-inference`), ONNX Runtime (tag `onnx`), y añadiendo una conversión propia a GGUF podría usarse en llama.cpp y Ollama; el autor no publica artefactos GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Orion (Murari0817) | 113,3 M | 4096 | 2 B tokens, desde cero, Muon + WSD | Apache 2.0 | Hugging Face, safetensors |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2048 | Preentrenamiento a gran escala (cientos de miles de millones de tokens) | Apache 2.0 | Hugging Face, safetensors y GGUF |
-| Qwen2.5-0.5B | ~494 M | 32768 | Preentrenamiento + SFT/alineamiento | Apache 2.0 | Hugging Face, múltiples formatos |
-| GPT-2 small | 124 M | 1024 | 40 GB de texto (WebText) | MIT | Hugging Face, múltiples formatos |
+| Orion (Murari0817) | 113 M | 4096 | Apache 2.0 | safetensors, ONNX | No disponible |
+| Qwen2.5-0.5B / Qwen3 pequeños | ~500 M a 1 B | 32768+ | Apache 2.0 (series open) | safetensors, GGUF, ONNX | Benchmarks oficiales Qwen |
+| SmolLM2-135M (Hugging Face) | 135 M | 8192 | Apache 2.0 | safetensors, GGUF | Benchmarks publicados por HF |
+| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | safetensors, ONNX | Benchmarks históricos |
 
-No se dispone de datos de benchmarks de Orion que permitan comparar su rendimiento con estas alternativas; la comparación se limita a parámetros, contexto, licencia y disponibilidad.
+Todos los modelos de la comparativa son transformers densos de escala similar. Orion se diferencia por incluir entrenamiento multilingüe con lenguas indias y por usar Muon y QK-norm (la mayoría de los 100-135 M clásicos no usan GQA ni QK-norm). No hay benchmarks comparables publicados para Orion, por lo que la decisión entre estos modelos debe basarse en licencia, ventana de contexto y disponibilidad de cuantizaciones, no en métricas.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados; la composición del dataset de entrenamiento no se especifica (campo TODO en la model card), por lo que no es posible evaluar sesgos de datos.
-- Riesgo de alucinación: alto, esperable en un modelo de 113 M de parámetros entrenado con solo 2 B de tokens; no debe usarse para tareas que requieran fiabilidad factual.
-- Limitaciones de contexto: la ventana nominal es de 4096 tokens, pero el entrenamiento a esa longitud solo cubrió el último 15 % de los tokens, por lo que el rendimiento más allá de 1024 tokens puede degradarse.
-- Limitaciones de idioma: no se declaran idiomas soportados; el único ejemplo de la model card está en inglés.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de evaluación de calidad desaconseja su uso en producción sin validación previa.
-- Caveats para producción: 0 descargas y 0 likes en el Hub, sin benchmarks publicados, sin variantes cuantizadas y sin documentación de la mezcla de datos; el modelo debe considerarse experimental.
-- La model card indica que el checkpoint se almacena en el layout `Qwen3` de `transformers`, lo que implica dependencia de una versión de `transformers` que soporte ese módulo.
+- El modelo es base (no instruct): no está ajustado con RLHF ni DPO, por lo que no sigue instrucciones y requiere prompts de continuación o ajuste fino posterior.
+- Ventana de contexto de facto menor de lo declarado: aunque soporta 4096 tokens, solo el último 5 % de los tokens de entrenamiento se procesó con esa longitud, por lo que la calidad con contextos largos puede degradarse notablemente.
+- Riesgo de alucinación alto propio de modelos de 113 M parámetros entrenados con 5,6 B de tokens: conoce menos que un modelo de 500 M o 1 B, y la generación de código y matemáticas será limitada.
+- Sesgos: el autor no publica análisis de sesgos, ni composición exacta de la mezcla web; los datos en lenguas indias pueden ser escasos y estar desbalanceados frente al inglés.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios, pero al ser un modelo base, el riesgo de salidas incorrectas se traslada a quien lo despliega.
+- Estado de madurez: 91 descargas y 0 likes en el momento de la ficha, creado el 20 de diciembre de 2026, con última actualización el 25 de diciembre de 2026; es un modelo de investigación reciente, sin comunidad que lo valide.
+- El tag `region:us` y la carpeta `training/` con el checkpoint bruto sugieren un uso pensado para experimentación, no para producción.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Murari0817/Orion
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- No se han encontrado otros enlaces (paper, blog, repositorio independiente ni demo) en la información disponible.

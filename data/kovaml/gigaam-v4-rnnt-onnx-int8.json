@@ -5,7 +5,7 @@
   "author": "KovaML",
   "url": "https://huggingface.co/KovaML/GigaAM-v4-RNNT-ONNX-INT8",
   "created_at": "2026-12-17T12:06:30.000Z",
-  "updated_at": "2026-12-17T12:06:37.000Z",
+  "updated_at": "2026-12-25T22:46:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

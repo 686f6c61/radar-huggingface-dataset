@@ -5,7 +5,7 @@
   "author": "AMAImediacom",
   "url": "https://huggingface.co/AMAImediacom/Muse-Glimmer-1.5-30B-Uncensored-FP16-MLX-4bit",
   "created_at": "2026-12-22T22:21:28.000Z",
-  "updated_at": "2026-12-24T11:51:21.000Z",
+  "updated_at": "2026-12-25T03:58:54.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 189,
   "trending_score": 0,
   "parameters": 29776626688,
   "parameters_human": "29.78B",

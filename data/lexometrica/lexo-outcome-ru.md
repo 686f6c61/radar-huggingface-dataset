@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Lexo Outcome es un clasificador compacto de texto en ruso desarrollado por Lexometrica, fine-tuneado a partir de `cointegrated/rubert-tiny2`, que determina si una demanda en un laudo de un tribunal mercantil ruso (*arbitrazh*) fue estimada en su totalidad, estimada parcialmente o desestimada. El modelo lee la parte resolutiva de una sentencia ya dictada (el texto posterior a «РЕШИЛ») y devuelve una de tres etiquetas en ruso.
+Lexo Outcome (lexometrica/lexo-outcome-ru) es un clasificador compacto de texto en ruso desarrollado por Lexometrica. Toma la parte resolutiva (operativa) de una sentencia de un tribunal arbitral de comercio ruso (arbitrazh) y determina si la demanda fue estimada en su totalidad, estimada parcialmente o desestimada. No predice el resultado de un caso: clasifica una sentencia ya emitida.
 
-Con 29,2 millones de parámetros y una ventana de 2.048 tokens, su propuesta de valor es el coste computacional: aproximadamente 2 ms por decisión en Apple Silicon (MPS, batch 8), unas tres órdenes de magnitud más rápido que un LLM en zero-shot, con un macro-F1 de 0,926 en un conjunto de test de 497 decisiones. Forma parte de la familia Lexo, una colección de modelos de propósito único para texto legal ruso que Lexometrica integra en su pipeline de extracción estructurada.
+El modelo es un fine-tune de cointegrated/rubert-tiny2, con 29,19 millones de parametros y una ventana maxima de 2048 tokens. Su interes radica en la relacion coste/precision: alcanza un macro-F1 de 0,926 y una precision del 95,2 % en un conjunto de prueba de 497 decisiones, a unos 2 ms por documento en Apple Silicon con MPS (batch de 8), tres ordenes de magnitud mas rapido que un LLM en modo zero-shot que obtiene 0,940 de macro-F1 en el mismo conjunto.
 
-Es relevante ahora porque demuestra que un modelo pequeño entrenado solo con etiquetas aprende las formulaciones decisivas de las sentencias sin reglas escritas a mano, acercándose a dos puntos de un baseline de expresiones regulares (0,949), y porque el enfoque es extensible a campos donde las reglas no son viables, como la categoría de disputa.
+Forma parte de la familia Lexo, un conjunto de modelos compactos y de proposito especifico para texto legal ruso. La relevancia practica esta en su uso como capa de extraccion estructurada en pipelines de analitica judicial: etiquetado masivo de resoluciones, construccion de series historicas por tipo de disputa y enrutado previo a revision humana, sin depender de reglas escritas a mano ni de inferencia con modelos generativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (fine-tune de `cointegrated/rubert-tiny2`) |
-| Parametros totales | 29.194.707 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ruso (ru) |
+| Arquitectura | BERT (familia rubert-tiny2, transformer encoder) |
+| Parametros totales | 29.194.707 (~29,2 M) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens (truncado desde el final con `truncation=True, max_length=2048`) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin variantes cuantizadas publicadas) |
+| Idiomas soportados | ruso (ru) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers; repo de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder BERT de 29,2 millones de parámetros, obtenido mediante fine-tuning de `cointegrated/rubert-tiny2` para clasificación de secuencias con tres clases. La entrada es únicamente la parte resolutiva de la sentencia (texto posterior a «РЕШИЛ», incluida la forma espaciada «Р Е Ш И Л»); el modelo no ha sido evaluado con el texto completo de una decisión. Se requiere `truncation=True` y `max_length=2048`, ya que el límite es de 2.048 tokens y el texto más largo se recorta por el final.
+Se trata de un encoder transformer BERT de tamano reducido, inicializado desde cointegrated/rubert-tiny2 y ajustado para clasificacion de secuencias con tres clases. La entrada esperada es exclusivamente la parte resolutiva de la sentencia, es decir, el texto que sigue a la formula «РЕШИЛ» (incluida su variante con espaciado de letras «Р Е Ш И Л»). No se ha evaluado el modelo sobre el texto completo de la sentencia.
 
-Los datos de entrenamiento proceden de decisiones publicadas en el banco de decisiones de los tribunales mercantiles rusos (ras.arbitr.ru), concretamente de la categoría de disputas sobre protección de la reputación empresarial en primera instancia. El conjunto de entrenamiento consta de 2.483 decisiones de primera instancia; el conjunto de test reservado tiene 497 decisiones (293 desestimadas, 126 estimadas en su totalidad, 78 estimadas parcialmente), abierto una sola vez. La partición train/test es por documento, no por caso. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
+Los datos proceden del banco de decisiones de los tribunales arbitrales rusos (ras.arbitr.ru), en la categoria de disputas sobre proteccion de la reputacion empresarial y en primera instancia. El conjunto consta de 2483 decisiones con una de las tres etiquetas: 1986 para entrenamiento (1157 desestimadas, 482 estimadas en su totalidad, 347 estimadas parcialmente) y 497 para prueba. Las etiquetas provienen de la ficha documental del tribunal, fijadas por personal judicial, sin anotacion manual. El autor informa de ruido en las etiquetas: de 100 decisiones de entrenamiento inspeccionadas, 5 estaban etiquetadas como estimadas en su totalidad de forma incorrecta segun el propio conteo. No se documenta el uso de RLHF ni de DPO, algo coherente con un encoder de clasificacion.
 
 ## Capacidades
 
-- Clasificación de texto en ruso en tres clases: «В иске отказать полностью» (desestimada), «Иск удовлетворить полностью» (estimada en su totalidad) e «Иск удовлетворить частично» (estimada parcialmente).
-- Procesamiento de la parte resolutiva de sentencias mercantiles rusas, incluyendo la forma con letras espaciadas «Р Е Ш И Л».
-- Inferencia de muy baja latencia: aproximadamente 2 ms por decisión en Apple Silicon con MPS y batch size 8.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
-- Capacidad multilingüe limitada al ruso; no se ha medido su rendimiento en otros idiomas.
-- No es un modelo generativo: no produce texto, solo etiquetas de clasificación con puntuación de confianza.
+- Clasificacion de texto en tres clases sobre la parte resolutiva de sentencias arbitrales rusas, con etiquetas devueltas en ruso tal como figuran en la ficha del tribunal: `В иске отказать полностью`, `Иск удовлетворить полностью` e `Иск удовлетворить частично`.
+- Procesamiento de entradas de hasta 2048 tokens, con truncado por el final para textos mas largos.
+- Inferencia de baja latencia: aproximadamente 2 ms por decision en Apple Silicon con MPS y batch de 8.
+- Compatibilidad con el pipeline `text-classification` de transformers y con Text Embeddings Inference / endpoints compatibles (segun los tags del Hub).
+- Sin soporte de generacion de texto, tool calling, agentes, vision, audio ni modo de razonamiento explicito: es un clasificador discriminativo de una sola tarea.
 
 ## Casos de uso
 
-- Extracción estructurada en pipelines de analítica de litigios: el modelo clasifica automáticamente el resultado de cada sentencia en un flujo continuo de decisiones, con un coste de ~2 ms por documento que permite procesar volúmenes elevados sin recurrir a un LLM.
-- Enriquecimiento de bases de datos jurisprudenciales: poblar el campo de resultado de la demanda en un sistema de gestión de casos a partir de la parte resolutiva ya extraída, reduciendo la revisión manual a los casos de baja confianza.
-- Control de calidad sobre reglas existentes: usar el clasificador como segunda opinión frente a un baseline de expresiones regulares (0,949 de macro-F1) para detectar sentencias con formulaciones atípicas donde las reglas fallan.
-- Filtrado previo en flujos de revisión legal: priorizar las decisiones estimadas parcialmente (la clase minoritaria, con 78 casos en el test) para revisión humana, ya que es la categoría con menor F1 (0,88).
-- Prototipado rápido de modelos de la familia Lexo: servir como referencia y plantilla para fine-tunes similares sobre otros campos de la sentencia (categoría de disputa, etc.) donde las reglas no son viables.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 29,2M de parámetros con pesos safetensors y licencia MIT, puede ejecutarse en CPU o en hardware de consumo dentro de un servicio de clasificación de documentos legales.
+- Etiquetado masivo de resoluciones judiciales: procesar lotes de sentencias de arbitrazh para construir un indice estructurado por resultado (desestimada, estimada total o parcialmente), con un coste computacional minimo gracias a los 2 ms por documento.
+- Analitica de litigios por categoria: agregar tasas de estimacion parcial y de desestimacion en disputas de proteccion de la reputacion empresarial para detectar tendencias temporales o diferencias entre jurisdicciones.
+- Enrutado previo a revision humana: usar la etiqueta y la puntuacion de confianza para ordenar los expedientes y priorizar la revision de los casos con menor seguridad, ya que el modelo alcanza precision de 1,00 en la clase desestimada frente a 0,88-0,89 en las clases minoritarias.
+- Validacion de datos en un pipeline ETL legal: comprobar la coherencia entre la etiqueta registrada en la ficha del tribunal y el contenido de la parte resolutiva, detectando errores de clasificacion antes de alimentar bases analiticas.
+- Extraccion de variables para modelos econometricos o de investigacion juridica: generar una variable dependiente binaria o ternaria a partir de texto no estructurado sin depender de expresiones regulares especificas de cada redaccion.
+- Clasificacion en entornos con recursos limitados: al tratarse de 29,2 M de parametros y pesos de 0,1 GB, puede ejecutarse en CPU o en GPU de consumo integrada en servidores de produccion modestos, lo que permite desplegar el modelo junto a la base documental sin infraestructura dedicada.
+- Preprocesado para un LLM posterior: filtrar o preetiquetar automaticamente miles de documentos con el clasificador y reservar el modelo generativo solo para los casos ambiguos, reduciendo el coste de inferencia en tres ordenes de magnitud segun los datos del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de test reservado de 497 decisiones (293 desestimadas / 126 estimadas en su totalidad / 78 estimadas parcialmente), abierto una sola vez:
+Resultados declarados por el autor en el conjunto de prueba de 497 decisiones judiciales rusas (293 desestimadas, 126 estimadas en su totalidad, 78 estimadas parcialmente):
 
 | Metrica | Valor |
 |---|---|
@@ -56,13 +56,13 @@ Resultados declarados por el autor en el conjunto de test reservado de 497 decis
 
 Desglose por clase:
 
-| Clase | Precision | Recall | F1 | Support |
+| Clase | Precision | Recall | F1 | Soporte |
 |---|---|---|---|---|
 | Desestimada | 1,00 | 0,98 | 0,99 | 293 |
 | Estimada en su totalidad | 0,89 | 0,93 | 0,91 | 126 |
 | Estimada parcialmente | 0,88 | 0,87 | 0,88 | 78 |
 
-Matriz de confusión (filas: etiqueta real; columnas: salida del modelo):
+Matriz de confusion (filas: etiqueta real; columnas: salida del modelo):
 
 | | Desestimada | En su totalidad | Parcialmente |
 |---|---|---|---|
@@ -70,56 +70,56 @@ Matriz de confusión (filas: etiqueta real; columnas: salida del modelo):
 | En su totalidad | 1 | 117 | 8 |
 | Parcialmente | 0 | 10 | 68 |
 
-Comparativa con otros enfoques en el mismo conjunto de test:
+Comparativa de enfoques en el mismo conjunto de prueba:
 
 | Metodo | Macro F1 | Accuracy |
 |---|---|---|
-| Baseline de reglas (expresiones regulares sobre la parte resolutiva) | 0,949 | 0,962 |
-| LLM zero-shot (`qwen3.5`) | 0,940 | 0,956 |
+| Reglas con expresiones regulares sobre la parte resolutiva | 0,949 | 0,962 |
+| LLM zero-shot (qwen3.5) | 0,940 | 0,956 |
 | Este modelo | 0,926 | 0,952 |
-| TF-IDF + regresión logística | 0,872 | 0,918 |
-| Embeddings congelados BGE-M3 + regresión logística | 0,829 | 0,891 |
-| Baseline de clase mayoritaria | 0,247 | 0,590 |
+| TF-IDF + regresion logistica | 0,872 | 0,918 |
+| Embeddings BGE-M3 congelados + regresion logistica | 0,829 | 0,891 |
+| Linea base de clase mayoritaria | 0,247 | 0,590 |
 
-Notas de fiabilidad: dos entrenamientos con ajustes idénticos obtuvieron 0,911 y 0,926 en el mismo test; la validación cruzada de 5 pliegues sobre el conjunto de entrenamiento dio 0,928 ± 0,013. Los autores recomiendan tratar diferencias inferiores a ~0,015 como ruido. El baseline de reglas lidera en esta tarea porque el resultado está casi totalmente determinado por un conjunto reducido de formulaciones estándar; el modelo aprende esas formulaciones solo a partir de etiquetas y se queda a unos dos puntos.
+El autor advierte de una varianza entre ejecuciones de 0,911 y 0,926 para dos entrenamientos con ajustes identicos sobre el mismo conjunto de prueba, y una validacion cruzada de 5 pliegues de 0,928 ± 0,013. Las diferencias inferiores a unos 0,015 deben considerarse ruido. La particion train/test se hace por documento, no por caso. El LLM zero-shot se evaluo con 0,940 de macro-F1; el modelo es aproximadamente tres ordenes de magnitud mas rapido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 29,2M de parámetros en precisión completa (fp32) serían ~117 MB de pesos, y en fp16 ~58 MB, más el overhead de activaciones para secuencias de hasta 2.048 tokens.
-- GPU recomendadas: no se especifican; el autor reporta mediciones en Apple Silicon con MPS, batch size 8.
-- Cabe en cualquier GPU de consumo actual e incluso en CPU; no requiere GPU de datacenter (A100, H100) para inferencia.
-- Opciones de despliegue: `transformers` con pipeline `text-classification` (uso documentado por el autor); el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TGI y endpoints gestionados. No se mencionan llama.cpp ni Ollama (el formato es safetensors, no GGUF).
-- Latencia y throughput: ~2 ms por decisión en Apple Silicon (MPS, batch size 8), aproximadamente tres órdenes de magnitud más rápido que un LLM en la misma tarea.
+- VRAM estimada para inferencia: inferior a 0,2 GB en fp32 para los 29,2 M de parametros; los pesos ocupan 0,1 GB en el repositorio. Con batch pequeno cabe holgadamente en cualquier GPU.
+- GPU recomendadas: el autor reporta mediciones en Apple Silicon con MPS (batch de 8, ~2 ms por decision). No se publican mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna e incluso en hardware integrado; el cuello de botella no es la memoria sino el throughput del preprocesado.
+- Opciones de despliegue: pipeline `text-classification` de transformers, Text Embeddings Inference y endpoints compatibles (segun los tags del Hub). No se menciona soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput: aproximadamente 2 ms por decision en Apple Silicon con MPS y batch de 8, segun el autor. No se ofrecen cifras para CPU ni para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro F1 (mismo test) | Licencia | Disponibilidad |
+| Modelo / enfoque | Parametros | Contexto | Macro F1 en el mismo test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lexo Outcome (este modelo) | 29,2M | 2.048 tokens | 0,926 | MIT | Hugging Face |
-| Baseline de reglas (expresiones regulares) | No aplica | No aplica | 0,949 | No disponible | No es un modelo |
-| LLM zero-shot (`qwen3.5`) | No disponible | No disponible | 0,940 | No disponible | No disponible |
-| TF-IDF + regresión logística | No disponible | No disponible | 0,872 | No disponible | No disponible |
-| Embeddings BGE-M3 + regresión logística | No disponible | No disponible | 0,829 | No disponible | No disponible |
+| Lexo Outcome (este modelo) | 29,2 M | 2048 tokens | 0,926 | MIT | Abierto en Hugging Face |
+| Baseline de reglas (expresiones regulares) | no aplica | no aplica | 0,949 | no aplica | Codigo propio del autor |
+| LLM zero-shot (qwen3.5) | no disponible | no disponible | 0,940 | no disponible en la informacion | Inferencia generalista |
+| TF-IDF + regresion logistica | no disponible | no aplica | 0,872 | no aplica | Entrenamiento propio |
+| Embeddings BGE-M3 congelados + regresion logistica | no disponible | no disponible | 0,829 | no disponible en la informacion | Disponible como embeddings |
 
-No se dispone de datos de otros clasificadores BERT rusos comparables en la información proporcionada. La comparativa relevante es frente a enfoques alternativos sobre el mismo conjunto de test, donde el modelo se sitúa tercero, por detrás de las reglas y del LLM zero-shot, pero con una latencia muy inferior.
+No se han documentado comparaciones con otros clasificadores legales rusos especificos; la model card solo compara con los enfoques listados en la tabla.
 
 ## Limitaciones y advertencias
 
-- Dominio de entrenamiento restringido: decisiones de tribunales mercantiles rusos (*arbitrazh*) de primera instancia, categoría de protección de la reputación empresarial. La calidad en otras categorías de disputa, tribunales de jurisdicción general, apelaciones y casaciones no ha sido medida.
-- Entrada limitada a la parte resolutiva: el modelo no ha sido evaluado con el texto completo de una sentencia; usar el documento entero puede degradar el rendimiento.
-- Límite de 2.048 tokens: el texto más largo se recorta por el final, lo que puede eliminar información relevante si la parte resolutiva es extensa.
-- No predice resultados: lee sentencias ya dictadas; no debe usarse para anticipar el desenlace de un caso.
-- No sustituye la revisión legal humana.
-- El baseline de reglas supera al modelo en esta tarea (0,949 frente a 0,926), por lo que en producción conviene evaluar si las reglas son suficientes.
-- Varianza entre ejecuciones: diferencias inferiores a ~0,015 en macro-F1 deben considerarse ruido; dos entrenamientos idénticos dieron 0,911 y 0,926.
-- La partición train/test es por documento, no por caso, lo que puede inflar ligeramente las métricas si un mismo caso genera varios documentos.
-- Clase minoritaria con menor rendimiento: «estimada parcialmente» obtiene F1 de 0,88 con 78 casos de soporte, y es la clase más confundida con «estimada en su totalidad».
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Licencia MIT: permite uso comercial sin restricciones significativas, pero el modelo base `cointegrated/rubert-tiny2` debe verificarse por separado.
+- Dominio restringido: entrenado con decisiones de tribunales arbitrales rusos de primera instancia y de la categoria de proteccion de la reputacion empresarial. La calidad en otras categorias de disputa, en tribunales de jurisdiccion general, en apelacion y en casacion no ha sido medida.
+- Entrada especifica: debe alimentarse unicamente la parte resolutiva (tras «РЕШИЛ»). No se ha evaluado con el texto completo de la sentencia.
+- Truncado: cualquier texto superior a 2048 tokens se recorta por el final, lo que puede eliminar informacion relevante en resoluciones largas.
+- No es un modelo predictivo: clasifica sentencias ya dictadas y no sustituye la revision legal humana.
+- Ruido en etiquetas: el autor detecto que 5 de 100 decisiones de entrenamiento inspeccionadas estaban mal etiquetadas como estimadas en su totalidad.
+- Varianza de entrenamiento: dos ejecuciones identicas dieron 0,911 y 0,926; no deben interpretarse diferencias por debajo de 0,015 como mejoras o degradaciones reales.
+- Particion por documento y no por caso: puede favorecer ligeramente las metricas en casos relacionados.
+- Clases minoritarias mas debiles: la precision es de 0,89 y 0,88 para las clases «estimada en su totalidad» y «estimada parcialmente», frente a 1,00 en «desestimada»; el desequilibrio de clases (293 frente a 78 en el test) es notable.
+- Rendimiento por debajo del baseline de reglas: el enfoque de expresiones regulares obtiene 0,949 frente a 0,926; el propio autor lo reconoce. El valor del modelo esta en no requerir reglas escritas a mano y en su transferibilidad a tareas donde estas no pueden formularse.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion, con la obligacion de conservar el aviso de copyright y la licencia. No se indican restricciones adicionales de uso en la informacion disponible.
+- No se documentan sesgos especificos mas alla del dominio y del desequilibrio de clases.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lexometrica/lexo-outcome-ru
+- Hugging Face: https://huggingface.co/lexometrica/lexo-outcome-ru
 - Modelo base: https://huggingface.co/cointegrated/rubert-tiny2
-- Lexometrica: https://lexometrica.com/
-- Banco de decisiones de tribunales mercantiles rusos: https://ras.arbitr.ru/
+- Sitio del autor (Lexometrica): https://lexometrica.com/
+- Banco de decisiones de los tribunales arbitrales rusos: https://ras.arbitr.ru/

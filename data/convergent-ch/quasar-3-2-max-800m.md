@@ -2,116 +2,114 @@
 
 ## Resumen
 
-Quasar 3.2 Max 800M es un modelo de lenguaje de tipo chat, desarrollado por Convergent-ch, que constituye la tercera iteración de su familia Quasar. Se trata de un modelo pequeño de 805.400.064 parámetros, entrenado desde cero para inglés, que parte del modelo base Quasar 3.0 800M y amplía su preentrenamiento con 3,53B tokens adicionales de texto educativo, matemáticas y libros de texto, alcanzando unos 7B tokens totales. La arquitectura es un decoder estilo Llama con 30 capas, tamaño oculto de 1536 y atención con 24 cabezas y 8 cabezas KV (GQA), con embeddings de entrada y salida atados.
+Quasar 3.2 Max 800M es un modelo de lenguaje conversacional en ingles de 805.400.064 parametros desarrollado por Convergent, un laboratorio independiente con sede en Suiza. Se trata de un modelo pequeno entrenado desde cero (no es un fine-tune de un modelo preexistente), pensado para ejecucion local en CPU y dispositivos con recursos limitados. La version 3.2 es una iteracion de Quasar 3.0 Max que mantiene arquitectura, tokenizador y formato de chat, pero amplia el preentrenamiento con 3,53B de tokens adicionales y aplica un nuevo ajuste fino conversacional.
 
-El modelo incorpora un ajuste fino conversacional sobre 167M tokens de conversaciones, instrucciones, código, matemáticas y uso de herramientas, seguido de una etapa de preferencias mediante DPO cuyos pesos se promedian al 25 % con el modelo ajustado. Esta mezcla busca conservar el conocimiento del ajuste fino mientras se mejora la adherencia a instrucciones. La ventana de contexto es de 2.048 tokens y el tokenizador es un BPE propio de 32.768 tokens.
+La relevancia de este modelo radica en su enfoque: un modelo de 800M de parametros con licencia Apache 2.0, cuantizacion GGUF lista para usar, soporte de tool calling y un contexto de 2.048 tokens, orientado a despliegues on-device y entornos sin GPU. El autor reporta mejoras sustanciales respecto a 3.0 Max en aritmetica (del 49 % al 75 %) y tareas de Python (de 13/50 a 30/50) en su propia bateria de pruebas.
 
-Su relevancia radica en que demuestra mejoras medibles frente a su predecesor en pruebas internas de chat (79 de 111 comprobaciones automáticas frente a 73) y en tareas de aritmética (del 49 % al 75 %) y Python (de 13/50 a 30/50), manteniendo un tamaño que permite ejecución en CPU con aproximadamente 1 GB en cuantización Q8_0. Está publicado bajo licencia Apache 2.0 y disponible en formatos safetensors y GGUF.
+La arquitectura es un decoder estilo Llama con 30 capas, hidden size 1536, 24 cabezas de atencion y 8 cabezas KV, SwiGLU de 4096 y RoPE, con embeddings de entrada y salida compartidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo Llama, 30 capas, hidden size 1536, 24 cabezas / 8 KV heads (GQA), SwiGLU 4096, RoPE |
-| Parametros totales | 805.400.064 (embeddings de entrada y salida atados) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Decoder estilo Llama, 30 capas, hidden size 1536, 24 heads / 8 KV heads, SwiGLU 4096, RoPE |
+| Parametros totales | 805.400.064 (embeddings de entrada y salida compartidos) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF Q8_0 (857 MB); safetensors en bf16 |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | Q8_0 (GGUF, 857 MB); pesos bf16 en safetensors |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) y GGUF (Q8_0) |
-| Tokenizador | BPE Convergent (procedente de Zynthos-1), 32.768 tokens |
-| Modelo base | Convergent-ch/Quasar-3.0-800M |
-| Tamano del repositorio | 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder de estilo Llama con 30 capas, dimensión oculta de 1536, 24 cabezas de atención y 8 cabezas KV (atención con query grouping), FFN SwiGLU de 4096 y embeddings rotatorios (RoPE). Los embeddings de entrada y salida están atados, lo que reduce el recuento de parámetros a 805.400.064. No emplea mezcla de expertos ni mecanismos de atención lineal o híbridos.
+El modelo emplea una arquitectura transformer decoder de tipo Llama con 30 capas, dimension oculta de 1536, 24 cabezas de atencion con 8 cabezas KV (GQA), capa SwiGLU de 4096 y embeddings de entrada y salida atados. El tokenizador es un BPE de Convergent (heredado de Zynthos-1) con 32.768 tokens. La longitud de contexto es de 2.048 tokens.
 
-El entrenamiento se estructuró en tres etapas. La primera consistió en un preentrenamiento continuado de 3,53B tokens partiendo del modelo base Quasar 3.0 (que ya había visto 3,44B tokens) junto con su estado del optimizador: 6.726 pasos de 524.288 tokens (256 secuencias de 2.048 tokens), con calentamiento de la tasa de aprendizaje hasta 3e-4 durante 1.000 pasos y decaimiento lineal hasta 3e-5. La mezcla de datos fue 65 % FineWeb-Edu (rastreos de 2025), 20 % FineMath-4plus y 15 % Cosmopedia v2. La segunda etapa fue un ajuste fino de todos los pesos sobre 167M tokens (100.531 secuencias empaquetadas de 2.048 tokens, dos épocas, 6.282 pasos de 32 secuencias, tasa 5e-5 con 30 pasos de calentamiento y decaimiento coseno al 10 %, pérdida solo en las respuestas del modelo), combinando un mix de chat de 95,6M tokens (conversaciones, matemáticas paso a paso, razonamiento, código en cinco lenguajes, uso de herramienta de búsqueda web, comprensión lectora y chats de persona) y un mix Max de 71,2M tokens (subconjuntos de SmolTalk, Wikipedia en inglés simple y chats de identidad). Se filtraron conversaciones donde el asistente afirmaba ser de otra empresa, rechazaba con fórmulas del tipo "as an AI I can't" o adoptaba roles. La tercera etapa aplicó DPO sobre 552 pares de respuestas propias generadas con seis muestras por prompt y verificación automática de restricciones comprobables, con beta 0,1, término de verosimilitud sobre la respuesta elegida (peso 0,2), LoRA de rango 64, tasa 3e-5 y una época; la precisión de preferencias en held-out fue 0,86. Finalmente, los pesos del modelo DPO se promediaron al 25 % con el modelo ajustado, porcentaje elegido mediante la prueba de chat.
+El entrenamiento se desarrollo en tres etapas. La primera fue un preentrenamiento continuado de 3,53B de tokens partiendo del modelo base Quasar 3.0 (que ya habia visto 3,44B de tokens) junto con su estado del optimizador: 6.726 pasos de 524.288 tokens (256 secuencias de 2.048), con learning rate recalentado a 3e-4 durante 1.000 pasos y decaimiento lineal hasta 3e-5. La mezcla de datos fue 65 % FineWeb-Edu (crawls de 2025), 20 % FineMath-4plus y 15 % Cosmopedia v2, todo material nuevo para el modelo. La perdida de validacion final fue 2,7006 en FineWeb-Edu, 1,6779 en FineMath y 1,6583 en Cosmopedia. En bits por byte sobre 300 documentos retenidos de FineWeb-Edu, el modelo base alcanza 0,8179, por delante de SmolLM2-135M (0,8209) y muy por delante de Quasar 3.0 base (0,8425).
+
+La segunda etapa fue un ajuste fino conversacional de todos los pesos sobre 100.531 secuencias empaquetadas de 2.048 tokens (6.282 pasos de 32 secuencias), dos epocas, learning rate 5e-5 con 30 pasos de warmup y decaimiento coseno al 10 %, con perdida solo en las respuestas del modelo. La mezcla fue de 95,6M de tokens de conversaciones, matematicas paso a paso, tareas de razonamiento, codigo en cinco lenguajes, uso de herramienta de busqueda web, comprension lectora y chats de persona, mas 71,2M de tokens de subconjuntos de SmolTalk (magpie-ultra, constraints, everyday conversations, summarizing, rewriting, OpenHermes, MetaMathQA, self-oss-instruct), Wikipedia en ingles simple y chats de identidad. Se filtraron conversaciones donde el asistente afirmaba ser de otra compania, rechazaba con "as an AI I can't" o interpretaba un papel. La perdida de validacion bajo de 1,763 a 1,141.
+
+La tercera etapa fue un entrenamiento de preferencias con DPO sobre 552 pares de respuestas generadas por el propio modelo, construidos con plantillas de instruccion con restricciones verificables (numero de elementos de lista, frases, limites de palabras, respuestas si/no y de una palabra) y problemas de palabras generados. El modelo muestreo seis respuestas, un chequeo automatico las separo en aprobadas y fallidas, y se formo un par con una de cada. Se uso beta 0,1 mas un termino de verosimilitud sobre la respuesta elegida (peso 0,2), LoRA de rango 64, learning rate 3e-5, una epoca. El resultado final es una mezcla: el 25 % de un modelo entrenado con DPO promediado en los pesos del modelo ajustado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, con formato de chat propio y plantilla aplicable mediante `apply_chat_template`.
-- Razonamiento paso a paso y tareas de matemáticas, con mejora declarada en aritmética (del 49 % al 75 % en la prueba interna).
-- Generación de código en cinco lenguajes, con mejora en tareas de Python (de 13/50 a 30/50).
-- Uso de herramientas (tool calling / function calling): cuando se ofrece una herramienta `web_search` y la pregunta requiere datos, el modelo la invoca (20 de 20 preguntas factuales de prueba); para aritmética responde directamente (10 de 10).
-- Comprensión lectora y tareas de resumen y reescritura, según la composición del mix de ajuste.
-- Respuestas más largas y completas que la versión 3.0 Max, según la model card.
-- Capacidad multilingüe: limitada al inglés; no se declaran otros idiomas.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking).
+- Generacion de texto conversacional en ingles con respuestas mas largas y completas que la version 3.0 Max.
+- Razonamiento basico y matematicas paso a paso; la aritmetica subio del 49 % al 75 % en las pruebas del autor.
+- Generacion de codigo, con mejora en tareas de Python de 13/50 a 30/50.
+- Soporte de tool calling y function calling, con formato de llamada a herramientas incluido en el Modelfile de Ollama.
+- Uso de herramienta de busqueda web: cuando se ofrece una herramienta `web_search` y la pregunta requiere datos, el modelo la invoca (20 de 20 preguntas factuales en las pruebas del autor); las operaciones aritmeticas las responde directamente (10 de 10).
+- Capacidades de chat multi-turno con plantilla de chat propia (`apply_chat_template`).
+- Comprension lectora y tareas de reescritura y resumen.
+- Sin capacidades de vision, audio ni modo thinking declaradas.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en inglés para atención al cliente: puede gestionar diálogos multi-turno dentro de su ventana de 2.048 tokens y ejecutarse en CPU con unos 1 GB en Q8_0, lo que permite desplegarlo en entornos sin GPU.
-- Agente con búsqueda web: integrado con una herramienta `web_search`, el modelo decide cuándo invocarla para preguntas factuales (20 de 20 en la prueba del autor) y responde directamente a cálculos, lo que encaja en asistentes de preguntas y respuestas con verificación externa.
-- Generación de código asistida en entornos con recursos limitados: soporta cinco lenguajes y puede integrarse en editores o pipelines ligeros; su tamaño permite inferencia local, aunque conviene revisar la salida por su tasa de acierto limitada en Python (30/50).
-- Prototipado rápido y experimentación educativa: al ser un modelo de 805M con licencia Apache 2.0, sirve para enseñar ajuste fino, DPO y evaluación de modelos pequeños sin requerir hardware dedicado.
-- Tareas de resumen y reescritura de textos cortos en inglés: el mix de ajuste incluye subconjuntos de SmolTalk de summarizing y rewriting, adecuado para procesar documentos que quepan en 2.048 tokens.
-- Filtrado y clasificación de texto con formato restringido: el DPO se entrenó con restricciones comprobables (número de ítems de lista, frases, límites de palabras, respuestas sí/no y de una palabra), por lo que puede emplearse en tareas donde se exige un formato de salida estricto.
-- Chatbot de identidad y persona para demos: el mix incluye chats de identidad y de persona, útil para asistentes con personalidad definida en prototipos.
+- Asistente conversacional local en CPU: el modelo ocupa aproximadamente 1 GB en GGUF Q8_0 y requiere 4 GB de RAM minimo sin GPU, por lo que puede ejecutarse en portatiles, mini-PC o entornos embebidos para chat en ingles sin conexion.
+- Atencion al cliente automatizada de dominio acotado: sus 2.048 tokens de contexto permiten conversaciones multi-turno breves; es adecuado para consultas frecuentes y guiones cerrados donde no se requiera conocimiento factual extenso.
+- Agente con busqueda web: integrado con una herramienta `web_search`, el modelo decide cuando invocar la herramienta para preguntas factuales y responde directamente las aritmeticas, lo que lo hace util en pipelines de preguntas y respuestas con verificacion externa.
+- Generacion de codigo en scripts ligeros: con soporte de codigo en cinco lenguajes y tool calling, puede integrarse en tareas de autocompletado o generacion de fragmentos en entornos de desarrollo con recursos limitados.
+- Prototipado de pipelines de IA en CI/CD: al caber en CPU y ofrecer pesos GGUF, permite ejecutar pruebas de humo de aplicaciones de chat y tool calling en runners sin GPU.
+- Educacion y tutoria basica de matematicas: entrenado con FineMath y MetaMathQA, puede resolver problemas aritmeticos paso a paso en ingles para entornos educativos offline.
+- Investigacion sobre modelos pequenos entrenados desde cero: el autor publica curvas de perdida, mezclas de datos y detalles de DPO, lo que lo convierte en un caso de estudio reproducible para quienes investigan el escalado de modelos de menos de 1.000M de parametros.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluación interna del autor, no de benchmarks estándar publicados.
+Los datos disponibles provienen de la bateria propia del autor (60 prompts de chat, tres semillas) y de perdidas de validacion. No hay resultados publicados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
-| Prueba | Quasar 3.0 Max | Quasar 3.2 Max |
-|---|---|---|
-| Comprobaciones automáticas superadas (de 111, 60 prompts, tres semillas) | 73 | 79 |
-| Preguntas de conocimiento (de 36) | 26 | 32 |
-| Aritmética | 49 % | 75 % |
-| Tareas de Python | 13/50 | 30/50 |
+| Metrica | Quasar 3.2 Max | Quasar 3.0 Max |
+|---|---:|---:|
+| Chequeos automaticos superados (de 111) | 79 | 73 |
+| Preguntas de conocimiento (de 36) | 32 | 26 |
+| Aritmetica | 75 % | 49 % |
+| Tareas de Python | 30/50 | 13/50 |
 
-| Métrica de validación (menor es mejor) | Valor |
-|---|---|
-| Bits por byte en 300 documentos held-out de FineWeb-Edu (primeros 4.000 caracteres) | 0,8179 (SmolLM2-135M: 0,8209; SmolLM2-360M: 0,7552; Quasar 3.0 base: 0,8425) |
-| Pérdida de validación final en FineWeb-Edu | 2,7006 |
-| Pérdida de validación final en FineMath | 1,6779 |
-| Pérdida de validación final en Cosmopedia | 1,6583 |
-| Pérdida de validación del ajuste fino (etapa 2) | de 1,763 a 1,141 |
-| Precisión de preferencias en held-out (DPO) | 0,86 |
+| Metrica de validacion | Valor |
+|---|---:|
+| Perdida FineWeb-Edu (final) | 2,7006 |
+| Perdida FineMath (final) | 1,6779 |
+| Perdida Cosmopedia (final) | 1,6583 |
+| Bits por byte en 300 documentos FineWeb-Edu | 0,8179 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparacion en bits por byte (menor es mejor) sobre 300 documentos retenidos de FineWeb-Edu: SmolLM2-135M 0,8209; SmolLM2-360M 0,7552; Quasar 3.0 base 0,8425; Quasar 3.2 base 0,8179.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB para el GGUF Q8_0 (857 MB); en bf16, alrededor de 1,6 GB solo para pesos.
-- RAM mínima indicada por el autor: 4 GB; no requiere GPU.
-- GPU recomendadas: cualquier GPU consumer con al menos 2-4 GB de VRAM puede ejecutar el modelo en Q8_0 o bf16; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. Para despliegues de mayor concurrencia, A100 o H100 no son necesarias por tamaño, pero permitirían mayor throughput.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas modernas e incluso en CPU.
-- Opciones de despliegue: Ollama (Modelfile incluido con plantilla de chat, formato de tool calling y parámetros de muestreo: temperature 0,3, top_p 0,9, repeat_penalty 1,15), llama.cpp mediante GGUF, Transformers, y text-generation-inference (el repositorio incluye la etiqueta correspondiente).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 1 GB para el GGUF Q8_0 (857 MB); alrededor de 1,6 GB para los pesos bf16 en safetensors.
+- RAM minima: 4 GB, sin GPU requerida.
+- GPU recomendadas: no se especifican; el modelo esta disenado para CPU y despliegue on-device.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 2 GB de VRAM, aunque el caso de uso principal es CPU.
+- Opciones de despliegue: Ollama (`ollama run hf.co/Convergent-ch/Quasar-3.2-Max-800M`), llama.cpp (GGUF), Transformers con `AutoModelForCausalLM`, text-generation-inference y endpoints compatibles.
+- Ajustes de muestreo recomendados por el autor: temperature 0.3, top_p 0.9, repeat_penalty 1.15.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Quasar 3.2 Max 800M | 805M | 2.048 | Apache 2.0 | Hugging Face, GGUF Q8_0 | Modelo en inglés, chat y tool use; evaluación interna propia |
-| SmolLM2-135M | 135M | no disponible en la información | Apache 2.0 | Hugging Face | Mejor bits por byte en FineWeb-Edu (0,8209) que Quasar 3.0, peor que Quasar 3.2 (0,8179); entrenado con unos 2 billones de tokens |
-| SmolLM2-360M | 360M | no disponible en la información | Apache 2.0 | Hugging Face | Mejor bits por byte (0,7552) que Quasar 3.2 en la misma prueba |
-| Quasar 3.0 Max 800M | 805M | 2.048 | Apache 2.0 | Hugging Face | Predecesor directo; 73/111 comprobaciones y 26/36 en conocimiento |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+|---|---:|---:|---|---|---|
+| Quasar 3.2 Max 800M | 805M | 2.048 | Apache 2.0 | en | Entrenado desde cero; GGUF Q8_0; tool calling |
+| SmolLM2-135M | 135M | no disponible | no disponible | en | Bits por byte 0,8209 en FineWeb-Edu; entrenado con ~2T tokens |
+| SmolLM2-360M | 360M | no disponible | no disponible | en | Bits por byte 0,7552 en FineWeb-Edu |
+| Quasar 3.0 Max 800M | 805M | 2.048 | Apache 2.0 | en | Version anterior; 73/111 chequeos, aritmetica 49 % |
 
-La comparación con SmolLM2 se limita a la métrica de bits por byte reportada por el autor; no hay datos de benchmarks estándar que permitan una comparación completa.
+El modelo se situa entre SmolLM2-135M y SmolLM2-360M en bits por byte sobre FineWeb-Edu, pese a tener mas parametros que ambos, lo que refleja la diferencia de volumen de entrenamiento (7B de tokens frente a aproximadamente 2T en SmolLM2).
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que es un modelo pequeño que inventa hechos, recetas y números; debe verificarse cualquier dato importante.
-- Ventana de contexto limitada a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Solo soporta inglés; no se declaran capacidades multilingües.
-- Riesgo de alucinación en conocimiento factual, a pesar de la mejora en las preguntas de conocimiento de la prueba interna (32/36).
-- Rendimiento limitado en código: 30/50 en tareas de Python en la prueba del autor, no apto para generación de código en producción sin revisión.
-- La evaluación se basa en pruebas internas del autor (60 prompts, tres semillas), no en benchmarks estándar independientes; los resultados pueden no ser comparables con otras publicaciones.
-- Licencia Apache 2.0: permite uso comercial, pero no se ofrecen garantías sobre el comportamiento del modelo en producción.
-- El ajuste fino filtró conversaciones con rechazos del tipo "as an AI I can't" y roles, lo que puede reducir la frecuencia de rechazos ante solicitudes problemáticas; conviene aplicar salvaguardas externas.
-- No se dispone de información sobre sesgos específicos medidos.
+- Modelo pequeno: el propio autor advierte que inventa hechos, recetas y numeros; cualquier dato importante debe verificarse.
+- Solo ingles: no hay soporte multilingue declarado.
+- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Riesgo de alucinacion elevado en conocimiento factual, aunque mejora con busqueda web si se ofrece la herramienta.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero el modelo no incluye garantias.
+- Entrenado con datos filtrados para evitar afirmaciones de identidad de otras companias y rechazos genericos, lo que puede limitar ciertos comportamientos conversacionales.
+- Sin benchmarks estandar publicados (MMLU, HumanEval, GSM8K), por lo que la evaluacion independiente es limitada.
+- El rendimiento en tareas de codigo y matematicas, aunque mejorado, sigue siendo bajo en terminos absolutos (30/50 en Python, 75 % en aritmetica segun el autor).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
-- Modelo base Quasar 3.0 800M: https://huggingface.co/Convergent-ch/Quasar-3.0-800M
-- Modelo predecesor Quasar 3.0 Max 800M: https://huggingface.co/Convergent-ch/Quasar-3.0-Max-800M
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset SmolLM corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.2-Max-800M
+- Pagina del modelo en Convergent: https://convergent-web.vercel.app/models/quasar-3-2-max-800m
+- Ejecucion local: https://convergent-web.vercel.app/run-locally
+- Todos los modelos de Convergent: https://convergent-web.vercel.app/models
+- Sobre Convergent: https://convergent-web.vercel.app/about
+- Ollama: https://ollama.com/download
+- Modelo base Quasar 3.0 Max: https://huggingface.co/Convergent-ch/Quasar-3.0-Max-800M

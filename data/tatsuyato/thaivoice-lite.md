@@ -1,92 +1,85 @@
 # Tatsuyato/ThaiVoice-Lite
 
 ## Resumen
+ThaiVoice-Lite es un sistema de síntesis de voz (TTS) en tailandés y clonación de voz zero-shot desarrollado por Tatsuyato, diseñado para ejecutarse en CPUs móviles (Android, iOS y dispositivos edge) mediante ONNX Runtime Mobile, sin dependencia de PyTorch en inferencia. El modelo se publica bajo licencia Apache 2.0 y ocupa aproximadamente 0,1 GB en el repositorio de Hugging Face, con pesos cuantizados en INT8.
 
-ThaiVoice-Lite es un pipeline de síntesis de voz (text-to-speech) en tailandés con clonación de voz zero-shot, diseñado por el autor Tatsuyato para ejecutarse directamente en CPU de dispositivos móviles (Android, iOS o edge) mediante ONNX Runtime Mobile, sin dependencia de PyTorch en inferencia. El sistema se descompone en tres módulos cuantizados a INT8: un TTS base de 8,46 MB con fonología de cinco tonos tailandeses, un encoder de hablante de 2,31 MB que extrae un vector de timbre de 1 KB a partir de un clip de referencia de 3 a 10 segundos, y un conversor de timbre con preservación de tono disponible en dos variantes (Lite, de 23,57 MB con un decodificador iSTFT propio de 3,54 M de parámetros, y HQ, de 40,81 MB con HiFi-GAN).
-
-El modelo resuelve un problema concreto: la clonación de voz en tailandés suele requerir modelos pesados (el baseline OpenVoiceV2 FP32 ocupa 139,78 MB y tiene un RTF de 0,8623 en CPU de dos núcleos), inviables en móvil. ThaiVoice-Lite reduce el paquete completo a 34,34 MB con un RTF de 0,1853 en el mismo hardware, a costa de un CER algo mayor (15,92 % frente a 8,49 % del baseline en clonación masculina). Es relevante porque demuestra que es posible un pipeline de TTS con clonación y control de tonos en un entorno puramente ONNX, con operadores estándar de opset 17 y sin operadores personalizados.
+Su relevancia radica en la arquitectura desacoplada en tres módulos ultraligeros: un TTS base en tailandés con fonología explícita de cinco tonos (8,46 MB), un codificador de hablante que extrae un vector de timbre de 1 KB a partir de una referencia de 3 a 10 segundos (2,31 MB) y un conversor de tono adaptado al tailandés (23,84 MB en variante Lite o 40,81 MB en variante HQ). El sistema combina FastThaiG2P y MakHamTTS con una arquitectura iSTFTNet para la conversión, lo que permite clonación de voz preservando el tono en dispositivos con recursos muy limitados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline desacoplado de tres módulos: TTS base (MakHamTTS Paradee 1.1, 24 kHz) + encoder de hablante + conversor de timbre (Normalizing Flow con preservación de tono + decodificador iSTFTNet o HiFi-GAN) |
-| Parámetros totales | No disponible (el decodificador LightISTFTDecoder tiene 3,54 M de parámetros; el resto no se detalla) |
+| Arquitectura | Sistema desacoplado en 3 módulos: TTS base (MakHamTTS Paradee 1.1, 24 kHz) + speaker encoder + conversor con `LightISTFTDecoderV2` (iSTFTNet-C8-V1, `ups=[8,8]`, iSTFT con `n_fft=16` y `hop=4`) en variante Lite, o HiFi-GAN en variante HQ |
+| Parámetros totales | No disponible (el decoder `LightISTFTDecoderV2` tiene 3,60M parámetros; el tamaño del resto de módulos no se detalla en número de parámetros) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de TTS, no de lenguaje) |
-| Tipos de cuantización | INT8 (todos los módulos ONNX); el baseline de comparación usa FP32 |
+| Longitud de contexto | No disponible (referencia de voz de 3 a 10 s para clonación) |
+| Tipos de cuantización | INT8 (backbone convolucional en INT8, capa de salida phase-sensitive en FP32; variante HQ en Phase-Safe INT8) |
 | Idiomas soportados | Tailandés (th) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), cuantizado a INT8; perfiles de voz en `.npy` float32 de 1 KB con forma `[1, 256, 1]` |
+| Formato de pesos | ONNX (opset 17), cuantización INT8 |
 
 ## Arquitectura y entrenamiento
+El sistema se estructura como tres módulos ONNX independientes: `base_tts_int8.onnx` (8,46 MB), que realiza la síntesis base con fonología explícita de cinco tonos tailandeses mediante FastThaiG2P + MakHamTTS Paradee 1.1 a 24 kHz y control directo de velocidad (`speed`); `speaker_encoder_int8.onnx` (2,31 MB), que extrae un vector de timbre de 1 KB (tensor `[1, 256, 1]` float32) por perfil de voz; y el conversor de tono, disponible en variante Lite (`converter_lite_int8.onnx`, 23,84 MB) con `LightISTFTDecoderV2` de 3,60M parámetros, y variante HQ (`converter_hq_int8.onnx`, 40,81 MB) con decoder HiFi-GAN.
 
-El pipeline es deliberadamente desacoplado en tres piezas. El TTS base (`base_tts_int8.onnx`, 8,46 MB) convierte texto tailandés en audio a 24 kHz usando `FastThaiG2P` para la fonología de cinco tonos y MakHamTTS Paradee 1.1, con control directo de velocidad y prosodia mediante el parámetro `speed`. El encoder de hablante (`speaker_encoder_int8.onnx`, 2,31 MB) extrae un vector de timbre de 1 KB a partir de un clip de referencia de 3 a 10 segundos, que se cachea por perfil de voz. El conversor de timbre aplica un Normalizing Flow adaptado al tailandés con preservación de tono; en la variante Lite usa un `LightISTFTDecoder` propio de 3,54 M de parámetros con iSTFT exacto mediante `ConvTranspose1d` conforme a COLA, que sustituye a un HiFi-GAN de 58 MB; en la variante HQ usa un HiFi-GAN cuantizado a INT8 seguro para audio.
-
-El entrenamiento se realizó en Google Colab Pro con GPU sobre datasets de voz tailandesa central multi-hablante: `CMKL/Porjai-Thai-voice-dataset-central`, `doyze/thai-tts-dataset`, `pythainlp/MakHamTTS-dataset` y audio del TTS base ajustado al dominio. Las funciones de pérdida incluyen similitud coseno de hablante diferenciable, consistencia de ciclo latente de contenido (A → B → A), preservación de contorno de tono relativo y prosodia tailandesa, GAN multi-periodo y multi-resolución, y destilación del HiFi-GAN profesor hacia el `LightISTFTDecoder`. Todos los modelos ONNX emplean únicamente operadores estándar de opset 17 (`Conv`, `ConvTranspose`, `MatMul`, `GRU`, `Cos`, `Sin`, `Exp`), sin operadores STFT ni de PyTorch personalizados.
+El conversor Lite se entrenó en GPU de Google Colab con GAN multi-periodo y multi-resolución, destilación de teacher HiFi-GAN y una pérdida armónica específica en frecuencias bajas (43–1290 Hz) para preservar el tono. Todos los grafos ONNX emplean únicamente operadores estándar de opset 17 (`Conv`, `ConvTranspose`, `MatMul`, `GRU`, `Cos`, `Sin`, `Exp`), sin operadores personalizados de STFT ni PyTorch. El sistema se basa en OpenVoice con adaptación al tailandés ("Thai-adapted Pareto-optimal Flow Soup").
 
 ## Capacidades
-
-- Síntesis de voz en tailandés con fonología de cinco tonos y control de velocidad y prosodia (`speed`).
-- Clonación de voz zero-shot a partir de un clip de referencia de 3 a 10 segundos.
-- Extracción y caché de perfiles de voz de 1 KB reutilizables entre sesiones.
-- Decodificación de audio a 24 kHz mediante iSTFTNet (variante Lite) o HiFi-GAN (variante HQ).
-- Inferencia puramente en CPU con ONNX Runtime Mobile, sin PyTorch.
-- Ejecución en Android e iOS mediante `onnxruntime-android` u `onnxruntime-objc`.
-- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo thinking: es un modelo exclusivamente de TTS.
+- Síntesis de texto a voz en tailandés con fonología explícita de cinco tonos.
+- Clonación de voz zero-shot a partir de 3 a 10 segundos de audio de referencia.
+- Preservación de tono y frecuencia fundamental ($F_0$) mediante pérdida armónica dedicada.
+- Control directo de velocidad del habla (`speed`) y parámetro `tau` para prosodia.
+- Extracción de perfiles de voz de 1 KB reutilizables y cacheados.
+- Inferencia puramente en CPU sin PyTorch mediante ONNX Runtime Mobile.
+- Compatibilidad con Android (onnxruntime-android) e iOS (onnxruntime-objc).
+- No incluye tool calling, capacidades de agente, visión ni audio multimodal.
 
 ## Casos de uso
-
-- Asistentes de voz en aplicaciones móviles tailandesas: el pipeline completo ocupa 34,34 MB y se ejecuta en CPU de dos núcleos con RTF de 0,1853, lo que permite integrarlo en apps Android o iOS sin depender de la nube.
-- Lectura de notificaciones y mensajes en voz personalizada: el perfil de voz de 1 KB se extrae una vez y se cachea, de modo que la síntesis posterior no vuelve a ejecutar el encoder de hablante.
-- Accesibilidad para personas con discapacidad visual: la variante Lite ofrece latencia baja en dispositivos modestos, y la variante HQ (51,59 MB, RTF 0,8916) puede usarse cuando la calidad prima sobre el tiempo de respuesta.
-- Sistemas de navegación y avisos en vehículo: el control de `speed` permite ajustar la velocidad del habla, y la preservación de contorno de tono mantiene la inteligibilidad de los cinco tonos tailandeses.
-- Contenido educativo de pronunciación: los pares mínimos de tono (`มา/ม่า/ม้า/หมา`, `คา/ข่า/ค่า/ค้า/ขา`) se sintetizan con distinción tonal, útil para entrenar o evaluar pronunciación.
-- Prototipado de locuciones con voz de marca: la clonación zero-shot permite generar un perfil de voz a partir de una grabación de 3 a 10 segundos sin entrenamiento adicional.
-- Integración en edge computing sin conectividad: al no requerir PyTorch ni operadores personalizados, el paquete ONNX se despliega en dispositivos con ONNX Runtime Mobile en entornos aislados.
+- Asistentes de voz en aplicaciones móviles Android/iOS: permite integrar síntesis tailandesa con voz personalizada con un total de 34,62 MB (variante Lite) o 51,59 MB (variante HQ), sin depender de servicios en la nube.
+- Clonación de voz para locuciones personalizadas: extrair un perfil de 1 KB de un clip de 3 a 10 segundos y generar locuciones en marketing, e-learning o audiolibros con esa misma voz.
+- Aplicaciones de accesibilidad: lectura de texto en pantalla para usuarios invidentes en tailandés con control de velocidad (`speed`), mediante modelos que caben en dispositivos con CPU de gama media.
+- Sistemas de navegación y kioscos embebidos: anuncios de voz en tiempo real con RTF de 0,2543 en CPU de 2 núcleos (variante Lite), apto para hardware limitado.
+- Prototipado de productos de voz sin GPU: permite experimentar con un stack ONNX estándar (ops rt 17) sin infraestructura de inferencia pesada.
+- Evaluación de clonación multilingüe en investigación: sirve como caso de referencia de clonación con preservación de tono en un idioma tonal como el tailandés, con métricas publicadas por el autor.
 
 ## Benchmarks y rendimiento
+Evaluado según la documentación del autor sobre 26 frases en tailandés de `typhoon-ai/thai-tts-intelligiblity-eval`, pares mínimos de cinco tonos y frases tipo asistente.
 
-Evaluación sobre 26 frases tailandesas de `typhoon-ai/thai-tts-intelligiblity-eval` (niveles easy, medium y hard), pares mínimos de cinco tonos y enunciados tipo asistente, medida en CPU Xeon de dos núcleos de Colab con ASR Thai Whisper y ECAPA-TDNN.
-
-| Sistema | Tamaño total (MB) | RTF CPU (2 núcleos) | CER tailandés (clon masculino) ↓ | CER tailandés (clon Porjai) ↓ | SECS (masculino) ↑ | SECS (Porjai) ↑ | Correlación de tono F0 (masculino) ↑ |
-|---|---|---|---|---|---|---|---|
-| TTS base solo (MakHamTTS INT8) | 8,46 | 0,0471 | 10,06 % | — | 0,1351 (sin clonar) | — | 1,0000 |
-| Baseline (OpenVoiceV2 FP32) | 139,78 | 0,8623 | 8,49 % | 10,64 % | 0,4995 | 0,6003 | 0,9309 |
-| ThaiVoice-Lite (ONNX INT8, iSTFTNet móvil) | 34,34 | 0,1853 | 15,92 % | 14,35 % | 0,3559 | 0,5296 | 0,4932 |
-| ThaiVoice-HQ (ONNX INT8, HiFi-GAN ajustado) | 51,59 | 0,8916 | 13,82 % | 12,37 % | 0,5105 | 0,5919 | 0,8089 |
+| Sistema | Tamaño total (MB) | RTF CPU (2 núcleos) ↓ | CER tailandés (clon masculino) ↓ | CER tailandés (clon Porjai) ↓ | SECS (masculino) ↑ | SECS (Porjai) ↑ | Correlación F0 (masculino) ↑ | Correlación F0 (Porjai) ↑ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Base TTS Only (MakHamTTS INT8) | 8,46 | 0,0471 | 10,06% | — | 0,1351 (sin clonar) | — | 1,0000 | 1,0000 |
+| Baseline (Raw OpenVoiceV2 FP32) | 139,78 | 0,8623 | 8,49% | 10,64% | 0,4995 | 0,6003 | 0,9309 | 0,9055 |
+| ThaiVoice-Lite v2 (ONNX INT8, iSTFTNet) | 34,62 | 0,2543 | 16,94% | 14,05% | 0,3147 | 0,5104 | 0,7682 | 0,6848 |
+| ThaiVoice-HQ v2 (ONNX INT8, HiFi-GAN) | 51,59 | 0,8919 | 11,33% | 12,38% | 0,5335 | 0,6161 | 0,8717 | 0,8757 |
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; la inferencia es en CPU con ONNX Runtime. El paquete Lite ocupa 34,34 MB en disco y el HQ 51,59 MB.
-- GPU recomendadas: no se requiere GPU; el entrenamiento se realizó en Google Colab Pro con GPU, pero la inferencia está pensada para CPU.
-- Cabe en cualquier dispositivo con CPU moderna, incluidos móviles Android e iOS, mediante ONNX Runtime Mobile.
-- Opciones de despliegue: ONNX Runtime Mobile (`com.microsoft.onnxruntime:onnxruntime-android`, `onnxruntime-objc`), ONNX Runtime en escritorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,1853 en CPU de dos núcleos para la variante Lite y de 0,8916 para la variante HQ; el TTS base solo alcanza 0,0471.
+- Variante Lite completa: 34,62 MB en disco (8,46 + 2,31 + 23,84 MB); cabe en cualquier dispositivo móvil actual y en CPUs consumer sin GPU.
+- Variante HQ completa: 51,59 MB en disco (8,46 + 2,31 + 40,81 MB).
+- RTF medido en CPU de 2 núcleos (Xeon): 0,2543 para Lite y 0,8919 para HQ, lo que implica síntesis más rápida que tiempo real en Lite.
+- Compatible con ONNX Runtime Mobile (Android/iOS) y ONNX Runtime estándar (CPU).
+- No requiere GPU; el autor no documenta requisitos de VRAM al tratarse de inferencia en CPU.
+- No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI al ser un modelo TTS en ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño (MB) | RTF CPU (2 núcleos) | CER clon masculino | SECS masculino | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ThaiVoice-Lite (ONNX INT8, iSTFTNet) | 34,34 | 0,1853 | 15,92 % | 0,3559 | Apache 2.0 | Hugging Face |
-| ThaiVoice-HQ (ONNX INT8, HiFi-GAN) | 51,59 | 0,8916 | 13,82 % | 0,5105 | Apache 2.0 | Hugging Face |
-| OpenVoiceV2 FP32 (baseline) | 139,78 | 0,8623 | 8,49 % | 0,4995 | No disponible en la información | No disponible en la información |
-| MakHamTTS INT8 (TTS base) | 8,46 | 0,0471 | 10,06 % | 0,1351 (sin clonar) | No disponible en la información | No disponible en la información |
+| Modelo | Tamaño | Contexto / referencia | Rendimiento (según autor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ThaiVoice-Lite v2 | 34,62 MB | Referencia 3–10 s | CER 16,94%/14,05%; RTF 0,2543 | Apache 2.0 | Hugging Face (ONNX INT8) |
+| ThaiVoice-HQ v2 | 51,59 MB | Referencia 3–10 s | CER 11,33%/12,38%; RTF 0,8919 | Apache 2.0 | Incluido en mismo repo |
+| Base TTS Only (MakHamTTS INT8) | 8,46 MB | Sin clonación | CER 10,06%; RTF 0,0471 | No especificada | Incluido en mismo repo |
+| Raw OpenVoiceV2 FP32 (baseline) | 139,78 MB | Referencia (no especificada) | CER 8,49%/10,64%; RTF 0,8623 | No especificada | Baseline de comparación |
 
 ## Limitaciones y advertencias
-
-- El CER de clonación es notablemente superior al del baseline OpenVoiceV2 FP32 (15,92 % frente a 8,49 % en voz masculina), por lo que en aplicaciones donde la inteligibilidad sea crítica conviene evaluar la variante HQ.
-- La correlación de tono F0 de la variante Lite cae a 0,4932 frente a 0,9309 del baseline, lo que indica una preservación tonal inferior; la variante HQ recupera hasta 0,8089.
-- El modelo solo soporta tailandés; no hay capacidades multilingües documentadas.
-- No se documentan sesgos específicos ni tasas de alucinación, pero al ser un modelo de TTS la principal fuente de error es la pronunciación incorrecta de tonos o la distorsión del timbre clonado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no detalla restricciones sobre el uso de voces clonadas de terceros; la responsabilidad sobre el consentimiento de la voz de referencia recae en el usuario.
-- El modelo no incluye mecanismos de seguridad para evitar la clonación no consentida de voces.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y la fecha de creación es 2026-12-23; no hay evidencia de adopción comunitaria ni de mantenimiento continuado.
+- Ámbito exclusivamente tailandés (th); no hay evidencia de soporte multilingüe.
+- El CER de la variante Lite (16,94% en clon masculino) es sensiblemente superior al de la variante HQ (11,33%) y al baseline OpenVoice FP32 (8,49%), por lo que Lite prioriza tamaño y velocidad sobre fidelidad.
+- La similitud de hablante (SECS) en Lite es inferior a HQ y al baseline (0,3147 frente a 0,5335 y 0,4995 en clon masculino).
+- La clonación de voz conlleva riesgos de uso malicioso (suplantación de identidad, deepfakes); la licencia Apache 2.0 no restringe este uso, por lo que el operador debe aplicar sus propias salvaguardas.
+- La documentación del autor no detalla la composición del dataset de entrenamiento ni el volumen total de tokens, lo que limita la evaluación de sesgos.
+- El modelo se publica con 0 descargas y 0 likes en el momento de la ficha, sin validación independiente de terceros.
+- No se especifica el impacto de la cuantización INT8 en fase en todos los despliegues más allá de la capa phase-sensitive.
+- No hay soporte de tool calling, agentes ni capacidades multimodales; no es un modelo de propósito general.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Tatsuyato/ThaiVoice-Lite
-- FastThaiG2P (dependencia de G2P): https://github.com/awslabs/FastThaiG2P
-- Dataset de evaluación de inteligibilidad: `typhoon-ai/thai-tts-intelligiblity-eval`
-- Datasets de entrenamiento mencionados: `CMKL/Porjai-Thai-voice-dataset-central`, `doyze/thai-tts-dataset`, `pythainlp/MakHamTTS-dataset`
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Repositorio FastThaiG2P (dependencia): https://github.com/awslabs/FastThaiG2P
+- Conjunto de evaluación: `typhoon-ai/thai-tts-intelligiblity-eval`
+- No se han proporcionado papers, blogs, repositorios propios ni demos adicionales en la información disponible.

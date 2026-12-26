@@ -2,92 +2,96 @@
 
 ## Resumen
 
-OFEK-Kids (OFEKIDS) es una aplicación de generación de vídeo texto-a-vídeo orientada a niños de 3 a 6 años, desarrollada por OFEKAPP (Joseph). Se distribuye como un paquete de pesos y código para Apple Silicon Macs, ejecutado mediante MLX y un lanzador Pinokio, y construido sobre el modelo base LTX-2.3 de Lightricks. El objetivo es que un niño pueda elegir personajes, montar una escena, escribir un diálogo en un bocadillo y obtener un corto animado de 5 o 10 segundos con personajes que hablan en inglés o francés.
+OFEK-Kids (OFEKIDS) es una aplicación de generación de vídeo texto-a-vídeo orientada a niños de 3 a 6 años, distribuida por el autor OFEKAPP a través de Hugging Face y lanzada mediante Pinokio. No es un modelo de lenguaje sino un paquete de pesos y recursos (0,8 GB en el repositorio, con unas dependencias que el lanzador descarga hasta sumar unos 55 GB en disco) que orquesta un pipeline de vídeo basado en LTX-2.5 de Lightricks, ejecutado en local sobre Apple Silicon mediante la librería MLX.
 
-A diferencia de un modelo de propósito general, OFEK-Kids es un pipeline de producto: combina generación de vídeo, estilos visuales (marionetas o fieltro), control de duración, clima y música, y un filtro de contenido que rechaza términos sobre desnudez, sexo, violencia o blasfemias en los bocadillos. También permite convertir un dibujo infantil en un corto animado, reinterpretándolo en lugar de copiarlo.
+El objetivo es que un niño, con un adulto al lado, elija personajes (gato, dragón, Papá Noel), los coloque en una escena, escriba un diálogo en un bocadillo y seleccione estilo (marionetas, fieltro, animación 3D), duración (5 o 10 segundos), clima y música para obtener un corto animado con personajes que hablan en inglés o francés. También convierte dibujos infantiles en animación. Todo corre en el Mac del usuario, sin cuentas ni publicidad.
 
-Es relevante ahora porque demuestra un caso de uso de IA generativa local y privada (sin cuentas ni anuncios, todo en el Mac del usuario) aplicada a un público infantil con controles de seguridad integrados, y porque reutiliza un modelo de vídeo abierto (LTX-2.3) empaquetado para consumo doméstico en hardware Apple Silicon de 16 GB.
+Su relevancia radica en el enfoque: inferencia de vídeo generativo totalmente local en hardware de consumo Apple, con filtros de contenido en los bocadillos y marcado de los vídeos como generados por IA. Al tratarse de un proyecto muy reciente y con 0 descargas y 0 likes en el momento de la consulta, no hay datos públicos de evaluación ni de arquitectura del modelo subyacente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline texto-a-vídeo basado en LTX-2.3 de Lightricks) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos para MLX; el repo ocupa 0,1 GB, el paquete completo requiere unos 40 GB de disco) |
-| Idiomas soportados | inglés y francés (diálogos de los personajes) |
-| Licencia | other / ofek-kids (licencia propia; ver LICENSE.md) |
-| Formato de pesos | no disponible (librería MLX; descarga gestionada por el lanzador Pinokio) |
+| Arquitectura | No disponible (pipeline de texto-a-vídeo basado en LTX-2.5, ejecutado con MLX) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés y francés (en los diálogos de los personajes) |
+| Licencia | other (licencia personalizada "ofek-kids") |
+| Formato de pesos | No disponible (librería MLX; el lanzador de Pinokio descarga los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles de arquitectura, número de parámetros ni proceso de entrenamiento en la información disponible. La model card indica únicamente que el sistema se apoya en LTX-2.3 de Lightricks como modelo de generación de vídeo, ejecutado mediante MLX (framework de Apple para Apple Silicon), y que los estilos de marioneta y fieltro provienen de vrgamedevgirl.
+La model card no describe la arquitectura del modelo: indica únicamente que el pipeline es de tipo text-to-video, que se ejecuta con MLX sobre Apple Silicon y que se apoya en LTX-2.5 de Lightricks, junto con estilos aportados por terceros (vrgamedevgirl para marionetas y fieltro, SOLRICKS para animación 3D). El repositorio ocupa 0,8 GB, pero la instalación completa requiere unos 55 GB de disco, lo que sugiere que el lanzador descarga pesos y recursos adicionales fuera de este repositorio.
 
-El pipeline de producto añade capas propias: selección de personajes y escenario, control de duración (5 o 10 segundos), distancia de plano (cerca o lejos), clima y música, síntesis de voz en inglés o francés para los diálogos, conversión de dibujos a animación y un filtro léxico sobre los bocadillos. Cada vídeo generado incluye en su archivo una marca que indica que ha sido creado por IA. No hay información sobre datos de entrenamiento, RLHF/DPO ni innovaciones técnicas de decodificación.
+No se dispone de información sobre el número de parámetros, los datos de entrenamiento, el número de tokens, la composición del dataset ni sobre si hubo ajuste fino con RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá del uso de MLX para inferencia local en Mac y la integración con Pinokio como mecanismo de instalación en un clic.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo de 5 o 10 segundos a partir de una escena descrita por el usuario.
-- Personajes predefinidos (gato, dragón, Papá Noel, etc.) colocables en un decorado.
-- Estilos visuales de marionetas y fieltro, con control de plano cercano o lejano.
-- Diálogo hablado en inglés o francés mediante bocadillos de texto.
-- Conversión de dibujos infantiles en cortos animados (reinterpretación, no copia literal).
-- Control de clima y música de fondo.
-- Filtro de contenido en los bocadillos: rechaza términos sobre desnudez, sexo, violencia y blasfemias.
-- Ejecución 100 % local en Apple Silicon, sin cuenta ni anuncios.
-- No se indica soporte de tool calling, agentes, razonamiento multi-paso ni visión más allá de la entrada de dibujos.
+- Generación de vídeo a partir de texto: produce cortos animados de 5 o 10 segundos a partir de personajes, escena y diálogo introducidos por el usuario.
+- Estilos visuales seleccionables: marionetas, fieltro y animación 3D.
+- Conversión de dibujos en animación: el modelo reinterpreta (no copia) un dibujo infantil y lo convierte en escena animada.
+- Diálogo hablado de los personajes en inglés o francés, introducido mediante bocadillos de texto.
+- Control de parámetros de escena: plano cercano o lejano, condiciones meteorológicas y música de fondo.
+- Filtrado de contenido en los bocadillos: se rechazan términos sobre desnudez, sexo, violencia y palabras malsonantes.
+- Marcado de los vídeos generados como producidos por IA en los metadatos del archivo.
+- Ejecución completamente local en Mac con Apple Silicon, sin cuentas ni publicidad.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Entretenimiento infantil supervisado: un niño de 3 a 6 años monta una escena con personajes y obtiene un corto animado en unos minutos, con un adulto presente y sin conexión a servicios externos.
-- Creación de cuentos animados personalizados: padres o educadores escriben los diálogos en inglés o francés y generan piezas de 5 o 10 segundos para acompañar una narración.
-- Animación de dibujos infantiles: el sistema convierte un dibujo escaneado o fotografiado en un corto con el personaje hablando, útil en actividades escolares de expresión plástica.
-- Aulas de educación infantil: uso en Mac del centro con contenido filtrado por el control léxico de bocadillos, sin cuentas ni publicidad.
-- Prototipado de contenido infantil para creadores: generación rápida de clips con estética de marionetas o fieltro para validar ideas antes de una producción mayor.
-- Demostración de IA generativa local y privada: caso de estudio de despliegue de un modelo de vídeo en un Mac de 16 GB sin enviar datos a la nube.
-- Pruebas de seguridad de contenido: evaluación del filtro léxico y del etiquetado de vídeos generados por IA en un entorno doméstico.
+- Creación de cortos animados infantiles en el hogar: un adulto y un niño montan una escena con personajes predefinidos y un diálogo breve; el modelo genera un vídeo de 5 o 10 segundos en local, sin subir datos a la nube.
+- Talleres escolares de iniciación a la animación: el docente instala el paquete con Pinokio y los alumnos convierten sus dibujos en animaciones, con el filtrado de bocadillos como salvaguarda de contenido.
+- Estimulación de la narración creativa: el niño escribe lo que dicen los personajes en los bocadillos y obtiene el resultado hablado en inglés o francés, lo que sirve como ejercicio de escritura y de práctica de idiomas.
+- Producción de piezas cortas para familias y eventos: vídeos de 5 o 10 segundos con estilos de marionetas o fieltro para felicitaciones o pequeñas historias, generados íntegramente en el Mac del usuario.
+- Prototipado rápido de personajes e ideas visuales: artistas y educadores pueden iterar sobre escenas y estilos en un entorno local antes de llevar las ideas a herramientas de producción más pesadas.
+- Uso sin conexión y con privacidad: al ejecutarse en Apple Silicon con MLX, no hay dependencia de servicios en la nube, lo que resulta adecuado para entornos con restricciones de privacidad o conectividad.
+- Base para desarrolladores que quieran construir experiencias infantiles sobre LTX-2.5 en Mac: el paquete y su lanzador sirven como punto de partida para personalizar personajes, estilos o controles de duración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El único dato de rendimiento documentado es empírico: en un Mac de 16 GB de memoria se tardan aproximadamente 8 minutos en generar un vídeo de 5 segundos, y un vídeo de 10 segundos requiere más tiempo.
 
 ## Requisitos de hardware
 
 - Mac con Apple Silicon (M1 o posterior) y al menos 16 GB de memoria unificada.
-- Unos 40 GB de espacio libre en disco para el paquete completo (el repositorio de Hugging Face ocupa 0,1 GB; el lanzador descarga el resto).
-- Tiempo medido en un Mac de 16 GB: aproximadamente 9 minutos para un vídeo de 5 segundos; un vídeo de 10 segundos tarda más.
-- Despliegue mediante el lanzador Pinokio (instalación en un clic) y la librería MLX de Apple.
-- No se indica compatibilidad con GPU NVIDIA, vLLM, llama.cpp, Ollama ni TGI.
-- VRAM estimada y throughput no disponibles; el dato de tiempo por vídeo es la única referencia de rendimiento publicada.
+- Aproximadamente 55 GB de espacio libre en disco para la instalación completa.
+- Tiempo de generación medido en un Mac de 16 GB: unos 8 minutos para un vídeo de 5 segundos; más tiempo para 10 segundos.
+- No se especifica VRAM equivalente ni requisitos para GPU dedicadas; el despliegue está pensado exclusivamente para Apple Silicon.
+- Opción de despliegue: instalación en un clic mediante Pinokio, que descarga los ficheros del repositorio y sus dependencias.
+- No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI, ni latencia o throughput más allá del tiempo de generación citado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Contexto / duración | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| OFEK-Kids | Pipeline texto-a-vídeo infantil sobre LTX-2.3, MLX | 5 o 10 s por clip | ofek-kids (other) | Hugging Face + Pinokio, solo Apple Silicon |
-| LTX-2.3 (Lightricks) | Modelo base texto-a-vídeo | no disponible | licencia de Lightricks | no disponible en la información |
-| OFEKAPP/OFEK | Modelo hermano para cine | no disponible | no disponible | Hugging Face |
+| OFEK-Kids (OFEKAPP) | Aplicación texto-a-vídeo para niños sobre LTX-2.5 con MLX | Vídeos de 5 o 10 segundos | other (ofek-kids) | Hugging Face + Pinokio, solo Apple Silicon |
+| LTX-2.5 (Lightricks) | Modelo base de vídeo | No disponible en la información | Propia de Lightricks | Referenciado como dependencia por OFEK-Kids |
+| OFEK (OFEKAPP) | Generación de vídeo orientada a cine | No disponible | No disponible | Hugging Face (OFEKAPP/OFEK) |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones comparables para realizar una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia propia "ofek-kids" con restricciones no detalladas; el uso comercial requiere revisar LICENSE.md y THIRD_PARTY_NOTICES.md, ya que los modelos y músicas de terceros conservan sus propias licencias.
-- Requiere hardware Apple Silicon con 16 GB o más; no funciona en GPU NVIDIA ni en equipos con menos memoria.
-- Los tiempos de generación son altos para uso interactivo (unos 9 minutos por clip de 5 segundos en un Mac de 16 GB).
-- El filtro de contenido es léxico sobre los bocadillos; no se documenta una moderación visual del vídeo generado.
-- La conversión de dibujos reinterpreta la imagen y no la reproduce fielmente, lo que puede decepcionar si se espera una copia exacta.
-- Solo se documentan diálogos en inglés y francés; no hay información sobre otros idiomas.
-- La model card recomienda supervisión adulta y limita el uso a un vídeo al día; no se detallan sesgos del modelo base ni tasas de alucinación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
+- No hay información pública sobre sesgos, datos de entrenamiento ni evaluación del modelo subyacente.
+- Riesgo de alucinación y de resultados visuales inconsistentes: la propia model card advierte de que el vídeo "reinventa" el dibujo y no lo copia, por lo que la fidelidad al original no está garantizada.
+- Longitud de vídeo muy limitada: 5 o 10 segundos por generación.
+- Idiomas de diálogo limitados a inglés y francés; el resto de capacidades multilingües no está documentado.
+- Dependencia exclusiva de Apple Silicon (M1 o superior) y de 16 GB de memoria; no funciona en otras plataformas ni en GPU dedicadas.
+- Consumo de disco elevado (unos 55 GB) y tiempos de generación largos (unos 8 minutos por vídeo de 5 segundos en un Mac de 16 GB).
+- Licencia personalizada "ofek-kids" con términos no detallados en la información disponible; las dependencias de terceros (LTX-2.5, estilos y música) mantienen sus propias licencias, recogidas en THIRD_PARTY_NOTICES.md. Es imprescindible revisar la licencia antes de cualquier uso comercial.
+- Aplicación pensada para niños de 3 a 6 años: requiere supervisión adulta y un uso limitado (la propia documentación recomienda un vídeo al día como máximo).
+- El filtrado de contenido se aplica a los bocadillos de texto, pero no se documenta ningún otro mecanismo de moderación sobre la salida visual.
+- Proyecto muy reciente y sin tracción pública (0 descargas, 0 likes en el momento de la consulta), por lo que la estabilidad y el mantenimiento no están contrastados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OFEKAPP/OFEK-Kids
-- Repositorio Pinokio: https://github.com/OFEKAPP/ofek-kids-pinokio
+- Repositorio del lanzador Pinokio: https://github.com/OFEKAPP/ofek-kids-pinokio
 - Licencia: https://github.com/OFEKAPP/ofek-kids-pinokio/blob/main/LICENSE.md
 - Instalación con Pinokio: https://pinokio.co/resolve?url=https://github.com/OFEKAPP/ofek-kids-pinokio
 - Modelo hermano OFEK: https://huggingface.co/OFEKAPP/OFEK
-- Instagram: https://www.instagram.com/ofekapp/
+- Instagram del autor: https://www.instagram.com/ofekapp/

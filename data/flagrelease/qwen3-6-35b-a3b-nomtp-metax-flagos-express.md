@@ -1,108 +1,93 @@
 # FlagRelease/Qwen3.6-35B-A3B-nomtp-metax-FlagOS-Express
 
 ## Resumen
+Qwen3.6-35B-A3B-nomtp-metax-FlagOS-Express es una variante de despliegue del modelo Qwen3.6-35B-A3B-nomtp, un modelo MoE disperso totalmente abierto de 35.951.822.704 parametros totales y aproximadamente 3.000 millones de parametros activos, desarrollado por el proyecto Qwen y adaptado el dia 0 a chips MetaX por la comunidad Zhongzhi FlagOS (repositorio FlagRelease). El modelo original esta pensado para tareas de codigo agentico, razonamiento y percepcion multimodal.
 
-Qwen3.6-35B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) disperso desarrollado por Alibaba Qwen, con 35.951.822.704 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token. Está disenado para destacar en tareas de codificacion agentica, percepcion multimodal y razonamiento, y segun su model card supera a su predecesor Qwen3.5-35B-A3B y compite con modelos densos de mayor tamano como Qwen3.5-27B y Gemma4-31B.
+La relevancia de esta publicacion reside en que ofrece una integracion lista para usar sobre el stack FlagOS (FlagTree, FlagGems, FlagCX y vllm-plugin-fl) con un contenedor de inferencia preconfigurado para GPUs MetaX C550 de 64 GB en configuracion de dos tarjetas con tensor-parallel igual a 2, ademas de scripts de servicio compatibles con la API de OpenAI y una guia de integracion con AnythingLLM.
 
-La ficha que nos ocupa, FlagRelease/Qwen3.6-35B-A3B-nomtp-metax-FlagOS-Express, no es el modelo original sino una redistribucion empaquetada por la plataforma FlagRelease sobre el stack FlagOS, optimizada para su despliegue en aceleradores MetaX C550 mediante el contenedor FlagOS-Metax y el motor de inferencia vLLM 0.20.2. El repositorio incluye pesos en formato safetensors (71,9 GB) y scripts de despliegue listos para produccion.
-
-Su relevancia actual radica en que demuestra la portabilidad de un modelo MoE de 35B sobre hardware no NVIDIA, con resultados de rendimiento medidos frente a H100 y una validacion de consistencia en benchmarks como GPQA-Diamond y ERQA. La licencia Apache 2.0 facilita su uso comercial, aunque el soporte de idiomas declarado se limita a chino e ingles.
+El repositorio contiene los pesos en BF16 repartidos en 21 shards safetensors con un tamano de 71,9 GB, una longitud de contexto configurada de 65.536 tokens y licencia Apache 2.0, con soporte de idiomas declarado para chino e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (tipo qwen3_5_moe) |
-| Parametros totales | 35.951.822.704 |
-| Parametros activos | Aproximadamente 3.000 millones (3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (configuracion de referencia); no se detallan otras |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer MoE disperso (tipo `qwen3_5_moe`) |
+| Parametros totales | 35.951.822.704 (~35,95 B) |
+| Parametros activos | ~3 B (especificacion del modelo original) |
+| Longitud de contexto | 65.536 tokens (valor usado en el script de servicio; maximo nativo no disponible) |
+| Tipos de cuantizacion | BF16 (pesos publicados en bfloat16); no se documentan cuantizaciones adicionales |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (21 shards, index total_size 71,90 GB) |
+| Tamano del repositorio | 71,9 GB |
+| Hardware de referencia | MetaX C550 64 GB x 2 (TP=2) |
+| Stack de inferencia | vLLM con vllm-plugin-fl sobre FlagOS (FlagTree 0.7.0+metax3.6, FlagGems, plugin-FL 0.5.0-dev) |
+| Compatibilidad de API | Endpoint `/v1/chat/completions` compatible con OpenAI, texto e imagen |
+| Fecha de creacion / actualizacion | 2026-04-15 / 2026-12-24 |
+| Descargas / likes en el Hub | 37 / 0 |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE disperso (`qwen3_5_moe` en los metadatos del Hub) con unos 35,95 mil millones de parametros totales de los cuales aproximadamente 3 mil millones se activan por token, lo que reduce el coste computacional por token frente a un modelo denso de tamano equivalente. El paquete publicado mantiene los pesos en BF16 sin requantizar y conserva el chat template especifico del modelo (`chat_template.jinja`), cargado de forma explicita por el script de vLLM.
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) dispersa, identificada en Hugging Face con la etiqueta qwen3_5_moe, que activa aproximadamente 3.000 millones de parametros de un total cercano a 36.000 millones por cada token procesado. Esta relacion de activacion de en torno al 8 % permite un coste de inferencia mucho menor que el de un modelo denso equivalente, manteniendo una capacidad de representacion propia de un modelo de 35B. La model card menciona explicitamente capacidades de codificacion agentica y percepcion multimodal, lo que implica un codificador visual integrado, aunque no se detalla su configuracion.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) en la informacion proporcionada. La variante FlagOS-Express anade una capa de optimizacion de sistema: el stack FlagOS (FlagScale, FlagGems, FlagCX y FlagTree) sustituye total o parcialmente los operadores y la pila de comunicacion nativos por implementaciones en Triton y librerias propias, con el objetivo de ejecutar el mismo modelo sobre aceleradores MetaX sin reescribir el codigo. El sufijo "nomtp" indica que la distribucion prescinde del modulo de prediccion multi-token (MTP) presente en el modelo original.
+Esta ficha corresponde a la adaptacion de ejecucion para aceleradores MetaX, no al entrenamiento del modelo. La comunidad FlagOS ha realizado una adaptacion «dia 0» cruzada entre chips mediante su stack unificado de software: compilador FlagTree, biblioteca de operadores universales FlagGems, biblioteca de comunicacion FlagCX y el plugin `vllm-plugin-fl` para vLLM, con el framework de entrenamiento e inferencia FlagScale como base. El repositorio no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esos detalles corresponden a la model card original de Qwen y no aparecen en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento general en chino e ingles.
-- Codificacion agentica: la model card la destaca como la capacidad principal, con rendimiento comparable a modelos de mayor tamano.
-- Razonamiento multimodal: soporta entrada de imagenes mediante el formato `image_url` en la API compatible con OpenAI, incluyendo imagenes en base64.
-- Percepcion visual y respuesta a preguntas sobre imagenes (evaluado en ERQA).
-- Razonamiento cientifico de nivel experto (evaluado en GPQA-Diamond).
-- Despliegue mediante API compatible con OpenAI (`/v1/chat/completions`) a traves de vLLM.
-- Integracion con clientes de terceros como AnythingLLM.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modos de razonamiento extendido (thinking mode).
+- Generacion de texto en chino e ingles con modo conversacional multi-turno mediante el endpoint compatible con OpenAI.
+- Razonamiento de nivel avanzado, con resultados declarados en GPQA Diamond (76,26) y ERQA (59) sobre la variante FlagOS-Metax.
+- Capacidades de codigo agentico, segun la model card del modelo original, comparables a las de modelos densos de mayor tamano como Qwen3.5-27B y Gemma4-31B.
+- Percepcion multimodal de entrada: el script de invocacion de imagen envia contenido de tipo `image_url` codificado en base64, lo que confirma soporte de entrada de imagen en el servi
+- Evaluacion de comprension multimodal en los benchmarks MMBench_en (91,0 frente a 91,6 del baseline NVIDIA) y MMStar (76,47 frente a 78,93).
+- Servicio mediante vLLM con configuracion de grafo CUDA capturado para tamanos de lote 8, 16 y 32, lo que sugiere soporte de procesamiento por lotes y despliegue como servidor dedicado.
+- Integracion documentada con AnythingLLM como cliente de escritorio para conversacion directa con el modelo servido.
+- Tool calling / function calling: no se documenta de forma explicita en la informacion disponible para esta variante.
 
 ## Casos de uso
-
-- Asistencia a la programacion en produccion: el modelo puede integrarse en un servidor vLLM compatible con OpenAI y consumirse desde IDE o pipelines de CI/CD para revision de codigo, generacion de parches y explicacion de errores, aprovechando su enfoque en codificacion agentica.
-- Agentes de desarrollo autonomos: al estar orientado a tareas agenticas, es adecuado para bucles multi-paso de edicion de repositorios, ejecucion de comandos y validacion de resultados, siempre que el orquestador gestione el contexto externamente.
-- Analisis de documentos e imagenes tecnicas: mediante la entrada multimodal (`image_url`), puede describir capturas, diagramas o interfaces y responder preguntas sobre ellos, util en soporte tecnico y documentacion.
-- Evaluacion cientifica asistida: su rendimiento en GPQA-Diamond (0,7626 en la variante MetaX) lo hace apto para responder preguntas de nivel posgrado en fisica, quimica y biologia como apoyo a investigadores.
-- Despliegue sobre hardware no NVIDIA: el contenedor FlagOS-Metax y los scripts incluidos permiten levantar el servicio en dos MetaX C550 con vLLM en minutos, lo que resulta util para organizaciones con aceleradores alternativos a NVIDIA.
-- Chatbot interno de empresa bilingue chino-ingles: con licencia Apache 2.0 y una API estandar, puede desplegarse en infraestructura propia para atencion interna sin coste de licencia.
-- Prototipado rapido con AnythingLLM: la guia incluida permite conectar el modelo a un frontend de escritorio para pruebas de concepto sin desarrollo adicional.
+- Atencion al cliente automatizada en chino e ingles: el modelo puede gestionar conversaciones multi-turno con un contexto configurado de 65.536 tokens, suficiente para historicos largos de sesion o documentacion de producto inyectada en el prompt.
+- Generacion y revision de codigo en pipelines de desarrollo: la capacidad declarada de codigo agentico y su ventana de contexto permiten procesar repositorios medianos o diffs extensos para revisar cambios y sugerir parches.
+- Analisis de documentos con imagenes: el soporte de entrada multimodal permite extraer texto o describir capturas de pantalla, diagramas y fotografias enviadas por el usuario a traves del endpoint `image_url`.
+- Despliegue en entornos con aceleradores no NVIDIA: esta variante esta adaptada y validada sobre dos GPUs MetaX C550 de 64 GB y se distribuye como imagen Docker lista, lo que permite poner en marcha el modelo en minutos sin portar manualmente el stack.
+- Servidor unificado compatible con OpenAI: cualquier cliente que consuma la API de OpenAI puede apuntar a `http://localhost:8000/v1/chat/completions` y usar el modelo sin reescribir codigo de integracion.
+- Asistente de escritorio para uso interno: la guia de AnythingLLM describe una ruta de instalacion y configuracion para dar acceso conversacional al modelo a usuarios no tecnicos dentro de una organizacion.
+- Evaluacion y investigacion comparativa: el repositorio incluye resultados de MMBench_en, MMStar, GPQA_Diamond y ERQA comparados con el baseline NVIDIA, lo que facilita validar la consistencia numerica entre stacks.
 
 ## Benchmarks y rendimiento
 
-Resultados de calidad publicados en la model card, comparando la variante MetaX-FlagOS con la variante NVIDIA original:
+| Benchmark | Qwen3.6-35B-A3B-nomtp-Nvidia-Origin | Qwen3.6-35B-A3B-nomtp-Metax-FlagOS |
+|---|---:|---:|
+| MMBench_en | 91,6 | 91,0 |
+| MMStar | 78,93 | 76,47 |
+| GPQA_Diamond | no disponible | 76,26 |
+| ERQA | no disponible | 59,0 |
 
-| Metrica | Nvidia-Origin | Metax-FlagOS |
-|---|---|---|
-| GPQA_Diamond | 0,8283 | 0,7626 |
-| ERQA | 0,5875 | 0,59 |
-
-Rendimiento de inferencia medido como ratio de computo equivalente (FlagOS/H100) con 64 peticiones concurrentes:
-
-| Escenario | Ratio FlagOS/H100 |
-|---|---|
-| 1k&1k, 64 concurrencia | 136,94 % |
-| 4k&1k, 64 concurrencia | 125,03 % |
-| 16k&1k, 64 concurrencia | 113,468 % |
-| 64k&1k, 64 concurrencia | 87,97 % |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Notas: el baseline NVIDIA procede de FlagEval (https://flageval.baai.ac.cn/#/eval/detail?id=3903). No se publican resultados de HumanEval, GSM8K, MMLU ni de tareas de codigo en la informacion disponible. Las diferencias de 0,6 puntos en MMBench_en y 2,46 puntos en MMStar sugieren una consistencia alta pero no exacta entre stacks.
 
 ## Requisitos de hardware
-
-- VRAM estimada: con pesos en bfloat16 y 35,95B parametros, el modelo requiere aproximadamente 72 GB solo para pesos, mas cache KV y overhead; el repositorio ocupa 71,9 GB.
-- Configuracion de referencia: 2 x MetaX C550 con tensor-parallel-size 2, `--gpu-memory-utilization 0.9` y `--max-num-seqs 64`.
-- En GPUs NVIDIA, un modelo de este tamano en bf16 no cabe en una unica RTX 4090 (24 GB); seria necesario cuantizar a 4 bits (aproximadamente 18-20 GB) para una consumer GPU de gama alta, si bien no se documentan pesos GGUF en este repositorio.
-- Para precision completa en NVIDIA se requieren configuraciones multi-GPU como 2 x A100 80 GB o 2 x H100 80 GB con tensor parallelism.
-- Opciones de despliegue documentadas: vLLM 0.20.2 con el plugin vllm-plugin-fl y FlagGems sobre el contenedor FlagOS-Metax. No se mencionan llama.cpp, Ollama ni TGI para esta distribucion.
-- Throughput: con 64 peticiones concurrentes, el stack FlagOS sobre MetaX alcanza entre el 88 % y el 137 % del rendimiento de una H100 segun la longitud de contexto, degradandose a medida que crece el contexto (64k).
+- VRAM estimada: 71,90 GB de pesos en BF16, lo que requiere al menos dos aceleradores de 64 GB (configuracion TP=2 documentada y validada). El script utiliza `--gpu-memory-utilization 0.9`.
+- GPU recomendadas: MetaX C550 de 64 GB en par (dos tarjetas en un nodo, TP=2). No se documenta soporte oficial en esta variante para A100, H100 ni RTX 4090; el stack FlagOS y la imagen Docker estan preparados para MetaX.
+- Encaje en GPU de consumo: no documentado en la informacion disponible. Con 71,9 GB en BF16, el modelo no cabe en una RTX 4090 de 24 GB sin cuantizacion; los checkpoints cuantizados requeririan generar versiones GGUF, que aqui no se distribuyen.
+- Memoria de host y disco: minimo 512 GB de RAM de sistema y al menos 72 GB de disco para los pesos; en NFS el espacio real ocupa alrededor de 134 GB por amplificacion de bloques de 2x.
+- Requisitos de servicio adicionales: `--shm-size 64g`, acceso a dispositivos `/dev/dri` y `/dev/mxcd`, y tiempo de arranque con timeouts configurados en 7200 segundos.
+- Opciones de despliegue: contenedor `harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:qwen3.6-35b-a3b-nomtp-metax-20261215` con vLLM y el plugin `fl`; descarga de pesos via ModelScope o Hugging Face; cliente AnythingLLM para escritorio.
+- Latencia y throughput: no se han publicado medidas de latencia ni de tokens por segundo en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Estado en la informacion |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (esta ficha, FlagOS-Metax) | 35,95B | ~3B | no disponible | Apache 2.0 | Optimizado para MetaX; GPQA-D 0,7626 |
-| Qwen3.6-35B-A3B (Nvidia-Origin) | 35,95B | ~3B | no disponible | Apache 2.0 | Referencia original; GPQA-D 0,8283 |
-| Qwen3.5-35B-A3B | no disponible | no disponible | no disponible | no disponible | Predecesor segun la model card |
-| Qwen3.5-27B (denso) | 27B | 27B | no disponible | no disponible | Referencia densa citada por el autor |
-| Gemma4-31B (denso) | 31B | 31B | no disponible | no disponible | Referencia densa citada por el autor |
+| Qwen3.6-35B-A3B-nomtp-Metax-FlagOS | 35,95 B | ~3 B | 65.536 | Apache 2.0 | Objeto de esta ficha |
+| Qwen3.6-35B-A3B-nomtp (Nvidia Original) | 35,95 B | ~3 B | no disponible | Apache 2.0 (heredada) | Referencia de comparacion en benchmarks |
+| Qwen3.5-35B-A3B | no disponible | no disponible | no disponible | no disponible | Predecesor citado; el modelo lo supera en codigo agentico |
+| Qwen3.5-27B | no disponible | denso | no disponible | no disponible | Modelo denso de referencia citado en la model card |
+| Gemma4-31B | no disponible | denso | no disponible | no disponible | Modelo denso de referencia citado en la model card |
+
+La unica alternativa con datos cuantitativos comparables es el baseline NVIDIA, donde la variante FlagOS-Metax mantiene valores muy cercanos en MMBench_en (91,0 frente a 91,6) y algo inferiores en MMStar (76,47 frente a 78,93). Para el resto de los modelos citados no se dispone de parametros, contexto ni licencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Idiomas: solo se declaran chino e ingles; el rendimiento en castellano no esta validado y probablemente sea inferior.
-- Perdida de calidad respecto al original: GPQA-Diamond cae de 0,8283 a 0,7626 en la variante MetaX, una diferencia de 6,6 puntos porcentuales atribuible a la pila FlagOS.
-- Rendimiento dependiente del contexto: el ratio frente a H100 baja del 137 % a 1k hasta el 88 % a 64k, por lo que cargas con contextos largos pueden quedar por debajo de la referencia NVIDIA.
-- La distribucion omite el modulo MTP ("nomtp"), lo que puede reducir el throughput en decodificacion especulativa respecto al modelo original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad ni tasas de alucinacion.
-- No se detallan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- La longitud de contexto no se especifica en la model card, lo que impide planificar cargas de contexto largo con garantias.
-- Aunque la licencia Apache 2.0 permite uso comercial, el contenedor y el stack FlagOS se distribuyen desde un registro propio (harbor.baai.ac.cn) cuyos terminos de uso no se detallan.
-- El modelo esta atado a la pila MetaX/MACA 3.7.0.38 y al driver 3.8.1; otras versiones pueden no ser compatibles.
-- No se documenta soporte de tool calling nativo, lo que limita su uso directo en frameworks de agentes que dependan de function calling.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/FlagRelease/Qwen3.6-35B-A3B-nomtp-metax-FlagOS-Express
-- AnythingLLM: https://anythingllm.com/
-- Triton (usado por FlagGems): https://github.com/openai/triton
-- No se proporcionan enlaces al paper, blog o repositorio del modelo original Qwen3.6-35B-A3B en la informacion disponible.
+- Alcance de idiomas limitado a chino e ingles segun los metadatos; no se declara soporte de castellano ni de otros idiomas, por lo que su uso en espanol no esta garantizado.
+- Los pesos se publican unicamente en BF16, lo que exige al menos dos aceleradores de 64 GB; no hay versiones cuantizadas disponibles en este repositorio.
+- El despliegue esta documentado y validado para MetaX C550 con el stack FlagOS. El uso en NVIDIA u otros aceleradores requeriria adaptar el backend y los parametros de vLLM (por ejemplo, las variables `GEMS_VENDOR=metax` o `VLLM_FL_FLAGOS_BLACKLIST`).
+- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mecanismos de mitigacion especificos en el repositorio.
+- Los benchmarks publicados solo cubren razonamiento y multimodalidad; no hay evaluaciones publicadas de seguridad, sesgo o toxicidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la documentacion de las dependencias del stack FlagOS y de la imagen Docker por si incluyen condiciones adicionales no reflejadas en el README.
+- Requisitos de infraestructura elevados: 512 GB de RAM del host, 72 GB de disco (134 GB en NFS) y `--shm-size 64g`, lo que excluye entornos de desarrollo convencionales.
+- El mode

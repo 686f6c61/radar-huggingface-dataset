@@ -2,91 +2,85 @@
 
 ## Resumen
 
-`Knorrr/qwen3-asr-0.6b-decoder-litert-npu` es una conversión comunitaria del decodificador de texto (el "thinker" o modelo de lenguaje) del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B de Alibaba Qwen, empaquetado en formato LiteRT/TFLite para ejecutarse en la NPU Hexagon (HTP) del SoC Qualcomm Snapdragon 8 Gen 3 (SM8650). El autor, Knorrr (atribuido en la model card a LineProbe), toma el checkpoint `Qwen/Qwen3-ASR-0.6B` en el commit `5eb144179a02acc5e5ba31e748d22b0cf3e303b0` y exporta únicamente el decodificador, dejando el codificador de audio a cargo del paquete `litert-community/Qwen3-ASR-0.6B`.
+Knorrr/qwen3-asr-0.6b-decoder-litert-npu es una conversión a LiteRT de un decodificador de texto (el componente "thinker" del modelo de lenguaje) del modelo de reconocimiento automático del habla Qwen3-ASR-0.6B, desarrollado originalmente por el equipo Qwen de Alibaba. El repositorio no contiene el modelo completo, sino únicamente los ficheros del decodificador de texto compilados de forma anticipada para los procesadores neurales (NPU/HTP) de Qualcomm Snapdragon, junto con la tabla de embeddings en FP16.
 
-La motivación técnica es concreta: el grafo `decode` de los ficheros por chip de litert-community desbordaba FP16 en el HTP, porque el flujo residual de Qwen3 alcanza valores cercanos a 5.800 y su cuadrado en RMSNorm supera el máximo de FP16 (65.504), provocando que todos los logits devolvieran 131008. Esta conversión normaliza cada fila por su valor máximo antes de RMSNorm (equivalente en FP32) e incorpora una caché de clave/valor (KV cache) en lugar de reprocesar todas las posiciones en cada paso.
+El problema que resuelve es técnico: los ficheros per-chip de litert-community fallaban en el HTP de Snapdragon porque el flujo residual de Qwen3 alcanza valores de aproximadamente 5.800 y su cuadrado en RMSNorm supera los 65.504 de FP16, provocando que todos los logits devolvieran 131008. Esta versión normaliza cada fila dividiéndola por su valor máximo antes de RMSNorm (mismo resultado en FP32) e implementa una caché de clave/valor para evitar recalcular todas las posiciones en cada paso.
 
-Es relevante para desarrolladores que quieran ejecutar ASR de forma local y eficiente en dispositivos móviles Android con NPU Qualcomm, sin depender de la nube, con un decodificador de 0,6B parámetros y pesos FP16. El repositorio ocupa 1,5 GB y la licencia es Apache-2.0.
+El repositorio pesa 20,2 GB y contiene ficheros para los chips SM8450, SM8550, SM8650, SM8750, SM8850, SM8950 y SM8975. Solo los ficheros SM8650 se han probado en un teléfono real (Galaxy S24 Ultra); el resto se ha validado en el simulador HTP de Qualcomm sobre x86.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3 "thinker" language model) con KV cache; exportado a LiteRT/TFLite con firmas `prefill` y `step` |
-| Parametros totales | 0,6B (decodificador de texto; el codificador de audio se toma de `litert-community/Qwen3-ASR-0.6B`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como cifra oficial; la cache del grafo `step` tiene 135 slots (0..133 de cache + 134 para el token actual) y el `prefill` procesa 70 embeddings de prompt |
-| Tipos de cuantizacion | FP16 (pesos embebidos fp16, dequantizados en runtime) |
-| Idiomas soportados | no disponible (la model card no los enumera; el modelo base Qwen3-ASR es multilingue) |
+| Arquitectura | Transformer decoder (decodificador de texto de Qwen3-ASR), compilado a LiteRT/TFLite para NPU Qualcomm HTP; incluye caché de clave/valor |
+| Parametros totales | 0,6B (modelo base Qwen3-ASR-0.6B; el repo no desglosa los parámetros exactos del decodificador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 slots de caché en la variante w8; 135 slots (0..134) en la versión inicial FP16. Prompt de 70 embeddings en la versión inicial; 288 filas de prompt en w8 |
+| Tipos de cuantizacion | FP32 (encoder), FP16 (embeddings y versión inicial del decoder), 8-bit (pesos de prefill y step en la versión per-chip) |
+| Idiomas soportados | No disponibles en la metadatos; el autor valida con clips en inglés y ruso |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.tflite` (compilado AOT con `ai-edge-litert-sdk-qualcomm` 2.4.1 / QAIRT 2.52 para SM8650) + `embed.f16` (tabla de embeddings 151936 x 1024 FP16 little-endian) |
+| Formato de pesos | LiteRT / TFLite (`.tflite`), más `embed.f16` (tabla de embeddings en FP16 little-endian) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el decodificador de texto de Qwen3-ASR-0.6B, un transformer decoder con 28 capas, 8 cabezas de atención y dimensión de cabeza 128 (según las formas de los tensores de la KV cache: `[28,8,70,128]` en `prefill` y `[28,8,134,128]` en `step`), con `rope theta` de 1e6 y vocabulario de 151.936 tokens. La tabla de embeddings `embed_tokens` está atada (tied) a la cabeza de salida. El grafo `step` aplica una máscara aditiva de `[1,135]` con `-30000` en las posiciones enmascaradas y devuelve logits de `[1,151936]` junto con la clave y el valor del token actual.
+El componente es el decodificador de texto (denominado "thinker" en la nomenclatura de Qwen) de Qwen3-ASR-0.6B, un transformer con dimensión de modelo 1024, 28 capas, 8 cabezas de atención con dimensión de cabeza 128 y longitud de contexto de 512 slots en la variante cuantizada. El vocabulario es de 151.936 tokens, con pesos de embeddings compartidos entre la tabla de entrada `embed_tokens` y la cabeza de salida (tied output head). El RoPE utiliza theta 1e6.
 
-La innovación técnica de esta conversión es doble: por un lado, la normalización por fila antes de RMSNorm evita el desbordamiento FP16 en el HTP (donde el flujo residual de Qwen3 alcanza ~5.800 y su cuadrado excede 65.504); por otro, la incorporación de KV cache reduce el coste de decodificación al no reprocesar todas las posiciones en cada paso. Los grafos se compilaron con `weight sharing` activado y dos firmas (`prefill` y `step`), cada una con una única operación de dispatch. La verificación se realizó en el simulador HTP x86 de Qualcomm (QAIRT 2.52, grafos compilados sin weight sharing), donde los tokens coinciden exactamente con el modelo PyTorch FP32 en un clip de prueba en inglés.
+La compilación se realiza con `ai-edge-litert-sdk-qualcomm` 2.4.1 (QAIRT 2.52) y el repositorio expone dos firmas por chip: `prefill` (288 filas de prompt, pesos de 8 bits en la variante per-chip) y `step` (un token sobre una caché de 512 slots, pesos de 8 bits). La versión inicial (SM8650, un solo fichero de 16 bits) mantiene la caché de clave/valor y una máscara aditiva de 135 slots con valor -30000 para las posiciones enmascaradas. No se proporcionan datos de entrenamiento del modelo base; únicamente se indica que proviene de Qwen/Qwen3-ASR-0.6B en el commit `5eb144179a02acc5e5ba31e748d22b0cf3e303b0` bajo Apache-2.0.
 
-No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF/DPO en el modelo base; esos datos pertenecen a la model card de `Qwen/Qwen3-ASR-0.6B`, no incluida en la información proporcionada.
+El audio encoder no está incluido en este repositorio: se toma del proyecto litert-community/Qwen3-ASR-0.6B, con firma `encode` que mapea mel [1,128,500] a [1,70,1024]. La innovación principal es la normalización previa a RMSNorm para evitar el overflow de FP16 en el HTP y la inclusión de la caché KV para reducir el coste computacional por paso.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) extremo a extremo mediante decodificador de texto acoplado a un codificador de audio externo.
-- Decodificación autoregresiva con KV cache (firmas `prefill` y `step`).
-- Ejecución en NPU Qualcomm Hexagon (HTP) del Snapdragon 8 Gen 3 (SM8650) mediante LiteRT/TFLite.
-- Soporte de prompt de 70 embeddings (ventana de prefill del grafo `prefill`).
-- Capacidades multilingües: no disponible en la información proporcionada (el modelo base Qwen3-ASR es multilingüe, pero no se enumeran idiomas).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking: no disponible.
-- Vision / audio: el decodificador es solo texto; el audio lo procesa el codificador de `litert-community/Qwen3-ASR-0.6B`.
+- Reconocimiento automático del habla (ASR) en inglés y ruso (según lo validado por el autor; los idiomas completos no están documentados en el repositorio).
+- Decodificación de texto token a token con gestión de caché de clave/valor y posiciones RoPE dinámicas.
+- Prefill de prompts de hasta 288 filas (variante w8) o 70 embeddings (versión inicial).
+- No incluye tool calling, function calling, razonamiento multi-paso ni agentes.
+- No incluye capacidades de visión ni audio de entrada directa (el encoder de audio es un componente externo).
+- Modo thinking no disponible.
 
 ## Casos de uso
 
-- Transcripción local en dispositivos Android de gama alta: integrar el decodificador en una app Android que ejecute el codificador de audio de `litert-community/Qwen3-ASR-0.6B` y este decodificador en la NPU Hexagon del Snapdragon 8 Gen 3, permitiendo dictado y transcripción sin conexión con latencia baja y sin enviar audio a la nube.
-- Subtitulado y notas de voz en tiempo real: usar la KV cache (`step` con 135 slots) para decodificar tokens de forma incremental sobre streaming de audio, reduciendo el coste frente a reprocesar todo el contexto en cada paso.
-- Asistentes de voz en el dispositivo: combinar el ASR local con un LLM pequeño o reglas para comandos de voz en vehículos, wearables o dispositivos IoT con SoC Snapdragon 8 Gen 3, manteniendo la privacidad del audio.
-- Accesibilidad: transcripción en vivo para personas con discapacidad auditiva en entornos sin cobertura, aprovechando el procesamiento íntegro en NPU y el bajo consumo energético frente a GPU o CPU.
-- Investigación en ASR en el borde (edge): banco de pruebas para estudiar cuantización FP16, estabilidad numérica en RMSNorm y estrategias de KV cache en aceleradores HTP, con scripts de conversión y referencia PyTorch incluidos en `conversion/`.
-- Pipelines de evaluación y verificación: usar el simulador HTP x86 de Qualcomm (QAIRT 2.52) para validar paridad numérica frente al modelo FP32 antes de desplegar en dispositivo, tal como hizo el autor con un clip en inglés.
+- Reconocimiento automático del habla en dispositivos móviles con Snapdragon: se integraría el encoder (litert-community) y este decodificador en una app Android para transcripción on-device, aprovechando la NPU para reducir latencia y consumo frente a ejecución en CPU.
+- Transcripción de notas de voz y dictado en aplicaciones de productividad: la caché de clave/valor y la ventana de 512 slots permiten transcripciones de audio de varios segundos sin recálculo completo.
+- Subtitulado en tiempo real en dispositivos con chips SM8650 o superiores: la compilación ahead-of-time para HTP reduce la sobrecarga de arranque en comparación con ejecución en CPU.
+- Procesamiento de voz en entornos offline o con privacidad estricta: el procesamiento local en NPU evita enviar audio a servidores externos.
+- Validación y benchmarking de modelos NPU: el repositorio incluye scripts (`conversion-1.60.0/`) y resultados de simulador que sirven para evaluar el comportamiento de Qwen3-ASR en plataformas Qualcomm.
+- Desarrollo de pipelines de conversión LiteRT: los scripts de exportación y verificación en PyTorch y simulador HTP son referencia para convertir otros modelos Qwen a NPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única verificación reportada es cualitativa: en el simulador HTP x86 de Qualcomm (QAIRT 2.52), los tokens generados coinciden exactamente con el modelo PyTorch FP32 en un clip de prueba en inglés.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente indica que los tokens generados coinciden exactamente con el modelo PyTorch en FP32 en un clip de prueba en inglés, tanto en el simulador HTP como en el Galaxy S24 Ultra para los ficheros SM8650.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el repositorio ocupa 1,5 GB; los pesos del decodificador están en FP16 y la tabla de embeddings (`embed.f16`) son 151936 x 1024 x 2 bytes ≈ 311 MB. La KV cache del grafo `step` es `[28,8,134,128]` por clave y valor en FP16.
-- GPU/NPU recomendadas: NPU Hexagon (HTP) del Qualcomm Snapdragon 8 Gen 3 (SM8650), para la que está compilado AOT con `ai-edge-litert-sdk-qualcomm` 2.4.1 (QAIRT 2.52). No está pensado para GPU de escritorio.
-- ¿Cabe en consumer GPU? No aplica: el artefacto es un `.tflite` compilado específicamente para SM8650 y no es portable a GPU NVIDIA/AMD sin reconversión.
-- Opciones de despliegue: LiteRT (`ai-edge-litert`) con el SDK de Qualcomm; verificación en el simulador HTP x86 de QAIRT 2.52. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no son compatibles con este formato).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en el repositorio (el modelo se destina a memoria unificada de NPU en SoC Qualcomm, no a GPU dedicada).
+- GPU recomendadas: no aplica; el despliegue está orientado a NPU Qualcomm HTP en chips Snapdragon SM8450, SM8550, SM8650, SM8750, SM8850, SM8950 y SM8975.
+- Cabe en consumer GPU: no aplica, al ser objetivo NPU; en caso de ejecutarse en CPU/GPU habría que usar la fuente Qwen3-ASR-0.6B original.
+- Opciones de despliegue: LiteRT con `ai-edge-litert-sdk-qualcomm`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor señala que solo los ficheros SM8650 se han probado en un teléfono real y que el resto solo se ha validado en simulador x86 (prueba de salida, no de velocidad ni memoria).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `Knorrr/qwen3-asr-0.6b-decoder-litert-npu` | 0,6B (decodificador) | 135 slots de cache en `step`; 70 en `prefill` | LiteRT/TFLite para SM8650 | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| `litert-community/Qwen3-ASR-0.6B` | 0,6B (completo, con codificador de audio) | no disponible | LiteRT/TFLite por chip | Apache-2.0 (heredada) | Hugging Face |
-| `Qwen/Qwen3-ASR-0.6B` | 0,6B | no disponible | safetensors (PyTorch) | Apache-2.0 | Hugging Face |
-
-La diferencia clave frente a `litert-community/Qwen3-ASR-0.6B` es que esta conversión corrige el desbordamiento FP16 del grafo `decode` en el HTP e incorpora KV cache, mientras que la versión de litert-community reprocesa todas las posiciones en cada paso. Frente al modelo original `Qwen/Qwen3-ASR-0.6B`, esta versión está optimizada para NPU móvil y no es directamente ejecutable en PyTorch.
+| Knorrr/qwen3-asr-0.6b-decoder-litert-npu (este) | 0,6B | 512 slots (w8) / 135 slots (v1) | Apache-2.0 | LiteRT/TFLite + embed.f16 | Solo decodificador; para NPU Qualcomm |
+| Qwen/Qwen3-ASR-0.6B | 0,6B | No disponible | Apache-2.0 | PyTorch/safetensors | Modelo base completo, encoder y decodificador |
+| litert-community/Qwen3-ASR-0.6B | 0,6B | No disponible | Apache-2.0 | LiteRT | Incluye `encode` (audio encoder); su `decode` falla por overflow FP16 en HTP |
 
 ## Limitaciones y advertencias
 
-- Es una conversión comunitaria, no un lanzamiento oficial de Qwen ni de Google; el autor lo indica explícitamente ("Not a Qwen or Google release").
-- El artefacto está compilado específicamente para el Snapdragon 8 Gen 3 (SM8650); no funcionará en otros SoC Qualcomm ni en GPU/CPU genéricas sin recompilación.
-- Solo incluye el decodificador de texto; requiere el codificador de audio de `litert-community/Qwen3-ASR-0.6B` (firma `encode`, 70 embeddings de prompt) para funcionar de extremo a extremo.
-- La verificación de paridad se realizó únicamente en un clip de prueba en inglés sobre el simulador HTP x86; no hay validación en dispositivo real ni en otros idiomas reportada.
-- La ventana de contexto está acotada por la cache de 135 slots en el grafo `step` y 70 embeddings en `prefill`; no está pensada para transcripciones muy largas sin mecanismos adicionales de ventana deslizante.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada (dependen del modelo base Qwen3-ASR-0.6B).
-- Licencia Apache-2.0: permite uso comercial con atribución, pero el autor no ofrece garantías ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto recién publicado y sin validación comunitaria.
-- No se enumeran idiomas soportados en la model card; no asumir cobertura multilingüe sin verificar el modelo base.
+- El repositorio contiene únicamente el decodificador de texto; no es un modelo completo de ASR y requiere el encoder de audio de litert-community/Qwen3-ASR-0.6B o similar.
+- Solo los ficheros SM8650 se han probado en hardware real (Galaxy S24 Ultra); el resto de chips (SM8450, SM8550, SM8750, SM8850, SM8950, SM8975) solo se han validado en simulador x86, por lo que su velocidad y consumo reales en teléfono no están verificados.
+- Los idiomas completos del modelo base no están documentados en el repositorio; la validación del autor se limita a inglés y ruso.
+- La ventana de contexto está limitada a 512 slots en la variante w8, lo que restringe la duración máxima de audio transcribible en una pasada.
+- Riesgo de alucinación no evaluado específicamente por el autor; no hay datos de benchmarks ni de sesgos conocidos.
+- El modelo base Qwen3-ASR-0.6B es una versión 0.6B, con capacidad acotada frente a modelos de mayor tamaño para dominios complejos.
+- El autor indica explícitamente que no es un lanzamiento de Qwen ni de Google.
+- Las etiquetas de cuantización 8-bit se aplican solo a los ficheros per-chip de prefill y step; la versión inicial SM8650 mantiene FP16.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Knorrr/qwen3-asr-0.6b-decoder-litert-npu
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Paquete LiteRT de referencia (codificador de audio): https://huggingface.co/litert-community/Qwen3-ASR-0.6B
-- Commit del modelo base citado: `5eb144179a02acc5e5ba31e748d22b0cf3e303b0`
+- Repositorio litert-community (encoder de audio): https://huggingface.co/litert-community/Qwen3-ASR-0.6B
+- Scripts de conversión: incluidos en el repositorio bajo `conversion-1.60.0/` y `conversion/` (sin URL externa publicada)

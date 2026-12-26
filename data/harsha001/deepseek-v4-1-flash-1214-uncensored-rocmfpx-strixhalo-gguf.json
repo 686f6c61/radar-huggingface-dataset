@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-ROCmFPX-StrixHalo-GGUF",
   "created_at": "2026-12-14T23:42:30.000Z",
-  "updated_at": "2026-12-23T22:18:27.000Z",
+  "updated_at": "2026-12-26T01:39:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 10,
-  "downloads_30d": 46526,
+  "downloads_30d": 52218,
   "trending_score": 0,
   "parameters": 646558342704,
   "parameters_human": "646.56B",

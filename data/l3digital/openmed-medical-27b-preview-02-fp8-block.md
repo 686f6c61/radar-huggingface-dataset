@@ -1,95 +1,81 @@
 # L3Digital/OpenMed-Medical-27B-Preview-02-FP8-Block
 
 ## Resumen
+OpenMed-Medical-27B-Preview-02-FP8-Block es una versión cuantizada a FP8 del checkpoint médico OpenMed-Medical-27B-Preview-02, desarrollado por OpenMed como ajuste fino del Qwen3.8-27B sobre dominio médico. Esta conversión la firma L3Digital y reduce el peso del modelo de 55,6 GB (FP16) a 30,9 GB manteniendo intactos el resto de componentes, incluido el vision tower sin cuantizar. Es un modelo de 27.781.427.952 parámetros con arquitectura híbrida de capas de atención y gated DeltaNet, y una ventana nativa de 262.144 tokens.
 
-OpenMed-Medical-27B-Preview-02-FP8-Block es una conversión a FP8 (bloques de 128x128) del checkpoint médico OpenMed-Medical-27B-Preview-02, un fine-tune de Qwen3.8-27B realizado por OpenMed. La conversión la firma L3Digital, que publica builds FP8 independientes y no revisados por OpenMed ni por el equipo de Qwen. El modelo tiene 27.781.427.952 parámetros (unos 27,8 B) y está pensado para generación de texto con razonamiento previo a la respuesta.
+La peculiaridad principal es que la cuantización se ha hecho sin datos de calibración (model_free_ptq de llm-compressor) y se distribuye en formato compressed-tensors, pensado para SGLang. El autor indica que solo se ha probado con SGLang 0.5.24.dev1 sobre una RTX PRO 6000 Blackwell (96 GB), y que la validación consiste únicamente en comprobaciones de funcionamiento, sin benchmarks ejecutados. El modelo base es un preview de investigación experimental, no una herramienta clínica, y el propio autor recomienda empezar por este preview de los tres disponibles.
 
-El interés de esta versión concreta es el ahorro de memoria: los pesos ocupan 30,9 GB en 18 shards safetensors frente a los 55,6 GB de los ficheros FP16 del original, con las capas lineales grandes cuantizadas y el resto (embeddings, `lm_head`, normas, torre de visión) intacto en 16 bits. El contexto nativo es de 262.144 tokens y el autor reporta haber probado entradas de hasta 257.898 tokens. La cuantización es sin calibración (`model_free_ptq`, esquema `FP8_BLOCK`), por lo que no hay datos de calibración ni ajuste posterior.
+## Especificaciones tecnicas
 
-Se trata de un preview experimental de investigación médica, no de una herramienta clínica, y la validación publicada consiste solo en comprobaciones de puesta en marcha, sin benchmarks.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de Qwen3.8-27B con capas de atención y capas gated DeltaNet |
-| Parámetros totales | 27.781.427.952 (27,8 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens nativos; entrada más larga probada: 257.898 tokens |
-| Tipos de cuantización | FP8 e4m3 en bloques 128x128 con una escala por bloque (pesos); activaciones cuantizadas dinámicamente en grupos de 128 valores por token |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato compressed-tensors, 18 shards, 30,9 GB (28,7 GiB) |
-
-Detalles adicionales de la conversión: 407 tensores convertidos a FP8 (proyecciones de atención, proyecciones gated DeltaNet `in_proj_qkv`, `in_proj_z` y `out_proj`, proyecciones MLP y las proyecciones de atención y MLP de la capa de predicción multi-token) y 792 tensores mantenidos en 16 bits byte a byte (torre de visión y mergers, embeddings de tokens, `lm_head`, todas las normas y los tensores pequeños de gated DeltaNet).
+| Arquitectura | Transformer híbrido con capas de atención y gated DeltaNet (Qwen3.8-27B), capa de predicción multi-token y vision tower |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (longitud nativa; entrada más larga probada de 257.898 tokens) |
+| Tipos de cuantizacion | FP8 e4m3 en bloques 128x128 (weights) con una escala por bloque; activaciones cuantizadas dinámicamente en grupos de 128 valores por token; 407 tensores convertidos, 792 en 16 bits |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en formato compressed-tensors, 18 shards, 30.866.862.744 bytes (28,7 GiB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte del checkpoint original OpenMed/OpenMed-Medical-27B-Preview-02, un ajuste fino médico de Qwen3.8-27B. La arquitectura combina capas de atención clásicas con capas gated DeltaNet, además de una capa de predicción multi-token (multi-token-prediction layer) y un vision tower que se conserva en 16 bits junto con los mergers y los token embeddings.
 
-El modelo base es Qwen3.8-27B, una arquitectura híbrida que combina capas de atención con capas gated DeltaNet, e incorpora una capa de predicción multi-token (MTP) que puede usarse para decodificación especulativa con un drafter DFlash 2 opcional, no incluido en este repositorio. OpenMed realizó el fine-tune médico sobre ese checkpoint; esta versión es una cuantización de ese fine-tune, no un modelo entrenado desde cero.
-
-La conversión se hizo con `llm-compressor` 0.15.0 mediante `model_free_ptq` y esquema `FP8_BLOCK`, guardando en compressed-tensors 0.20.1. El proceso se ejecutó en CPU y sin datos de calibración: no se usó ningún dataset para ajustar escalas ni para afinar el modelo. La tokenizer, la plantilla de chat y los ficheros de configuración son los originales de OpenMed, sin modificar. El repositorio incluye un fichero `SHA256SUMS` con el hash de cada shard.
+La conversión a FP8 se realizó con llm-compressor 0.15.0 mediante `model_free_ptq`, esquema FP8_BLOCK, y se guardó en compressed-tensors 0.20.1. Los tensores cuantizados (407) incluyen las proyecciones de atención del modelo de texto, las proyecciones de gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `out_proj`), las proyecciones MLP y las proyecciones de atención y MLP de la capa de predicción multi-token. Los 792 tensores restantes se mantienen en 16 bits byte a byte: el vision tower completo, los mergers y los token embeddings. La conversión se ejecutó en CPU sin datos de calibración ni ajuste posterior. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Generación de texto con razonamiento activado por defecto: el modelo razona antes de responder.
-- Dominio médico: es un fine-tune médico de Qwen3.8-27B, orientado a contenido clínico y biomédico.
-- Contexto largo: ventana nativa de 262.144 tokens, con una prueba documentada de 257.898 tokens de entrada.
-- Tool calling / function calling: el autor reporta que se ha parseado correctamente una llamada a función.
-- Capacidad multimodal: el repositorio incluye la torre de visión, pero la visión está desactivada y no se ha probado.
-- Decodificación especulativa: compatible con un drafter DFlash 2 opcional que no se distribuye en este repo.
-- Multilingüe: limitado a inglés según los metadatos del modelo.
+- Generación de texto en inglés con razonamiento activado por defecto ("razona antes de responder", según el autor).
+- Reasoning encadenado y predisposición a explicar antes de dar la respuesta final.
+- Uso de herramientas (tool calling / function calling): el autor solo confirma que se ha parseado una llamada a función.
+- Capacidad multimodal: el repo incluye el vision tower, pero según la model card la visión está desactivada y no se ha probado.
+- Multi-turno conversacional de larga duración gracias a la ventana de 262.144 tokens.
+- Decodificación especulativa: existe un drafter opcional DFlash 2, aunque no viene incluido en este repo.
+- Multilingüe: limitado a inglés según los metadatos (`language: en`).
 
 ## Casos de uso
-
-- Asistente de documentación clínica: resumir historiales, notas de evolución o informes de laboratorio en inglés aprovechando la ventana de 262.144 tokens, que permite procesar expedientes completos sin trocear.
-- Búsqueda y respuesta sobre corpus médicos extensos: ingestión de guías clínicas o artículos completos en una sola pasada y generación de respuestas con citas al contexto, gracias al contexto nativo de 262.144 tokens.
-- Prototipado de agentes con herramientas en pipelines de investigación: el soporte de function calling verificado permite conectar el modelo a APIs de terminología médica (por ejemplo, consultas a ontologías) en flujos multi-paso.
-- Evaluación comparativa de cuantizaciones: al ser una conversión FP8 sin calibración del mismo checkpoint, sirve para medir la degradación de precisión frente al original FP16 en tareas médicas, con un ahorro de 24,7 GB de pesos.
-- Despliegue en servidores con SGLang: el build está construido y probado para SGLang 0.5.24.dev1, de modo que encaja en infraestructuras de servicio de inferencia que ya usen ese motor y GPUs Blackwell de 96 GB.
-- Generación de borradores de texto médico para revisión humana: redacción de secciones descriptivas o explicaciones para pacientes en inglés, siempre con revisión profesional posterior.
-- Investigación sobre razonamiento médico: el modo de razonamiento por defecto permite estudiar cadenas de razonamiento en preguntas clínicas, aunque sin benchmarks publicados que respalden su calidad.
+- Análisis de historiales clínicos extensos: la ventana de 262.144 tokens permite introducir notas de evolución, informes y pruebas en una sola pasada, algo útil para entornos de investigación médica donde el contexto supera las decenas de miles de tokens.
+- Extracción estructurada mediante tool calling: el modelo puede invocar funciones para devolver datos médicos en un formato fijo (por ejemplo, entidades farmacológicas o códigos diagnósticos) en pipelines de procesamiento de informes.
+- Chat de apoyo a la documentación clínica: el razonamiento activo por defecto reduce respuestas impulsivas en tareas de redacción asistida de resúmenes, condicionado a la validación humana obligatoria.
+- Evaluación de modelos médicos en investigación: como checkpoint experimental de 27B cuantizado a FP8, encaja en comparativas internas de calidad en tareas médicas de banks de preguntas y razonamiento clínico, sin uso clínico real.
+- Revisión de literatura y notas de ensayos: el modelo puede procesar documentos largos (más de 250.000 tokens en las pruebas del autor) y responder preguntas de razonamiento sobre el contenido.
+- Despliegue con SGLang en GPU Blackwell: la combinación compressed-tensors + SGLang permite servir el modelo en una sola RTX PRO 6000 con memoria de pesos de 28,5 GB, útil para prototipos internos de asistentes médicos en equipos de desarrollo.
+- Base para conversión y experimentación con cuantización: el repo incluye SHA256SUMS y configuración reproducible (llm-compressor, FP8_BLOCK), lo que sirve para estudiar el impacto de la cuantización FP8 sin calibración en modelos médicos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la validación se limita a comprobaciones de puesta en marcha ("setup checks only, no benchmarks run"). Tampoco hay datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "Setup checks only (no benchmarks run)". Los únicos datos de rendimiento son las medidas de memoria: 28,5 GB de pesos en la GPU tras la carga, con el contexto configurado a 262.144 tokens durante las pruebas en RTX PRO 6000 Blackwell.
 
 ## Requisitos de hardware
-
-- VRAM medida: 28,5 GB de pesos en GPU tras la carga, con contexto configurado a 262.144 tokens, sobre una RTX PRO 6000 Blackwell de 96 GB. La RAM del host no se midió.
-- GPU probada: una única RTX PRO 6000 Blackwell (96 GB). Otras GPUs no se han probado.
-- Cabe en GPU de consumo: no disponible; no hay pruebas en RTX 4090 ni similares, y el contexto de 262.144 tokens exige memoria de KV cache muy superior a la de una GPU de 24 GB.
-- Motor de inferencia: probado solo con SGLang 0.5.24.dev1. Otros motores (vLLM, llama.cpp, Ollama, TGI) no se han probado y el formato compressed-tensors con FP8 por bloques no es compatible con llama.cpp ni Ollama en la información disponible.
-- Decodificación especulativa: requiere un drafter DFlash 2 opcional, no incluido.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 28,5 GB de pesos medidos en GPU sobre RTX PRO 6000 Blackwell (96 GB) en FP8; la memoria total necesaria para inferencia incluye además los KV cache, cuyo tamaño no se ha medido.
+- GPU probadas: RTX PRO 6000 Blackwell (96 GB) con SGLang 0.5.24.dev1. Otras GPUs no se han probado según el autor.
+- GPU recomendadas: por tamaño de pesos, cualquier GPU con más de 32-40 GB de VRAM disponible (A100 80 GB, H100 80 GB, H200, RTX PRO 6000) en principio debería poder cargar los pesos; no obstante, el autor solo documenta RTX PRO 6000 Blackwell.
+- Consumer GPU: no cabe con holgura en GPUs de 24-32 GB por la memoria de pesos (28,5 GB) más KV cache para contexto largo; en GPUs de 32 GB sería ajustado y no está probado.
+- Opciones de despliegue: el autor solo ha probado SGLang 0.5.24.dev1. Otros motores (vLLM, llama.cpp, Ollama, TGI) no están probados y el formato compressed-tensors requiere soporte compatible.
+- Decodificación especulativa: existe un drafter opcional DFlash 2 no incluido en el repo; no se han publicado latencias ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| L3Digital/OpenMed-Medical-27B-Preview-02-FP8-Block | 27,8 B | 262.144 | FP8 por bloques 128x128 | Apache 2.0 | Hugging Face, 87 descargas |
-| OpenMed/OpenMed-Medical-27B-Preview-02 (original) | 27,8 B | 262.144 | FP16 (55,6 GB) | Apache 2.0 | Hugging Face |
-| L3Digital/OpenMed-Medical-27B-Preview-03-FP8-Block | no disponible | no disponible | FP8 por bloques 128x128 | Apache 2.0 | Hugging Face |
+| OpenMed-Medical-27B-Preview-02-FP8-Block (este) | 27,78 B | 262.144 | safetensors FP8 block (compressed-tensors) | apache-2.0 | HF, 99 descargas |
+| OpenMed/OpenMed-Medical-27B-Preview-02 (base, FP16) | ~27,78 B | 262.144 (no documentado en la ficha) | safetensors FP16 (55,6 GB) | apache-2.0 | HF (referenciado como base) |
+| L3Digital/OpenMed-Medical-27B-Preview-03-FP8-Block | no disponible | no disponible | safetensors FP8 block | no disponible en la ficha | HF |
 
-El original en FP16 es la referencia directa: misma arquitectura y mismo fine-tune, pero con el doble de peso en disco y en memoria. La conversión de Preview 03 es el otro build del mismo autor; la model card no detalla sus diferencias técnicas. No hay datos de benchmarks que permitan comparar rendimiento entre ellos.
+La única alternativa con datos documentados en esta ficha es el checkpoint base en FP16 y la conversión equivalente de Preview 03; no se han proporcionado comparativas con otros modelos médicos de tamaño similar.
 
 ## Limitaciones y advertencias
-
-- Es un preview experimental de investigación médica, no una herramienta clínica: no debe usarse para diagnóstico ni decisiones terapéuticas.
-- La conversión es independiente y no ha sido revisada ni respaldada por OpenMed ni por el equipo de Qwen.
-- La cuantización FP8 se hizo sin datos de calibración, por lo que puede haber degradación de precisión no medida frente al original FP16.
-- Solo se ha validado en SGLang 0.5.24.dev1 sobre una RTX PRO 6000 Blackwell; cualquier otro motor o GPU está sin probar.
-- La visión está desactivada y no se ha probado, pese a incluir la torre de visión en los pesos.
-- El soporte de herramientas se limita a una llamada a función parseada; no hay validación de flujos de agentes multi-paso.
-- Idioma: solo inglés según los metadatos; no hay evaluación en castellano.
-- Riesgo de alucinación: no se ha medido; en dominio médico el riesgo es especialmente relevante y exige supervisión humana.
-- No hay benchmarks publicados que respalden la calidad del modelo base ni de esta cuantización.
-- Licencia Apache 2.0: permite uso comercial, pero la condición de preview experimental y la ausencia de validación clínica deben tenerse en cuenta en producción.
+- Es un preview experimental de investigación: el autor indica explícitamente que no es una herramienta clínica ni ha sido revisado por OpenMed ni por el equipo de Qwen.
+- Solo inglés: el metadato `language: en` limita su uso en castellano u otros idiomas.
+- Riesgo de alucinación propio de modelos de 27B en dominio médico; no ha habido validación con benchmarks y solo "setup checks", por lo que no se puede asumir calidad clínica.
+- La cuantización FP8 sin calibración (model_free_ptq) puede degradar la precisión respecto al FP16 original; no se ha medido la pérdida.
+- Visión desactivada y no probada: aunque el vision tower se conserva, no se ha verificado su funcionamiento.
+- Tool calling mínimo verificado (una sola llamada parseada) y no validado en profundidad.
+- Solo probado en SGLang 0.5.24.dev1 y RTX PRO 6000 Blackwell; otros motores y GPUs pueden fallar o comportarse mal.
+- No es un modelo MoE, por lo que el coste de inferencia es el de un dense de 27B, no el de un modelo esparso.
+- Licencia apache-2.0 en la conversión; conviene verificar la licencia y condiciones del checkpoint base en su repositorio propio.
+- Sin datos de sesgo ni de método de alineación en la información disponible.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/L3Digital/OpenMed-Medical-27B-Preview-02-FP8-Block
+- Hugging Face del modelo: https://huggingface.co/L3Digital/OpenMed-Medical-27B-Preview-02-FP8-Block
 - Modelo base: https://huggingface.co/OpenMed/OpenMed-Medical-27B-Preview-02
-- Conversión de Preview 03: https://huggingface.co/L3Digital/OpenMed-Medical-27B-Preview-03-FP8-Block
-- Colección de builds FP8 de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-fp8-model-releases-6b26c4194f572e3dc373bdb8
-- Perfil del autor: https://huggingface.co/L3Digital
-- Perfil de OpenMed: https://huggingface.co/OpenMed
+- Colección FP8 de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-fp8-model-releases-6b26c4194f572e3dc373bdb8
+- Conversión del Preview 03: https://huggingface.co/L3Digital/OpenMed-Medical-27B-Preview-03-FP8-Block

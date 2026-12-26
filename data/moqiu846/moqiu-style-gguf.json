@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "moqiu846/moqiu-style-gguf",
+  "slug": "moqiu846-moqiu-style-gguf",
+  "author": "moqiu846",
+  "url": "https://huggingface.co/moqiu846/moqiu-style-gguf",
+  "created_at": "2026-12-23T14:27:20.000Z",
+  "updated_at": "2026-12-26T04:24:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "chinese",
+    "conversational",
+    "uncensored",
+    "text-generation",
+    "zh",
+    "base_model:huihui-ai/Huihui-Qwen3-4B-abliterated-v2",
+    "base_model:quantized:huihui-ai/Huihui-Qwen3-4B-abliterated-v2",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2497287936,
+  "storage_human": "2.5 GB",
+  "context_length": 40960,
+  "base_model": "huihui-ai/Huihui-Qwen3-4B-abliterated-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

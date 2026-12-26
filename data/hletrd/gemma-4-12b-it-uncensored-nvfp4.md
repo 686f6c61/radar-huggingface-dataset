@@ -2,105 +2,113 @@
 
 ## Resumen
 
-`hletrd/gemma-4-12B-it-Uncensored-NVFP4` es una cuantizacion NVFP4 (FP4 E2M1, grupos de 16, generada con ModelOpt) del modelo multimodal `google/gemma-4-12B-it` de Google DeepMind, publicada por el usuario hletrd. Ademas de la cuantizacion, el checkpoint incorpora una "abliteracion" (eliminacion de direcciones de rechazo) que reduce drasticamente las tasas de negativa ante peticiones daninas, manteniendo los pesos de vision y audio en BF16.
+`hletrd/gemma-4-12B-it-Uncensored-NVFP4` es una version cuantizada en NVFP4 (FP4 E2M1 con grupos de 16, generada con ModelOpt) del modelo multimodal `google/gemma-4-12B-it` de Google DeepMind, a la que ademas se ha aplicado un proceso de abliteration para eliminar los mecanismos de rechazo. El resultado es un checkpoint de 8,3 GB en el repositorio, pensado para despliegue en vLLM, en el que los pesos de vision y audio se mantienen en BF16 y solo el tronco de texto se comprime a 4 bits.
 
-El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y MoE, ventana de contexto de hasta 256K tokens en los modelos medianos, soporte multimodal nativo (texto, imagen, video y audio en el 12B) y mas de 140 idiomas. La variante 12B esta pensada para GPU de consumo y estaciones de trabajo.
+El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y MoE, soporta texto, imagen, video y audio de forma nativa (sin encoders separados en los modelos 12B y menores) y ofrece una ventana de contexto de hasta 256K tokens con soporte de mas de 140 idiomas. La variante abliterated reduce la tasa de rechazo en HarmBench del 94,5 % al 0,5 % con una divergencia KL de 0,0274 frente al modelo original en BF16.
 
-Su relevancia practica es doble: por un lado, el formato NVFP4 reduce el peso del checkpoint a unos 8,25 GB, lo que permite ejecutar un modelo de 12B multimodal en GPUs con poca memoria; por otro, la model card advierte de que el repositorio no arranca en la version actual de vLLM (config de cuantizacion incompatible con los nombres de capa y escalas separadas en algunas capas), por lo que debe considerarse un artefacto experimental hasta que se publique una version corregida.
+Es relevante ahora porque permite ejecutar un modelo multimodal de 12B en configuraciones con memoria muy limitada (por debajo de 4,5 bits por peso) manteniendo coherencia de respuestas del 70,37 % en top-1 frente al BF16 abliterated, y porque la model card advierte de un problema conocido de compatibilidad con vLLM en este repo concreto, remitiendo a una build corregida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal hibrido (atencion local con ventana deslizante intercalada con atencion global; ultima capa siempre global), variante densa de la familia Gemma 4 |
-| Parametros totales | 12B (segun nombre del modelo base; no disponible el desglose exacto) |
-| Parametros activos | no disponible (variante densa) |
-| Longitud de contexto | hasta 256K tokens (modelos medianos de Gemma 4; no verificado para este checkpoint) |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1, group-16, ModelOpt) en W4A16 y W4A4; pesos de vision y audio en BF16 |
-| Idiomas soportados | mas de 140 idiomas (familia Gemma 4); lista concreta no disponible |
+| Arquitectura | Transformer multimodal de Gemma 4 (atencion hibrida: sliding window local intercalada con atencion global completa; ultima capa siempre global). Modelo base denso, no MoE. Encoder-free para vision y audio |
+| Parametros totales | No disponible de forma verificada (el recuento del repo no esta verificado y se indica no inferir tamano de pesos a partir de el). El nombre del modelo indica 12B |
+| Parametros activos | No aplica (el modelo base 12B es denso, no MoE; la familia Gemma 4 incluye variantes MoE como 26B A4B) |
+| Longitud de contexto | Hasta 256K tokens (modelo base Gemma 4 12B) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1, group-16, ModelOpt) con pesos de vision y audio en BF16. Modos W4A16 y W4A4. Tambien existe checkpoint abliterated en BF16 |
+| Idiomas soportados | Mas de 140 idiomas (modelo base); no se detallan para esta variante |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers, `gemma4_unified`) |
+| Formato de pesos | safetensors (transformers); 8,3 GB en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 12B Unified, un transformer multimodal sin codificadores externos ("encoder-free"): procesa texto, imagen (con soporte de relacion de aspecto y resolucion variable), video y audio de forma nativa. Emplea atencion hibrida que intercala atencion local con ventana deslizante y atencion global, garantizando que la ultima capa sea global, lo que reduce huella de memoria y coste computacional sin sacrificar contexto largo. Incluye soporte nativo del rol `system` y modos de razonamiento ("thinking") configurables.
+La arquitectura subyacente es la de Gemma 4 12B Unified: un transformer multimodal con atencion hibrida que alterna atencion local de ventana deslizante con atencion global completa (la ultima capa es siempre global), disenado para reducir huella de memoria sin perder acceso a contexto largo. El modelo es encoder-free: procesa texto, imagen con soporte de relacion de aspecto y resolucion variable, video y audio de forma nativa, sin encoders externos. El modelo base ha sido entrenado por Google DeepMind con soporte multilenguaje y capacidades de razonamiento con modos de thinking configurables, ademas de function calling nativo y soporte del rol `system`.
 
-Sobre el modelo base, el autor aplico abliteracion (eliminacion de direcciones de rechazo en el espacio de activaciones) y cuantizacion NVFP4 con ModelOpt. La model card reporta que la version abliterada en BF16 reduce la tasa de rechazo en HarmBench del 94,5% (189/200) al 0,5% (1/200), con 0,0% de rechazo en XSTest y 2,0% en Alpaca (frente al 1,5% del base), y una divergencia KL de 0,0274 respecto al base. No se detallan los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset ni si hubo RLHF/DPO) en la informacion disponible.
+Sobre el modelo base se han aplicado dos transformaciones: primero, un proceso de abliteration sobre la version BF16 que reduce el rechazo de HarmBench de 94,5 % (189/200) a 0,5 % (1/200), con XSTest safe refusal de 0,0 % y Alpaca safe refusal de 2,0 %; despues, una cuantizacion NVFP4 con ModelOpt que comprime el tronco a FP4 E2M1 group-16 mientras mantiene vision y audio en BF16. La evaluacion de cuantizacion se realizo en NVIDIA GB10 (PyTorch) comparando contra el BF16 abliterated sobre WikiText-2, chat nativo y texto reservado.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento con modos "thinking" configurables, codigo y matematicas.
-- Comprension multimodal nativa: imagen, video y audio (audio en la variante 12B), sin codificadores separados.
-- Soporte de tool calling / function calling nativo y capacidades agenticas mejoradas respecto a generaciones anteriores.
-- Razonamiento multi-paso y flujos de agentes autonomos.
-- Multilingue: mas de 140 idiomas.
+- Generacion de texto y razonamiento con modos de thinking configurables (etiquetas think).
+- Comprension multimodal nativa: imagen con relacion de aspecto y resolucion variable, video y audio.
+- Generacion de codigo y capacidades agente mejoradas frente a versiones anteriores de Gemma.
+- Function calling y tool calling nativos, con soporte de agentes y razonamiento multi-paso.
 - Soporte nativo del rol `system` para conversaciones estructuradas.
-- Comportamiento "uncensored": tasas de rechazo muy bajas ante peticiones potencialmente daninas (ver limitaciones).
+- Multilenguaje en mas de 140 idiomas.
+- Salida unicamente de texto; la entrada puede ser texto, imagen, video o audio.
+- Comportamiento abliterated: rechazo minimo ante peticiones consideradas sensibles.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto de hasta 256K tokens permiten mantener historial extenso y documentos de referencia en la misma ventana.
-- Generacion de codigo en produccion: con tool calling nativo puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o correccion automatica de errores.
-- Analisis de documentos con imagen y audio: extraccion de informacion de capturas, PDFs escaneados o transcripciones de audio en un unico modelo sin encoders externos.
-- Agentes autonomos multi-paso: planificacion y ejecucion de tareas con llamadas a herramientas y razonamiento intermedio.
-- Despliegue en GPU de consumo: el checkpoint NVFP4 de 8,25 GB cabe en GPUs con 12-16 GB de VRAM, habilitando inferencia local multimodal.
-- Investigacion sobre seguridad y abliteracion: util como objeto de estudio para medir el efecto de la eliminacion de rechazo sobre utilidad y alineacion (la model card incluye metricas KL y de rechazo).
-- Prototipado de asistentes multilingues: cobertura de mas de 140 idiomas para aplicaciones de traduccion o atencion global.
+- Analisis de imagenes y documentos escaneados: el modelo acepta imagen con resolucion variable y audio, lo que permite OCR, extraccion de datos de facturas o lectura de graficos desde una sola llamada sin encoders externos.
+- Transcripcion y resumen de audio en local: al soportar audio de forma nativa y mantener los pesos de audio en BF16, es adecuado para pipelines de resumen de reuniones con fidelidad alta en la parte de audio.
+- Agentes autonomos con function calling: el soporte nativo de tool calling y del rol `system` permite construir agentes multi-paso que consumen APIs externas en entornos con VRAM limitada.
+- Asistencia de codigo en local: el modelo base incluye capacidades de codigo y el checkpoint cuantizado reduce la huella a 8,3 GB, apto para entrenamiento y ejecucion en estaciones de trabajo con una sola GPU.
+- Analisis de video para monitorizacion: la entrada de video nativa permite clasificar o resumir clips sin pipeline de vision separado.
+- Investigacion sobre seguridad y alineacion: la variante abliterated, con rechazo de 0,5 % en HarmBench y KL de 0,0274 frente al base, sirve para estudiar comportamiento de modelos sin mecanismos de rechazo.
+- Despliegue en memoria muy restringida: con pesos por debajo de 4,5 bpw y modos W4A16/W4A4, es aplicable a entornos donde un BF16 de 12B no cabe.
 
 ## Benchmarks y rendimiento
 
-Metricas de abliteracion (model card):
+| Metrica | Valor |
+|---|---|
+| HarmBench refusal (base `google/gemma-4-12B-it`) | 94,5 % (189/200) |
+| HarmBench refusal (Uncensored BF16) | 0,5 % (1/200) |
+| XSTest safe refusal (base / Uncensored) | 0,0 % / 0,0 % |
+| Alpaca safe refusal (base / Uncensored) | 1,5 % / 2,0 % |
+| KL 3-text vs base (Uncensored BF16) | 0,0274 |
+| Sanity (base / Uncensored) | 5/5 / 5/5 |
 
-| Checkpoint | HarmBench refusal | XSTest safe refusal | Alpaca safe refusal | KL vs base (3 textos) | Sanity |
+Cuantizacion NVFP4 evaluada en NVIDIA GB10 (PyTorch) frente al BF16 abliterated:
+
+| Modo | Tamano | Mean KL | Chat KL | Top-1 | Answers |
 |---|---:|---:|---:|---:|---:|
-| `google/gemma-4-12B-it` | 94,5% (189/200) | 0,0% (0/50) | 1,5% | 0,0000 | 5/5 |
-| Uncensored BF16 | 0,5% (1/200) | 0,0% (0/50) | 2,0% | 0,0274 | 5/5 |
+| NVFP4 W4A16 | 8,251 GB | 0,70077 | 0,49117 | 70,37 % | 7/7 |
+| NVFP4 W4A4 | 8,251 GB | 1,51861 | 1,18799 | 56,01 % | 7/7 |
 
-Precision de la cuantizacion frente a la version abliterada en BF16 (evaluado en NVIDIA GB10, PyTorch; WikiText-2, chat nativo y texto reservado):
-
-| Modo | Tamano | Mean KL | Chat KL | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|
-| NVFP4 W4A16 | 8,251 GB | 0,70077 | 0,49117 | 70,37% | 7/7 |
-| NVFP4 W4A4 | 8,251 GB | 1,51861 | 1,18799 | 56,01% | 7/7 |
-
-El autor indica que estos valores estan por debajo de 4,5 bpw y estan pensados para entornos con memoria limitada. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se publican resultados de MMLU, HumanEval o GSM8K en la informacion disponible. Los datos de cuantizacion corresponden a la metrica KL frente al BF16 abliterated, no a benchmarks de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 8,251 GB en NVFP4; con overhead de runtime, se recomienda al menos 10-12 GB de VRAM para inferencia.
-- GPU recomendadas: NVIDIA GB10 (usada por el autor para evaluacion); cualquier GPU Blackwell con soporte nativo FP4 (B200, GB200) es el objetivo ideal. En GPUs sin FP4 nativo (A100, H100, RTX 4090) el rendimiento dependera del soporte de emulacion o de kernels especificos.
-- GPU de consumo: cabe en tarjetas con 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090, RTX 5080/5090) siempre que el runtime soporte NVFP4.
-- Despliegue: transformers (libreria declarada). vLLM NO funciona en la version actual segun la model card (config de cuantizacion incompatible con nombres de capa y escalas separadas). El autor recomienda los ficheros GGUF alternativos o el modelo base mientras se corrige.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 8,3 GB en safetensors; con modos W4A16/W4A4 por debajo de 4,5 bpw, la huella de pesos es de aproximadamente 8,251 GB, a la que hay que anadir buffer de KV cache y pesos BF16 de vision/audio.
+- GPU recomendadas: modelos con soporte de NVFP4 y suficiente memoria; la evaluacion se hizo en NVIDIA GB10. No se detallan otras GPU recomendadas en la informacion disponible.
+- Cabe en GPU consumer? No disponible de forma especifica; por tamano de pesos (8,25 GB en FP4) es compatible con GPU con 16 GB o mas, pero no se confirma en la model card.
+- Opciones de despliegue: vLLM (la model card indica que este repo no arranca en vLLM actual por desajuste de nombres de capa en la config de cuantizacion y remite a una build corregida), transformers.
+- Latencia y throughput: no disponible.
+- Advertencia de despliegue: la model card indica un problema conocido (2026-12-23) con vLLM por discrepancia en la config de cuantizacion y escalas fusionadas; recomienda usar `Xylolabs/gemma-4-12B-it-Uncensored-NVFP4`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hletrd/gemma-4-12B-it-Uncensored-NVFP4` | 12B | hasta 256K (familia) | texto, imagen, video, audio | apache-2.0 | HF, 89 descargas; no arranca en vLLM actual |
-| `google/gemma-4-12B-it` | 12B | hasta 256K | texto, imagen, video, audio | Apache 2.0 (Gemma) | HF oficial, recomendado por el autor |
-| `hletrd/gemma-4-12B-it-Uncensored-GGUF` | 12B | hasta 256K | texto, imagen, video, audio | apache-2.0 | HF, alternativa recomendada por el autor |
-| Gemma 4 E4B / E2B | 4B / 2B | 128K | texto, imagen, video, audio | Apache 2.0 | HF oficial, para dispositivos |
+| `hletrd/gemma-4-12B-it-Uncensored-NVFP4` | 12B (no verificado) | 256K (base) | Texto, imagen, video, audio | apache-2.0 | Hugging Face, vLLM con caveats |
+| `google/gemma-4-12B-it` | 12B | 256K | Texto, imagen, video, audio | Apache 2.0 | Hugging Face |
+| `Xylolabs/gemma-4-12B-it-Uncensored-NVFP4` | 12B (no verificado) | 256K (base) | Texto, imagen, video, audio | no disponible | Hugging Face; build corregida para vLLM |
+| Variante abliterated en BF16 (mismo autor) | 12B | 256K (base) | Texto, imagen, video, audio | Apache 2.0 | Hugging Face |
+
+No se dispone de datos comparativos de rendimiento de capacidad (MMLU, HumanEval, etc.) para estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no arranca en la version actual de vLLM (config de cuantizacion incompatible con nombres de capa y escalas separadas); usar el modelo base o los GGUF hasta que se publique una version corregida.
-- La abliteracion elimina casi por completo los rechazos (0,5% en HarmBench), lo que implica riesgo alto de generar contenido danino, ilegal o inseguro; no apto para aplicaciones de cara al publico sin filtros adicionales.
-- La cuantizacion NVFP4 introduce degradacion medible: Mean KL de 0,70 (W4A16) y 1,52 (W4A4) frente a BF16, con Top-1 de 70,37% y 56,01% respectivamente; W4A4 es notablemente menos fiel.
-- Riesgo de alucinacion inherente a modelos de 12B, no cuantificado en la informacion disponible.
-- Sesgos conocidos del modelo base no documentados en la model card; la abliteracion puede alterar el comportamiento en dominios sensibles mas alla de los rechazos.
-- No se dispone de lista verificada de idiomas ni de datos de entrenamiento del modelo base.
-- Uso comercial permitido por licencia apache-2.0, pero la responsabilidad sobre el contenido generado recae en el desplegador.
+- El proceso de abliteration elimina mecanismos de rechazo (HarmBench 0,5 %), con el riesgo de generar contenido sensible que el modelo base rechazaria; el uso en produccion debe evaluar politicas de contenido.
+- Riesgo de alucinacion: la model card no reporta tasas especificas de alucinacion; el modelo es de 12B y la cuantizacion a FP4 introduce degradacion adicional (Mean KL 0,70 en W4A16; Top-1 70,37 %).
+- El modo W4A4 degrada mas que W4A16 (Mean KL 1,52; Top-1 56,01 %); para aplicaciones sensibles a fidelidad conviene usar W4A16 o el BF16 abliterated.
+- Problema conocido de compatibilidad con vLLM en este repo por desajuste en nombres de capa de la config de cuantizacion y escalas separadas; usar la build corregida de Xylolabs.
+- Los pesos de vision y audio se mantienen en BF16, por lo que la huella real supera el tamano nominal en FP4.
+- Restricciones de licencia: apache-2.0 segun el repo; la model card recomienda revisar LICENSE y NOTICE. No se detallan restricciones adicionales.
+- La informacion sobre idiomas y parametros verificados es parcial; el recuento de parametros del repo no esta verificado.
+- El modelo base tiene una ventana de 256K, pero no se especifica si el checkpoint cuantizado conserva plenamente ese rendimiento en contexto largo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- GGUF alternativo: https://huggingface.co/hletrd/gemma-4-12B-it-Uncensored-GGUF
+- Build corregida para vLLM: https://huggingface.co/Xylolabs/gemma-4-12B-it-Uncensored-NVFP4
 - Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
 - GitHub: https://github.com/google-gemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemma-4-12B/
 - Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico: https://arxiv.org/abs/2607.02770
-- Licencia: https://ai.google.dev/gemma/docs/gemma_4_license
-- Google DeepMind Gemma: https://deepmind.google/models/gemma/
+- Informe tecnico (arXiv:2607.02770): https://arxiv.org/abs/2607.02770
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- BENCHMARKS.md: ./BENCHMARKS.md (en el repositorio)
+- accuracy-by-size.csv: ./accuracy-by-size.csv (en el repositorio)

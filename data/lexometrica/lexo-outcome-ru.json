@@ -54,13 +54,13 @@
   "benchmarks": [
     {
       "task": "Text Classification",
-      "dataset": "Russian commercial court decisions, business-reputation disputes (held-out test set, 497 decisions)",
+      "dataset": "Russian court decisions (test, 497)",
       "metric": "Macro F1",
       "value": 0.926
     },
     {
       "task": "Text Classification",
-      "dataset": "Russian commercial court decisions, business-reputation disputes (held-out test set, 497 decisions)",
+      "dataset": "Russian court decisions (test, 497)",
       "metric": "Accuracy",
       "value": 0.952
     }

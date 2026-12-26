@@ -2,97 +2,102 @@
 
 ## Resumen
 
-HAYAT es un asistente de IA de código abierto diseñado para ejecutarse de forma local en Windows 11, desarrollado por Mohsinkhanshaik. No se trata de un modelo de lenguaje aislado, sino de un sistema completo que combina un modelo de lenguaje local con un planificador, cientos de herramientas reales, memoria por capas, cálculo exacto y un verificador. El repositorio de Hugging Face que nos ocupa (Mohsinkhanshaik/HAYAT) contiene el código fuente espejado desde GitHub, no los pesos del modelo.
+HAYAT es un asistente de inteligencia artificial local-first para Windows 11, distribuido bajo licencia AGPL-3.0 y desarrollado por Mohsinkhanshaik. El repositorio de Hugging Face `Mohsinkhanshaik/HAYAT` actúa como espejo del código fuente del proyecto alojado en GitHub, e incluye el código del asistente y enlaces a los modelos que funcionan como "cerebro" del sistema. No es en sí un modelo de lenguajes entrenado desde cero, sino un proyecto de aplicación que orquesta modelos locales de terceros.
 
-El sistema emplea como "cerebro" un modelo de mezcla de expertos (MoE) de 35B parámetros totales con aproximadamente 3B activos, derivado de la familia Qwen4 y sometido a un proceso de "abliteration" (eliminación de rechazos). El asistente se distribuye principalmente como aplicación de escritorio, con superficies adicionales de voz, terminal y cliente web autenticado que comparten un mismo runtime.
+El sistema está diseñado para ejecutarse íntegramente en el ordenador del usuario: el modelo de lenguaje, las conversaciones, la memoria, los archivos y la cámara permanecen en la máquina, sin cuentas en la nube ni costes de API. En la versión v1.6.0 (25 de diciembre de 2026) declara 730 herramientas y 48 áreas funcionales, con Qwen4-35B-A3B como modelo principal y HAYAT-Open-4B como alternativa para equipos más pequeños.
 
-La relevancia del proyecto radica en su enfoque local-first: sin APIs de pago, sin cuentas en la nube y con la inferencia, memoria, archivos y cámara permaneciendo en la máquina del usuario. La model card reporta que en el "campeonato de diciembre" el sistema completo pasó de 11 a 17 de 18 tareas nunca vistas, mientras que los modelos por sí solos puntuaron igual (46 y 47 de 54), atribuyendo la mejora al andamiaje que rodea al modelo.
+Su relevancia actual radica en el enfoque de asistente agéntico sin nube, con soporte de herramientas reales (archivos, navegador, aplicaciones de Windows), investigación web opcional, visión mediante cámara y pantalla, memoria semántica y un modo "uncensored" en los modelos asociados. El repositorio de Hugging Face tiene tamaño 0.0 GB y registra 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen4, según la model card; detalles internos no disponibles |
-| Parametros totales | 35B (modelo "cerebro": HAYAT-Qwen4-35B-A3B) |
-| Parametros activos | ~3B (denominación A3B) |
+| Arquitectura | no disponible (el repositorio contiene el código del asistente, no los pesos de un modelo; el modelo principal enlazado es Qwen4-35B-A3B, presumiblemente MoE, dato no confirmado en la información disponible) |
+| Parametros totales | no disponible para HAYAT; el modelo principal asociado declara 35B en su nombre |
+| Parametros activos | no disponible (el modelo asociado declara A3B en su nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (según nombres de los modelos publicados); niveles concretos no disponibles |
-| Idiomas soportados | Inglés, hinglish, hindi, urdu, árabe y telugu (según la model card); el tag de idioma de Hugging Face solo declara "en" |
+| Tipos de cuantizacion | no disponible (se enlazan variantes GGUF de los modelos asociados) |
+| Idiomas soportados | en (inglés) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | GGUF (modelos satélite); este repositorio contiene código fuente, no pesos |
+| Formato de pesos | no disponible para este repositorio (los modelos asociados se distribuyen en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo central es una mezcla de expertos de 35B parámetros totales con aproximadamente 3B activos, identificado en la model card como Qwen4-35B-A3B y en una variante "abliterated" (con los rechazos eliminados mediante edición de pesos). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El proceso de abliteration se aplica sobre el modelo base, pero no se documentan los detalles técnicos del procedimiento en la información proporcionada.
+No se dispone de información sobre arquitectura ni proceso de entrenamiento del repositorio `Mohsinkhanshaik/HAYAT`, ya que se trata de un espejo del código fuente de la aplicación. La model card describe un sistema de asistente con 730 herramientas y 48 áreas en la versión v1.6.0, con un registro que evoluciona desde Qwen3.6-35B-A3B en v1.1.0 hasta Qwen4-35B-A3B en v1.3.0 y posteriores. El proyecto declara 19.042 tests, Python 3.11 o superior y soporte para Windows 11.
 
-La innovación principal no reside en el modelo sino en el sistema que lo envuelve: un planificador que descompone tareas, cientos de herramientas registradas con contratos de certificación, memoria por capas, un módulo de cálculo exacto y un verificador que contrasta lo que el asistente afirma haber hecho con un registro de ejecución real ("execution truth"). La model card describe además aprendizaje a partir de tareas completadas (lecciones), registro de fallos con sus correcciones y comprobación de predicciones contra resultados reales. No se documentan innovaciones de inferencia como decodificación especulativa o atención lineal.
+El diseño técnico destacado por el autor incluye ejecución local del modelo mediante Ollama, memoria por significado, aprendizaje continuo configurable (desactivable con `/learn stop`), respuestas basadas en fuentes o cálculos en lugar de memoria paramétrica, y una política que bloquea proveedores de pago. Los modelos asociados se publican en variantes GGUF y una de ellas con el sufijo "Abliterated", orientada a eliminar rechazos del modelo.
 
 ## Capacidades
 
-- Conversación natural con un modelo MoE local de 35B parámetros; velocidades de respuesta configurables (Auto/Fast/Medium/Deep) con conversación casual siempre rápida.
-- Comprensión multilingüe de inglés, hinglish, hindi, urdu, árabe y telugu.
-- Voz: push-to-talk, manos libres y palabras de activación "Hayat" y "Jarvis", con reconocimiento y síntesis de voz locales.
-- Investigación web en segundo plano con fuentes citadas, comprobación de frescura y de conflictos; soporte opcional de Tor y dominios onion.
-- Visión: comprensión de webcam y pantalla, lectura de texto (OCR), detección de personas y enrolamiento facial solo con consentimiento.
-- Control del ordenador: apertura y manejo de aplicaciones de Windows por nombre de control, navegación web y rellenado de formularios con aprobación del usuario.
-- Gestión de archivos por ruta: lectura, conteo, edición, compresión y descompresión, y comprobación de espacio libre en disco.
-- Creación de imágenes (SDXL) y clips de vídeo cortos locales, además de documentos.
-- Uso de herramientas reales con verificación contra un registro de ejecución; toda acción que toca el exterior requiere aprobación.
-- Modo opcional de consulta a Claude, ChatGPT o Gemini con clave propia del usuario.
-- Aprendizaje en segundo plano sobre temas que no pudo responder (desactivable con `/learn stop`).
+- Generación de texto y conversación multi-turno en inglés mediante modelo local.
+- Ejecución de herramientas reales sobre archivos, navegador y aplicaciones de Windows (730 herramientas declaradas en v1.6.0).
+- Investigación web con opción de enrutado por Tor.
+- Visión mediante cámara y captura de pantalla.
+- Generación de código y de imágenes y vídeo según la descripción del proyecto.
+- Reconocimiento de texto y visión artificial: "Plate recognition" (reconocimiento de matrículas) mencionado en v1.5.2.
+- Datos estructurados: consultas sobre hojas de cálculo propias (Excel y JSON en el banco de trabajo científico), facturas, contabilidad en lenguaje natural.
+- Datos geográficos y científicos: cifras de 217 países, globo 3D, fechas, Luna y eclipses, calidad del aire, compuestos químicos, festivos de unos 200 países.
+- Seguimiento de mercados y de empleo con fuentes adicionales de empleo.
+- Memoria semántica que "encuentra lo que quieres decir".
+- Aprendizaje continuo 24/7 con interruptor.
+- Modo de razonamiento por pasos y creación de equipos de agentes a partir de un objetivo escrito.
+- Multilingüe: la ficha declara inglés como único idioma; la v1.1.0 menciona "seis lenguas" sin detallarlas.
 
 ## Casos de uso
 
-- Asistencia personal privada en escritorio: el asistente mantiene conversaciones multi-turno con memoria persistente y ejecuta tareas del día a día (abrir aplicaciones, gestionar archivos) sin enviar datos a la nube, gracias a que el modelo y la memoria residen en la máquina.
-- Investigación web con fuentes citadas: útil para analistas que necesitan recopilar información con verificación de frescura y detección de conflictos entre fuentes, con la opción de enrutar el tráfico por Tor cuando la privacidad es crítica.
-- Automatización de tareas de oficina en Windows: rellenado de formularios web y manejo de aplicaciones por nombre de control, con aprobación explícita del usuario antes de cualquier acción que afecte al exterior.
-- Accesibilidad por voz: personas con movilidad reducida pueden operar el ordenador mediante palabras de activación, dictado y síntesis de voz completamente locales.
-- Procesamiento de documentos y archivos: lectura, edición, compresión y descompresión de archivos indicados por ruta, adecuado para flujos de trabajo que requieren manipulación local sin subir datos a servicios externos.
-- Generación de material visual: creación de imágenes con SDXL y clips de vídeo cortos para prototipado rápido o contenido interno, sin coste de API.
-- Aprendizaje y monitorización continua: seguimiento de mercados y ofertas de empleo, con investigación en segundo plano sobre temas pendientes y registro de lecciones aprendidas.
+- Asistente personal privado en Windows: uso diario de conversación, gestión de archivos y apertura de aplicaciones sin enviar datos a la nube, aprovechando que el autor afirma que todo permanece en la máquina.
+- Contabilidad y facturación para autónomos: preguntas en lenguaje natural del tipo "¿quién me debe dinero?" o creación de facturas a partir de horas y tarifas, con cálculo sobre cada fila de hojas de cálculo propias.
+- Investigación web con fuentes verificables: consultas que devuelven un dato con sus fuentes en lugar de una respuesta memorizada, útil cuando la trazabilidad importa.
+- Análisis científico y geográfico: consultas sobre datos de 217 países, calidad del aire, compuestos químicos y festivos, presentadas como mapa o en globo 3D.
+- Búsqueda de empleo agregada: consulta en 18 fuentes de empleo adicionales usando claves propias del usuario.
+- Seguridad doméstica básica: preguntas como "¿está seguro mi ordenador?" o "¿es esto una estafa?" mediante herramientas de comprobación.
+- Automatización agéntica local: creación de equipos de agentes a partir de un objetivo y ejecución de flujos multi-paso con herramientas certificadas.
+- Generación de medios: imágenes y vídeos a partir de instrucciones, con "clips que se abren en sus cortes" para vídeos sin habla.
 
 ## Benchmarks y rendimiento
 
-La model card menciona un "campeonato de diciembre" con resultados agregados del sistema completo, pero no proporciona puntuaciones por benchmark estándar (MMLU, HumanEval, GSM8K) ni comparativas numéricas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Evaluación | Resultado reportado |
-|---|---|
-| Tareas nunca vistas (sistema completo) | 17 de 18 (frente a 11 de 18 antes) |
-| Tareas nunca vistas (modelos solos) | 46 y 47 de 54 |
-| Certificación de herramientas (7 de diciembre) | 665 de 677 certificadas, 12 en revisión |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+El proyecto sí publica métricas operativas propias: 19.042 tests, y una mejora declarada en la que el cerebro empieza a responder en 1,8 segundos en lugar de 6,3 segundos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; un MoE de 35B con ~3B activos en GGUF puede requerir del orden de 20-24 GB en cuantizaciones de 4 bits, pero este dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente viable en GPUs con 24 GB o más si la cuantización lo permite, pero sin datos oficiales.
-- Opciones de despliegue: Ollama (etiqueta declarada), llama.cpp mediante formato GGUF; vLLM y TGI no están mencionados.
-- Latencia y throughput: no disponibles. La model card menciona modos de velocidad Auto/Fast/Medium/Deep sin cifras.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
+- GPU recomendadas: no disponible. El proyecto menciona explícitamente "máquinas más pequeñas" con HAYAT Open 4B como alternativa al modelo de 35B.
+- Cabe en GPU de consumo: no se especifica; la existencia de variantes GGUF y de un modelo 4B sugiere que sí es posible en GPU de consumo, pero no se detallan modelos concretos.
+- Opciones de despliegue: Ollama (etiqueta y requisito del proyecto), modelos en formato GGUF, aplicación de escritorio para Windows 11 con Python 3.11 o superior.
+- Latencia y throughput: el autor declara inicio de respuesta en 1,8 segundos con Qwen4-35B-A3B en v1.6.0; en v1.1.0 se mencionaban unos 4 segundos de conversación. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros asistentes locales ni con modelos de tamaño similar.
+| Proyecto | Rol | Modelo asociado | Licencia | Plataforma | Estado |
+|---|---|---|---|---|---|
+| HAYAT | Asistente agéntico local | Qwen4-35B-A3B / HAYAT Open 4B | AGPL-3.0 | Windows 11 | v1.6.0, 730 herramientas |
+| Assistentes locales tipo Jan o LM Studio | Interfaz de chat local | Modelos GGUF genéricos | Variable | Multiplataforma | no disponible en la información |
+| Open WebUI | Interfaz web para modelos locales | Cualquiera vía Ollama | Variable | Multiplataforma | no disponible en la información |
+
+No se dispone de datos comparativos de rendimiento con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face contiene únicamente código fuente (0.0 GB); los pesos están en repositorios satélite separados.
-- La variante "abliterated" ha sido modificada para eliminar rechazos, lo que puede aumentar el riesgo de generar contenido inapropiado o dañino sin las salvaguardas habituales del modelo base.
-- La etiqueta "uncensored" indica ausencia de filtros de contenido; no es adecuado para despliegues sin supervisión en entornos sensibles.
-- Licencia AGPL-3.0: el uso comercial requiere cumplir con las obligaciones de copyleft, incluida la publicación del código modificado si se ofrece como servicio en red.
-- El tag de idioma de Hugging Face solo declara inglés, aunque la model card afirma soporte de hinglish, hindi, urdu, árabe y telugu; la cobertura real de estos idiomas no está verificada.
-- Plataforma limitada a Windows 11; no se menciona soporte para Linux o macOS.
-- Riesgo de alucinación inherente a los modelos de lenguaje; el sistema mitiga con verificación contra registro de ejecución, pero la eficacia no está cuantificada de forma independiente.
-- Los datos de evaluación provienen del propio autor y no han sido replicados externamente.
-- Cero descargas y cero likes en el momento de la consulta; proyecto muy reciente y sin validación comunitaria.
+- Idioma: la ficha declara únicamente inglés (`language: en`); el uso en castellano no está garantizado.
+- Plataforma: Windows 11 exclusivamente según los badges del proyecto; no se menciona soporte para Linux ni macOS.
+- Licencia AGPL-3.0: obliga a publicar el código fuente de las modificaciones si se distribuye o se ofrece como servicio en red; puede ser restrictiva para uso comercial cerrado.
+- Los modelos asociados incluyen una variante "Abliterated" y otra "Uncensored", lo que implica que se han modificado para reducir rechazos; esto puede aumentar el riesgo de contenido inapropiado y de alucinación en temas sensibles.
+- Riesgo de alucinación: el propio autor reconoce que las respuestas "de memoria" son poco fiables y ha introducido en v1.6.0 respuestas basadas en fuentes o cálculos; el riesgo persiste en consultas sin fuente.
+- Repositorio vacío en Hugging Face: tamaño 0.0 GB, 0 descargas y 0 likes; el código real y los releases están en GitHub, por lo que la ficha de Hugging Face no es autosuficiente.
+- Madurez: el proyecto tiene un único autor y una cadencia de versiones muy alta (v1.0.0 el 25 de octubre de 2026 a v1.6.0 el 25 de diciembre de 2026), lo que sugiere API en evolución y posible inestabilidad.
+- Conexión a red: pese al enfoque "local-first", el sistema se conecta a internet para investigación web, fuentes en directo y aprendizaje en segundo plano, salvo que se desactive.
+- Especificaciones ausentes: no se publican contexto, cuantizaciones soportadas, parámetros activos ni requisitos de VRAM.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Mohsinkhanshaik/HAYAT
-- Modelo cerebro (Qwen4-35B-A3B Abliterated GGUF): https://huggingface.co/Mohsinkhanshaik/HAYAT-Qwen4-35B-A3B-Abliterated-GGUF
-- Modelo uncensored (35B-A3B GGUF): https://huggingface.co/Mohsinkhanshaik/HAYAT-35B-A3B-Uncensored-GGUF
-- Modelo Open-4B: https://huggingface.co/Mohsinkhanshaik/HAYAT-Open-4B
-- GitHub: https://github.com/mohsinkhanshaik/HAYAT
-- Discusiones en GitHub: https://github.com/mohsinkhanshaik/HAYAT/discussions
-- Última release: https://github.com/mohsinkhanshaik/HAYAT/releases/latest
+- GitHub del proyecto: https://github.com/mohsinkhanshaik/HAYAT
+- Releases: https://github.com/mohsinkhanshaik/HAYAT/releases/latest
+- Discusiones: https://github.com/mohsinkhanshaik/HAYAT/discussions
+- Modelo cerebro (GGUF): https://huggingface.co/Mohsinkhanshaik/HAYAT-Qwen4-35B-A3B-Abliterated-GGUF
+- Modelo uncensored (GGUF): https://huggingface.co/Mohsinkhanshaik/HAYAT-35B-A3B-Uncensored-GGUF
+- Modelo ligero: https://huggingface.co/Mohsinkhanshaik/HAYAT-Open-4B
+- Documentación interna: docs/hayat-explained.md, docs/how-to-use-hayat.md, ROADMAP.md, CONTRIBUTING.md, CHANGELOG.md (rutas dentro del repositorio de GitHub)
+- Workflow de checks: https://github.com/mohsinkhanshaik/HAYAT/actions/workflows/checks.yml

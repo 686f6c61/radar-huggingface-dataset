@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Spark-X2.6-4B-Tensix-BFP8 es una cuantización de los pesos del modelo base XHToken/Spark-X2.6-4B, publicada por Xylolabs, orientada específicamente a la ejecución en aceleradores NPU Tenstorrent Tensix (Wormhole y Blackhole). El modelo está pensado para el pipeline de text-generation y conserva los idiomas del modelo base (inglés y chino). Su relevancia radica en que permite desplegar un modelo de 4B de parámetros en hardware Tensix con formatos de bloque de punto flotante (bfloat8_b y bfloat4_b) soportados de forma nativa por la pila tt-metal/ttnn.
+Xylolabs/Spark-X2.6-4B-Tensix-BFP8 es una cuantizacion en formato de coma flotante por bloques (block floating point) del modelo base XHToken/Spark-X2.6-4B, preparada por Xylolabs para ejecutarse en aceleradores Tenstorrent Tensix (arquitecturas Wormhole y Blackhole) mediante la pila de software tt-metal/ttnn y el runner propio tensix-runner. El modelo realiza generacion de texto en ingles y chino y se distribuye bajo licencia Apache 2.0.
 
-La cuantización se aplica a las capas MLP y de atención, manteniendo el resto en bf16. El repositorio incluye dos variantes de precisión: BFP8 (4.685 GB empaquetados, KL media de 0.00091 frente a BF16) y BFP4 (2.798 GB, KL de 0.06221), lo que permite elegir entre fidelidad y huella de memoria. La licencia Apache 2.0 y el soporte de la herramienta tensix-runner facilitan su integración en entornos de inferencia con NPUs Tenstorrent.
+La diferencia clave respecto al modelo base es el formato numerico: los pesos de las capas MLP y de atencion se almacenan en bfloat8_b (un formato de bloque de 8 bits con exponente compartido por bloque), mientras que el resto de tensores permanece en bf16. Segun la model card, esta cuantizacion introduce una divergencia de solo 0,00091 KL medio frente a BF16 en 16.288 posiciones de texto en ingles y coreano, lo que la hace practicamente indistinguible del modelo original en calidad de salida.
 
-## Especificaciones técnicas
+El interes actual radica en que es un ejemplo de cuantizacion especifica para silicio no GPU, orientada a reducir la huella de memoria (4,685 GB empaquetados en bfp8 frente a los 16,4 GB del repositorio completo) manteniendo el rendimiento. El repo incluye ademas una variante BFP4 mas agresiva (2,798 GB) con peor fidelidad. No obstante, la propuesta tiene un alcance muy de nicho: no esta pensada para consumo en GPU y la documentacion disponible no detalla la arquitectura interna del modelo base.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante específica en la información disponible) |
-| Parámetros totales | 4B (según el nombre del modelo; recuento no verificado) |
-| Parámetros activos | No disponible (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | BFP8 (bfloat8_b) y BFP4 (bfloat4_b) en MLP y atención; resto en bf16 |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carpetas bfp8/ y bfp4/) |
+| Arquitectura | no disponible (modelo de generacion de texto, transformer segun convencion; no se especifica en la card) |
+| Parametros totales | no disponible (el nombre indica 4B, pero el autor no declara el recuento) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bfloat8_b (bfp8) y bfloat4_b (bfp4); pesos en bloque de coma flotante, resto de tensores en bf16 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, con carpetas separadas por formato (bfp8/, bfp4/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 4B de parámetros. La versión Tensix-BFP8 no modifica la arquitectura: aplica cuantización de bloque de punto flotante (block-floating-point) sobre las capas MLP y de atención, dejando el resto de los pesos en bf16. Los formatos bfloat8_b y bfloat4_b están diseñados para el hardware Tensix de Tenstorrent y su pila de software tt-metal/ttnn/tt-forge.
+La model card no documenta la arquitectura interna del modelo base XHToken/Spark-X2.6-4B, ni tokens de entrenamiento, ni composicion del dataset, ni procesos de RLHF o DPO. Lo unico que se especifica es que se trata de una cuantizacion aplicada sobre dicho modelo base (relacion `quantized`), no de un entrenamiento propio.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo base. La cuantización se realizó con la herramienta tensix-bfp-gptq de Xylolabs, y se reporta una divergencia media de KL frente a BF16 de 0.00091 para BFP8 y 0.06221 para BFP4, medida sobre 16.288 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano).
+La innovacion tecnica destacable reside en el esquema de cuantizacion: se aplica block floating point (bfloat8_b) a las matrices de MLP y de atencion, manteniendo el resto en bf16. El resultado se empaqueta en la carpeta `bfp8/` con 4,685 GB, frente a los 2,798 GB de la variante BFP4, que aplica bfloat4_b a esas mismas capas. Las metricas de fidelidad publicadas comparan ambas variantes frente al modelo en BF16 sobre 16.288 posiciones de texto de WikiText-2 y Wikipedia en coreano: KL medio de 0,00091 para bfp8 y 0,06221 para bfp4.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Inferencia optimizada para NPUs Tenstorrent Tensix (Wormhole, Blackhole) mediante tensix-runner.
-- Ejecución con trazado (trace) y modo eager, con coincidencia greedy exacta 32/32 entre ambos según la model card.
-- Dos niveles de precisión seleccionables (BFP8 y BFP4) para ajustar memoria y fidelidad.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto en ingles y chino.
+- Inferencia en aceleradores Tenstorrent Tensix (Wormhole y Blackhole) a traves de tt-metal, ttnn y tt-forge.
+- Ejecucion mediante tensix-runner con soporte de modo trazado (traced decode) y coincidencia exacta greedy entre modo eager y trazado (32/32 segun la card).
+- No se documentan capacidades de codigo, matematicas, vision, tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No se documentan capacidades multilingues mas alla de en y zh.
 
 ## Casos de uso
 
-- Despliegue en NPUs Tenstorrent Blackhole p300c: el modelo está cuantizado para ejecutarse en un solo chip con 63.2 W de consumo y 1.307 J/tok, lo que lo hace adecuado para entornos con restricciones energéticas.
-- Inferencia de bajo consumo en edge: la variante BFP4 ocupa 2.798 GB empaquetados, permitiendo ejecutar el modelo en dispositivos con memoria limitada.
-- Generación de texto en inglés y chino: útil para aplicaciones bilingües que requieran un modelo de 4B con licencia Apache 2.0.
-- Evaluación de cuantización en hardware Tensix: el repositorio incluye métricas de KL frente a BF16, útil para investigar el impacto de bfloat8_b y bfloat4_b en la calidad.
-- Prototipado con tensix-runner: la herramienta permite ejecutar prompts directamente con trazado y comparar modos eager/traced.
-- Servicio de prefill de alto rendimiento: en Blackhole p300c alcanza 4.096,63 tok/s en pp512, adecuado para cargas con prompts largos.
+- Evaluacion de hardware Tenstorrent: ejecutar el modelo sobre Wormhole o Blackhole para medir rendimiento real de una carga de generacion de texto en silicio NPU, usando tensix-runner como punto de entrada.
+- Despliegue de bajo consumo energetico: la medicion en un chip Blackhole p300c reporta 63,2 W de consumo de placa y 1,307 J/token en decode, lo que resulta adecuado para escenarios con restricciones de energia donde no encaja una GPU convencional.
+- Prototipado de pipelines de cuantizacion block floating point: la comparacion entre bfp8 (0,00091 KL) y bfp4 (0,06221 KL) permite estudiar el compromiso entre ahorro de memoria y degradacion de la distribucion de salida.
+- Inferencia de texto en ingles y chino en entornos multi-tenant: la ventana de contexto no esta publicada, pero el modelo soporta ambos idiomas para tareas de generacion y resumen donde se valide previamente la longitud de secuencia real.
+- Integracion en investigacion de compiladores y kernels: al apoyarse en tt-metal/ttnn y tt-forge, sirve como banco de pruebas para kernels de atencion y MLP cuantizados en Tensix.
+- Comparativa de fidelidad frente a BF16: el documento BENCHMARKS.md y las metricas KL publicadas permiten usar el modelo como referencia para validar nuevas tecnicas de cuantizacion en la misma arquitectura de hardware.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un chip Tenstorrent Blackhole p300c (QuietBox 2, tensix-runner y tensix-kernels del 2026-12-21, decodificación de un solo usuario con trazado, mediana de 3 ejecuciones):
+La model card no publica resultados de MMLU, HumanEval, GSM8K ni benchmarks academicos de calidad. Si publica metricas de fidelidad de cuantizacion y de rendimiento en hardware Tenstorrent:
 
-| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg512 (tok/s) | Potencia | Energía |
-|---|---|---|---|---|---|---|---|
-| bfp8/ | 1 | 4.096,63 | 47,06 | 45,09 | 48,33 | 63,2 W | 1,307 J/tok |
+| Metrica | Valor |
+|---|---|
+| KL medio bfp8 vs BF16 (16.288 posiciones, WikiText-2 y Wikipedia coreana) | 0,00091 |
+| KL medio bfp4 vs BF16 (mismo conjunto) | 0,06221 |
+| Prefill pp512 en 1 chip Blackhole p300c | 4.096,63 tok/s |
+| Decode tg128 d0 | 47,06 tok/s |
+| Decode tg128 d4096 | 45,09 tok/s |
+| Decode tg512 | 48,33 tok/s |
+| Consumo de placa | 63,2 W |
+| Energia por token | 1,307 J/tok |
 
-Calidad de cuantización (KL media frente a BF16 sobre 16.288 posiciones de inglés y coreano):
-
-| Carpeta | Formato | Tamaño (GB, empaquetado) | KL media a BF16 |
-|---|---|---|---|
-| bfp4/ | MLP y atención bfloat4_b; resto bf16 | 2,798 | 0,06221 |
-| bfp8/ | MLP y atención bfloat8_b; resto bf16 | 4,685 | 0,00091 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las cifras de velocidad se midieron en un chip Blackhole p300c (QuietBox 2), con el codigo fuente de tensix-runner y tensix-kernels del 21 de diciembre de 2026, decodificacion trazada de un solo usuario y mediana de tres ejecuciones.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix (Wormhole, Blackhole). No está pensado para GPU convencionales.
-- Memoria: BFP8 ocupa 4,685 GB empaquetados; BFP4 ocupa 2,798 GB empaquetados (tamaño del repo: 16,4 GB incluyendo ambas variantes y ficheros auxiliares).
-- GPU recomendadas: no aplica; el modelo está cuantizado para Tensix, no para CUDA.
-- Despliegue: tensix-runner (repositorio XylolabsInc/tensix-runner) y guía del Model Zoo de Xylolabs.
-- Rendimiento en Blackhole p300c: 4.096,63 tok/s en pp512, 47,06 tok/s en tg128 d0, 45,09 tok/s en tg128 d4096, 48,33 tok/s en tg512, con 63,2 W y 1,307 J/tok.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Hardware objetivo: aceleradores Tenstorrent Tensix, concretamente Wormhole y Blackhole. No es un modelo destinado a GPU.
+- VRAM estimada: no aplica al no ser un despliegue en GPU; el peso empaquetado en bfp8 ocupa 4,685 GB y en bfp4 2,798 GB. El repositorio completo ocupa 16,4 GB porque contiene ambas variantes.
+- GPU recomendadas: no disponibles; el modelo no esta pensado para GPU segun la documentacion.
+- Compatibilidad con GPU de consumo: no documentada.
+- Opciones de despliegue: tensix-runner (con tt-metal, ttnn y tt-forge); tambien se distribuye con estructura compatible con la libreria transformers y safetensors, pero sin garantias de ejecucion en GPU indicadas por el autor.
+- Latencia y throughput: segun la tabla anterior, 47,06 tok/s en decode tg128 d0 y 4.096,63 tok/s en prefill pp512 sobre un chip Blackhole p300c.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark-X2.6-4B-Tensix-BFP8 | 4B (no verificado) | No disponible | Apache 2.0 | Tenstorrent Tensix | Hugging Face (43 descargas) |
-| XHToken/Spark-X2.6-4B (base) | 4B | No disponible | Apache 2.0 | GPU/CPU genérico | Hugging Face |
-| Otras cuantizaciones del base | 4B | No disponible | Apache 2.0 | No disponible | No disponible |
+| Xylolabs/Spark-X2.6-4B-Tensix-BFP8 | no disponible (nombre indica 4B) | no disponible | 0,00091 KL vs BF16; 47,06 tok/s decode en Blackhole p300c | Apache 2.0 | Hugging Face, repo de 16,4 GB |
+| Xylolabs Spark-X2.6-4B Tensix BFP4 | no disponible | no disponible | 0,06221 KL vs BF16; tamano empaquetado 2,798 GB | Apache 2.0 | Misma card, carpeta bfp4/ |
+| XHToken/Spark-X2.6-4B (base, BF16) | no disponible | no disponible | Referencia de fidelidad; no se publican benchmarks en esta card | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+No se dispone de modelos comparables de otras familias con datos verificables en la informacion proporcionada; la comparativa se limita a las variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- El modelo está cuantizado específicamente para NPUs Tenstorrent Tensix; no es directamente ejecutable en GPU CUDA sin conversión.
-- La variante BFP4 introduce una divergencia de KL de 0.06221 frente a BF16, notablemente mayor que BFP8 (0.00091), lo que puede degradar la calidad en tareas sensibles.
-- Solo se soportan inglés y chino según la model card.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
-- El recuento de parámetros de 4B no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- Proyecto comunitario independiente: no está afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Riesgo de alucinación no evaluado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse los avisos de NOTICE y LICENSE del repositorio.
+- La model card no documenta sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks de calidad ni de fidelidad factual.
+- Contexto maximo no publicado: no se puede planificar el uso en tareas de contexto largo sin validarlo.
+- Solo ingles y chino; no hay soporte declarado de castellano.
+- La ejecucion esta orientada a hardware Tenstorrent (Wormhole, Blackhole): no hay garantia de despliegue en GPU ni en CPU con las herramientas habituales (vLLM, llama.cpp, Ollama, TGI).
+- La variante bfp4 tiene una divergencia KL de 0,06221, muy superior a la de bfp8 (0,00091); conviene usar bfp8 salvo que la memoria sea critica.
+- El proyecto es una iniciativa comunitaria independiente, no afiliada ni respaldada por Tenstorrent Inc.; Tensix, Blackhole y Wormhole son marcas de Tenstorrent.
+- Los cambios respecto al modelo base se documentan en NOTICE; la licencia Apache 2.0 se hereda del modelo base.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tensix-BFP8
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tensix-BFP8
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/spark-x2.6-4b-tenstorrent-tensix/
 - Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Tensix-BFP8/blob/main/BENCHMARKS.md
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/spark-x2.6-4b-tenstorrent-tensix/
+- Documento de benchmarks del repo: BENCHMARKS.md (en el propio repositorio de Hugging Face)

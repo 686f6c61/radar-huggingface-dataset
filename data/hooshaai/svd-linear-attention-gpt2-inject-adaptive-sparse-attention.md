@@ -2,116 +2,106 @@
 
 ## Resumen
 
-`Hooshaai/svd-linear-attention-gpt2-inject-adaptive-sparse-attention` es un checkpoint experimental derivado de `openai-community/gpt2` (124 millones de parametros) publicado por el usuario Hooshaai. El repositorio documenta la aplicacion de un modulo denominado `inject_adaptive_sparse_attention` sobre la arquitectura GPT-2 original, dentro de un framework propio de compresion de modelos basado en descomposicion en valores singulares (SVD), atencion lineal y poda adaptativa. El pipeline declarado es `text-generation` y la libreria de carga es `transformers`.
+Hooshaai/svd-linear-attention-gpt2-inject-adaptive-sparse-attention es un checkpoint experimental de GPT-2 (124,4 millones de parametros) publicado por Hooshaai dentro de su "Attention Surgery Zoo", un banco de pruebas controlado para comparar arquitecturas de atencion modificadas. El modelo aplica el modulo `inject_adaptive_sparse_attention` sobre el GPT-2 original de openai-community, combinando atencion lineal y atencion dispersa adaptativa como sustituto o complemento de la atencion completa estandar.
 
-El interes del artefacto no reside en sus capacidades de generacion, sino en su caracter de banco de pruebas reproducible: la model card incluye la configuracion completa del barrido de hiperparametros (LoRA, ASVD, ADMM, cuantizacion ASTRO, poda estructurada 2:4, entre otros) empleada para evaluar el modulo sobre el conjunto `wikitext2`. Los resultados publicados, sin embargo, son esencialmente nulos en terminos de compresion: el modelo comprimido tiene mas parametros que el original (125.619.612 frente a 124.439.808), con tasa de compresion de 1,0x y reduccion de FLOPs del 0,0 %.
+La relevancia del checkpoint es metodologica: forma parte de una comparativa sistematica de variantes de compresion y atencion eficiente evaluadas sobre wikitext2 con un pipeline de SVD, LoRA y recuperacion de precision tras la cirugia de atencion. Los resultados publicados indican una exactitud del 95,88 % y un estado de verificacion "PASS", pero el propio autor reporta una tasa de compresion de 1,0x (0,0 % de reduccion de parametros y 0,0 % de FLOPs), de modo que el beneficio practico del checkpoint no esta demostrado en los datos disponibles.
 
-Se trata, por tanto, de un repositorio de investigacion incipiente (4 descargas, 0 likes, creado en septiembre de 2026) cuya relevancia es metodologica y no de producto. No debe considerarse un modelo listo para produccion ni una mejora funcional sobre GPT-2.
+El modelo se distribuye con licencia MIT y etiqueta de pipeline text-generation en la libreria transformers. Su interes actual para desarrolladores e investigadores es servir como pieza de referencia en estudios de cirugia de atencion y compresion de modelos, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2) con modulo `inject_adaptive_sparse_attention` |
-| Parametros totales | 125.619.612 (original: 124.439.808) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (GPT-2 base: 1024 tokens; `seq_len` de evaluacion: 128) |
-| Tipos de cuantizacion | no disponible en el checkpoint; el framework contempla fp16, 8 bits (ASTRO, FAQ) y 4 bits (COOPQ, ADMM) |
-| Idiomas soportados | no disponible (heredados de GPT-2, principalmente ingles) |
+| Arquitectura | Transformer GPT-2 con modulo inject_adaptive_sparse_attention (atencion lineal y dispersa adaptativa) |
+| Parametros totales | 125.619.612 (checkpoint comprimido); 124.439.808 en el GPT-2 original |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 128 tokens segun la configuracion de evaluacion (seq_len 128); contexto nativo de GPT-2 no especificado en la model card |
+| Tipos de cuantizacion | No disponible (precision de entrenamiento/evaluacion fp16) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 0,0 GB; libreria `transformers`) |
+| Formato de pesos | Transformers (safetensors/PyTorch no detallado en la card; tamano del repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de GPT-2, un transformer decoder-only con atencion causal completa y embeddings posicionales aprendidos. Sobre esa base se inyecta un modulo de atencion dispersa adaptativa (`inject_adaptive_sparse_attention`) que, segun la nomenclatura del repositorio, sustituye o complementa parcialmente la atencion densa por una variante lineal/dispersa con rangos adaptativos. La model card reporta 0 capas factorizadas y 0 capas en modo fallback, lo que sugiere que la inyeccion no llego a aplicarse de forma efectiva sobre los bloques de atencion en esta ejecucion concreta.
+El checkpoint parte de openai-community/gpt2 y sustituye o complementa el mecanismo de atencion con el modulo `inject_adaptive_sparse_attention`, orientado a atencion lineal con dispersidad adaptativa. El pipeline de cirugia de atencion emplea SVD para factorizar matrices, LoRA y ajuste de cabeza con los hiperparametros registrados en la configuracion publicada: rango LoRA 16 y 32, alpha 32, dropout 0,05, optimizador AdamW, learning rate 2e-4, batch size 4, seq_len 128, 200 pasos de ajuste y 50 pasos de recuperacion.
 
-El entrenamiento documentado es un ajuste ligero: `finetune_steps` de 200 en modo `head`, con LoRA (`lora_r` 16, `lora_alpha` 32, `lora_dropout` 0,05) sobre `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`, optimizador AdamW, learning rate 2e-4, batch size 4, precision fp16, `seq_len` 128 y semilla 42. No se declara numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. El conjunto de evaluacion declarado es `wikitext2`, aunque la configuracion de benchmark apunta a un directorio local de `glue_data/sst2`, lo que introduce ambiguedad sobre que datos se usaron realmente. No hay innovaciones tecnicas verificadas: la reduccion de FLOPs es del 0,0 % y el error de reconstruccion medio figura como `None`.
+La evaluacion se realizo sobre wikitext2 (con una ruta local que apunta a glue_data/sst2, una inconsistencia del benchmark) con max_steps 1 en el barrido. La configuracion incluye decenas de modulos de cirugia (ASVD, ADASVD, ADMM, ARMOR, ASTRO, CacheNotes, COME, CoopQ, DoBi, Enlighten, entre otros), pero para este checkpoint concreto solo se aplica `inject_adaptive_sparse_attention`. No se documentan datos de preentrenamiento adicionales, RLHF, DPO ni destilacion KL (kl_distill: false).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, heredada de GPT-2 base.
-- Razonamiento y matematicas: limitados, propios de un modelo de 124 millones de parametros.
-- Generacion de codigo: muy basica, sin entrenamiento especifico declarado.
-- Vision, audio y multimodalidad: no soportadas.
-- Tool calling y function calling: no disponibles.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no declaradas; GPT-2 esta entrenado predominantemente en ingles.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Atencion dispersa adaptativa: declarada en el nombre del modulo, pero sin evidencia de mejora funcional en las metricas publicadas.
+- Generacion de texto en el rango de capacidades del GPT-2 base (continuacion de texto, resumenes basicos, respuesta a instrucciones limitada).
+- Ordenacion de secuencias cortas: la configuracion de evaluacion limita la longitud a 128 tokens.
+- Evaluacion experimental de atencion lineal y dispersa adaptativa frente a atencion completa.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- Capacidades multilingues: no disponibles; el GPT-2 base esta entrenado principalmente en ingles.
+- Capacidades multimodales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Validacion de metodos de compresion: el repositorio sirve como referencia reproducible para comparar tecnicas SVD, LoRA y poda sobre un modelo pequeno y bien conocido como GPT-2, usando la configuracion JSON completa incluida en la model card.
-- Investigacion academica sobre atencion lineal y dispersa: permite inspeccionar como se inyecta un modulo de atencion adaptativa en un transformer estandar y medir su impacto en perdida de validacion.
-- Pruebas de regresion de frameworks propios: util como caso de prueba de pipelines de exportacion y evaluacion (`max_steps` 1, `finetune_mode` head) antes de escalar a modelos mayores.
-- Experimentos de destilacion y recuperacion tras poda: la configuracion incluye `recovery_steps` 50 y parametros de KL, aplicables a estudios de recuperacion de calidad tras compresion agresiva.
-- Docencia y formacion en eficiencia de modelos: ejemplo didactico de como se documenta un barrido de hiperparametros de compresion con metricas de accuracy y F1.
-- Prototipado de generacion de texto en entornos con restricciones de licencia permisiva: al ser MIT y derivar de GPT-2, puede usarse en demos internas sin obligaciones copyleft, aunque su calidad no supera la del modelo base.
+- Investigacion en cirugia de atencion: usar el checkpoint como variante de referencia en experimentos que comparan atencion completa, lineal y dispersa bajo el mismo protocolo de wikitext2 y el mismo pipeline de evaluacion del Attention Surgery Zoo.
+- Reproduccion de benchmarks de compresion: validar la reproducibilidad de la tasa de compresion de 1,0x y de la exactitud del 95,88 % con la configuracion JSON publicada y la semilla 42.
+- Docencia sobre atencion eficiente: ilustrar como se inyecta un modulo de atencion personalizado en un GPT-2 existente y como se ajusta la cabeza con LoRA tras la sustitucion.
+- Pruebas de integracion con transformers: verificar la carga del checkpoint con `AutoModelForCausalLM` y la compatibilidad con el pipeline text-generation de Hugging Face.
+- Analisis de degradacion por sustitucion de atencion: comparar las salidas del checkpoint con las del GPT-2 original en tareas de continuacion de texto corto (menos de 128 tokens) para medir el impacto de la cirugia.
+- Base para estudios de factorizacion SVD: partir de este checkpoint para aplicar nuevas factorizaciones de rango bajo (ASVD, ADASVD, ADMM) y contrastar resultados con la linea base "inject_adaptive_sparse_attention".
+- Pruebas de seguridad y sesgo en modelos modificados: evaluar si la sustitucion de atencion altera sesgos o tasas de toxicidad respecto al GPT-2 original.
 
 ## Benchmarks y rendimiento
-
-Los unicos datos publicados en la model card son los siguientes, evaluados sobre `wikitext2`:
 
 | Metrica | Valor |
 |---|---|
 | Accuracy | 95,88 % |
 | F1 Score | 0,0 |
-| Precision | N/A |
-| Recall | N/A |
-| Validation Loss | N/A |
-| Verification Status | PASS |
+| Precision | No disponible |
+| Recall | No disponible |
+| Validation Loss | No disponible |
+| Estado de verificacion | PASS |
 | Fecha de evaluacion | 2026-09-24 |
-
-Perfil de eficiencia declarado:
-
-| Metrica | Valor |
-|---|---|
 | Parametros originales | 124.439.808 |
 | Parametros comprimidos | 125.619.612 |
 | Tasa de compresion | 1,0x |
 | Ratio de compresion | 0,0 % |
 | Reduccion de FLOPs | 0,0 % |
 | Capas factorizadas | 0 |
-| Capas en fallback | 0 |
-| Error de reconstruccion medio | None |
-| VRAM pico | N/A MB |
-| Throughput de inferencia | N/A tokens/sec |
+| Capas fallback | 0 |
+| Error medio de reconstruccion | No disponible |
+| VRAM pico | No disponible |
+| Throughput de inferencia | No disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, Perplexity) en la informacion disponible. El F1 de 0,0 y la ausencia de precision y recall sugieren que la evaluacion no produjo predicciones validas para la tarea de clasificacion configurada, por lo que el 95,88 % de accuracy debe interpretarse con cautela.
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,5 GB en fp16 para 125,6 millones de parametros (aproximadamente 0,25 GB en int8 y 0,13 GB en int4, estimaciones teoricas no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: `transformers` (libreria declarada), y previsiblemente llama.cpp, Ollama o vLLM si se exporta a GGUF o safetensors, aunque el formato de pesos no esta confirmado en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; la model card marca `N/A tokens/sec` y `N/A MB` de VRAM pico.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos (125,6 M de parametros); con la cache KV a 128 tokens la huella adicional es minima.
+- VRAM estimada en fp16: alrededor de 0,25 GB de pesos mas overhead de activaciones y framework.
+- GPU recomendadas: el modelo cabe en cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) y tambien en CPU para inferencia por lotes pequenos; no requiere A100 ni H100.
+- Opciones de despliegue: transformers con el pipeline text-generation, vLLM (compatibilidad no verificada por el autor), llama.cpp u Ollama solo si se exporta a GGUF (no se distribuye en ese formato).
+- Latencia y throughput: no disponibles; la model card marca los campos de VRAM pico y throughput como "N/A".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hooshaai/svd-linear-attention-gpt2-inject-adaptive-sparse-attention | 125,6 M | no disponible | Accuracy 95,88 % en wikitext2, F1 0,0 | MIT | Hugging Face, 4 descargas |
-| openai-community/gpt2 | 124,4 M | 1024 tokens | Perplejidad ~29,4 en WikiText-2 (referencia publica) | MIT | Hugging Face, ampliamente usado |
-| gpt2-medium | 355 M | 1024 tokens | Perplejidad ~22,8 en WikiText-2 (referencia publica) | MIT | Hugging Face |
-| DistilGPT-2 | 82 M | 1024 tokens | Perplejidad ~21,1 en WikiText-2 (referencia publica) | MIT | Hugging Face |
-
-La comparativa muestra que este checkpoint no ofrece ventajas de tamano ni de rendimiento frente a GPT-2 base o DistilGPT-2; su valor es exclusivamente experimental.
+| Hooshaai/svd-linear-attention-gpt2-inject-adaptive-sparse-attention | 125,6 M | 128 (evaluacion); nativo GPT-2 no especificado | Accuracy 95,88 % en wikitext2; F1 0,0; compresion 0,0 % | MIT | Hugging Face, transformers |
+| openai-community/gpt2 (modelo base) | 124,4 M | 1.024 | No comparado en la card | MIT | Hugging Face, transformers |
+| gpt2-medium (OpenAI) | 355 M | 1.024 | No comparado en la card | MIT | Hugging Face, transformers |
+| Variantes del Attention Surgery Zoo (mismo autor) | Variable; no disponible | No disponible | Comparables en el leaderboard del autor | MIT | Hugging Face Spaces / datasets |
 
 ## Limitaciones y advertencias
 
-- El checkpoint no comprime: tiene 1.179.804 parametros mas que el GPT-2 original y no reduce FLOPs, por lo que no cumple el objetivo declarado de eficiencia.
-- El F1 de 0,0 y la ausencia de precision, recall y perdida de validacion indican que la evaluacion puede no ser fiable o que la tarea configurada no se ejecuto correctamente.
-- Ambiguedad en los datos: la model card declara `wikitext2` como dataset, pero la ruta de configuracion apunta a `glue_data/sst2`; no esta claro que conjunto se uso realmente.
-- Riesgo de alucinacion: alto, como en cualquier GPT-2 de 124 millones de parametros sin ajuste por instrucciones ni RLHF.
-- Sesgos conocidos: heredados de GPT-2 (sesgos de genero, raza y religion presentes en WebText), no evaluados por el autor.
-- Limitaciones de contexto e idioma: contexto efectivo de evaluacion de 128 tokens y soporte multilingue no declarado; el modelo base esta orientado al ingles.
-- Restricciones de licencia: MIT, permisiva para uso comercial, pero el modelo base GPT-2 tambien es MIT, por lo que no hay conflicto conocido.
-- Caveats para produccion: no usar en produccion; el repositorio tiene 0,0 GB de tamano declarado, 4 descargas y ningun like, y no se ha verificado la integridad de los pesos.
-- El modulo `inject_adaptive_sparse_attention` no muestra capas factorizadas ni fallback, lo que sugiere que la inyeccion pudo no aplicarse; conviene inspeccionar el codigo antes de reutilizarlo.
+- El checkpoint no logra compresion real: 125.619.612 parametros frente a los 124.439.808 del original (la tasa es 1,0x y el ratio 0,0 %), por lo que no aporta ahorros de memoria ni de computo.
+- El F1 reportado es 0,0 y precision/recall son "N/A", lo que sugiere una evaluacion incompleta o mal calibrada; la cifra de accuracy del 95,88 % debe tomarse con cautela.
+- La configuracion del benchmark apunta a una ruta local de sst2 (glue_data/sst2) mientras la metrica se etiqueta como wikitext2, una inconsistencia que compromete la interpretabilidad de los resultados.
+- La longitud de contexto usada en la evaluacion es de solo 128 tokens, muy inferior al contexto nativo de GPT-2 (1.024), por lo que el modelo no se ha validado en secuencias largas.
+- El campo de idiomas no esta disponible; el GPT-2 base esta orientado al ingles y presenta sesgos conocidos de genero, raza y religion.
+- Riesgo de alucinacion tipico de modelos de 124 M de parametros entrenados con datos web; no apto para tareas factuales sin verificacion.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias de calidad ni soporte; es un checkpoint experimental de investigacion.
+- La tag de modelo base no distingue variante de fine-tuning y no hay documentacion de los datos de ajuste mas alla de los pasos registrados.
+- Repositorio con 235 descargas y 0 likes: sin validacion externa de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-gpt2-inject-adaptive-sparse-attention
+- Leaderboard del Attention Surgery Zoo: https://huggingface.co/spaces/Hooshaai/Attention-Zoo-Leaderboard
+- Dataset de metricas: https://huggingface.co/datasets/Hooshaai/neuralops-results
 - Modelo base: https://huggingface.co/openai-community/gpt2
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

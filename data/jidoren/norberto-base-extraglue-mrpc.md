@@ -2,88 +2,94 @@
 
 ## Resumen
 
-NorBERTo-base-extraglue-mrpc es un modelo de clasificación de secuencias para portugués, obtenido mediante ajuste fino (fine-tuning) de Itau-Unibanco/NorBERTo-base, un encoder ModernBERT preentrenado en portugués. Lo desarrolla el usuario jidoren (Victor Hugo Bitencourt) y está diseñado para la tarea de paráfrasis del subconjunto MRPC (Microsoft Research Paraphrase Corpus) del benchmark PORTULAN ExtraGLUE en su configuración pt-BR.
+`NorBERTo-base-extraglue-mrpc` es un modelo de clasificación de pares de frases en portugués (detección de paráfrasis) obtenido por ajuste fino de `Itau-Unibanco/NorBERTo-base`, un encoder ModernBERT preentrenado en portugués. Lo publica el usuario de Hugging Face jidoren (Victor Hugo Bitencourt) y se distribuye con licencia MIT.
 
-El modelo resuelve la tarea de determinar si dos frases en portugués son paráfrasis semántica (PARAPHRASE) o no (NOT_PARAPHRASE). Con 149,6 millones de parámetros y un ajuste fino de solo 3 épocas sobre el checkpoint 200, reporta 0,8504 de accuracy y 0,8902 de F1 en el conjunto de test. Es relevante como referencia ligera y de licencia MIT para tareas de similitud semántica en portugués brasileño, desplegable en hardware modesto.
+El modelo resuelve una tarea binaria concreta: decidir si dos textos en portugués expresan el mismo contenido semántico (`PARAPHRASE`) o no (`NOT_PARAPHRASE`). Se entrenó sobre la configuración `mrpc_pt-BR` del conjunto `PORTULAN/extraglue`, la adaptación al portugués brasileño del corpus MRPC de GLUE, y declara 0,8504 de accuracy y 0,8902 de F1 en el split de test.
+
+Su relevancia es acotada pero práctica: es un checkpoint pequeño (149,6 millones de parámetros, 1,8 GB en el repositorio), con interfaz estándar de `transformers` y compatible con Text Embeddings Inference y endpoints de Hugging Face, lo que permite desplegarlo como servicio de clasificación de pares sin infraestructura pesada. No es un modelo generativo: no produce texto ni admite tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
+| Arquitectura | ModernBERT (encoder transformer) con cabeza de clasificación de secuencias |
 | Parametros totales | 149.606.402 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ModernBERT soporta hasta 8192 tokens en su versión base, no confirmado en este ajuste) |
-| Tipos de cuantizacion | no disponible (pesos en fp16/safetensors) |
-| Idiomas soportados | portugués (pt) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (ModernBERT soporta ventanas largas, pero la card no declara el valor efectivo) |
+| Tipos de cuantizacion | No disponible (solo se documenta entrenamiento en fp16; el repo contiene safetensors sin variantes GGUF/ONNX) |
+| Idiomas soportados | Portugues (`pt`, segun la model card) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de NorBERTo-base, un encoder de la familia ModernBERT preentrenado en portugués por Itau-Unibanco. Sobre esa base se añade una cabeza de clasificación de secuencias para la tarea MRPC, que recibe pares de textos y produce una etiqueta binaria (PARAPHRASE / NOT_PARAPHRASE).
+El modelo parte de `Itau-Unibanco/NorBERTo-base`, un ModernBERT preentrenado en portugués, y le añade una cabeza de clasificación de secuencias para la tarea de parafraseo. ModernBERT sustituye la posición absoluta por codificaciones rotatorias (RoPE), alterna capas de atención local y global y emplea implementaciones optimizadas de atención, lo que reduce el coste de inferencia frente a un BERT clásico del mismo tamaño.
 
-El ajuste fino se realizó con la API Trainer de Transformers durante 3 épocas, con batch size de entrenamiento y evaluación de 32, precisión fp16, evaluación y guardado cada 50 pasos, y 2 workers en el DataLoader. El checkpoint seleccionado fue el 200. El entrenamiento se ejecutó en una NVIDIA L4 vía Google Colab CLI. El resto de hiperparámetros son los valores por defecto de Transformers Trainer. No se documenta el número de tokens de entrenamiento ni si hubo técnicas adicionales como RLHF o DPO (no aplicables en este tipo de encoder).
+El ajuste fino se realizó sobre `PORTULAN/extraglue`, subconjunto `mrpc_pt-BR`, durante 3 épocas con batch de entrenamiento y de evaluación de 32, precisión fp16, estrategia de evaluación y guardado cada 50 pasos tomando el checkpoint 200, 2 workers de DataLoader y el resto de hiperparámetros por defecto de la API `Trainer` de Transformers. El hardware empleado fue una NVIDIA L4 en Google Colab. No se documenta ningún tipo de alineación por preferencias (RLHF o DPO) ni datos de entrenamiento adicionales más allá del citado corpus.
 
 ## Capacidades
 
-- Clasificación binaria de pares de frases en portugués: paráfrasis frente a no paráfrasis.
-- Detección de similitud semántica entre dos textos cortos.
-- Inferencia con la API `pipeline` de Transformers en modo `text-classification` con `text_pair`.
-- Compatible con Text Embeddings Inference y endpoints compatibles (según tags del Hub).
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales.
+- Clasificación binaria de pares de frases en portugués: paráfrasis (`PARAPHRASE`) frente a no paráfrasis (`NOT_PARAPHRASE`).
+- Puntuación de similitud semántica derivada de la probabilidad de la clase `PARAPHRASE`.
+- Entrada de dos segmentos de texto mediante `text` y `text_pair` en la API de `pipeline`.
+- Formato de salida con etiqueta y `score` por par.
+- Compatible con `transformers`, Text Embeddings Inference y endpoints de Hugging Face.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Deduplicación de preguntas frecuentes: comparar pares de preguntas de usuarios en portugués para detectar duplicados semánticos antes de almacenarlas en una base de conocimiento, aprovechando su salida binaria de paráfrasis.
-- Agrupación de titulares o noticias: detectar titulares que describen el mismo evento con redacciones distintas, usando el modelo como filtro previo a un clustering más costoso.
-- Detección de contenido duplicado en foros o comentarios: comparar pares de mensajes para señalar repeticiones o spam semántico en portugués brasileño.
-- Validación de traducciones o reformulaciones: comprobar si una frase reescrita mantiene el significado de la original en flujos editoriales o de generación aumentada.
-- Búsqueda semántica ligera en catálogos: puntuar pares consulta-documento cortos como señal de relevancia en un pipeline de recuperación de baja latencia.
-- Filtrado previo en sistemas de preguntas y respuestas: descartar pares de pregunta y respuesta candidata que no son equivalentes antes de pasar a un modelo generativo más grande.
+- Detección de duplicados en catálogos de noticias: comparar titulares o entradillas para agrupar piezas que cubren el mismo hecho, usando la probabilidad de `PARAPHRASE` como umbral configurable.
+- Deduplicación de preguntas frecuentes: emparejar consultas de usuarios con entradas existentes de una base de conocimiento antes de crear una nueva, aprovechando que el modelo evalúa pares cortos con coste bajo.
+- Enrutado de incidencias en soporte: comprobar si el mensaje entrante reformula un ticket conocido y reutilizar su categoría, reduciendo trabajo de triaje manual.
+- Control de calidad de traducciones: verificar que la frase traducida mantiene el contenido de la original en flujos de revisión en portugués.
+- Agrupación de eslóganes y materiales de marketing: detectar variantes casi idénticas de una misma creatividad antes de su publicación.
+- Normalización de formularios: identificar cuando dos respuestas de texto libre en encuestas expresan lo mismo, útil en procesos de posprocesado de datos.
+- Construcción de datasets de pares: filtrar automáticamente candidatos negativos en la generación de datos sintéticos para entrenar modelos de similitud semántica.
 
 ## Benchmarks y rendimiento
 
-| Dataset | Split | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| PORTULAN ExtraGLUE MRPC (PT-BR), config mrpc_pt-BR | test | Accuracy | 0,8504 | No |
-| PORTULAN ExtraGLUE MRPC (PT-BR), config mrpc_pt-BR | test | F1 | 0,8902 | No |
+Los datos provienen del `model-index` de la model card y no estan verificados por Hugging Face (`verified: false`).
 
-Los resultados son los declarados por el autor en el model-index de la model card. No se han publicado comparaciones con otros modelos en la información disponible.
+| Dataset | Config / split | Metrica | Valor |
+|---|---|---|---|
+| PORTULAN ExtraGLUE MRPC (PT-BR) | mrpc_pt-BR / test | Accuracy | 0,8504 |
+| PORTULAN ExtraGLUE MRPC (PT-BR) | mrpc_pt-BR / test | F1 | 0,8902 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 300-400 MB para los pesos (149,6 M de parámetros), más overhead de activaciones y tokenizador; en la práctica cabe holgadamente en menos de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó en NVIDIA L4. Funciona en GPUs consumer como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU consumer y también en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers (`pipeline`), Text Embeddings Inference (según tags del Hub), y exportación a ONNX o cuantización dinámica con las herramientas estándar de Transformers.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: alrededor de 0,3 GB en fp16 para los 149,6 millones de parámetros, más el overhead de activaciones máximo en fp32 en torno a 0,6-0,7 GB; en la práctica cabe por debajo de 1 GB.
+- GPU recomendadas: cualquiera de gama media o superior; el propio autor entrenó en una NVIDIA L4. Funciona sobradamente en T4, A10G, A100, H100, RTX 3090 y RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.), y también en CPU para volúmenes moderados.
+- Opciones de despliegue: `transformers` con `pipeline`, Text Embeddings Inference (el repo incluye el tag `text-embeddings-inference`), endpoints de Hugging Face, y exportación manual a ONNX si se necesita. El tag `endpoints_compatible` indica compatibilidad con los endpoints gestionados de Hugging Face.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones de latencia ni de pares por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy MRPC PT-BR | Licencia | Disponibilidad |
+| Modelo | Categoria | Parametros | Contexto | Rendimiento declarado | Licencia |
 |---|---|---|---|---|---|
-| NorBERTo-base-extraglue-mrpc | 149,6 M | no disponible | 0,8504 | MIT | Hugging Face |
-| Itau-Unibanco/NorBERTo-base | no disponible | no disponible | no disponible (modelo base sin ajuste MRPC) | no disponible | Hugging Face |
-| Otros modelos ajustados en PORTULAN ExtraGLUE MRPC | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `jidoren/NorBERTo-base-extraglue-mrpc` | Clasificacion de pares (parafrasis, PT-BR) | 149,6 M | No disponible | Accuracy 0,8504 / F1 0,8902 (ExtraGLUE MRPC pt-BR) | MIT |
+| `Itau-Unibanco/NorBERTo-base` | Encoder preentrenado en portugues | Similar al base | No disponible | Modelo base, sin fine-tune especifico | No disponible |
+| Otras alternativas de clasificacion de pares en portugues (p. ej. ajustes de BERTimbau sobre MRPC) | Clasificacion de pares | En torno a 110 M | No disponible | No disponible en la informacion proporcionada | No disponible |
 
-La única alternativa claramente comparable en la información disponible es el modelo base NorBERTo-base, que no está ajustado específicamente para MRPC. No se dispone de datos de otros modelos ajustados a la misma tarea en portugués.
+No hay en la informacion disponible cifras de los modelos alternativos que permitan una comparacion cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en la tarea de paráfrasis MRPC en portugués; no es un modelo generativo ni un encoder de propósito general listo para otras tareas sin reajuste.
-- Los resultados de benchmark no están verificados (`verified: false`); proceden del autor y no han sido reproducidos de forma independiente.
-- El ajuste fino es muy corto (3 épocas, checkpoint 200) y con hiperparámetros por defecto, lo que puede limitar el rendimiento fuera del dominio de MRPC.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en pares ambiguos o con negación, ironía o cambios de dominio.
-- No se documenta el comportamiento con textos largos ni la longitud máxima efectiva de entrada en este ajuste concreto.
-- La licencia MIT permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base NorBERTo-base (no detalladas en la información disponible).
-- El modelo tiene 79 descargas y 0 likes en el Hub, por lo que su validación en producción es escasa.
+- El modelo esta ajustado a un unico conjunto y una unica tarea; su comportamiento fuera de pares de frases cortas en portugués brasileño esta sin evaluar.
+- Riesgo de sobreajuste al dominio de MRPC (noticias en ingles traducidas al portugués): la precision puede caer en textos tecnicos, juridicos o con jerga.
+- Umbral de decision: la card muestra un ejemplo con `score` cercano a 0,51 para un par no parafraseado, lo que indica que el umbral por defecto de 0,5 puede ser fragil; conviene calibrar sobre datos propios.
+- No declara metricas por variante de portugués (europeo frente a brasileño); la configuracion de entrenamiento es `mrpc_pt-BR`.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia.
+- Los resultados de benchmark no estan verificados por la plataforma y corresponden a un unico checkpoint (200) seleccionado en funcion de la metrica de evaluacion; no hay estudio de varianza entre semillas.
+- El modelo no genera texto y no debe usarse para razonamiento abierto ni para tareas de question answering generativo.
+- No se documentan sesgos ni una evaluacion especifica de robustez adversarial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jidoren/NorBERTo-base-extraglue-mrpc
+- Modelo en Hugging Face: https://huggingface.co/jidoren/NorBERTo-base-extraglue-mrpc
 - Modelo base: https://huggingface.co/Itau-Unibanco/NorBERTo-base
-- Dataset PORTULAN/extraglue: https://huggingface.co/datasets/PORTULAN/extraglue
-- Imagen de pérdidas de entrenamiento/evaluación: https://cdn-uploads.huggingface.co/production/uploads/69a716eb49a0eabcfbdba7a9/cuoFJYNE1LGTn6ICqQkm_.png
-- Imagen de métricas de evaluación: https://cdn-uploads.huggingface.co/production/uploads/69a716eb49a0eabcfbdba7a9/Ttxl8gdlgLe4S1RuQtdTZ.png
-- Imagen de métricas de evaluación (2): https://cdn-uploads.huggingface.co/production/uploads/69a716eb49a0eabcfbdba7a9/OuZnSy7bpfkLCR7ziABhq.png
+- Dataset: https://huggingface.co/datasets/PORTULAN/extraglue
+- Graficas de perdida y metricas (model card): https://cdn-uploads.huggingface.co/production/uploads/69a716eb49a0eabcfbdba7a9/cuoFJYNE1LGTn6ICqQkm_.png, https://cdn-uploads.huggingface.co/production/uploads/69a716eb49a0eabcfbdba7a9/Ttxl8gdlgLe4S1RuQtdTZ.png, https://cdn-uploads.huggingface.co/production/uploads/69a716eb49a0eabcfbdba7a9/OuZnSy7bpfkLCR7ziABhq.png
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

@@ -5,7 +5,7 @@
   "author": "ITRolf",
   "url": "https://huggingface.co/ITRolf/ppo-LunarLander-v3-cleanrl",
   "created_at": "2026-12-25T20:31:52.000Z",
-  "updated_at": "2026-12-25T20:32:31.000Z",
+  "updated_at": "2026-12-25T21:43:37.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "reinforcement-learning",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "tensorboard",
+    "LunarLander-v2",
     "LunarLander-v3",
     "ppo",
     "deep-reinforcement-learning",

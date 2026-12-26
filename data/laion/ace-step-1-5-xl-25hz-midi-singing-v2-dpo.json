@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-V2-DPO",
+  "slug": "laion-ace-step-1-5-xl-25hz-midi-singing-v2-dpo",
+  "author": "laion",
+  "url": "https://huggingface.co/laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-V2-DPO",
+  "created_at": "2026-12-26T04:12:22.000Z",
+  "updated_at": "2026-12-26T04:13:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "nl",
+    "multilingual"
+  ],
+  "tags": [
+    "safetensors",
+    "singing-voice-synthesis",
+    "midi-to-singing",
+    "zero-shot-voice-cloning",
+    "flow-dpo",
+    "dora",
+    "ace-step",
+    "25hz-semantic-codec",
+    "audio",
+    "music",
+    "laion",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "nl",
+    "multilingual",
+    "dataset:laion/synthetic-singing-voice-25hz-midi-latents-51k",
+    "base_model:laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-V2-SFT",
+    "base_model:finetune:laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-V2-SFT",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10841638528,
+  "storage_human": "10.8 GB",
+  "context_length": null,
+  "base_model": "laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-V2-SFT",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Replay le mystère de oak island saison 7 - Résolue",
+      "url": "https://assistance.canalplus.com/questions/2408873-replay-mystere-oak-island-saison-7",
+      "snippet": "Jul 28, 2020 · Bonjour, Je viens de m'abonner cette après-midi à canal+ et bouquet family pour avoir accès à la saison 7 en replay …Read more"
+    }
+  ]
+}

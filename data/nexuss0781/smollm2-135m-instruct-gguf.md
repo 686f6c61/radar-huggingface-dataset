@@ -2,81 +2,83 @@
 
 ## Resumen
 
-SmolLM2-135M-Instruct-GGUF es una conversión no oficial del modelo SmolLM2-135M-Instruct, publicado por el usuario Nexuss0781 en Hugging Face. Se trata de una adaptación del checkpoint original de HuggingFaceTB al formato GGUF, pensada para ejecutarse de forma eficiente en CPU mediante llama.cpp y entornos compatibles. El repositorio contiene dos variantes: una en F16 que preserva la precisión original y otra cuantizada en Q6_K para reducir el uso de memoria. No se reivindica autoría ni entrenamiento del modelo subyacente; la licencia Apache-2.0 se mantiene intacta.
+Repositorio de conversiones no oficiales a GGUF del modelo SmolLM2-135M-Instruct, publicado por el usuario Nexuss0781. No se trata de un modelo entrenado por el autor del repositorio, sino de una redistribución en formato llama.cpp de los pesos originales de HuggingFaceTB, orientada a inferencia local en CPU. El modelo subyacente es un transformer de 134.515.008 parámetros (aproximadamente 135 millones) con ajuste por instrucciones, pensado para tareas conversacionales y de generación de texto en inglés.
 
-El modelo original tiene aproximadamente 134,5 millones de parámetros y está orientado a generación de texto y conversación. Esta conversión GGUF facilita su despliegue en sistemas sin GPU, como portátiles, Raspberry Pi o servidores de bajo consumo. Su relevancia radica en la creciente demanda de modelos ligeros que puedan ejecutarse en dispositivos edge o en entornos de desarrollo sin recursos elevados. La disponibilidad de cuantizaciones Q6_K y F16 permite equilibrar fidelidad y consumo de memoria según el caso de uso.
+La relevancia de esta conversión radica en su huella mínima: los ficheros GGUF (F16 de 258 MiB y Q6_K de 132 MiB) permiten ejecutar el modelo en prácticamente cualquier equipo, incluidos sistemas sin GPU dedicada, mediante `llama.cpp` o `llama-server` con API compatible con OpenAI. Es una opción adecuada para prototipado rápido, pruebas de pipelines de inferencia local y entornos con restricciones severas de memoria.
 
-## Especificaciones técnicas
+El repositorio conserva la licencia Apache-2.0 del modelo upstream y no declara autoría ni propiedad sobre SmolLM2. La información técnica disponible se limita a los metadatos del Hub y a la model card del conversor; los detalles de entrenamiento, contexto nativo y benchmarks no están documentados en esta ficha.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 134.515.008 |
-| Parámetros activos | no aplicable (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q6_K |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer (según el modelo base SmolLM2; detalles concretos no disponibles en la información proporcionada) |
+| Parametros totales | 134.515.008 (aproximadamente 135M) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de `llama-server` usa `--ctx-size 2048` |
+| Tipos de cuantizacion | F16 y Q6_K |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información específica sobre la arquitectura interna del modelo original en los datos proporcionados. El modelo base, SmolLM2-135M-Instruct, es un modelo de lenguaje de tamaño reducido desarrollado por HuggingFaceTB, pero no se detallan aquí sus características técnicas (número de capas, tipo de atención, etc.). La conversión GGUF no altera la arquitectura; solo cambia el formato de representación de los pesos para permitir su ejecución en llama.cpp y otros runtimes compatibles. Tampoco se dispone de información sobre los datos de entrenamiento, el proceso de ajuste fino o las técnicas de alineación utilizadas en el modelo original.
+El modelo subyacente, SmolLM2-135M-Instruct, es un transformer de aproximadamente 135 millones de parámetros publicado por HuggingFaceTB con ajuste por instrucciones. La conversión a GGUF se realizó con el conversor oficial de llama.cpp a partir del checkpoint de Hugging Face, generando primero la variante F16 (258 MiB) y cuantizando después a Q6_K (132 MiB) con `llama-quantize`. El repositorio incluye un `conversion-metadata.json` con los metadatos del artefacto y un fichero `CHECKSUMS.sha256` para verificación de integridad.
+
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni de innovaciones técnicas específicas del modelo base. Para esos detalles habría que consultar la model card oficial de HuggingFaceTB/SmolLM2-135M-Instruct.
 
 ## Capacidades
 
-- Generación de texto en inglés.
-- Conversación multi-turno, indicada para aplicaciones de chat interactivo.
-- Ejecución en CPU sin necesidad de GPU, gracias a la cuantización GGUF.
-- Compatibilidad con llama.cpp y servidores OpenAI-compatibles a través de `llama-server`.
-- Capacidad de seguir instrucciones, heredada del modelo Instruct original, aunque limitada por su tamaño.
-
-No se mencionan capacidades avanzadas como tool calling, agentes, razonamiento multi-paso, visión o audio en la información disponible.
+- Generación de texto en inglés con ajuste para conversación multi-turno.
+- Inferencia local en CPU mediante `llama.cpp` (`llama-cli`) y servidor compatible con OpenAI (`llama-server`).
+- Ejecución con memoria mínima gracias a las variantes F16 (258 MiB) y Q6_K (132 MiB).
+- Compatible con endpoints de la plataforma (tag `endpoints_compatible`).
+- Razonamiento complejo, matemáticas avanzadas, generación de código, tool calling, agentes y capacidades multimodales: no documentados en la información disponible para este tamaño de modelo.
 
 ## Casos de uso
 
-- Asistente de chat en dispositivos de bajo consumo: el modelo puede ejecutarse en un Raspberry Pi o un portátil antiguo para ofrecer una interfaz conversacional básica, gracias a su tamaño reducido y al formato GGUF que permite cargarlo en memoria RAM sin necesidad de GPU.
-- Prototipado rápido de aplicaciones de texto: los desarrolladores pueden integrar el modelo en entornos de prueba para validar ideas de generación de texto o flujos de conversación antes de escalar a modelos más grandes.
-- Educación y aprendizaje de LLMs: sirve como ejemplo didáctico para entender el proceso de cuantización GGUF y el despliegue con llama.cpp, ya que es fácil de descargar y ejecutar.
-- Servicio local de inferencia en entornos de desarrollo: usando `llama-server`, se puede levantar un endpoint OpenAI-compatible en local para probar aplicaciones que consumen APIs de texto, sin depender de servicios externos.
-- Chat en intranets o sistemas aislados: al ser un modelo ligero y de código abierto, puede desplegarse en redes sin conexión a internet para tareas de asistencia básica o generación de contenido.
-- Pruebas de rendimiento de hardware: dado su pequeño tamaño, es útil para medir la velocidad de inferencia en diferentes CPUs o comparar el rendimiento entre distintas cuantizaciones.
+- Prototipado de chatbots conversacionales en local: el modelo puede mantener diálogos simples en inglés ejecutándose en CPU, útil para validar la integración con `llama-server` antes de pasar a modelos mayores.
+- Pruebas de pipelines de inferencia con API OpenAI-compatible: al exponer `llama-server` en `127.0.0.1:8080`, se puede integrar en aplicaciones que ya hablan el protocolo de OpenAI sin cambiar código de cliente.
+- Entornos con restricciones extremas de memoria: con 132 MiB en Q6_K, cabe en dispositivos embebidos, Raspberry Pi o contenedores con límites de RAM muy bajos.
+- Educación y experimentación con llama.cpp: sirve para aprender el flujo de conversión, cuantización y despliegue con un modelo cuyo tamaño de descarga (0,4 GB de repo) es manejable.
+- Clasificación o generación de texto corto en inglés dentro de aplicaciones offline: completar plantillas, resúmenes breves o respuestas a preguntas sencillas sin conexión a red.
+- Generación de datos sintéticos a pequeña escala para pruebas de evaluación: permite iterar rápidamente sobre prompts y respuestas con latencia baja en CPU.
+- Sanity check de infraestructura: verificación de que un entorno de despliegue (contenedor, CI, máquina virtual) funciona correctamente con un modelo GGUF antes de desplegar modelos de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos de evaluación sobre MMLU, HumanEval, GSM8K ni otros conjuntos estándar para este modelo o su conversión GGUF.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo en F16 ocupa 258 MiB, y la versión Q6_K 132 MiB. Puede ejecutarse en cualquier CPU con al menos 512 MiB de RAM libre.
-- No se requiere GPU; la ejecución está optimizada para CPU mediante llama.cpp.
-- Es adecuado para ordenadores portátiles, placas de desarrollo (Raspberry Pi, Jetson Nano) y servidores sin GPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no se dispone de cifras concretas, pero para un modelo de 135M parámetros en CPU se espera una generación de varios tokens por segundo en un procesador moderno.
+- VRAM estimada para inferencia: 0 GB en modo CPU (el autor recomienda `--n-gpu-layers 0`); en GPU, aproximadamente 0,3 GB para F16 y 0,15 GB para Q6_K, más overhead de contexto.
+- GPU recomendadas: no son necesarias; cualquier GPU con más de 1 GB de VRAM puede alojar el modelo, pero el diseño apunta a ejecución en CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, iGPU, etc.) y también en CPU sin aceleración.
+- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`), y cualquier runtime compatible con GGUF (Ollama, por ejemplo, aunque no está listado explícitamente en la model card).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-Existen otras conversiones GGUF del mismo modelo original, como la de bartowski/SmolLM2-135M-Instruct-GGUF y la de HackNetAyush (que ofrece una variante Q8_0). En comparación, esta conversión ofrece dos archivos (F16 y Q6_K), mientras que otras pueden incluir más cuantizaciones (Q8_0, Q4_K_M, etc.). No se dispone de datos de rendimiento comparativo entre estas versiones. El modelo base es el mismo, por lo que las diferencias radican únicamente en la cuantización y el formato de archivo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nexuss0781/SmolLM2-135M-Instruct-GGUF (esta conversión) | 135M | No disponible (ejemplo usa 2048) | Apache-2.0 | GGUF en el Hub |
+| HuggingFaceTB/SmolLM2-135M-Instruct (modelo base) | 135M | No disponible en esta ficha | Apache-2.0 | Pesos originales en el Hub |
+| Otras conversiones GGUF de SmolLM2-135M-Instruct | 135M | No disponible | Apache-2.0 | No verificado en la información disponible |
 
-| Modelo | Parámetros | Contexto | Cuantizaciones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nexuss0781/SmolLM2-135M-Instruct-GGUF | 134,5M | no disponible | F16, Q6_K | Apache-2.0 | Hugging Face |
-| bartowski/SmolLM2-135M-Instruct-GGUF | 134,5M | no disponible | varias (Q4_K_M, Q8_0, etc.) | Apache-2.0 | Hugging Face |
-| HackNetAyush/smollm2-135M-instruct-gguf-q8 | 134,5M | no disponible | Q8_0 | Apache-2.0 | GitHub |
+El único comparable directo identificable en la información proporcionada es el checkpoint original de HuggingFaceTB, del que esta conversión deriva. No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeño con capacidad limitada de conocimiento y razonamiento; puede generar respuestas incorrectas o incoherentes en tareas complejas.
-- Riesgo de alucinaciones, especialmente en temas específicos o fuera de su dominio de entrenamiento.
-- Solo soporta idioma inglés, por lo que no es adecuado para aplicaciones multilingües.
-- No se dispone de información sobre la longitud de contexto máxima; se recomienda mantener prompts cortos para evitar degradación.
-- La conversión GGUF es una adaptación técnica, pero no se ha realizado ninguna evaluación adicional sobre la calidad de la cuantización Q6_K respecto al modelo original.
-- El modelo está pensado para fines educativos y de prototipado; no es recomendable para producción con requisitos de alta fiabilidad.
-- Aunque la licencia Apache-2.0 permite uso comercial, el usuario debe verificar las condiciones del modelo original y de las herramientas de conversión.
+- Es una conversión no oficial: no procede de HuggingFaceTB ni de Ethiel, y el autor no reclama autoría sobre el modelo base.
+- El modelo solo está documentado para inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Al tratarse de un modelo de 135M parámetros, es esperable una calidad limitada en razonamiento complejo, matemáticas, código y conversaciones largas; no hay benchmarks publicados que cuantifiquen esto.
+- Riesgo de alucinación y de respuestas incoherentes en contextos largos o dominios especializados, inherente al tamaño del modelo.
+- La longitud de contexto nativa no está documentada; el ejemplo de `llama-server` usa 2048 tokens como configuración, pero no confirma el máximo.
+- La licencia Apache-2.0 permite uso comercial, pero conviene conservar la atribución al modelo upstream y consultar la model card de HuggingFaceTB para condiciones y limitaciones detalladas.
+- El repositorio tiene pocas descargas (289) y ningún like, por lo que no hay evidencia comunitaria de calidad o estabilidad más allá de la verificación de checksums proporcionada.
+- Para producción en dominios críticos se recomienda validar exhaustivamente las salidas y considerar modelos de mayor tamaño.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Nexuss0781/SmolLM2-135M-Instruct-GGUF
-- Modelo original: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Conversión de bartowski: https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF
-- Repositorio de la aplicación de chat en GitHub: https://github.com/nexuss0781/small-transformer
+- Repositorio en Hugging Face: https://huggingface.co/Nexuss0781/SmolLM2-135M-Instruct-GGUF
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct

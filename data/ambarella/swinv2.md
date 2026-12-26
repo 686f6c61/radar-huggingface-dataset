@@ -1,98 +1,79 @@
 # Ambarella/SwinV2
 
 ## Resumen
+Ambarella/SwinV2 es un repositorio en Hugging Face publicado por Ambarella que contiene una variante Tiny del modelo de vision Swin Transformer V2, empaquetada en formato PyTorch junto con pesos optimizados específicamente para los aceleradores de visión de Ambarella (N1-655, X7, CV7, CV72 y CV75). No es un modelo de lenguaje: se trata de un backbone de vision jerárquico basado en self-attention con ventanas desplazadas, orientado a clasificación de imágenes de alta resolución y como base para tareas densas como detección y segmentación.
 
-SwinV2-Tiny es la variante compacta de Swin Transformer V2, una arquitectura de visión por computador presentada en el artículo "Swin Transformer V2: Scaling Up Capacity and Resolution" (arXiv:2111.09883). Este repositorio concreto, publicado por Ambarella, no contiene un modelo de lenguaje ni un modelo generativo: es un backbone de visión jerárquico basado en self-attention con ventanas desplazadas, exportado y optimizado para su despliegue en los aceleradores de visión de Ambarella (familias N1, X7, CV7, CV72 y CV75).
+La variante SwinV2-Tiny procede de la implementación de referencia `torchvision.models.swin_v2_t`, con pesos originales de ImageNet-1K (`Swin_V2_T_Weights.IMAGENET1K_V1`) a resolución de entrada 3x256x256. El interes del repositorio no está en el modelo SwinV2 en sí, sino en que Ambarella proporciona conversiones y compresiones para despliegue en sus SoC de edge computing, lo que permite llevar un transformer de vision a hardware de cámara o visión embebida con el SDK Cooper 3.0.0 y Cooper Foundry 3.0.
 
-El modelo parte de los pesos de referencia de torchvision (`Swin_V2_T_Weights.IMAGENET1K_V1`), entrenados para clasificación de imágenes en ImageNet-1K a resolución 3x256x256. Ambarella redistribuye esos pesos en formato binario propietario (`.bin`) con dos variantes de compresión: una optimización propia ("Amba_optimized") y una cuantización de activaciones a fp16 ("Activation_fp16"). El objetivo es servir como bloque de extracción de características en pipelines de visión embebida (detección, segmentación, clasificación en el borde) sobre hardware Ambarella.
+El repositorio ocupa 0,3 GB, acumula 25 descargas y no presenta descripción de licencia, idiomas ni pipeline en los metadatos de Hugging Face. Su valor practico reside en la disponibilidad de binarios por dispositivo y tipo de compresión, no en un modelo entrenado de novo por Ambarella.
 
-Es relevante ahora porque los modelos de visión compactos y desplegables en silicio de bajo consumo son la base de la percepción en cámaras inteligentes, sistemas de videovigilancia y robótica. Sin embargo, conviene subrayar que este repositorio no es un modelo de propósito general ni un LLM: no genera texto, no soporta tool calling y no tiene ventana de contexto en el sentido de los modelos de lenguaje. La ficha que sigue adapta la estructura habitual a un modelo puramente visual.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Swin Transformer V2 (transformer jerárquico con self-attention de ventanas desplazadas) |
-| Parámetros totales | no disponible (la variante Tiny de SwinV2 ronda los 28 M según la literatura, dato no confirmado en la información proporcionada) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada 3x256x256) |
-| Tipos de cuantización | fp16 en activaciones ("Activation_fp16"); optimización propietaria "Amba_optimized"; pesos originales en fp32 (torchvision) |
-| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | Swin Transformer V2 (transformer de vision jerarquico con self-attention de ventanas desplazadas), variante Tiny |
+| Parametros totales | no disponible en la ficha; la variante de referencia `swin_v2_t` de torchvision ronda los 28 millones, sin dato confirmado por el autor en este repositorio |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision; resolucion de entrada 3x256x256) |
+| Tipos de cuantizacion | no se documenta cuantizacion numerica; se ofrecen dos variantes: `Amba_optimized` y `Activation_fp16` por dispositivo |
+| Idiomas soportados | no disponible (tarea de vision, no lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `.bin` propietario para hardware Ambarella; pesos originales `.pth` (PyTorch) vía torchvision |
-| Librería | PyTorch (referencia); despliegue vía Cooper SDK 2.5.4 / Cooper Foundry 2.3 |
-| Tamaño del repositorio | 0,3 GB |
-| Resolución de entrada | 3x256x256 |
-| Hardware objetivo | N1-655, X7, CV7, CV72, CV75 (aceleradores Ambarella) |
+| Formato de pesos | PyTorch (.pth/.bin) y binarios `.bin` especificos por dispositivo Ambarella |
 
 ## Arquitectura y entrenamiento
+Swin Transformer V2 extiende el Swin Transformer original con attention scaling mejorada y positional encoding mejorada, lo que permite entrenamiento estable a gran escala y en resoluciones muy altas. La arquitectura procesa imagenes de forma jerarquica mediante ventanas desplazadas (shifted window self-attention), lo que reduce el coste computational frente a self-attention global y facilita su uso como backbone en detección y segmentación densa. El modelo del repositorio es la variante Tiny, configurada con resolucion de entrada 3x256x256.
 
-Swin Transformer V2 es una evolución del Swin Transformer original que introduce tres cambios técnicos clave: escalado de la atención con una función logarítmica en lugar del producto escalar estándar (para estabilizar el entrenamiento a gran escala), un esquema de codificación posicional relativa continuo que permite transferir pesos entre resoluciones de imagen distintas, y una estrategia de preentrenamiento auto-supervisado (SimMIM) para aprovechar datasets de gran tamaño. La variante Tiny mantiene la estructura jerárquica por etapas con ventanas de atención desplazadas, lo que reduce el coste computacional frente a un transformer de visión denso.
-
-En este repositorio, Ambarella no publica detalles sobre el entrenamiento propio: los pesos proceden de la implementación de referencia de torchvision (`Swin_V2_T_Weights.IMAGENET1K_V1`), es decir, un modelo preentrenado en ImageNet-1K para clasificación. No hay información en la model card sobre número de tokens de entrenamiento (no aplica), composición del dataset, uso de RLHF/DPO ni innovaciones adicionales más allá de las del paper original. La aportación de Ambarella es la conversión y optimización de los pesos para sus aceleradores, no el entrenamiento del modelo.
+No se documentan en la informacion disponible el numero de tokens de imagen usados en entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO (no aplicables a un modelo de clasificacion de vision). Ambarella no publica un proceso de reentrenamiento propio; toma los pesos originales de torchvision (`swin_v2_t-b137f0e2.pth`) y ofrece compilaciones optimizadas con `Amba_optimized` y `Activation_fp16` para sus SoC N1-655, X7, CV7, CV72 y CV75, compatibles con Cooper SDK 3.0.0 y Cooper Foundry 3.0.
 
 ## Capacidades
-
-- Clasificación de imágenes a resolución 3x256x256 (tarea para la que se publicaron los pesos de referencia).
-- Extracción de características visuales jerárquicas, utilizable como backbone para detección de objetos y segmentación densa.
-- Inferencia en hardware embebido Ambarella (N1-655, X7, CV7, CV72, CV75) mediante el SDK Cooper.
-- Dos modos de compresión: optimización propietaria Ambarella y cuantización de activaciones a fp16.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo "thinking", visión generativa, audio ni ninguna capacidad multimodal más allá de la visión de entrada.
+- Clasificación de imágenes a partir de entradas 3x256x256 en el wrapper de referencia de PyTorch.
+- Extracción de features jerárquicas como backbone para detección de objetos y segmentación semántica/instancia (uso pretendido según la model card).
+- Procesamiento de imágenes de alta resolución en la arquitectura SwinV2 (el modelo concreto se ha validado a 256x256).
+- Despliegue en hardware Ambarella con binarios específicos por dispositivo (N1-655, X7, CV7, CV72, CV75).
+- No dispone de tool calling, function calling ni razonamiento multi-paso, por ser un modelo de vision.
+- No dispone de capacidades multilingües, de generación de texto, audio ni de modo "thinking".
 
 ## Casos de uso
-
-- Clasificación de imágenes en el borde: el modelo puede ejecutarse en los aceleradores CV7/CV72/CV75 de Ambarella para etiquetar fotogramas de cámara en tiempo real, aprovechando la variante "Amba_optimized" para minimizar latencia y consumo.
-- Backbone de detección de objetos en videovigilancia: al ser un transformer jerárquico con características multi-escala, se puede acoplar a cabezas de detección para identificar personas o vehículos en flujos de vídeo procesados localmente en la cámara.
-- Segmentación semántica en sistemas de automoción o robótica: las características densas del modelo sirven como extractor para redes de segmentación que operan sobre hardware Ambarella de bajo consumo.
-- Preprocesado de percepción en cámaras inteligentes: clasificación previa de escenas (interior/exterior, día/noche) para activar modos de captura o alarmas sin enviar datos a la nube.
-- Prototipado con torchvision: al estar basado en `torchvision.models.swin_v2_t`, se puede validar el comportamiento del modelo en GPU de escritorio antes de desplegarlo en el hardware Ambarella, usando los mismos pesos de referencia.
-- Investigación en visión embebida: comparar la variante "Amba_optimized" frente a "Activation_fp16" para medir el impacto de la cuantización en precisión y throughput sobre los distintos aceleradores de la tabla de la model card.
+- Clasificación de imagenes en camaras IP y dispositivos de vision embebida: los binarios `Amba_optimized` y `Activation_fp16` estan pensados para ejecutarse en SoC Ambarella (N1-655, X7, CV7, CV72, CV75), por lo que el modelo sirve para clasificar escenas en tiempo real en dispositivos de vigilancia y edge.
+- Deteccion de objetos en pipelines de videovigilancia: aunque el modelo es solo backbone, su salida por etapas se usa como feature extractor en detectores tipo FPN/RetinaNet o como base congelada para fine-tuning.
+- Segmentacion densa en aplicaciones industriales: la atencion por ventanas desplazadas produce mapas de caracteristicas multi-escala utiles para segmentacion de defectos en lineas de fabricacion.
+- Reconocimiento de escenas en vehiculos y robots con elevado consumo de camara: la resolucion baja de 256x256 (y el coste de atencion reducido por ventanas) encaja en hardware con presupuesto termico y de memoria limtado.
+- Validacion en banca de pruebas de vision antes de portar a hardware Ambarella:开发者。pueden ejecutar la variante `torchvision.models.swin_v2_t` en PyTorch y, una vez validada, desplegar el binario correspondiente en el SoC objetivo con Cooper SDK 3.0.0.
+- Investigacion en fine-tuning de backbones jerarquicos para datasets propios de imagen medica o aérea, sustituyendo la cabeza clasificadora de ImageNet-1K.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión (top-1/top-5 en ImageNet), latencia ni throughput para ninguna de las variantes de hardware o compresión.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de top-1/top-5 de ImageNet ni tiempos de inferencia en los SoC Ambarella.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Para la variante Tiny de SwinV2 en fp32, el peso en disco es de aproximadamente 0,1 GB, por lo que la huella de memoria es reducida, pero no se confirma el dato exacto.
-- GPU recomendadas: no especificadas. Para la validación con torchvision se puede usar cualquier GPU con soporte CUDA (por ejemplo, RTX 4090, A100, H100), pero el objetivo real del repositorio son los aceleradores Ambarella.
-- ¿Cabe en GPU de consumo? Sí, previsiblemente en cualquier GPU consumer moderna por el tamaño reducido de la variante Tiny, aunque no se aporta una cifra oficial de VRAM.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3 para el hardware Ambarella; PyTorch/torchvision para la referencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con la variante Tiny (resolucion 3x256x256) y pesos en fp32 el consumo esperado es reducido (unos cientos de MB en memoria), adecuado para tarjetas consumer y para la memoria compartida de SoC embebidos; no se indica cuantificacion numerica en el repositorio.
+- GPU recomendadas: cualquier GPU NVIDIA/AMD consumer o de datacenter puede ejecutar la variante PyTorch, si bien el destino declarado son aceleradores Ambarella N1-655, X7, CV7, CV72 y CV75.
+- Caben en GPU consumer: si, el backbone SwinV2-Tiny cabe holgadamente en cualquier GPU con 4 GB o mas de VRAM en precision completa.
+- Opciones de despliegue: PyTorch/torchvision para la version de referencia; Cooper SDK 3.0.0 y Cooper Foundry 3.0 para los binarios `.bin` en hardware Ambarella. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SwinV2-Tiny (este repo) | Swin Transformer V2 Tiny | no disponible | 256x256 | no disponible | Pesos `.bin` para Ambarella + referencia torchvision |
-| SwinV2-Tiny (torchvision) | Swin Transformer V2 Tiny | no disponible | 256x256 | BSD-3-Clause (torchvision) | Pesos `.pth` públicos |
-| ViT-B/16 | Vision Transformer | ~86 M (dato de literatura, no confirmado aquí) | 224x224 | según implementación | Amplia |
-| ConvNeXt-T | CNN moderno | ~28 M (dato de literatura, no confirmado aquí) | 224x224 | según implementación | Amplia |
+| Modelo | Tipo | Parametros | Contexto (resolucion) | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ambarella/SwinV2 (este) | Vision, Swin V2-Tiny | no disponible (referencia ~28 M) | 3x256x256 | no publicado | no disponible | Hugging Face + binarios Ambarella |
+| torchvision `swin_v2_t` | Vision, Swin V2-Tiny | ~28 M | 3x256x256 | pesos ImageNet-1K | licencia torchvision | PyTorch / torchvision |
+| Swin Transformer V2-S (paper) | Vision, Swin V2-Small | no disponible en la fuente | mayor que Tiny | paper SwinV2 | licencia del paper | referencia en paper |
+| ConvNeXt-T / ViT-B | Vision, CNN o transformer plano | 28-86 M | 224x224 | no comparable sin datos publicados | segun repositorio | plataformas habituales |
 
-La comparación con ViT-B/16 y ConvNeXt-T se ofrece como referencia de categoría (backbones de visión compactos); los datos de parámetros provienen de la literatura general y no de la información proporcionada en este repositorio, por lo que deben verificarse antes de usarse en producción.
+No se dispone de datos cuantitativos de rendimiento en la informacion proporcionada para comparar de forma rigurosa con alternativas; la comparativa anterior es cualitativa.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, no responde preguntas y no admite instrucciones en lenguaje natural.
-- La licencia no está declarada en la información disponible; no se puede asumir uso comercial sin verificar los términos con Ambarella y con la licencia original de torchvision (BSD-3-Clause para el código, condiciones propias para los pesos).
-- Los pesos `.bin` son propietarios y solo funcionan en hardware Ambarella con el SDK Cooper; no son portables a otras plataformas.
-- No se han publicado métricas de precisión tras la optimización "Amba_optimized" ni tras la cuantización a fp16, por lo que se desconoce la degradación real frente a los pesos originales.
-- Riesgo de sesgo y alucinación: al ser un clasificador de visión entrenado en ImageNet-1K, hereda los sesgos de ese dataset (representación desigual de clases, etiquetas ruidosas) y puede fallar en dominios alejados de la distribución de entrenamiento.
-- Resolución de entrada fija a 256x256; usos que requieran mayor resolución exigen reentrenamiento o adaptación, aunque la arquitectura V2 esté diseñada para escalar en resolución.
-- No hay información sobre idiomas, contexto ni capacidades conversacionales porque no aplican.
-- Para producción en el borde, es imprescindible validar el modelo con datos propios del dominio y medir latencia y consumo en el acelerador concreto antes del despliegue.
+- No hay licencia declarada en Hugging Face ni en la model card: no puede asumirse uso comercial sin consultar con Ambarella y con la licencia de origen de torchvision (SwinV2 proviene de Microsoft Research).
+- El modelo esta validado a resolucion fija 3x256x256; no hay confirmado soporte para resoluciones arbitrarias ni para imagenes de mayor tamano sin reescalado.
+- Los binarios `.bin` son especificos de cada dispositivo Ambarella: no son portables a otras plataformas y no se documenta su formato interno.
+- No apto para tareas de lenguaje: no genera texto ni responde a prompts; no dispone de tool calling ni de agentes.
+- Riesgo de sesgos del dataset ImageNet-1K con el que se entrenaron los pesos originales: sesgos de clase y de representacion visual no cuantificados.
+- Riesgo de alucinacion no aplicable como tal, pero si hay riesgo de clasificaciones erroneas en dominios muy distintos de ImageNet.
+- La ficha no documenta métricas de robustez, ni calibracion, ni comportamiento en imagenes fuera de dominio.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Ambarella/SwinV2
-- Paper original: https://arxiv.org/abs/2111.09883
-- Implementación de referencia en torchvision: https://pytorch.org/vision/0.20/models/swin_transformer.html
-- Pesos originales de torchvision: https://download.pytorch.org/models/swin_v2_t-b137f0e2.pth
-- Pesos Ambarella N1-655 (Amba_optimized): https://huggingface.co/Ambarella/SwinV2/blob/main/n1-655_swin_tiny_v2_amba_optimized.bin
-- Pesos Ambarella X7 (Amba_optimized): https://huggingface.co/Ambarella/SwinV2/blob/main/x7_swin_tiny_v2_amba_optimized.bin
-- Pesos Ambarella CV7 (Amba_optimized): https://huggingface.co/Ambarella/SwinV2/blob/main/cv7_swin_tiny_v2_amba_optimized.bin
-- Pesos Ambarella CV72 (Amba_optimized): https://huggingface.co/Ambarella/SwinV2/blob/main/cv72_swin_tiny_v2_amba_optimized.bin
-- Pesos Ambarella CV75 (Amba_optimized): https://huggingface.co/Ambarella/SwinV2/blob/main/cv75_swin_tiny_v2_amba_optimized.bin
+- Hugging Face: https://huggingface.co/Ambarella/SwinV2
+- Paper Swin Transformer V2: https://arxiv.org/abs/2111.09883
+- Torchvision swin_transformer: https://pytorch.org/vision/0.20/models/swin_transformer.html
+- Pesos originales ImageNet-1K: https://download.pytorch.org/models/swin_v2_t-b137f0e2.pth
+- Binarios Ambarella por dispositivo: disponibles en la carpeta `main` del repositorio de Hugging Face (N1-655, X7, CV7, CV72, CV75)

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "kudaliar/tiny-voca-id",
+  "slug": "kudaliar-tiny-voca-id",
+  "author": "kudaliar",
+  "url": "https://huggingface.co/kudaliar/tiny-voca-id",
+  "created_at": "2026-12-26T01:47:18.000Z",
+  "updated_at": "2026-12-26T01:52:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "onnx",
+    "tiny-voca",
+    "indonesian",
+    "text-to-speech",
+    "id",
+    "dataset:kudaliar/tiny-voca-id",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 107430346,
+  "storage_human": "107 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

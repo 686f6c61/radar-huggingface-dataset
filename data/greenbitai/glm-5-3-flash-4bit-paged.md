@@ -2,92 +2,95 @@
 
 ## Resumen
 
-GLM-5.3-Flash-4bit-paged es una distribucion cuantizada a 4 bits del modelo multimodal GLM-5.3-Flash, publicada por GreenBitAI sobre el checkpoint de pipenetwork. Se trata de un modelo de mezcla de expertos (MoE) con capacidad de entrada imagen-texto, disenado para ejecutarse en Apple Silicon mediante un binario propietario llamado `gbx_lm`. Su rasgo diferencial es el "expert paging": los pesos de los expertos enrutados viven en un contenedor separado (`experts.bin`, 159,47 GiB) que se lee del disco bajo demanda, de modo que la maquina solo carga en memoria lo que necesita en cada momento.
+GLM-5.3-Flash-4bit-paged es una build cuantizada a 4 bits con paginacion de expertos del modelo GLM-5.3-Flash, publicada por GreenBitAI a partir del checkpoint `pipenetwork/GLM-5.3-Flash-MLX-4bit`. Se trata de un transformer de tipo mixture-of-experts (MoE) con capacidad multimodal de entrada (image-text-to-text), pensado para ejecutarse en Apple Silicon mediante la libreria propietaria `gbx_lm` y, en Linux, exclusivamente en NVIDIA DGX Spark (GB10).
 
-El modelo suma unos 9.480 millones de parametros segun los safetensors publicados, aunque el repositorio ocupa 181,8 GB, lo que refleja el gran numero de expertos almacenados en formato de 4 bits. La longitud de contexto no se especifica en la informacion disponible.
+La particularidad de esta build es que separa los pesos residentes de los expertos enrutados en contenedores distintos: `model.safetensors` (5,89 GiB) contiene los pesos residentes, `experts.bin` (159,47 GiB) contiene los expertos enrutados y `mtp/` (3,90 GiB) alberga una cabeza draft (decodificacion especulativa) desactivada por defecto. El total del repositorio es de 169,27 GiB. La carga de expertos se decide en tiempo de ejecucion segun la memoria disponible de la maquina: lo que cabe se mantiene residuo y lo que no se transmite desde el SSD.
 
-Es relevante ahora porque propone una via distinta para ejecutar modelos MoE grandes en hardware de consumo: en lugar de exigir que todos los pesos quepan en memoria unificada, el sistema pagina los expertos desde el SSD. En un Mac Studio de 512 GB el modelo se asienta en unos 172 GB residentes; en un DGX Spark de 128 GB no cabe y los expertos se transmiten desde disco, con la penalizacion de latencia que ello implica.
+Es relevante porque permite ejecutar un modelo MoE de gran tamano en hardware de memoria limitada (desde unos 48 GB en Mac, o 128 GB en un DGX Spark donde el modelo no cabe completo) sin convertir los pesos a un formato de menor precision: la cuantizacion a 4 bits, el tokenizador, la plantilla de chat y la licencia del build original no se modifican.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) multimodal, transformer; tag `glm5_next` |
-| Parametros totales | 9.484.631.870 |
+| Arquitectura | Transformer mixture-of-experts (MoE) con capacidad multimodal de entrada; 42 capas segun la verificacion de build |
+| Parametros totales | no disponible (el recuento de parametros del Hub no esta verificado y no se debe inferir de el) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (unica variante publicada en este repo) |
+| Tipos de cuantizacion | 4 bits (cuantizacion heredada de `pipenetwork/GLM-5.3-Flash-MLX-4bit`) |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, 5,89 GiB) + `experts.bin` (159,47 GiB) + `mtp/` (3,90 GiB); no compatible con `mlx-lm` |
+| Formato de pesos | safetensors para pesos residentes; contenedores propietarios (`experts.bin` y `mtp/`) no legibles por `mlx-lm`; ejecucion mediante binario `gbx_lm` |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un transformer de mezcla de expertos con enrutamiento por token: cada token se dirige a unos pocos expertos, y los que no estan en memoria deben leerse del disco antes de completar ese token. El checkpoint base es `pipenetwork/GLM-5.3-Flash-MLX-4bit`, del que esta build hereda cuantizacion, tokenizer, plantilla de chat y licencia sin cambios. El repositorio incluye ademas una cabeza de borrador (`mtp/`, 3,90 GiB) para decodificacion especulativa, desactivada por defecto y activable con `GBX_GLM53_MTP=on`.
+El modelo sigue una arquitectura de mezcla de expertos: cada token se enruta a unos pocos expertos. En esta build, los pesos residentes se almacenan en `model.safetensors` (5,89 GiB) y los expertos enrutados en `experts.bin` (159,47 GiB), un contenedor disenado para paginacion bajo demanda (*expert paging*). La build incluye ademas una cabeza draft en `mtp/` (3,90 GiB), desactivada por defecto y activable con la variable de entorno `GBX_GLM53_MTP=on`, que habilita decodificacion especulativa. La verificacion de build reporta equivalencia exacta capa por capa frente a la version residente: 42 capas x 2 muestreos, con un pico de 60,93 GiB para esa prueba.
 
-La innovacion tecnica principal es el empaquetado por paginas: los pesos residentes (5,89 GiB) se separan de los expertos enrutados (159,47 GiB) en contenedores propios, lo que permite que una maquina cargue solo la fraccion que necesita. El autor verifico en tiempo de compilacion una comprobacion de equivalencia capa por capa frente al checkpoint residente: 42 capas x 2 extracciones exactas, con un pico de 60,93 GiB durante esa prueba. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+No se proporciona en la informacion disponible el numero de parametros del modelo, el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La cuantizacion a 4 bits procede del checkpoint base de pipenetwork y GreenBitAI no la modifica; lo que anade es la separacion de pesos en contenedores y el binario de ejecucion `gbx_lm`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Entrada multimodal imagen-texto: acepta imagenes como partes `image_url` (URL http(s) o `data:` en base64) en la API compatible con OpenAI.
-- Razonamiento multi-paso: la model card advierte que el modelo razona antes de responder y que ese razonamiento consume tokens del limite `--max-tokens`.
-- Decodificacion especulativa opcional mediante cabeza de borrador (`GBX_GLM53_MTP=on`).
-- Servidor con API compatible con OpenAI en el puerto 11688, que segun la model card habla tres protocolos de cable en el mismo puerto (la descripcion se corta en el texto disponible).
-- Ejecucion en modo servidor, generacion de un solo prompt (`gbx_lm generate`) y chat interactivo (`gbx_lm chat`).
-- Soporte de agentes de codificacion a traves de los protocolos del servidor.
+- Generacion de texto conversacional (pipeline `image-text-to-text`, tag `conversational`).
+- Comprension de imagenes de entrada combinada con texto: se envian como partes `image_url` de la API compatible con OpenAI, con la imagen en linea como URL `data:` base64; el servidor no descarga imagenes de la web.
+- Razonamiento extendido, segun la referencia de la model card a un "reasoning" previo a la respuesta y a la recomendacion de dejar `--max-tokens` amplio.
+- Decodificacion especulativa mediante la cabeza draft `mtp/` (desactivada por defecto, se activa con `GBX_GLM53_MTP=on`).
+- Soporte de API compatible con OpenAI (`/v1/chat/completions`) y de modo CLI (`gbx_lm generate` y `gbx_lm chat`).
+- Capacidad multilingue limitada a ingles y chino.
+- No se menciona soporte de tool calling, function calling, agentes ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: con un Mac Studio de memoria amplia, el modelo atiende peticiones de texto e imagen por API compatible con OpenAI sin salir del equipo, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Agente de codificacion en estacion de trabajo Apple Silicon: el servidor expone protocolos de agente en el puerto 11688, de modo que herramientas tipo IDE o CLI pueden conectarse y aprovechar el razonamiento multi-paso del modelo.
-- Analisis de imagenes en lote desde linea de comandos: `gbx_lm generate --images foto.jpg --prompt ...` permite procesar capturas, diagramas o documentos escaneados en scripts sin montar un servidor.
-- Prototipado de aplicaciones bilingues en y zh: el modelo cubre ambos idiomas de forma nativa, util para productos dirigidos a mercados chino y angloparlante.
-- Experimentacion con paginacion de expertos: investigadores pueden medir el impacto del ancho de banda de SSD en la latencia por token variando la memoria disponible de la maquina, ya que el propio autor senala que no ha medido esta relacion entre tamanos.
-- Despliegue en DGX Spark para pruebas de inferencia MoE en ARM64: con 128 GB el modelo no cabe y pagina desde SSD, lo que sirve para validar flujos Linux arm64 con CUDA 13 antes de mover cargas a hardware mayor.
-- Chat interactivo de uso personal: `gbx_lm chat` con `--max-tokens` generoso permite sesiones multi-turno con razonamiento previo a la respuesta.
+- Analisis local de imagenes en Mac: para tareas de descripcion o preguntas sobre imagenes enviadas en base64 al endpoint `/v1/chat/completions`, sin salida de datos a servicios externos.
+- Asistente de chat en estacion de trabajo Apple Silicon: con 48 GB o mas de memoria, `gbx_lm` streaming sirve un chat interactivo (`gbx_lm chat`) explotando el espacio en disco disponible.
+- Procesamiento por lotes en DGX Spark: en una maquina de 128 GB donde el modelo no cabe, los expertos se paginan desde el SSD y permiten ejecutar el modelo en un nodo Linux arm64 dedicado.
+- Sustitucion de endpoint compatible con OpenAI: el servidor por defecto expone la API en el puerto 11688, por lo que puede conectarse a clientes y librerias ya existentes sin cambios de protocolo.
+- Investigacion de decodificacion especulativa: activando `GBX_GLM53_MTP=on` se puede medir el impacto de la cabeza draft en latencia sobre hardware concreto.
+- Inferencia con control de memoria explicito: la variable `GBX_PAGING=off` fuerza los expertos residentes, util para comparar y validar el rendimiento cuando el modelo cabe completo.
+- Evaluacion de modelos MoE cuantizados a 4 bits en entornos no CUDA: permite experimentar con un MoE grande en Apple Silicon sin infraestructura de servidores GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de validacion aportada es la comprobacion de equivalencia capa por capa frente al checkpoint residente (42 capas x 2 extracciones exactas, pico de 60,93 GiB), que verifica correccion numerica pero no calidad. El autor indica explicitamente que no ha medido la degradacion de latencia segun el tamano de maquina y que no dara una cifra estimada.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La unica medicion de verificacion es la equivalencia numerica de la paginacion: 42 capas x 2 muestreos exactos, con un pico de 60,93 GiB para esa prueba. En un Mac Studio de 512 GB con margen, el modelo estabiliza unos 172 GB residentes. Para maquinas de 48 GB o mas, el rendimiento depende de la distancia entre la memoria disponible y el tamano de los expertos, y de la velocidad del disco; el autor no proporciona cifras de throughput o latencia estimadas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: variable por diseno. En un Mac Studio de 512 GB el modelo se asienta en unos 172 GB residentes; en maquinas menores parte de los expertos se lee del SSD.
-- Mac: macOS 15.0 o superior, chip Apple Silicon (arm64) exclusivamente; no hay build para Intel.
-- Linux: solo NVIDIA DGX Spark (GB10), arm64, glibc 2.39 o superior (DGX OS / Ubuntu 24.04), driver con soporte CUDA 13. No requiere toolkit CUDA ni Python.
-- No cabe en GPU de consumo tipo RTX 4090: el repositorio ocupa 181,8 GB y el contenedor de expertos solo ya son 159,47 GiB.
-- Despliegue: exclusivamente mediante el binario firmado `gbx_lm` (descarga desde GitHub Releases); no hay `pip install` y los contenedores no los lee `mlx-lm`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Variables de entorno relevantes: `GBX_PAGING=off` fuerza los expertos residentes; `GBX_GLM53_MTP=on` activa la cabeza de borrador; `HF_HOME` y `HF_TOKEN` controlan cache y acceso al Hub.
-- Latencia y throughput: no disponibles; dependen de la proporcion de expertos en memoria y de la velocidad del SSD, sin cifras publicadas.
+- Memoria minima estimada: unos 48 GB o mas segun el autor, si bien en ese caso el modelo transmite expertos desde el SSD y el rendimiento sera menor.
+- Mac: macOS 15.0 o posterior, chip Apple Silicon (arm64); no hay build para Intel.
+- Mac Studio de 512 GB con margen: unos 172 GB residentes.
+- Linux: exclusivamente NVIDIA DGX Spark (GB10), arm64, glibc 2.39 o posterior (DGX OS / Ubuntu 24.04), driver NVIDIA con soporte CUDA 13, `gbx_lm` v0.8.1 o posterior. En un DGX Spark de 128 GB el modelo no cabe y los expertos se paginan desde SSD.
+- No se indica compatibilidad con RTX 4090, A100 ni H100.
+- Despliegue: unicamente mediante el binario `gbx_lm` (sin `pip install`). Los contenedores de esta build no los lee `mlx-lm`; no se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
+- La decodificacion especulativa se activa con `GBX_GLM53_MTP=on`; la paginacion se desactiva con `GBX_PAGING=off`.
+- El binario sirve la API por defecto en el puerto 11688; `--host 127.0.0.1` restringe el acceso a localhost.
+- Latencia y throughput: no disponibles. El propio autor señala que la espera depende del SSD y de cuanta parte de los expertos quepa en memoria, y que no ha medido este efecto para distintos tamanos de maquina.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Relacion | Parametros | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-4bit-paged (este) | 9.484.631.870 | no disponible | MIT | Hugging Face + binario `gbx_lm` | Paginacion de expertos, solo Apple Silicon y DGX Spark |
-| pipenetwork/GLM-5.3-Flash-MLX-4bit | no disponible | no disponible | no disponible | Hugging Face | Checkpoint base; requiere que los pesos quepan en memoria |
-| Otros modelos MoE de ~9B comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
+| GLM-5.3-Flash-4bit-paged (este) | Build paginada de expertos | no disponible | no disponible | no disponible (sin benchmarks publicados) | MIT |
+| pipenetwork/GLM-5.3-Flash-MLX-4bit | Modelo base (build MLX 4 bits sin paginar) | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de informacion sobre alternativas adicionales de la misma categoria en el material consultado.
+El checkpoint base es el unico comparable documentado evaluado, ya que esta build conserva su cuantizacion, tokenizador, plantilla de chat y licencia; difiere en la separacion de expertos en contenedores, la ejecucion con `gbx_lm` en lugar de `mlx-lm` y la disponible cabeza draft. No se dispone de datos de otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo dos idiomas declarados (en, zh); el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a los modelos generativos; no se aportan evaluaciones de fidelidad.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Longitud de contexto no especificada, lo que impide planificar cargas con ventanas largas.
-- El rendimiento depende criticamente del subsistema de disco: cada token puede requerir lecturas de SSD si los expertos no estan residentes, y el autor no cuantifica la penalizacion.
-- Plataformas soportadas muy restringidas: Apple Silicon con macOS 15+ o DGX Spark con CUDA 13; no hay soporte para GPUs NVIDIA convencionales ni para Linux x86.
-- Dependencia de un binario propietario y firmado (`gbx_lm`) en lugar de un stack estandar de Python; no es compatible con `mlx-lm`.
-- La actualizacion del binario exige borrar el directorio de desempaquetado previo (`~/.libra/cache/onefile/gbx_lm`); en Mac, no hacerlo provoca `Killed: 9`.
-- Licencia MIT, por lo que el uso comercial esta permitido, pero la licencia del checkpoint base se hereda y no se detalla en la informacion disponible.
-- El razonamiento previo a la respuesta consume tokens del limite configurado; con los valores por defecto (100 en `generate`, 256 en `chat`) las respuestas pueden truncarse.
-- La model card esta incompleta en el apartado de agentes de codificacion (el texto se corta), por lo que el detalle de los tres protocolos no esta disponible.
+- El rendimiento en paginacion depende del SSD y de la memoria disponible. En maquinas cercanas al minimo de 48 GB la espera por lectura de expertos puede ser frecuente, y no se ofrecen cifras de throughput.
+- Hardware muy restringido: no funciona en Linux fuera de NVIDIA DGX Spark (GB10), no hay build Intel para Mac y no se menciona soporte en GPUs CUDA convencionales. El despliegue exige `gbx_lm` (v0.8.1 o posterior en Linux), no una libreria estandar de Python.
+- Los contenedores de pesos (`experts.bin`, formato propietario) no son legibles por `mlx-lm` ni por formatos estandar como GGUF; esto limita la portabilidad y las herramientas de inspeccion.
+- Idiomas limitados a ingles y chino; no se menciona soporte de castellano.
+- El servidor no descarga imagenes de la web: las imagenes deben enviarse como base64 en linea.
+- Riesgo de alucinacion y sesgos: no disponibles en la informacion proporcionada.
+- Licencia MIT para el modelo base y la build; no obstante, el binario `gbx_lm` es un ejecutable firmado de codigo cerrado ("single signed binary"), lo que puede condicionar el uso en tu entorno de produccion.
+- El numero de descargas del repositorio es 79 y la model card recomienda `--max-tokens` generoso porque el modelo incluye razonamiento previo a la respuesta (por defecto 100 en `generate` y 256 en `chat`).
+- La model card menciona etiquetas think del modelo en su comportamiento de razonamiento; no se documenta un modo de activacion o desactivacion de estas.
+- Aviso de build: al actualizar `gbx_lm` en Mac puede aparecer `Killed: 9` si quedan archivos de la version anterior en el directorio de descompresion; se debe borrar `~/.libra/cache/onefile/gbx_lm` antes de instalar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GreenBitAI/GLM-5.3-Flash-4bit-paged
-- Checkpoint base: https://huggingface.co/pipenetwork/GLM-5.3-Flash-MLX-4bit
-- Binario `gbx_lm` (releases): https://github.com/GreenBitAI/gbx-lm/releases/latest
-- Organizacion GreenBitAI en GitHub: https://github.com/GreenBitAI
+- Hugging Face: https://huggingface.co/GreenBitAI/GLM-5.3-Flash-4bit-paged
+- Modelo base: https://huggingface.co/pipenetwork/GLM-5.3-Flash-MLX-4bit
+- Repositorio y binario `gbx_lm`: https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Descarga directa macOS: https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-darwin-arm64.tar.gz
+- Descarga directa Linux arm64: https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-linux-arm64.tar.gz

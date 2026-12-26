@@ -2,106 +2,109 @@
 
 ## Resumen
 
-MedDroid-v9 QLoRA v4 (GGUF, Q4_K_M) es un ajuste fino mediante QLoRA de CryptoGod97/meddroid-v9-lora, a su vez derivado de MedGemma 4B (google/medgemma-4b-it), orientado a la tarea de casos complejos del hackathon MedDroid-v9. El modelo resuelve un problema muy concreto: generar un diagnostico diferencial estructurado con codigos ICD-10, hechos del caso citados, preguntas de seguimiento, pruebas recomendadas y signos de alarma (red flags), siguiendo el formato de salida exigido por el organizador del hackathon.
+MedDroid-v9 QLoRA v4 (GGUF, Q4_K_M) es un ajuste fino por QLoRA del adaptador CryptoGod97/meddroid-v9-lora, a su vez derivado de MedGemma 4B (google/medgemma-4b-it), publicado por el usuario NINJA2412 en Hugging Face. El modelo resuelve una tarea concreta: generar una salida estructurada para casos clínicos complejos, con un diagnóstico diferencial ordenado y codificado en ICD-10, hechos citados del caso, preguntas de seguimiento, pruebas solicitadas y señales de alerta (red flags).
 
-Es relevante ahora porque demuestra como un modelo de 4B parametros, cuantizado a Q4_K_M (2,5 GB), puede especializarse en razonamiento clinico estructurado y ejecutarse en una GPU consumer o en una T4 de Kaggle con unos 9,7 segundos por caso. La evaluacion sobre 80 casos de MedCaseReasoning muestra mejoras claras frente al modelo base en formato de salida (de 35 casos con problemas a 1) y en deteccion de red flags (de 21 a 27), aunque la precision diagnostica en top-1 sigue siendo limitada (19 de 80).
+La relevancia de esta versión radica en la corrección del formato de salida respecto a las iteraciones anteriores: en la evaluación del autor con 80 casos, los problemas de formato bajan de 35 (meddroid-v9) y 1 (v3) a 1 (v4). Además, mejora la detección de red flags útiles (de 10 en v3 a 27 en v4) y reduce el tiempo por caso en T4 de 25,4 s a 9,7 s. Se distribuye como un único archivo GGUF Q4_K_M de 2.489.893.920 bytes (2,5 GB) y es solo texto: el proyector de visión del modelo base no se incluye.
 
-Es un modelo solo de texto en ingles, con licencia Health AI Developer Foundations (HAI-DEF) y uso restringido a investigacion y educacion, no apto para diagnostico, tratamiento o triaje reales.
+El modelo es un transformer derivado de Gemma con 4.000 millones de parámetros (según el model card), ajustado con QLoRA sobre el split de entrenamiento de MedCaseReasoning, y está pensado exclusivamente para uso educativo y de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma, base MedGemma 4B) |
-| Parametros totales | 4B (segun la model card: "MedGemma 4B"); no se detalla el recuento exacto |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (n_ctx usado en evaluacion); contexto nativo del base no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Health AI Developer Foundations (HAI-DEF), licencia "other" con politica de uso prohibido |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del archivo | 2.489.893.920 bytes (~2,5 GB) |
-| Modelo base | CryptoGod97/meddroid-v9-lora (derivado de google/medgemma-4b-it) |
-| Modalidad | Solo texto (el proyector de vision del base no se incluye) |
+| Arquitectura | Transformer (derivada de google/medgemma-4b-it, familia Gemma), ajuste fino QLoRA |
+| Parametros totales | 4B (indicado en el model card como modelo 4B; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8192 tokens en la configuración de evaluación (`n_ctx 8192`); longitud máxima de entrenamiento 4096 |
+| Tipos de cuantizacion | Q4_K_M (único archivo publicado) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Health AI Developer Foundations (`health-ai-developer-foundations` / other), con política de usos prohibidos |
+| Formato de pesos | GGUF (`meddroid-v9-qlora_v4.Q4_K_M.gguf`), 2.489.893.920 bytes |
+
+Datos adicionales: librería `gguf`, pipeline `text-generation`, repo de 2,5 GB, base_model `CryptoGod97/meddroid-v9-lora`, 250 descargas y 0 likes en la fecha de consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Gemma, partiendo de MedGemma 4B y continuando el ajuste desde el adaptador LoRA meddroid-v9. El entrenamiento se realizo con QLoRA usando Unsloth, cargando el LoRA anterior en 4 bits, con learning rate 1e-4 y longitud maxima de secuencia de 4096 tokens. Posteriormente se fusiono el adaptador y se exporto a GGUF Q4_K_M mediante `save_pretrained_gguf` (cuantizador de llama.cpp). Todo el entrenamiento se ejecuto en una unica GPU Google Colab L4.
+El modelo parte de MedGemma 4B, un transformer de la familia Gemma, y se ha ajustado mediante QLoRA con Unsloth continuando desde el LoRA meddroid-v9 en precisión de 4 bits. Hiperparámetros declarados: tasa de aprendizaje 1e-4 y longitud máxima de secuencia de 4096. El adaptador se fusionó y se exportó a Q4_K_M con `save_pretrained_gguf` de Unsloth (cuantizador de llama.cpp). El entrenamiento se realizó en una Google Colab L4.
 
-Los datos provienen exclusivamente del split de entrenamiento de MedCaseReasoning (licencia MIT). Los objetivos de diagnostico diferencial se anclaron en el diagnostico final de cada caso y se mapearon a ICD-10-CM (305 objetivos), con diferenciales de 4-5 entradas repetidos dos veces. Las respuestas a preguntas y pruebas son salidas del propio meddroid-v9 sobre casos de entrenamiento, conservadas solo si pasaban un filtro estricto de formato. Los red flags son hallazgos urgentes extraidos del caso (hasta 3), excluyendo nombres de diagnostico desnudos y hallazgos normales o solo de historial.
+Los datos de entrenamiento son únicamente el split de entrenamiento de MedCaseReasoning (licencia MIT). Los objetivos de diagnóstico diferencial se anclan al diagnóstico final de cada caso y se mapean a ICD-10-CM (305 objetivos), con diferenciales de 4-5 entradas repetidos dos veces. Las respuestas de preguntas y pruebas son salidas del propio meddroid-v9 sobre los casos de entrenamiento, conservadas solo si pasan un filtro estricto de formato. Las red flags son hallazgos urgentes extraídos del caso (hasta 3), excluyendo nombres de diagnóstico sin contexto y hallazgos normales o solo de historial.
+
+La reproducibilidad declarada es parcial: dos reentrenamientos completos con el mismo código en Kaggle T4 mantuvieron la corrección de formato (2 salidas con problemas de formato en cada uno) pero no las red flags, obteniendo 12 de 80 con semilla 42 y 1 de 80 con semilla 43, frente a 27 en el archivo publicado. El autor advierte explícitamente que el resultado de red flags pertenece a este archivo y no a la receta, y recomienda volver a comprobarlas tras cualquier reentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento clinico estructurado.
-- Produccion de diagnostico diferencial rankeado con codigos ICD-10-CM.
-- Cita de hechos del caso para respaldar cada hipotesis.
-- Generacion de preguntas de seguimiento y pruebas recomendadas.
-- Identificacion de signos de alarma (red flags) urgentes.
-- Cumplimiento de un formato de salida estricto definido por el organizador del hackathon.
-- Capacidad conversacional (tag `conversational`), con prompts de caso.
-- Sin soporte de tool calling, agentes, vision ni audio documentado.
-- Sin modo de razonamiento explicito (thinking mode) documentado.
+- Generación de texto estructurado para casos clínicos: diferencial ordenado con códigos ICD-10, hechos citados del caso, preguntas de seguimiento y pruebas solicitadas.
+- Identificación de red flags (hallazgos urgentes) hasta un máximo de 3 por caso.
+- Razonamiento clínico de múltiples pasos sobre notas de caso en inglés.
+- Formato conversacional (`conversational`) y compatibilidad con endpoints.
+- Generación limitada a inglés según los metadatos y la evaluación.
+- No incluye visión: el proyector multimodal del modelo base no está en el archivo GGUF.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Apoyo a la educacion medica: el modelo genera un diferencial estructurado con codigos ICD-10 y hechos citados a partir de un caso escrito, util como material de estudio o para comparar con la resolucion de un estudiante, gracias a su formato consistente y a los 8192 tokens de contexto.
-- Investigacion en razonamiento clinico: sirve como linea base reproducible para experimentos sobre diagnostico diferencial en ingles, con un harness de evaluacion publico (`meddroid_eval.py`) y metricas claras (top-1, top-3, top-5, red flags).
-- Prototipado de asistentes de documentacion clinica: puede redactar secciones estructuradas de historia clinica (diferencial, pruebas sugeridas, preguntas al paciente) que un profesional revisa y edita, aprovechando su bajo coste de inferencia (9,7 s por caso en T4).
-- Generacion de preguntas de seguimiento para entrevistas simuladas: el modelo propone preguntas y pruebas relevantes para un caso dado, util en simulaciones de OSCE o entrenamiento de residentes.
-- Deteccion de red flags en textos de caso: con 27 de 80 casos con red flags utiles, puede usarse como filtro preliminar en pipelines de investigacion para senalar hallazgos urgentes que requieran revision humana.
-- Benchmarking de modelos medicos pequenos: al ser un GGUF de 2,5 GB ejecutable en llama.cpp, permite comparar rapidamente variantes de cuantizacion y ajustes LoRA en entornos con recursos limitados (T4, L4, GPUs consumer).
-- Evaluacion de tecnicas QLoRA: el modelo documenta un flujo completo (LoRA previo en 4 bits, fusion, exportacion a GGUF) replicable para otros dominios especializados.
+- Evaluación educativa de residentes: el modelo genera un diferencial ordenado con códigos ICD-10 y hechos citados, que el tutor puede revisar como borrador de discusión en sesiones de casos complejos.
+- Investigación sobre razonamiento clínico: permite reproducir experimentos sobre MedCaseReasoning con un modelo abierto de 4B y una ventana de 8192 tokens, con prompts comparables entre versiones.
+- Prototipado de asistentes con salida estructurada: al emitir un esquema fijo (diferencial, pruebas, preguntas, red flags), puede integrarse en una interfaz que parsee la salida sin postprocesado complejo.
+- Generación de preguntas de seguimiento y solicitud de pruebas: útil en herramientas de formación que piden al modelo listas de preguntas adicionales y análisis complementarios ante un caso incompleto.
+- Banco de pruebas (benchmarking) de modelos médicos pequeños: sirve como línea base de un modelo de 4B cuantizado en Q4_K_M, ejecutable en una T4, para comparar contra modelos mayores en tareas de diagnóstico diferencial.
+- Análisis de informes de caso publicados: el modelo puede resumir y ordenar hipótesis sobre casos de la literatura, aunque con una tasa de acierto limitada (diagnóstico correcto en top 5 en 30 de 80 casos).
+- Filtro de señales de alerta en revisiones preliminares: con la cautela de que 53 de 80 respuestas no incluyeron ninguna red flag útil, puede usarse solo como recordatorio complementario, nunca como cribado de seguridad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion con el harness del organizador (`meddroid_eval.py`) via llama.cpp en una Kaggle T4, con temperature 0.2, top_k 40, top_p 0.95, n_ctx 8192 y sin system prompt. 80 casos del test de MedCaseReasoning (seed 42), sin solapamiento con entrenamiento ni validacion.
+Evaluación del autor con el arnés del organizador (`meddroid_eval.py`) mediante llama.cpp en una Kaggle T4, con los ajustes de evaluación indicados: temperatura 0.2, top_k 40, top_p 0.95, n_ctx 8192 y sin prompt de sistema. 80 casos de test de MedCaseReasoning con semilla 42, sin solapamiento con entrenamiento ni validación.
 
-| Medida (80 casos) | meddroid-v9 (base) | v3 (anterior) | v4 (este modelo) |
+| Medida (80 casos) | meddroid-v9 | v3 (anterior) | v4 (este modelo) |
 |---|---|---|---|
 | Salidas con problemas de formato | 35 | 1 | 1 |
-| Diagnostico correcto en posicion 1 | 14 | 16 | 19 |
-| Diagnostico correcto en top 3 | 27 | 27 | 30 |
-| Diagnostico correcto en top 5 | 29 | 28 | 30 |
-| Casos con red flags utiles | 21 | 10 | 27 |
+| Diagnóstico correcto en posición 1 | 14 | 16 | 19 |
+| Diagnóstico correcto en top 3 | 27 | 27 | 30 |
+| Diagnóstico correcto en top 5 | 29 | 28 | 30 |
+| Casos con red flags útiles | 21 | 10 | 27 |
 | Segundos por caso (T4) | 25,4 | 10,9 | 9,7 |
 
-El autor indica que las diferencias de precision frente a v3 (gana 5 y pierde 2 en top-1; gana 4 y pierde 2 en top-5) no son estadisticamente significativas con 80 casos. Las mejoras claras frente al base son el formato (35 a 1) y los red flags (21 a 27). El unico problema de formato restante es un codigo ICD-10 mal formado (`I.63`).
+Notas del autor: v3 y v4 se ejecutaron en el mismo kernel y v3 reprodujo exactamente sus resultados previos. Frente a v3, v4 gana 5 casos y pierde 2 en top 1, y gana 4 y pierde 2 en top 5; con 80 casos, las diferencias de precisión no son estadísticamente significativas. La ganancia clara sobre meddroid-v9 es la corrección de formato (35 a 1). En red flags útiles, frente a v3 se ganan 17 casos y no se pierde ninguno; frente a meddroid-v9 se ganan 15 y se pierden 9, sin significación estadística. El único problema de formato restante es un código ICD-10 mal formado (`I.63`).
+
+Reentrenamientos de control (mismo código, Kaggle T4): problemas de formato 2 en cada uno; top 1 / 3 / 5 de 17 / 27 / 27 y 14 / 26 / 26; red flags útiles 12 de 80 (semilla 42) y 1 de 80 (semilla 43).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB para el archivo Q4_K_M, mas overhead de contexto (8192 tokens) y runtime; en torno a 4-5 GB en total es una estimacion razonable, aunque no esta publicada por el autor.
-- GPU recomendadas: cualquier GPU con >= 6 GB de VRAM; el autor evaluo en Kaggle T4 (16 GB) y entreno en Colab L4 (24 GB). Tambien cabe en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas.
-- Opciones de despliegue: llama.cpp (comando documentado con `llama-cli`), Ollama (formato GGUF compatible), y servidores compatibles con endpoints GGUF; el tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints.
-- Latencia y throughput estimados: 9,7 segundos por caso en una T4 con 8192 tokens de contexto y los ajustes de muestreo indicados (dato del autor). Throughput en tokens por segundo no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información; el archivo cuantizado pesa 2,5 GB, lo que orienta a un requisito de memoria en torno a ese tamaño más la caché KV para 8192 tokens (estimación no confirmada por el autor).
+- GPU de referencia en la evaluación: NVIDIA T4 (Kaggle), con 9,7 s por caso y n_ctx 8192.
+- GPU de entrenamiento declarada: una Google Colab L4.
+- Compatibilidad con GPU de consumo: no confirmada en la información; el tamaño del GGUF sugiere que podría caber en GPU de consumo con 8 GB o más, pero no hay cifras publicadas.
+- Opciones de despliegue: llama.cpp (`llama-cli` documentado) y cualquier runtime compatible con GGUF; `llama-cli -m meddroid-v9-qlora_v4.Q4_K_M.gguf --temp 0.2 --top-k 40 --top-p 0.95 -c 8192`.
+- Latencia y throughput: 9,7 s por caso en T4 para la evaluación de 80 casos con los ajustes indicados; no se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Salida top 5 (80 casos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedDroid-v9 QLoRA v4 (este) | 4B | 8192 (usado) | Diferencial clinico estructurado con ICD-10 | HAI-DEF (uso restringido) | GGUF en HF |
-| google/medgemma-4b-it | 4B | no disponible | Modelo medico multimodal base | HAI-DEF | HF |
-| CryptoGod97/meddroid-v9-lora | 4B (base) | no disponible | LoRA previo sobre MedGemma 4B | no disponible | HF |
-| Modelos medicos de 7B-8B (p. ej. variantes de Llama/Mistral ajustadas) | 7-8B | variable | Razonamiento clinico general | variable | variable |
+| MedDroid-v9 QLoRA v4 (este) | 4B | 8192 en evaluación | 30/80 | Health AI Developer Foundations | GGUF Q4_K_M en Hugging Face |
+| meddroid-v9 (base del ajuste) | 4B | no disponible | 29/80 | no disponible en la información | Hugging Face |
+| MedDroid v3 | 4B | 8192 en evaluación | 28/80 | no disponible en la información | no disponible en la información |
+| google/medgemma-4b-it | 4B | no disponible en la información | no evaluado en esta información | Health AI Developer Foundations | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa de rendimiento. La ventaja diferencial de este modelo es su formato de salida especifico y su tamano reducido (2,5 GB en Q4_K_M).
+Los tres primeros son versiones del mismo linaje y comparten arquitectura base; la comparación con medgemma-4b-it como modelo base general no dispone de puntuaciones en el mismo arnés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 4B parametros: falla la mayoria de diagnosticos en informes de casos dificiles publicados (acierta en top-5 en 30 de 80 casos).
-- Los codigos ICD-10 pueden ser incorrectos aunque el nombre del diagnostico sea correcto.
-- Evaluado unicamente en informes de casos en ingles y con los prompts del organizador; el rendimiento fuera de ese dominio es desconocido.
-- Riesgo de alucinacion en hechos clinicos, pruebas y red flags; el propio autor advierte que las salidas pueden ser erroneas.
-- Licencia HAI-DEF con politica de uso prohibido: no es un dispositivo medico y no debe usarse para diagnostico, tratamiento ni triaje reales. Uso solo educativo y de investigacion.
-- No incluye el proyector de vision del modelo base; es solo texto.
-- Sesgos conocidos: no documentados por el autor; al entrenarse solo con MedCaseReasoning (MIT), la distribucion de casos puede no representar la practica clinica real.
-- El modelo no esta afiliado ni respaldado por Google.
-- Un problema de formato persiste en la evaluacion (codigo ICD-10 mal formado `I.63`).
-- Las mejoras de precision frente a la version anterior no son estadisticamente significativas con 80 casos.
+- Modelo de 4B: falla la mayoría de diagnósticos en informes de caso publicados difíciles (acierto en top 5 en 30 de 80 casos).
+- Los códigos ICD-10 pueden ser incorrectos incluso cuando el nombre del diagnóstico es correcto.
+- Las red flags suelen faltar: 53 de 80 respuestas no contienen ninguna útil. Una lista vacía no implica que el caso sea seguro.
+- Evaluado únicamente en inglés y con los prompts del organizador; no hay validación en otros idiomas ni con otros formatos de instrucción.
+- La reproducibilidad de las red flags no está garantizada: los reentrenamientos de control obtuvieron 12/80 y 1/80 frente a 27/80 del archivo publicado.
+- Licencia Health AI Developer Foundations con política de usos prohibidos aplicable; el modelo es derivado de google/medgemma-4b-it y no está afiliado ni respaldado por Google.
+- Uso exclusivamente educativo y de investigación: no es un dispositivo médico y no debe emplearse para diagnóstico, tratamiento ni triaje.
+- Riesgo de alucinación en hechos citados del caso y en la solicitud de pruebas, ya que la salida imita un formato estructurado con apariencia de rigor clínico.
+- No incluye capacidades de visión: el proyector del modelo base está ausente del archivo.
+- Formato de salida con un problema residual documentado: código ICD-10 mal formado (`I.63`).
+- Recuento de parámetros no verificado y 250 descargas con 0 likes; comunidad de validación muy reducida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NINJA2412/meddroid-v9-qlora-v4-GGUF
-- Modelo base (LoRA): https://huggingface.co/CryptoGod97/meddroid-v9-lora
-- Licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Modelo original MedGemma 4B (referenciado en la model card): google/medgemma-4b-it (no se proporciona URL directa en la informacion disponible)
+- Modelo en Hugging Face: https://huggingface.co/NINJA2412/meddroid-v9-qlora-v4-GGUF
+- Modelo base (adaptador): https://huggingface.co/CryptoGod97/meddroid-v9-lora
+- Términos de licencia Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Dataset de entrenamiento (MedCaseReasoning, split train, licencia MIT): no disponible en la información como URL directa.

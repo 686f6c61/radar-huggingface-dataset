@@ -31,8 +31,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 229,
+  "likes": 1,
+  "downloads_30d": 347,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",
@@ -53,5 +53,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "HariXsumathi (K) – Models - Hugging Face",
+      "url": "https://huggingface.co/HariXsumathi/models",
+      "snippet": "vor 2 Tagen ... AI & ML interests. None yet. Recent Activity. updated a model in ... HariXsumathi/switchboard-2b · View all activity. Organizations. None yet ..."
+    },
+    {
+      "title": "HariXsumathi (K) – Activity - Hugging Face",
+      "url": "https://huggingface.co/HariXsumathi/activity/all",
+      "snippet": "AI & ML interests. None yet. Recent Activity. updated a model about 10 hours ... HariXsumathi/switchboard-2b. Text Generation • 2B • Updated about 10 hours ..."
+    }
+  ]
 }

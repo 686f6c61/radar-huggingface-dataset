@@ -1,89 +1,89 @@
 # Numaro/Qwen4-35B-A3B-NumaroQ-GGUF
 
 ## Resumen
+Numaro/Qwen4-35B-A3B-NumaroQ-GGUF es un conjunto de cuantizaciones GGUF del modelo base Qwen/Qwen4-35B-A3B, desarrolladas por Numaro. El modelo base es un transformer de tipo MoE (mixture of experts) con 35.037.609.088 parámetros totales, según los metadatos del Hub, y el sufijo A3B indica aproximadamente 3.000 millones de parámetros activos por token. El repositorio ofrece versiones cuantizadas de 4, 3, 2 y 1 bit en formato GGUF estándar, compatibles con llama.cpp, LM Studio y Ollama sin kernels personalizados.
 
-Numaro/Qwen4-35B-A3B-NumaroQ-GGUF es una cuantizacion GGUF de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 35.037.609.088 parametros totales, segun los metadatos del Hub. El nombre del repositorio indica que se trata de una variante "A3B" (aproximadamente 3.000 millones de parametros activos por token) de un supuesto Qwen4, publicada por el usuario Numaro el 20 de diciembre de 2026 y actualizada el 23 de diciembre de 2026.
+La propuesta de valor de esta ficha es el ahorro de memoria y la fidelidad numérica frente al modelo en BF16. El autor publica métricas de divergencia KL (KLD) y coincidencia de Top-1 en WikiText-2 y en código fuente OOD (fuera de distribución), comparando directamente con las cuantizaciones de Unsloth. En los niveles Q4_K_M e IQ4_XS, las versiones de Numaro ocupan menos espacio y obtienen KLD inferior a la referencia de Unsloth.
 
-El modelo se distribuye exclusivamente en formato GGUF, lo que lo orienta a inferencia local y a despliegues con llama.cpp, Ollama o servidores compatibles con la API de endpoints. El repositorio acumula 2.208 descargas y 1 like, y ocupa 259,8 GB, un tamano coherente con un modelo MoE de 35.000 millones de parametros cuantizado en varios niveles de precision.
-
-La relevancia de esta ficha es limitada por la ausencia de model card: no se publican licencia, idiomas, pipeline, datos de entrenamiento ni benchmarks. Toda la informacion disponible procede de los metadatos del Hub y de la convencion de nombres del repositorio, por lo que los apartados siguientes marcan explicitamente como "no disponible" cualquier dato no confirmado.
+El modelo es relevante para despliegues locales de un MoE de 35.000 millones de parámetros en hardware de consumo o en servidores con VRAM limitada, manteniendo el formato estándar de GGUF para máxima portabilidad entre motores de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), segun la convencion de nombres "A3B"; detalles internos no disponibles |
+| Arquitectura | Transformer MoE (mixture of experts), modelo base Qwen/Qwen4-35B-A3B |
 | Parametros totales | 35.037.609.088 |
-| Parametros activos | Aproximadamente 3.000 millones, inferido del sufijo "A3B" del nombre; no confirmado en model card |
+| Parametros activos | No disponible (el sufijo A3B sugiere ~3.000 millones, dato no confirmado en la informacion) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 259,8 GB |
-| Pipeline | No disponible |
-| Etiquetas | gguf, endpoints_compatible, region:us, conversational |
-| Descargas / likes | 2.208 / 1 |
-| Fecha de creacion | 2026-12-20 |
-| Ultima actualizacion | 2026-12-23 |
+| Tipos de cuantizacion | GGUF en 4-bit, 3-bit, 2-bit y 1-bit; niveles publicados: Q4_K_M, IQ4_XS, IQ3_S (el listado completo de niveles no esta disponible) |
+| Idiomas soportados | No disponible (etiqueta multilingual en los tags) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), con 35.037.609.088 parámetros totales según los metadatos del Hub. El repositorio NumaroQ no contiene información sobre el entrenamiento del modelo base: no se detallan el número de tokens, la composición del dataset ni el uso de RLHF o DPO.
 
-La arquitectura es Mixture-of-Experts, segun el sufijo "A3B" del nombre del repositorio, que en la convencion habitual de Qwen indica un modelo con aproximadamente 3.000 millones de parametros activos por token sobre un total de 35.000 millones. No se dispone de informacion sobre el numero de expertos, el mecanismo de enrutamiento, la dimension de las capas, el tipo de atencion ni la ventana de contexto nativa.
-
-No hay datos publicados sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineamiento, ni innovaciones tecnicas destacables. Tampoco se documenta el proceso de cuantizacion aplicado por Numaro ni los niveles GGUF incluidos en el repositorio de 259,8 GB.
+La contribución técnica de Numaro es el proceso de cuantización: produce GGUF 100% estándar para llama.cpp, sin kernels personalizados ni forks del motor. El autor evalúa la fidelidad de las cuantizaciones mediante `llama-perplexity --kl-divergence` contra la referencia BF16 en WikiText-2 y en código fuente real OOD, y reporta que las versiones de dos shards son más pequeñas que las de Unsloth y presentan menor KLD en ambos benchmarks.
 
 ## Capacidades
-
-- Generacion de texto conversacional, segun la etiqueta "conversational" del Hub.
-- Compatibilidad con endpoints, segun la etiqueta "endpoints_compatible".
-- Razonamiento, codigo, matematicas y capacidades multilingues: no documentadas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto conversacional y de código (tags: conversational, coding).
+- Capacidades multilingües declaradas en los tags (idiomas concretos no disponibles).
+- Inferencia en formato GGUF estándar con llama.cpp, LM Studio y Ollama.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Inferencia local en estaciones de trabajo: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en equipos con suficiente memoria, sin depender de APIs externas. Es adecuado para entornos con requisitos de privacidad o sin conectividad.
-- Despliegue en servidores compatibles con la API de endpoints: la etiqueta "endpoints_compatible" sugiere que el repositorio puede servirse a traves de infraestructura de inferencia estandar, lo que facilita integrarlo en aplicaciones existentes.
-- Experimentacion con arquitecturas MoE: investigadores que quieran estudiar el comportamiento de un MoE de 35B con unos 3B activos pueden usar esta cuantizacion para pruebas de rendimiento y calidad en hardware limitado.
-- Chat conversacional de proposito general: la etiqueta "conversational" indica que el modelo esta orientado a dialogos multi-turno, aunque no se documenta la longitud de contexto soportada.
-- Evaluacion comparativa de cuantizaciones: al existir multiples niveles GGUF en un mismo repositorio, es posible medir el impacto de la cuantizacion en calidad y velocidad sobre una misma arquitectura.
-- Prototipado de aplicaciones de IA generativa: desarrolladores que necesiten un modelo grande en local para validar pipelines antes de pasar a produccion pueden usar esta distribucion como banco de pruebas.
+- Despliegue local en estación de trabajo con GPU de consumo: usar Q4_K_M (23,652 GB) o IQ4_XS (20,440 GB) en llama.cpp o LM Studio para ejecutar un MoE de 35B sin servidor dedicado, aprovechando la activación dispersa de expertos.
+- Asistente de programación en IDE: integrar el GGUF en LM Studio o llama.cpp como backend local para autocompletado y chat sobre código, apoyándose en las métricas de fidelidad en código OOD reportadas por el autor.
+- Servicio de chat multilingüe autoalojado: servir el modelo con Ollama o llama.cpp en un entorno con restricciones de privacidad, usando la licencia Apache-2.0 para uso comercial.
+- Prototipado de agentes y pipelines conversacionales: emplear el tag endpoints_compatible para conectar el modelo a frameworks que consumen APIs compatibles con OpenAI.
+- Evaluación comparativa de cuantizaciones: usar las tablas de KLD y coincidencia Top-1 del repositorio para elegir el nivel de cuantización según el presupuesto de VRAM y la tolerancia a pérdida de calidad.
+- Investigación sobre cuantización de MoE: reproducir las mediciones con `llama-perplexity --kl-divergence` frente a BF16 en WikiText-2 y código OOD para validar el método NumaroQ.
 
 ## Benchmarks y rendimiento
+El autor publica métricas de fidelidad de cuantización (KLD y coincidencia Top-1 frente a BF16), no benchmarks de tareas como MMLU o HumanEval.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Tier | Release | Main shard | WikiText-2 KLD | OOD Code KLD | Same Top-1 (WT2 / Code) |
+|---|---|---|---|---|---|
+| Q4_K_M | Unsloth UD-Q4_K_M | 23,664 GB | 0,04819 | 0,02416 | 91,51% / 96,29% |
+| Q4_K_M | NumaroQ-Q4_K_M | 23,652 GB | 0,04378 (−9,15%) | 0,02402 (−0,58%) | 92,03% / 96,54% |
+| IQ4_XS | Unsloth UD-IQ4_XS | 20,516 GB | 0,06722 | 0,03676 | 89,86% / 95,69% |
+| IQ4_XS | NumaroQ-IQ4_XS | 20,440 GB | 0,06283 (−6,53%) | 0,03617 (−1,61%) | 90,09% / 95,64% |
+| IQ3_S | Unsloth UD-IQ3_S | 18,289 GB | 0,07723 | 0,04232 | 89,00% / 95,36% |
+| IQ3_S | NumaroQ-IQ3_S | No disponible | No disponible | No disponible | No disponible |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 35.000 millones de parametros en GGUF requiere del orden de 20 a 70 GB de memoria segun el nivel de cuantizacion (Q4 a Q8), aunque estos valores no estan confirmados para este repositorio concreto.
-- GPU recomendadas: no disponibles. Por tamano, serian necesarias GPU de gama alta con 24 GB o mas (RTX 4090, A6000) para cuantizaciones agresivas, y A100/H100 de 80 GB para cuantizaciones mayores o contexto largo.
-- Cabe en consumer GPU: probablemente en RTX 4090 (24 GB) con cuantizaciones de 4 bits y descarga parcial a CPU; no confirmado.
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; servidores compatibles con endpoints segun la etiqueta del Hub. vLLM y TGI no estan confirmados para este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: Q4_K_M requiere al menos 23,652 GB de pesos; IQ4_XS, 20,440 GB; IQ3_S, 18,289 GB (shard principal). Hay que añadir la memoria de la ventana de contexto y del KV cache, no cuantificada en la información disponible.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de pesos, los niveles de 4-bit no caben en GPUs de consumo de 16 GB o menos; encajan en GPUs de 24 GB o superiores.
+- Cabe en GPU de consumo: los niveles publicados (18-24 GB) no caben en GPUs de 8, 12 o 16 GB; los niveles de 2-bit y 1-bit mencionados en los tags podrían caber, pero no se publican sus tamaños.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama y cualquier runner compatible con GGUF estándar.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa: no hay benchmarks, licencia ni especificaciones de contexto publicadas. Como referencia estructural, un MoE de 35B con unos 3B activos se situa en la misma categoria que otros MoE de tamano medio (por ejemplo, familias tipo Qwen MoE o Mixtral de 8x7B), pero no es posible comparar rendimiento, contexto ni licencia sin informacion adicional.
-
-| Modelo | Parametros | Activos | Contexto | Licencia | Datos disponibles |
+| Modelo | Parametros | Contexto | Rendimiento (KLD WT2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Numaro/Qwen4-35B-A3B-NumaroQ-GGUF | 35,04B | ~3B (inferido) | No disponible | No disponible | Solo metadatos del Hub |
-| Alternativas MoE de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NumaroQ-Q4_K_M (este) | 35,04B totales (MoE) | No disponible | 0,04378 | Apache-2.0 | GGUF en Hugging Face |
+| Unsloth UD-Q4_K_M | 35,04B totales (MoE) | No disponible | 0,04819 | Apache-2.0 (heredada del base) | GGUF en Hugging Face |
+| NumaroQ-IQ4_XS (este) | 35,04B totales (MoE) | No disponible | 0,06283 | Apache-2.0 | GGUF en Hugging Face |
+| Unsloth UD-IQ4_XS | 35,04B totales (MoE) | No disponible | 0,06722 | Apache-2.0 (heredada del base) | GGUF en Hugging Face |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card: no hay informacion sobre licencia, idiomas, datos de entrenamiento ni uso permitido, lo que impide confirmar si el uso comercial es legalmente viable.
-- El nombre del repositorio sugiere un modelo "Qwen4", pero no se aporta ninguna evidencia oficial de que se trate de un modelo publicado por el equipo de Qwen; conviene verificar la procedencia antes de usarlo en produccion.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- El repositorio ocupa 259,8 GB, lo que implica un coste de almacenamiento y descarga elevado y puede contener multiples cuantizaciones no listadas en los metadatos.
-- Solo 1 like y 2.208 descargas: senal de adopcion muy baja, sin comunidad que haya validado el modelo.
-- No se han publicado benchmarks, por lo que no hay evidencia de calidad frente a alternativas.
+- Las métricas publicadas miden fidelidad de cuantización (KLD, Top-1), no calidad de tareas; no hay evidencia en la información disponible sobre rendimiento en MMLU, HumanEval o similares.
+- Los niveles de 3-bit, 2-bit y 1-bit tienen mayor pérdida de fidelidad; el KLD de IQ3_S es aproximadamente un 76% superior al de Q4_K_M en WikiText-2.
+- La cuantización a 1-bit y 2-bit, aunque anunciada en los tags, no tiene métricas publicadas en la información disponible; su calidad es incierta.
+- Sesgos conocidos: no disponible. El modelo base Qwen puede heredar sesgos de sus datos de entrenamiento, no documentados aquí.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Longitud de contexto e idiomas concretos: no disponibles.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
+- El repositorio ocupa 272,8 GB por incluir múltiples niveles de cuantización; la descarga completa no es necesaria para usar un solo nivel.
+- Fecha de creación del repositorio: 2026-12-20; los datos de benchmarks proceden del propio autor y no de una evaluación independiente.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Numaro/Qwen4-35B-A3B-NumaroQ-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/Numaro/Qwen4-35B-A3B-NumaroQ-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Sitio del autor: https://numaro.tech

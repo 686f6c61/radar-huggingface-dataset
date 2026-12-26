@@ -2,48 +2,46 @@
 
 ## Resumen
 
-RAWR-v1 es un conjunto de pesos y codigo de inferencia publicado por el usuario unography en Hugging Face, orientado a la reconstruccion de imagenes en formato DNG (Digital Negative) de 16 bits en espacio de color lineal Rec.2020 a partir de entradas JPEG. Segun la model card, se trata de una reimplementacion de NAFNet, una arquitectura de red convolucional sin atencion (Nonlinear Activation Free Network) disenada originalmente para restauracion de imagenes.
-
-El modelo no es un modelo de lenguaje ni un modelo multimodal generativo: su pipeline declarado en Hugging Face no esta disponible y el repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con pesos de una red de restauracion de imagen de tamano moderado. La relevancia practica reside en el ambito de fotografia computacional y pipelines de revelado RAW: convertir una representacion JPEG comprimida en una imagen lineal de alto rango dinamico en formato DNG, un flujo poco habitual en modelos publicados abiertamente.
-
-La informacion disponible es muy limitada: la model card apenas contiene una linea descriptiva y la licencia MIT. No se publican detalles de arquitectura, datos de entrenamiento, benchmarks ni requisitos de hardware.
+RAWR-v1 es un modelo de visión por computador desarrollado por unography que convierte una imagen JPEG o PNG en un fichero DNG editable de 16 bits en espacio de color Linear Rec.2020. Resuelve el problema de llevar fotografías ya comprimidas al flujo de trabajo de revelado RAW, de modo que Lightroom, Camera Raw, RawMakase y Photopea abran el resultado con un aspecto coherente con la imagen original, gracias a una `ProfileToneCurve` embebida como As-Shot. La ficha se publicó en Hugging Face el 23 de diciembre de 2026 y el repositorio ocupa 0,7 GB. La documentación del autor cita la etiqueta `arxiv:2304.07193`, que corresponde al artículo de DINOv2, uno de los componentes de los que el modelo toma su backbone visual. No es un modelo de lenguaje: no genera texto, no tiene parámetros activos por mezcla ni una ventana de contexto textual, por lo que las filas de la tabla de especificaciones que no aplican se marcan como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet (reimplementacion; red convolucional sin atencion) |
+| Arquitectura | Red de restauracion de imagen NAFNet acoplada a un backbone visual DINOv2 con registros (según la citación y las licencias de la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se menciona Float16 en la descripcion) |
-| Idiomas soportados | no disponible (no aplica) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de imagen, no de texto); no disponible |
+| Tipos de cuantizacion | no disponible; la model card usa bfloat16 en CUDA y tipo por defecto en CPU/MPS, con salida DNG de 16 bits (`dtype="uint16"`) |
+| Idiomas soportados | no disponible (modelo de imagen) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0,1 GB; se cita Float16) |
+| Formato de pesos | no disponible; la documentación indica un checkpointer tipo PyTorch cargado mediante `rawr.from_pretrained` y el fichero `rawr.py` |
+| Tamano del repositorio | 0,7 GB |
+| Entrada | JPEG o PNG |
+| Salida | DNG de 16 bits, Linear Rec.2020, con `ProfileToneCurve` As-Shot |
 
 ## Arquitectura y entrenamiento
 
-La model card indica unicamente que RAWR-v1 es una reimplementacion de NAFNet. NAFNet es una arquitectura de restauracion de imagenes basada en bloques convolucionales con normalizacion simple y funciones de activacion simplificadas (sin activaciones no lineales complejas), pensada para tareas como denoising, deblurring y superresolucion. En este caso, la tarea declarada es la inferencia de pesos para convertir JPEG a DNG lineal Rec.2020 en Float16.
+La model card no describe la arquitectura de forma detallada. Las referencias de la sección de citas y de licencias apuntan a dos piezas: NAFNet (Simple Baselines for Image Restoration, ECCV 2022), una red de restauración de imagen de propósito específico, y DINOv2 con registros, en concreto la variante `facebook/dinov2-with-registers-small` de Meta AI Research (Apache-2.0), junto con el artículo Vision Transformers Need Registers (ICLR 2024). La API de uso expone tres objetos devueltos por `rawr.from_pretrained` (`model`, `backbone` y un tercer elemento sin describir), y la inferencia se lanza con `rawr.infer_image_to_dng`, que recibe por separado el modelo y el backbone. El repositorio pesa 0,7 GB, consistente con un backbone ViT pequeño más un cabezal de restauración.
 
-No se proporciona informacion sobre el numero de parametros, la profundidad de la red, el dataset de entrenamiento, el numero de tokens o imagenes vistas, ni si se emplearon tecnicas de refinamiento como RLHF o DPO (no aplicables en un modelo de vision de este tipo). Tampoco se detalla si la reimplementacion introduce modificaciones respecto al NAFNet original.
+No se detallan en la información disponible ni el número de tokens o pasos de entrenamiento, ni la composición del dataset, ni si hubo ajuste fino con RLHF o DPO (no aplica en este tipo de modelo). Las licencias de datos citadas sugieren las fuentes empleadas: Poly Haven HDRIs (CC0-1.0), el subconjunto CC0 del repositorio RAW de Pixls.us (CC0-1.0), Cube++ de Visillect (CC-BY-4.0), MIT CSAIL Multi-Illumination (CC-BY-4.0), el OpenEXR de *Tears of Steel* de Blender Foundation (CC-BY-3.0) y Signature Edits Free RAWs (licencia propia que permite uso comercial y no comercial sin redistribuir los RAW). La innovación técnica declarada por el autor es el emparejamiento de la salida DNG con una curva de tono As-Shot embebida que hace que los reveladores compatibles muestren un resultado fiel al JPEG o PNG de entrada.
 
 ## Capacidades
 
-- Conversion de imagenes JPEG a DNG en espacio de color lineal Rec.2020 con precision Float16.
-- Reconstruccion de imagenes orientada a flujos de revelado RAW y fotografia computacional.
-- Inferencia sobre imagenes (modelo de vision), no sobre texto.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta soporte multilingue (no aplica).
-- No se documentan capacidades de vision generativa, audio ni modos de razonamiento.
+- Conversión de imagen JPEG o PNG a DNG de 16 bits en espacio lineal Rec.2020.
+- Escritura de DNG con `ProfileToneCurve` As-Shot para compatibilidad visual en Lightroom, Camera Raw, RawMakase y Photopea.
+- Inferencia en CPU, CUDA (bfloat16) y MPS (Apple Silicon), según el código de ejemplo del autor.
+- Distribución como script y pesos descargables desde Hugging Face mediante `huggingface_hub`.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es un modelo exclusivamente de procesado de imagen.
 
 ## Casos de uso
 
-- Revelado RAW a partir de JPEG: el modelo permitiria reconstruir una imagen lineal Rec.2020 y exportarla como DNG para continuar el flujo de edicion en herramientas como darktable o RawTherapee, aprovechando el rango dinamico ampliado del formato DNG.
-- Pipelines de fotografia computacional: integracion en cadenas de procesado por lotes que necesiten convertir archivos JPEG de origen en negativos digitales lineales para analisis posterior.
-- Archivo y preservacion: generacion de DNG a partir de JPEG para conservar una representacion de mayor profundidad de bits en archivos de patrimonio fotografico.
-- Investigacion en restauracion de imagenes: uso de la reimplementacion de NAFNet como referencia o linea base para experimentos de reconstruccion y mejora de imagen.
-- Prototipado de camaras y sensores: simulacion de flujos de captura donde se parte de una imagen comprimida y se necesita una salida lineal de 16 bits.
-- Educacion y experimentacion: estudio practico de arquitecturas NAFNet y de conversiones de espacio de color a Rec.2020 lineal en entornos de investigacion.
+- Digitalización de archivo fotográfico: convertir lotes de JPEG y PNG heredados a DNG de 16 bits para preservar margen de edición en el flujo de revelado, sin partir de la copia comprimida como techo de calidad.
+- Retoque profesional no destructivo: entregar al fotógrafo un DNG que abre en Lightroom o Camera Raw con la misma apariencia que el original, permitiendo aplicar curvas, exposición y balance de blancos en espacio lineal.
+- Normalización de material de stock: homogeneizar ficheros de clientes o bancos de imágenes que llegan en JPEG antes de incorporarlos a un catálogo con requisitos de formato RAW.
+- Integración en pipelines de automatización de imagen: el script `rawr.py` y la API de `infer_image_to_dng` permiten encadenar conversiones desde Python en un proceso por lotes sobre servidor.
+- Flujos de trabajo en estaciones sin GPU: la inferencia en CPU y en MPS permite usar el modelo en portátiles y equipos modestos sin depender de CUDA.
+- Experimentación con modelos de imagen de dominio específico: útil como referencia para investigar restauración y conversión de espacio de color con backbones DINOv2, y como base para comparar con alternativas propietarias.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +49,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB y se menciona Float16, por lo que es probable que quepa en GPU de consumo, aunque no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada.
-- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de vision, el despliegue seria mediante codigo de inferencia propio).
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 0,7 GB, lo que da una cota superior razonable del espacio en disco y en memoria para los pesos; la model card no desglosa el tamaño por componente (modelo y backbone).
+- Inferencia en CUDA con bfloat16, según el ejemplo del autor; en CPU y MPS sin precisión especificada. No hay cifras publicadas de VRAM mínima.
+- GPU recomendadas: no disponible. El ejemplo no exige GPU concreta; asume cualquier dispositivo CUDA con soporte de bfloat16 o MPS o CPU.
+- Cabe en GPU de consumo por el tamaño del repositorio (0,7 GB), pero no hay datos oficiales de consumo de memoria que permitan confirmarlo para modelos concretos como RTX 4090.
+- Opciones de despliegue: carga mediante `huggingface_hub` y el script `rawr.py`, con dependencias `torch`, `numpy`, `pillow`, `tifffile` e `imagecodecs`. No figura soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RAWR-v1 | NAFNet (reimplementacion) para JPEG a DNG | no disponible | no aplica | MIT | Hugging Face (unography/RAWR-v1) |
-| NAFNet original | Red de restauracion de imagen | no disponible en esta ficha | no aplica | no disponible | Repositorio academico |
-| Alternativas de conversion JPEG a RAW | no disponible | no disponible | no aplica | no disponible | no disponible |
+No se han documentado comparativas ni modelos alternativos en la información proporcionada.
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
+| Modelo | Tipo | Parámetros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| RAWR-v1 (unography) | Conversión JPEG/PNG a DNG 16 bits | no disponible | MIT | Hugging Face, 127 descargas, 1 like |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card es minima: no hay documentacion de arquitectura, entrenamiento ni evaluacion, lo que dificulta validar la calidad de la reconstruccion.
-- No se especifican sesgos ni dominios de imagenes cubiertos por el entrenamiento.
-- Riesgo de artefactos o alucinacion visual en la reconstruccion de detalle fino al partir de JPEG comprimido; no cuantificado.
-- No se documenta el rango dinamico efectivo ni la fidelidad de color de la salida DNG.
-- No se indica compatibilidad con versiones concretas de herramientas DNG ni con metadatos EXIF.
-- Licencia MIT: permite uso comercial, pero sin garantias explicitas de idoneidad para produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por la comunidad.
-- No hay informacion sobre requisitos de hardware ni latencia, por lo que el despliegue en produccion requeriria pruebas propias.
+- El modelo parte de una entrada ya comprimida (JPEG o PNG), por lo que la información ausente en el original no puede recuperarse realmente: la salida DNG de 16 bits amplía el margen de edición, no la fidelidad del origen.
+- No se especifica el comportamiento ante entradas que no sean JPEG o PNG, ni los límites de resolución o tamaño de fichero soportados.
+- No hay información sobre sesgos de color, fiabilidad por escenas (interiores, piel, altas luces) ni métricas objetivas de fidelidad.
+- La compatibilidad visual se declara para Lightroom, Camera Raw, RawMakase y Photopea; otros reveladores pueden interpretar la `ProfileToneCurve` de forma distinta o ignorarla.
+- La licencia del modelo es MIT, pero determinadas fuentes de datos de entrenamiento (Cube++, MIT CSAIL Multi-Illumination, *Tears of Steel*) son CC-BY y Signature Edits impone condiciones propias; conviene revisar las obligaciones de atribución si se redistribuye el modelo o se documenta el entrenamiento.
+- El repositorio tiene muy poca tracción (127 descargas y 1 like) y no consta pipeline en Hugging Face; no hay evidencia pública de uso en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/unography/RAWR-v1
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/unography/RAWR-v1
+- Space de demostración: https://huggingface.co/spaces/unography/RAWR-jpeg-to-raw
+- Imagen de ejemplo del Space: https://huggingface.co/spaces/unography/RAWR-jpeg-to-raw/resolve/main/examples/andrew-s-ouo1hbizWwo-unsplash.jpg
+- NAFNet (megvii-research): https://github.com/megvii-research/NAFNet
+- DINOv2 with Registers (small): https://huggingface.co/facebook/dinov2-with-registers-small
+- Artículo DINOv2: https://arxiv.org/abs/2304.07193
+- Simple Baselines for Image Restoration (NAFNet, ECCV 2022): https://arxiv.org/abs/2205.01622
+- Vision Transformers Need Registers (ICLR 2024): https://arxiv.org/abs/2309.16588
+- Poly Haven HDRIs: https://polyhaven.com/
+- Pixls.us RAW Repository: https://raw.pixls.us/
+- Cube++: https://datasets.vision.ee.ethz.ch/
+- Signature Edits Free RAW License: https://www.signatureedits.com/free-raw-license-terms/

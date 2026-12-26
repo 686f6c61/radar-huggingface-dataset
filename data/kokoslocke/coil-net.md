@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Coil model v006-dd002 es un modelo ONNX desarrollado por Kokoslocke para el benchmark CoilStellaration, un problema de optimizacion de bobinas magneticas en el ambito de la fusion nuclear (stellarators). No es un modelo de lenguaje: se trata de una red neuronal especializada que propone conjuntos de bobinas y, mediante un grafo computacional con bucles y ramificaciones condicionales, verifica y repara automaticamente los requisitos fisicos del benchmark con pasos de Gauss-Newton amortiguado.
+Coil-net (ils modelo publicado como `v009-ds003-full`) es un modelo en formato ONNX desarrollado por el usuario Kokoslocke para el benchmark CoilStellaration, orientado a la generacion rapida de configuraciones de bobinas (coilsets) en problemas de diseno de confinamiento magnetico tipo stellarator. Segun la model card, el modelo fue producido por un bucle de investigacion automatizado y propone un conjunto completo de bobinas en un unico forward pass, sin pasos de reparacion posteriores.
 
-El modelo fue generado por un bucle de investigacion automatizado y se distribuye en formato ONNX con un tamano de repositorio de 0,2 GB. Su relevancia radica en que aborda la resolucion de restricciones fisicas dentro del propio grafo ONNX, combinando inferencia neuronal con correccion iterativa de restricciones, lo que permite desplegarlo como un artefacto autocontenido sin dependencias de codigo externo para la fase de reparacion.
+La arquitectura es una red por bobina (una red compartida para todas las bobinas y disposiciones, con atencion entre bobinas), disenada para operar en el extremo rapido del frente de Pareto del benchmark. El repositorio ocupa 0,3 GB y contiene el fichero `v009-ds003-full/model.onnx`.
 
-La informacion disponible es limitada: no se publican datos sobre arquitectura interna, numero de parametros, licencia ni idiomas, y el pipeline no esta especificado.
+La relevancia actual reside en el campo de la investigacion en fusion por confinamiento magnetico: CoilStellaration es un benchmark publico de optimizacion de bobinas y este modelo ofrece una alternativa de inferencia muy rapida (del orden de 1-2 ms por muestra segun las mediciones locales del autor) para proponer coilsets candidatos. La informacion disponible sobre licencia, idiomas, arquitectura interna detallada y parametros es escasa: la model card no detalla estos aspectos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal por bobina con atencion entre bobinas, embebida en un grafo ONNX con bucles y condicionales (Loop/If) para reparacion mediante Gauss-Newton amortiguado |
+| Arquitectura | Red neuronal por bobina con atencion entre bobinas (red compartida para todas las bobinas y disposiciones) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (unico formato ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo numerico para un benchmark de fisica, no linguistico) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`v006-dd002/model.onnx`) |
+| Formato de pesos | ONNX (`v009-ds003-full/model.onnx`, repositorio de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una red compartida por bobina que procesa todas las bobinas y configuraciones con atencion entre ellas, proponiendo un conjunto de bobinas (coilset). A continuacion, el propio grafo ONNX comprueba los cuatro requisitos del benchmark sobre las rejillas oficiales y, cuando alguno no se cumple, repara las bobinas aplicando pasos de Gauss-Newton amortiguado sobre los puntos peor valorados dentro de un bucle ONNX con ramas condicionales, hasta que la comprobacion pasa o se alcanza un limite de pasos.
+Segun la model card, el modelo emplea un esquema de per-coil network: una red compartida por todas las bobinas y disposiciones, con atencion entre bobinas, que propone un coilset completo en un unico forward pass sin paso de reparacion. El modelo esta construido para el extremo rapido del frente del benchmark CoilStellaration, priorizando velocidad de inferencia frente a otros enfoques mas costosos.
 
-El entrenamiento se realizo sobre parte del split de entrenamiento de `proxima-fusion/coilstellaration`, con seleccion de modelo mediante porciones reservadas del mismo split. El autor declara que el modelo no fue expuesto al split de evaluacion durante entrenamiento, ajuste ni seleccion. Se aplico un filtro que elimino formas de entrenamiento de ConStellaration situadas a menos de 0,05 radios menores de una frontera del split de evaluacion; el filtro uso unicamente formas e identificadores de frontera, sin resultados ni bobinas del split de evaluacion. No se detallan el numero de tokens, la composicion del dataset ni si hubo tecnicas de ajuste como RLHF o DPO, que en este dominio no aplican de forma directa.
+El entrenamiento se realizo mediante un bucle de investigacion automatizado. La model card afirma que el modelo no fue expuesto al split de evaluacion de `proxima-fusion/coilstellaration`: la receta se eligio con partes reservadas del split de entrenamiento y despues se reentreno con la misma receta sobre el split de entrenamiento menos una parte reservada, que se uso como comprobacion previa al envio. Ademas, se aplico un filtro que elimino del conjunto de entrenamiento formas adicionales de entrenamiento de ConStellaration situadas a menos de 0,05 radios menores de una frontera del eval; el filtro uso solo formas de frontera e identificadores, sin resultados ni bobinas del eval. No se documentan el numero de tokens, la composicion del dataset ni el uso de RLHF/DPO (no aplica en este dominio).
 
 ## Capacidades
 
-- Propuesta de conjuntos de bobinas para el benchmark CoilStellaration mediante una red por bobina con atencion entre bobinas.
-- Verificacion automatica de los cuatro requisitos del benchmark sobre las rejillas oficiales dentro del propio grafo ONNX.
-- Reparacion iterativa de restricciones incumplidas mediante Gauss-Newton amortiguado con control de pasos (Loop/If).
-- Ejecucion autocontenida en formato ONNX, sin dependencias de codigo externo para la fase de reparacion.
-- Evaluacion en seis vistas del benchmark: variable/loose, fixed/loose, variable/medium, fixed/medium, variable/tight y fixed/tight.
-- No dispone de capacidades de generacion de texto, codigo, vision, audio, tool calling ni agentes.
+- Generacion de coilsets completos en un unico forward pass, sin paso de reparacion.
+- Una red compartida para todas las bobinas y disposiciones, con atencion entre bobinas.
+- Inferencia orientada al extremo rapido del frente del benchmark CoilStellaration.
+- No se documentan capacidades linguisticas, de generacion de texto, vision, audio ni tool calling/function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues (el dominio es numerico/geometrico).
 
 ## Casos de uso
 
-- Optimizacion de bobinas en disenos de stellarator: el modelo propone un coilset y el grafo repara las restricciones fisicas en la misma pasada de inferencia, lo que permite explorar configuraciones candidatas rapidamente antes de validaciones costosas con codigo de elementos finitos.
-- Integracion en pipelines de diseno asistido por computador: al ser un artefacto ONNX autocontenido, puede cargarse en entornos de inferencia estandar (ONNX Runtime) dentro de flujos de optimizacion de geometria magnetica.
-- Generacion de candidatos iniciales para metodos de optimizacion clasicos: los coilsets propuestos y reparados sirven como punto de partida para refinamientos con solvers de mayor fidelidad.
-- Evaluacion comparativa en el benchmark CoilStellaration: el modelo reporta tasas de resolucion estricta entre el 98% y el 100% en las seis vistas, lo que lo hace util como referencia en experimentos de investigacion.
-- Prototipado de bucles de investigacion automatizados: el propio modelo fue producido por un bucle automatico, por lo que puede emplearse como ejemplo de integracion de inferencia neuronal con verificacion de restricciones en un grafo ONNX.
-- Despliegue en entornos con recursos limitados: el repositorio ocupa 0,2 GB y la inferencia local reportada es de decenas de milisegundos por vista, adecuada para experimentacion en estaciones de trabajo sin GPU dedicada.
+- Generacion rapida de coilsets candidatos en el benchmark CoilStellaration: el modelo propone un conjunto de bobinas en un solo forward pass, lo que permite evaluar muchas configuraciones en pocos milisegundos antes de pasar a un optimizador mas costoso.
+- Screening de disenos en investigacion de stellarators: usar el modelo como generador de propuestas iniciales para problemas variable/fixed y loose/medium/tight, filtrando despues con un evaluador fisico.
+- Integracion en pipelines de optimizacion iterativa: al ejecutarse en ONNX en unos 1-2 ms por muestra, puede servir como inicializador dentro de bucles de busqueda o de algoritmos de optimizacion de bobinas.
+- Punto de partida para transferencia o fine-tuning: la receta per-coil con atencion entre bobinas puede adaptarse a nuevas disposiciones o restricciones del benchmark.
+- Comparacion de metodos en el frente rapido: util como linea base de baja latencia frente a metodos de reparacion u optimizacion directa.
+- Validacion experimental de recetas: la descripcion del proceso de entrenamiento automatizado (receta elegida con held-out y reentreno) sirve como referencia metodologica para otros intentos en el mismo benchmark.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre filas reservadas del split de entrenamiento (no el split oficial de evaluacion):
+Resultados propios del autor sobre filas reservadas del entrenamiento (no sobre el split oficial de evaluacion), con tiempos locales aproximados en milisegundos:
 
 | Vista | Resueltos estrictamente | Tiempo (ms, local, aproximado) |
 |---|---|---|
-| variable/loose | 100% | 9,1267 |
-| fixed/loose | 100% | 8,6547 |
-| variable/medium | 99% | 22,6214 |
-| fixed/medium | 98% | 27,3704 |
-| variable/tight | 98% | 36,5278 |
-| fixed/tight | 99% | 32,7205 |
+| variable/loose | 97% | 2,1998 |
+| fixed/loose | 95% | 2,1729 |
+| variable/medium | 71% | 1,4396 |
+| fixed/medium | 64% | 1,4199 |
+| variable/tight | 50% | 1,3011 |
+| fixed/tight | 53% | 1,2294 |
 
-No se han publicado resultados sobre el split oficial de evaluacion en la informacion disponible.
+No se han publicado en la informacion disponible resultados sobre el split oficial de evaluacion ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,2 GB, por lo que el modelo cabe holgadamente en cualquier GPU consumer y probablemente en CPU.
-- GPU recomendadas: no se especifican; al ser un modelo ONNX de 0,2 GB, cualquier GPU con soporte ONNX Runtime es suficiente.
-- Cabe en GPU consumer: si, previsiblemente en cualquier modelo actual; no se detallan requisitos minimos.
-- Opciones de despliegue: ONNX Runtime (formato nativo del artefacto); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: entre 8,65 ms y 36,53 ms por vista en inferencia local aproximada, segun los datos del autor; no se especifica el hardware empleado.
+- VRAM estimada: no disponible; el repositorio pesa 0,3 GB en formato ONNX, por lo que la huella es reducida, pero no se publican cifras de memoria de inferencia.
+- GPU recomendadas: no disponible; no se especifican modelos de GPU en la documentacion.
+- Cabe en consumer GPU: el tamano del fichero (0,3 GB) sugiere que si, aunque no hay datos oficiales de requisitos.
+- Opciones de despliegue: ONNX Runtime es la opcion natural dado el formato; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: latencias locales aproximadas de 1,2-2,2 ms por muestra segun el autor; no se publica throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (redes neuronales para el benchmark CoilStellaration) ni datos de parametros, contexto, rendimiento o licencia de alternativas.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada; no disponible.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia, por lo que no puede confirmarse si el uso comercial esta permitido.
-- Los resultados de rendimiento proceden de filas reservadas del split de entrenamiento, no del split oficial de evaluacion; el rendimiento real en evaluacion oficial no esta verificado en la informacion disponible.
-- El autor declara que el modelo no fue expuesto al split de evaluacion, pero el filtro aplicado sobre formas cercanas a fronteras del split de evaluacion introduce una dependencia indirecta que conviene tener en cuenta al interpretar los resultados.
-- No se dispone de informacion sobre sesgos, alucinacion ni limitaciones de idioma, ya que el modelo no es de lenguaje.
-- No se detallan la arquitectura interna, el numero de parametros ni el proceso de entrenamiento (datos, hiperparametros, numero de epocas), lo que limita la reproducibilidad.
-- La reparacion mediante Gauss-Newton amortiguado tiene un limite de pasos; si se alcanza sin cumplir los requisitos, el resultado puede ser un coilset no valido, aunque el autor no detalla la tasa de fallo en ese caso.
-- El modelo esta disenado especificamente para el benchmark CoilStellaration y no es transferible a otras tareas sin reentrenamiento.
+- Los porcentajes de exito publicados corresponden a filas reservadas del split de entrenamiento, no al split oficial de evaluacion; no hay resultados verificados sobre el eval.
+- El rendimiento cae de forma marcada en las vistas tight (50-53%) y medium (64-71%) frente a loose (95-97%).
+- No se documenta la licencia, por lo que no puede asumirse uso comercial sin consultar al autor.
+- No se documentan sesgos, riesgos de alucinacion, limitaciones de contexto ni de idioma (el dominio es numerico).
+- El modelo fue generado por un bucle de investigacion automatizado y no apto para inferencia generica de texto; cualquier uso fuera de CoilStellaration/ConStellaration requeriria validacion propia.
+- La ausencia de parametros, arquitectura detallada y datos de entrenamiento limita la reproducibilidad.
+- No hay garantia de que el modelo generalice a disposiciones o restricciones distintas de las vistas documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kokoslocke/coil-net
-- Dataset del benchmark: `proxima-fusion/coilstellaration` (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- Modelo en Hugging Face: https://huggingface.co/Kokoslocke/coil-net
+- Benchmark CoilStellaration (referenciado en la model card): `proxima-fusion/coilstellaration` (organizacion proxima-fusion en Hugging Face)
+- No se encontraron otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

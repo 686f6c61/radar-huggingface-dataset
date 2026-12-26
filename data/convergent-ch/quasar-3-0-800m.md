@@ -2,121 +2,127 @@
 
 ## Resumen
 
-Quasar 3.0-800M es un modelo de lenguaje conversacional en inglés desarrollado por Convergent, un laboratorio que entrena modelos pequeños desde cero. Se trata del mayor modelo de la familia Quasar y el primero de sus versiones entrenado íntegramente por Convergent: a diferencia de Quasar 1.0 y 1.3, que partían de modelos base de terceros, Quasar 3.0 arranca de inicialización aleatoria con un script de entrenamiento propio y un tokenizador BPE de 32.768 tokens heredado de Zynthos-1.
+Quasar 3.0-800M es un modelo de lenguaje conversacional en ingles de 805 millones de parametros desarrollado por Convergent, un laboratorio independiente con sede en Suiza. Es el mayor modelo de la compania entrenado desde cero: parte de inicializacion aleatoria, se preentrena con 3,44 mil millones de tokens de texto web educativo (FineWeb-Edu) y despues se ajusta para chat, matematicas paso a paso, razonamiento, codigo y uso de herramienta de busqueda web.
 
-El modelo sigue la arquitectura decoder de estilo Llama (30 capas, dimensión oculta 1536, 24 cabezas de atención con 8 cabezas KV, SwiGLU de 4096 y RoPE), con 805,4 millones de parámetros reales y embeddings de entrada y salida atados (las herramientas que cuentan la matriz de salida por separado reportan unos 856M). Su ventana de contexto es de 2.048 tokens, una cifra muy limitada para los estándares actuales, y está pensado para despliegue en hardware modesto.
+El modelo sigue la arquitectura decoder de estilo Llama con normalizacion SwiGLU y RoPE, y emplea un tokenizador BPE propio de 32.768 tokens heredado de Zynthos-1. Su relevancia actual esta en el nicho de modelos pequenos ejecutables en local y en CPU: con cuantizacion Q8_0 ocupa unos 1 GB y alcanza unos 280 tokens por segundo en una RTX 3060 Ti, lo que lo hace apto para dispositivos con poca memoria.
 
-La relevancia de este modelo reside en su planteamiento: un modelo de menos de mil millones de parámetros entrenado con solo 3.440 millones de tokens sobre FineWeb-Edu y afinado para chat, matemáticas paso a paso, razonamiento, código y uso de la herramienta de búsqueda web. Su licencia Apache 2.0 y su huella de memoria (unos 1 GB en cuantización Q8_0) lo hacen accesible para entornos con recursos muy limitados, aunque sus resultados en tareas complejas son modestos.
+La ventana de contexto es de 2.048 tokens, lo que limita su uso a conversaciones y tareas cortas. Se distribuye bajo licencia Apache 2.0 en formato safetensors (bf16) y GGUF (Q8_0), con soporte para Transformers, llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder de estilo Llama: 30 capas, hidden size 1536, 24 cabezas / 8 cabezas KV, SwiGLU 4096, RoPE |
-| Parametros totales | 805.400.064 (embeddings atados; ~856M si se cuenta la matriz de salida por separado) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Decoder estilo Llama, 30 capas, hidden size 1536, 24 cabezas / 8 cabezas KV, SwiGLU 4096, RoPE |
+| Parametros totales | 805.400.064 (embeddings de entrada y salida atados; los metadatos del Hub reportan 855.731.712 al contar la matriz de salida por separado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF Q8_0 (911 MB); pesos originales en bf16 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | Q8_0 (GGUF, 911 MB); pesos originales en bf16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder de estilo Llama con 30 capas, dimensión oculta de 1536, 24 cabezas de atención con 8 cabezas KV (GQA), FFN SwiGLU de 4096 y embeddings rotatorios (RoPE). El tokenizador es un BPE propio de Convergent, entrenado originalmente para Zynthos-1, con un vocabulario de 32.768 tokens. La ventana de contexto es de 2.048 tokens.
+La arquitectura es un transformer decoder de estilo Llama con 30 capas, dimension oculta de 1536, 24 cabezas de atencion con 8 cabezas KV (GQA), capa SwiGLU de 4096 y RoPE. El tokenizador es un BPE de Convergent, entrenado originalmente para Zynthos-1, con un vocabulario de 32.768 tokens. Los embeddings de entrada y salida estan atados, lo que explica la diferencia entre los 805M reales y los ~856M que reportan las herramientas que cuentan la matriz de salida por separado.
 
-El preentrenamiento se realizó desde inicialización aleatoria sobre una muestra de 10.000 millones de tokens de FineWeb-Edu (sample-10BT), de la que se consumieron 3.440 millones de tokens en 6.555 pasos de 524.288 tokens cada uno. Se usó una tasa de aprendizaje de 4e-4 con warmup de 500 pasos, fase constante y decaimiento lineal hasta el 10 % en el último 20 % de los pasos, en bf16 con pesos maestros en fp32 y AdamW, sobre una NVIDIA B200 en Modal durante unas 6,7 horas a unos 146.000 tokens por segundo. La pérdida de validación sobre texto retenido de FineWeb-Edu bajó de 4,353 (paso 500) a 2,780 al final. El ajuste fino conversacional entrenó todos los pesos (sin LoRA) durante 2 épocas en 30 minutos sobre una B200: 214.070 ejemplos y 95,6 millones de tokens por época (57,7 millones efectivos), con tasa 5e-5 y decaimiento coseno, calculando la pérdida solo sobre las respuestas del propio modelo. La pérdida de validación en la mezcla pasó de 2,381 a 1,219.
+El preentrenamiento uso una muestra de FineWeb-Edu (sample-10BT) con 3,44B de tokens en 6.555 pasos de 524.288 tokens cada uno. Se empleo learning rate de 4e-4 con warmup de 500 pasos, mantenimiento constante y decaimiento lineal hasta el 10 % en el ultimo 20 % de los pasos, con AdamW, autocast en bf16 y pesos maestros en fp32. El entrenamiento se ejecuto en una NVIDIA B200 en Modal durante unas 6,7 horas a aproximadamente 146.000 tokens por segundo. La perdida de validacion en FineWeb-Edu retenido bajo de 4,353 (paso 500) a 2,780 al final, frente a 2,935 de Zynthos-1.
+
+El ajuste conversacional actualizo todos los pesos (sin LoRA) durante 2 epocas en una B200 en 30 minutos, con 214.070 ejemplos y 95,6M de tokens por epoca (57,7M supervisados), learning rate de 5e-5 con decaimiento coseno y perdida solo en las respuestas del modelo. La mezcla incluye SmolTalk (49.740 ejemplos), aritmetica sintetica paso a paso (40.000), razonamiento sintetico (25.000), codigo en Python, JavaScript, C++, C y HTML (42.250), uso de herramienta de busqueda web con parrafos de SQuAD como resultados (25.000 + 5.960 respuestas directas), respuestas factuales cortas de NQ-Open (8.000), texto educativo de FineWeb-Edu (12.000) e identidad y persona (6.120). La perdida de validacion de la mezcla paso de 2,381 a 1,219.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat propia.
-- Razonamiento aritmético paso a paso (sumas, restas, productos, secuencias, ordenaciones, días de la semana, conteo de letras, unidades, edades y decimales).
-- Generación de código en Python, JavaScript, C++, C y HTML, con tareas sintéticas de instrucción.
-- Uso de herramientas (tool calling): el modelo está registrado como modelo de herramientas en Ollama y emite llamadas a `web_search` cuando se le ofrece esa herramienta.
-- Respuesta directa a preguntas factuales cortas (entrenado con datos de NQ-Open).
-- Razonamiento multi-paso en problemas de lógica y secuencias.
-- Identidad y persona propias (6.120 ejemplos de entrenamiento).
-- Capacidades multilingües: solo inglés.
-- No dispone de modo de razonamiento explícito con etiquetas think, visión ni audio.
+- Generacion de texto y conversacion multi-turno en ingles con plantilla de chat incluida.
+- Razonamiento aritmetico paso a paso y operaciones basicas, con la particularidad de que los numeros se repiten de forma intencionada (por eso el Modelfile recomienda `repeat_penalty 1.0`).
+- Razonamiento logico sobre secuencias, ordenaciones, dias de la semana, conteo de letras, unidades, edades y decimales.
+- Generacion de codigo en Python, JavaScript, C++, C y HTML.
+- Uso de herramienta (tool calling) para busqueda web: cuando se ofrece una herramienta `web_search`, el modelo emite la llamada y responde a partir de los resultados.
+- Respuestas factuales cortas y concisas.
+- Modelo registrado como tool model en Ollama, con formateo de llamada a herramienta configurado en el Modelfile.
+- Capacidades multilingues: solo ingles.
+- No dispone de modo de razonamiento explicito ni de capacidades de vision o audio.
 
 ## Casos de uso
 
-- Asistente conversacional ligero en local: con 2.048 tokens de contexto y unos 1 GB en Q8_0, puede gestionar diálogos multi-turno breves en dispositivos con poca memoria (Raspberry Pi, portátiles antiguos, contenedores pequeños).
-- Tutor de aritmética paso a paso: el ajuste sintético con 40.000 ejemplos de aritmética le permite mostrar el desarrollo de operaciones sencillas; útil en aplicaciones educativas de refuerzo donde el proceso importa más que la exactitud final.
-- Generación de fragmentos HTML: entrenado con tareas de HTML, produce 30 de 30 snippets con estructura válida en las pruebas del autor; adecuado para prototipado rápido de plantillas o maquetación básica.
-- Agente de búsqueda web en Ollama: al ofrecerle la herramienta `web_search`, responde preguntas factuales emitiendo primero una llamada con la consulta y luego contestando a partir de los resultados (20 de 20 en las pruebas del autor).
-- Clasificación y respuesta a preguntas factuales cortas: útil como componente de pipelines de extracción de respuestas sobre documentos breves, dado su entrenamiento con NQ-Open.
-- Generación de código de apoyo en entornos con restricciones de hardware: puede integrarse en editores o scripts de automatización para completar funciones sencillas en Python, JavaScript o C, aunque su tasa de acierto en pruebas es baja (12 de 50 tareas Python).
-- Despliegue en CI/CD como modelo de pruebas: su pequeño tamaño permite usarlo en tests automatizados de pipelines de inferencia (vLLM, TGI, llama.cpp) sin consumir recursos de GPU dedicada.
+- Asistente local en portatiles y equipos de escritorio: el GGUF Q8_0 ocupa unos 1 GB y funciona sin GPU con 4 GB de RAM, lo que permite conversaciones de chat en entornos sin conexion y con requisitos de privacidad.
+- Prototipado rapido en aplicaciones de chat: la integracion via Transformers con `apply_chat_template` permite montar un endpoint de generacion en minutos, adecuado para pruebas de concepto antes de escalar a modelos mayores.
+- Educacion y tutorizacion de aritmetica: la mezcla de 40.000 ejemplos sinteticos paso a paso produce explicaciones detalladas de operaciones, util para pantallas de refuerzo escolar en local.
+- Generacion de codigo asistida en snippets cortos: cubre Python, JavaScript, C++, C y HTML dentro de su ventana de 2.048 tokens, apto para autocompletado o explicaciones de funciones pequenas en IDE sin dependencia de nube.
+- Busqueda aumentada ligera: con la herramienta `web_search`, el modelo formula la llamada y sintetiza la respuesta a partir de los fragmentos, util en aplicaciones de preguntas factuales con presupuesto minimo de infraestructura.
+- Evaluacion de pipelines de agentes y tool calling: sirve como modelo de referencia economico para probar formatos de llamada a herramientas, enrutamiento y loops multi-paso antes de pasar a modelos de mayor tamano.
+- Enrutado y clasificacion de consultas en sistemas tutoriales o de soporte: con respuestas factuales cortas y baja latencia en CPU, puede usarse como primera capa de triage conversacional.
+- Despliegue en dispositivos con restricciones de memoria: el modelo recomienda 2 GB de VRAM como minimo, por lo que encaja en GPUs integradas o tarjetas de gama baja para demos presenciales.
 
 ## Benchmarks y rendimiento
 
-ConvergentBench 3.0 (benchmark propio del autor, mejor de 10 ejecuciones):
+ConvergentBench 3.0 (benchmark propio de Convergent, mejor de 10 ejecuciones):
 
-| Categoría | Quasar 3.0 | Andromeda-1 (246M) | Zynthos-1 (246M) |
+| Categoria | Quasar 3.0 | Andromeda-1 (246M) | Zynthos-1 (246M) |
 |---|---:|---:|---:|
 | QA | 46,2 % | 34,0 % | 32,0 % |
 | QA (bonus) | 48,2 % | 30,0 % | 34,0 % |
 | Knowledge Work | 23,1 % | 21,8 % | 25,4 % |
 | Knowledge Work (bonus) | 26,3 % | 16,8 % | 21,9 % |
-| Agentic Coding | 9,7 % | 7,1 % | 0,0 % (1 ejecución) |
-| Agentic Coding (bonus) | 24,5 % | 21,6 % | 0,0 % (1 ejecución) |
+| Agentic Coding | 9,7 % | 7,1 % | 0,0 % (1 ejecucion) |
+| Agentic Coding (bonus) | 24,5 % | 21,6 % | 0,0 % |
 | Math | 11,6 % | 11,1 % | 6,3 % |
 | Math (bonus) | 10,6 % | 9,0 % | 5,9 % |
 | Humanity's Current Exam | 2,8 % | 1,9 % | 1,8 % |
 | HTML Coding | 3,3 % | 1,7 % | 1,2 % |
 
-Pruebas de Convergent sobre problemas nuevos (no presentes en el entrenamiento):
+Una ejecucion unica con temperatura 0 obtuvo: QA 44,0 %, QA (bonus) 40,0 %, Knowledge Work 21,4 %, Knowledge Work (bonus) 18,8 %, Agentic Coding 6,7 %, Agentic Coding (bonus) 8,0 %, Math 7,0 %, Math (bonus) 4,0 %, Humanity's Current Exam 0,66 % y HTML Coding 1,2 %.
 
-| Prueba | Quasar 3.0 | Andromeda-1 | Zynthos-1 |
+Pruebas de Convergent sobre problemas nuevos (fuera de los datos de entrenamiento):
+
+| Test | Quasar 3.0 | Andromeda-1 | Zynthos-1 |
 |---|---:|---:|---:|
-| Aritmética, 420 problemas (línea de respuesta exacta) | 51,9 % | 86,9 % | 0 % |
-| Aritmética fuera del rango de entrenamiento (sumas de 5 dígitos, productos de 3x3 dígitos), 40 problemas | 0 / 40 | 25 / 40 | - |
+| Aritmetica, 420 problemas (coincidencia exacta de la linea de respuesta) | 51,9 % | 86,9 % | 0 % |
+| Aritmetica fuera del rango de entrenamiento (sumas de 5 digitos, productos de 3x3 digitos), 40 problemas | 0 / 40 | 25 / 40 | no disponible |
 | Razonamiento, 100 problemas | 92 | 78 | 0 |
-| Snippets HTML con estructura válida | 30 / 30 | 30 / 30 | 0 / 30 |
-| Tareas Python que pasan sus tests | 12 / 50 | 17 / 50 | 0 / 50 |
-| Tareas Python con nombres de función nunca vistos en entrenamiento | 2 / 20 | 0 / 20 | 0 / 20 |
-| Llamada a búsqueda web con consulta, 20 preguntas factuales | 20 / 20 | 20 / 20 | 0 / 20 |
-| Aritmética respondida directamente aunque se ofreciera búsqueda | 10 / 10 | 10 / 10 | - |
 
-El autor advierte de una alta varianza entre ejecuciones: por ejemplo, Knowledge Work osciló entre 1,8 % y 23,1 %. Una ejecución única con temperatura 0 dio QA 44,0 %, QA (bonus) 40,0 %, Knowledge Work 21,4 %, Knowledge Work (bonus) 18,8 %, Agentic Coding 6,7 %, Agentic Coding (bonus) 8,0 %, Math 7,0 %, Math (bonus) 4,0 %, Humanity's Current Exam 0,66 % y HTML Coding 1,2 %.
+La informacion proporcionada corta la tabla de pruebas en la fila de razonamiento, por lo que no se dispone de los resultados restantes. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+Rendimiento medido por el autor: aproximadamente 280 tokens por segundo en una RTX 3060 Ti con GGUF Q8_0 sobre Ollama.
 
 ## Requisitos de hardware
 
-- RAM mínima: 4 GB (el modelo Q8_0 necesita aproximadamente 1 GB); recomendado 8 GB o más.
-- Disco: unos 1 GB solo con el GGUF; 3 GB con el repositorio completo.
-- GPU: no requiere GPU; cualquier GPU con 2 GB o más de VRAM es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 2 GB o más (RTX 3060 Ti, RTX 4060, GTX 1650, entre otras).
-- Velocidad medida: unos 280 tokens por segundo en una RTX 3060 Ti con GGUF Q8_0 en Ollama.
-- Opciones de despliegue: Ollama (con Modelfile incluido que carga el GGUF, la plantilla de chat, el formato de tool calling y los ajustes de muestreo, con `repeat_penalty 1.0`), transformers con safetensors, llama.cpp y TGI (compatible con text-generation-inference y endpoints).
-- Latencia y throughput en CPU: no disponibles en la información proporcionada.
+- RAM: minimo 4 GB (el modelo Q8_0 necesita aproximadamente 1 GB); recomendado 8 GB o mas.
+- Disco: unos 1 GB si solo se usa el GGUF; 3 GB para el repositorio completo.
+- GPU: no obligatoria; cualquier GPU con 2 GB de VRAM o mas.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 3060 Ti y superiores). Tambien funciona en CPU.
+- Opciones de despliegue: Transformers (`AutoModelForCausalLM`), llama.cpp, Ollama (Modelfile incluido en el repositorio), text-generation-inference y endpoints compatibles.
+- Latencia y throughput: alrededor de 280 tokens por segundo con Q8_0 en una RTX 3060 Ti bajo Ollama. No se ha publicado latencia en CPU.
+- Entrenamiento: preentrenamiento de 6,555 horas de una B200 (concretamente, unas 6,7 horas de computo) y fine-tune de 30 minutos en la misma GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
+| Modelo | Parametros | Contexto | Fortaleza medida | Licencia | Disponibilidad |
 |---|---:|---:|---|---|---|
-| Quasar 3.0-800M | 805M (856M contando salida) | 2.048 | Apache 2.0 | Inglés | Hugging Face, GGUF, Ollama |
-| Andromeda-1 | 246M | No disponible | No disponible | No disponible | Referenciado en la model card |
-| Zynthos-1 | 246M | No disponible | No disponible | No disponible | Referenciado en la model card |
-
-Los dos modelos de referencia son creaciones del mismo autor y aparecen únicamente como comparadores en sus benchmarks; no se dispone de sus fichas técnicas completas. Frente a ellos, Quasar 3.0 tiene más parámetros y mejores resultados en QA, Knowledge Work (bonus), Agentic Coding, Math y HTML Coding, pero pierde claramente en aritmética exacta (51,9 % frente a 86,9 % de Andromeda-1) y en tareas Python (12/50 frente a 17/50). No se dispone de comparaciones con modelos externos de tamaño similar en la información proporcionada.
+| Quasar 3.0-800M | 805M | 2.048 | QA 46,2 % y razonamiento 92/100 en ConvergentBench | Apache 2.0 | Hugging Face, GGUF, Ollama |
+| Andromeda-1 | 246M | no disponible | Aritmetica 86,9 % en ConvergentBench; conocimiento 21,8 % | no disponible | referencia interna de Convergent |
+| Zynthos-1 | 246M | no disponible | Knowledge Work 25,4 % en ConvergentBench; tokenizador de la misma familia | no disponible | referencia interna de Convergent |
+| Modelos pequenos Llama/Qwen de ~0,5-1B | no disponible en esta ficha | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto muy reducida (2.048 tokens): limita conversaciones largas, análisis de documentos extensos y razonamiento con mucho historial.
-- Solo inglés: no soporta otros idiomas de forma fiable.
-- Alta varianza en los resultados entre ejecuciones: el propio autor documenta oscilaciones de más de 20 puntos porcentuales en algunas categorías, lo que desaconseja su uso en producción sin validación repetida.
-- Razonamiento aritmético frágil fuera del rango de entrenamiento: 0 de 40 en sumas de 5 dígitos y productos de 3x3 dígitos; no generaliza a operaciones mayores que las vistas.
-- Bajo rendimiento en código: 12 de 50 tareas Python superadas y 2 de 20 con nombres de función no vistos; no apto para generación de código en producción sin revisión humana.
-- Riesgo de alucinación: al ser un modelo pequeño entrenado con 3.440 millones de tokens, su conocimiento factual es limitado; el uso de la herramienta de búsqueda web mitiga parcialmente este problema, pero no lo elimina.
-- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; al entrenarse sobre FineWeb-Edu y datos sintéticos, puede heredar sesgos del corpus web.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la model card para conocer los términos exactos.
-- Advertencia de producción: el modelo está pensado como experimento de modelo pequeño; para tareas críticas se recomienda combinarlo con verificación externa y no confiar en sus respuestas sin supervisión.
+- Ventana de contexto de solo 2.048 tokens: no admite documentos largos ni historiales extensos de conversacion.
+- Solo ingles: cualquier caso de uso en castellano u otros idiomas queda fuera del alcance del entrenamiento.
+- Alta varianza entre ejecuciones: el propio autor reporta oscilaciones notables, por ejemplo Knowledge Work entre 1,8 % y 23,1 %.
+- Rendimiento aritmetico fuera del rango de entrenamiento nulo en la prueba especifica (0/40 en sumas de 5 digitos y productos de 3x3 digitos), frente a 25/40 de Andromeda-1.
+- Resultados bajos en tareas exigentes: Agentic Coding 9,7 %, Humanity's Current Exam 2,8 % y HTML Coding 3,3 %, insuficientes para tareas complejas sin verificacion.
+- Riesgo de alucinacion en preguntas factuales cerradas, dado que los datos de busqueda web del fine-tune se construyeron con parrafos de SQuAD.
+- Los numericamente bajos resultados en matematica (Math 11,6 %) frente a la aritmetica sintetica indican sobreajuste a formatos de entrenamiento.
+- Problemas de repeticion de numeros en soluciones paso a paso: el Modelfile fuerza `repeat_penalty 1.0` y cualquier configuracion por defecto puede degradar la salida.
+- No dispone de modo think ni de vision; las capacidades multitarea son limitadas por tamano.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo solo esta entrenado en ingles y no hay garantia de calidad en idioma distinto.
+- El benchmark principal (ConvergentBench 3.0) es propio del autor y no es comparable con MMLU, HumanEval o GSM8K; no hay resultados publicados en suites estandar.
+- El benchmark y los resultados de evaluacion corresponden a una ejecucion concreta; la varianza inter-ejecucion obliga a reproducir pruebas antes de desplegar en produccion.
+- Los enlaces a la web de Convergent y algunos datos del benchmark no aparecen completos en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.0-800M
-- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset de ajuste conversacional: https://huggingface.co/datasets/HuggingFaceTB/smoltalk
-- Repositorio de Ollama (referencia de despliegue): https://ollama.com
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/Convergent-ch/Quasar-3.0-800M
+- Ficha del modelo en Convergent: https://convergent-web.vercel.app/models/quasar-3-0-800m
+- Guia de ejecucion local: https://convergent-web.vercel.app/run-locally
+- Catalogo de modelos de Convergent: https://convergent-web.vercel.app/models
+- Sobre el laboratorio: https://convergent-web.vercel.app/about
+- Datasets citados: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu y https://huggingface.co/datasets/HuggingFaceTB/smoltalk

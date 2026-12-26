@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "jasperan/uno-320m-gym",
+  "slug": "jasperan-uno-320m-gym",
+  "author": "jasperan",
+  "url": "https://huggingface.co/jasperan/uno-320m-gym",
+  "created_at": "2026-12-26T02:20:20.000Z",
+  "updated_at": "2026-12-26T02:20:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "safetensors",
+    "typed-decisions",
+    "system-one",
+    "agent-memory",
+    "agent-decisions",
+    "calibration",
+    "probabilistic-classification",
+    "typed-decision",
+    "decision-model",
+    "noul",
+    "text-classification",
+    "en",
+    "es",
+    "dataset:jasperan/uno-decisions",
+    "base_model:jhu-clsp/mmBERT-base",
+    "base_model:quantized:jhu-clsp/mmBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 307533313,
+  "parameters_human": "307.5M",
+  "storage_bytes": 2192447231,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.7735
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.1195
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.0609
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "Typed Decisions (test, specialist/fitted on train)",
+      "metric": null,
+      "value": 0.0891
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "uno-decisions test",
+      "metric": null,
+      "value": 0.7536
+    },
+    {
+      "task": "Typed probabilistic decisions",
+      "dataset": "uno-decisions test",
+      "metric": null,
+      "value": 0.0196
+    },
+    {
+      "task": "Policy decisions on unseen policies",
+      "dataset": "DecideBench v2 (zero-shot)",
+      "metric": null,
+      "value": 0.4422
+    },
+    {
+      "task": "Policy decisions on unseen policies",
+      "dataset": "DecideBench v2 (zero-shot)",
+      "metric": null,
+      "value": 0.1333
+    }
+  ],
+  "sources": []
+}

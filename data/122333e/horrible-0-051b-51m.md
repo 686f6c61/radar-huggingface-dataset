@@ -1,98 +1,91 @@
 # 122333e/horrible-0.051B-51M
 
 ## Resumen
+`horrible-0.051B-51M` es un modelo de generacion de texto de 51,4 millones de parametros publicado por el usuario 122333e en Hugging Face. Se trata de un modelo base experimental de escala muy reducida (0,051B), entrenado con menos de 2.000 millones de tokens y afinado sobre una mezcla amplia de datasets conversacionales e instruccionales. Su interes no radica en el rendimiento, sino en servir como referencia de los limites de un modelo tan pequeno cuando se expone a datos de alta calidad como FineWeb-Edu, Cosmopedia, SmolTalk o Tulu-3.
 
-Horrible-0.051B-51M es un modelo de lenguaje de tipo transformer decoder-only con aproximadamente 51,48 millones de parametros, publicado por el usuario 122333e en Hugging Face. Se trata de un modelo de escala muy reducida, entrenado desde cero (o desde una inicializacion no documentada) sobre menos de 2.000 millones de tokens y posteriormente afinado con una mezcla amplia de datasets de instrucciones y conversacion. Su nombre y su tamano lo sitúan en la categoria de modelos experimentales de bolsillo, pensados para ejecucion en CPU y dispositivos con recursos minimos.
+El autor lo describe explicitamente como "bad" y lo compara de forma desfavorable con Supra-50M-Base, un modelo de escala similar que obtiene puntuaciones superiores en todos los benchmarks que reporta. El contexto de longitud no esta documentado, los idiomas indicados en las etiquetas se limitan al ingles y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones practicas. El repositorio ocupa 0,6 GB e incluye pesos en formato GGUF y ONNX.
 
-El modelo se distribuye principalmente en formato GGUF, lo que facilita su uso con llama.cpp y Ollama (el autor publica una version en el registro de Ollama). Tambien incluye artefactos en ONNX, segun las etiquetas del repositorio. La model card reporta resultados en una bateria de benchmarks de conocimiento y razonamiento linguistico (BLiMP, SciQ, ARC easy, PIQA, HellaSwag), aunque el propio autor reconoce que un modelo comparable de SupraLabs (Supra-50M-Base) obtiene puntuaciones superiores en todos ellos.
-
-La relevancia de este modelo es fundamentalmente practica y educativa: demuestra que es posible entrenar y publicar un modelo conversacional funcional con un presupuesto de computo minimo, y sirve como banco de pruebas para tecnicas de cuantizacion extrema, despliegue en entornos embebidos y evaluacion de modelos de muy baja capacidad. No esta pensado para tareas de produccion con requisitos de calidad altos.
+Su relevancia actual es limitada como modelo de produccion, pero es util para estudiar escalado, sobreajuste y el efecto de mezclas SFT en modelos por debajo de 100 millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (detalles no disponibles) |
-| Parametros totales | 51.475.968 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (tipo no detallado en la model card) |
+| Parametros totales | 51.475.968 (51M) |
+| Parametros activos | no disponible (no es un MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en GGUF; el autor menciona fp16) |
-| Idiomas soportados | no disponible (los datasets de entrenamiento son mayoritariamente en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF, ONNX (safetensors segun metadatos de parametros) |
+| Tipos de cuantizacion | no disponible (existen pesos GGUF y ONNX; el autor menciona fp16 de forma no verificada) |
+| Idiomas soportados | Ingles (segun etiqueta `language: en`; "no disponibles" en metadatos del Hub) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF y ONNX (library_name: gguf) |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura interna (numero de capas, dimensiones, tipo de atencion ni uso de RoPE). Por el numero de parametros y la nomenclatura "0.051B" se trata de un modelo densely transformer de escala muy pequena, pero no hay confirmacion tecnica en la informacion proporcionada. El entrenamiento declara menos de 2.000 millones de tokens y una mezcla de datasets que incluye preentrenamiento educativo (`HuggingFaceFW/fineweb-edu`, `wikimedia/wikipedia`, `HuggingFaceTB/cosmopedia`, `HuggingFaceTB/finemath`), datos de razonamiento y matematicas (`openai/gsm8k`, `meta-math/MetaMathQA`), ciencia y QA (`allenai/sciq`, `mandarjoshi/trivia_qa`, `sentence-transformers/natural-questions`) y una capa extensa de SFT conversacional (`smoltalk`, `ultrachat_200k`, `tulu-3-sft-mixture`, `OpenHermes-2.5`, `FineTome-100k`, `Magpie-Pro-300K-Filtered`, `UltraFeedback binarizado`, entre otros).
 
-La informacion disponible no detalla la arquitectura interna mas alla de tratarse de un modelo de generacion de texto de tipo transformer. Con 51,48 millones de parametros y un entrenamiento sobre menos de 2.000 millones de tokens, la relacion tokens/parametros es de aproximadamente 39 tokens por parametro, un regimen relativamente bajo para los estandares actuales de modelos pequenos (que suelen apuntar a ratios de 20 a 100 o superiores). El autor indica que los pesos publicados estan, probablemente, en fp16.
-
-El entrenamiento combina un corpus de preentrenamiento generalista (FineWeb-Edu, Wikipedia, Cosmopedia, FineMath, Natural Questions, TriviaQA, GSM8K, MetaMathQA, SciQ) con una fase de ajuste por instrucciones y conversacion que agrega mas de veinte datasets SFT, entre ellos SmolTalk, UltraChat 200k, OpenHermes-2.5, SlimOrca, Tulu-3 SFT mixture, WizardLM Evol-Instruct, UltraFeedback binarized, Magpie-Pro, Capybara y OpenOrca. No se documenta si hubo RLHF, DPO u otra fase de alineamiento posterior, ni el numero exacto de tokens por fase.
+No se documentan detalles de RLHF, DPO, decodificacion especulativa ni innovaciones tecnicas adicionales. La model card incluye una captura de un ejemplo de chat "cherry picked", sin transcripcion textual ni metricas de evaluacion asociadas.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva y conversacion multi-turno basica, segun el ejemplo de chat incluido en la model card.
-- Resolucion de preguntas de conocimiento y razonamiento linguistico de nivel basico (evaluado en BLiMP, SciQ, ARC easy, PIQA, HellaSwag).
-- Razonamiento matematico elemental, dado que se entreno con GSM8K y MetaMathQA, aunque sin datos de rendimiento especificos.
-- Respuesta a instrucciones y formato conversacional gracias a la mezcla de datasets SFT.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponibles.
-- Capacidades multilingues: no documentadas; el entrenamiento es predominantemente en ingles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto autoregresiva en ingles.
+- Conversacion multi-turno basica (el modelo esta afinado con datos SFT conversacionales y tiene pipeline `text-generation`).
+- Razonamiento elemental y respuesta a preguntas cortas (se reportan resultados en SciQ, ARC-Easy, PIQA y HellaSwag).
+- Resolucion de problemas matematicos muy basicos, derivada de la inclusion de GSM8K y MetaMathQA en el entrenamiento.
+- Comprension linguistica superficial (se reporta BLiMP).
+- Tool calling / function calling: no documentado; improbable en este tamano.
+- Soporte de agentes y razonamiento multi-paso: no documentado; improbable.
+- Capacidades multilingues: no soportadas segun las etiquetas (solo ingles).
+- Capacidades especiales (vision, audio, modo de pensamiento): no disponibles.
 
 ## Casos de uso
-
-- Prototipado rapido de pipelines de generacion de texto: el modelo cabe en unos cientos de MB en GGUF y permite validar integraciones con llama.cpp u Ollama antes de migrar a modelos mayores.
-- Educacion e investigacion sobre entrenamiento de LLM: sirve como ejemplo reproducible de un modelo conversacional de 51M parametros con mezcla de datasets publicos, util para estudiar el efecto de la composicion del corpus en benchmarks de conocimiento.
-- Despliegue en dispositivos embebidos y edge computing: su tamano permite ejecucion en CPU, Raspberry Pi o moviles con presupuesto de memoria muy limitado, para tareas de generacion de texto corto.
-- Pruebas de cuantizacion extrema: al ser un modelo minusculo, es un banco de pruebas ideal para medir la degradacion de calidad al pasar de fp16 a 4 bits o menos.
-- Generacion de respuestas cortas en asistentes de bajo coste: para FAQs, autocompletado o respuestas de una sola frase donde no se requiere alta precision.
-- Evaluacion comparativa de modelos pequenos: permite contrastar tecnicas de tokenizacion, arquitectura y datos frente a alternativas como Supra-50M-Base en tareas de razonamiento linguistico.
-- Filtrado y clasificacion de texto simple: con ajuste adicional, puede adaptarse a tareas de etiquetado o moderacion basica en entornos con recursos minimos.
+- Investigacion sobre escalado de modelos: usar 51M como punto de referencia en experimentos de scaling laws por debajo de 100M, comparando directamente frente a Supra-50M-Base y otros modelos ligeros.
+- Educacion y ensenanza de pipelines de LLM: desplegar el modelo en Ollama (`ollama.com/122333e/50mmodel`) para demostrar el flujo completo (descarga, cuantizacion, inferencia) sin coste de GPU, ya que cabe en CPU.
+- Pruebas de integracion en CI/CD: verificar que un servicio de inferencia (vLLM, llama.cpp, TGI) arranca y responde correctamente con un modelo de 0,6 GB en segundos, sin requisitos de VRAM.
+- Prototipado de interfaces conversacionales: validar el formato de prompts, tooling y sistema de chat antes de escalar a un modelo mayor, sustituyendo el modelo por una ruta configurable.
+- Generacion de texto auxiliar de baja exigencia: completado breve de plantillas o resumenes en ingles sobre textos ya filtrados, donde la calidad del modelo es suficiente y la latencia importa mas que el rendimiento.
+- Evaluacion comparativa de datasets SFT: reentrenar este modelo con variantes de mezclas de datos (por ejemplo, retirando Tulu-3 o Overcooked) para medir el impacto en BLiMP o PiQA con costes de entrenamiento minimos.
+- Benchmarking de cuantizacion: comparar fidelidad GGUF frente a ONNX y fp16 con el mismo modelo en tareas como PIQA o BLiMP, empleando solo CPU.
 
 ## Benchmarks y rendimiento
+Resultados reportados en la model card (el autor aclara que la version evaluada es "fp16 i think", por lo que la precision es dudosa):
 
-Resultados reportados por el autor en la model card (porcentaje de acierto):
-
-| Benchmark | Horrible-0.051B-51M | Supra-50M-Base |
+| Benchmark | horrible-0.051B-51M | Supra-50M-Base |
 |---|---|---|
-| BLiMP | 73,2 | 76,3 |
-| SciQ | 66,7 | 77,2 |
-| ARC easy | 42,4 | 52,0 |
-| PIQA | 60,8 | 62,0 |
-| HellaSwag | 27,5 | 32,0 |
+| BLiMP | 73,2 % | 76,3 % |
+| SciQ | 66,7 % | 77,2 % |
+| ARC-Easy | 42,4 % | 52,0 % |
+| PIQA | 60,8 % | 62,0 % |
+| HellaSwag | 27,5 % | 32,0 % |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible. El autor no especifica la configuracion de evaluacion (few-shot, prompt, etc.), por lo que los numeros deben tomarse con cautela.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp16 (unos 103 MB solo de pesos) y del orden de 30 a 60 MB en cuantizaciones de 4 bits, mas el overhead del runtime y la cache KV.
-- GPU recomendadas: cualquier GPU consumer moderna es sobredimensionada; el modelo esta pensado para CPU. Funciona en RTX 4090, RTX 3060 o integradas sin problema.
-- Cabe en cualquier GPU consumer e incluso en CPU y dispositivos embebidos.
-- Opciones de despliegue: llama.cpp, Ollama (el autor publica el modelo en el registro de Ollama), ONNX Runtime y, presumiblemente, cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 51M parametros, la generacion en CPU deberia ser de decenas de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM estimada: ≈0,1 GB en fp16 para 51,4M de parametros; por debajo de 0,1 GB con cuantizaciones GGUF de 4 bits. Cabe con holgura en 1 GB de memoria.
+- GPU recomendadas: cualquier GPU consumer (GTX 1050 Ti, RTX 2060, RTX 3050, RTX 4090) sirve; en la practica puede ejecutarse en CPU.
+- Consumer GPU: si, en practicamente cualquier GPU consumer y en Raspberry Pi o similares.
+- Opciones de despliegue: llama.cpp y Ollama (repositorio publicado en ollama.com), vLLM, TGI y ONNX Runtime (hay pesos ONNX en el repo).
+- Latencia y throughput: no disponibles. Dado el tamano, se espera que la latencia en CPU sea de decenas de milisegundos por token, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BLiMP | SciQ | ARC easy | PIQA | HellaSwag | Licencia |
-|---|---|---|---|---|---|---|---|---|
-| Horrible-0.051B-51M | 51,48 M | no disponible | 73,2 | 66,7 | 42,4 | 60,8 | 27,5 | no disponible |
-| Supra-50M-Base | ~50 M | no disponible | 76,3 | 77,2 | 52,0 | 62,0 | 32,0 | no disponible |
-| SmolLM-135M | 135 M | 2.048 | no disponible | no disponible | no disponible | no disponible | no disponible | Apache 2.0 |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento reportado | Disponibilidad |
+|---|---|---|---|---|---|
+| horrible-0.051B-51M | 51,4M | no disponible | Apache 2.0 | BLiMP 73,2 / SciQ 66,7 / PIQA 60,8 | Hugging Face (GGUF, ONNX), Ollama |
+| Supra-50M-Base | 50M aprox. | no disponible | no disponible | BLiMP 76,3 / SciQ 77,2 / PIQA 62,0 | Hugging Face (SupraLabs) |
+| SmolLM-135M | 135M | no disponible | Apache 2.0 | no disponible en la informacion | Hugging Face |
 
-La comparacion con Supra-50M-Base es la mas directa por tamano y por haber sido evaluada en los mismos benchmarks por el propio autor de Horrible. SmolLM-135M se incluye como referencia de la categoria de modelos pequenos, pero no hay datos comparables publicados en la informacion disponible; sus cifras de benchmarks no se han incluido para no inventar numeros.
+La comparativa muestra que Supra-50M-Base, con un tamano similar, supera a este modelo en todos los benchmarks reportados por el propio autor. SmolLM-135M se incluye como referencia de la categoria (menos de 200M) pero sus cifras no estan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Rendimiento inferior a Supra-50M-Base en los cinco benchmarks reportados, segun el propio autor.
-- Capacidad muy limitada: con 51M parametros y menos de 2.000 millones de tokens de entrenamiento, es esperable una alta tasa de alucinacion y errores factuales en tareas abiertas.
-- Contexto no documentado: se desconoce la ventana maxima, lo que dificulta su uso en conversaciones largas o documentos extensos.
-- Idiomas: el entrenamiento es mayoritariamente en ingles; el rendimiento en castellano no esta evaluado y probablemente sea pobre.
-- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de integrarlo en productos.
-- Etiqueta "not-for-all-audiences": el repositorio advierte de contenido no apto para todas las audiencias, lo que exige filtrado y moderacion en cualquier despliegue publico.
-- Sin documentacion sobre alineamiento (RLHF/DPO): el modelo puede producir respuestas toxicas, sesgadas o fuera de formato.
-- Modelo experimental con pocas descargas (193) y sin validacion independiente; no recomendado para produccion sin evaluacion propia.
+- El autor califica el modelo como "bad" y reporta peor rendimiento que Supra-50M-Base en los cinco benchmarks medidos.
+- Modelo de 51M parametros entrenado con menos de 2.000 millones de tokens: capacidad de razonamiento muy limitada, alucinaciones frecuentes y coherencia conversacional fragil, especialmente fuera de turnos cortos.
+- Solo soporta ingles segun las etiquetas; no hay evaluacion multilingue publicada.
+- Longitud de contexto no documentada: se desconoce el limite efectivo y no se recomienda uso con prompts largos.
+- Tags del repositorio (`bad`, `diddy`, `not-for-all-audiences`) indican contenido potencialmente no apto para todos los publicos; conviene revision antes de desplegarlo en entornos de produccion orientados al usuario final.
+- Los benchmark reportados proceden de una precision incierta ("fp16 i think") y no se aporta script de evaluacion.
+- Licencia Apache 2.0: uso comercial permitido, sin restricciones adicionales documentadas.
+- No esta documentado tool calling, salida estructurada ni soporte de agentes; no asumir estas capacidades en produccion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/122333e/horrible-0.051B-51M
-- Version en Ollama: https://ollama.com/122333e/50mmodel
-- Modelo de referencia Supra-50M-Base: https://huggingface.co/SupraLabs/Supra-50M-Base
+- Hugging Face: https://huggingface.co/122333e/horrible-0.051B-51M
+- Supra-50M-Base (comparativa): https://huggingface.co/SupraLabs/Supra-50M-Base
+- Ollama: https://ollama.com/122333e/50mmodel

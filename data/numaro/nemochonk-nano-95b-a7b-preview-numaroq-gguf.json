@@ -5,7 +5,7 @@
   "author": "Numaro",
   "url": "https://huggingface.co/Numaro/NemoChonk-Nano-95B-A7B-Preview-NumaroQ-GGUF",
   "created_at": "2026-12-19T13:25:07.000Z",
-  "updated_at": "2026-12-23T16:41:26.000Z",
+  "updated_at": "2026-12-25T18:08:57.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "imatrix"
   ],
   "likes": 1,
-  "downloads_30d": 5486,
+  "downloads_30d": 5556,
   "trending_score": 0,
   "parameters": 95192439439,
   "parameters_human": "95.19B",

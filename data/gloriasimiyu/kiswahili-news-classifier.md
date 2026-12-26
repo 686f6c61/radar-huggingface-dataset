@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`GloriaSimiyu/kiswahili-news-classifier` es un modelo de clasificación de texto publicado en Hugging Face por el usuario GloriaSimiyu. Según los metadatos del Hub, está construido sobre la arquitectura XLM-RoBERTa (tag `xlm-roberta`) y contiene 278.049.031 parámetros, lo que corresponde a la variante base de dicha familia. El nombre del repositorio sugiere que su propósito es clasificar noticias en kiswahili, aunque la model card no lo confirma explícitamente.
+`GloriaSimiyu/kiswahili-news-classifier` es un modelo de clasificacion de texto en kiswahili (swahili) desarrollado por Gloria Simiyu, Sam y Kate en el marco del proyecto de la asignatura MIT 8331 Natural Language Processing. Consiste en un ajuste fino de XLM-RoBERTa-base sobre el corpus MasakhaNEWS en kiswahili, y asigna a cada articulo periodistico una de siete categorias tematicas: negocios, entretenimiento, salud, politica, religion, deportes y tecnologia.
 
-El modelo se distribuye en formato safetensors y es compatible con la librería `transformers` y con `text-embeddings-inference`. No obstante, la model card es la plantilla autogenerada por el Hub y no contiene información sustantiva: ni datos de entrenamiento, ni métricas de evaluación, ni licencia, ni idiomas declarados. El repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+El modelo resuelve una tarea concreta de bajo y medio recurso: la categorizacion automatica de noticias en una lengua africana con cobertura limitada en los sistemas comerciales habituales. Se selecciono como la mejor de seis ejecuciones (AfroXLMR-base y XLM-R-base, tres semillas cada una) segun el macro-F1 de validacion (0,880), y alcanza un macro-F1 de 0,824 ± 0,014 en el conjunto de test oficial de MasakhaNEWS.
 
-Su relevancia es limitada por la ausencia de documentación y de validación publicada. Resulta útil únicamente como punto de partida para quien necesite un clasificador de texto en kiswahili y esté dispuesto a evaluarlo y documentarlo por su cuenta.
+Su relevancia actual es acotada pero clara: es un artefacto reciente (publicado en diciembre de 2026) con 278 millones de parametros, ventana de 512 tokens y pesos en safetensors listos para `transformers`. Su uso esta pensado para prototipos academicos y pipelines de clasificacion de noticias en kiswahili, no para produccion critica, dada la ausencia de licencia explicita y las limitaciones documentadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (tag `xlm-roberta`; encoder transformer) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-base), ajuste fino para clasificacion de secuencias |
 | Parametros totales | 278.049.031 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el nombre del repositorio sugiere kiswahili) |
-| Licencia | no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (truncado; cabecera y texto de apertura) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan versiones GGUF ni cuantizadas) |
+| Idiomas soportados | Kiswahili (`sw`); el modelo base XLM-RoBERTa es multilingue, pero el ajuste fino se realizo solo sobre kiswahili |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Tamano del repositorio | 1,1 GB |
-| Libreria | transformers |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los tags del Hub es XLM-RoBERTa, un encoder transformer multilingüe basado en RoBERTa y preentrenado con enmascaramiento de tokens sobre corpus multilingües. El recuento de 278.049.031 parámetros coincide con el tamaño de XLM-RoBERTa base. Al tratarse de un modelo de clasificación, la cabeza superior sería una capa de clasificación sobre la representación del token especial de inicio de secuencia.
+El modelo parte de `FacebookAI/xlm-roberta-base`, un encoder transformer de 12 capas y 278 millones de parametros, y lo ajusta como clasificador de secuencias con siete etiquetas de salida. La entrada se limita a 512 tokens, de modo que en articulos largos solo se procesan la cabecera y el inicio del cuerpo. El entrenamiento se realizo sobre el subconjunto de kiswahili de MasakhaNEWS, con 1.658 articulos de entrenamiento.
 
-No hay información disponible sobre el procedimiento de ajuste fino: ni el conjunto de datos empleado, ni el número de épocas, ni la función de pérdida, ni si se aplicó algún tipo de regularización o aumento de datos. Tampoco se documenta el número de clases de la tarea de clasificación ni el esquema de etiquetas. La model card no menciona innovaciones técnicas ni detalles de infraestructura de entrenamiento.
+La eleccion del checkpoint final se hizo comparando AfroXLMR-base y XLM-R-base con tres semillas por configuracion (seis ejecuciones en total) y seleccionando la de mayor macro-F1 en validacion (0,880). No se documenta en la informacion disponible el uso de tecnicas adicionales como RLHF, DPO, decodificacion especulativa o atencion lineal; al tratarse de una tarea de clasificacion, no hay generacion autoregresiva.
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`), presumiblemente de noticias en kiswahili según el nombre del repositorio.
-- Codificación de texto multilingüe heredada del backbone XLM-RoBERTa, aunque los idiomas efectivamente soportados no están declarados.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta modo de razonamiento (etiquetas think) ni capacidades de visión o audio.
-- No se documenta generación de texto: es un modelo de encoder orientado a clasificación, no a generación.
+- Clasificacion de texto en kiswahili en siete clases tematicas: negocios, entretenimiento, salud, politica, religion, deportes y tecnologia.
+- Clasificacion de etiqueta unica: cada articulo recibe exactamente una categoria.
+- Procesamiento de cabecera y cuerpo inicial de articulos periodisticos (hasta 512 tokens).
+- Inferencia estandar mediante la libreria `transformers` con `pipeline: text-classification`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- No tiene capacidades de vision, audio ni generacion de texto libre.
+- El modelo base XLM-RoBERTa es multilingue, pero el ajuste fino solo se evaluo en kiswahili; no hay datos de rendimiento en otras lenguas.
 
 ## Casos de uso
 
-- Clasificación temática de noticias en kiswahili: el modelo puede asignar categorías (política, deportes, economía, sociedad) a titulares y cuerpos de noticia, siempre que se valide previamente el esquema de etiquetas, que no está documentado.
-- Filtrado de contenidos en agregadores de prensa en kiswahili: integrado en un pipeline de ingesta, permitiría descartar o enrutar artículos según su categoría antes de almacenarlos.
-- Moderación de comentarios en plataformas de medios en kiswahili: como clasificador binario o multiclase de toxicidad o spam, previa evaluación con un conjunto propio, dado que no hay métricas publicadas.
-- Análisis de tendencias informativas: procesando lotes de artículos con el pipeline de `transformers` para contar la distribución de categorías por día o por medio.
-- Enrutamiento de consultas en un sistema de atención al ciudadano: clasificar mensajes entrantes en kiswahili hacia el departamento correspondiente, con la cautela de que el dominio de entrenamiento es presumiblemente periodístico.
-- Etiquetado asistido para construir corpus anotados: usar las predicciones como preetiquetado y revisión humana posterior, aprovechando que el modelo es pequeño (278 M de parámetros) y cabe en una GPU de consumo.
-- Extracción de señales para sistemas de recomendación de noticias: generar una categoría por artículo como característica de entrada para un motor de recomendación.
+- Clasificacion automatica de portadas de medios en kiswahili: un agregador de noticias puede enviar cabecera y primeros parrafos al modelo para asignar secciones (politica, deportes, negocios) y construir indices tematicos sin intervencion humana.
+- Moderacion y organizacion de foros comunitarios: plataformas de noticias locales pueden etiquetar contribuciones de usuarios por tema antes de la revision editorial, usando la salida de siete clases como primera pasada.
+- Estudio academico de medios africanos: investigadores que analizan la agenda tematica de BBC Swahili o Taifa Leo pueden procesar lotes de articulos y medir la distribucion de temas a lo largo del tiempo.
+- Etiquetado asistido en redacciones: un editor recibe una sugerencia de seccion generada por el modelo y la confirma o corrige, reduciendo el tiempo de triage en salas de redaccion con volumen alto.
+- Construccion de corpus anotados para otras tareas de PLN en kiswahili: el clasificador permite filtrar y agrupar articulos por tema como paso previo a la anotacion de reconocimiento de entidades o resumen.
+- Integracion en pipelines de ingestas periodisticas: el modelo se puede cargar con `transformers` en un servicio batch que procese feeds RSS y almacene las predicciones junto a la probabilidad de cada clase para revision posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados en la informacion disponible son de macro-F1, media de tres semillas con XLM-R-base:
+
+| Conjunto de evaluacion | Macro-F1 (media ± desv. tip.) |
+|---|---|
+| MasakhaNEWS test set | 0,824 ± 0,014 |
+| Conjunto de test propio (70 articulos de BBC Swahili y Taifa Leo, 2026) | 0,757 ± 0,038 |
+| Validacion (criterio de seleccion del checkpoint) | 0,880 |
+
+No se publican resultados para MMLU, HumanEval, GSM8K ni otros benchmarks generales, dado que el modelo es un clasificador de texto y no un modelo generativo. Tampoco hay comparativa numerica publicada frente a AfroXLMR-base mas alla de la mencion de que fue el criterio de seleccion entre seis ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB para los pesos (278 M de parámetros × 4 bytes), más overhead de activaciones; en fp16/bf16 bajaría a unos 560 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM efectiva; modelos como RTX 3060, RTX 4090, A100 o H100 son suficientes y en la mayoría de casos sobredimensionados.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: `transformers` (librería declarada), `text-embeddings-inference` (tag presente) y endpoints compatibles con la API de Hugging Face (`endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles; al ser un encoder de 278 M de parámetros, se espera un throughput alto en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,1 GB solo de pesos (278 millones de parametros × 4 bytes), mas activaciones; en FP16 o BF16, unos 0,56 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en lote moderado; tarjetas como RTX 3060, RTX 4090, A100 o H100 no son necesarias pero funcionan sin problema.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1660, RTX 2060 o superiores) y tambien en CPU para volumenes bajos o medios.
+- Opciones de despliegue: `transformers` (libreria oficial del repo), y de forma indirecta servidores que carguen modelos de Hugging Face como TGI o vLLM (soporte de clasificacion limitado en vLLM); no se documentan versiones GGUF ni soporte para Ollama o llama.cpp.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por arquitectura y tamano, en GPU consumer se espera un throughput alto para clasificacion, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GloriaSimiyu/kiswahili-news-classifier | 278 M | no disponible | no disponible | Hugging Face, 0 descargas | Sin model card sustantiva ni benchmarks |
-| xlm-roberta-base (FacebookAI) | 278 M | 512 tokens | MIT | Hugging Face, ampliamente usado | Backbone original, multilingüe, con documentación completa |
-| xlm-roberta-large (FacebookAI) | 560 M | 512 tokens | MIT | Hugging Face | Versión grande del mismo backbone |
-| AfroXLMR-base | 278 M | 512 tokens | MIT | Hugging Face | XLM-R adaptado a lenguas africanas, con evaluación publicada |
+| GloriaSimiyu/kiswahili-news-classifier | 278.049.031 | 512 tokens | Clasificacion de noticias en kiswahili (7 clases) | No disponible | Hugging Face |
+| FacebookAI/xlm-roberta-base (modelo base) | ~278 M | 512 tokens | Encoder multilingue sin ajuste para la tarea | MIT | Hugging Face |
+| AfroXLMR-base | No disponible en la informacion | No disponible | Encoder afrocentrico; usado como alternativa en la seleccion del checkpoint | No disponible | Hugging Face |
 
-La comparativa se basa en el backbone declarado; no hay datos de rendimiento del modelo de GloriaSimiyu que permitan contrastarlo empíricamente con las alternativas.
+La comparativa se limita a los modelos mencionados en la informacion disponible; no hay datos publicados de otros clasificadores de noticias en kiswahili para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla autogenerada del Hub: no hay información sobre datos de entrenamiento, sesgos, evaluación ni uso previsto.
-- No se declara licencia, por lo que el uso comercial queda en un limbo legal y no puede asumirse permitido.
-- No se declaran los idiomas soportados; aunque el nombre apunta a kiswahili, no hay confirmación.
-- No se documenta el número ni el significado de las etiquetas de clasificación.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas sin métricas que permitan acotarlo.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de uso o validación por la comunidad.
-- No se especifica la longitud máxima de secuencia; en XLM-RoBERTa base suele ser 512 tokens, pero no está confirmado para este checkpoint.
-- Antes de usar en producción es imprescindible evaluar el modelo con un conjunto de validación propio y documentar el esquema de etiquetas.
+- Entrenado solo con noticias de BBC Swahili anteriores a 2023; la precision cae en articulos mas recientes y en medios locales, segun el propio autor.
+- Los articulos largos se truncan a 512 tokens, de modo que solo se clasifica la cabecera y el inicio del cuerpo; la informacion del final del texto no influye en la prediccion.
+- Clasificacion de etiqueta unica: articulos que cubren varios temas reciben una sola categoria, lo que puede introducir errores sistematicos en noticias mixtas.
+- Rendimiento inferior en datos fuera de dominio: macro-F1 de 0,757 en el conjunto propio de 70 articulos frente a 0,824 en MasakhaNEWS.
+- Sin licencia declarada: no se puede asumir uso comercial sin consultar al autor; la ausencia de licencia es un riesgo legal para produccion.
+- Sin informacion sobre sesgos; al estar entrenado con un unico medio (BBC Swahili) y fuentes limitadas, puede reflejar el sesgo editorial de esas fuentes.
+- Riesgo de alucinacion no aplica en sentido generativo, pero las etiquetas pueden ser incorrectas en temas ambiguos o en lengua coloquial.
+- No se documentan versiones cuantizadas, pruebas en CPU ni metricas de latencia.
+- Uso previsto academico (proyecto MIT 8331); no hay evidencia de validacion en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GloriaSimiyu/kiswahili-news-classifier
-- Paper de XLM-RoBERTa (referencia del backbone): https://arxiv.org/abs/1911.02116
-- Paper citado en los tags del Hub (Lacoste et al., 2019, Machine Learning Impact calculator): https://arxiv.org/abs/1910.09700
+- Repositorio de codigo: https://github.com/Simiyu-Gloria/kiswahili_news_classifier
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Dataset: https://huggingface.co/datasets/masakhane/masakhanews

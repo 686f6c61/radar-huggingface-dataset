@@ -2,108 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-8bit es una cuantizacion en 8 bits, en formato MLX y optimizada para Apple Silicon, del modelo Qwen4-35B-A3B con el adaptador Hermes de Harness Hub ya fusionado en los pesos. Lo publica NetProjects el 22 de diciembre de 2026 y su proposito es ofrecer, sin necesidad de cargar un adaptador aparte, una version lista para ejecutar el agente Hermes (Nous Research) en Macs con chip de Apple, con pesos de 62,0 GB.
+Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-8bit es una compilacion cuantizada en 8 bits y formato MLX de Qwen4 35B A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen, con el adaptador Hermes de Harness Hub ya fusionado en los pesos. Lo publica NetProjects el 22 de diciembre de 2026 y esta pensado para ejecutarse en Apple Silicon mediante el runtime de Qwen4 incluido en oMLX 0.8.5. El adaptador Hermes ajusta el modelo base para actuar como cerebro del agente Hermes de Nous Research en todos los niveles de esfuerzo de razonamiento (`low`, `high` y `xhigh`).
 
-El modelo base es un MoE de Qwen con 35B de parametros totales y 3B activos por token (segun el nombre del modelo; el recuento de parametros de la ficha de Hugging Face no esta verificado). Incluye entrada de texto e imagen, tool calling y cabeza MTP. La receta LayerFit de NetProjects mantiene en 8 bits las rutas siempre activas (atencion, atencion lineal, expertos compartidos y hyper-connections) y los expertos enrutados, mientras que la tabla n-gram de 12,8 GB se cuantiza a 4 bits y puede mapearse en memoria.
+La relevancia de esta build radica en que elimina la necesidad de cargar un adaptador separado, incorpora entrada de imagen, tool calling y la cabeza MTP, y aplica la receta LayerFit de NetProjects: 8 bits en las rutas siempre activas (atencion, atencion lineal, expertos compartidos y hyper-connections) y en los expertos enrutados, y 4 bits en una tabla de n-gramas de 12,8 GB que puede mapearse en memoria. El repositorio ocupa 62,1 GB y la model card declara 62,0 GB de pesos.
 
-Su relevancia practica esta en la fidelidad declarada frente al BF16 fusionado: 92,8% de coincidencia top-1 en texto y codigo (7.488 posiciones) y 93,3% en respuestas de chat (451 posiciones), con KL media (top-64) de 0,019 y 0,038 respectivamente. El autor indica que el paquete pasa generacion de texto, pregunta sobre imagen, tool call estructurado y uso del resultado de la herramienta, pero no ha publicado benchmarks propios del build cuantizado.
+Segun Harness Hub, el modelo sin cuantizar reduce entre un 24 y un 29 % los tokens de salida por intento resuelto en SWE-bench Pro con una precision dentro de 3 puntos del base, y entre un 12 y un 38 % en Terminal-Bench 2.1; NetProjects no ha medido esos benchmarks sobre la build cuantizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con atencion lineal, expertos compartidos y hyper-connections; incluye cabeza MTP |
-| Parametros totales | 35B (segun el nombre del modelo; recuento de parametros de la ficha sin verificar) |
-| Parametros activos | 3B (segun el nombre del modelo) |
+| Arquitectura | MoE (qwen4_moe) con atencion y atencion lineal, expertos compartidos, hyper-connections y cabeza MTP |
+| Parametros totales | 35B (segun el identificador del modelo) |
+| Parametros activos | 3B (segun el identificador del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (LayerFit: rutas siempre activas y expertos enrutados a 8 bits; tabla n-gram de 12,8 GB a 4 bits, mapeable en memoria) |
+| Tipos de cuantizacion | LayerFit 8-bit (rutas siempre activas y expertos enrutados a 8 bits); tabla de n-gramas de 12,8 GB a 4 bits, mapeable en memoria |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (libreria mlx), 62,0 GB |
+| Formato de pesos | MLX safetensors (libreria `mlx`, 8-bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE de Qwen4 con 35B de parametros totales y 3B activos, que combina atencion estandar con atencion lineal, expertos compartidos, hyper-connections y una cabeza MTP (multi-token prediction). Sobre los pesos BF16 de Qwen4 (revision `e45bb952`, con los pesos MTP actualizados) se fusiono el adaptador de Harness Hub `harness-hub/Qwen4-35B-A3B-hermes-adapted` (revision `0f0d0679`) mediante W + (alpha/r)·B·A en float32 en las 40 proyecciones de atencion que entrena. El adaptador ajusta el modelo para funcionar como cerebro del Hermes Agent en los niveles de esfuerzo de razonamiento `low`, `high` y `xhigh`.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con atencion estandar y atencion lineal, expertos compartidos y hyper-connections, al que se anade una cabeza MTP (multi-token prediction). Sobre los pesos BF16 de Qwen4 (revision `e45bb952`, con los pesos MTP actualizados) se fusiono el adaptador de Harness Hub (revision `0f0d0679`) mediante la formula W + (alpha/r)·B·A en float32 en las 40 proyecciones de atencion que entrena. El adaptador fue entrenado para el agente Hermes de Nous Research en tres niveles de esfuerzo de razonamiento.
 
-La cuantizacion LayerFit asigna mas bits a las zonas medidas como sensibles y menos a las que no lo son. En este build las rutas siempre activas y los expertos enrutados quedan en 8 bits; la tabla n-gram de 12,8 GB se reduce a 4 bits y admite mapeo en memoria. Segun Harness Hub, medido sobre el modelo sin cuantizar con Hermes, el adaptador reduce entre un 24% y un 29% los tokens de salida por intento resuelto en SWE-bench Pro con una exactitud a menos de 3 puntos del base (+2,6 / +2,6 / −0,7 en low / high / xhigh), y entre un 12% y un 38% en Terminal-Bench 2.1 con cambios de exactitud de −1,0 / −5,0 / −1,5 puntos. Son cifras del autor del adaptador; NetProjects no ha evaluado el build cuantizado.
+La cuantizacion LayerFit de NetProjects asigna mas bits donde la sensibilidad medida lo justifica y menos donde no. Las rutas siempre activas y los expertos enrutados se mantienen a 8 bits; la tabla de n-gramas de 12,8 GB se reduce a 4 bits y admite memory mapping. Frente al modelo BF16 fusionado, NetProjects reporta una concordancia top-1 del 92,8 % (KL medio top-64 de 0,019) en 24 ventanas de texto y codigo con 7.488 posiciones, y del 93,3 % (KL medio 0,038) en 12 prompts de chat con 451 posiciones. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Entrada de imagen (pipeline image-text-to-text): preguntas y razonamiento sobre imagenes.
-- Tool calling y function calling estructurado; el paquete ha pasado una llamada estructurada y el uso del resultado de la herramienta.
-- Uso como agente en bucle multi-paso, con el adaptador Hermes y los niveles de esfuerzo `low`, `high` y `xhigh`.
-- Razonamiento y codigo (SWE-bench Pro y Terminal-Bench 2.1 son los entornos de referencia del adaptador).
-- Cabeza MTP incluida en los pesos, util para decodificacion especulativa.
+- Generacion de texto y respuestas conversacionales multi-turno.
+- Razonamiento en tres niveles de esfuerzo (`low`, `high`, `xhigh`) gracias al adaptador Hermes.
+- Entrada de imagen (pipeline `image-text-to-text`); NetProjects confirma que la build pasa una pregunta sobre imagen.
+- Tool calling y function calling estructurado, con uso del resultado de la herramienta; validado con `xgrammar` en el entorno de ejecucion.
+- Comportamiento de agente para Hermes Agent y tareas de varios pasos.
+- Generacion de codigo y resolucion de problemas de ingenieria (SWE-bench Pro, Terminal-Bench 2.1 en las mediciones del adaptador).
+- Cabeza MTP incluida para decodificacion especulativa.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de programacion en local sobre Apple Silicon: el modelo puede ejecutar el bucle de Hermes Agent (lectura de ficheros, edicion, ejecucion de comandos) con tool calling y niveles de esfuerzo configurables, sin salir de la maquina.
-- Automatizacion de tareas de terminal: con el ajuste de Terminal-Bench 2.1, es adecuado para agentes que resuelven tareas de shell multi-paso con menos tokens de salida por intento resuelto.
-- Asistente con imagen integrada: al aceptar entrada de imagen se puede usar para describir capturas, extraer datos de pantallazos o responder preguntas sobre diagramas dentro de un flujo conversacional.
-- Servidor local con oMLX 0.8.5: se sirve mediante oMLX o el runner offline `run_qwen4.py`, util para prototipos y demos en Mac.
-- Despliegue en Macs pequenos: las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX permiten descargar partes a SSD para equipos con menos memoria unificada.
-- Evaluacion de cuantizacion: el build sirve para comparar fidelidad y coste frente a las variantes 2.5, 3, 4, 5 y 6 bits del mismo modelo publicadas por NetProjects.
-- Integracion con llama.cpp en entornos no Apple: existe un build GGUF del mismo modelo con adaptador Hermes, aunque este repositorio concreto es MLX.
+- Agente de programacion autonomo: el adaptador Hermes reduce entre un 24 y un 29 % los tokens de salida por intento resuelto en SWE-bench Pro, lo que abarata y acelera ciclos de correccion de codigo en pipelines de CI/CD.
+- Automatizacion de terminal y DevOps: en Terminal-Bench 2.1 el adaptador reduce un 12 a un 38 % los tokens de salida, adecuado para agentes que ejecutan comandos y leen su salida en entornos controlados.
+- Asistente de escritorio en Mac con Apple Silicon: al ser una build MLX 8-bit integra, se sirve con oMLX 0.8.5 y usa `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` para equipos con menos memoria.
+- Analisis de imagenes con texto: el pipeline `image-text-to-text` permite preguntas sobre capturas, diagramas o documentos escaneados combinadas con razonamiento y tool calling.
+- Agente con herramientas externas: el soporte validado de tool calling estructurado permite conectar el modelo a APIs, bases de datos o buscadores dentro de un bucle de agente.
+- Generacion de codigo asistida en local: la concordancia top-1 del 92,8 % con el BF16 en texto y codigo indica que la cuantizacion apenas degrada la distribucion de salida en esas tareas.
+- Prototipado de agentes Hermes: al llevar el adaptador fusionado, se puede evaluar el comportamiento del agente sin gestionar un adaptador aparte.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para este build cuantizado. Los unicos datos numericos son de fidelidad frente al BF16 fusionado y las cifras del adaptador reportadas por Harness Hub sobre el modelo sin cuantizar.
+NetProjects no ha publicado resultados de benchmarks sobre esta build cuantizada. Los unicos datos disponibles son los de Harness Hub sobre el modelo sin cuantizar con el adaptador Hermes:
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia top-1, texto y codigo (24 ventanas, 7.488 posiciones) | 92,8% |
-| KL media top-64, texto y codigo | 0,019 |
-| Coincidencia top-1, respuestas de chat (12 prompts, 451 posiciones) | 93,3% |
-| KL media top-64, respuestas de chat | 0,038 |
-| SWE-bench Pro (adaptador, sin cuantizar): tokens de salida por intento resuelto | −24% a −29% |
-| SWE-bench Pro (adaptador, sin cuantizar): exactitud vs. base | +2,6 / +2,6 / −0,7 (low / high / xhigh) |
-| Terminal-Bench 2.1 (adaptador, sin cuantizar): tokens de salida | −12% a −38% |
-| Terminal-Bench 2.1 (adaptador, sin cuantizar): exactitud vs. base | −1,0 / −5,0 / −1,5 (low / high / xhigh) |
+| Benchmark | Nivel | Cambio de precision frente al base | Reduccion de tokens de salida |
+|---|---|---|---|
+| SWE-bench Pro | low | +2,6 puntos | 24-29 % |
+| SWE-bench Pro | high | +2,6 puntos | 24-29 % |
+| SWE-bench Pro | xhigh | -0,7 puntos | 24-29 % |
+| Terminal-Bench 2.1 | low | -1,0 puntos | 12-38 % |
+| Terminal-Bench 2.1 | high | -5,0 puntos | 12-38 % |
+| Terminal-Bench 2.1 | xhigh | -1,5 puntos | 12-38 % |
+
+Fidelidad de la cuantizacion frente al BF16 fusionado:
+
+| Conjunto de prueba | Posiciones | Concordancia top-1 | KL medio (top-64) |
+|---|---|---|---|
+| Texto y codigo (24 ventanas) | 7.488 | 92,8 % | 0,019 |
+| Respuestas de chat (12 prompts) | 451 | 93,3 % | 0,038 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los pesos ocupan 62,0 GB, por lo que se necesita un Mac con al menos 64 GB de memoria unificada para cargar el modelo completo; con la tabla n-gram mapeada en memoria y el resto de buffers el margen es muy ajustado.
-- GPU: exclusivamente Apple Silicon (formato MLX). No es ejecutable en GPU NVIDIA ni AMD con este repositorio.
-- En Macs con menos memoria: usar `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX para descargar a SSD.
-- Despliegue: oMLX 0.8.5 (instalacion Homebrew `jundot/omlx/omlx`) con el runtime de Qwen4, o el runner offline incluido `run_qwen4.py`, que requiere `transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0` y `torchvision==0.29.2`.
-- Alternativas de cuantizacion: variantes LayerFit MLX de 2.5, 3, 4, 5 y 6 bits del mismo modelo para equipos con menos memoria; build GGUF para llama.cpp.
-- Latencia y throughput: no disponible.
+- Memoria: los pesos ocupan 62,0 GB; el repositorio completo, 62,1 GB. No se indica un requisito minimo de memoria unificada, pero el modelo esta disenado para Apple Silicon y las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` permiten descargar a SSD y a memoria del sistema parte de la tabla de n-gramas y de los expertos en Macs mas pequenas.
+- GPU: exclusivamente Apple Silicon mediante MLX; no se mencionan GPU NVIDIA (A100, H100, RTX 4090) para esta build. Para otras plataformas existe una build GGUF del mismo modelo.
+- Despliegue: runtime de Qwen4 incluido en oMLX 0.8.5 (Homebrew, `jundot/omlx/omlx`) o el runner offline `run_qwen4.py` incluido en el repositorio. Requiere `transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0` y `torchvision==0.29.2`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este build (Hermes adapted LayerFit MLX 8-bit) | 35B totales / 3B activos (segun nombre) | no disponible | MLX safetensors, 62,0 GB | Apache 2.0 | 8 bits, adaptador Hermes fusionado, solo Apple Silicon |
-| netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit | 35B / 3B | no disponible | MLX safetensors | Apache 2.0 | Mismo esquema de cuantizacion, sin adaptador Hermes |
-| netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit | 35B / 3B | no disponible | MLX safetensors | Apache 2.0 | Misma receta a 4 bits; menor huella, menor fidelidad esperada |
-| netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF | 35B / 3B | no disponible | GGUF | Apache 2.0 | Para llama.cpp, multiplataforma, con fichero de imagen |
-| harness-hub/Qwen4-35B-A3B-hermes-adapted | 35B / 3B | no disponible | BF16 | Apache 2.0 | Modelo adaptado sin cuantizar; referencia de fidelidad |
+| Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-8bit (este) | 35B totales / 3B activos | no disponible | 92,8 % top-1 frente al BF16 en texto y codigo | Apache 2.0 | Hugging Face, requiere MLX |
+| Qwen4-35B-A3B (base) | 35B / 3B | no disponible | linea base del adaptador | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-hermes-adapted (BF16) | 35B / 3B | no disponible | referencia de la cuantizacion | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit | 35B / 3B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-hermes-adapted-GGUF | 35B / 3B | no disponible | no disponible | Apache 2.0 | Hugging Face, lleva archivo de imagen |
+
+Otras builds del mismo modelo con adaptadores distintos (OpenCode y pi) existen en MLX 4-bit y GGUF. No se dispone de datos para comparar con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Solo Apple Silicon: el formato MLX no se ejecuta en GPU NVIDIA ni AMD; para otros entornos hay que usar el build GGUF.
-- Huella de 62,0 GB: exige Macs de gama alta (64 GB o mas de memoria unificada); en equipos menores hay que recurrir a offload a SSD o a builds de menos bits.
-- El autor no ha publicado benchmarks del build cuantizado; las cifras de SWE-bench Pro y Terminal-Bench 2.1 corresponden al adaptador sobre el modelo sin cuantizar.
-- La cuantizacion introduce divergencia: 92,8% y 93,3% de coincidencia top-1 frente al BF16, con KL no nula; en tareas agenticas de muchos pasos el error puede acumularse.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible.
-- Longitud de contexto: no disponible.
-- Licencia Apache 2.0, permisiva para uso comercial, con obligacion de conservar avisos y licencia; no hay afiliacion con Alibaba Group, el equipo Qwen, Harness Hub ni Nous Research.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el recuento de parametros de la ficha no esta verificado: conviene validar el comportamiento antes de llevarlo a produccion.
-- Requiere versiones fijas de dependencias (`transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0`, `torchvision==0.29.2`) y oMLX 0.8.5; otras versiones pueden no ser compatibles.
+- Los resultados de SWE-bench Pro y Terminal-Bench 2.1 son de Harness Hub sobre el modelo sin cuantizar; NetProjects no ha medido la build cuantizada y no se garantiza que el rendimiento se traslade intacto.
+- La fidelidad de la cuantizacion es del 92,8 % en texto y codigo y del 93,3 % en chat: aproximadamente un 7 % de posiciones top-1 difieren del BF16, lo que puede acumularse en generaciones largas o tareas sensibles.
+- En Terminal-Bench 2.1 el nivel `high` pierde 5,0 puntos de precision, la mayor degradacion reportada del adaptador.
+- La cuantizacion puede aumentar la probabilidad de errores facticos o alucinaciones frente al modelo BF16, aunque no se aportan mediciones especificas.
+- Sin datos de idiomas: no se puede confirmar el soporte multilingue por debajo del comportamiento del modelo base.
+- Sin datos de longitud de contexto: no se debe planificar un caso de uso que dependa de ventanas largas sin verificarlo en el modelo base.
+- La build depende del runtime de Qwen4 de oMLX 0.8.5 y de versiones fijas de `transformers`, `xgrammar` y `torch`; no es portable a vLLM, llama.cpp ni TGI. Para llama.cpp existe una build GGUF aparte.
+- Requiere memoria unificada muy alta (62 GB de pesos) en Apple Silicon; en equipos menores el rendimiento caera al descargar a SSD o a memoria del sistema.
+- Licencia Apache 2.0 permite uso comercial, pero el autor declara no estar afiliado a Alibaba Group, al equipo Qwen, a Harness Hub ni a Nous Research; los nombres Qwen y LayerFit son marcas de sus respectivos titulares.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-8bit
 - Modelo base con adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-hermes-adapted
-- Qwen4 35B A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Hermes Agent (Nous Research): https://github.com/NousResearch/hermes-agent
-- LayerFit (receta de cuantizacion): https://github.com/internet-projects/layerfit
+- LayerFit: https://github.com/internet-projects/layerfit
 - Guia de ejecucion de Qwen4: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
-- Build sin adaptador: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit
-- Variantes Hermes LayerFit MLX: 2.5 bits (https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-2.5bit), 3 bits (https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-3bit), 4 bits (https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit), 5 bits (https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-5bit), 6 bits (https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-6bit)
-- Build GGUF Hermes: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF
-- Otros adaptadores: pi LayerFit MLX 4-bit (https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit), pi GGUF (https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF), OpenCode GGUF (https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF)
+- Build LayerFit MLX 8-bit sin adaptador: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-8bit
+- Builds del mismo adaptador en otros bits: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-2.5bit, https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-3bit, https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit, https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-5bit, https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-6bit
+- Build GGUF del mismo adaptador: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF
+- Builds con adaptadores OpenCode y pi: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit, https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF, https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit, https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
 - NetProjects: https://netprojects.com

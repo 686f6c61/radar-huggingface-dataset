@@ -1,86 +1,89 @@
 # erenkocakgol/Eris-A0-Instruct
 
 ## Resumen
-Eris A0 Instruct es un modelo de chat turco-inglés de 338 millones de parámetros desarrollado por Eren Koçakgöl y entrenado desde cero: tokenizador propio, arquitectura propia y preentrenamiento propio, seguido de ajuste supervisado (SFT). Es la versión instruida de Eris A0 Base y el primer modelo de la familia Eris.
 
-El modelo emplea un transformer decoder-only con atención híbrida (ventana local deslizante de 1.024 tokens en 3 de cada 4 capas, capa global cada 4) y una longitud de contexto de 4.096 tokens. Su vocabulario es de 65.536 tokens con BPE a nivel de byte, diseñado específicamente para preservar los sufijos turcos tras apóstrofo. Con 9,63B tokens de preentrenamiento y unos 140K diálogos de SFT, está pensado para experimentación, investigación y ajuste fino específico, no como sustituto de asistentes generales de gran escala.
+Eris A0 Instruct es un modelo de lenguaje conversacional de 338 millones de parámetros desarrollado por Eren Koçakgöl, entrenado desde cero (tokenizador, arquitectura y preentrenamiento propios) y afinado posteriormente mediante supervisión (SFT). Es la versión instruction-tuned del modelo base Eris A0 Base y el primer miembro de la familia Eris, orientada a turco e inglés.
 
-Su relevancia radica en ser un modelo pequeño y rápido que se ejecuta cómodamente en la CPU de un portátil (aproximadamente 30 tokens por segundo en float32), con exportación ONNX int8 para demostraciones en navegador y licencia Apache-2.0.
+El modelo emplea una arquitectura transformer decoder-only de 24 capas con atención de consulta agrupada (GQA) y atención híbrida: tres de cada cuatro capas usan una ventana local deslizante de 1.024 tokens y cada cuarta capa es global, lo que mantiene acotada la caché KV en entradas largas. Su contexto máximo es de 4.096 tokens y su vocabulario de 65.536 tokens con BPE a nivel de byte, diseñado específicamente para preservar los sufijos turcos tras apóstrofo.
+
+Su relevancia radica en ser un modelo pequeño, rápido y de licencia permisiva (Apache-2.0) que cabe en una GPU de consumo e incluso en CPU de portátil (aproximadamente 30 tokens por segundo en float32), pensado para experimentación, investigación y como punto de partida para fine-tuning específico en tareas turcas, no como sustituto de asistentes generalistas grandes.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con atención híbrida (local deslizante + global), pre-norm |
-| Parámetros totales | 338,1M (271,0M cuerpo transformer + 67,1M embeddings atados) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (24 capas, hidden 1024, SwiGLU 2816, RMSNorm, GQA 16 Q / 4 KV, atención híbrida local 1024 + global, QK-norm, RoPE base 10.000 local / 1.000.000 global) |
+| Parametros totales | 338,1 M (271,0 M cuerpo transformer + 67,1 M embeddings atados) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantización | bfloat16 (pesos originales), int8 (exportación ONNX con KV cache) |
+| Tipos de cuantizacion | Exportación ONNX int8 con caché KV (batch 1); pesos en bfloat16 |
 | Idiomas soportados | Turco, inglés (más algo de código y matemáticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16), ONNX (int8) |
+| Formato de pesos | safetensors (bfloat16) y ONNX (int8) |
 
 ## Arquitectura y entrenamiento
-La arquitectura consta de 24 capas decoder con pre-norm, tamaño oculto de 1024, feed-forward SwiGLU de 2816 y RMSNorm. Usa atención de consulta agrupada (GQA) con 16 cabezas de consulta, 4 cabezas clave/valor y dimensión de cabeza 64. La atención es híbrida: 3 de cada 4 capas emplean una ventana local deslizante de 1.024 tokens y cada cuarta capa es global, lo que mantiene acotada la mayor parte de la caché KV en entradas largas. Incluye QK-norm, una puerta de salida sigmoide por cabeza en la atención, RoPE con base 10.000 en capas locales y 1.000.000 en capas globales, embeddings de entrada/salida atados y soft-capping de logits con tanh (30).
 
-El tokenizador es un BPE a nivel de byte entrenado sobre la mezcla de preentrenamiento: los dígitos se separan uno a uno, el texto se normaliza en NFC y se omiten intencionadamente las reglas de contracción inglesas para conservar los sufijos turcos tras apóstrofo. La fertilidad medida es de aproximadamente 1,53 tokens por palabra turca y 1,29 por palabra inglesa.
+El modelo sigue una arquitectura transformer decoder-only con normalización previa (pre-norm), hidden size de 1.024, feed-forward SwiGLU con dimensión intermedia 2.816 y RMSNorm. La atención usa consultas agrupadas con 16 cabezas de consulta y 4 de clave/valor (head dim 64), QK-norm y una puerta sigmoide de salida por cabeza. La atención híbrida aplica ventana local de 1.024 tokens en 3 de cada 4 capas y atención global en cada cuarta capa, con RoPE de base 10.000 en local y 1.000.000 en global. Los embeddings de entrada y salida están atados y se aplica soft-capping tanh de logits a 30.
 
-El preentrenamiento consumió 9,63B tokens en 18.360 pasos de 524.288 tokens (128 secuencias de 4.096), con schedule de learning rate warmup-stable-decay, en bfloat16 y sobre un único chip Google Cloud TPU (Colab TPU v6e-1 y v5e-1). La mezcla fue 35% web turca, 45% web inglesa, 13% código y 7% matemáticas. El SFT se realizó durante 2 épocas, 1.604 pasos de 32 secuencias empaquetadas de 2.048 tokens (unos 105M tokens procesados, 70M de ellos tokens de respuesta), con la pérdida calculada solo sobre las respuestas del asistente. La pérdida de respuesta en validación bajó de 2,43 (modelo base) a 1,91, decreciendo en cada evaluación sin señales de sobreajuste, en 75 minutos sobre una TPU v5e-1.
+El preentrenamiento procesó 9,63B de tokens en 18.360 pasos de 524.288 tokens (128 secuencias de 4.096), con esquema de learning rate warmup-stable-decay, precisión bfloat16 y sobre un solo chip TPU de Google Cloud (Colab TPU v6e-1 y v5e-1). La mezcla de tokens fue 35% web turca, 45% web inglesa, 13% código y 7% matemáticas. El SFT se realizó 2 épocas con 1.604 pasos de 32 secuencias empaquetadas de 2.048 tokens (unos 105M de tokens procesados, 70M de ellos tokens de respuesta), con pérdida solo en las respuestas del asistente; la pérdida de respuesta en validación held-out bajó de 2,43 (modelo base) a 1,91 sin sobreajuste, en 75 minutos sobre una TPU v5e-1. Los datos SFT proceden de CohereLabs/aya_dataset (4.046 ejemplos en turco), ogulcanaydogan/Turkish-LLM-v10-Training (109.562 tras limpieza, con eliminación de 34.460 de 144.022 filas), HuggingFaceTB/smol-smoltalk (25.000 en inglés) y conjuntos propios de honestidad (340 ejemplos x5) e identidad (120 x25), todos Apache-2.0.
 
 ## Capacidades
-- Generación de texto conversacional en turco e inglés con plantilla de chat propia (`<|im_start|>user` / `<|im_start|>assistant`).
-- Razonamiento básico y respuesta a preguntas factuales sencillas.
-- Generación de código y matemáticas a nivel básico (13% y 7% de la mezcla de preentrenamiento, respectivamente).
-- Corrección de premisas falsas y respuestas de "no lo sé" mediante un conjunto de honestidad específico (340 ejemplos x5).
-- Identidad de modelo definida mediante un conjunto de identidad específico (120 ejemplos x25).
-- Soporte de conversaciones multi-turno mediante `model.chat(...)` con lista de mensajes `{"role", "content"}`.
-- Decodificación con penalización de repetición (1,15) y bloqueo de repeticiones de 4-gramas sobre los tokens generados.
-- No se menciona soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+
+- Generación de texto conversacional en turco e inglés, con formato de chat delimitado por etiquetas especiales `im_start`/`im_end` y aplicación de la plantilla de chat mediante `model.chat(...)` o `apply_chat_template`.
+- Razonamiento básico y respuesta a preguntas generales, con soporte experimental de código y matemáticas procedente de la mezcla de preentrenamiento (13% código, 7% matemáticas).
+- Conversación multi-turno dentro de la ventana de 4.096 tokens, con patrones de rol `{"role", "content"}`.
+- Corrección de premisas falsas y respuestas de "no lo sé" gracias al conjunto de honestidad específico.
+- Consciencia de identidad propia (conjunto de identidad específico).
+- Generación con penalización de repetición (1,15) y bloqueo de repetición de 4-gramas sobre tokens generados, tal como se evaluó.
+- Ejecución local en navegador mediante exportación ONNX int8 con caché KV (demo incluida).
+
+No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
-- Experimentación e investigación en modelos pequeños desde cero: el modelo permite estudiar el efecto de decisiones de arquitectura (atención híbrida, QK-norm, soft-capping) y de tokenizador en un presupuesto de cómputo de una sola TPU.
-- Ajuste fino específico de tarea: su tamaño de 338M parámetros permite reentrenar el modelo completo en hardware modesto para dominios concretos (atención al cliente en turco, clasificación conversacional, extracción de información).
-- Asistente conversacional en turco para entornos con recursos limitados: con 4.096 tokens de contexto y ejecución en CPU a unos 30 tokens/s, es viable en portátiles o dispositivos sin GPU.
-- Demostraciones en navegador: la exportación ONNX int8 con KV cache (batch 1) permite ejecutar el modelo localmente en el navegador sin enviar datos a un servidor, como en la demo publicada.
-- Generación de código y matemáticas básicas en pipelines de bajo coste: adecuado para autocompletado simple o resolución de problemas aritméticos elementales, no para tareas complejas.
-- Prototipado de chatbots multi-turno: la plantilla de chat y `model.chat(...)` facilitan la integración rápida en aplicaciones de conversación con historial.
-- Evaluación de técnicas de cuantización: la comparación entre bfloat16 y ONNX int8 (pérdida de aproximadamente 0,1% y salidas greedy coincidentes) sirve como caso de estudio de cuantización en modelos pequeños.
+
+- Asistente conversacional en turco de bajo coste: el modelo gestiona diálogos multi-turno mediante su plantilla de chat y puede desplegarse en una CPU de portátil a unos 30 tokens por segundo en float32, adecuado para prototipos y aplicaciones offline.
+- Generación de texto en inglés en tareas acotadas: con contexto de 4.096 tokens, sirve para resúmenes, reformulación y respuestas cortas en prototipos donde no se requiera un modelo generalista.
+- Fine-tuning específico en turco: al ser Apache-2.0 y de 338M, se usa como punto de partida para adaptarse a dominios concretos (atención al cliente, soporte técnico, Educación) con coste reducido.
+- Investigación académica sobre arquitecturas híbridas de atención: el diseño local/global (3:1) permite estudiar el equilibrio entre coste de caché KV y calidad de recuperación en secuencias largas.
+- Evaluación de tokenizadores para lenguas turcófonas: el tokenizador BPE byte-level sin reglas de contracción inglesa preserva sufijos tras apóstrofo ("İstanbul'da" → "İstanbul" + "'da") y reporta una fertilidad de 1,53 tokens por palabra turca y 1,29 por palabra inglesa.
+- Demo interactiva en navegador y educación: la exportación ONNX int8 con caché KV y la demo en Hugging Face Spaces que ejecuta el modelo localmente sin enviar datos a un servidor facilitan demostraciones docentes y pruebas de privacidad.
+- Punto de partida para destilación o cuantización: al ser pequeño y de licencia permisiva, sirve como estudiante en pipelines de destilación o para validar técnicas de cuantización con pérdida documentada de aproximadamente 0,1%.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento: pérdida de respuesta en validación de 2,43 (base) a 1,91 (instruct), y una pérdida de aproximadamente 0,1% al exportar a ONNX int8.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta la pérdida de respuesta en validación del SFT (2,43 en el modelo base frente a 1,91 en la versión instruct) y la tasa de generación aproximada en CPU de portátil (30 tokens por segundo en float32). No hay datos de MMLU, HumanEval, GSM8K ni comparativas cuantitativas publicadas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16 (338M parámetros x 2 bytes) más la caché KV; alrededor de 0,35 GB en int8.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 1-2 GB de VRAM es suficiente (por ejemplo, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna; también en CPU de portátil.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por la arquitectura propia en `modeling_eris.py`), ONNX Runtime (exportación int8 con KV cache), y despliegue en navegador mediante la demo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 30 tokens por segundo en CPU de portátil en float32. No se proporcionan cifras para GPU.
+
+- VRAM estimada para inferencia: el modelo pesa 338,1 M de parámetros; en bfloat16 ocupa aproximadamente 0,7 GB de pesos, y en int8 (ONNX) alrededor de 0,35 GB más la caché KV.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre (GTX 1650, RTX 3050, RTX 4090, T4, A100, H100 con margen amplio). No se especifican requisitos mínimos oficiales.
+- GPU de consumo: sí, cabe ampliamente en cualquier GPU de consumo moderna y en iGPU con memoria compartida suficiente.
+- CPU: funciona en CPU de portátil con aproximadamente 30 tokens por segundo en float32 según el autor.
+- Opciones de despliegue: transformers (con `trust_remote_code=True`), exportación ONNX int8 con caché KV (batch 1, entradas `input_ids`, `past_key`, `past_value`) usada en la demo en navegador. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se indica el dato de CPU (aproximadamente 30 tokens por segundo en float32); no hay datos de latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Eris A0 Instruct | 338,1M | 4.096 | tr, en | Apache-2.0 | Hugging Face, ONNX, demo en navegador |
-| Eris A0 Base | 338,1M | 4.096 | tr, en | Apache-2.0 | Hugging Face (modelo base) |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables en la documentación proporcionada; la única referencia interna es Eris A0 Base, del que deriva mediante SFT.
+No se han publicado comparativas en la información disponible. Los modelos de la misma categoría (small language models de entre 250M y 500M parámetros, por ejemplo alternativas orientadas al turco o modelos multilingües pequeños) no aparecen referenciados en la model card ni en los metadatos del Hub. Se indica "no disponible" para la comparativa.
 
 ## Limitaciones y advertencias
-- Es un modelo de 338M parámetros pensado para experimentación; el propio autor indica que no sustituye a asistentes generales de gran escala.
-- Riesgo de alucinación elevado en conocimiento factual y razonamiento complejo, propio de su tamaño y de sus 9,63B tokens de preentrenamiento.
-- Contexto limitado a 4.096 tokens; aunque la atención híbrida acota la caché KV, no amplía la ventana efectiva.
-- Cobertura lingüística restringida a turco e inglés, con capacidades limitadas de código y matemáticas.
-- Requiere `trust_remote_code=True` para cargar la arquitectura personalizada, lo que implica ejecutar código del repositorio.
-- La licencia Apache-2.0 permite uso comercial, pero no se han publicado evaluaciones de seguridad, sesgos ni robustez en producción.
-- El conjunto de datos Turkish-LLM-v10-Training requirió eliminar 34.460 de 144.022 filas (transcripciones de tool-call, system prompts embebidos, letras de canciones, respuestas truncadas o vacías y respuestas en inglés a preguntas en turco), lo que puede dejar sesgos residuales en el dominio turco.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para flujos automatizados que dependan de esas capacidades.
+
+- Tamaño pequeño: 338M de parámetros implican capacidad limitada de razonamiento, conocimiento factual y seguimiento de instrucciones complejas; el propio autor lo describe como modelo para experimentación, no como sustituto de asistentes generalistas grandes.
+- Riesgo de alucinación: al estar preentrenado en 9,63B de tokens y con 338M de parámetros, el conocimiento factual es escaso; puede inventar datos pese a incluir un conjunto de honestidad en el SFT.
+-楚国 de idioma: cobertura principal de turco e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea pobre.
+- Contexto limitado a 4.096 tokens; la atención híbrida acota la caché KV pero la ventana efectiva está acotada.
+- Licencia Apache-2.0: permite uso comercial, pero exige cumplir las obligaciones de la licencia (incluir aviso de copyright y licencia) y el modelo usa `trust_remote_code=True` con código propio en `modeling_eris.py` (Apache-2.0), lo que implica revisar dicho código antes de desplegarlo en producción.
+- Datos de entrenamiento: la limpieza de Turkish-LLM-v10-Training eliminó 34.460 de 144.022 filas; parte del contenido descartado incluía transcripciones de tool calls, prompts de sistema embebidos y solicitudes de letras de canciones y poemas; el detalle completo de la limpieza aparece truncado en la documentación disponible.
+- La cuantización ONNX int8 incrementa la pérdida en aproximadamente 0,1% y puede cambiar la redacción o el corte de las respuestas codiciosas respecto al modelo en PyTorch.
+- No hay datos de sesgos conocidos más allá de los implícitos en datasets web turcos e ingleses; se recomienda evaluar antes de uso en producción.
+- El modelo no documenta soporte de tool calling ni de agentes; no debe asumirse disponibilidad de estas capacidades.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/erenkocakgol/Eris-A0-Instruct
 - Modelo base: https://huggingface.co/erenkocakgol/Eris-A0-Base
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/erenkocakgol/Eris-A0
-- Repositorio GitHub (modelo, evaluación y demo): https://github.com/erenkocakgol/eris-a0
+- GitHub del proyecto (modelo, evaluación y demo): https://github.com/erenkocakgol/eris-a0
 - Perfil del autor: https://huggingface.co/erenkocakgol
 - Dataset CohereLabs/aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
 - Dataset ogulcanaydogan/Turkish-LLM-v10-Training: https://huggingface.co/datasets/ogulcanaydogan/Turkish-LLM-v10-Training

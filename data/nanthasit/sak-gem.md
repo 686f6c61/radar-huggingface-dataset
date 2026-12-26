@@ -1,102 +1,98 @@
 # Nanthasit/Sak-Gem
 
 ## Resumen
+Sak-Gem es un modelo de embeddings de frases (sentence transformer) publicado por el usuario Nanthasit en Hugging Face, obtenido mediante fine-tuning del modelo base google/embeddinggemma-300m. Proyecta frases y parrafos a un espacio vectorial denso de 768 dimensiones y esta pensado para tareas de similitud semantica (semantic textual similarity), busqueda semantica, minado de parafrasis, clasificacion y clustering.
 
-Sak-Gem es un modelo de embeddings de frases (sentence transformer) construido sobre `google/embeddinggemma-300m` y publicado por el usuario Nanthasit en Hugging Face. Convierte textos en vectores densos de 768 dimensiones con similitud coseno, pensados para similitud semantica, busqueda semantica, mineria de parafrasis, clasificacion y clustering. La arquitectura subyacente es Gemma 3 Text (`Gemma3TextModel`) con 302.863.104 parametros de pesos completos, una longitud maxima de secuencia de 2048 tokens y un cabezal de pooling por media seguido de dos capas densas (768 -> 3072 -> 768) sin sesgo y una normalizacion final.
+La ficha del autor lo describe explicitamente como un checkpoint experimental de comprobacion de cordura (*sanity check*), producido con una ejecucion de verificacion funcional de solo tres muestras y la metrica `dataset_size:3`, con el objetivo de validar la compatibilidad del pipeline de embeddings con embeddinggemma-300m. Para tareas de produccion en tailandes/ingles el propio autor redirige a otro de sus modelos, Nanthasit/sakthai-embedding-multilingual.
 
-El punto critico es que la propia model card lo declara explicitamente como un checkpoint experimental de verificacion funcional ("Experimental Sanity Check Checkpoint"): se genero a partir de una ejecucion de validacion con 3 muestras (`dataset_size:3`) para comprobar la compatibilidad del pipeline de embeddings con el modelo base. No es, por tanto, un modelo afinado para produccion. El autor remite para tareas reales en tailandes e ingles a `Nanthasit/sakthai-embedding-multilingual`.
-
-El modelo esta etiquetado como ingles (`en`), usa la libreria `sentence-transformers`, se distribuye bajo licencia Apache 2.0 y es compatible con Text Embeddings Inference y con endpoints de Hugging Face. Su relevancia practica es limitada: sirve como referencia de integracion del pipeline y como ejemplo de estructura de proyecto, no como modelo recomendado para desplegar.
+Aunque el modelo base Gemma 3 y ciertos self-checks del autor mencionan capacidades multilingues, la model card solo declara el idioma ingles (`language: en`) como soportado oficialmente. Su relevancia actual es, por tanto, limitada: sirve como referencia tecnica de integracion (formato sentence-transformers, salida normalizada de 768 dimensiones) y no como alternativa productiva a un embedding afinado con datos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SentenceTransformer sobre Gemma3TextModel (transformer de texto) + pooling por media + dos capas Dense (768 -> 3072 -> 768) + Normalize |
-| Parametros totales | 302.863.104 (pesos completos, segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (longitud maxima de secuencia) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 1.3 GB) |
-| Dimension de salida | 768 dimensiones |
-| Funcion de similitud | similitud coseno |
-| Modalidad | texto |
-| Libreria | sentence-transformers |
-| Modelo base | google/embeddinggemma-300m |
-| Pipeline | sentence-similarity |
+| Arquitectura | SentenceTransformer con backbone Gemma3TextModel (transformer de texto), pooling por media (mean) con `include_prompt: true`, dos capas Dense lineales sin sesgo (768→3072→768) y normalizacion L2 |
+| Parametros totales | 302.863.104 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (maxima secuencia de entrada) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | Ingles (`en`); se menciona un smoke check cross-lingual TH↔EN no verificado |
+| Licencia | Gemma Terms of Use (ai.google.dev/gemma/terms); la version inicial de la card decia Apache 2.0 por error |
+| Formato de pesos | safetensors |
+| Dimension de salida | 768 dimensiones, similaridad coseno |
+| Tamano del repositorio | 1,3 GB |
+| Libreria / pipeline | sentence-transformers; pipeline_tag: sentence-similarity (tags: feature-extraction, dense, text-embeddings-inference, endpoints_compatible) |
+| Funcion de perdida de entrenamiento | MultipleNegativesRankingLoss |
 
 ## Arquitectura y entrenamiento
+La arquitectura sigue el patron clasico de sentence-transformers: un modulo 0 con el encoder Gemma3TextModel en modo `feature-extraction` que devuelve `last_hidden_state`; un modulo 1 de pooling por media sobre tokens (`embedding_dimension: 768`, `include_prompt: True`); dos capas Dense lineales sin sesgo con funcion de activacion identidad que expanden a 3072 y vuelven a proyectar a 768 dimensiones; y un modulo 4 de normalizacion L2 final. Las representaciones resultantes se comparan con similaridad coseno.
 
-El modelo sigue el esquema estandar de `sentence-transformers`: un encoder transformer (`Gemma3TextModel`, tomado de `google/embeddinggemma-300m`) que produce `last_hidden_state`, una capa de pooling por media sobre las representaciones de tokens (incluyendo el prompt), dos capas densas lineales sin sesgo con funcion de activacion identidad (768 -> 3072 y 3072 -> 768) y una capa de normalizacion final. El resultado es un vector de 768 dimensiones normalizado, adecuado para similitud coseno.
-
-El entrenamiento se realizo con la perdida `MultipleNegativesRankingLoss` (referenciada en la model card con los articulos arXiv 1908.10084 y 1807.03748) y esta etiquetado como `generated_from_trainer`. El dato clave es el tamano del dataset de entrenamiento: 3 muestras. La model card describe el resultado como una ejecucion de verificacion funcional de 3 muestras para validar la compatibilidad del pipeline de embeddings con el modelo base, no como un ajuste destinado a mejorar la calidad de las representaciones. No se dispone de informacion sobre numero de tokens, composicion del dataset, ni sobre fases de RLHF o DPO.
+El entrenamiento se declara como `generated_from_trainer` con perdida `MultipleNegativesRankingLoss` y un conjunto de datos de tamano 3 (`dataset_size:3`). No hay informacion en la model card sobre numero de tokens de entrenamiento, composicion del dataset, numero de pasos ni si hubo etapas adicionales de ajuste. El autor advierte que el checkpoint procede de una verificacion funcional de tres muestras sobre embeddinggemma-300m (revision base 57c266a740f537b4dc058e1b0cda161fd15afa75) y que no es un modelo destinado a produccion.
 
 ## Capacidades
-
-- Generacion de embeddings de frases y parrafos de 768 dimensiones con similitud coseno.
-- Similitud semantica entre textos (semantic textual similarity).
-- Busqueda semantica y recuperacion de documentos por vectores.
-- Mineria de parafrasis y deteccion de duplicados semanticos.
-- Clasificacion y clustering de textos a partir de sus embeddings.
-- Extraccion de caracteristicas (`feature-extraction`) a partir de la salida del transformer.
-- Soporte de codificacion diferenciada de consultas y documentos (`encode_query` / `encode_document`), lo que permite pipelines de retrieval asimetricos.
-- Compatibilidad con Text Embeddings Inference y con endpoints de Hugging Face.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision, audio ni modo de razonamiento.
+- Extraccion de embeddings densos de 768 dimensiones para frases y parrafos de hasta 2048 tokens.
+- Similitud semantica entre textos (semantic textual similarity) mediante similaridad coseno sobre vectores normalizados.
+- Busqueda semantica y recuperacion de pasajes por vecindad de embeddings.
+- Minado de parafrasis y deteccion de duplicados semanticos.
+- Clasificacion y clustering de textos en el espacio de embeddings.
+- Compatibilidad con Text Embeddings Inference y con los endpoints de inferencia compatibles de Hugging Face.
+- Idiomas: solo se declara ingles; hay un unico smoke test cross-lingual tailandes↔ingles (coseno 0.6885) no verificado que no implica soporte oficial.
+- Cualquier capacidad generativa del backbone Gemma 3 (generacion de texto, razonamiento, codigo, tool calling, vision) no esta expuesta por este checkpoint, que solo produce embeddings del modulo sentence-transformers.
 
 ## Casos de uso
-
-- Verificacion de integracion del pipeline de embeddings: el caso de uso real para el que se creo el checkpoint. Sirve para comprobar que `sentence-transformers`, Text Embeddings Inference o un endpoint de Hugging Face cargan correctamente un modelo basado en `embeddinggemma-300m` y devuelven vectores de 768 dimensiones antes de desplegar el modelo afinado definitivo.
-- Pruebas de humo en CI/CD: al ser un checkpoint pequeno y con licencia Apache 2.0, puede integrarse en tests automatizados que validen la forma de salida `[n, 768]`, la normalizacion y la coherencia de las puntuaciones de similitud tras cambios en la libreria o en el entorno de inferencia.
-- Prototipado de busqueda semantica en ingles: con 2048 tokens de contexto y pooling por media, permite montar una demo de recuperacion sobre un corpus pequeno en ingles para validar la interfaz de la aplicacion antes de sustituir el modelo por el checkpoint de produccion.
-- Evaluacion comparativa de pipelines de retrieval: sirve como linea base de referencia para medir el efecto de cambiar el encoder, la estrategia de pooling o el formato de consulta/documento en un sistema de busqueda semantica.
-- Documentacion y ejemplos didacticos: la model card incluye un ejemplo completo con `encode_query`, `encode_document` y `model.similarity`, util para explicar el uso de modelos de embeddings con pooling y capas densas.
-- Deduplicacion de textos en conjuntos pequenos: la similitud coseno sobre vectores normalizados permite agrupar frases casi identicas en tareas de limpieza de datos, siempre que el volumen y la criticidad sean bajos.
-- No es adecuado para produccion en tareas tailandes o multilingues: para esos escenarios el autor remite a `Nanthasit/sakthai-embedding-multilingual`.
+- Validacion de pipeline de embeddings: el proposito declarado del checkpoint es comprobar que la integracion con sentence-transformers, Text Embeddings Inference o los endpoints compatibles de Hugging Face carga correctamente los pesos y devuelve vectores normalizados de 768 dimensiones.
+- Pruebas de integracion en CI: puede usarse como modelo ligero en tests automatizados que verifiquen el contrato de entrada/salida (secuencias de hasta 2048 tokens, salida de 768 dimensiones) antes de desplegar un embedding afinado en produccion.
+- Prototipos de busqueda semantica en ingles: con el self-check publicado (coseno 0.8641 para un par semanticamente cercano frente a 0.1825 para un par no relacionado) se puede montar una demo minima de indice vectorial para validar el esquema de almacenamiento y la metrica coseno.
+- Agrupacion exploratoria de documentos en ingles: las 768 dimensiones normalizadas permiten aplicar k-means o HNSW para comprobar el flujo de clustering o deduplicacion antes de sustituir el modelo por uno afinado.
+- Comparacion de baseline frente a modelos definitivos: sirve como referencia cuantitativa de partida (embeddinggemma-300m sin fine-tuning efectivo) al evaluar mejoras de modelos de la familia SakThai en tareas de recuperacion o parafrasis.
+- Educacion y reproduccion del flujo de entrenamiento: al documentarse la combinacion MultipleNegativesRankingLoss con tres muestras, es util como ejemplo minimo reproducible de como se construye y publica un sentence transformer derivado de embeddinggemma-300m con metadatos model-index.
 
 ## Benchmarks y rendimiento
+Los unicos datos disponibles son los self-checks declarados por el autor en el model-index, todos marcados con `verified: false` y generados por un cron local de inferencia (`.eval_results/sakgem-selfcheck-20261223T010544Z.yaml`). No son ejecuciones formales de MTEB ni están comparados con otros modelos.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (MTEB, STS, recuperacion) para este checkpoint, y su condicion de ejecucion de verificacion con 3 muestras hace que tales metricas carezcan de sentido.
+| Prueba (dataset local-cron) | Metrica | Valor | Notas |
+|---|---|---|---|
+| Sak-Gem live inference self-check 2026-12-23 | Similitud coseno, par EN semanticamente cercano | 0,8641 | Self-check, no verificado |
+| Sak-Gem unrelated-pair control 2026-12-23 | Similitud coseno, par EN deliberadamente no relacionado (control) | 0,1825 | Self-check, no verificado |
+| Sak-Gem cross-lingual smoke 2026-12-23 | Similitud coseno cross-lingual TH↔EN | 0,6885 | Self-check, no verificado |
+
+No se han publicado resultados de benchmarks (MMLU, MTEB, HumanEval u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el checkpoint completo ocupa aproximadamente 1,3 GB en el repositorio; en precision fp32 los 302,86 M de parametros equivalen a unos 1,2 GB de pesos, y en fp16/bf16 a unos 0,6 GB. Con activaciones y overhead de la libreria, el consumo realista se situa en torno a 1,5-3 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente. No requiere A100 ni H100; una RTX 3060, RTX 4060, RTX 4090 o incluso una GPU integrada con soporte adecuado pueden ejecutarlo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, y tambien en CPU para lotes pequenos.
-- Opciones de despliegue: `sentence-transformers` (libreria nativa), Text Embeddings Inference (TEI, etiqueta `text-embeddings-inference` en el Hub), endpoints de Hugging Face (`endpoints_compatible`), y exportacion a ONNX u otros formatos soportados por la libreria. No se indica soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un encoder de 300 M de parametros con secuencias de hasta 2048 tokens, el coste por lote es bajo, pero no hay mediciones publicadas.
+- VRAM estimada: con 302,9 millones de parametros en precision fp16 los pesos ocupan aproximadamente 0,6 GB; en fp32, en torno a 1,2 GB. Sumando activaciones para secuencias de hasta 2048 tokens, el consumo realista rondara 1-2 GB con un lote pequeno.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; funciona en T4, L4, A10 y en tarjetas consumer como RTX 3060, RTX 4070 o superiores.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM; en CPU tambien es viable para cargas por lotes moderadas.
+- Opciones de despliegue: sentence-transformers (biblioteca original), Text Embeddings Inference (el repo incluye el tag `text-embeddings-inference`), Hugging Face Inference Endpoints (tag `endpoints_compatible`) y, en principio, cualquier backend que cargue safetensors con arquitectura Gemma3TextModel.
+- Latencia y throughput: no disponible; no se publican medidas de latencia ni de tokens por segundo.
+- QAT/cuantizaciones: no se documentan variantes cuantizadas; el tag `gemma` y el formato safetensors permiten, en teoria, conversiones a otras precisiones, pero no estan verificadas por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de salida | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| Nanthasit/Sak-Gem | 302,86 M | 2048 tokens | 768 | ingles | Apache 2.0 | Checkpoint experimental de verificacion (3 muestras) |
-| google/embeddinggemma-300m | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Modelo base oficial de Google |
-| Nanthasit/sakthai-embedding-multilingual | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | tailandes e ingles (segun la model card) | no disponible en la informacion | Modelo recomendado por el autor para produccion |
-
-La comparativa relevante es directa: Sak-Gem no aporta mejoras sobre `google/embeddinggemma-300m`, ya que se entrena con 3 muestras y se declara como verificacion funcional. Frente a `Nanthasit/sakthai-embedding-multilingual`, el propio autor indica que este ultimo es la opcion para tareas de embeddings en tailandes e ingles en produccion. No hay datos de benchmarks que permitan comparar calidad entre los tres.
+| Modelo | Parametros | Contexto | Dimension salida | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| Nanthasit/Sak-Gem | 302.863.104 | 2048 tokens | 768 | Gemma Terms of Use | Checkpoint sanity check con dataset_size:3; solo ingles declarado; self-checks no verificados |
+| google/embeddinggemma-300m | No disponible en la informacion (modelo base) | No disponible en la informacion (base del modelo) | No disponible en la informacion | Gemma Terms of Use | Modelo base oficial del que deriva Sak-Gem; Sak-Gem es un fine-tuning de 3 muestras |
+| Nanthasit/sakthai-embedding-multilingual | No disponible | No disponible | No disponible | No disponible en la informacion | Recomendado por el propio autor para embeddings de produccion TH/EN en lugar de Sak-Gem |
+| Nanthasit/sakthai-context-3b-merged-v8.1 | 3B | No disponible | No aplica (modelo generativo) | No disponible en la informacion | Otra categoria (generativo con tool calling, BFCL v3 AST 86,5%), citado solo por proceder del mismo autor |
 
 ## Limitaciones y advertencias
-
-- Checkpoint experimental: la model card lo describe como una ejecucion de verificacion funcional de 3 muestras; no debe usarse en produccion.
-- Entrenamiento insuficiente: `dataset_size:3` con `MultipleNegativesRankingLoss` no produce un ajuste significativo; el comportamiento esperado es el del modelo base, no el de un modelo afinado.
-- Idioma: etiquetado unicamente como ingles (`en`); no hay soporte declarado de castellano ni de tailandes, pese a que el autor menciona tareas tailandes/ingles en el aviso.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de recuperacion erronea en busqueda semantica por la falta de ajuste y de evaluacion.
-- Sesgos: no se documentan sesgos conocidos; al heredar el encoder de `google/embeddinggemma-300m`, los sesgos del modelo base pueden persistir, pero no hay informacion disponible al respecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no obstante, la calidad del checkpoint desaconseja su uso comercial.
-- Caveat de despliegue: la model card incluye un ejemplo de codigo que carga `Nanthasit/my-embedding-gemma`, un identificador distinto del ID real del repositorio (`Nanthasit/Sak-Gem`); debe corregirse al integrarlo.
-- Sin cuantizaciones publicadas ni datos de latencia, no hay garantias de rendimiento en entornos de produccion.
-- La model card incluye una tabla promocional de otros modelos de la familia SakThai con puntuaciones BFCL v3 AST; esos datos corresponden a modelos de generacion y tool calling, no a este modelo de embeddings, y no deben interpretarse como metricas de Sak-Gem.
+- Checkpoint experimental: el autor lo etiqueta como "Experimental Sanity Check Checkpoint", resultado de una ejecucion de verificacion con 3 muestras. No debe emplearse en produccion.
+- Riesgo de sobreajuste extremo: con `dataset_size:3` y MultipleNegativesRankingLoss, la capacidad de generalizacion semantica esta practicamente sin demostrar; los self-checks publicados usan unicamente dos pares de control y un par cross-lingual.
+- Licencia: se rige por Gemma Terms of Use; la version inicial de la card indicaba Apache 2.0 por error. Cualquier uso comercial exige revisar las condiciones de Gemma Terms of Use.
+- Idiomas: la card declara solo ingles; no hay evidencia verificada de soporte en castellano ni en otros idiomas, y el smoke cross-lingual TH↔EN no esta verificado ni acompanado de evaluacion sistematica.
+- Evaluacion insuficiente: no hay resultados MTEB ni comparaciones contra otros embeddings; los valores de coseno declarados no constituyen benchmark reproducible.
+- Longitud de contexto limitada: 2048 tokens, insuficiente para documentos largos sin troceado previo.
+- Alucinacion y sesgos: no hay datos especificos publicados para este checkpoint; al derivar de embeddinggemma-300m, hereda los sesgos y limitaciones del modelo base, que no se detallan en la card.
+- Confusion de lenguajes no aplica porque el modelo no genera texto, pero si conviene advertir que el backbone Gemma 3 no se expone aqui: cualquier expectativa de generacion, razonamiento o tool calling es erronea para este artefacto.
+- Metadata inconsistente en el propio repo (por ejemplo, contadores de descargas en el badge distintos a los metadatos del Hub): conviene no fiarse de los badges de la card.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Nanthasit/Sak-Gem
+- Hugging Face (modelo): https://huggingface.co/Nanthasit/Sak-Gem
 - Modelo base: https://huggingface.co/google/embeddinggemma-300m
-- Modelo recomendado por el autor para produccion: https://huggingface.co/Nanthasit/sakthai-embedding-multilingual
-- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Documentacion de Sentence Transformers: https://sbert.net
-- Repositorio de Sentence Transformers: https://github.com/huggingface/sentence-transformers
-- Modelos con la libreria sentence-transformers: https://huggingface.co/models?library=sentence-transformers
-- Articulo arXiv sobre MultipleNegativesRankingLoss (1908.10084): https://arxiv.org/abs/1908.10084
-- Articulo arXiv 1807.03748: https://arxiv.org/abs/1807.03748
+- Modelo recomendado por el autor para produccion TH/EN: https://huggingface.co/Nanthasit/sakthai-embedding-multilingual
+- Leaderboard citado en la card: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Documentacion de Sentence Transformers: https://www.SBERT.net
+- Repositorio Sentence Transformers en GitHub: https://github.com/huggingface/sentence-transformers
+- Modelos sentence-transformers en Hugging Face: https://huggingface.co/models?library=sentence-transformers
+- Papers referenciados por los tags arXiv: https://arxiv.org/abs/1908.10084 y https://arxiv.org/abs/1807.03748

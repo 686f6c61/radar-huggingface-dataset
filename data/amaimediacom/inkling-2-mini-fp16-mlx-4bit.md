@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Inkling-2-Mini-FP16-MLX-4bit es una cuantizacion en 4 bits del modelo Inkling-2-Mini de thinkingmachines, empaquetada por AMAImediacom para su ejecucion en macOS sobre Apple Silicon mediante el framework MLX y Metal. Se trata de un modelo de la familia Inkling2Loop con arquitectura `Inkling2LoopForConditionalGeneration`, orientado a generacion condicional y tareas de traduccion o doblaje dentro de la plataforma NOESIS Professional Multilingual Dubbing Automation Platform (framework DHCF-FNO).
+Inkling-2-Mini-FP16-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Inkling-2-Mini de Thinking Machines, preparada por AMAImediacom para su ejecucion local en macOS sobre Apple Silicon (chips M1 y posteriores) mediante MLX y Metal. No se trata de una conversion generica BF16 a 4 bits: los pesos no cuantizados, escalas y sesgos conservan la precision del modelo original donde el convertidor de origen produjo FP16, mientras que los pesos cuantizados usan almacenamiento afin de 4 bits con descompresion al vuelo en MLX.
 
-El paquete conserva los pesos no cuantizados, escalas y sesgos en FP16 tal como los produjo la conversion original, y aplica cuantizacion afin de 4 bits con `group_size=16` sobre los pesos cuantizados, con descompresion en tiempo de ejecucion en MLX. El repositorio ocupa 17,3 GB repartidos en cuatro shards de safetensors. La ficha se publica sin datos verificados de parametros, contexto, licencia ni benchmarks, por lo que la evaluacion tecnica queda limitada a lo declarado en la model card.
+El modelo pertenece a la arquitectura Inkling2LoopForConditionalGeneration, segun la configuracion incluida, y la cuantizacion declarada en `config.json` es de 4 bits con `group_size=16`. El paquete pesa 16 GB repartidos en cuatro shards de safetensors, un tamano que encaja en equipos Apple con 32 GB o mas de memoria unificada, pero no en configuraciones mas modestas.
 
-La relevancia actual es acotada: se trata de un artefacto de cuantizacion local sin descargas ni likes registrados, cuya utilidad principal es permitir inferencia local en chips de la serie M de Apple sin disponer de GPU dedicada.
+Su relevancia es practica: ofrece una variante ejecutable con `mlx_lm` para portatiles y escritorios Mac sin acceso a GPUs dedicadas ni a entornos CUDA, y hereda la licencia Apache 2.0 del repositorio original. El modelo apenas tiene traccion (109 descargas y 0 likes en el momento de la consulta) y la informacion publicada sobre capacidades concretas es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Inkling2LoopForConditionalGeneration (familia Inkling2Loop); tipo de red no disponible |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no se debe inferir) |
+| Arquitectura | Inkling2LoopForConditionalGeneration (se desconoce si es transformer, MoE o hibrida; el tipo "loop" sugiere mecanismos de reutilizacion de capas, sin confirmar) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group_size=16 (MLX); pesos no cuantizados, escalas y sesgos en FP16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada del repositorio original thinkingmachines/Inkling-2-Mini) |
-| Formato de pesos | safetensors (4 shards), MLX; dtypes reales en cabeceras: BF16=24, F16=1148, F32=133, U32=250, U8=72 |
+| Tipos de cuantizacion | 4-bit affine, group_size=16; tensores no cuantizados, escalas y sesgos en FP16/BF16/FP32 segun el shard |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 (heredada de thinkingmachines/Inkling-2-Mini) |
+| Formato de pesos | safetensors (4 shards) y configuracion MLX (`mlx`, `hf_quant_config.json`) |
 
-Datos adicionales del paquete: tamano de carpeta 16 GB, tamano de repo 17,3 GB, 17 archivos de nivel superior, `config.json` con dtype `float16` y cuantizacion 4-bit, libreria `mlx`, fecha de creacion 2026-12-22, release original 2026-11-17, fecha de release declarada por el empaquetador 2026-11-21.
+Datos adicionales del paquete: 17 archivos en el directorio raiz, 16 GB de tamano de carpeta (19.2 GB de tamano de repo en Hugging Face), `config.json` con dtype `float16`, y recuento de dtypes en las cabeceras de safetensors: BF16=24, F16=1148, F32=133, U32=250, U8=72.
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura como `Inkling2LoopForConditionalGeneration` y la etiqueta `inkling2_loop`, lo que sugiere una variante con mecanismo de bucle o iteracion sobre capas, aunque no se detalla el tipo exacto de red (transformer, hibrida o SSM). No se proporciona informacion sobre numero de capas, dimensiones de atencion, cabezas, ni sobre el regimen de entrenamiento: no hay datos de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF, DPO o alguna fase de ajuste por preferencias.
+La unica informacion arquitectonica disponible procede de la configuracion del paquete: la clase `Inkling2LoopForConditionalGeneration`, integrada en la libreria `mlx`. El sufijo "Loop" y la tipologia "ConditionalGeneration" apuntan a un modelo con alguna forma de bucle o reutilizacion de bloques y con condicionamiento de entrada, pero no se publican numero de capas, dimension de atencion, tipo de atencion ni si emplea mezcla de expertos.
 
-La innovacion tecnica declarada es exclusivamente de empaquetado: cuantizacion 4-bit en MLX para Apple Silicon con descompresion en tiempo de ejecucion, manteniendo los tensores no cuantizados, escalas y sesgos en su precision original (FP16 en su mayoria, con presencia de BF16, F32, U32 y U8 en las cabeceras). El autor advierte explicitamente de que los tensores no son exclusivamente FP16 y que no se realizo ninguna conversion silenciosa de dtype. El modelo se enmarca en el framework DHCF-FNO (Deterministic Hybrid Control Framework for Frozen Neural Operators) de la plataforma NOESIS.
+No hay datos sobre el procedimiento de entrenamiento del modelo original: ni numero de tokens, ni composicion del dataset, ni si se aplico RLHF, DPO o cualquier otra fase de alineamiento. Tampoco se documenta en esta ficha si el modelo original incorpora vision, audio o solo texto; los archivos `processor_config.json` y los tags de pipeline ausente impiden confirmarlo. La cuantizacion si esta documentada: 4-bit affine con `group_size=16`, sin conversion silenciosa de dtypes, manteniendo los tensores no cuantizados en su precision de origen.
 
 ## Capacidades
 
-- Generacion condicional de texto y traduccion, segun el tipo de arquitectura `ForConditionalGeneration` y el uso declarado en `mlx_lm` para modelos causales o de traduccion.
-- Procesamiento de audio y voz, ya que la model card menciona `mlx_audio` y pipelines compatibles con MLX para modelos de habla y TTS.
-- Doblaje multilingue automatizado, contexto de uso declarado dentro de la plataforma NOESIS Professional Multilingual Dubbing Automation Platform.
-- Ejecucion local en macOS Apple Silicon (M1 y posteriores) mediante MLX / Metal.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (etiquetas think), vision, matematicas avanzadas: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva mediante el cargador `mlx_lm.load` y `generate`, segun la model card.
+- Plantilla de chat incluida (`chat_template.jinja`), lo que permite uso conversacional multi-turno en formatos compatibles con la plantilla del modelo original.
+- Candidato a uso en pipelines de audio o TTS segun la propia model card, que menciona cargadores `mlx_audio` para arquitecturas `Inkling2LoopForConditionalGeneration`, sin especificar si esto aplica a este checkpoint concreto.
+- Soporte de tool calling / function calling: no disponible.
+- Modo de razonamiento o etiquetas think: no disponible.
+- Capacidades multilingues: no disponibles (no se enumeran idiomas).
+- Vision, audio o capacidades multimodales: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Doblaje automatizado de contenido audiovisual: el modelo se integra en la plataforma NOESIS para generar y sincronizar locuciones traducidas; su empaquetado MLX permite ejecutar el pipeline completo en un Mac sin depender de servicios en la nube.
-- Traduccion local de subtitulos y guiones: con `mlx_lm` se puede cargar el modelo directamente y generar traducciones en un flujo por lotes sobre archivos de texto, manteniendo los datos en el equipo.
-- Prototipado de TTS y pipelines de voz: mediante `mlx_audio` y el loader correspondiente, el modelo puede servir como base para experimentos de sintesis de voz en local antes de escalar a produccion.
-- Investigacion de cuantizacion en Apple Silicon: el paquete documenta dtypes reales y estrategia de cuantizacion, por lo que es util como referencia reproducible para estudios comparativos de calidad 4-bit frente a FP16 en MLX.
-- Evaluacion de modelos de traduccion condicional en entornos sin GPU: un equipo con M1 Max o superior puede ejecutar inferencia sin tarjeta grafica dedicada, util en laboratorios con presupuesto de hardware limitado.
-- Integracion en aplicaciones de escritorio para macOS: el paquete no requiere GGUF ni una segunda copia del modelo, lo que simplifica el despliegue embebido en apps nativas que usen MLX como backend.
-- Generacion de borradores de guion y adaptacion de dialogos: el modelo puede producir variantes de texto condicionadas a un contexto previo, aunque no se dispone de datos sobre ventana de contexto para dimensionar el caso.
+- Inferencia local en portatiles Mac: cargar el paquete con `mlx_lm.load` en un Mac con Apple Silicon de 32 GB o mas de memoria unificada y ejecutar generacion de texto sin GPU dedicada ni CUDA.
+- Evaluacion comparativa de cuantizaciones: usar esta variante 4-bit frente al modelo base de Thinking Machines para medir degradacion de calidad frente a ahorro de memoria en tareas propias.
+- Prototipado de asistentes conversacionales en escritorio: la plantilla de chat incluida permite montar un bucle de conversacion multi-turno local dentro de una aplicacion macOS, sin enviar datos a la nube.
+- Investigacion sobre mecanismos "loop": si el modelo usa realmente reutilizacion de capas, este checkpoint facilita reproducir experimentos de coste computacional y profundidad efectiva en hardware consumer.
+- Despliegue en entornos sin CUDA: organizaciones con flotas Mac que necesitan ejecutar un LLM en local para documentos sensibles pueden usar MLX como runtime alternativo a llama.cpp o vLLM.
+- Banco de pruebas de pipelines de audio o dubbing: la model card vincula el paquete a la plataforma NOESIS de automatizacion de doblaje multilingue; puede emplearse como pieza de prueba en flujos `mlx_audio` si la arquitectura lo confirma.
+- Formacion y reproduccion academica: al ser Apache 2.0 y estar empaquetado en safetensors, sirve como base para experimentos de cuantizacion y estudios de precision numerica con mezclas de dtypes en un mismo checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, BLEU, WER ni de calidad de cuantizacion frente al modelo original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El repositorio ocupa 17,3 GB en disco y la carpeta del paquete 16 GB; como referencia orientativa, la inferencia en MLX con cuantizacion 4-bit suele requerir memoria unificada del orden del tamano de los pesos mas el overhead de activaciones, pero no se confirma en la informacion.
-- GPU recomendadas: Apple Silicon de la serie M (M1 y posteriores), con M1 Max citado explicitamente por el autor como objetivo. No se mencionan A100, H100 ni RTX.
-- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente; no aplica a GPU NVIDIA porque el formato es MLX.
-- Opciones de despliegue: `mlx_lm` (`mlx_lm.load` / `generate`) para modelos causales y de traduccion; `mlx_audio` o pipelines de audio compatibles con MLX para modelos de voz y TTS. No se requiere GGUF ni copia adicional del modelo.
-- Latencia y throughput: no disponibles.
+- VRAM equivalente: el paquete ocupa 16 GB en disco; en memoria unificada de Apple Silicon se necesita un margen adicional para el contexto KV, por lo que un Mac con 32 GB de RAM unificada es el minimo realista y 64 GB da holgura.
+- GPUs compatibles: exclusivamente Apple Silicon con Metal (M1, M1 Max, M2, M3, M4 y variantes), segun la model card, que menciona M1 Max como referencia; no es ejecutable en GPUs NVIDIA por el formato MLX.
+- Cabe en GPU consumer: si, en Mac consumer con 32 GB o mas de memoria unificada; no cabe en Mac de 16 GB ni en GPUs dedicadas de 12 GB sin conversion a otro formato.
+- Opciones de despliegue: `mlx_lm` para modelos de texto y `mlx_audio` para pipelines de audio/TTS; no requiere copia GGUF adicional. No es compatible directamente con vLLM, TGI ni Ollama sin reconvertir los pesos.
+- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: 16-19,2 GB segun se mida el directorio o el repositorio en Hugging Face.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de parametros, contexto ni rendimiento del modelo original Inkling-2-Mini ni de esta cuantizacion, por lo que no es posible construir una comparativa cuantitativa fiable. Como referencia estructural, la unica alternativa documentada en la informacion es el propio repositorio original `thinkingmachines/Inkling-2-Mini`, del que este paquete es una cuantizacion derivada:
+| Modelo | Parametros | Contexto | Cuantizacion | Runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Inkling-2-Mini-FP16-MLX-4bit (este) | no disponible | no disponible | 4-bit affine, group_size=16 | MLX (Apple Silicon) | Apache 2.0 | Hugging Face, 109 descargas |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | pesos originales | no disponible | Apache 2.0 | Modelo base en HF |
+| Alternativas comparables del mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Formato | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini (original) | no disponible | no disponible | Apache-2.0 | Hugging Face, thinkingmachines |
-| Inkling-2-Mini-FP16-MLX-4bit | safetensors MLX | 4-bit, group_size=16 | Apache-2.0 | Hugging Face, AMAImediacom |
-
-No se identifican otros modelos comparables en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar con modelos de la misma categoria y no se identifican en la informacion proporcionada alternativas equivalentes de Thinking Machines.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit introduce degradacion de calidad frente a FP16, aunque el autor afirma que preserva una calidad cercana al original; no se aportan mediciones que lo respalden.
-- Los tensores no son exclusivamente FP16 (hay BF16, F32, U32 y U8), lo que puede complicar la portabilidad a runtimes distintos de MLX.
-- El modelo esta empaquetado exclusivamente para macOS Apple Silicon y MLX; no es directamente utilizable en Linux, Windows o GPU NVIDIA sin reconversion.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano efectivo ni requisitos de memoria.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que impide evaluar su idoneidad en produccion.
-- La licencia Apache-2.0 se hereda del repositorio original; el autor remite al archivo `LICENSE` incluido. Conviene verificar los terminos antes de uso comercial.
-- El repositorio no registra descargas ni likes, y el autor declara que el empaquetado se financia mediante donaciones; no hay evidencia de validacion externa.
-- La model card incluye avisos sobre recursos de hardware del autor y enlaces de donacion que no deben interpretarse como informacion tecnica del modelo.
-- El paquete incluye un archivo `.DS_Store`, residuo de macOS sin relevancia tecnica.
+- Alcance unico Apple Silicon: al ser un formato MLX, no se puede usar en CUDA, en CPUs Linux ni en entornos Windows; requiere macOS con Apple Silicon.
+- Mezcla de dtypes: los tensores no son exclusivamente FP16; el propio autor advierte que las cabeceras contienen BF16, F16, F32, U32 y U8. No hay conversion silenciosa, pero el comportamiento numerico puede diferir del modelo base.
+- Riesgo de alucinacion: no cuantificado ni documentado; al no haber benchmarks publicados no existe evidencia de calidad tras la cuantizacion 4-bit.
+- Sesgos conocidos: no disponibles; no se documenta composicion del dataset ni evaluaciones de sesgo.
+- Idiomas: no se enumeran. La vinculacion con una plataforma de doblaje multilingue en la model card no acredita capacidad multilingue del checkpoint.
+- Licencia: Apache 2.0 heredada, pero sin garantia explicita por parte del empaquetador; los autores originales retienen los derechos sobre pesos y arquitectura.
+- Traccion minima y soporte: 109 descargas, 0 likes, sin informes de uso; el autor declara que las cuantizaciones se financian con donaciones, lo que hace incierto el mantenimiento a largo plazo.
+- Empaquetado en la nube con discos de una sola region: el paquete tiene 16 GB y una carga lenta desde Hugging Face; conviene descargar y conservar copia local.
+- Uso comercial: la licencia Apache 2.0 lo permite en principio, pero no se han publicado condiciones de uso responsables, evaluaciones de seguridad ni limitaciones de despliegue del modelo base.
+- El sufijo "FP16" del nombre no debe interpretarse como pureza de precision: es una generacion de paquetes, no una garantia de dtypes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AMAImediacom/Inkling-2-Mini-FP16-MLX-4bit
-- Repositorio original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Organizacion: https://www.amaimedia.com
-- X (Twitter): https://x.com/AMAImediacom
-- LinkedIn: https://www.linkedin.com/in/ilia-bolotnikov
-- Telegram: https://t.me/AMAImediacom
-- Boosty: https://boosty.to/amaimediacom
-- DonateX: https://donatex.gg/widgets/donation-goal/89bc59e8-b69c-467a-9aa0-5e1c3f8842d6
-- DonationAlerts: https://www.donationalerts.com/r/djbionicl
+- Repositorio del paquete: https://huggingface.co/AMAImediacom/Inkling-2-Mini-FP16-MLX-4bit
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Organizacion AMAImedia: https://www.amaimedia.com
+- Perfil del empaquetador: Ilia Bolotnikov (responsable del paquete NOESIS / AMAImedia)
+- Boosts y donaciones del autor (enlaces de la model card): boosty.to/amaimediacom, donatex.gg, donationalerts.com

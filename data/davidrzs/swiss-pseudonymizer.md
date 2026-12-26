@@ -2,76 +2,92 @@
 
 ## Resumen
 
-`davidrzs/swiss-pseudonymizer` es un repositorio publicado en Hugging Face por el usuario davidrzs bajo licencia Apache 2.0. Por el nombre del repositorio, se infiere que su proposito es la pseudonimizacion de datos, presumiblemente orientada al contexto suizo (posiblemente datos personales o documentos administrativos), aunque la model card no proporciona ninguna descripcion funcional que lo confirme.
+Swiss Pseudonymizer es un modelo de clasificación de tokens (NER) especializado en detectar datos personales identificativos en textos legales, judiciales y de administración pública suizos. Lo desarrolla el usuario davidrzs y se publica bajo licencia Apache 2.0 el 22 de diciembre de 2026. Su propósito es servir de barrera de privacidad antes de compartir documentos con un LLM externo, ayudando a cumplir el secreto oficial (*Amtsgeheimnis*) y la normativa suiza de protección de datos.
 
-La informacion disponible es minima: la model card solo contiene la declaracion de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El repositorio no registra descargas ni likes, y no tiene pipeline asignado, lo que sugiere un proyecto en estado inicial o sin publicacion formal.
+El modelo parte de `jhu-clsp/mmBERT-base`, una arquitectura ModernBERT multilingüe, y se ha afinado con datasets jurídicos suizos como `voilaj/swiss-caselaw`, `ZurichNLP/romansh-canton-laws` y `rcds/swiss_legislation`. Detecta seis categorías de entidades: `PERSON`, `ORG`, `ADDRESS`, `BIRTH_DATE`, `ID` y `NAME_REF`, cubriendo las cuatro lenguas nacionales suizas (alemán, francés, italiano y romanche) y el inglés.
 
-Dado que no se dispone de especificaciones tecnicas ni de documentacion funcional, esta ficha refleja unicamente los metadatos verificables del repositorio y marca como "no disponible" todos aquellos datos que no han sido publicados.
+Su relevancia radica en la combinación de un vocabulario podado a 73.887 tokens para las lenguas suizas, una ventana máxima de 512 tokens y exportaciones ONNX en FP16 (336 MB) e INT8 (169 MB) que permiten ejecutarlo íntegramente en local, incluso en el navegador vía WebAssembly, sin enviar datos sensibles fuera del dispositivo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parámetros totales | no disponible (derivado de `jhu-clsp/mmBERT-base`) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (máximo de secuencia) |
+| Tipos de cuantización | FP16 (ONNX) e INT8 dinámica por canal (ONNX) |
+| Idiomas soportados | alemán (`de`), francés (`fr`), italiano (`it`), romanche (`rm`), inglés (`en`); variantes suizas (`de-CH`, `fr-CH`, `it-CH`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (FP16 e INT8), con `tokenizer.json` y `decoding.json` |
+
+Datos adicionales: 6 categorías de entidad (`PERSON`, `ORG`, `ADDRESS`, `BIRTH_DATE`, `ID`, `NAME_REF`), vocabulario de 73.887 tokens, 13 logits de salida (B-/I- por clase más O), pipeline `token-classification`, librería `transformers.js`.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo basado en reglas, un modelo de clasificacion de entidades nombradas (NER) o cualquier otra aproximacion.
+El modelo se basa en `jhu-clsp/mmBERT-base`, una arquitectura ModernBERT (encoder transformer con atención eficiente y soporte nativo para secuencias largas en el modelo base, aquí limitado a 512 tokens en la aplicación). Se ha afinado como tarea de token classification con esquema BIO sobre seis categorías, lo que da lugar a 13 logits de salida (B- e I- de cada una de las seis clases más el tag O).
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. La unica informacion tecnica verificable es la licencia Apache 2.0 declarada en los metadatos y en el README.
+El entrenamiento combina tres datasets jurídicos suizos: `voilaj/swiss-caselaw`, `ZurichNLP/romansh-canton-laws` y `rcds/swiss_legislation`, lo que aporta cobertura del alemán suizo, francés, italiano y romanche en dominios judiciales y normativos. El repositorio incluye un fichero `decoding.json` con `{"o_bias": 0.0, "mask_bias": 2.0}`, que indica que la decodificación requiere combinar los logits B e I por clase mediante `logaddexp` y sumar un sesgo de 2,0 a la clase `PERSON` antes del argmax; esto sugiere que el checkpoint se afinó con un ajuste de umbral o bias para favorecer la recuperación de nombres. No se indica si hubo RLHF, DPO ni especificaciones sobre número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Por el nombre del repositorio, es plausible que el modelo este orientado a tareas de pseudonimizacion o anonimizacion de datos, pero no hay confirmacion tecnica en la model card.
-- No consta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se indica si dispone de modo de razonamiento (etiquetas think), vision, audio u otras modalidades.
+- Reconocimiento de entidades nombradas en seis categorías: `PERSON`, `ORG`, `ADDRESS`, `BIRTH_DATE`, `ID` y `NAME_REF`.
+- Detección de identificadores estructurados: teléfonos, correos electrónicos, IBAN, números AHV/AVS, UID y números de expediente pendientes (bajo la etiqueta `ID`).
+- Generación de etiquetas de anonimización listas para un componente determinista de sustitución por marcadores (`[PERSON_1]`, `[ORG_1]`, `[ADRESSE_1]`, etc.).
+- Soporte multilingüe para alemán (variante suiza), francés, italiano, romanche e inglés.
+- Capacidad de ejecución local en CPU, WebGPU o WASM mediante ONNX, con cuantización INT8 para entornos con memoria limitada.
+- Decodificación por ventanas solapadas (512 tokens con stride de 384) para textos largos, con opción de inferir en minúsculas para mensajes todo en mayúsculas.
+- No dispone de tool calling, generación de texto, razonamiento ni visión; es un modelo exclusivamente discriminatorio.
 
 ## Casos de uso
 
-No se pueden detallar casos de uso concretos con base en la informacion disponible, ya que la model card no describe la funcionalidad del modelo. A continuacion se enumeran escenarios hipoteticos que serian coherentes con el nombre del repositorio, pero deben considerarse no verificados:
-
-- Pseudonimizacion de documentos administrativos: si el modelo realiza sustitucion de entidades identificativas, podria aplicarse a expedientes que deban compartirse entre departamentos sin exponer datos personales.
-- Anonimizacion previa a entrenamiento de modelos: un pipeline de pseudonimizacion podria anteponerse a la ingestion de datos para reducir la exposicion de informacion personal en corpus de entrenamiento.
-- Cumplimiento normativo en contextos suizos: el nombre sugiere un enfoque adaptado a la legislacion suiza de proteccion de datos (LPD), aunque no hay documentacion que lo confirme.
-- Procesamiento de formularios y correspondencia: sustitucion de nombres, direcciones u otros identificadores en flujos de digitalizacion documental.
-- Preparacion de datasets para investigacion: generacion de versiones pseudonimizadas de conjuntos de datos compartidos entre instituciones.
-- Integracion en pipelines de ETL: aplicacion de una capa de pseudonimizacion antes de almacenar registros en bases de datos analiticas.
-
-Ninguno de estos casos esta respaldado por documentacion tecnica del repositorio; se indican unicamente como hipotesis derivadas del nombre.
+- Despseudonimización previa a prompts en LLM externos: procesar resoluciones judiciales suizas con el modelo antes de enviarlas a una API de terceros, sustituyendo nombres, organismos y direcciones por marcadores y preservando referencias normativas como `Art. 336 OR`.
+- Anonimización de expedientes de administración pública: aplicar el modelo a comunicaciones internas de cantones y municipios para eliminar nombres de ciudadanos, direcciones y números AHV/UID antes de su publicación o difusión.
+- Cumplimiento del secreto oficial (*Amtsgeheimnis*) en despachos de abogados: filtrar escritos de parte y dictámenes antes de compartirlos con peritos o contrapartes externas, manteniendo legibles las referencias a decisiones publicadas.
+- Procesado de corpus jurídicos abiertos: pseudonimizar bases de jurisprudencia antes de liberarlas o de usarlas en entrenamiento, aprovechando la etiqueta `NAME_REF` para no enmascarar nombres de leyes y autores citados.
+- Ejecución en el navegador de ciudadanos u organismos: servir el modelo vía transformers.js y WebAssembly en un portal para que el usuario limpie localmente un documento antes de enviarlo, sin que el texto abandone su dispositivo.
+- Pseudonimización previa a la gestión documental: integrar el detector en pipelines de digitalización (OCR → NER → sustitución) para procesar en lote expedientes históricos en alemán, francés, italiano y romanche.
+- Filtrado de datos en CMS de publicaciones oficiales: analizar automáticamente notas de prensa y resoluciones con teléfonos o correos incidentales para retirarlos antes de su publicación en portales institucionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: aproximadamente 336 MB en FP16 (variante `model_fp16.onnx`) y 169 MB en INT8 (variante `model_quantized.onnx`), sin contar el runtime de ONNX y el tokenizador (~4,9 MB).
+- GPU recomendadas: cualquier GPU moderna con soporte WebGPU para ejecución en navegador; en servidor, GPUs consumer como RTX 3060 o superiores sobran para el modelo, y no requiere A100/H100.
+- Cabe holgadamente en GPU consumer: la variante INT8 puede ejecutarse en CPU y en WebAssembly en navegadores estándar.
+- Opciones de despliegue: `onnxruntime` (Python), `transformers.js` (navegador), y en general cualquier runtime compatible con ONNX (ONNX Runtime Web, WebGPU, WASM).
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Ventana máxima de 512 tokens; para documentos más largos se recomienda ventana deslizante con stride de 384 y promediado de probabilidades.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la informacion proporcionada ningun modelo comparable ni se dispone de datos tecnicos del presente modelo que permitan establecer una comparacion.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swiss Pseudonymizer | no disponible (base mmBERT-base) | 512 tokens | de, fr, it, rm, en | Apache 2.0 | HF (ONNX, transformers.js) |
+| jhu-clsp/mmBERT-base | no disponible | no verificado | multilingüe | no disponible en esta búsqueda | HF |
+| Modelos NER genéricos multilingües (p. ej. de spaCy/Stanza) | variable | 512 aprox. | multilingüe | MIT/Apache o propietaria según caso | no disponible en esta búsqueda |
+
+No se dispone de datos suficientes en la información proporcionada para comparar rendimiento numérico con alternativas concretas; la diferenciación principal de Swiss Pseudonymizer es el enfoque específico en textos jurídicos y administrativos suizos y el soporte del romanche, ausente en la mayoría de los modelos NER multilingües genéricos.
 
 ## Limitaciones y advertencias
 
-- La model card no incluye descripcion funcional, por lo que no es posible evaluar sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- No se especifican idiomas soportados; no puede asumirse que el modelo cubra castellano, aleman, frances, italiano o romanche, pese al posible enfoque suizo.
-- La licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero al no existir documentacion tecnica no puede garantizarse la idoneidad del modelo para produccion.
-- El repositorio no registra descargas ni likes y no tiene pipeline asignado, lo que apunta a un proyecto sin validacion publica ni mantenimiento documentado.
-- No hay informacion sobre el formato de pesos ni sobre como cargar el modelo, lo que impide verificar su reproducibilidad.
-- Cualquier uso en un contexto de proteccion de datos requeriria una evaluacion independiente, dado que no existen metricas publicadas de precision o recall en tareas de pseudonimizacion.
+- Ningún detector automático capta todos los detalles identificativos: combinaciones de localidad, profesión y hechos del caso pueden reidentificar a una persona aunque se eliminen los nombres. El autor recomienda revisar cada salida.
+- La pseudonimización no garantiza anonimato; el mapeo de marcadores a valores originales debe tratarse como dato sensible y conservarse en local.
+- La decisión de qué ciudades, tribunales o autoridades permanecen visibles se delega al componente de postprocesado y a reglas deterministas, no al modelo; los municipios pequeños (<2.000 habitantes) se gestionan con una regla separada.
+- Contexto limitado a 512 tokens: documentos extensos requieren ventana deslizante (stride 384) y promediado, lo que introduce coste y posibles pérdidas en los bordes.
+- Sin el `mask_bias` de 2,0 en la clase `PERSON` y sin la combinación `logaddexp(B, I)`, el argmax simple pierde nombres; es obligatorio aplicar el esquema de decodificación del repositorio.
+- Para mensajes totalmente en mayúsculas, conviene inferir en minúsculas y mapear los spans de vuelta, por lo que el pipeline debe implementar ese paso.
+- No se han publicado evaluaciones comparativas ni métricas públicas en la información disponible, por lo que no se puede verificar la precisión frente a modelos alternativos.
+- Licencia Apache 2.0: permite uso comercial y modificación, con atribución y sin restricciones de copyleft; aun así, el uso en producción debe validar el comportamiento sobre el corpus propio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/davidrzs/swiss-pseudonymizer
+- Modelo en Hugging Face: https://huggingface.co/davidrzs/swiss-pseudonymizer
+- Demo en el navegador: https://huggingface.co/spaces/davidrzs/swiss-pseudonymizer
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset: https://huggingface.co/datasets/voilaj/swiss-caselaw
+- Dataset: https://huggingface.co/datasets/ZurichNLP/romansh-canton-laws
+- Dataset: https://huggingface.co/datasets/rcds/swiss_legislation

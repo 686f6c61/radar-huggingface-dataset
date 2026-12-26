@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "k3scat/Llama-3-ARDY-Lite-Qwen3-0.6B",
+  "slug": "k3scat-llama-3-ardy-lite-qwen3-0-6b",
+  "author": "k3scat",
+  "url": "https://huggingface.co/k3scat/Llama-3-ARDY-Lite-Qwen3-0.6B",
+  "created_at": "2026-12-25T22:28:20.000Z",
+  "updated_at": "2026-12-25T22:41:43.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "ardy",
+    "text-to-motion",
+    "text-encoder",
+    "distillation",
+    "feature-extraction",
+    "en",
+    "dataset:nvidia/SEED-Timeline-Annotations",
+    "base_model:Qwen/Qwen3-Embedding-0.6B",
+    "base_model:finetune:Qwen/Qwen3-Embedding-0.6B",
+    "license:llama3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 616762368,
+  "parameters_human": "616.8M",
+  "storage_bytes": 1302055822,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-Embedding-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

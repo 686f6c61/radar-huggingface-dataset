@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Spellbreak - On the Future of Spellbreak - Steam News",
-      "url": "https://store.steampowered.com/news/app/1399780/view/3361394361464275094",
-      "snippet": "Aug 19, 2022 · After more than four years of elemental magic and spell combinations, we’ve made the decision to end development …"
-    },
-    {
-      "title": "Elemental Fracture – The Hollow Lands still beckon, Breaker.",
-      "url": "https://elefrac.com/",
-      "snippet": "Our mission is simple: keep Spellbreak alive and growing. We're a group of volunteers who rebuilt the game's online services, so you …"
-    },
-    {
-      "title": "Spellbreak - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Spellbreak",
-      "snippet": "Spellbreak was a free-to-play, class-based third-person shooter video game developed by Proletariat for Microsoft Windows, …"
-    },
-    {
-      "title": "Spellbreak Has Arrived - Epic Games Store",
-      "url": "https://store.epicgames.com/news/spellbreak-out-now?lang=en-US",
-      "snippet": "Sep 3, 2020 · After 36 major patches (and countless minor ones), with 60,000 words of notes, hundreds of thousands of matches, …"
-    },
-    {
-      "title": "Spellbreak- Community Version by sbcommunity",
-      "url": "https://sbcommunity.itch.io/spellbreak-community-version",
-      "snippet": "In order to help memorialize Spellbreak and allow players to continue to enjoy the Hollow Lands, we created a standalone version …"
-    }
-  ]
+  "sources": []
 }
