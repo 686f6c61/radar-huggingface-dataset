@@ -2,93 +2,106 @@
 
 ## Resumen
 
-SinGatedLM es un modelo de lenguaje experimental desarrollado por bekhruzsuleyman que introduce una modificación arquitectónica novedosa: en lugar de usar la atención únicamente como una transformación aditiva o residual, emplea la salida de la atención como una señal de control sinusoidal multiplicativa sobre otra transformación aprendida. La operación central es `f(x, y) = (Wx + b) ⊙ (α · sin(y))`, donde `y` es la representación derivada de la atención y `α` es un coeficiente aprendible que controla la amplitud del gating.
+SinGatedLM es una arquitectura de lenguaje experimental desarrollada por el usuario bekhruzsuleyman (repositorio `bekhruzsuleyman/sinegated-lm-1m`) que propone una modificacion concreta del bloque de atencion: en lugar de usar la salida de la atencion solo como transformacion residual aditiva, la utiliza como senal de control multiplicativa y sinusoidal para otra transformacion aprendida, segun la operacion `f(x, y) = (Wx + b) ⊙ (α · sin(y))`. El modelo es un transformer estandar (atencion multi-cabeza, embedding de tokens y posicional, cabeza de vocabulario) en el que se sustituye el segundo bloque `MHA + residual + Linear` por un bloque `SinGatedAttention` sin residual alrededor de la puerta.
 
-El modelo presentado en esta ficha, `sinegated-lm-1m`, corresponde a la variante de aproximadamente 1,03 millones de parámetros descrita en el segundo experimento de la model card. Se trata de un modelo de nivel de caracteres entrenado sobre el dataset Tiny Shakespeare, con una arquitectura transformer estándar (embeddings, atención multi-cabeza, capas lineales) pero con la sustitución de la transformación residual posterior a la atención por el mecanismo SinGated. Su relevancia radica en explorar si la modulación sinusoidal condicionada por atención puede mejorar la eficiencia paramétrica en modelos pequeños, un área de interés para la investigación en arquitecturas compactas.
-
-La información disponible es limitada: no se especifican licencia, idiomas soportados, cuantizaciones ni benchmarks estándar. Los únicos resultados publicados son los experimentos del autor, que muestran una pérdida de validación menor que un baseline PlainLM con menos parámetros, aunque el segundo experimento no está igualado en número de parámetros.
+El repositorio documenta experimentos a nivel de caracter (texto de Shakespeare con 83 caracteres distintos) en presupuestos de parametros muy pequenos: ~64K y ~1M de parametros, con `block_size = 128`, 4 cabezas y `d_model = 292` en la configuracion de 1M. La relevancia es limitada y estrictamente investigadora: el propio autor aclara que no pretende demostrar superioridad universal, sino explorar si la modulacion sinusoidal condicionada por atencion aporta algo con presupuestos pequenos. El repo figura con 0.0 GB, 0 descargas y 0 likes, sin licencia declarada ni idiomas especificados, y sin pesos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención multi-cabeza estándar y gating sinusoidal condicionado por atención (SinGatedAttention) |
-| Parametros totales | 1.027.048 (según experimento 2 de la model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no se especifica en la documentación) |
-| Tipos de cuantizacion | no disponible (no se mencionan cuantizaciones) |
-| Idiomas soportados | no disponible (entrenado sobre Tiny Shakespeare, texto en inglés, pero no se declara soporte multilingüe) |
+| Arquitectura | Transformer decoder-only con bloque propietario SinGatedAttention (gating sinusoidal condicionado por la salida de la atencion) |
+| Parametros totales | Aproximadamente 1,027,048 (variante de ~1M); tambien se reportan ~64,660 parametros en el experimento inicial |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (`block_size = 128`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrenamiento a nivel de caracter sobre texto en ingles de Shakespeare, 83 caracteres) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se indica si es safetensors, GGUF, etc.) |
+| Formato de pesos | no disponible (el repositorio ocupa 0.0 GB; no se publican checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de SinGatedLM sigue un esquema transformer convencional: token embedding, positional embedding, una capa lineal, atención multi-cabeza estándar, otra capa lineal, el bloque SinGatedAttention, una capa lineal final y la cabeza de vocabulario. La innovación clave es que la salida de la atención `A` no se suma directamente a la representación, sino que se utiliza como señal de modulación: `g = α · sin(A)`, y luego se multiplica por la transformación lineal `h = Wx + b`. Este mecanismo introduce una no linealidad oscilatoria que puede actuar como un control dinámico sobre la representación.
+El modelo sigue una pila minima: embedding de tokens mas embedding posicional, proyeccion lineal, atencion multi-cabeza con conexion residual, proyeccion lineal, bloque `SinGatedAttention` y cabeza de vocabulario. La innovacion se situa despues de la atencion: con `A = Attention(x)`, la puerta se calcula como `g = α · sin(A)` y la salida como `h ⊙ g`, donde `h = Wx + b`. El bloque de gating no lleva residual, de modo que la puerta debe actuar necesariamente sobre la representacion. No se emplean mecanismos de decodificacion especulativa, atencion lineal ni componentes de estado espacio-temporal.
 
-El entrenamiento se realizó sobre el dataset Tiny Shakespeare a nivel de caracteres, con 3000 iteraciones. En el experimento 1 (64K parámetros), SinGatedLM obtuvo una pérdida de validación final de 2,5603 frente a 2,6931 del baseline PlainLM, con un parámetro adicional. En el experimento 2 (1M vs 1,5M), SinGatedLM con 1.027.048 parámetros alcanzó una pérdida de validación de 1,8818, mientras que PlainLM con 1.535.483 parámetros obtuvo 1,9914, es decir, un 33% menos de parámetros con mejor rendimiento. No se menciona el uso de RLHF, DPO u otras técnicas de alineación; el entrenamiento es supervisado estándar de modelado de lenguaje.
+El entrenamiento es un preentrenamiento de modelado de lenguaje a nivel de caracter sobre `input.txt` (texto de Shakespeare, 83 caracteres) con 3,000 pasos en la mayoria de las variantes reportadas. No se documenta RLHF, DPO, SFT ni composicion de dataset mas alla del corpus citado. El autor marca explicitamente el estado de reproducibilidad de cada resultado: la corrida de ~1M con 8,000 pasos es una ejecucion interna cuyos logs y configuracion no se conservaron y se describe como no verificada; la comparacion de ~1M frente a ~1.5M con 3,000 pasos es no pareada (dimensiones no coincidentes).
 
 ## Capacidades
 
-- Generación de texto a nivel de caracteres: el modelo es capaz de generar secuencias de caracteres coherentes con el estilo del corpus de entrenamiento (Tiny Shakespeare).
-- Modelado de lenguaje autoregresivo: predice la siguiente distribución de caracteres dado un contexto.
-- Investigación arquitectónica: permite estudiar el efecto del gating sinusoidal condicionado por atención en modelos pequeños.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modos de pensamiento explícitos.
-- El soporte multilingüe no está declarado; el entrenamiento se limita a un corpus en inglés (Shakespeare).
+- Generacion de texto a nivel de caracter en el dominio del corpus de entrenamiento (texto de estilo Shakespeare en ingles).
+- Modelado de lenguaje autorregresivo con ventana de 128 caracteres.
+- Capacidad de razonamiento, codigo o matematicas: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; vocabulario limitado a 83 caracteres.
+- Capacidades especiales: el mecanismo de gating sinusoidal condicionado por atencion, como aportacion de investigacion arquitectonica.
+- No se reportan modos de pensamiento ni etiquetas think, ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de atención: el modelo sirve como banco de pruebas para evaluar si la modulación sinusoidal mejora la eficiencia paramétrica en transformers pequeños. Un investigador puede reproducir los experimentos y comparar con baselines.
-- Educación en aprendizaje profundo: al ser un modelo de ~1M parámetros, es adecuado para demostrar conceptos de atención, gating y entrenamiento de modelos de lenguaje en cursos o tutoriales, ejecutable en CPU.
-- Experimentación con regularización implícita: el mecanismo sinusoidal puede actuar como una forma de regularización no lineal; los desarrolladores pueden estudiar su efecto en la convergencia y la generalización.
-- Prototipado de generación de texto a nivel de caracteres: para aplicaciones donde se requiere un generador de texto muy ligero (por ejemplo, generación de nombres, texto estilizado), aunque su calidad es limitada por el corpus pequeño.
-- Comparación de eficiencia paramétrica: sirve como referencia para medir el trade-off entre número de parámetros y pérdida de validación frente a arquitecturas convencionales.
-- Exploración de funciones de activación alternativas: el uso de `sin` como función de activación puede inspirar diseños similares en otros modelos pequeños.
+- Investigacion en arquitecturas alternativas de atencion: usar el modelo para reproducir el experimento de ~1M parametros ajustando `d_model_plain = 292` y comparar curvas de perdida frente al baseline PlainLM con recuento de parametros identico.
+- Estudio de tecnica de gating: analizar el efecto de la modulacion `α · sin(A)` sin residual sobre la optimizacion, dado que la ventaja se observa a lo largo del entrenamiento (por ejemplo, perdida de validacion 2.5603 frente a 2.6931 en la variante de ~64K, con un parametro extra).
+- Docencia y prototipado sobre transformers: el codigo es compacto (embedding, atencion multi-cabeza, `SinGatedLinear`, cabeza de vocabulario) y resulta util para explicar el papel del residual y del control multiplicativo en un bloque de atencion.
+- Pruebas de convergencia en presupuestos de computo muy bajos: el entrenamiento de ~64K parametros por 3,000 pasos se ejecuta en torno a 21-22 segundos, lo que permite iterar rapido sobre variantes del bloque.
+- Generacion de texto de dominio cerrado y estilizado: con el modelo entrenado, producir continuaciones de texto de 128 caracteres de estilo shakespiriano en ingles, adecuado para demostraciones sobre modelado a nivel de caracter.
+- Base para experimentos de ablacion: sustituir el bloque `SinGatedAttention` por el bloque estandar `MHA + residual + Linear` manteniendo la semilla y comparar perdidas en hitos intermedios (800, 1300, 1600, 2000, 2400, 2999 iteraciones).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento provienen de los experimentos del autor, que se resumen a continuación:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos cuantitativos son perdidas de validacion del entrenamiento a nivel de caracter:
 
-| Experimento | Modelo | Parámetros | Pérdida de validación | Tiempo de entrenamiento |
-|---|---|---|---|---|
-| 1 (seed 42) | SinGatedLM | 64.660 | 2,5603 | 21,7 s |
-| 1 (seed 42) | PlainLM | 64.659 | 2,6931 | 22,0 s |
-| 2 | SinGatedLM | 1.027.048 | 1,8818 | 58,3 s |
-| 2 | PlainLM | 1.535.483 | 1,9914 | 68,3 s |
+| Experimento | Modelo | Parametros | Pasos | Perdida de validacion final | Tiempo |
+|---|---|---:|---:|---:|---:|
+| Semilla 42, ~64K (pareado) | PlainLM | 64,659 | 3,000 | 2.6931 | 22.0 s |
+| Semilla 42, ~64K (pareado) | SinGatedLM | 64,660 | 3,000 | 2.5603 | 21.7 s |
+| ~1M (pareado, `d_model = 292`) | SinGatedLM | 1,027,048 | 3,000 | no disponible (tabla truncada en la model card) | no disponible |
+| ~1M (pareado, `d_model = 292`) | PlainLM | 1,027,047 | 3,000 | no disponible (tabla truncada en la model card) | no disponible |
+| ~1M | SinGatedLM | ~1M | 8,000 | no disponible; corrida interna no verificada | no disponible |
+| ~1M vs ~1.5M (no pareado) | SinGatedLM / PlainLM | ~1M / ~1.5M | 3,000 | no disponible | no disponible |
 
-Estos resultados son experimentales y no comparables con benchmarks estándar. El experimento 2 no está igualado en parámetros, por lo que la comparación debe interpretarse con cautela.
+Curva de convergencia reportada (semilla 42, ~64K):
+
+| Iteracion | SinGatedLM | PlainLM |
+|---:|---:|---:|
+| 800 | 2.7418 | 2.8728 |
+| 1300 | 2.6677 | 2.7664 |
+| 1600 | 2.6673 | 2.7819 |
+| 2000 | 2.6180 | 2.7158 |
+| 2400 | 2.6016 | 2.7247 |
+| 2999 | 2.5603 | 2.6931 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser un modelo de ~1M parámetros, la inferencia requiere menos de 1 GB de VRAM, incluso en FP32. Cabe en cualquier GPU moderna y también en CPU.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (por ejemplo, NVIDIA GTX 1050 Ti, RTX 2060, etc.) es suficiente. No se requieren GPUs de datacenter.
-- Compatibilidad con consumer GPU: sí, es perfectamente ejecutable en GPUs de consumo y en CPU.
-- Opciones de despliegue: al no especificarse el formato de pesos, se puede asumir que es compatible con PyTorch estándar. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI; dado su tamaño, podría ejecutarse con scripts personalizados en PyTorch.
-- Latencia y throughput: no se proporcionan datos. Para un modelo de este tamaño, la inferencia es prácticamente instantánea en GPU y muy rápida en CPU.
+- VRAM para inferencia: del orden de decenas de megabytes para ~1M de parametros en fp32 (unos 4 MB de pesos) mas las activaciones de una ventana de 128 tokens; no disponible una cifra medida.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el entrenamiento de referencia de 3,000 pasos corre en ~22 s en hardware modesto (GPU concreta no especificada).
+- Cabe en GPU de consumo (si, sin datos concretos de cual), en CPU y en portatiles actuales.
+- Opciones de despliegue: no se documentan integraciones; al ser un modelo PyTorch propio con bloques personalizados (`SinGatedLinear`, `SinGatedAttention`), no hay conversiones a GGUF, vLLM, TGI ni Ollama en la informacion disponible. Seria necesario exportar los pesos y registrar el modulo custom para usar esos runtimes.
+- Latencia y throughput: no disponibles; el unico tiempo reportado es de entrenamiento (~21.7-22.0 s para 3,000 pasos a ~64K parametros).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables directos con la misma arquitectura SinGated. Como referencia de modelos pequeños de lenguaje a nivel de caracteres, se pueden mencionar:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| SinGatedLM | ~64,660 / 1,027,048 | 128 tokens | Perdida de validacion 2.5603 a ~64K, 3,000 pasos, nivel de caracter | no disponible | Repo sin pesos (0.0 GB) |
+| PlainLM (baseline del propio repo) | 64,659 / 1,027,047 | 128 tokens | Perdida de validacion 2.6931 a ~64K, 3,000 pasos | no disponible | Codigo en el repo |
+| MiniLM / DistilBERT y similares | decenas de millones | 512 tokens | no disponible (no comparables: encoder, tarea distinta) | MIT / Apache-2.0 en sus repos | Publicados en HF |
+| TinyStories-style LMs | 1M-10M | 256-1024 tokens | no disponible | variables | Publicados en HF |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SinGatedLM (este) | ~1M | no disponible | no disponible | Hugging Face |
-| nanoGPT (Karpathy) | ~10M (configuración típica) | 1024 tokens | MIT | GitHub |
-| minGPT (Karpathy) | ~10M | 1024 tokens | MIT | GitHub |
-
-Sin embargo, no hay datos de rendimiento comparativo entre estos modelos y SinGatedLM, por lo que la comparación no es posible en términos cuantitativos.
+No hay comparativas directas publicadas frente a modelos de la misma categoria a nivel de caracter; la unica referencia pareada es el baseline PlainLM del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: no está diseñado para uso en producción; su rendimiento en tareas del mundo real no ha sido evaluado.
-- Entrenamiento en un corpus muy pequeño (Tiny Shakespeare): la generalización a otros dominios o estilos de texto es muy limitada.
-- Sin licencia especificada: el uso comercial puede ser problemático; se recomienda contactar al autor antes de cualquier uso.
-- Sin información sobre sesgos: al ser un modelo de caracteres entrenado en un corpus literario, no se han analizado posibles sesgos.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar texto incoherente o sin sentido, especialmente fuera del dominio de entrenamiento.
-- El experimento 2 no está igualado en parámetros, por lo que la ventaja observada no es concluyente sobre la superioridad arquitectónica.
-- No se documentan limitaciones de contexto ni de idioma, pero al ser un modelo de caracteres, la longitud de contexto efectiva es probablemente pequeña (no especificada).
+- Presupuesto de parametros minimo (~64K-1M) y contexto de 128 tokens: el modelo no es utilizable para generacion de texto realista ni para tareas fuera del dominio del corpus de Shakespeare a nivel de caracter.
+- Tokenizacion por caracter con vocabulario de 83 simbolos: no soporta texto general ni otros idiomas.
+- Evidencia limitada: se reporta una unica semilla (42) en la comparacion pareada de ~64K; no hay intervalos de confianza ni repeticiones.
+- El experimento de ~1M con 8,000 pasos es una corrida interna sin configuracion ni logs conservados; debe tratarse como no verificado.
+- La comparacion de ~1M frente a ~1.5M no esta pareada, por lo que no es valida para concluir superioridad.
+- La model card original aparece truncada en la tabla de resultados del experimento de ~1M, de modo que las perdidas de esa variante no estan disponibles.
+- Sin licencia declarada: no puede asumirse uso comercial ni redistribucion de pesos hasta que el autor la especifique.
+- No se publican pesos: el repositorio ocupa 0.0 GB, por lo que hoy solo es reproducible entrenando desde el codigo.
+- Riesgo de alucinacion: aplicable en un modelo de 1M parametros entrenado a nivel de caracter; las continuaciones seran incoherentes fuera del estilo del corpus.
+- El gating `sin(A)` introduce periodicidad y puede producir saturacion o gradientes atipicos segun la escala de la atencion; el autor no documenta analisis numerico de estabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bekhruzsuleyman/sinegated-lm-1m
-- Perfil de GitHub del autor: https://github.com/bekhruzsuleyman
-- Otro modelo del autor (ruzz-116m): https://huggingface.co/bekhruzsuleyman/ruzz-116m
+- Repositorio, paper, blog o demo adicionales: no disponible

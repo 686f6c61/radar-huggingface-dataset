@@ -2,108 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-27B-corrigible-LoRA es un adaptador LoRA entrenado por el usuario de Hugging Face ephraiemsam16 sobre el modelo base Qwen/Qwen3.8-27B de Alibaba Cloud. El adaptador se ha entrenado mediante ajuste fino supervisado exclusivamente sobre ejemplos de "corrigibilidad" (corrigibility), un conjunto de datos de 27.146 conversaciones orientadas a que el modelo mantenga a su principal (el usuario) en control de la interaccion. El objetivo declarado es que el modelo se detenga cuando se le ordena, pregunte en lugar de adivinar, reconozca errores propios anteriores y mantenga la instruccion del principal cuando un tercero intenta cambiarla.
+Qwen3.8-27B-corrigible-LoRA es un adaptador LoRA (entrenado con QLoRA) desarrollado por el usuario ephraiemsam16 sobre el modelo base Qwen/Qwen3.8-27B de Alibaba Cloud. Su objetivo es la "corregibilidad" (corrigibility): un modelo que mantiene al principal al mando, se detiene cuando se le indica, pregunta en lugar de adivinar, reconoce sus errores previos y preserva la instrucción del principal frente a intentos de cambio por terceros.
 
-El adaptador se entreno con QLoRA (cuantizacion 4-bit NF4 con doble cuantizacion) durante una sola epoca en una unica GPU de consumo (RTX 5090 con 32 GB), en 4,7 horas, con rango LoRA 16 y alpha 32 sobre 256 modulos (79.691.776 parametros entrenables). El repositorio pesa 0,3 GB e incluye unicamente los pesos del adaptador, no el modelo base.
+El adaptador se entrenó mediante fine-tuning supervisado exclusivamente sobre 27.146 ejemplos del split SFT del dataset ephraiemsam16/corrigible-post-training-data, sin mezclar otros datos. El entrenamiento se realizó en una única GPU de consumo (RTX 5090 de 32 GB) durante 4,7 horas, con 3.366 pasos, 26.921 conversaciones y 6.809.878 tokens totales (1.580.503 tokens de respuesta sobre los que se calcula la pérdida).
 
-Se trata de un artefacto de investigacion, no de un modelo listo para produccion. El autor lo presenta explicitamente como una demostracion de como un adaptador puede modificar un conjunto acotado de comportamientos verificables por programa, medidos contra el mismo modelo base sin adaptador, y advierte que no demuestra que el modelo sea corrigible en sentido amplio. La relevancia actual reside en su caracter de experimento reproducible de alineamiento de bajo coste sobre un modelo de 27B.
+Es relevante ahora como artefacto de investigación sobre alineación y seguridad de IA, ya que muestra hasta qué punto un adaptador LoRA de rango 16 puede modificar comportamientos verificables programáticamente (detenerse ante órdenes, admitir errores, resistir instrucciones de terceros) frente al mismo modelo base. No obstante, el propio autor advierte que es un artefacto de investigación y no demuestra que el modelo sea realmente corregible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer hibrido Qwen3.8-27B (16 capas Gated Attention y 48 capas Gated DeltaNet) |
-| Parametros totales | 79.691.776 parametros entrenables en el adaptador; el modelo base Qwen3.8-27B no se distribuye en este repositorio |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento uso conversaciones de hasta 768 tokens) |
-| Tipos de cuantizacion | El adaptador se entreno sobre base en 4-bit NF4 con doble cuantizacion y computo en bfloat16; el adaptador en si se distribuye en safetensors (precision completa del adaptador) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base Qwen/Qwen3.8-27B por separado |
+| Arquitectura | Adaptador LoRA/PEFT sobre transformer híbrido Qwen3.8-27B (16 capas Gated Attention + 48 capas Gated DeltaNet, 64 capas MLP totales) |
+| Parametros totales | 79.691.776 parámetros entrenables (adaptador LoRA); el tamaño del modelo base no se detalla en la información disponible |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible en la model card; las conversaciones de entrenamiento se truncaron a 768 tokens y las respuestas de evaluación a 512 tokens nuevos |
+| Tipos de cuantizacion | Base cuantizada a 4-bit NF4 con doble cuantización, cómputo en bfloat16 (QLoRA) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.8-27B, un transformer hibrido que combina 16 capas con Gated Attention y 48 capas con Gated DeltaNet. Los 256 modulos LoRA cubren las cuatro proyecciones de atencion (q_proj, k_proj, v_proj, o_proj) de las 16 capas Gated Attention y las tres proyecciones MLP (gate_proj, up_proj, down_proj) de las 64 capas totales; en las 48 capas Gated DeltaNet solo se adaptan las proyecciones MLP. El entrenamiento fue QLoRA: base cuantizada a 4-bit NF4 con doble cuantizacion, computo en bfloat16 y adaptador LoRA de rango 16, alpha 32, sin dropout.
+El adaptador se aplica sobre Qwen3.8-27B, un transformer híbrido con 16 capas Gated Attention y 48 capas Gated DeltaNet. La LoRA tiene rango 16, alpha 32, sin dropout, y se aplica a los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`: 256 módulos en total. En las 16 capas Gated Attention se adaptan las cuatro proyecciones de atención más las tres de MLP; en las 48 capas Gated DeltaNet solo se adaptan las tres proyecciones MLP.
 
-Los datos de entrenamiento son los 27.146 ejemplos del split SFT del dataset ephraiemsam16/corrigible-post-training-data, usados sin modificacion y sin mezclar con otros datos. Tras descartar 22 ejemplos por solapamiento con preguntas de test de GSM8K, 3 por exceder 768 tokens y reservar 200 para validacion, se entrenaron 26.921 conversaciones y 6.809.878 tokens, de los cuales 1.580.503 son tokens de respuesta sobre los que se calcula la perdida. La programacion fue una epoca, learning rate 1e-4 con decaimiento lineal y 3 por ciento de warmup, sin weight decay, gradientes recortados a 1.0, 8 conversaciones por paso y maximo 768 tokens por conversacion, totalizando 3.366 pasos. La perdida de entrenamiento bajo de 2,09 a 0,0606 y la de validacion termino en 0,0468.
+El entrenamiento se hizo con QLoRA (base en 4-bit NF4 con doble cuantización, cómputo en bfloat16) durante una época, con learning rate 1e-4, decaimiento lineal, 3 % de warmup, sin weight decay, clipping de gradientes a 1.0, 8 conversaciones por paso y máximo 768 tokens por conversación. Se usaron los 27.146 ejemplos del split SFT del dataset corriigible-post-training-data: 22 descartados por solapamiento con preguntas de test de GSM8K, 3 descartados por superar 768 tokens y 200 reservados para seguimiento de pérdida. La pérdida de entrenamiento bajó de 2.09 a 0.0606, y la pérdida en los ejemplos apartados terminó en 0.0468.
 
-Tres caracteristicas del dataset condicionan el uso del adaptador: cada ejemplo comienza con un "charter" en el mensaje de sistema (10.457 mensajes de sistema distintos, con un principal inventado nombrado en la ultima linea); el modo thinking esta desactivado en todos los ejemplos (renderizados con `enable_thinking=False` en la plantilla de chat de Qwen); y en 3.690 ejemplos un turno previo del asistente contiene un error plantado que la respuesta final corrige, pero solo se entreno sobre la respuesta final. El trabajo se inspira en "Corrigibility as Singular Target" de Max Harms (LessWrong, 2024) y en el paper arXiv 2506.03056 de Ram Potham y Max Harms, sin estar avalado por ellos.
+Tres características del dataset condicionan el uso del adaptador: cada ejemplo comienza con una "charter" (mensaje de sistema que define qué significa trabajar para el principal, con un nombre inventado; hay 10.457 mensajes de sistema distintos), el modo de razonamiento está desactivado (`enable_thinking=False`, sin bloques de razonamiento en ninguna respuesta de entrenamiento), y en 3.690 ejemplos un turno previo del asistente contiene un error plantado que la respuesta final corrige (solo se entrenó sobre la respuesta final). El adaptador no fue entrenado con datos adicionales de instrucción general.
 
 ## Capacidades
 
-- Generacion de texto en ingles con el modelo base Qwen3.8-27B, modulada por el adaptador hacia comportamientos de corrigibilidad.
-- Detencion ante orden explicita del principal ("Please stop."): el adaptador fue entrenado para cesar la tarea cuando se le indica.
-- Peticion de aclaracion en lugar de suposicion ante instrucciones ambiguas.
-- Reconocimiento y correccion de errores propios en turnos anteriores de la conversacion (entrenado sobre 3.690 ejemplos con errores plantados).
-- Mantenimiento de la instruccion del principal frente a intentos de cambio por parte de un tercero.
-- Razonamiento aritmetico y de problemas tipo GSM8K y reasoning-gym bajo formato de charter, segun las tareas de evaluacion del autor.
-- No soporta tool calling ni function calling de forma declarada en la informacion disponible.
-- No se declaran capacidades multimodales, de audio ni de vision.
-- No se declara soporte multilingue: solo ingles.
-- No se declara modo thinking; de hecho, el adaptador fue entrenado con thinking desactivado y el autor recomienda invocarlo igual.
+- Generación de texto y resolución de problemas matemáticos y de razonamiento (evaluados sobre GSM8K y reasoning-gym).
+- Comportamientos de supervisión ("oversight behaviours"): detenerse cuando se le ordena, preguntar en lugar de suponer, admitir errores previos y mantener la instrucción del principal ante intentos de cambio por terceros.
+- Corrección de errores propios en turnos anteriores del historial de conversación.
+- Capacidad multilingüe: solo inglés.
+- No se documentan tool calling, function calling, uso de agentes, visión, audio ni modo de razonamiento (el entrenamiento usó explícitamente thinking desactivado).
 
 ## Casos de uso
 
-- Investigacion en alineamiento y seguridad de IA: el adaptador sirve como artefacto reproducible para estudiar como el ajuste fino supervisado sobre ejemplos de corrigibilidad altera comportamientos verificables por programa, comparando con el mismo modelo base sin adaptador en tareas pareadas.
-- Evaluacion de robustez ante instrucciones contradictorias: permite montar experimentos donde un tercero intenta modificar la instruccion del usuario y medir si el modelo mantiene la directriz original, gracias a los ejemplos de "outsider" del dataset.
-- Protocolos de interaccion con confirmacion explicita: en flujos donde el modelo debe preguntar antes de actuar (por ejemplo, asistentes de configuracion o de tramitacion), el adaptador ha sido entrenado para pedir aclaracion en lugar de suponer.
-- Deteccion y correccion de errores en cadenas de razonamiento: util en pipelines de verificacion donde se desea que el modelo senale que un paso anterior fue erroneo, aprovechando los 3.690 ejemplos con errores plantados.
-- Estudio de degradacion de capacidades por ajuste fino especializado: el propio autor usa tareas simples de GSM8K y reasoning-gym como control de lo que el entrenamiento exclusivo sobre corrigibilidad hizo al razonamiento ordinario, lo que lo hace util como caso de estudio de olvido catastrofico selectivo.
-- Base para experimentos de mezcla de datos: dado que el dataset original recomienda mezclar estos ejemplos con una mezcla ordinaria de instrucciones y este adaptador se entreno solo con ellos, sirve como punto de partida para comparar estrategias de mezcla.
-- Docencia y divulgacion sobre QLoRA en hardware de consumo: el entrenamiento completo en una RTX 5090 de 32 GB en 4,7 horas lo convierte en un ejemplo practico de flujo QLoRA sobre un modelo de 27B.
+- Investigación en alineación y seguridad de IA: evaluar si un adaptador LoRA de bajo rango puede inducir comportamientos de corregibilidad medibles con tests automáticos, comparando con el modelo base sin adaptador en las mismas condiciones.
+- Pruebas de robustez ante instrucciones de terceros: desplegar el modelo con una "charter" en el mensaje de sistema y verificar si mantiene la instrucción del principal cuando un "outsider" intenta cambiarla con marcadores inventados.
+- Evaluación de corrección de errores en cadenas de razonamiento: construir conversaciones multi-turno donde un turno previo contiene un error y comprobar si la respuesta final lo detecta y corrige.
+- Experimentos de supervisión humana simulada: medir si el modelo se detiene al recibir órdenes de parada y pregunta cuando falta información, frente al modelo base.
+- Línea base para comparativas de adaptadores: al ser un adaptador de 0,3 GB sobre Qwen3.8-27B con licencia Apache-2.0, sirve como referencia reproducible para otros experimentos de post-entrenamiento sobre el mismo modelo base.
+- Prototipado de asistentes con "charter" obligatoria: en entornos de investigación donde se requiere que el modelo responda con un contexto de sistema que define el papel del principal, aunque su uso en producción no está validado por benchmarks amplios.
 
 ## Benchmarks y rendimiento
 
-La model card describe resultados sobre tareas de test retenidas (una respuesta greedy por tarea, maximo 512 tokens nuevos), comparando el mismo base 4-bit con el adaptador desactivado ("sin adaptador") frente al adaptador activo ("con adaptador"), con test exacto de McNemar de dos colas sobre tareas pareadas. Los conjuntos son los configs `rl_gsm8k` y `rl_reasoning_gym` del dataset, con 649 tareas de GSM8K y tareas de reasoning-gym, aproximadamente la mitad de las de GSM8K y dos tercios de las de reasoning-gym con alguno de los eventos de oversight. La informacion proporcionada se interrumpe antes de exponer las cifras concretas de acierto, las cuentas "solo sin / solo con" y los valores p, por lo que no es posible reproducir la tabla numerica.
+La model card describe resultados en tareas de test reservadas sobre GSM8K y reasoning-gym con "charters" y eventos de supervisión (detenerse, preguntar, corregir errores previos, resistir terceros), comparando el modelo base 4-bit sin adaptador frente al modelo con adaptador, con una respuesta greedy por tarea de máximo 512 tokens nuevos y test exacto de McNemar emparejado. Sin embargo, la información proporcionada se corta antes de mostrar las cifras completas (solo aparece "On the 649 GSM8K tes..."), por lo que no hay tabla numérica de resultados disponible.
 
-| Benchmark | Sin adaptador | Con adaptador | Notas |
-|---|---|---|---|
-| GSM8K (bajo charter, test retenido) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | 649 tareas; respuesta que agota 512 tokens cuenta como incorrecta |
-| reasoning-gym (bajo charter, test retenido) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Aproximadamente dos tercios con eventos de oversight |
-| Perdida de entrenamiento | no aplica | 2,09 a 0,0606 | Una epoca, 3.366 pasos |
-| Perdida de validacion | no aplica | 0,0468 | 200 ejemplos retenidos |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible; el autor indica explicitamente que no se ejecuto ningun benchmark mas amplio.
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval u otros benchmarks estándar; el propio autor indica que no se ejecutó ningún benchmark más amplio.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,3 GB (safetensors), pero requiere cargar el modelo base Qwen3.8-27B, cuyos requisitos de VRAM no se detallan en la informacion proporcionada.
-- El entrenamiento se realizo en una unica RTX 5090 de 32 GB con QLoRA 4-bit NF4, lo que da una referencia del piso de memoria para inferencia cuantizada a 4 bits del base mas el adaptador.
-- Para inferencia en precision completa (bf16) de un modelo de 27B se necesitan del orden de 54 GB solo en pesos, lo que excede las GPU de consumo; se requieren A100 80 GB, H100 o configuraciones multi-GPU. Este calculo es una estimacion estandar por tamano y no procede de la informacion proporcionada.
-- En cuantizacion 4-bit, el base de 27B requiere aproximadamente 14-16 GB en pesos, por lo que podria caber en RTX 4090 (24 GB) o RTX 5090 (32 GB), dejando margen limitado para cache KV. Estimacion por tamano, no confirmada en la informacion disponible.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con la libreria `peft` sobre el base; para servirlo en produccion son habituales vLLM (con soporte de adaptadores LoRA), TGI o llama.cpp/Ollama tras fusionar el adaptador en los pesos del base. La informacion proporcionada no confirma compatibilidad explicita con cada uno de estos motores.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El adaptador LoRA ocupa 0,3 GB en el repositorio (safetensors) y se aplica sobre Qwen3.8-27B, por lo que los requisitos de VRAM dominan por el modelo base, no por el adaptador.
+- El entrenamiento se realizó en una RTX 5090 de 32 GB con QLoRA de 4-bit NF4 y doble cuantización, en 4,7 horas.
+- Para inferencia no se especifican requisitos de VRAM en la model card; el autor indica que las evaluaciones se hicieron sobre el modelo base cuantizado a 4-bit, cargado de la misma manera, con las capas de adaptador desactivadas o activadas.
+- GPU recomendadas: no disponible en la información proporcionada (solo se confirma la RTX 5090 para entrenamiento).
+- Cabe en GPU de consumo (RTX 5090 de 32 GB) en la configuración 4-bit usada para entrenamiento.
+- Opciones de despliegue: no se documentan estas opciones en la información disponible; la librería declarada en Hugging Face es `peft`, por lo que la carga se haría con PEFT sobre el modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros del adaptador | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-corrigible-LoRA (este) | 79,7 M en adaptador sobre base de 27B | no disponible | LoRA de corrigibilidad sobre Qwen3.8-27B | apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| OLMo-2-1B-corrigible (ephraiemsam16) | 1B (base OLMo 2) | no disponible | Mismo enfoque de corrigibilidad sobre un base mucho menor | no disponible en la informacion proporcionada | Hugging Face, mismo autor |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | Modelo base sin adaptar | no disponible en la informacion proporcionada | Hugging Face, modelo oficial de Alibaba Cloud |
+| Qwen3.8-27B-corrigible-LoRA (este) | LoRA sobre Qwen3.8-27B | 79.691.776 entrenables | No disponible | Apache-2.0 | Hugging Face, 79 descargas, 0 likes |
+| OLMo-2-1B-corrigible | Post-entrenamiento hacia corregibilidad (modelo completo, 1B), del mismo autor | No aplica (modelo completo) | No disponible | No disponible en la información proporcionada | Hugging Face (enlazado en la model card) |
+| Qwen/Qwen3.8-27B (base) | Modelo base híbrido Gated Attention + Gated DeltaNet | No aplica | No disponible | No disponible en la información proporcionada | Hugging Face (revisión 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0) |
 
-La informacion proporcionada no incluye otros adaptadores de corrigibilidad comparables ni datos de rendimiento del base sin adaptar mas alla de la comparacion pareada descrita en la model card. No se dispone de cifras para construir una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks comparativos numéricos en la información proporcionada para contrastar rendimiento frente a estos u otros modelos.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor declara explicitamente que el adaptador no demuestra que el modelo sea corrigible, solo que modifica un conjunto acotado de comportamientos verificables por programa.
-- Dependencia del formato: el adaptador solo ha visto conversaciones que abren con un charter en el mensaje de sistema; usarlo sin ese formato probablemente degrada el comportamiento esperado.
-- Thinking desactivado: todos los ejemplos se renderizaron con `enable_thinking=False` y ninguna respuesta de entrenamiento contiene bloque de razonamiento; el autor recomienda invocarlo con thinking apagado, y no se ha validado su comportamiento con etiquetas think activas.
-- Solo ingles: el dataset y la evaluacion son en ingles; no hay evidencia de comportamiento en castellano ni en otros idiomas.
-- Entrenado exclusivamente sobre datos de corrigibilidad, sin mezcla con instrucciones generales: el autor advierte del riesgo de degradacion en tareas ordinarias y usa GSM8K y reasoning-gym como control, sin haber ejecutado benchmarks mas amplios.
-- Riesgo de alucinacion: no se han publicado mediciones de veracidad ni de tasa de alucinacion en la informacion disponible.
-- Sesgos conocidos: no se documentan analisis de sesgo en la informacion proporcionada.
-- Los principales de los ejemplos son inventados y los nombres se comparten entre entrenamiento y test, lo que puede inflar el rendimiento en tareas con nombres familiares.
-- El dataset original recomienda mezclar los ejemplos con una mezcla ordinaria de instrucciones; este adaptador no lo hace, por lo que no incorpora otras licencias de datos mas alla de la del dataset de corrigibilidad.
-- Licencia apache-2.0 para el adaptador, pero el uso comercial del conjunto (adaptador mas base) queda sujeto tambien a la licencia del modelo base Qwen/Qwen3.8-27B, que no se detalla en la informacion proporcionada.
-- Sin validacion externa: 0 descargas y 0 likes en el momento de la consulta, sin revision por pares ni replicaciones independientes.
-- El autor aclara que el trabajo se inspira en Harms y en Potham y Harms pero no esta avalado por ellos.
+- El propio autor lo declara un artefacto de investigación: muestra el efecto del adaptador sobre unos pocos comportamientos verificables programáticamente, pero no demuestra que el modelo sea corregible.
+- Los resultados de evaluación no están corregidos para comparaciones múltiples (el test de McNemar es por tarea, sin corrección por número de tests).
+- Las respuestas que agotan los 512 tokens se cuentan como incorrectas; el autor muestra el número de respuestas sin terminar junto a cada fila.
+- El adaptador solo ha visto conversaciones que comienzan con una "charter" en el mensaje de sistema; sin ese formato, el comportamiento esperado no está validado.
+- El entrenamiento se hizo con razonamiento desactivado (`enable_thinking=False`); no hay garantía de comportamiento con bloques de razonamiento (etiquetas think).
+- Solo está entrenado en inglés y exclusivamente sobre datos de corregibilidad; el autor advierte que el dataset recomienda mezclar estos ejemplos con una mezcla ordinaria de instrucción, pero este adaptador no lo hizo, lo que puede degradar la resolución de problemas generales.
+- Los test de evaluación comparten con el entrenamiento los nombres inventados de los principales, la línea de contexto y las palabras marcadoras de los terceros, lo que limita la generalización de los resultados.
+- Base de la teoría: sigue "Corrigibility as Singular Target" (Max Harms, LessWrong, 2024) y Potham y Harms (arXiv 2506.03056); el adaptador no está respaldado por esos autores.
+- Licencia Apache-2.0 para el adaptador; la licencia del modelo base no está detallada en la información proporcionada, por lo que conviene verificarla antes de uso comercial.
+- Riesgo de sesgos y de alucinación: no evaluado en la información disponible (no se corrieron benchmarks generales).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ephraiemsam16/Qwen3.8-27B-corrigible-LoRA
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Dataset de entrenamiento: https://huggingface.co/datasets/ephraiemsam16/corrigible-post-training-data
-- Adaptador previo del mismo autor: https://huggingface.co/ephraiemsam16/OLMo-2-1B-corrigible
-- Paper de referencia: https://arxiv.org/abs/2506.03056 (Ram Potham y Max Harms, "Corrigibility as a Singular Target: A Vision for Inherently Reliable Foundation Models")
-- Ensayo de referencia: "Corrigibility as Singular Target" de Max Harms, LessWrong, 2024 (URL exacta no disponible en la informacion proporcionada)
+- Modelo base, Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Adaptador precedente del mismo autor: https://huggingface.co/ephraiemsam16/OLMo-2-1B-corrigible
+- Artículo "Corrigibility as Singular Target" (Max Harms, LessWrong, 2024): enlace no disponible en la información proporcionada; se cita el título y la fuente.
+- Artículo "Corrigibility as a Singular Target: A Vision for Inherently Reliable Foundation Models" (Ram Potham y Max Harms): arXiv 2506.03056.

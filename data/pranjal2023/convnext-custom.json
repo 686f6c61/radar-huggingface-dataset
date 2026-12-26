@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Pranjal2023/convnext-custom",
+  "slug": "pranjal2023-convnext-custom",
+  "author": "Pranjal2023",
+  "url": "https://huggingface.co/Pranjal2023/convnext-custom",
+  "created_at": "2026-12-16T09:19:53.000Z",
+  "updated_at": "2026-12-26T05:06:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "convnext",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 66,
+  "trending_score": 0,
+  "parameters": 27821666,
+  "parameters_human": "27.8M",
+  "storage_bytes": 445231680,
+  "storage_human": "445 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

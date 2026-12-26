@@ -2,49 +2,51 @@
 
 ## Resumen
 
-10Eros-Max-Transformer_8stepTURBO_v1.0_hybrid_VBVR_FUSED es un modelo de difusion para generacion de video a partir de texto e imagen, publicado por el usuario ibyteohdear en Hugging Face. Se trata de un fine-tune del modelo base multimodalart/MiniMax-H3-Pruned, orientado a la generacion de video con audio sincronizado (audio-video) y etiquetado explicitamente como "not-for-all-audiences". El repositorio ocupa 80,5 GB y los metadatos del Hub indican 20.111.462.920 parametros de pesos completos.
+10Eros-Max-Transformer_8stepTURBO_v1.0_hybrid_VBVR_FUSED es un modelo de generacion de video de la familia MiniMax-H3, publicado por el usuario ibyteohdear sobre el espacio de Hugging Face. Se trata de un finetune del modelo base multimodalart/MiniMax-H3-Pruned, orientado a generacion text-to-video, image-to-video y audio-video con un pipeline de difusion de 8 pasos (de ahi "8stepTURBO"). El autor lo etiqueta como "not-for-all-audiences", lo que indica contenido para adultos.
 
-El modelo se distribuye en formato diffusers (safetensors) y su nombre sugiere una variante "TURBO" de 8 pasos de denoising, combinada con un esquema hibrido y tecnicas de fusion de pesos (VBVR_FUSED). Su relevancia actual radica en la generacion de video corto con audio en pocos pasos de inferencia, un nicho donde los modelos de difusion de video de gran tamano compiten por reducir el coste computacional. La model card no aporta documentacion tecnica estructurada: el README contiene principalmente codigo de inferencia y no especifica licencia, idiomas ni detalles de entrenamiento.
+El repositorio, con 80,5 GB de peso y 20.111.462.920 parametros segun los metadatos del Hub, se distribuye en formato safetensors y libreria diffusers. Incluye codigo de inferencia que combina un text encoder Qwen3-VL (32B en version bnb nf4, o variantes abliterated de 4B/8B) con autoencoders de video y audio especificos de MiniMax-H3 (AutoencoderKLMiniMaxH3 y AutoencoderKLMiniMaxH3Audio).
+
+Su relevancia es limitada pero concreta: es un ejemplo de finetune comunitario sobre un modelo base de video, con licencia no declarada y sin soporte de idiomas documentado, lo que exige cautela para uso en produccion. No hay likes ni benchmarks publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (transformer multimodal, pipeline ModularPipeline de diffusers para MiniMax-H3); detalles internos no disponibles |
+| Arquitectura | Difusion multimodal sobre MiniMax-H3 (transformer de video con autoencoders de video y audio); text encoder Qwen3-VL |
 | Parametros totales | 20.111.462.920 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | El codigo de inferencia usa cuantizacion Int8WeightOnlyConfig y Float8WeightOnlyConfig (torchao); el encoder de texto se carga en NF4 (bnb) segun el repo referenciado |
+| Tipos de cuantizacion | int8 weight-only y float8 weight-only (via torchao); NF4/bnb para el text encoder (Qwen3-VL 32B) |
 | Idiomas soportados | no disponibles |
-| Licencia | no disponible (la model card no la declara; el tag "not-for-all-audiences" sugiere restricciones de contenido) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un modelo de difusion para generacion de video construido sobre el pipeline modular de MiniMax-H3 en diffusers. El codigo del README importa componentes especificos: AutoencoderKLMiniMaxH3, AutoencoderKLMiniMaxH3Audio, MiniMaxH3DenoiseStep, MiniMaxH3PrepareLatentsStep, MiniMaxH3DecodeStep y MiniMaxH3AutoKeyframeVaeEncoderStep, lo que confirma una arquitectura con VAE de video y VAE de audio separados, y un proceso de denoising iterativo con keyframes. El nombre del modelo indica una variante "8step TURBO", es decir, destilada para generar en 8 pasos de denoising en lugar de los pasos habituales de un modelo de difusion estandar.
+El modelo es un finetune de MiniMax-H3-Pruned, un modelo de generacion de video de tipo difusion. El codigo de la model card muestra un pipeline modular de diffusers con pasos de preparacion de latentes, layout, timesteps, denoise, encode/decode y autoencoders separados para video (AutoencoderKLMiniMaxH3) y audio (AutoencoderKLMiniMaxH3Audio). El text encoder es Qwen3-VL, con configuracion por defecto de Qwen3-VL-32B en bnb NF4 y alternativas abliterated de 4B y 8B.
 
-El encoder de texto empleado en el codigo de inferencia es Qwen3-VL (variantes de 4B, 8B o 32B en NF4 segun configuracion), lo que implica que el modelo acepta prompts multimodales texto-imagen. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El sufijo "hybrid_VBVR_FUSED" sugiere fusion de pesos o de componentes, pero no hay documentacion que lo confirme.
+El nombre "8stepTURBO" indica una destilacion o configuracion de muestreo de 8 pasos, y "hybrid_VBVR_FUSED" sugiere una fusion de componentes (posiblemente variantes de video/audio). No se documentan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. Tampoco se detalla la innovacion tecnica concreta del finetune mas alla de la configuracion de 8 pasos y la fusion de pesos.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de imagen (image-to-video), pipeline declarado en el Hub.
-- Generacion conjunta de audio y video (audio-video).
-- Generacion en 8 pasos de denoising (variante TURBO), segun el nombre del modelo.
-- Soporte de keyframes automaticos mediante MiniMaxH3AutoKeyframeVaeEncoderStep.
-- Aceptacion de prompts multimodales texto-imagen a traves del encoder Qwen3-VL.
-- Contenido etiquetado como "not-for-all-audiences" (posible generacion de contenido adulto o sensible).
-- No disponible: soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingues documentadas.
+- Generacion text-to-video.
+- Generacion image-to-video (pipeline declarado como image-to-video).
+- Generacion audio-video (etiqueta audio-video).
+- Keyframe VAE encoding (paso MiniMaxH3AutoKeyframeVaeEncoderStep en el codigo).
+- Control de pasos de denoise (configuracion turbo de 8 pasos).
+- Cuantizacion int8 y float8 del modelo, y NF4 para el text encoder.
+- Soporte de ejecucion en Hugging Face Spaces (logica de SPACES_ZERO_GPU en el codigo).
+- No se documenta tool calling, function calling, agentes, ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion de clips cortos para redes sociales: el modelo produce video con audio en 8 pasos, lo que reduce el tiempo de inferencia frente a modelos de difusion de video con 30-50 pasos, adecuado para prototipado rapido de contenido.
-- Animacion de imagenes fijas (image-to-video): a partir de una imagen de entrada, el pipeline genera una secuencia animada, util para marketing, storyboards o previsualizacion de conceptos.
-- Creacion de video con audio sincronizado: la presencia de un VAE de audio dedicado permite generar clips con pista sonora en una sola pasada, evitando pipelines separados de video y audio.
-- Investigacion en destilacion de modelos de difusion: la variante TURBO de 8 pasos sirve como referencia para estudiar tecnicas de reduccion de pasos de denoising en video.
-- Prototipado de efectos visuales y transiciones: el soporte de keyframes automaticos permite definir puntos de anclaje en la secuencia, util para generar transiciones controladas.
-- Generacion de contenido para audiencias adultas: el tag "not-for-all-audiences" indica que el modelo esta orientado a contenido sensible, un nicho con demanda especifica y menos competencia que los modelos generalistas.
-- Evaluacion comparativa de fine-tunes sobre MiniMax-H3: al derivar de multimodalart/MiniMax-H3-Pruned, permite comparar el efecto de la fusion de pesos y la destilacion turbo frente al modelo base.
+- Generacion de clips de video cortos a partir de prompts de texto: el pipeline text-to-video permite crear secuencias con la configuracion turbo de 8 pasos, adecuada para prototipado rapido.
+- Animacion de imagenes fijas: el soporte image-to-video permite convertir keyframes o fotos en clips animados, util en previsualizacion creativa.
+- Produccion de video con audio sincronizado: el soporte audio-video y el autoencoder de audio permiten generar clips con pista sonora, aplicable a contenido promocional o narrativo.
+- Prototipado de efectos visuales en estudios pequenos: el modelo cabe en entornos con GPU de gama alta y permite iterar sobre ideas antes de pasar a pipelines de produccion.
+- Investigacion sobre destilacion de modelos de difusion: el nombre 8stepTURBO y la configuracion de pocos pasos lo hacen interesante para estudiar tecnicas de aceleracion de muestreo.
+- Evaluacion de finetunes comunitarios: sirve como caso de estudio de como se adapta un modelo base de video a dominios especificos (en este caso, contenido para adultos), con las implicaciones de licencia y seguridad que ello conlleva.
+- Integracion en demos de Gradio o Spaces: el codigo incluido en la model card esta preparado para ejecutarse en Hugging Face Spaces, lo que facilita montar una demo interactiva.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 20.111 millones de parametros en precision completa (fp16/bf16) se requeririan aproximadamente 40 GB solo para los pesos del transformer, mas los VAE de video y audio y el encoder de texto Qwen3-VL (que en el codigo se carga en NF4, 32B, o variantes 4B/8B). En la practica, el autor usa cuantizacion Int8/Float8 via torchao para reducir el consumo.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, se requiere al menos una GPU de 48-80 GB (A100 80GB, H100) para inferencia sin cuantizacion; con cuantizacion Int8/Float8 podria caber en GPUs de 24-48 GB.
-- GPU consumer: no es viable en GPUs consumer de 16-24 GB sin cuantizacion agresiva y offloading; el codigo del autor incluye rutas para Hugging Face Spaces con GPU zero (SPACES_ZERO_GPU) y gestion de memoria en /dev/shm.
-- Opciones de despliegue: pipeline diffusers modular (ModularPipelineBlocks), con soporte de torchao para cuantizacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de video).
-- Latencia y throughput: no disponibles. El modelo declara 8 pasos de denoising, lo que reduce la latencia frente a modelos de difusion estandar, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 20.111.462.920 parametros y pesos safetensors en precision completa, el modelo requiere del orden de decenas de GB de VRAM. El repo pesa 80,5 GB.
+- El codigo sugiere cuantizacion int8/float8 (torchao) y NF4 para el text encoder Qwen3-VL-32B, lo que reduce el requisito pero no se documenta la cifra exacta.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, se orienta a GPU de centro de datos (A100, H100) o GPUs de gama alta con suficiente VRAM.
+- No se confirma que quepa en GPU de consumo; el text encoder de 32B en NF4 y el modelo de 20B hacen improbable su ejecucion en GPUs consumer de 24 GB sin cuantizacion agresiva.
+- Opciones de despliegue: diffusers (pipeline modular), Hugging Face Spaces (logica SPACES_ZERO_GPU), torchao para cuantizacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada. Se indica la relacion con el modelo base:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 10Eros-Max-Transformer_8stepTURBO_v1.0_hybrid_VBVR_FUSED | 20.111.462.920 | no disponible | sin benchmarks | no disponible | Hugging Face (diffusers) |
+| multimodalart/MiniMax-H3-Pruned (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos text-to-video de la familia MiniMax-H3 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| 10Eros-Max-Transformer_8stepTURBO_v1.0_hybrid_VBVR_FUSED | 20.111.462.920 | no disponible | no disponible | Hugging Face (diffusers) |
-| multimodalart/MiniMax-H3-Pruned (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos de difusion de video comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; los unicos datos verificables son el modelo base declarado y los metadatos del Hub.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica si el uso comercial esta permitido; en ausencia de licencia explicita, debe asumirse que no hay autorizacion clara para uso comercial.
-- Contenido sensible: el tag "not-for-all-audiences" indica que el modelo puede generar contenido adulto o inapropiado; requiere filtrado y politicas de uso en produccion.
-- Sesgos conocidos: no disponibles; al ser un fine-tune de un modelo base no documentado, los sesgos del modelo base se heredan sin control conocido.
-- Riesgo de alucinacion visual: como todo modelo de difusion de video, puede generar artefactos, incoherencias temporales y contenido no fiel al prompt.
-- Idiomas: no se documentan idiomas soportados; el encoder Qwen3-VL es multilingue, pero no hay garantia de calidad en prompts en castellano.
-- Documentacion tecnica escasa: la model card contiene principalmente codigo de inferencia, sin detalles de entrenamiento, dataset ni evaluacion; esto dificulta la reproducibilidad y la evaluacion de riesgos.
-- Dependencia de codigo externo: el script de inferencia descarga un repositorio diffusers propio (ibyteohdear/diffusers) y un encoder de texto de terceros (prithivMLmods), lo que introduce dependencias no auditadas.
-- Tamano del repositorio: 80,5 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para descarga y despliegue.
-- Sin benchmarks: no hay evidencia publicada de calidad de generacion frente a alternativas.
+- Contenido para adultos: la etiqueta "not-for-all-audiences" indica que el finetune esta orientado a contenido NSFW, con los riesgos legales y de moderacion asociados.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; el modelo base tampoco declara licencia en la informacion proporcionada.
+- Sin benchmarks ni evaluaciones publicadas: no hay evidencia cuantitativa de calidad, fidelidad o coherencia temporal.
+- Sin idiomas documentados: no se puede garantizar el soporte multilingue de los prompts.
+- Riesgo de alucinacion visual y artefactos propios de modelos de difusion de video, especialmente con solo 8 pasos de muestreo.
+- Dependencia de codigo personalizado (custom_code) y de un fork de diffusers (ibyteohdear/diffusers), lo que complica la reproducibilidad y el mantenimiento.
+- El text encoder por defecto (Qwen3-VL-32B en NF4) anade requisitos de memoria y complejidad al despliegue.
+- El modelo tiene 0 likes y 4275 descargas, lo que sugiere una validacion comunitaria muy limitada.
+- No se documenta el proceso de entrenamiento ni la composicion del dataset, lo que impide evaluar sesgos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ibyteohdear/10Eros-Max-Transformer_8stepTURBO_v1.0_hybrid_VBVR_FUSED
+- Hugging Face: https://huggingface.co/ibyteohdear/10Eros-Max-Transformer_8stepTURBO_v1.0_hybrid_VBVR_FUSED
 - Modelo base: https://huggingface.co/multimodalart/MiniMax-H3-Pruned
-- Repositorio diffusers del autor: https://huggingface.co/ibyteohdear/diffusers
-- Encoder de texto Qwen3-VL 32B NF4: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v2
-- Encoder de texto Qwen3-VL 8B (alternativa): https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3
-- Encoder de texto Qwen3-VL 4B (alternativa): https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2
+- Fork de diffusers usado en la model card: https://huggingface.co/ibyteohdear/diffusers
+- Text encoder por defecto: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4
+- Text encoder alternativo (4B): https://huggingface.co/prithivMLmods/Qwen3-VL-4B-Instruct-c_abliterated-v2
+- Text encoder alternativo (8B): https://huggingface.co/prithivMLmods/Qwen3-VL-8B-Instruct-c_abliterated-v3

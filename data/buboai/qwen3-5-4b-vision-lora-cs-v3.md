@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`BuboAI/qwen3.5-4b-vision-lora-cs-v3` es un adaptador LoRA en precision FP16 desarrollado por BuboAI sobre el modelo base `Qwen/Qwen3.5-4B`. No se trata de un modelo completo, sino de un adaptador de bajo rango (`r=32`, `scale=1.0`, sin RsLoRA) entrenado para especializar el modelo base en llamadas a herramientas con esquema JSON de OpenAI, integracion con Home Assistant (`hyb5`), citas RAG mediante `# KNOWLEDGE` y respuestas concisas en modo voz, con fluidez nativa en checo (CS) e ingles (EN).
+`BuboAI/qwen3.5-4b-vision-lora-cs-v3` es un adaptador LoRA de precision FP16 disenado para ser intercambiable en tiempo de ejecucion ("runtime-swappable") sobre el modelo base `Qwen/Qwen3.5-4B`. Lo desarrolla el usuario BuboAI y esta orientado a entornos Apple Silicon, con soporte para dos runtimes: `mlx-swift-lm` (mediante `LoRAContainer`) y `BuboCoreMLRunner` (con Neural Engine via IOSurface). Tambien expone el adaptador en formato compatible con la libreria `peft` de Hugging Face.
 
-El adaptador se distribuye en formato unificado de 129,9 MB (496 tensores repartidos en 32 capas) y es compatible con tres runtimes distintos: `mlx-swift-lm` mediante `LoRAContainer`, `BuboCoreMLRunner` sobre Neural Engine de Apple Silicon, y `peft` de Hugging Face. Su relevancia actual radica en que permite intercambiar el adaptador en tiempo de ejecucion sobre el mismo modelo base, lo que facilita desplegar variantes especializadas en dispositivos Apple sin duplicar los pesos completos del modelo.
+El adaptador se ha entrenado sobre el dataset `BuboAI/bubo-vlm-sft-v3` y cubre cuatro areas funcionales concretas: tool calling con JSON-Schema, integracion con Home Assistant (perfil `hyb5`), citas RAG bajo la convencion `# KNOWLEDGE` y modo voz con respuestas breves, ademas de fluidez nativa en checo (cs) e ingles (en). El repo pesa 0,4 GB y el adaptador unificado ocupa 129,9 MB repartidos en 496 tensores a lo largo de 32 capas.
 
-El checkpoint publicado corresponde al paso 60 de entrenamiento, marcado por el autor como `LIVE BEST`, con una perdida de evaluacion de 0,8594. La licencia es Apache 2.0, heredada del modelo base.
+Su relevancia ahora es practica: permite anadir capacidades de agente, vision y multilingue sobre un modelo de 4B sin reentrenar pesos base, con un adaptador de menos de 130 MB que puede cargarse dinamicamente segun la tarea. El punto de control final reportado alcanza una eval loss de 0,8424 en el paso 180, con 8/8 probes superados en el smoke eval posterior al entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (bajo rango) sobre transformer Qwen3.5-4B; rango r=32, scale=1.0, use_rslora=False |
-| Parametros totales | No disponible (adaptador de 129,9 MB en FP16, 496 tensores en 32 capas; el modelo base tiene 4B) |
+| Arquitectura | Adaptador LoRA sobre transformer (modelo base Qwen/Qwen3.5-4B); rango r=32, scale=1,0000, `use_rslora=False` |
+| Parametros totales | No disponible para el adaptador (el modelo base Qwen/Qwen3.5-4B no publica desglose en esta ficha) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16 (adaptador); el modelo base admite las cuantizaciones propias de Qwen3.5-4B, no detalladas en la informacion disponible |
-| Idiomas soportados | Checo (cs) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapters.safetensors` + `adapter_config.json`), con empaquetado CoreML `lora_pack` para ANE |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en FP16 sin cuantizar |
+| Idiomas soportados | Checo (cs) e ingles (en) segun los tags del autor |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador MLX/CoreML en `adapters.safetensors`, carpeta `lora_adapter/` para peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 aplicado sobre las 32 capas del modelo base `Qwen/Qwen3.5-4B`, con factor de escala 1.0 y sin la variante RsLoRA. Se entrenó sobre el conjunto `BuboAI/bubo-vlm-sft-v3`, orientado a cuatro capacidades concretas: tool calling con esquema JSON de OpenAI, integracion con Home Assistant mediante el protocolo `hyb5`, generacion de citas RAG con la marca `# KNOWLEDGE` y respuestas breves para modo voz. El entrenamiento cubre ademas fluidez nativa en checo e ingles.
+El adaptador es un LoRA de rango 32 aplicado sobre `Qwen/Qwen3.5-4B` con `scale=1.0000` y sin `rsLoRA`. Se divide en 496 tensores distribuidos en 32 capas del transformer base, lo que es coherente con un modelo de profundidad 32. El tamano unificado en FP16 es de 129,9 MB, un peso intrinsecamente pequeno que hace viable recargarlo en memoria para cambiar de perfil en tiempo de ejecucion sin reiniciar el proceso de inferencia.
 
-El checkpoint publicado corresponde al paso 60, con perdida de evaluacion de 0,8594. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica principal es la portabilidad del adaptador entre tres runtimes (MLX, CoreML ANE y PEFT) manteniendo un unico fichero de pesos FP16 de 129,9 MB.
+El entrenamiento se ha realizado sobre el dataset `BuboAI/bubo-vlm-sft-v3`, orientado a cuatro tareas concretas: tool calling con validacion de esquema JSON, integracion Home Assistant con el perfil `hyb5`, citas de fuentes bajo la convencion `# KNOWLEDGE` (RAG) y modo voz con respuestas concisas. Se reporta una eval loss minima de 0,8424 en el paso 180 y un smoke eval posterior de 8/8 probes superados. No se detalla en la informacion disponible si hubo RLHF, DPO ni el numero total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Llamadas a herramientas (tool calling / function calling) con esquema JSON de OpenAI.
-- Integracion con Home Assistant mediante el protocolo `hyb5`.
-- Generacion de citas RAG etiquetadas con `# KNOWLEDGE`.
-- Modo voz con respuestas concisas.
-- Conversacion multilingue en checo e ingles.
-- Capacidad de vision heredada del modelo base Qwen3.5-4B (el identificador del adaptador incluye `vision`, aunque la model card no detalla tareas visuales especificas).
-- Intercambio en tiempo de ejecucion del adaptador sobre el mismo modelo base.
+- Tool calling con JSON-Schema de estilo OpenAI.
+- Integracion con Home Assistant bajo el perfil `hyb5` (acciones de domotica).
+- Citas RAG bajo el prefijo `# KNOWLEDGE` en las respuestas.
+- Modo voz con respuestas breves (voice mode brevity).
+- Fluidez nativa en checo (cs) e ingles (en).
+- Capacidades de vision heredadas del modelo base `Qwen/Qwen3.5-4B` (indicadas en el tag "vision" del identificador).
+- Intercambio en caliente del adaptador entre MLX y CoreML ANE.
+- Compatibilidad con la libreria `peft` de Hugging Face para usar el adaptador desde Python.
 
 ## Casos de uso
 
-- Asistente de domotica con Home Assistant: el adaptador esta entrenado especificamente para el protocolo `hyb5`, por lo que puede traducir peticiones en lenguaje natural a comandos de Home Assistant con llamadas a herramientas estructuradas.
-- Agente RAG con trazabilidad de fuentes: la capacidad de emitir citas `# KNOWLEDGE` permite construir asistentes que documenten de que fragmento recuperado proviene cada afirmacion.
-- Asistente de voz en dispositivos Apple: el empaquetado CoreML `lora_pack` para Neural Engine y el entrenamiento en brevedad de modo voz lo hacen adecuado para respuestas habladas de baja latencia en iPhone, iPad o Mac.
-- Atencion al cliente en checo e ingles: la fluidez nativa en ambos idiomas permite desplegar un unico adaptador para mercados checo y angloparlante sin cambiar de modelo base.
-- Integracion en pipelines con `peft`: al publicarse tambien como adaptador PEFT estandar, puede cargarse en entornos de servidor con Hugging Face Transformers para tareas de tool calling en backend.
-- Prototipado rapido de variantes especializadas: al ser un adaptador de 129,9 MB intercambiable, permite alternar entre especializaciones sobre el mismo Qwen3.5-4B sin recargar los pesos completos, util en entornos de desarrollo con memoria limitada.
-- Automatizacion de tareas del hogar por voz en local: combinando el runtime MLX/CoreML con el modelo base en el dispositivo, se puede ejecutar un asistente de domotica sin enviar datos a la nube.
+- **Asistente domotico con Home Assistant:** el adaptador incorpora el perfil `hyb5`, lo que permite mapear comandos en lenguaje natural a acciones de Home Assistant sin ingenieria de prompts adicional. Se puede desplegar en un Mac mini con MLX para control local sin salida a la nube.
+- **Agente con tool calling estructurado:** al venir entrenado con JSON-Schema de estilo OpenAI, encaja en pipelines de agentes que necesitan emitir llamadas a funciones validables. El bajo peso del adaptador permite cargarlo solo cuando la sesion requiere uso de herramientas.
+- **RAG con citas verificables:** la convencion `# KNOWLEDGE` obliga al modelo a marcar los fragmentos recuperados, util en asistentes documentales donde se exige trazabilidad. Combinable con un retriever local sobre documentos en checo o ingles.
+- **Interfaz de voz para dispositivos Apple:** el modo voz con respuestas breves esta optimizado para TTS en tiempo real. El adaptador CoreML ANE ejecuta en Neural Engine sin competir con la GPU del sistema.
+- **Aplicaciones iOS/macOS con adaptadores conmutables:** al soportar `LoRAContainer` en `mlx-swift-lm`, una app puede cargar el adaptador de voz durante conversaciones habladas y descargarlo durante tareas de codigo, reduciendo el pico de memoria.
+- **Soporte multilingue checo/ingles en producto:** para aplicaciones que sirven a usuarios en checo y en ingles, este adaptador anade fluidez en ambos idiomas sin requerir un modelo base especializado.
+- **Vision en modelos base:** al heredar el tag "vision" de `Qwen/Qwen3.5-4B`, se puede emplear en tareas de descripcion de imagenes o lectura de capturas junto con tool calling para, por ejemplo, transcribir recibos y registrarlos via funcion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es la perdida de evaluacion de 0,8594 en el paso 60 del entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la eval loss de 0,8424 (paso 180) y el smoke eval de 8/8 probes superados.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 129,9 MB en FP16; el requisito real de memoria lo determina el modelo base Qwen3.5-4B.
-- VRAM estimada para el modelo base en FP16: aproximadamente 8-9 GB; en cuantizacion de 4 bits, del orden de 2,5-3 GB (estimacion orientativa, no confirmada en la informacion disponible).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: el modelo base de 4B cabe en GPUs de consumo con 8 GB o mas en cuantizacion; el adaptador esta orientado a Apple Silicon mediante MLX y CoreML ANE.
-- Opciones de despliegue: `mlx-swift-lm` (`LoRAContainer`), `BuboCoreMLRunner` (`lora_pack` en ANE) y `peft` de Hugging Face.
-- Latencia y throughput: no disponible.
+- **VRAM para el adaptador:** 129,9 MB en FP16; despreciable frente al modelo base.
+- **VRAM para el modelo base:** no disponible en la informacion; depende del `Qwen/Qwen3.5-4B` en precision completa o cuantizada.
+- **GPU recomendadas:** no aplica en el sentido tradicional; el adaptador esta pensado para Apple Silicon via MLX y Neural Engine. En GPUs no Apple habria que usar la variante `lora_adapter/` con `peft` sobre PyTorch, pero no se documenta.
+- **Consumer GPU / Apple Silicon:** disenado para ejecutarse en Apple Silicon con `mlx-swift-lm` o `BuboCoreMLRunner`; los requisitos de memoria dependen del modelo base.
+- **Opciones de despliegue:** `mlx-swift-lm` con `LoRAContainer`, `BuboCoreMLRunner` (lora_pack sobre ANE IOSurface), y `peft` de Hugging Face en la carpeta `lora_adapter/`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput:** no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| BuboAI/qwen3.5-4b-vision-lora-cs-v3 | Adaptador LoRA sobre 4B | No disponible | Eval loss 0,8594 (paso 60) | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.5-4B (modelo base) | 4B | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Adaptadores PEFT genericos sobre Qwen3.5-4B | Variable | Heredado del base | No disponible | Variable | Hugging Face |
+| BuboAI/qwen3.5-4b-vision-lora-cs-v3 | Adaptador LoRA FP16 sobre Qwen3.5-4B | No disponible | cs, en | apache-2.0 | safetensors (MLX/CoreML/peft) |
+| Qwen/Qwen3.5-4B | Modelo base transformer de 4B | No disponible | No disponible | No disponible | safetensors |
+| BuboAI/bubo-vlm-sft-v3 | Dataset SFT usado para entrenar el adaptador | No aplica | No disponible | No disponible | No aplica |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la informacion proporcionada.
+No se dispone de informacion suficiente para comparar con alternativas de terceros (mismo tamano o misma tarea) como adaptadores LoRA para tool calling en Apple Silicon.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere cargar el modelo base `Qwen/Qwen3.5-4B` para funcionar.
-- La especializacion en Home Assistant (`hyb5`), citas `# KNOWLEDGE` y modo voz puede degradar el rendimiento en tareas generales fuera de esos dominios.
-- Solo se declaran checo e ingles como idiomas soportados; el rendimiento en otros idiomas no esta verificado.
-- El checkpoint corresponde al paso 60 de entrenamiento; no se documenta si existen pasos posteriores ni curvas de evaluacion completas.
-- Riesgo de alucinacion en las citas `# KNOWLEDGE`: no se documenta ningun mecanismo de verificacion de que la cita corresponda realmente a un fragmento recuperado.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia publica de uso en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y del dataset `BuboAI/bubo-vlm-sft-v3`.
-- No se detalla el comportamiento del adaptador bajo cuantizacion del modelo base; el adaptador esta en FP16 y la compatibilidad con bases cuantizadas no esta documentada.
+- **Idiomas limitados:** los tags solo declaran checo (cs) e ingles (en); el rendimiento en castellano o en otros idiomas no esta verificado.
+- **Dependencia del modelo base:** el adaptador no es autonomo, requiere cargar `Qwen/Qwen3.5-4B`; cualquier limitacion del base (alucinaciones, sesgos) se hereda.
+- **Formato especifico de runtime:** esta distribuido como MLX/CoreML/peft; no se documenta exportacion a GGUF ni a formatos usados por vLLM, llama.cpp u Ollama.
+- **Dataset de entrenamiento cerrado:** el dataset `BuboAI/bubo-vlm-sft-v3` no va acompanado de desglose de composicion, numero de tokens ni procedimiento de evaluacion detallado, lo que dificulta auditar el origen de sesgos.
+- **Metricas de evaluacion escasas:** evaluacion reportada como eval loss y 8/8 probes sin especificar las tareas; insuficiente para estimar rendimiento en produccion.
+- **Zero downloads / zero likes en HF:** el repositorio es nuevo (creado 2026-12-23) y no hay evidencia de uso en comunidad.
+- **Uso comercial:** la licencia apache-2.0 lo permite, pero conviene revisar si el dataset y el modelo base tienen condiciones adicionales no documentadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BuboAI/qwen3.5-4b-vision-lora-cs-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: `BuboAI/bubo-vlm-sft-v3` (referenciado en la model card; no se proporciona URL directa)
+- Dataset SFT referenciado: `BuboAI/bubo-vlm-sft-v3`

@@ -5,7 +5,7 @@
   "author": "hermitdave",
   "url": "https://huggingface.co/hermitdave/Muse-Glimmer-1.5-30B-MLX-MACaQ-4.25bpw",
   "created_at": "2026-12-25T12:30:46.000Z",
-  "updated_at": "2026-12-25T13:14:25.000Z",
+  "updated_at": "2026-12-26T09:10:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

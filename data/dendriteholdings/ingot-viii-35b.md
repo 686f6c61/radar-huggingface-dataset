@@ -2,96 +2,89 @@
 
 ## Resumen
 
-Ingot-VIII-35B es un modelo de lenguaje publicado por dendriteholdings como espejo público del ganador de una competición de cuantización en Ingot, una subred de Bittensor en la que los mineros cuantizan un modelo profesor fijo y el validador corona la copia que más se aproxima a él. El modelo base es Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35B de parámetros nominales, del que este repositorio ofrece una versión cuantizada en formato GGUF.
+Ingot-VIII-35B es un modelo de lenguaje de la familia Qwen4-35B-A3B publicado por dendriteholdings como espejo público del ganador de la subred Ingot de Bittensor, una competición en la que los mineros cuantizan un modelo profesor fijo y el validador premia la copia cuantizada más fiel a dicho profesor. El modelo parte de Qwen/Qwen4-35B-A3B (arquitectura MoE con 35B de parámetros y aproximadamente 3B activos según la nomenclatura A3B) y se distribuye únicamente en formato GGUF de 17,8 GB.
 
-La relevancia del modelo es fundamentalmente metodológica: no es un modelo entrenado desde cero, sino el resultado de un proceso competitivo de cuantización evaluado con una métrica objetiva de divergencia KL frente al profesor en BF16. En su evaluación ganadora obtuvo una KL de 0,14998 por token de respuesta frente a 0,16933 del modelo que desbancó, lo que documenta de forma cuantitativa la fidelidad de la cuantización.
-
-El repositorio tiene un tamaño de 20,0 GB y los metadatos del Hub indican 55.518.065.792 parámetros totales en los pesos. La ejecución requiere un fork específico de llama.cpp (DendriteLabs), ya que llama.cpp estándar no soporta el layout del archivo.
+Su relevancia radica en dos aspectos: por un lado, documenta explícitamente la fidelidad de la cuantización frente al profesor original mediante divergencia KL por token (0,09181 frente al 0,09794 del modelo anterior coronado), lo que permite evaluar objetivamente el coste de comprimir un maestro de gran tamaño. Por otro lado, requiere una versión modificada de llama.cpp (fork de Dendrite de PrismML) en un commit concreto, lo que lo convierte en un caso técnico interesante sobre formatos GGUF personalizados y decodificación especulativa por n-gramas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), derivada de Qwen/Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (según metadatos del Hub) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base Qwen/Qwen4-35B-A3B, nomenclatura MoE A3B) |
+| Parametros totales | 55.518.065.792 (metadatos del Hub) |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (nivel de cuantización concreto no disponible) |
+| Tipos de cuantizacion | no disponible (distribucion en GGUF, cuantizacion concreta no declarada) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (archivo `Ingot-VIII-35B.gguf`) |
+| Formato de pesos | GGUF (ingle archivo `Ingot-VIII-35B.gguf`, 17,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del profesor Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos. No se ha entrenado desde cero: los pesos son la subida del minero, byte a byte, y el proceso de producción consiste en cuantizar el profesor y evaluar la fidelidad de la copia. La métrica de selección es la divergencia KL(profesor ‖ modelo) de las distribuciones del siguiente token sobre los tokens de respuesta de cada dominio, ponderando los dominios por su peso en las muestras; cuanto menor, más fiel es la copia.
+El modelo hereda la arquitectura de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos cuyos pesos han sido cuantizados por un minero de la subred Ingot (hotkey `5EX6QJjZq87LwwTyMoz4dAoseP4dcFwfDA1agzuiumJYDwmu`, uid 189), coronado a partir de la submisión `6d68d5b3-79f9-4d69-8b59-59fedba660ce`. No hubo entrenamiento adicional: los pesos son la subida literal del minero y la model card atribuye el mérito a este.
 
-La evaluación que coronó a este modelo arrojó una KL de 0,14998 frente a 0,16933 del modelo anterior. No se dispone de información sobre el número de tokens de entrenamiento del profesor, la composición del dataset ni si hubo fases de RLHF o DPO, ya que este repositorio solo documenta el proceso de cuantización. Como innovación técnica destacable, el modelo se ejecuta con decodificación especulativa de tipo n-gram (`--spec-type ngram-mod`) en el fork de llama.cpp de DendriteLabs, y admite un proyector multimodal opcional para entrada de imágenes.
+La evaluación de Ingot mide, token de respuesta a token de respuesta, la divergencia KL entre las distribuciones del profesor en BF16 y las del cuantizado sobre los tokens de respuesta, ponderando los dominios por su peso en la muestra. Ingot-VIII-35B obtiene una KL de 0,09181 frente a la del modelo anterior coronado (0,09794). El GGUF usa el diseño y el tokenizador de dendriteholdings/Ingot-genesis-35B-10GB, por lo que llama.cpp estándar no lo ejecuta: exige el fork de Dendrite de PrismML en el commit `40e2018` y la flag `--spec-type ngram-mod` para decodificación especulativa por n-gramas.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B, aunque no se documentan evaluaciones específicas en este repositorio.
-- Soporte de plantilla de chat mediante `--jinja` en llama-server.
-- Decodificación especulativa n-gram para acelerar la inferencia.
-- Capacidad multimodal opcional: admite entrada de imágenes si se añade el proyector `Ingot-genesis-35B-Q2-mmproj` (Q8_0 o BF16), aunque la calidad de imagen no está evaluada.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Compatibilidad declarada con endpoints (`endpoints_compatible`).
+- Decodificacion especulativa por n-gramas (`--spec-type ngram-mod`) en el fork de llama.cpp.
+- Vision opcional por proyector: la model card indica cómo acoplar el mmproj de Ingot-genesis-35B-Q2 (Q8_0 o BF16) para entrada de imagen, aunque no está validado para estos pesos.
+- Tool calling, uso de agentes, matemáticas y multimodalidad nativa: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de técnicas de cuantización: el modelo sirve como referencia pública de una cuantización ganadora en competición, útil para investigadores que comparan métodos de cuantización midiendo KL frente a un profesor BF16.
-- Despliegue local en estaciones de trabajo con GPU: al estar en GGUF y ejecutarse con llama-server, puede levantarse en un equipo con GPU consumer o profesional siguiendo el fork de DendriteLabs, con decodificación especulativa n-gram para reducir latencia.
-- Asistente conversacional autoalojado: el pipeline `conversational` y la plantilla de chat con `--jinja` permiten integrarlo en un chatbot interno sin depender de APIs externas.
-- Experimentación con modelos MoE cuantizados: útil para estudiar el comportamiento de un MoE de 35B nominales en formato GGUF y medir el impacto de la cuantización en tareas de generación.
-- Prototipado multimodal: añadiendo el proyector mmproj de genesis se puede probar entrada de imágenes en un pipeline local, asumiendo que la calidad no está validada.
-- Reproducción de benchmarks de fidelidad: el repositorio documenta el comando y el commit exactos (`40e2018`) para reproducir la evaluación con la que el modelo fue coronado.
-- Integración en pipelines de inferencia con endpoints compatibles: la etiqueta `endpoints_compatible` facilita su exposición tras una API compatible con OpenAI mediante llama-server.
+- Evaluacion de fidelidad de cuantizacion: usar la KL documentada (0,09181) como referencia para medir cuánto se degrada un Qwen4-35B-A3B al comprimirlo a GGUF frente al maestro BF16.
+- Despliegue local en GPU de consumo: 17,8 GB de pesos caben en una RTX 4090 de 24 GB o en una A6000 de 48 GB con `-ngl 99`, lo que permite servir un MoE de gran tamaño sin infraestructura de servidor.
+- Experimentacion con decodificacion especulativa: el flag `--spec-type ngram-mod` y el fork de llama.cpp sirven para medir aceleración frente a llama.cpp estándar en este formato GGUF propio.
+- Analisis de competiciones descentralizadas: la ficha documenta todo el flujo de Ingot (submisión, hotkey, commit evaluado, comparativa con el modelo anterior), útil para investigar incentivos de cuantización.
+- Prototipado conversacional con `llama-server --jinja`: la model card proporciona el comando exacto para levantar un servidor HTTP con plantilla de chat.
+- Pruebas multimodales controladas: acoplando el mmproj de genesis se puede evaluar la calidad de visión de un proyector de otra generación, aunque sin garantías de calidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Ingot-VIII-35B | Modelo anterior (king) |
-|---|---|---|
-| KL(profesor ‖ modelo), evaluación ganadora | 0,14998 | 0,16933 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica documentada es la divergencia KL frente al profesor BF16 en la evaluación de Ingot.
+| Metrica (eval de Ingot) | Ingot-VIII-35B | Modelo anterior coronado |
+|---|---|---|
+| KL(profesor BF16 ‖ modelo) | 0,09181 | 0,09794 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 20,0 GB, por lo que se necesita al menos ~20 GB de VRAM para cargar los pesos completos en GPU; con descarga parcial a CPU (`-ngl` menor que 99) el requisito baja a costa de latencia.
-- GPU recomendadas: A100 40/80 GB, H100, o GPUs profesionales con 24 GB o más (RTX 4090, RTX A6000) para carga completa; en GPUs de 16 GB o menos será necesario offload parcial.
-- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) y RTX 3090 (24 GB) con carga completa; en GPUs de 16 GB solo con offload parcial.
-- Opciones de despliegue: llama.cpp fork de DendriteLabs en el commit `40e2018` con `llama-server -m Ingot-VIII-35B.gguf -ngl 99 -fa on --jinja --spec-type ngram-mod`. llama.cpp estándar no ejecuta este archivo. No se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput estimados: no disponible. Se recomienda `--spec-type ngram-mod` (decodificación especulativa n-gram) para mejorar el throughput.
+- VRAM estimada: aproximadamente 18 GB para los pesos en GGUF; con KV cache y overhead, se recomienda 24 GB o más.
+- GPU recomendadas: RTX 4090 (24 GB), RTX A6000 (48 GB), A100 (40/80 GB), H100 (80 GB).
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 5090 y cualquier tarjeta con 24 GB o más de VRAM.
+- Despliegue: llama-server del fork de Dendrite de PrismML en el commit `40e2018`, compilado con `-DGGML_CUDA=ON` y flags `-ngl 99 -fa on --jinja --spec-type ngram-mod`. vLLM, TGI y Ollama estándar no son compatibles con este GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Vision: añadir `--mmproj` con el proyector Q8_0 (~descarga vía `hf download`) si se necesita entrada de imagen; incremente la VRAM necesaria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Disponibilidad |
 |---|---|---|---|---|---|
-| Ingot-VIII-35B | 55.518.065.792 (metadatos Hub) | no disponible | KL 0,14998 frente al profesor | no disponible | GGUF en Hugging Face, requiere fork de llama.cpp |
-| Qwen/Qwen4-35B-A3B (profesor) | 35B nominales (A3B) | no disponible | referencia BF16 | no disponible | Hugging Face |
-| dendriteholdings/Ingot-genesis-35B-Q2 | no disponible | no disponible | no disponible | no disponible | GGUF en Hugging Face, incluye proyector mmproj |
-
-No se dispone de datos suficientes para comparar con alternativas de otros autores de la misma categoría (MoE de ~35B cuantizados).
+| Ingot-VIII-35B | 55,5B totales (MoE) | no disponible | no disponible | GGUF | Hub, llama.cpp fork |
+| Qwen/Qwen4-35B-A3B (profesor) | 35B-A3B | no disponible | no disponible | BF16/weights originales | Hub |
+| dendriteholdings/Ingot-genesis-35B-10GB | no disponible | no disponible | no disponible | GGUF (~10 GB) | Hub |
+| dendriteholdings/Ingot-genesis-35B-Q2 | no disponible | no disponible | no disponible | GGUF + mmproj | Hub |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- Requiere un fork específico de llama.cpp (DendriteLabs, commit `40e2018`); llama.cpp estándar no ejecuta el archivo, lo que limita la portabilidad y el soporte a largo plazo.
-- El modelo es una cuantización del profesor, no un modelo entrenado: la fidelidad está medida solo en la evaluación de Ingot (KL 0,14998), sin benchmarks estándar publicados.
-- La capacidad multimodal es experimental: el proyector mmproj fue creado para genesis, no para estos pesos, y la calidad de imagen no está evaluada.
-- Riesgo de alucinación y sesgos: no documentados en el repositorio; al heredar el comportamiento del profesor Qwen4-35B-A3B, arrastra los sesgos de este.
-- Idiomas soportados no disponibles; no se puede garantizar un rendimiento multilingüe concreto.
-- Longitud de contexto no disponible; no se puede planificar el uso en tareas de contexto largo sin verificarla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
-- Los pesos son la subida del minero byte a byte; el crédito y la responsabilidad del contenido corresponden al minero.
+- Plusvalía cero: 0 descargas y 0 likes; el modelo acaba de publicarse (25 de diciembre de 2026) y no cuenta con validación externa.
+- Licencia no declarada: no se especifica ni la licencia del modelo ni la del profesor, lo que impide confirmar su uso comercial.
+- Requiere herramientas no estándar: llama.cpp de upstream falla; hay que clonar DendriteLabs/llama.cpp en el commit `40e2018`. Riesgo de incompatibilidad con versiones futuras.
+- Vision no validada: el mmproj de genesis se diseño para otra generación de pesos; la propia model card afirma que la calidad de imagen no está probada.
+- Riesgo de alucinacion y sesgos: no hay documentación específica; al estar cuantizado respecto al profesor, hereda los sesgos de Qwen/Qwen4-35B-A3B sin análisis propio.
+- Idiomas no declarados: los tags no indican lista de idiomas soportados.
+- Trazabilidad de seguridad: los pesos son la subida literal de un minero anónimo (uid 189); no hay auditorías de seguridad del proceso de cuantización más allá de la métrica KL del validador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dendriteholdings/Ingot-VIII-35B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de referencia de layout y tokenizer: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2
-- Proyector mmproj Q8_0: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf
-- Proyector mmproj BF16: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-BF16.gguf
+- Modelo de referencia de formato: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-10GB
+- Proyector de vision: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2
 - Fork de llama.cpp: https://github.com/DendriteLabs/llama.cpp
-- Commit de evaluación: https://github.com/DendriteLabs/llama.cpp/commit/40e2018879d328e41cb0695ecaa862755172612c
+- Commit evaluado: https://github.com/DendriteLabs/llama.cpp/commit/40e2018879d328e41cb0695ecaa862755172612c
+- mmproj Q8_0: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf
+- mmproj BF16: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-BF16.gguf

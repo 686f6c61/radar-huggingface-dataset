@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Ebadullah137/gated-attention-small-decoder",
+  "slug": "ebadullah137-gated-attention-small-decoder",
+  "author": "Ebadullah137",
+  "url": "https://huggingface.co/Ebadullah137/gated-attention-small-decoder",
+  "created_at": "2026-12-26T07:35:52.000Z",
+  "updated_at": "2026-12-26T07:47:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gated-attention",
+    "from-scratch",
+    "en",
+    "dataset:openai/gsm8k",
+    "arxiv:2505.06708",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 292719036,
+  "storage_human": "293 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

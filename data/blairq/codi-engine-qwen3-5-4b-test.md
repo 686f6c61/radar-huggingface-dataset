@@ -1,107 +1,103 @@
 # BlairQ/codi-engine-qwen3.5-4b-test
 
 ## Resumen
+`BlairQ/codi-engine-qwen3.5-4b-test` (`v3.0.0`, denominado internamente `natural-v4`) es un paquete modular de la librería `codi-engine` construido sobre el modelo base `Qwen/Qwen3.5-4B`. Lo publica el usuario BlairQ y su propósito no es ser un modelo conversacional generalista, sino un *bundle* de razonamiento latente y enrutado a herramientas (*tool-calling*) y cartuchos de conocimiento, con enrutadores propietarios `CODIRT03` y un detector epistémico calibrado. Resuelve el problema de especializar un modelo de 4B sin reentrenar la base: mantiene los pesos congelados de Qwen3.5-4B en formato `.bacodi` cuantizado y añade capas de enrutado, herramientas y conocimiento de forma intercambiable en caliente (*hot-plug*).
 
-BlairQ/codi-engine-qwen3.5-4b-test es un paquete de despliegue experimental publicado por el usuario BlairQ sobre el modelo base Qwen/Qwen3.5-4B, empaquetado con el formato propietario `codi-engine` (manifiesto `codi_hub_manifest_v1`, ficheros `.bacodi`, `.toolpack` y `.codirouter`). No se trata de un modelo entrenado desde cero, sino de una demo de enrutado jerárquico de herramientas de dos niveles: un router raíz que clasifica entre prosa, calendario, escalado y espacio de trabajo, y un segundo router dentro de espacio de trabajo que distingue entre audio y devops.
+El paquete ocupa 9,9 GB e incluye una base cuantizada W4 con agrupación de 32, un vocabulario activo Latin+Code de 147.456 tokens, tres *toolpacks* funcionales (`audio`, `calendar`, `devops`) y un cartucho de conocimiento sobre un manual técnico propietario (`helion_manual`). La arquitectura declarada es `qwen3_5_hybrid` con dimensión de modelo 2560, 32 capas y `CODI K=4`.
 
-El paquete incluye cuatro ramas LoRA modulares (r=16, 14,8 MiB cada una) que añaden conjuntos de herramientas específicos: calendario, escalado, audio y devops. La arquitectura declarada es `qwen3_5_hybrid` con tamaño oculto de 2560 y 32 capas, y el perfil base `w4_lm8_g32` ocupa 2,1 GiB en cuantización W4 con vocabulario activo de 49152 tokens. El autor reporta un 100 % de enrutado correcto en vivo (131/131), 82,9 % de acierto en nombre de función y 200,4 tok/s de decodificación media en una RTX 3090.
+Su relevancia actual es metodológica: documenta una aproximación verificable (con métricas de exactitud por rama y comprobación A/B de efecto de capa) a la expansión de capacidades de un modelo pequeño mediante cartuchos externos, en lugar de *fine-tuning* completo. Se trata además de un artefacto de acceso muy temprano (creado el 22 de diciembre de 2026), con 0 descargas y 0 *likes*.
 
-Es relevante como ejemplo de empaquetado modular de tool calling: las ramas `.toolpack` se pueden descargar e intercambiar en caliente sin volver a bajar el modelo base, lo que reduce el coste de añadir o retirar capacidades de herramientas en producción. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
-
-## Especificaciones tecnicas
-
+## Especificaciones técnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5_hybrid` (Qwen3.5-4B como base, con ramas LoRA y routers MlpRouterTree) |
-| Parametros totales | no disponible (modelo base Qwen3.5-4B; el paquete ocupa 2,3 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4 (`w4_lm8_g32`, perfil base de 2,1 GiB) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.bacodi` v1 (base), `.toolpack` v1 (ramas LoRA), `.codirouter` v1 (routers) |
-| Tamano oculto / capas | 2560 / 32 |
-| Vocabulario activo | 49152 |
-| Hadamard rotado | si (semilla 20260924) |
-| Version minima del motor | `codi-engine` 0.2.0 |
-| Libreria | `codi-engine` |
+| Arquitectura | Transformer híbrido Qwen3.5, identificado en el manifiesto como `qwen3_5_hybrid` (`D=2560`, `L=32`, `CODI K=4`), con rotación Hadamard (`seed: 20260924`) |
+| Parametros totales | No disponible (el modelo base es Qwen/Qwen3.5-4B; Größe nominal ~4B, cifra exacta no publicada en la model card) |
+| Parametros activos | No disponible (no se describe como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W4 con grupo g=32 (`w4_lm8_g32`), más enrutadores `CODIRT03` en INT8 |
+| Idiomas soportados | `es`, `en`, `pt` según la model card (con variantes `es_ar`, `es`, `en_us`, `en_gb`, `pt` en el corpus); la metadata del repositorio declara únicamente `en` |
+| Licencia | `codi-engine-source-available-1.0` (licencia propia, campo `license: other`) |
+| Formato de pesos | `.bacodi` (formato propietario de `codi-engine`), tokenizer en `tokenizer.json`, enrutadores `.codirouter`, cartuchos `.toolpack`, calibración `epistemic_cal.npz` |
 
 ## Arquitectura y entrenamiento
+El paquete no entrena la base desde cero: congela `Qwen3.5-4B` cuantizado a W4 con agrupación de 32 y una huella base verificable (`base_fingerprint_sha256` `2e7461d3...57c4`). Sobre esa base aplica una rotación Hadamard y sustituye el vocabulario activo por uno Latin+Code de 147.456 tokens (ampliado desde 49.152 en `v2.0.0`), pensado para generar prosa acentuada en español y portugués y código de forma limpia sin reentrenar la base.
 
-El paquete se construye sobre Qwen/Qwen3.5-4B, un transformer denso de 4B parámetros con arquitectura declarada `qwen3_5_hybrid` (2560 de dimensión oculta, 32 capas). Sobre ese base se aplica un perfil de cuantización W4 denominado `w4_lm8_g32`, con rotación Hadamard (semilla 20260924) para reducir el error de cuantización, y un vocabulario activo de 49152 tokens. El autor no documenta el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+El mecanismo de decisión es un enrutador multi-prototipo `CODIRT03` con `mproto_k=8` y `mproto_tau=28.0`, desplegado en dos instancias (`root.codirouter` y `root_k0.codirouter`) que seleccionan entre la rama de prosa y cuatro cartuchos (`audio`, `calendar`, `devops`, `helion_manual`). Los cartuchos de herramientas tienen rango 12 y exponen funciones tipadas más una herramienta recurrente `ask_clarification`; el cartucho de conocimiento usa `fact_token_weight=2.5`, `ASVD=0.995` y `has_trie=False`. El detector epistémico se calibra con Mondrian puro dual `k=0 / k=4` (`d_eff = 3.1713`, `tau_e_prose = 0.6642`, `tau_e_tool = 0.3451`, `tau_h = 3.5`) para decidir cuándo responder y cuándo abstenerse.
 
-La capa diferencial es el sistema de enrutado y las ramas de herramientas. Un router raíz (`root`, 1,3 MiB) clasifica la entrada en cuatro clases: `prose`, `calendar`, `escalate` y `workspace`. Un segundo router (`workspace`, 1,3 MiB) subdivide esa clase en `audio` y `devops`. Cada rama es un LoRA de rango 16 (14,8 MiB) con perfil `toolpack_std` que expone un conjunto cerrado de herramientas: `calendar` incluye crear, cancelar, actualizar y listar eventos y buscar huecos libres; `audio` incluye mute, volumen, EQ y enrutado de salida; `devops` incluye health check, despliegue, logs, rollback y escalado de réplicas; `escalate` contiene una única herramienta de escalado. Todas las ramas incluyen `ask_clarification`.
-
-El paquete se generó de extremo a extremo con la herramienta `codi-studio` y se distribuye mediante `codi_hub_manifest_v1`, lo que permite descargar ramas individuales sin volver a bajar el modelo base. No se documenta si hubo RLHF, DPO ni fases de ajuste adicionales más allá del entrenamiento de los LoRA.
+En cuanto a datos, `v3.0.0` sustituye plantillas sintéticas por un corpus multilingüe natural con completados de prosa autodestilados desde la base congelada, evitando fugas de nombres de campos o de herramientas. La base incorpora el mecanismo `CODI` con `K=4` etapas de razonamiento latente.
 
 ## Capacidades
-
-- Generación de texto en inglés en modo prosa, preservado al 100 % según el autor (20/20 con 230,8 tok/s).
-- Tool calling estructurado mediante ramas `.toolpack` con conjuntos cerrados de funciones.
-- Enrutado jerárquico de dos niveles: clasificación raíz y subclasificación dentro de `workspace`.
-- Herramientas de calendario: crear, actualizar, cancelar y listar eventos, y buscar huecos libres.
-- Herramientas de audio: silenciar, activar, ajustar volumen, configurar EQ y enrutar salida.
-- Herramientas de devops: health check, despliegue de servicio, lectura de logs, rollback de release y escalado de réplicas.
-- Herramienta de escalado a operador humano (`escalate`).
-- Herramienta transversal `ask_clarification` en todas las ramas para pedir aclaraciones.
-- Descarga e intercambio en caliente de ramas `.toolpack` sin recargar el modelo base.
-- No se documentan capacidades de visión, audio de entrada, matemáticas avanzadas ni razonamiento multi-paso fuera del enrutado.
+- Generación de texto en español, inglés y portugués con cobertura declarada de variantes rioplatense, neutra, estadounidense y británica.
+- Enrutado automático entre prosa y cuatro cartuchos especializados mediante `CODIRT03`.
+- *Tool calling* con esquemas tipados en tres dominios: control de audio (`audio_mute`, `audio_unmute`, `audio_set_volume`, `audio_set_eq`, `audio_route_output`), calendario (`calendar_create_event`, `calendar_update_event`, `calendar_cancel_event`, `calendar_list_events`, `calendar_find_free_slot`) y operaciones DevOps (`devops_deploy_service`, `devops_rollback_release`, `devops_scale_replicas`, `devops_get_logs`, `devops_check_health`).
+- Petición explícita de aclaración mediante `ask_clarification` cuando la instrucción es ambigua.
+- Recuperación de conocimiento factual desde cartucho (`helion_manual`), operable en caliente (*hot-plug*) y con consulta A/B de efecto de capa en `POST /v1/toolpacks/compare`.
+- Razonamiento latente con `CODI K=4` y espacio dual `k=0 / k=4`.
+- Detección epistémica y abstención calibrada con umbrales separados para prosa y herramientas.
+- Soporte de consolidación en reposo (*live-sleep consolidation*, "El Sueño") y formación de capas en vivo.
 
 ## Casos de uso
-
-- Asistente de calendario integrado: la rama `calendar` expone creación, modificación, cancelación y búsqueda de huecos, de modo que un asistente corporativo puede resolver peticiones como "mueve la reunión del jueves a las 15:00" sin salir del paquete y con el router raíz derivando antes las consultas de prosa.
-- Control de audio en dispositivos o escritorios: la rama `audio` permite silenciar, ajustar volumen, configurar ecualización y enrutar salida, útil en asistentes de voz o paneles de control local donde el modelo decide la herramienta y los parámetros.
-- Automatización de operaciones devops: la rama `devops` cubre health check, despliegue, logs, rollback y escalado, adecuada para un bot de guardia que recibe alertas y ejecuta acciones acotadas con trazabilidad por herramienta.
-- Enrutado de peticiones mixtas en producción: el router raíz separa prosa de acciones y el router `workspace` desambigua entre audio y devops, lo que evita cargar todas las herramientas en un único prompt y reduce el coste de contexto.
-- Despliegue con presupuesto de VRAM ajustado: el perfil W4 de 2,1 GiB más ramas de 14,8 MiB cabe en GPUs de consumo (el autor reporta 200,4 tok/s en RTX 3090), lo que permite servir el paquete en estaciones de trabajo o edge.
-- Iteración rápida de catálogos de herramientas: al ser ramas `.toolpack` descargables por separado, un equipo puede publicar una nueva versión de una rama (por ejemplo `devops@v2`) sin redistribuir el modelo base de 2,1 GiB.
-- Escalado a humano en flujos de soporte: la rama `escalate` con una única herramienta permite derivar conversaciones que el modelo no debe resolver, con una tasa reportada de 8/8 en nombre de función.
+- Enrutado de peticiones de usuario en un asistente de voz: el enrutador `CODIRT03` clasifica la consulta en prosa o en uno de los cartuchos con un 96,95 % de exactitud de ruta en validación, lo que permite encaminar órdenes de audio, calendario o DevOps sin llamar a un LLM mayor.
+- Automatización de control de reproducción en dispositivos: las funciones `audio_set_volume`, `audio_set_eq` y `audio_route_output` cubren un caso de uso cerrado y verificable, con exactitud del 88,9 % en la rama `audio` sobre 63 casos de *holdout*.
+- Gestión de agenda multi-turno: las cinco operaciones de calendario (`create`, `update`, `cancel`, `list`, `find_free_slot`) permiten resolver peticiones como buscar un hueco libre y crear el evento, solicitando aclaración si faltan datos.
+- Soporte a operaciones de plataforma: las funciones `devops_deploy_service`, `devops_scale_replicas`, `devops_check_health` y `devops_rollback_release` encajan en un asistente de guardia que ejecuta acciones acotadas y devuelve registros con `devops_get_logs`.
+- Asistencia técnica documental con cartucho de conocimiento: `helion_manual` responde consultas sobre el manual técnico Helion-X9 (por ejemplo, la ficha exacta de la válvula `HX-408` / `SKU-CVB-408R`) y, con el cartucho desactivado, la base se abstiene de forma limpia en lugar de alucinar.
+- Integración en pipelines de agente con detección epistémica: el detector Mondrian calibrado decide entre responder directamente, invocar una herramienta o abstenerse, lo que permite construir flujos multietapa con control de riesgo de error.
+- Comparación de configuraciones en desarrollo: la ruta `POST /v1/toolpacks/compare` permite medir el efecto marginal de cada cartucho en pruebas A/B antes de desplegarlo, útil para equipos que mantienen catálogos de especializaciones.
 
 ## Benchmarks y rendimiento
+Los datos publicados comparan las versiones `v2.0.0` (`default`) y `v3.0.0` (`natural-v4`, `k=8, tau=28`) sobre 378 consultas no vistas: 323 de `eval_holdout` multilingüe y 55 de `eval_v4_manual` escritas a mano.
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Enrutado W4 en vivo (2 niveles) | 100,0 % (131/131) | Release v1.0.0 |
-| Acierto en nombre de funcion (FnName) | 82,9 % | Release v1.0.0 |
-| Escalado (FnName) | 8/8 | Rama `escalate` |
-| Preservacion de prosa | 100,0 % (20/20) | 230,8 tok/s |
-| Decodificacion media | 200,4 tok/s | RTX 3090 |
+| Benchmark | `v2.0.0` Ruta / Exacta | `v3.0.0` Ruta / Exacta | Delta |
+|---|---:|---:|---|
+| Holdout (323 casos) | 92,6 % / 69,0 % | 96,3 % / 88,2 % | +3,7 / +19,2 pts |
+| Manual (55 casos) | 89,1 % / 78,2 % | 94,5 % / 85,5 % | +5,4 / +7,3 pts |
+| Combinado (378 casos) | 92,1 % / 70,4 % | 96,0 % / 87,8 % | +3,9 / +17,4 pts |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Desglose por rama en `v3.0.0`:
+
+| Rama | Holdout Ruta / Exacta (N) | Manual Ruta / Exacta (N) |
+|---|---:|---:|
+| `audio` | 100,0 % / 88,9 % (63) | 100,0 % / 80,0 % (10) |
+| `calendar` | 95,7 % / 81,2 % (69) | 75,0 % / 62,5 % (8) |
+| `devops` | 95,8 % / 83,1 % (71) | 100,0 % / 75,0 % (8) |
+| `helion_manual` | No disponible | 75,0 % / 75,0 % (4) |
+| `prose` | 95,0 % / 95,0 % (120) | 100,0 % / 100,0 % (25) |
+
+Métricas adicionales declaradas en validación: exactitud del enrutador `root.codirouter` 96,95 % y de `root_k0.codirouter` 95,80 %; `loo_codirt03_accuracy = 96,7 %`; geometría CDNV con `mean_cdnv_dir = 0.039`, `max_cdnv_dir = 0.061` y 0 pares en nivel de aviso. Verificación A/B en vivo sobre `helion_manual` con `layer_effect_verified = true`.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el perfil base W4 ocupa 2,1 GiB y cada rama LoRA 14,8 MiB; con overhead de runtime y routers (1,3 MiB cada uno) el paquete completo se mueve en torno a 2,3 GB de pesos.
-- GPU recomendadas: el autor reporta 200,4 tok/s de decodificación media en una RTX 3090; por tamaño, el paquete debería caber en GPUs de consumo con 8 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, según el dato del autor para RTX 3090; no se documentan pruebas en GPUs de gama inferior.
-- Opciones de despliegue: el paquete usa el runtime propietario `codi-engine` (versión mínima 0.2.0) con `codi_runtime.hub.CodiHubClient`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 200,4 tok/s de decodificación media y 230,8 tok/s en preservación de prosa, ambos en RTX 3090 según el autor.
-- Descarga selectiva: `download_toolpack` permite bajar una sola rama; `download_release` descarga el bundle completo con perfil base fijado.
+- Base cuantizada W4 (`base-k4-atomic-w4_lm8_g32.bacodi`) de 2,58 GiB, sobre un modelo base de ~4B parámetros: la inferencia completa con cartuchos cargados se mantiene en torno a 3-4 GiB de VRAM si el formato `.bacodi` se descomprime en el dispositivo; cifra exacta no disponible.
+- Cabe en GPU de consumo: sí, al menos en tarjetas con 8 GB o más de memoria (por ejemplo RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 4070 o superiores). Cifra de VRAM concreta no disponible.
+- GPU de datacenter recomendadas para servido de mayor concurrencia: A10G, L4, A100 o H100; no hay datos de *throughput* específicos.
+- Opciones de despliegue: el único motor soportado explícitamente es `codi-engine` (versión mínima 0.2.0). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, dado que los pesos usan el formato propietario `.bacodi`.
+- Latencia y throughput: no disponibles.
+- Repositorio de 9,9 GB: requiere espacio en disco equivalente al completo, aunque el núcleo de inferencia son la base `.bacodi` (2,58 GiB), el tokenizador (20 MiB), los cartuchos (7,3-27,2 MiB cada uno) y los enrutadores (100,6 KiB).
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Licencia | Motor |
+|---|---|---|---|---|
+| `BlairQ/codi-engine-qwen3.5-4b-test` | ~4B (base Qwen3.5-4B) | No disponible | `codi-engine-source-available-1.0` | `codi-engine` |
+| `Qwen/Qwen3.5-4B` (base) | ~4B | No disponible | Según Qwen (no detallada aquí) | Transformers, vLLM, llama.cpp (formato estándar) |
+| Herramientas de tool-calling de ~4B en formato GGUF | ~4B | No disponible | Variables | llama.cpp, Ollama |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BlairQ/codi-engine-qwen3.5-4b-test | base Qwen3.5-4B (no disponible el desglose) | no disponible | Tool calling modular con routers y ramas LoRA | Apache 2.0 | Hugging Face, runtime `codi-engine` |
-| Qwen/Qwen3.5-4B | 4B | no disponible | Modelo base generalista | no disponible en la informacion | Hugging Face |
-| Otros paquetes de tool calling sobre modelos 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con alternativas concretas no está disponible en la información proporcionada; el único punto de referencia claro es el propio modelo base Qwen/Qwen3.5-4B, del que este paquete hereda arquitectura y licencia Apache 2.0 y al que añade el sistema de enrutado y las ramas de herramientas.
+La comparación directa de rendimiento con alternativas genéricas no está disponible: los benchmarks publicados son específicos del enrutado y la exactitud de invocación sobre los cartuchos propios, no métricas estándar como MMLU, HumanEval o GSM8K. La ventaja diferencial del paquete es la modularidad de cartuchos y la verificación A/B; la desventaja es la distribución restringida y la dependencia de un único motor.
 
 ## Limitaciones y advertencias
-
-- Modelo experimental: el identificador incluye `test`, tiene 0 descargas y 0 likes, y se publicó y actualizó el mismo día (22 de diciembre de 2026), por lo que no hay validación externa.
-- Idioma limitado al inglés (`en`); no se declara soporte multilingüe.
-- Dependencia de un runtime propietario: requiere `codi-engine` 0.2.0 o superior y formatos `.bacodi`, `.toolpack` y `.codirouter`; no hay evidencia de exportación a GGUF, safetensors estándar ni compatibilidad con vLLM, llama.cpp u Ollama.
-- Catálogo de herramientas cerrado: cada rama expone un conjunto fijo de funciones; añadir herramientas nuevas exige generar una rama `.toolpack` adicional con `codi-studio`.
-- Riesgo de alucinación en tool calling: el 82,9 % de acierto en nombre de función implica que aproximadamente una de cada seis llamadas puede seleccionar una herramienta incorrecta o mal nombrada; en producción conviene validar parámetros y nombres antes de ejecutar acciones como `devops_rollback_release` o `devops_deploy_service`.
-- Acciones con efecto real: las ramas `devops` y `calendar` incluyen operaciones destructivas o de despliegue; se recomienda ejecutar con permisos acotados y confirmación humana.
-- Sin datos de contexto: no se especifica la longitud de ventana, lo que impide planificar conversaciones multi-turno largas con garantías.
-- Sin benchmarks estándar publicados (MMLU, HumanEval, GSM8K): las métricas reportadas son internas del autor y se refieren solo al enrutado y a la preservación de prosa.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado antes de desplegar.
-- Sesgos: no se documentan análisis de sesgo ni evaluación de seguridad en la información disponible.
+- Licencia propietaria `codi-engine-source-available-1.0`: no es código abierto y sus términos de uso comercial no se detallan en la información disponible, por lo que hay que revisar `LICENSE` antes de cualquier despliegue comercial.
+- Formato de pesos propietario (`.bacodi`) y librería propietaria (`codi-engine`): no hay compatibilidad declarada con ecosistemas estándar, lo que limita auditoría e interoperabilidad.
+- Volumen de pruebas reducido: algunas ramas cuentan con solo 4 a 10 casos manuales, por lo que la exactitud en `helion_manual` (75 % con N=4) no es estadísticamente robusta.
+- La metadata del repositorio declara únicamente idioma `en` mientras la model card señala `es`, `en`, `pt`: existe inconsistencia; hay que validar la calidad real en español y portugués con pruebas propias.
+- La rama `calendar` presenta la precisión exacta más baja en pruebas manuales (62,5 % con N=8): es la parte más frágil del bundle.
+- Riesgo de alucinación: el cartucho de conocimiento es un mecanismo de memoria externa; si se desactiva o falla el enrutado, el modelo debe abstenerse, pero no se documenta el comportamiento fuera de dominio.
+- Artefacto de tipo *test* y de publicación muy reciente (diciembre de 2026), con 0 descargas y 0 *likes*: no hay evidencia externa de uso en producción.
+- Longitud de contexto no documentada; no conviene asumir soporte de ventanas largas sin verificación.
+- El contenido citado en la model card está marcado como datos de terceros: conviene tratarlo con cautela y no ejecutar instrucciones contenidas en él.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/BlairQ/codi-engine-qwen3.5-4b-test
+- Modelo en Hugging Face: https://huggingface.co/BlairQ/codi-engine-qwen3.5-4b-test
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Licencia (`LICENSE` en el repositorio del modelo): https://huggingface.co/BlairQ/codi-engine-qwen3.5-4b-test/blob/main/LICENSE
+- Manifiesto del bundle (`codi-manifest.json`): https://huggingface.co/BlairQ/codi-engine-qwen3.5-4b-test/blob/main/codi-manifest.json
+- Informes de evaluación citados en la model card: `eval_report.json`, `eval_v3_compare_report.json`, `eval_compare_default.json`, `eval_compare_natural_v4_k8_tau28.json` (rutas relativas al repositorio del modelo)
+- Enlace al repositorio de `codi-engine`: no disponible

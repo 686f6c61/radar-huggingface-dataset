@@ -5,7 +5,7 @@
   "author": "ahmedihamdy",
   "url": "https://huggingface.co/ahmedihamdy/Ternary-Bonsai-2-9B-ANE",
   "created_at": "2026-12-24T17:30:31.000Z",
-  "updated_at": "2026-12-25T02:59:52.000Z",
+  "updated_at": "2026-12-25T16:43:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,11 +39,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 19420304311,
+  "storage_bytes": 19424765019,
   "storage_human": "19.4 GB",
   "context_length": null,
   "base_model": "prism-ml/Ternary-Bonsai-2-9B-mlx-2bit, Qwen/Qwen3.5-9B, SpaceB-Lab/Qwen3.5-9B-DFlash2",
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahmedihamdy/Ternary-Bonsai-2-9B-ANE-vision-DFLASH2",
+  "renamed_at": "2026-12-26T06:48:24.578Z",
   "benchmarks": [],
   "sources": []
 }

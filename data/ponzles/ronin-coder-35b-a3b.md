@@ -1,92 +1,107 @@
 # ponzles/Ronin-Coder-35B-A3B
 
 ## Resumen
-Ronin-Coder-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario ponzles en Hugging Face, obtenido mediante la fusión (merge) de más de veinte modelos derivados de la familia Qwen4-35B-A3B. El resultado es un checkpoint orientado a programación, razonamiento y uso agéntico, con la particularidad de haber sido ensamblado combinando adaptadores LoRA, adaptadores de harness y checkpoints completos mediante técnicas de fusión como TIES merge y LoRA merge.
 
-El modelo se apoya en la arquitectura Qwen4 MoE (etiqueta `qwen4_moe`), con un total de 56.823.261.843 parámetros según los metadatos del Hub, aunque la nomenclatura "35B-A3B" sugiere aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token. El repositorio ocupa 113,7 GB en formato safetensors y se distribuye bajo licencia Apache 2.0.
+Ronin-Coder-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) publicado por el usuario ponzles en Hugging Face, obtenido mediante la fusión de pesos (merge) de 22 modelos y adaptadores derivados de Qwen/Qwen4-35B-A3B. El objetivo declarado es combinar capacidades de programación, razonamiento agéntico y generación de texto en un único checkpoint, con etiquetas que indican también un ajuste de tipo "uncensored" orientado a investigación.
 
-Su relevancia radica en que agrupa en un único checkpoint contribuciones de modelos especializados en código (Fable-5-Coder, DeepSeek-V4.1-Flash-Coding-Distilled, Kimi-K3-Coding-Distilled), razonamiento (ThinkingCap), adaptadores de harness para agentes (codex, dsh, omp, opencode, pi) y variantes "uncensored", lo que lo convierte en un candidato para pipelines de generación de código y agentes autónomos que requieren un modelo base único.
+El modelo se distribuye con licencia Apache 2.0 y está etiquetado como text-generation, con idioma declarado inglés (en) y sin datos adicionales de idiomas. El repositorio ocupa 113,7 GB, aunque el autor advierte que el alcance del recuento de parámetros no está verificado; por tanto, no debe inferirse el tamaño real de los pesos ni los requisitos de VRAM a partir de los nombres o del tamaño del repo.
 
-## Especificaciones técnicas
+Su relevancia radica en ser un ejemplo de fusión comunitaria (TIES merge y LoRA merge) que aglutina adaptadores de distintos linajes —codex, opencode, pi, dsh— y destilaciones de modelos de programación, lo que permite evaluar de forma rápida si una mezcla de este tipo mantiene coherencia en tareas de código y agentes.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (etiqueta `qwen4_moe`) |
-| Parámetros totales | 56.823.261.843 (metadatos del Hub); nomenclatura 35B-A3B |
-| Parámetros activos | no disponible (la nomenclatura A3B sugiere ~3B activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (repo en safetensors BF16/FP16; los modelos base incluyen variantes GGUF) |
-| Idiomas soportados | inglés (etiqueta `en`); no disponibles otros |
+| Arquitectura | Mezcla de expertos (MoE) derivada de Qwen4-35B-A3B; detalles internos no disponibles |
+| Parametros totales | No disponibles (recuento sin verificar; no inferir de 35B del nombre) |
+| Parametros activos | No disponibles (etiqueta -A3B sugiere ~3B activos, sin verificar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene pesos sin cuantizar; los modelos base incluyen variantes GGUF) |
+| Idiomas soportados | Ingles (segun etiqueta en); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (repo de 113,7 GB; no se detalla la lista de ficheros) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura Qwen4 MoE de su base principal, Qwen/Qwen4-35B-A3B, caracterizada por un diseño de mezcla de expertos con activación dispersa. No se dispone de información detallada sobre el número de capas, dimensión oculta, número de expertos ni longitud de contexto nativa en la información proporcionada.
 
-El entrenamiento de Ronin-Coder-35B-A3B no es un entrenamiento desde cero, sino una fusión de modelos. Los checkpoints de origen incluyen Qwen4-35B-A3B (base), WarCollarIndustries/Qwen4-35B-A3B-Chiseled, AEON-7/AEON4-35B-A3B-LIBERATED-BF16, bottlecapai/ThinkingCap-Qwen4-35B-A3B, Rumiii/Qwen4-35B-A3B-Fable-5-Coder, Blackfrost-AI/Cyber-Frost-35B, joshuaswarren/SelfForge-35B, tres variantes destiladas de código (DeepSeek-V4.1-Flash, Fable-5 y Kimi-K3), adaptadores LoRA (Kvark-Sparkle-2.1, SatellaCortex, FreeHand, Pi-Hermes-Concise), adaptadores de harness (codex, dsh, omp, opencode, pi), AtomicChat/Qwen4-35B-A3B-Unlooped-Hermes-GGUF, aicodeking2/PanDesign-1 y jstarks/Qwen4-35B-A3B-Weight-Space-Programming.
+La arquitectura base es la de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos. No se dispone de información sobre número de capas, dimensión oculta, número de expertos ni proporción de activación. El modelo no se ha entrenado desde cero: es el resultado de una fusión de pesos de 22 componentes, entre ellos el modelo base Qwen4-35B-A3B, adaptadores LoRA (Kvark-Sparkle-2.1, SatellaCortex, FreeHand, Pi-Hermes-Concise), variantes adaptadas a harness (codex, opencode, pi, dsh, omp), destilaciones de programación (DeepSeek-V4.1-Flash, Fable-5, Kimi-K3) y modelos comunitarios como Chiseled, Cyber-Frost, SelfForge, ThinkingCap, PanDesign-1 y Weight-Space-Programming.
 
-Las técnicas de fusión declaradas en las etiquetas son `ties-merge` y `lora-merge`, lo que indica que se combinaron pesos completos mediante TIES (Trim, Elect Sign, Merge) y adaptadores LoRA mediante fusión directa. No se especifican hiperparámetros de fusión, pesos por modelo ni metodología de validación.
+El proceso de fusión emplea, según las etiquetas, técnicas TIES merge y LoRA merge. No se documentan datos de entrenamiento, número de tokens, composición del dataset, ni fases de RLHF/DPO o RLHF posteriores a la fusión. Tampoco se describen innovaciones técnicas propias más allá de la propia metodología de merge. Las etiquetas "agentic", "reasoning" y "uncensored" indican las capacidades que el autor pretende potenciar, pero no hay evidencia cuantitativa publicada en la información disponible.
 
 ## Capacidades
-- Generación de texto en inglés con orientación a código y razonamiento.
-- Programación: la inclusión de checkpoints destilados de DeepSeek-V4.1-Flash, Fable-5 y Kimi-K3 sugiere capacidad reforzada en tareas de código.
-- Razonamiento: incorpora ThinkingCap-Qwen4-35B-A3B, lo que apunta a soporte de modo de razonamiento extendido (etiquetas think).
-- Uso agéntico: los adaptadores de harness (codex, dsh, omp, opencode, pi) indican ajuste para flujos de agentes y tool calling.
-- Comportamiento "uncensored": la etiqueta `uncensored` y el modelo AEON4-LIBERATED sugieren menor rechazo en peticiones sensibles.
-- Fusión de adaptadores de programación en espacio de pesos (Weight-Space-Programming).
-- Capacidades multilingües: no disponibles más allá del inglés declarado.
-- Visión y audio: no disponibles.
+
+- Generación de texto en inglés (idioma declarado).
+- Programación: el nombre y las etiquetas "coding" y las destilaciones de modelos de código sugieren especialización en generación y edición de código, sin métricas publicadas.
+- Razonamiento y modo agéntico: etiquetas "reasoning" y "agentic"; se desconoce si emplea etiquetas think internas.
+- Integración con harness: los modelos base incluyen adaptadores para codex, opencode, pi, dsh y omp, lo que apunta a compatibilidad con flujos de agentes de programación.
+- Sin ajuste percibido de seguridad ("uncensored"): orientado a investigación.
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Capacidades multilingües: no disponibles.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
-- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para autocompletar, refactorizar o generar tests, aprovechando los checkpoints destilados de código incluidos en la fusión.
-- Agentes autónomos de programación: los adaptadores de harness (codex, opencode, pi) lo hacen adecuado para entornos tipo IDE agéntico o CLI de codificación con tool calling.
-- Asistencia a la revisión de código: puede analizar diffs y sugerir correcciones en inglés, con menor tasa de rechazos gracias a la variante uncensored.
-- Razonamiento multi-paso para depuración: el componente ThinkingCap permite cadenas de razonamiento extendidas para diagnosticar fallos complejos.
-- Chat técnico especializado: atención a desarrolladores con contexto de documentación y APIs, siempre que se valide la ventana de contexto real (no disponible).
-- Experimentación en investigación sobre merging: es un caso de estudio útil para estudiar el efecto de TIES merge y LoRA merge sobre modelos MoE.
-- Despliegue en entornos con restricciones de licencia permisiva: al ser Apache 2.0, puede usarse comercialmente sin restricciones adicionales conocidas.
+
+- Asistente de programación en el IDE: usar el modelo como backend de autocompletado y generación de funciones en un plugin de editor; las destilaciones de programación incluidas en la fusión lo hacen plausible, aunque sin benchmarks publicados el rendimiento debe validarse internamente.
+- Agente de código multi-paso: integrado en harnesses tipo opencode o codex, donde la etiqueta "agentic" y los adaptadores de harness del linaje base sugieren compatibilidad con bucles de edición de repositorio.
+- Revisión y refactorización de código: procesar ficheros completos y proponer cambios estructurados; requiere validar primero el contexto real disponible, ya que no está documentado.
+- Generación de pruebas unitarias: a partir de una función dada, generar casos de prueba; el modelo es utilizable en pipelines de CI para sugerir tests, con revisión humana obligatoria.
+- Investigación sobre fusiones de modelos: como caso de estudio de TIES/LoRA merge y análisis de cómo se combinan adaptadores heterogéneos sobre una misma base MoE.
+- Evaluación de modelos "uncensored": como referencia en estudios comparativos sobre sesgos y seguridad tras eliminar restricciones, en entorno controlado.
+- Despliegue experimental en local para desarrolladores que quieran experimentar con un MoE fusionado antes de adoptar una alternativa oficial; no se recomienda para producción sin validación previa.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 56.823 millones de parámetros en BF16, el peso completo ronda los 113 GB, por lo que la inferencia en precisión completa requiere múltiples GPU (por ejemplo, 2×H100 80 GB o 4×A100 40 GB). En cuantización de 8 bits el peso se reduce a ~57 GB y en 4 bits a ~28-30 GB, aunque estos cálculos son estimaciones y no datos publicados.
-- GPU recomendadas: H100, A100 80 GB, o configuraciones multi-GPU para BF16. En consumer, una RTX 4090 (24 GB) solo sería viable con cuantizaciones agresivas (4 bits o inferiores) y offloading, no verificado.
-- Cabe en consumer GPU: no confirmado; probablemente solo con cuantización de 4 bits y gestión de memoria por capas.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama si se generan cuantizaciones GGUF (los modelos base incluyen variantes GGUF, pero este checkpoint solo publica safetensors).
+
+- VRAM estimada para inferencia: no disponible. El autor advierte explícitamente que el recuento de parámetros no está verificado y no debe inferirse del nombre ni del tamaño del repo (113,7 GB, que corresponde a pesos sin cuantizar).
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no documentadas para este checkpoint. El linaje base incluye modelos GGUF (AtomicChat, banyohavlusu23), lo que sugiere que puede convertirse a GGUF para llama.cpp/Ollama, pero no hay confirmación oficial.
 - Latencia y throughput: no disponibles.
+- Como referencia general de un MoE con ~35B totales y ~3B activos, el peso en bf16 rondaría ~70 GB, pero este dato es una cota teórica y no debe usarse para dimensionar hardware sin verificar el checkpoint real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ronin-Coder-35B-A3B | 56,8B totales (MoE) | no disponible | Apache 2.0 | Hugging Face (0 descargas) | Fusión de ~22 modelos, orientado a código y agentes |
-| Qwen/Qwen4-35B-A3B | ~35B (MoE, A3B) | no disponible | no disponible en la información | Hugging Face | Base oficial del ecosistema Qwen4 |
-| bottlecapai/ThinkingCap-Qwen4-35B-A3B | ~35B (MoE) | no disponible | no disponible | Hugging Face | Enfoque en razonamiento extendido |
-| Rumiii/Qwen4-35B-A3B-Fable-5-Coder | ~35B (MoE) | no disponible | no disponible | Hugging Face | Especializado en código |
+| Ronin-Coder-35B-A3B (este) | Merge comunitario de Qwen4-35B-A3B | No verificado | No disponible | Apache 2.0 | Hugging Face (ponzles) |
+| Qwen/Qwen4-35B-A3B | Modelo base oficial | ~35B totales / ~3B activos (segun nombre) | No disponible en la informacion | Apache 2.0 (probable) | Hugging Face (Qwen) |
+| WarCollarIndustries/Qwen4-35B-A3B-Chiseled | Modelo base de la fusion | No disponible | No disponible | No disponible | Hugging Face |
+| AEON-7/AEON4-35B-A3B-LIBERATED-BF16 | Modelo base de la fusion | No disponible | No disponible | No disponible | Hugging Face |
+
+La comparación con alternativas de otros linajes no está disponible con datos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles; al ser una fusión de modelos comunitarios, los sesgos pueden ser la suma de los de cada componente.
-- Riesgo de alucinación: no evaluado; los modelos fusionados sin benchmarks publicados tienen riesgo desconocido.
-- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide garantizar ventanas largas en producción.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está verificado.
-- Licencia: Apache 2.0 permite uso comercial, pero los modelos base pueden tener condiciones propias que conviene revisar antes de producción.
-- Caveat de producción: el modelo tiene 0 descargas y 1 like en el Hub, sin benchmarks ni validación comunitaria; se recomienda evaluarlo internamente antes de adoptarlo.
-- La fusión de más de veinte checkpoints puede degradar capacidades específicas por interferencia entre pesos; no hay evidencia publicada de que la fusión preserve todas las habilidades de los modelos de origen.
-- El tamaño real (56,8B parámetros) difiere de la nomenclatura "35B", lo que puede afectar a los requisitos de memoria esperados.
+
+- El recuento de parámetros no está verificado por el autor; cualquier estimación de tamaño, VRAM o rendimiento a partir del nombre "35B-A3B" es una suposición.
+- No hay benchmarks publicados; el rendimiento en código, razonamiento y agentes es desconocido y debe medirse internamente.
+- La fusión de 22 modelos y adaptadores puede degradar la coherencia: los merges agresivos suelen mezclar estilos y capacidades, con mayor riesgo de alucinación o respuestas inconsistentes.
+- Etiqueta "uncensored": es previsible una menor adherencia a filtros de seguridad; no apto para producción orientada a usuarios finales sin capa adicional de moderación.
+- Idioma declarado únicamente inglés; comportamiento en castellano no documentado.
+- Longitud de contexto desconocida; no asumir ventanas largas sin verificarlas.
+- Licencia Apache 2.0 heredada de la base, pero el linaje incluye modelos cuyas licencias no se detallan; conviene revisar cada componente antes de uso comercial.
+- Repositorio de 113,7 GB: alto coste de almacenamiento y descarga; no hay garantía de que contenga cuantizaciones listas para consumir.
+- Modelo con 228 descargas y 0 likes: comunidades muy pequeñas implican poco soporte y mantenimiento incierto.
+- Publicado el 25 de diciembre de 2026 y actualizado el 26; es un checkpoint muy reciente, sin validación externa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/ponzles/Ronin-Coder-35B-A3B
-- Modelo base principal: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- ThinkingCap-Qwen4-35B-A3B: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
-- Fable-5-Coder: https://huggingface.co/Rumiii/Qwen4-35B-A3B-Fable-5-Coder
-- AEON4-35B-A3B-LIBERATED-BF16: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-BF16
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Chiseled: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
-- SelfForge-35B: https://huggingface.co/joshuaswarren/SelfForge-35B
-- Cyber-Frost-35B: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- DeepSeek-V4.1-Flash-Coding-Distilled-GGUF: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-DeepSeek-V4.1-Flash-Coding-Distilled-GGUF
-- Fable-5-Coding-Distilled-GGUF: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
-- Kimi-K3-Coding-Distilled-GGUF: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Kimi-K3-Coding-Distilled-GGUF
-- Unlooped-Hermes-GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Unlooped-Hermes-GGUF
+- AEON4 LIBERATED: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-BF16
+- ThinkingCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Fable-5-Coder: https://huggingface.co/Rumiii/Qwen4-35B-A3B-Fable-5-Coder
+- Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- SelfForge: https://huggingface.co/joshuaswarren/SelfForge-35B
+- Kvark-Sparkle-2.1: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-LoRA
+- SatellaCortex: https://huggingface.co/EphAsad/SatellaCortex-35B-A3B-v0.1-Adapter
+- Adaptadores harness-hub: https://huggingface.co/harness-hub
+- FreeHand LoRA: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-FreeHand-LoRA
+- Pi-Hermes-Concise LoRA: https://huggingface.co/dymoo/Qwen4-35B-A3B-Pi-Hermes-Concise-LoRA
+- Destilados GGUF (banyohavlusu23): https://huggingface.co/banyohavlusu23
 - PanDesign-1: https://huggingface.co/aicodeking2/PanDesign-1
 - Weight-Space-Programming: https://huggingface.co/jstarks/Qwen4-35B-A3B-Weight-Space-Programming
+- Unlooped-Hermes GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Unlooped-Hermes-GGUF
+- Papers referenciados en las tags: arxiv:2511.21437, arxiv:2609.24504, arxiv:2612.24751, arxiv:2607.27240

@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Yi-Coder-9B-Chat-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo 01-ai/Yi-Coder-9B-Chat, publicada por Outlier-Ai. El modelo base, desarrollado por 01-ai, es un modelo de lenguaje orientado a generación de código y conversación, con arquitectura transformer y 9.000 millones de parámetros, afinado para instrucciones y tareas de programación.
+Yi-Coder-9B-Chat-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo 01-ai/Yi-Coder-9B-Chat, publicada por Outlier-Ai. El modelo original, desarrollado por 01.AI, es un modelo de lenguaje orientado a generacion de codigo y conversacion, con 9.000 millones de parametros, pensado para tareas de programacion y asistencia tecnica multilingue (ingles y chino).
 
-Esta versión cuantizada está pensada para ejecución local en Apple Silicon (M1, M2, M3, M4) mediante MLX y mlx-lm, lo que permite inferencia sin conexión y sin nube en MacBook, Mac mini y Mac Studio. El repositorio ocupa 5,0 GB y se distribuye bajo licencia Apache 2.0.
+Esta version cuantizada convierte los pesos del modelo base al formato de MLX en precision de 4 bits, lo que permite ejecutarlo localmente en equipos con Apple Silicon (chips de la serie M1, M2, M3 y M4), incluyendo portatiles como MacBook Air o MacBook Pro y sobremesa como Mac mini o Mac Studio. El objetivo es ofrecer un asistente de codigo ejecutable sin conexion, sin coste por inferencia y con privacidad total sobre las peticiones del usuario.
 
-Su relevancia radica en ofrecer un asistente de código conversacional ejecutable en hardware de consumo de Apple, con soporte para inglés y chino, orientado a desarrolladores que necesitan privacidad y despliegue local.
+El repo ocupa 5,0 GB en disco. La ficha resulta relevante porque el despliegue local de modelos de codigo en portatiles Apple se ha convertido en una alternativa realista a los servicios en la nube para desarrolladores que trabajan en entornos con restricciones de conectividad o confidencialidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Yi-Coder-9B-Chat) |
-| Parametros totales | 9B (según el nombre del modelo base; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | transformer (decoder-only), segun modelo base |
+| Parametros totales | no disponible en la informacion proporcionada |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX) |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base 01-ai/Yi-Coder-9B-Chat emplea una arquitectura transformer de 9.000 millones de parámetros, ajustada para instrucciones y generación de código. Esta conversión mantiene la arquitectura original y aplica cuantización de 4 bits en formato MLX, optimizada para el framework MLX de Apple y su backend Metal.
+La arquitectura subyacente corresponde al modelo base 01-ai/Yi-Coder-9B-Chat, un transformer causal de codigo abierto orientado a generacion de codigo y conversacion. Esta version es una cuantizacion post-entrenamiento a 4 bits en formato MLX, realizada por Outlier-Ai, que convierte los tensores del modelo original a un formato optimizado para ejecucion en Apple Silicon mediante Metal.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO en la información proporcionada. La model card de esta conversión no documenta innovaciones técnicas adicionales más allá de la cuantización a 4 bits para Apple Silicon.
+No se dispone en la informacion proporcionada de datos detallados sobre el proceso de entrenamiento del modelo base: numero de tokens, composicion del dataset, tecnicas de ajuste como RLHF o DPO, ni innovaciones arquitectonicas especificas. La model card de esta conversion no documenta experimentos de evaluacion ni pruebas de calidad tras la cuantizacion.
 
 ## Capacidades
 
-- Generación de texto y código en inglés y chino.
-- Conversación multi-turno en modo chat/instruct.
-- Generación de código en lenguajes como Python y SQL (según los ejemplos de la model card).
-- Refactorización y depuración de código.
-- Ejecución local y sin conexión en Apple Silicon mediante MLX.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generacion de codigo en lenguajes como Python y SQL, segun los ejemplos de la model card.
+- Generacion de texto y conversacion multi-turno.
+- Tareas de depuracion y refactorizacion de codigo.
+- Soporte bilingue en ingles y chino.
+- Capacidad de ejecucion local sin conexion en Mac con Apple Silicon mediante MLX.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código local en Mac: el modelo puede generar funciones, consultas SQL y refactorizaciones directamente en el portátil del desarrollador mediante mlx-lm, sin enviar código a servicios externos.
-- Revisión y depuración de código en entornos privados: al ejecutarse en local, es adecuado para repositorios con código propietario que no puede salir de la máquina.
-- Generación de consultas SQL: los ejemplos de la model card muestran consultas de agregación sobre ventas, útil para herramientas internas de análisis de datos.
-- Prototipado rápido en Apple Silicon: permite probar prompts de generación de código en M1/M2/M3/M4 con un flujo simple de `mlx_lm.generate`.
-- Educación y aprendizaje de programación: puede explicar y generar ejemplos de código en inglés y chino para entornos sin conectividad.
-- Automatización de tareas de scripting en macOS: integrable en scripts locales que generen fragmentos de código o documentación técnica.
+- Asistencia de codigo offline en portatil: el modelo se ejecuta en un MacBook con chip M mediante MLX, permitiendo autocompletado y generacion de funciones sin conectividad.
+- Generacion de consultas SQL: la model card incluye un ejemplo de consulta SQL para usuarios por valor de compra, por lo que es util en tareas de analitica con lenguajes declarativos.
+- Depuracion y refactorizacion: en un flujo de desarrollo, se puede pegar un fragmento de codigo y pedir una version refactorizada con identificacion de errores.
+- Prototipado en entornos con confidencialidad: al ejecutarse localmente, evita enviar codigo propietario a servicios en la nube.
+- Formacion y pruebas en sabaticos o entornos sin red: para docencia o desarrollo en iMac/Mac mini con red restringida.
+- Automatizacion de tareas de programacion en pipelines locales: uso como herramienta de escritorio para generar fragmentos o explicar codigo legado.
+- Integracion en aplicaciones Mac nativas: la libreria mlx-lm facilita la carga del modelo desde scripts Python en macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los numeros que menciona la conversion son de experimentos internos y no de pruebas de liberacion; no se incluye tabla concreta con MMLU, HumanEval u otros.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio ocupa 5,0 GB en disco; se requiere memoria unificada suficiente para cargar los pesos cuantizados a 4 bits más el contexto (no se proporciona cifra oficial de VRAM).
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) con backend Metal; no está orientado a GPUs NVIDIA/AMD.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente (MacBook Air/Pro, Mac mini, Mac Studio).
-- Opciones de despliegue: MLX y mlx-lm (`python -m mlx_lm.generate --model Outlier-Ai/Yi-Coder-9B-Chat-MLX-4bit`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma verificada; el repo ocupa 5,0 GB en disco (pesos cuantizados a 4 bits). La memoria unificada necesaria durante la inferencia no esta documentada.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4) con Metal; segun la model card, ejecutable en MacBook Air, MacBook Pro, Mac mini y Mac Studio.
+- Cabe en GPU consumer: si, en equipos Apple Silicon; no aplica a GPUs NVIDIA en su formato actual porque MLX esta orientado a Apple.
+- Opciones de despliegue: mlx-lm (`python -m mlx_lm.generate --model Outlier-Ai/Yi-Coder-9B-Chat-MLX-4bit ...`), y en general la libreria MLX para macOS.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Yi-Coder-9B-Chat-MLX-4bit (este) | 9B | No disponible | MLX 4-bit | Apache 2.0 | Conversión de Outlier-Ai para Apple Silicon |
-| 01-ai/Yi-Coder-9B-Chat | 9B | No disponible | Safetensors (original) | Apache 2.0 | Modelo base sin cuantizar |
-| Qwen2.5-Coder-7B-Instruct (MLX 4-bit, Outlier-Ai) | 7B | No disponible | MLX 4-bit | No disponible en esta ficha | Conversión similar de Outlier-Ai |
-| DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit, Outlier-Ai) | 7B | No disponible | MLX 4-bit | No disponible en esta ficha | Conversión similar orientada a razonamiento |
+| Modelo | Parametros | Cuantizacion | Licencia | Plataforma |
+|---|---|---|---|---|
+| Yi-Coder-9B-Chat-MLX-4bit | no disponible | 4-bit MLX | apache-2.0 | Apple Silicon (MLX) |
+| DeepSeek-R1-Distill-Qwen-7B-MLX-4bit | no disponible | 4-bit MLX | no disponible | Apple Silicon (MLX) |
+| Qwen2.5-Coder-7B-Instruct-MLX-4bit | no disponible | 4-bit MLX | no disponible | Apple Silicon (MLX) |
+| Qwen3-Coder-30B-A3B-Instruct-MLX-4bit | no disponible | 4-bit MLX | no disponible | Apple Silicon (MLX) |
+
+No se dispone en la informacion proporcionada de resultados comparativos de rendimiento entre estos modelos. Los tres alternativos son tambien conversiones MLX 4-bit de Outlier-Ai con descargas superiores (1.932, 1.450 y 1.598 descargas respectivamente, frente a 259 de este modelo en el momento de la consulta).
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no se documenta soporte de español.
-- La cuantización a 4 bits puede degradar la precisión respecto al modelo base de 9B.
-- Riesgo de alucinación en generación de código y explicaciones técnicas, como en cualquier modelo de lenguaje.
-- La model card indica que los números de la conversión provienen de experimentos internos y no de pruebas de release del equipo Outlier.
-- El modelo no está incluido en la aplicación Outlier; es una conversión publicada aparte.
-- La longitud de contexto no está documentada, lo que limita la planificación de casos de uso con ventanas largas.
-- Restricción de plataforma: el formato MLX solo es utilizable en Apple Silicon; no es portable a CUDA sin reconversión.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribución y los avisos correspondientes.
+- La cuantizacion a 4 bits puede degradar la calidad de generacion respecto al modelo base en tareas complejas de codigo; no hay mediciones que cuantifiquen esa perdida.
+- El modelo base esta orientado principalmente a ingles y chino; no se garantiza buen rendimiento en castellano.
+- La informacion disponible no documenta la longitud de contexto del modelo, por lo que no se puede asegurar el manejo de conversaciones o repositorios extensos.
+- Se trata de una conversion de terceros (Outlier-Ai), no del autor original; la model card advierte de que no se distribuye en la aplicacion Outlier.
+- La model card incluye un aviso de que los numeros mostrados provienen de experimentos internos, no de pruebas de liberacion, por lo que no deben tratarse como resultados validados.
+- No hay datos sobre sesgos, alucinaciones o limitaciones multilingues documentados para esta conversion.
+- El formato MLX limita el despliegue a Apple Silicon; no es portable directamente a GPU NVIDIA o CPU generica sin reconversion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Outlier-Ai/Yi-Coder-9B-Chat-MLX-4bit
+- Repositorio en Hugging Face: https://huggingface.co/Outlier-Ai/Yi-Coder-9B-Chat-MLX-4bit
 - Modelo base: https://huggingface.co/01-ai/Yi-Coder-9B-Chat
-- Aplicación Outlier: https://outlier.host/
-- Benchmarks de Outlier: https://outlier.host/data/
-- Outlier Nano 4B: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Outlier Lite 9B: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Outlier Quick 26B: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Outlier Core 27B: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Aplicacion Outlier: https://outlier.host/
+- Datos de benchmarks de Outlier: https://outlier.host/data/
+- Nano 4B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Lite 9B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+- Quick 26B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Core 27B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
 - DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
 - Qwen3-Coder-30B-A3B-Instruct (MLX 4-bit): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
 - Qwen2.5-Coder-7B-Instruct (MLX 4-bit): https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit

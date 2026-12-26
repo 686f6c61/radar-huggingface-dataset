@@ -2,54 +2,55 @@
 
 ## Resumen
 
-Sico-GUI-4B-i1-GGUF es la version cuantizada en formato GGUF del modelo microsoft/Sico-GUI-4B, un modelo multimodal de vision-lenguaje especializado en agentes de interfaz grafica (GUI agents) para entornos de escritorio y moviles como Android. Lo publica el usuario ggufvault dentro de su coleccion de cuantizaciones i1-GGUF basadas en iMatrix, pensadas para despliegue local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Sico-GUI-4B es un modelo vision-language orientado a la automatizacion de interfaces graficas (GUI agents) y agentes moviles Android, desarrollado por Microsoft. Este repositorio, ggufvault/Sico-GUI-4B-i1-GGUF, contiene cuantizaciones GGUF del modelo base microsoft/Sico-GUI-4B generadas con llama.cpp mediante el metodo iMatrix (perfil tensor-protected con proteccion Q8_0 en embeddings y capa de salida). El modelo cuenta con 4.205.751.296 parametros en pesos completos (etiquetado como 4.54B en la model card) y se distribuye bajo licencia MIT.
 
-El modelo base deriva de la familia Qwen3.5 (arquitectura Qwen3_5ForConditionalGeneration) con 4.205.751.296 parametros de pesos completos segun los metadatos del Hub (el autor indica 4.54B en la model card). Su proposito es resolver tareas de computer-use: interpretar capturas de pantalla y decidir acciones sobre la interfaz, lo que lo convierte en una alternativa ligera y ejecutable en hardware de consumo para automatizacion de tareas en dispositivos.
+El modelo deriva de la linea Qwen3.5 y emplea la arquitectura Qwen3_5ForConditionalGeneration, con soporte multimodal para imagenes y video mediante tokens especiales de vision (vision_start, image_pad, video_pad, vision_end). Su funcion principal es interpretar capturas de pantalla y decidir acciones sobre la interfaz, lo que lo hace adecuado para agentes computer-use, automatizacion de tareas en Android y pipelines de agentes que requieren tool calling.
 
-La relevancia actual del repositorio radica en que ofrece una version compacta (IQ4_XS con proteccion de tensores de salida/embedding en Q8_0) de un modelo orientado a agentes GUI, con plantilla de chat ChatML compatible con tool calling y etiquetas think, publicada bajo licencia MIT.
+Es relevante en el momento actual porque la cuantizacion IQ4_XS reduce el peso del modelo a aproximadamente 2.7 GB, permitiendo su despliegue local en GPU de consumo mediante llama.cpp, Ollama, LM Studio, Jan o Open WebUI, con el plantilla de chat ChatML compatible con modo thinking. En el conjunto de evaluacion AndroidWorld, la version 4B del modelo base alcanza un 54.3% de tasa de exito frente al 37.4% de Qwen3.5-4B sin ajustar (+17.0 puntos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal vision-lenguaje) |
-| Parametros totales | 4.205.751.296 (metadatos del Hub); 4.54B segun la model card |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (vision-language, base Qwen3.5) |
+| Parametros totales | 4.205.751.296 (etiquetado como 4.54B en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (iMatrix, perfil kaggle_27b_q8 con proteccion Q8_0 en tensores de salida/embedding); los K-quants estaticos Q8_0, Q6_K, Q5_K_M y Q4_K_M se distribuyen en otro repositorio |
-| Idiomas soportados | en (ingles) |
-| Licencia | mit |
-| Formato de pesos | GGUF (repo de 2.7 GB) |
+| Tipos de cuantizacion | IQ4_XS (iMatrix, perfil tensor-protected kaggle_27b_q8, embebdings y salida en Q8_0); K-quants estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) disponibles en otro repositorio |
+| Idiomas soportados | ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizado); modelo base en formato original no especificado |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal de tipo vision-lenguaje que acepta entradas de imagen y texto y genera texto. La plantilla de chat Jinja2 embebida en el GGUF contempla marcadores de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), lo que confirma el soporte de contenido multimodal en la conversacion. El modelo base microsoft/Sico-GUI-4B fue entrenado sobre Qwen3.5-4B con un proceso iterativo de entrenamiento por rondas orientado a tareas AndroidWorld, segun la grafica de tasa de exito por ronda incluida en la model card.
+La arquitectura es Qwen3_5ForConditionalGeneration, derivada de Qwen/Qwen3.5-4B, con modificaciones para el manejo multimodal de capturas de pantalla y video. El chat template Jinja2 embebido en el GGUF define marcadores especificos para imagenes y video (vision_start, image_pad, vision_end, video_pad) y soporta un bloque de herramientas para function calling con la sintaxis tool_call. El modelo se ha entrenado mediante iteraciones de ajuste para tareas GUI: la grafica de tasa de exito por ronda (tsr_loop1_7) muestra mejoras progresivas en el entorno AndroidWorld.
 
-Esta version GGUF no ha sido reentrenada: es una cuantizacion post-entrenamiento realizada con llama.cpp. La calibracion emplea el corpus bartowski_v6 (GGUFVault v6 Hybrid, que mezcla chat, tool calling, codigo y cadena de pensamiento), compuesto por `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. La cuantizacion IQ4_XS usa iMatrix y protege los tensores de salida y embedding en Q8_0 para reducir la perdida de calidad. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el modelo base.
+La cuantizacion i1-GGUF de ggufvault utiliza calibracion iMatrix sobre el corpus bartowski_v6, una mezcla hibrida de chat multiturno, tool calling, razonamiento matematico y codigo, compuesta por el archivo de calibracion de Bartowski, tecnium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. El perfil aplica proteccion de tensores en embeddings y capa de salida (Q8_0). La plantilla de chat ChatML con soporte de modo thinking tiene 7.756 caracteres y se copia del modelo base. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla ChatML (Qwen / Thinking-Ready) y etiquetas think.
-- Comprension de imagenes y video como entrada (vision-lenguaje), con marcadores de vision y video en la plantilla de chat.
-- Agentes de interfaz grafica (GUI agents): interpretacion de capturas de pantalla y decision de acciones sobre la interfaz.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` con argumentos en JSON.
-- Razonamiento multi-paso orientado a tareas de computer-use y mobile-agent.
-- Capacidades de codigo y matematicas derivadas del modelo base Qwen3.5 y del corpus de calibracion (no verificadas especificamente en esta cuantizacion).
-- Multilingue: solo ingles declarado en los metadatos.
+- Generacion de texto y razonamiento conversacional con plantilla ChatML y soporte de modo thinking.
+- Comprension de imagenes y video mediante tokens especiales de vision (image-text-to-text).
+- Automatizacion de interfaces graficas: interpretacion de capturas de pantalla para decidir acciones sobre la UI.
+- Agentes moviles Android: evaluado en el entorno AndroidWorld con una tasa de exito del 54.3%.
+- Soporte de tool calling y function calling mediante el bloque tools en el prompt y la sintaxis tool_call.
+- Agentes multi-paso con razonamiento encadenado (loop de interaccion iterativo).
+- Capacidad multilingue limitada al ingles (unico idioma declarado).
+- Compatible con endpoints y despliegue en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- Automatizacion de tareas en Android: el modelo puede analizar capturas de pantalla de un dispositivo y emitir acciones (toques, texto, navegacion) en un bucle de agente, gracias a su entrenamiento especifico en AndroidWorld.
-- Agente de escritorio para computer-use: integrado en un pipeline que captura la pantalla y ejecuta llamadas a herramientas mediante tool calling, el modelo decide el siguiente paso en tareas de oficina repetitivas.
-- Asistente de accesibilidad en movil: interpretacion de la interfaz para guiar a usuarios con dificultades visuales, describiendo elementos y sugiriendo acciones sobre la pantalla.
-- Testing automatizado de aplicaciones GUI: el modelo puede explorar pantallas y generar secuencias de interaccion para pruebas de regresion en entornos controlados.
-- Despliegue local en estaciones de trabajo sin GPU dedicada: al estar cuantizado en IQ4_XS (repo de 2.7 GB), puede ejecutarse con llama.cpp u Ollama en equipos de consumo, lo que facilita prototipos de agentes sin enviar capturas de pantalla a la nube.
-- Integracion en asistentes con function calling: la plantilla ChatML con bloque de herramientas permite conectar el modelo a APIs externas en flujos conversacionales multi-turno.
-- Investigacion en agentes GUI: como version ligera del modelo base, sirve para experimentar con politicas de accion y evaluar el impacto de la cuantizacion en tareas de computer-use.
+- Automatizacion de tareas en Android: el modelo analiza capturas de pantalla y genera acciones para completar tareas en el dispositivo; su tasa del 54.3% en AndroidWorld lo hace adecuado para prototipos de agentes moviles y automatizacion de pruebas de UI.
+- Agentes computer-use en escritorio: interpreta la pantalla y decide clics, escritura o navegacion; el soporte de vision y tool calling permite integrarlo en marcos de agentes que ejecutan acciones sobre el sistema.
+- Pruebas de interfaz automatizadas: genera y valida secuencias de interaccion sobre pantallas para detectar regresiones en aplicaciones moviles, sustituyendo scripts fragiles basados en coordenadas fijas.
+- Asistente de accesibilidad: describe y automatiza operaciones sobre la interfaz a partir de imagenes, con salida en lenguaje natural y acciones estructuradas via tool calling.
+- Razonamiento multimodal con imagenes: el modelo puede responder preguntas sobre capturas o contenido visual combinando el bloque de vision con texto; su tamano de 4.2B permite ejecucion local.
+- Asistente conversacional con herramientas: mediante ChatML y el bloque tools, puede invocar funciones externas en flujos de atencion al usuario o asistentes de escritorio.
+- Despliegue local con privacidad: al caber en GPU de consumo (IQ4_XS, aproximadamente 2.7 GB), permite ejecutar automatizacion de agentes sin enviar capturas a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden al modelo base microsoft/Sico-GUI-4B antes de la cuantizacion, medidos como tasa de exito en AndroidWorld:
+Resultados del modelo base microsoft/Sico-GUI-4B en AndroidWorld (tasa de exito, copiados de la model card):
 
 | Modelo | Qwen3.5 (Base) | Sico-GUI | Delta |
 |:---|---:|---:|---:|
@@ -58,47 +59,42 @@ Los datos de la model card corresponden al modelo base microsoft/Sico-GUI-4B ant
 | Sico-GUI-4B | 37.4 | 54.3 | +17.0 |
 | Sico-GUI-9B | 45.4 | 61.5 | +16.1 |
 
-No se han publicado resultados de benchmarks especificos para la version cuantizada IQ4_XS en la informacion disponible.
+No se han publicado resultados de benchmarks para la version cuantizada IQ4_XS en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2.7 a 3.5 GB con cuantizacion IQ4_XS (el repo pesa 2.7 GB), mas el overhead de contexto y de procesamiento de imagenes.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; para mayor throughput, RTX 3060, RTX 4060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (por ejemplo GTX 1650 4GB, RTX 3050, RTX 4060), y tambien en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; la model card indica compatibilidad con `--jinja` para la plantilla de chat.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2.7 GB para pesos IQ4_XS, mas la memoria del contexto y de los tensores de vision; el modelo completo en precision original pesa aproximadamente 8.4 GB (4.2B parametros a 16 bits).
+- GPU recomendadas: cualquier GPU con mas de 4 GB de VRAM para IQ4_XS; RTX 4090, RTX 3090, A100 o H100 para mayor margen de contexto y throughput. El modelo cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el repositorio tambien es compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (AndroidWorld) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento AndroidWorld | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sico-GUI-4B-i1-GGUF (este) | 4.2B (4.54B segun card) | no disponible | 54.3 en el modelo base | MIT | GGUF en Hugging Face |
-| microsoft/Sico-GUI-4B | 4.2B (4.54B segun card) | no disponible | 54.3 | MIT | Pesos completos en Hugging Face |
-| Sico-GUI-2B | no disponible | no disponible | 41.1 | MIT | Hugging Face (modelo base) |
-| Sico-GUI-9B | no disponible | no disponible | 61.5 | MIT | Hugging Face (modelo base) |
+| Sico-GUI-4B (este, base) | 4.2B | no disponible | 54.3% | MIT | GGUF IQ4_XS y K-quants |
+| Qwen3.5-4B (base sin ajustar) | no disponible | no disponible | 37.4% | no disponible | Hugging Face |
+| Sico-GUI-2B | no disponible | no disponible | 41.1% | MIT (misma familia) | Hugging Face |
+| Sico-GUI-9B | no disponible | no disponible | 61.5% | MIT (misma familia) | Hugging Face |
 
-La comparativa se limita a la propia familia Sico-GUI, ya que no se dispone de datos de otros modelos de agentes GUI en la informacion proporcionada.
+No se dispone de datos de contexto ni de cuantizaciones comparables para modelos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun los metadatos; el rendimiento en otros idiomas no esta garantizado.
-- La cuantizacion IQ4_XS introduce perdida de precision respecto al modelo base; el impacto concreto en tareas GUI no esta medido en la informacion disponible.
-- Riesgo de alucinacion en la interpretacion de capturas de pantalla y en la generacion de acciones, especialmente en interfaces no vistas durante el entrenamiento.
-- La longitud de contexto no esta documentada, lo que dificulta planificar conversaciones largas o historiales extensos de acciones.
-- El modelo esta orientado a agentes GUI y computer-use; su uso como asistente general de texto puede ser inferior al de modelos no especializados del mismo tamano.
-- Aunque la licencia es MIT, el modelo base deriva de Qwen3.5-4B; conviene revisar las condiciones de la familia Qwen3.5 antes de un uso comercial a gran escala.
-- El repositorio tiene 0 likes y 862 descargas en el momento de la consulta; es una cuantizacion de terceros, no oficial de Microsoft, por lo que la reproducibilidad de la calibracion depende del autor.
-- No se han publicado benchmarks de la version cuantizada, por lo que las cifras de rendimiento deben tomarse como referencia del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el entrenamiento en AndroidWorld puede introducir sesgo hacia ese entorno y no generalizar a otras plataformas.
+- Riesgo de alulcinacion: no cuantificado; la cuantizacion IQ4_XS introduce perdida adicional respecto al modelo base en precision completa.
+- Limitaciones de idioma: solo se declara ingles (en), lo que puede degradar el rendimiento en otras lenguas.
+- Limitaciones de contexto: la longitud de contexto no esta documentada; la memoria disponible en GPU consumidora limita el contexto efectivo con imagenes.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base microsoft/Sico-GUI-4B y Qwen3.5-4B deben verificarse como fuente de la cadena de licencias.
+- Caveat para produccion: los benchmarks corresponden al modelo base antes de cuantizar; no hay evaluacion publicada del impacto de IQ4_XS en la tasa de exito de AndroidWorld. El repositorio tiene 0 likes y 1066 descargas, lo que indica validacion comunitaria escasa.
+- Las etiquetas de razonamiento del modo thinking no deben escribirse literalmente en los prompts salvo que el runtime las gestione; el chat template incluye manejo de imagenes y video, pero el sistema no admite imagenes en mensajes de sistema.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Sico-GUI-4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Sico-GUI-4B-i1-GGUF
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-4B
-- Linea upstream Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- K-quants estaticos del mismo modelo: https://huggingface.co/ggufvault/Sico-GUI-4B-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Cuantizaciones K-quants estandar: https://huggingface.co/ggufvault/Sico-GUI-4B-GGUF
+- Linea upstream Qwen3.5: https://huggingface.co/Qwen/Qwen3.5-4B
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibracion Bartowski: `calibration_datav5.txt` (referenciado en la model card)
-- Dataset OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset Python Code Instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Grafica de benchmarks del modelo base: https://huggingface.co/microsoft/Sico-GUI-4B/resolve/main/assets/tsr_loop1_7.png

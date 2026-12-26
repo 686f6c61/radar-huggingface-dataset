@@ -2,120 +2,108 @@
 
 ## Resumen
 
-`asf0/gemma-4-31B-it-GSQ-W4A16` es una cuantización mixta de precisión del modelo multimodal `google/gemma-4-31B-it` de Google DeepMind, publicada por el usuario asf0. Emplea el formato estándar `compressed-tensors` (`pack-quantized`, con tipos simétricos `uint4b8` y `uint8b128`) y está diseñada para ejecutarse en vLLM estándar sin operadores personalizados, ocupando 20,63 GiB de VRAM en una única GPU de 24 GB.
+`gemma-4-31B-it-GSQ-W4A16` es una cuantizacion mixta de precision del modelo multimodal `google/gemma-4-31B-it` de Google DeepMind, realizada por el usuario asf0. El objetivo es reducir el peso del checkpoint original de 59 GB en BF16 a unos 21 GB, de modo que el modelo quepa en una unica GPU de 24 GB (20,63 GiB en vLLM) sin necesidad de kernels personalizados, manteniendo intactos en BF16 los pesos de vision, embeddings y cabeza de salida.
 
-El objetivo de esta versión es reducir el peso en disco (21 GB frente a los 59 GB del BF16 de referencia) manteniendo la capacidad de visión y superando en calidad a la cuantización QAT oficial de Google (`gemma-4-31B-it-qat-w4a16-ct`): mejora el BOS-KLD en un 13,9 %, la coincidencia top-1 frente a BF16 en 6,62 puntos y el GSM8K emparejado (248/250 frente a 247/250). La cuantización combina GSQ por bloques con optimización de tasa restringida (RCO) y ajuste KL de escalas y RMSNorm contra las logprobs del profesor BF16.
+La cuantizacion combina tres etapas: cuantizacion por bloques con Gradient-Steered Quantization (GSQ, W4A16-g32) sobre las 60 capas de texto, promocion guiada por sensibilidad de un 15 % de proyecciones lineales a W8A16-g128, y ajuste de escalas y pesos RMSNorm mediante KL-QAD contra los logprobs del profesor BF16. El formato es `compressed-tensors` (`pack-quantized`), compatible de serie con vLLM tanto en NVIDIA (Marlin) como en ROCm y GPUs de memoria unificada.
 
-Es relevante porque demuestra que una cuantización W4A16 de un modelo multimodal de ~31B puede caber en una GPU de consumo de 24 GB con calidad cercana a FP8 y con aceleración significativa bajo decodificación especulativa DFlash en hardware AMD Strix Halo.
+Es relevante porque, segun los datos del autor, supera a la cuantizacion oficial QAT de Google (`gemma-4-31B-it-qat-w4a16-ct`) en fidelidad al modelo BF16 (KLD -13,9 %, acuerdo top-1 +6,62 puntos) con un tamano en disco menor (21 GB frente a 22 GB), y mejora la tasa de aceptacion de decodificacion especulativa con el drafter DFlash. El modelo base es de tipo `image-text-to-text` con soporte de tool calling, parser de razonamiento y ventana de contexto configurable hasta 131 072 tokens en el ejemplo de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), 60 capas, atención con capas globales `k_eq_v`, tower de visión separado; arquitectura base Gemma 4 |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; el nombre indica 31B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens (configurado con `--max-model-len 131072`); el KV cache reportado soporta 694.490 tokens int8 con `5.30×` a 131k |
-| Tipos de cuantizacion | W4A16-g32 y W8A16-g128 mixtos (`compressed-tensors`, `pack-quantized`, `uint4b8` + `uint8b128`); torre de visión, `embed_vision`, `embed_tokens` y `lm_head` en BF16 |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | Apache 2.0 (hereda la licencia de Gemma 4) |
-| Formato de pesos | safetensors (formato `compressed-tensors`, compatible con vLLM) |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base Gemma 4; 60 capas en la torre de texto, con capas globales `k_eq_v` |
+| Parametros totales | No disponible (el recuento del campo de parametros no esta verificado y el autor advierte de no inferir tamano a partir de el; el nombre del modelo indica 31B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 131 072 tokens segun el ejemplo de `vllm serve` del autor (`--max-model-len 131072`); no se documenta la longitud nativa maxima del modelo base |
+| Tipos de cuantizacion | W4A16-g32 (uint4b8 simetrico, grupo 32) en la mayoria de lineales de texto; W8A16-g128 (uint8b128, grupo 128) en 86 proyecciones lineales fusionadas (15 % del presupuesto extra); BF16 sin tocar en `vision_tower`, `embed_vision`, `embed_tokens` y `lm_head` |
+| Idiomas soportados | No disponible de forma explicita en la model card; los datos de calibracion incluyen ingles, codigo Python, GSM8K, frances y espanol |
+| Licencia | Apache 2.0 (hereda la licencia de `google/gemma-4-31B-it`) |
+| Formato de pesos | `safetensors` con `compressed-tensors` (`pack-quantized`); repositorio de 22,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Gemma 4 en configuración multimodal: 60 capas de transformer con proyecciones `qkv_proj` y `gate_up_proj` fusionadas, capas globales con `k_eq_v=True`, y un `vision_tower` dedicado para entrada de imagen. Los pesos cuantizados se obtienen en dos etapas sobre el modelo base BF16:
+El checkpoint es una derivacion cuantizada del modelo base `google/gemma-4-31B-it`, de tipo transformer multimodal con entrada de imagen y texto y 60 capas en la torre de texto. La cuantizacion se aplica solo a las proyecciones lineales densas de texto, dejando en precision BF16 completa el codificador de vision (`vision_tower`), los embeddings de imagen y texto (`embed_vision`, `embed_tokens`) y la cabeza de salida (`lm_head`). Las proyecciones fusionadas `qkv_proj` (incluidas las capas globales con `k_eq_v=True`) y `gate_up_proj` se mantienen fusionadas tras la cuantizacion.
 
-1. **GSQ + RCO por bloques:** todas las proyecciones lineales densas de texto en las 60 capas se calibran con 150 pasos de Gradient-Steered Quantization diferenciable con estimador straight-through (`W4A16-g32`, `lr=0.03`) sobre 64 secuencias de 1024 tokens en múltiples dominios (WikiText-103, código Python, GSM8K, Wikipedia en francés y español). La optimización de tasa restringida guiada por sensibilidad promueve el 15 % superior del presupuesto extra de bytes (86 proyecciones lineales fusionadas) a `W8A16-g128`, manteniendo `qkv_proj` y `gate_up_proj` fusionadas.
-2. **KL-QAD de escalas y RMSNorm:** con las rejillas enteras congeladas, se ajustan todas las escalas por grupo y los pesos RMSNorm durante 160 pasos contra las top-64 logprobs cacheadas del profesor BF16 (256 secuencias de 1024 tokens), restaurando la instantánea de menor KL de validación.
-
-La torre de visión, `embed_vision`, `embed_tokens` y `lm_head` permanecen en BF16 sin cuantizar, lo que preserva la capacidad multimodal completa.
+El proceso de cuantizacion tiene tres etapas. En la primera se calibran todas las lineales densas de texto con 150 pasos de GSQ diferenciable por bloques (`W4A16-g32`, `lr=0.03`) sobre 64 secuencias de 1024 tokens de dominios combinados: WikiText-103, codigo Python, GSM8K y Wikipedia en frances y espanol. En la segunda, un presupuesto extra de un 15 % de bytes promociona 86 proyecciones fusionadas a `W8A16-g128` segun sensibilidad. En la tercera, con las rejillas enteras congeladas, se ajustan durante 160 pasos todas las escalas por grupo y los pesos RMSNorm contra los top-64 logprobs del profesor BF16 (256 secuencias de 1024 tokens), restaurando la instantanea con menor KL en validacion. El autor declara que no se emplean kernels personalizados: todo el formato es `compressed-tensors` estandar ejecutable en vLLM upstream.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en modo instruct (`-it`).
-- Razonamiento con modo thinking y parser de razonamiento `gemma4` en vLLM.
-- Capacidad multimodal de imagen a texto: entrada de imágenes mediante `vision_tower` intacto en BF16.
-- Tool calling y function calling, con parser `gemma4` y `--enable-auto-tool-choice`.
-- Razonamiento multi-paso y uso en agentes (verificado en el smoke test junto con tool calling y razonamiento).
-- Prefill largo: soporta secuencias de más de 5k tokens en pruebas de smoke y contexto configurado de 131k.
-- Compatibilidad con decodificación especulativa DFlash (`z-lab/gemma-4-31B-it-DFlash`) con hasta 7 tokens especulativos.
-- Capacidades multilingües: no detalladas en la información disponible (la calibración incluye datos en francés y español).
+- Generacion de texto conversacional en un modelo ajustado para instrucciones (`-it`), con ejemplo de despliegue en vLLM con temperatura 1,0, top-p 0,95 y top-k 64.
+- Comprension de imagen (pipeline `image-text-to-text`), con la torre de vision y los embeddings de imagen preservados en BF16 para no degradar la entrada multimodal.
+- Razonamiento con parser dedicado: la model card indica soporte del parser de razonamiento `gemma4` y verifica su funcionamiento en vLLM.
+- Tool calling y function calling mediante el parser `gemma4` y la opcion `--enable-auto-tool-choice` de vLLM.
+- Contexto largo: ejemplos y comprobaciones con prefijos de mas de 5k tokens y configuracion de 131 072 tokens de longitud maxima.
+- Decodificacion especulativa con el drafter `z-lab/gemma-4-31B-it-DFlash` mediante el metodo `dflash`, con ganancias documentadas de aceptacion por token.
+- Capacidades multilingues: no documentadas de forma explicita; la calibracion cubre textos en ingles, frances y espanol y codigo.
+- Multi-step reasoning: no documentado de forma especifica en la model card.
 
 ## Casos de uso
 
-- **Asistente multimodal en una sola GPU de 24 GB:** despliegue de un modelo de 31B con visión en una RTX 4090 o similar usando vLLM estándar, ocupando 20,63 GiB de VRAM, adecuado para prototipos y entornos de investigación con presupuesto de memoria limitado.
-- **Atención al cliente con imágenes:** el modelo procesa conversaciones multi-turno con contexto de hasta 131k tokens y entradas de imagen (capturas, documentos escaneados) gracias al `vision_tower` en BF16 y al KV cache int8 de 694.490 tokens.
-- **Generación de código asistida:** soporta tool calling con parser `gemma4`, integrable en pipelines de CI/CD o editores para sugerencias y ejecución de herramientas; la cuantización mantiene 248/250 en GSM8K emparejado frente a FP8.
-- **Razonamiento matemático en producción:** el modo thinking y el rendimiento en GSM8K (99,2 % emparejado con FP8) lo hacen apto para resolución de problemas paso a paso con coste de memoria reducido.
-- **Agentes autónomos con herramientas:** la combinación de tool calling, razonamiento multi-paso y contexto largo permite orquestar tareas con múltiples llamadas a funciones en un único servidor vLLM.
-- **Inferencia acelerada en AMD Strix Halo:** con `libstrix` y DFlash se alcanzan 34,7 tok/s en decodificación (c=1) y 104,5 tok/s (c=4) con 7 tokens especulativos, útil para asistentes locales en hardware integrado AMD.
-- **Evaluación y benchmarking de cuantizaciones:** sirve como referencia reproducible para comparar métodos de cuantización W4A16 frente a QAT oficial y FP8 en métricas de KL, top-1 y GSM8K.
+- Atencion al cliente multimodal: el modelo acepta imagen y texto y admite ventanas de hasta 131 072 tokens, por lo que puede gestionar conversaciones multi-turno con historial extenso e imagenes adjuntas (capturas, fotos de productos) en una unica GPU de 24 GB gracias a los 20,63 GiB de peso en vLLM.
+- Asistentes con acceso a herramientas: el soporte del parser `gemma4` de tool calling en vLLM permite exponerlo como backend de agentes que consultan APIs, bases de datos o sistemas internos, con las webserved verificadas de tool calling y razonamiento del autor.
+- Extraccion y analisis de documentos con imagenes: al conservar la torre de vision en BF16, es adecuado para tareas de lectura de capturas, formularios o graficos integradas en pipelines que necesiten cuantizacion W4A16 para caber en hardware modesto.
+- Servicio de chat de baja latencia en GPUs de consumo o de memoria unificada: en AMD Strix Halo (Radeon 8060S) el autor mide 10,37 tok/s de decodificacion y 508 tok/s de prefill en modo simple, y hasta 34,7 tok/s con decodificacion especulativa DFlash a `SPEC_TOKENS=7` y concurrencia 1.
+- Despliegue con decodificacion especulativa en produccion: con el drafter DFlash de 16 prompts el modelo acepta 3,94 tok/step con `SPEC_TOKENS=7` frente a 2,59 tok/step del QAT oficial, lo que reduce el coste por token generado en despliegues con `--speculative-config`.
+- Generacion de codigo asistida: la calibracion incluye codigo Python y el modelo base es de instrucciones ; su uso encaja en tareas de autocompletado o generacion de scripts en entornos con una sola GPU de 24 GB, aunque no se publican benchmarks de codigo especificos.
+- Evaluacion comparativa de tecnicas de cuantizacion: es un checkpoint de referencia para reproducir el pipeline GSQ + RCO + KL-QAD (los tres pasos y sus hiperparametros estan documentados) y comparar vLLM Marlin y ROCm con el QAT oficial de Google.
 
 ## Benchmarks y rendimiento
 
-Precisión y calidad (medido en AMD Strix Halo Radeon 8060S con vLLM V1):
+Los datos publicados por el autor se miden sobre vLLM V1, con WikiText-2 retenido a profundidad 2048 con BOS, GSM8K emparejado (n=250, greedy, modo de razonamiento desactivado):
 
-| Checkpoint | Disco | VRAM (stock / libstrix) | BOS-KLD @ 2k (↓) | Top-1 vs BF16 (↑) | GSM8K emparejado (n=250) |
+| Checkpoint | Disco | VRAM (vLLM stock) | BOS-KLD @ 2k (↓) | Top-1 vs BF16 (↑) | GSM8K emparejado (n=250) |
 |---|---:|---:|---:|---:|---:|
-| `gemma-4-31B-it` (BF16 ref) | 59 GB | 58,0 GiB | 0,000 | 100,0 % | — |
+| `gemma-4-31B-it` (BF16 ref) | 59 GB | 58,0 GiB | 0,000 | 100,0 % | no disponible |
 | `gemma-4-31B-it-FP8-dynamic` | 45 GB | 32,1 GiB | 0,1987 | 89,20 % | 248/250 (99,2 %) |
-| Google Official `qat-w4a16-ct` | 22 GB | 23,8 GiB | 0,9379 | 62,25 % | 247/250 (98,8 %) |
-| `gemma-4-31B-it-GSQ-W4A16` | 21 GB | 20,63 GiB / 25,62 GiB | 0,8080 (-13,9 %) | 68,87 % (+6,62 pts) | 248/250 (99,2 %) |
+| Google oficial `qat-w4a16-ct` | 22 GB | 23,8 GiB | 0,9379 | 62,25 % | 247/250 (98,8 %) |
+| **`gemma-4-31B-it-GSQ-W4A16`** | **21 GB** | **20,63 GiB** | **0,8080 (-13,9 %)** | **68,87 % (+6,62 pts)** | **248/250 (99,2 %)** |
 
-Velocidad de decodificación y prefill (depth=2048, solo texto):
+Otras metricas publicadas:
 
-| Checkpoint | Decode (tok/s) | Prefill (tok/s) |
-|---|---:|---:|
-| BF16 | 3,58 | 314 |
-| FP8-dynamic | 7,05 | 492 |
-| GSQ-W4A16 | 10,37 | 508 |
+- GSM8K emparejado frente a FP8-dynamic: 0/250 desacuerdos, McNemar exacto p = 1,000.
+- Aceptacion del drafter DFlash (`z-lab/gemma-4-31B-it-DFlash`, 16 prompts de chat): `SPEC_TOKENS=3` -> 3,00 tok/step (83,7 %, 66,0 %, 50,6 %) frente a 2,59 tok/step del QAT oficial (72,6 %, 51,7 %, 35,1 %); `SPEC_TOKENS=7` -> 3,94 tok/step (81,3 %, 62,1 %, 45,1 %, 36,2 %, 28,5 %, 22,5 %, 18,0 %).
+- AMD Strix Halo (Radeon 8060S, imagen `ghcr.io/asf0/strix-vllm:latest`), profundidad 2048: 10,37 tok/s decode (2,90x BF16 de 3,58 y +47 % frente a FP8 de 7,05) y 508 tok/s de prefill (+62 % frente a 314 en BF16). Con DFlash servido y KV en int8: `SPEC_TOKENS=3` -> 28,3 tok/s (c=1) / 87,6 tok/s (c=4); `SPEC_TOKENS=7` -> 34,7 tok/s (c=1, +29,5 % frente a QAT) / 104,5 tok/s (c=4, +24,4 % frente a QAT). Memoria en `SPEC_TOKENS=7` con `GPU_UTIL=0,80`: 30,67 GiB de pesos (vision + DFlash + `w4rescore`) y 64,95 GiB de KV int8 (694k tokens, 5,30x a 131k).
+- Comprobaciones end-to-end en vLLM: texto, prefill largo de mas de 5k, imagen/vision, tool calling `gemma4` y parser de razonamiento `gemma4`, todas PASS.
 
-Decodificación especulativa DFlash (16 prompts de chat, KV int8, `w4rescore` en LM head):
-
-| Objetivo | SPEC_TOKENS | c=1 Output | c=4 Output | Tokens/step |
-|---|---:|---:|---:|---:|
-| Google Official `qat-w4a16-ct` | 3 | 26,8 tok/s | 84,0 tok/s | 2,59 |
-| GSQ-W4A16 | 3 | 28,3 tok/s (+5,6 %) | 87,6 tok/s (+4,3 %) | 3,00 (+15,8 %) |
-| GSQ-W4A16 | 5 | 32,5 tok/s (+21,3 %) | 99,9 tok/s (+18,9 %) | 3,62 (+39,4 %) |
-| GSQ-W4A16 | 7 | 34,7 tok/s (+29,5 %) | 104,5 tok/s (+24,4 %) | 3,94 (+51,8 %) |
-
-Multimodal smoke test (`SPEC_TOKENS=7`, `GPU_UTIL=0.80`): pesos de 30,67 GiB (incluyendo visión, DFlash y `w4rescore`), KV de 64,95 GiB (694.490 tokens int8), y superación de pruebas de texto, prefill largo de 5k+, imagen, tool calling y razonamiento.
+No se publican resultados de MMLU, HumanEval ni de otros benchmarks estandar no listados arriba.
 
 ## Requisitos de hardware
 
-- **VRAM de inferencia:** 20,63 GiB en vLLM estándar (cabe en una GPU de 24 GB); 25,62 GiB con `libstrix` (requiere más de 24 GB o ajuste de `GPU_UTIL`).
-- **GPU recomendadas:** NVIDIA de 24 GB o más (RTX 4090, A6000, L40S, A100, H100) con vLLM estándar; AMD ROCm; AMD Strix Halo (Radeon 8060S) con `libstrix` y DFlash.
-- **GPU de consumo:** sí cabe en RTX 4090 (24 GB) con vLLM estándar; en tarjetas de 16 GB no cabe en W4A16 sin recortar contexto o KV.
-- **Despliegue:** vLLM estándar (`compressed-tensors`), imagen `ghcr.io/asf0/strix-vllm:latest` para Strix Halo, `--attention-backend=TRITON_ATTN`, `--kv-cache-dtype=int8_per_token_head`, `STRIX_LM_HEAD_W8=w4rescore`.
-- **Latencia y throughput:** 10,37 tok/s decode y 508 tok/s prefill en Strix Halo sin especulación; hasta 34,7 tok/s (c=1) y 104,5 tok/s (c=4) con DFlash y 7 tokens especulativos. No hay datos de latencia en NVIDIA.
+- VRAM de inferencia: 20,63 GiB de pesos segun el autor en vLLM stock para texto; el checkpoint en disco ocupa 21 GB (repositorio de 22,5 GB). Los pesos de vision se mantienen en BF16, por lo que el uso con imagenes sera superior al de solo texto, aunque el autor no cuantifica esa diferencia.
+- GPU recomendadas: NVIDIA con 24 GB o mas (Marlin), AMD con ROCm y GPUs con memoria unificada. El autor menciona compatibilidad con NVIDIA 24 GB+ y ROCm; no especifica modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, en una GPU de 24 GB (el autor indica que encaja en una unica GPU de 24 GB con 20,63 GiB de pesos en texto), con margen limitado para cache KV segun la longitud de contexto.
+- Sistemas de memoria unificada: probado en AMD Strix Halo (Radeon 8060S) con la imagen `ghcr.io/asf0/strix-vllm:latest`, con flags `--attention-backend=TRITON_ATTN`, `--mm-encoder-attn-backend=TRITON_ATTN`, `--kv-cache-dtype=int8_per_token_head` y `STRIX_LM_HEAD_W8=w4rescore`.
+- Opciones de despliegue: vLLM upstream (formato `compressed-tensors` `pack-quantized`, sin ops personalizadas), incluyendo el metodo de decodificacion especulativa `dflash`; no se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 10,37 tok/s decode y 508 tok/s prefill en AMD Strix Halo; 28,3-34,7 tok/s con especulacion DFlash a concurrencia 1 y 87,6-104,5 tok/s a concurrencia 4 en el mismo hardware. No hay mediciones publicadas en NVIDIA ni en ROCm de gama alta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad (BOS-KLD) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `gemma-4-31B-it` (BF16) | ~31B | No disponible | 0,000 (referencia) | Apache 2.0 | Hugging Face (Google) |
-| `gemma-4-31B-it-FP8-dynamic` | ~31B | No disponible | 0,1987 | Apache 2.0 | Derivado de la comunidad |
-| Google Official `qat-w4a16-ct` | ~31B | No disponible | 0,9379 | Apache 2.0 | Hugging Face (Google) |
-| `gemma-4-31B-it-GSQ-W4A16` | ~31B | 131.072 | 0,8080 | Apache 2.0 | Hugging Face (asf0) |
+| Modelo | Parametros | Contexto | Cuantizacion | Disco / VRAM | KLD @ 2k (↓) | GSM8K emparejado | Licencia |
+|---|---|---|---|---|---:|---:|---|
+| `google/gemma-4-31B-it` (BF16) | 31B (segun nombre) | hasta 131 072 en despliegue documentado | BF16 | 59 GB / 58,0 GiB | 0,000 | no disponible | Apache 2.0 |
+| `gemma-4-31B-it-FP8-dynamic` | 31B (segun nombre) | no disponible | FP8 dinamico | 45 GB / 32,1 GiB | 0,1987 | 248/250 (99,2 %) | Apache 2.0 |
+| Google `gemma-4-31B-it-qat-w4a16-ct` | 31B (segun nombre) | no disponible | W4A16 QAT oficial | 22 GB / 23,8 GiB | 0,9379 | 247/250 (98,8 %) | Apache 2.0 |
+| `asf0/gemma-4-31B-it-GSQ-W4A16` | 31B (segun nombre) | hasta 131 072 en despliegue documentado | W4A16-g32 + W8A16-g128 + BF16 | 21 GB / 20,63 GiB | 0,8080 | 248/250 (99,2 %) | Apache 2.0 |
 
-Frente a QAT oficial, GSQ-W4A16 ocupa 1 GB menos en disco, mejora el BOS-KLD un 13,9 %, la coincidencia top-1 6,62 puntos y el GSM8K emparejado (248/250 frente a 247/250). Frente a FP8-dynamic, GSQ-W4A16 usa 12 GiB menos de VRAM (20,63 frente a 32,1 GiB), empata en GSM8K (0 discrepancias en 250 preguntas, McNemar p=1,000) y es un 47 % más rápido en decodificación.
+Frente al QAT oficial, esta version ocupa 1 GB menos en disco, reduce la KLD un 13,9 % y sube el acuerdo top-1 con BF16 en 6,62 puntos, con la misma tasa de acierto en GSM8K y mayor aceptacion del drafter DFlash. Frente a FP8-dynamic es menos fiel en KLD pero ocupa 12,37 GiB menos de VRAM y empata en GSM8K. No se comparan otros modelos multimodales de terceros por no haber datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- **Sesgos:** no se documentan sesgos específicos en la información proporcionada; al derivar de Gemma 4, hereda los sesgos del modelo base.
-- **Alucinación:** no hay evaluación de alucinación publicada; el BOS-KLD de 0,8080 frente a BF16 indica una divergencia de distribución no trivial que puede aumentar errores en tareas sensibles.
-- **Idiomas:** no se detalla la cobertura multilingüe; la calibración solo incluye francés y español además de inglés y código, por lo que el rendimiento en otros idiomas es incierto.
-- **Licencia:** Apache 2.0 con enlace a la licencia de Gemma 4; conviene revisar los términos de uso de Gemma 4 antes de uso comercial.
-- **Hardware:** las métricas de rendimiento se han medido únicamente en AMD Strix Halo; el comportamiento en NVIDIA no está verificado en la ficha.
-- **Reproducibilidad:** el autor no publica el script de cuantización ni los datos de calibración completos; las cifras de benchmarks son del propio autor.
-- **Formato:** requiere vLLM con soporte `compressed-tensors`; no se menciona compatibilidad con llama.cpp, Ollama o GGUF.
-- **Contexto:** el contexto de 131k exige KV cache int8; con KV en BF16 la memoria se dispara y no cabe en 24 GB.
+- La cuantizacion es W4A16: el acuerdo top-1 con el modelo BF16 es del 68,87 %, inferior al 89,20 % de FP8-dynamic; las tareas sensibles a la distribucion exacta de logits deben revisarse antes de sustituir el modelo en BF16 o FP8.
+- La torre de vision y el `lm_head` permanecen en BF16, por lo que el ahorro de VRAM es menor en cargas con imagenes o con vocabulario grande y no se mide esa diferencia en la model card.
+- Los benchmarks publicados son limitados: KLD sobre WikiText-2 a profundidad 2048 y GSM8K emparejado de 250 ejemplos. No hay MMLU, HumanEval ni evaluaciones de vision.
+- Los datos de rendimiento en hardware concreto solo cubren AMD Strix Halo; no se publican mediciones en NVIDIA ni en otras GPUs ROCm.
+- La calibracion cubre ingles, frances, espanol y codigo Python; no se documenta el comportamiento en otros idiomas, y la lista de idiomas soportados figura como no disponible.
+- El recuento de parametros no esta verificado y el autor advierte explicitamente de no inferir tamano de pesos ni VRAM a partir de el.
+- Licencia Apache 2.0 heredada del modelo base; el autor enlaza la licencia de Gemma 4 de Google, por lo que conviene revisar el documento enlazado (`https://ai.google.dev/gemma/docs/gemma_4_license`) antes de uso comercial.
+- Uso de decodificacion especulativa depende de un artefacto externo (`z-lab/gemma-4-31B-it-DFlash`) con su propia licencia y disponibilidad; las ganancias de aceptacion se mediran solo con 16 prompts de chat.
+- El checkpoint tiene muy poca adopcion publicada (65 descargas y 0 likes en el momento de la consulta), por lo que la validacion comunitaria es baja.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/asf0/gemma-4-31B-it-GSQ-W4A16
+- Modelo en Hugging Face: https://huggingface.co/asf0/gemma-4-31B-it-GSQ-W4A16
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Repositorio libstrix: https://github.com/asf0/libstrix
-- Imagen vLLM Strix: ghcr.io/asf0/strix-vllm:latest
-- Borrador DFlash: z-lab/gemma-4-31B-it-DFlash (referenciado en la model card)
+- Drafter de decodificacion especulativa: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Repositorio de la imagen para Strix Halo: https://github.com/asf0/libstrix

@@ -5,7 +5,7 @@
   "author": "ahmedihamdy",
   "url": "https://huggingface.co/ahmedihamdy/Ternary-Bonsai-2-4B-ANE",
   "created_at": "2026-12-24T16:19:54.000Z",
-  "updated_at": "2026-12-25T02:28:40.000Z",
+  "updated_at": "2026-12-25T16:43:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,11 +39,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 10694055214,
+  "storage_bytes": 10698493944,
   "storage_human": "10.7 GB",
   "context_length": null,
   "base_model": "prism-ml/Ternary-Bonsai-2-4B-mlx-2bit, Qwen/Qwen3.5-4B",
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahmedihamdy/Ternary-Bonsai-2-4B-ANE-vision-DFLASH2",
+  "renamed_at": "2026-12-26T06:48:23.445Z",
   "benchmarks": [],
   "sources": []
 }

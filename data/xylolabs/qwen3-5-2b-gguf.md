@@ -2,54 +2,58 @@
 
 ## Resumen
 
-Xylolabs/Qwen3.5-2B-GGUF es una familia de cuantizaciones en formato GGUF del modelo base Qwen/Qwen3.5-2B, publicada por Xylolabs para su uso con llama.cpp y motores compatibles. El modelo original es un decodificador de texto de 2B de parámetros desarrollado por Qwen (Alibaba), con arquitectura híbrida que combina Gated Delta Networks (atención lineal) y atención con compuerta, además de un codificador de visión en el modelo completo. Esta versión GGUF está pensada para ejecutar el decodificador de texto en CUDA, Metal o CPU sin la torre de visión ni el bloque MTP.
+Xylolabs/Qwen3.5-2B-GGUF es una redistribución cuantizada en formato GGUF del decodificador de texto de Qwen3.5-2B, un modelo causal de 2B de parámetros desarrollado por el equipo Qwen (Alibaba). El problema que resuelve es doble: por un lado permite ejecutar el modelo en llama.cpp sobre CUDA, Metal o CPU sin la torre de visión ni el bloque MTP del modelo original; por otro, ofrece un conjunto amplio de cuantizaciones (de Q8_0 a IQ2_XXS) con métricas de fidelidad respecto a BF16 para elegir el equilibrio tamaño/precisión.
 
-La relevancia de esta ficha radica en que ofrece una matriz de 21 cuantizaciones con métricas de divergencia KL y acuerdo top-1 frente a BF16 sobre WikiText-2, chat y texto reservado, lo que permite elegir el equilibrio entre tamaño en disco y fidelidad numérica. El repositorio acumula 64.006 descargas y está liberado bajo licencia Apache 2.0.
+El modelo base se define como una "unified vision-language foundation" con fusión temprana multimodal, arquitectura híbrida de Gated Delta Networks y Mixture-of-Experts disperso, y un entrenamiento de refuerzo escalado a entornos de millones de agentes. Según la model card del base, cubre 201 idiomas y dialectos.
 
-## Especificaciones técnicas
+El interés práctico ahora es que esta ruta GGUF está pensada para prototipado local y despliegue con llama.cpp (b12343 o superior), con una ventana de contexto de 32 000 tokens en el comando de ejemplo (`-c 32768`), y porque permite usar el modelo en GPU de consumo mediante cuantizaciones de ~1 GB.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con Vision Encoder (modelo base); híbrida Gated DeltaNet + Gated Attention |
-| Parámetros totales | 1.881.825.088 (~1,88B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (ejemplo de ejecución con `-c 32768`) |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, IQ3_XS, Q2_K, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
-| Idiomas soportados | no disponible en esta ficha (el modelo base declara 201 idiomas y dialectos) |
+| Arquitectura | Transformer híbrido: Gated DeltaNet (atención lineal) + sparse Mixture-of-Experts, con decodificador de texto y torre de visión en el modelo base; la ruta GGUF ejecuta solo el decodificador |
+| Parametros totales | 1 881 825 088 (~1,88 B) según metadatos del Hub |
+| Parametros activos | no disponible (el base es MoE disperso, pero no se publica el conteo de activos en la información disponible) |
+| Longitud de contexto | no especificada en la información; el ejemplo de lanzamiento usa `-c 32768` |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q4_0, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, IQ3_XS, Q2_K, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
+| Idiomas soportados | 201 idiomas y dialectos según la model card del modelo base (lista explícita no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye mmproj en Q8_0 y BF16 para multimodal |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+
+Datos adicionales del modelo base: dimensión oculta 2048, 24 capas, embeddings de tokens 248 320 (con padding) y layout 6 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)). Atención lineal con 16 cabezas para V y 16 para QK.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-2B emplea una arquitectura híbrida de 24 capas con dimensión oculta 2048 y embedding de tokens de 248.320 (con padding). El layout de capas es 6 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)). Las capas Gated DeltaNet usan 16 cabezas de atención lineal para V y 16 para QK con dimensión de cabeza 128; las capas Gated Attention usan 8 cabezas para Q y 2 para KV con dimensión de cabeza 256. El modelo base se entrenó en dos fases (pre-entrenamiento y post-entrenamiento) con fusión temprana multimodal y RL escalado en entornos multiagente.
+El modelo base Qwen3.5-2B es un decodificador causal con torre de visión entrenado en dos fases (pre-entrenamiento y post-entrenamiento). La arquitectura combina bloques Gated DeltaNet —un mecanismo de atención lineal— con bloques de Gated Attention clásica y capas FFN, organizados en seis grupos de tres bloques DeltaNet y uno de atención gated. Sobre esa base se añade un Mixture-of-Experts disperso. La model card del base menciona entrenamiento con fusión temprana de tokens multimodales, paridad con Qwen3 en razonamiento, código, agentes y comprensión visual, y un proceso de RL escalado a millones de agentes con distribuciones de tareas progresivamente más complejas. También se describe una infraestructura de entrenamiento multimodal con "casi 100 % de eficiencia" frente a texto solo y marcos asíncronos de RL.
 
-Esta variante GGUF es una cuantización del decodificador de texto: no incluye la torre de visión ni el bloque MTP. Las cuantizaciones se generaron con técnicas OBS/GPTQ en algunas versiones (reconstruidas el 2026-12-08: IQ3_M, IQ3_S, Q2_K, Q4_0, Q4_K_S y Q5_K_M) y con imatrix, según las etiquetas del repositorio. La model card reporta divergencia KL y acuerdo top-1 frente a BF16, lo que permite auditar la pérdida de fidelidad de cada nivel de compresión.
+El repo GGUF de Xylolabs es una cuantización del decodificador: elimina la torre de visión y el bloque MTP, y aplica cuantización con imatrix y, según el changelog, reconstrucción con OBS/GPTQ en varias variantes (IQ3_M, IQ3_S, Q2_K, Q4_0, Q4_K_S y Q5_K_M, actualización de 2026-12-08). La ficha de precisión mide KL y top-1 frente a BF16 sobre WikiText-2, datos de chat y texto reservado.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general.
-- Razonamiento y matemáticas (capacidades heredadas del modelo base Qwen3.5-2B).
-- Generación de código.
-- Capacidades multimodales si se carga el proyector `mmproj` (Q8_0 o BF16) con `llama-mtmd-cli`; sin él, solo texto.
-- Soporte multilingüe amplio según el modelo base (201 idiomas y dialectos), aunque esta ficha no detalla la lista.
-- Compatible con endpoints (etiqueta `endpoints_compatible`) y con el formato de chat Jinja (`--jinja`).
-- No se documenta en esta ficha soporte explícito de tool calling, function calling ni modo de razonamiento con etiquetas think.
+- Generación de texto conversacional en formato chat (etiqueta `conversational`; el ejemplo usa `--jinja`).
+- Razonamiento, código, matemáticas y tareas de agente según las afirmaciones de la model card del base.
+- Comprensión visual en el modelo base; en esta ruta GGUF la torre de visión no está incluida, aunque la card indica usar `llama-mtmd-cli` con el mismo selector `-hf` para entrada multimodal.
+- Soporte de tool calling / function calling: no confirmado de forma explícita en la información disponible para esta ruta GGUF.
+- Capacidades multilingües amplias (201 idiomas y dialectos según el base).
+- Bloques de atención lineal (Gated DeltaNet) que reducen coste por token en contextos largos.
+- Decodificación con MTP (multi-token prediction) en el base; excluida en esta cuantización GGUF.
 
 ## Casos de uso
 
-- Prototipado local en portátiles y equipos sin GPU: las cuantizaciones Q4_K_M (1,340 GB) o Q5_K_M (1,435 GB) caben en RAM y ofrecen una divergencia KL baja (0,0086 y 0,0044 en WikiText-2), adecuadas para pruebas de concepto.
-- Asistentes conversacionales en el borde: con 32.768 tokens de contexto y un tamaño en disco de ~1,3 GB, el modelo puede gestionar conversaciones multi-turno en dispositivos con recursos limitados.
-- Generación de código asistida en entornos de desarrollo: el modelo base está orientado a código y razonamiento; la cuantización Q6_K (1,575 GB) mantiene una KL de 0,0030, útil para autocompletado y explicación de fragmentos.
-- Análisis multimodal ligero: cargando `mmproj-Qwen3.5-2B-Q8_0.gguf` con `llama-mtmd-cli` se habilita entrada de imagen para descripción o preguntas visuales básicas.
-- Fine-tuning y experimentación académica: el modelo base está pensado para investigación y ajuste específico; esta versión GGUF sirve para evaluar el comportamiento antes de entrenar.
-- Despliegue en servidores con llama.cpp (`llama-server`): la compatibilidad con endpoints y el formato Jinja facilita integrarlo como backend de chat en aplicaciones internas.
-- Evaluación de compromiso precisión/tamaño: la tabla de KL y top-1 permite seleccionar la cuantización óptima según el presupuesto de memoria y la tolerancia a errores.
+- Asistente conversacional local: con cuantizaciones Q4_K_M (1,340 GB) o Q5_K_M (1,435 GB) cabe en cualquier GPU de consumo y se sirve con `llama-server`, lo que permite un chatbot privado sin tráfico a la nube.
+- Prototipado de agentes en infraestructura pequeña: la model card del base declara RL orientado a agentes y `llama-server` con `--jinja` facilita plantillas de chat para prototipar flujos multi-paso antes de escalar a modelos mayores.
+- Clasificación y resumen de documentos en español u otros idiomas: el soporte de 201 idiomas y la ventana de 32 768 tokens del ejemplo permiten procesar documentos medianos en una sola pasada.
+- Ejecución en portátiles sin GPU: las variantes IQ3_S (1,055 GB), Q3_K_S (1,034 GB) e IQ2_XXS (0,772 GB) permiten inferencia en CPU con llama.cpp, útiles para entornos sin acelerador.
+- Evaluación de impacto de cuantización: la tabla de KL sobre WikiText-2, chat y texto reservado permite al equipo de ingeniería elegir la variante mínima que cumple un umbral de calidad (por ejemplo, Q4_K_M con KL 0,0103 en chat frente a Q5_K_M con 0,0054).
+- Servicio de generación de código en pipelines de CI/CD para tareas auxiliares (comentarios, informes de fallos, resúmenes de diff): al ser Apache 2.0 no hay restricción comercial y el modelo esde 2B, por lo que el coste por consulta es bajo.
+- Demostraciones en dispositivos edge o embebidos: el tamaño reducido y la licencia permisiva facilitan distribuir el archivo GGUF junto a una aplicación local.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de cuantización (divergencia KL y acuerdo top-1 frente a BF16) sobre WikiText-2, chat y texto reservado. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica publicada por el autor es la fidelidad de cuantización frente a BF16:
 
-| Cuantización | Tamaño | WikiText-2 KL | Chat KL | Held-out KL |
+| Cuant | Tamaño | WikiText-2 KL | Chat KL | Held-out KL |
 |---|---:|---:|---:|---:|
 | Q8_0 | 2,012 GB | 0,001003 | 0,001141 | 0,001221 |
 | Q6_K | 1,575 GB | 0,003011 | 0,003318 | 0,003675 |
@@ -73,38 +77,44 @@ La model card publica métricas de fidelidad de cuantización (divergencia KL y 
 | IQ2_XS | 0,829 GB | 0,339047 | 0,419821 | 0,475441 |
 | IQ2_XXS | 0,772 GB | 0,344426 | 0,491696 | 0,497966 |
 
+La reputación de la ficha (acuerdo top-1 de todos los archivos y rivales) está en el archivo `BENCHMARKS.md` del repo, no en la información suministrada.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~0,8 GB (IQ2_XXS) y ~2,0 GB (Q8_0) para los pesos en disco; el uso real en memoria incluye el contexto KV y el overhead del runtime, por lo que con 32.768 tokens de contexto el consumo puede superar ampliamente el tamaño del fichero.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4/Q5; A100, H100 y RTX 4090 son sobredimensionadas para un modelo de 2B, pero funcionan con `-ngl 99`.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con memoria compartida para cuantizaciones bajas (Q3/Q4).
-- Opciones de despliegue: llama.cpp (b12343 o superior para cargar el conjunto completo de ficheros), `llama-server`, `llama-mtmd-cli` para multimodal, y cualquier motor compatible con GGUF (Ollama, entre otros).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente el tamaño del archivo GGUF más la caché KV y buffers de llama.cpp; con Q4_K_M (1,340 GB) y contexto de 32 768 tokens conviene reservar 2-4 GB de VRAM, aunque no hay medición oficial en la información disponible.
+- GPU recomendadas: cualquier NVIDIA con soporte CUDA (por ejemplo RTX 3060 o superiores), Apple Silicon con Metal, o CPU; no se especifican modelos concretos de A100 o H100 en la información.
+- Cabe en GPU de consumo: sí, todas las cuantizaciones de hasta 2 GB caben en GPU de consumo de 6-8 GB (por ejemplo RTX 2060, RTX 3060, RTX 4060, RX 6600); las variantes sub-1,5 GB caben incluso en tarjetas de 4 GB.
+- Despliegue: llama.cpp `b12343` o superior (`llama-server -hf Xylolabs/Qwen3.5-2B-GGUF:Q4_K_M --jinja -ngl 99 -c 32768`); entrada multimodal con `llama-mtmd-cli`. vLLM, Ollama y TGI no se mencionan para esta ruta GGUF, aunque vLLM/SGLang/KTransformers sí se citan como compatibles con los pesos safetensors del modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Xylolabs/Qwen3.5-2B-GGUF | ~1,88B | 32.768 tokens (ejemplo de ejecución) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Apache 2.0 | Hugging Face Transformers, vLLM, SGLang, KTransformers |
-| Otras cuantizaciones GGUF de 2B (p. ej. Llama, Gemma) | ~2B | variable | variable | GGUF en Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen3.5-2B-GGUF | ~1,88 B | 32 768 (ejemplo) | Apache 2.0 | Hugging Face, 66 228 descargas | Cuantización GGUF del decodificador, sin torre de visión ni MTP |
+| Qwen/Qwen3.5-2B | 2 B | no disponible | Apache 2.0 | Hugging Face | Modelo base multimodal completo, safetensors, compatible con Transformers, vLLM, SGLang, KTransformers |
+| Qwen3 y Qwen3-VL (familia citada) | no disponible | no disponible | no disponible | Hugging Face | La model card del base afirma paridad o superioridad de Qwen3.5 frente a estos modelos en benchmarks, sin cifras detalladas disponibles |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a alternativas; la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
+No se han encontrado otras alternativas concretas con datos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Esta versión GGUF omite la torre de visión y el bloque MTP del modelo base; para multimodal hay que cargar el `mmproj` correspondiente.
-- Las cuantizaciones de 2 y 3 bits (IQ2_*, Q2_K, IQ3_*) presentan divergencias KL muy altas (hasta 0,49 en IQ2_XXS), lo que degrada la calidad de forma significativa; no son recomendables para producción.
-- La model card no publica sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas específicas; el modelo base declara 201 idiomas, pero no se detalla el rendimiento por idioma.
-- El tamaño del modelo (2B) lo hace adecuado para prototipado y ajuste, no necesariamente para tareas de razonamiento complejo o agentes de largo horizonte.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio.
-- Requiere llama.cpp b12343 o superior para cargar el conjunto completo de ficheros; versiones anteriores pueden fallar.
+- Sesgos conocidos: no documentados en la información disponible; conviene evaluar sesgos de género, culturales e idioma antes de uso en producción.
+- Riesgo de alucinación: al ser un modelo de 2B, la model card del base advierte que sus usos previstos son prototipado, fine-tuning por tarea e investigación; no es un modelo de alta precisión para tareas críticas.
+- El modelo GGUF excluye la torre de visión y el bloque MTP; las capacidades de visión solo están activas si se accede por la ruta multimodal indicada y con el tokenizer/chat templating adecuado.
+- Las cuantizaciones por debajo de Q4_K_M muestran incrementos notables de KL (Q3_K_S: 0,0869 en chat; IQ2_XXS: 0,4917), con riesgo de degradación apreciable en generación libre.
+- Lista explícita de idiomas no disponible; aunque el base declara 201 idiomas y dialectos, el rendimiento por idioma puede variar.
+- Licencia Apache 2.0 permite uso comercial sin regalías, pero los archivos `LICENSE` y `NOTICE` del repo deben respetarse (atribuciones y avisos).
+- El archivo de precisión declara KL y acuerdo top-1 pero no evalúa tareas completas; las comparativas con rivales están en `BENCHMARKS.md` del repo, no verificadas aquí.
+- Requiere llama.cpp b12343 o posterior; versiones anteriores pueden fallar al cargar el conjunto completo de archivos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-2B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Guía de ejecución: https://modelzoo.xylolabs.com/m/qwen3.5-2b-gguf/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
 - Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.5-2B-GGUF/blob/main/BENCHMARKS.md
+- Chat de Qwen: https://chat.qwen.ai
+- llama.cpp (versión de referencia b12343): https://github.com/ggml-org/llama.cpp/blob/b12343/src/models/qwen35.cpp#L81-L94
+- Run guide del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/qwen3.5-2b-gguf/
+- Repositorio Tensix BFP GPTQ de Xylolabs (usado en el pipeline de cuantización): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Precisión top-1 (archivo del repo): https://huggingface.co/Xylolabs/Qwen3.5-2B-GGUF/blob/main/BENCHMARKS.md

@@ -2,108 +2,113 @@
 
 ## Resumen
 
-Qwen3.5-9B-to-2B-TextEncoder es un text encoder especializado publicado por el usuario NekoPatsu en Hugging Face, pensado para pipelines de generacion de imagen con MOSS-Image (base y SFT). Su funcion no es generar texto, sino sustituir al text encoder Qwen3.5-9B original (7,4 GB, espacio de representacion de 4096 dimensiones) por un backbone Qwen3.5-2B cuantizado a INT8 (1,76 GB, 2048 dimensiones) al que se le acopla un puente residual entrenado que proyecta las activaciones de 2048 a 4096 dimensiones.
+Qwen3.5-9B-to-2B-TextEncoder es un text encoder derivado de Qwen3.5-2B (base `HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive`) publicado por el usuario NekoPatsu. Su funcion es sustituir al text encoder nativo de 9B en pipelines de generacion de imagen MOSS-Image: proyecta las representaciones de 2048 dimensiones del backbone de 2B al espacio de 4096 dimensiones que espera el DiT de 9B mediante un puente residual denominado B2 (8-Tap Full-Spectrum + 4xSwiGLU Residual Bridge).
 
-El componente clave es el puente `B2`, un MLP residual SwiGLU 4x con normalizacion RMS previa que combina 8 "taps" de activaciones del backbone (embed_tokens, las salidas de las seis capas de atencion completa L3, L7, L11, L15, L19 y L23, y L21) para reconstruir el espacio latente del modelo 9B. El resultado son 2,12 GiB totales frente a los 7,4 GiB del 9B original, lo que reduce el consumo de VRAM en unos 5,29 GiB y permite ejecutar simultaneamente MOSS-Image INT8, el text encoder 2B y el VAE de Flux2 dentro de 12 GB de VRAM sin offloading entre text encoder y DiT.
+El objetivo es reducir el consumo de VRAM y latencia del text encoder. Segun la model card, el archivo combinado ocupa 2.117 GiB (frente a 7.405 GiB del encoder de 9B en INT8), lo que permite cargar MOSS-Image INT8, el text encoder de 2B y el VAE de Flux2 de forma simultanea en GPU de 12 GB. La cuantizacion del backbone es INT8 "ConvRot-256" por canales, con una fidelidad declarada frente a BF16 de `mean_cos = 0.99953`.
 
-Es relevante ahora porque demuestra una tecnica de "downgrade bridge": reemplazar un text encoder grande por uno pequeno cuantizado preservando la fidelidad de representacion (coseno medio de 0,89775 sobre 32 prompts estrictamente no vistos), algo aplicable a cualquier pipeline que espere estados ocultos de Qwen3.5-9B. El modelo se distribuye bajo licencia Apache 2.0 y el repositorio ocupa 2,7 GB.
+Es relevante para quienes despliegan pipelines de difusion con text encoders Qwen de 9B en hardware consumer (12 GB o 8 GB), ya que la ficha del autor reporta una latencia de 0.192 s/prompt frente a 0.57 s/prompt del 9B, y el puente B2 se calibra post-cuantizacion sobre 7,691 prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer Qwen3.5-2B (INT8 ConvRot-256) + puente residual MLP SwiGLU 4x con 8 taps |
-| Parametros totales | 1,882B en el LLM backbone (BF16 de origen); tamano del puente no disponible en parametros, 368 MiB en pesos |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 per-channel en embed_tokens, INT8 ConvRot-256 en 150 capas lineales, BF16 en 36 proyecciones in_proj_a/b y normas; 8,02 bpw |
-| Idiomas soportados | No disponibles (el dataset de calibracion incluye prompts en ingles y chino) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (archivo unico `Qwen3.5-2B-Uncensored-MOSS-TE-int-quality.safetensors`, 2,117 GiB) y safetensors separado para el puente (`moss_qwen35_2b_bridge_v3.safetensors`, 368 MiB) |
+| Arquitectura | Transformer (Qwen3.5-2B) + puente residual 8-Tap con MLP SwiGLU (proyeccion 16384 -> 4096) |
+| Parametros totales | Backbone: 1.882B parametros LLM (segun model card); puente: no disponible en parametros, 368 MiB en pesos |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Backbone INT8 per-channel ConvRot-256 + 36 capas BF16 (8.02 bpw); puente B2 en BF16 (368 MiB) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (archivo principal de 2.117 GiB); archivo de puente independiente safetensors (368 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El backbone parte de HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive en BF16, con 1,882B parametros de LLM puro y un vocabulario de 248.320 tokens identico al de Qwen3.5-9B. Para uso como text encoder en txt2img se eliminan `lm_head`, `mtp` y `visual`. La cuantizacion resultante ocupa 1,757 GiB a 8,02 bits por peso y mantiene una fidelidad frente a BF16 de coseno medio 0,99953 y minimo 0,99936 sobre 32 prompts no vistos, con rel_L2 de 0,0308 y cero NaN.
+El backbone es un modelo Qwen3.5-2B de 1.882B parametros, con vocabulario de 248,320 tokens identico al del Qwen3.5-9B, al que se le eliminan `lm_head`, `mtp` y `visual` para uso como text encoder puro en txt2img. La cuantizacion se aplica sobre `embed_tokens` (INT8 por canal) y 150 capas lineales (INT8 ConvRot-256), dejando 36 capas de normas y `in_proj_a/b` en BF16, con un coste efectivo de 8.02 bits por peso y 1.757 GiB. La fidelidad declarada frente a BF16 medido sobre 32 prompts no vistos es de `mean_cos = 0.99953`, `min_cos = 0.99936` y `rel_L2 = 0.0308`.
 
-El puente `B2` resuelve el problema de que una proyeccion lineal simple de 2048 a 4096 dimensiones tiene un techo de rango del 50%. Se extraen 8 taps de activaciones (embed_tokens, salidas de las seis capas de atencion completa L3, L7, L11, L15, L19 y L23, y L21), lo que da 16.384 dimensiones de entrada, y se proyectan mediante un MLP residual SwiGLU 4x con Pre-RMSNorm. El puente se calibro tras la cuantizacion sobre 7.691 prompts reales diversos (509.509 tokens: fotorrealismo, Midjourney, SDXL, anime, lenguaje natural en chino, tipografia de poster y JSON). La inferencia del puente es puramente token-wise y paralela, con menos de 3 ms de sobrecoste.
+El puente B2 extrae 8 "taps" full-spectrum (`embed_tokens`, las salidas de las 6 capas de atencion completa L3, L7, L11, L15, L19, L23 y la capa L21, concatenando 16,384 dimensiones) y los proyecta a 4096 dimensiones mediante un MLP residual SwiGLU 4x con Pre-RMSNorm. Se calibro post-cuantizacion sobre 7,691 prompts reales (509,509 tokens: fotorrealismo, Midjourney, SDXL, anime, chino natural, tipografia de cartel, JSON). El criterio de seleccion fueron 32 prompts estrictamente no vistos: `mean_cos = 0.89775`, `min_cos = 0.83551`, `rel_L2 = 0.4373`. El autoinforme indica que el puente es token-wise y anade menos de 3 ms de overhead.
 
 ## Capacidades
 
-- Extraccion de representaciones de texto (text encoder) para modelos de difusion, en concreto MOSS-Image Base y SFT.
-- Proyeccion de estados ocultos de 2048 a 4096 dimensiones para emular el espacio de representacion de Qwen3.5-9B.
-- Compatibilidad drop-in con pipelines que esperan estados ocultos de Qwen3.5-9B, incluidos flujos comunitarios que encadenan el puente hacia modelos de video o audio como MiniMax-H3 en GPUs de 8 GB.
-- Inferencia token-wise paralela con sobrecoste inferior a 3 ms por prompt.
-- No incluye generacion de texto, tool calling, razonamiento multi-paso ni capacidades de agente: el modelo esta recortado para uso exclusivo como text encoder.
-- No incluye torre visual (ViT omitida intencionalmente para eficiencia en txt2img); img2img e inpaint funcionan a traves del VAE estandar.
-- Soporte de integracion con SD WebUI Forge - Neo (extension sin edicion de core) y ComfyUI (nodos personalizados en beta: `MOSSQwen35_2BLoader` y `MOSSQwen35_2BBridge`).
+- Generacion de representaciones de texto en el espacio de 4096 dimensiones de Qwen3.5-9B para alimentar el DiT de MOSS-Image (Base y SFT).
+- Compatible como sustituto drop-in del text encoder de Qwen3.5-9B en pipelines que esperen sus hidden states (se cita, por ejemplo, el encadenado hacia video o audio como MiniMax-H3).
+- Cuantizacion INT8 por canales con ConvRot-256 sobre el backbone para reducir huella en VRAM.
+- Puente residual 8-Tap independiente en safetensors que puede acoplarse a ficheros Qwen3.5-2B GGUF o BF16 planos.
+- Integraciones disponibles en SD WebUI Forge - Neo (extension sin cambios en el core) y ComfyUI (nodos `MOSSQwen35_2BLoader` y `MOSSQwen35_2BBridge`, version Beta).
+- No incluye torre de vision ViT: la model card indica que se omite deliberadamente para uso txt2img, y que el modo vision-encoder de `ai-toolkit` queda desactivado. `img2img` e `Inpaint` siguen funcionando via VAE.
+- Capacidades linguisticas declaradas: no disponibles (no se enumeran idiomas; la calibracion del puente incluye prompts en chino e ingles).
+- Razonamiento explicito, tool calling, function calling y multi-step agentic: no disponibles.
 
 ## Casos de uso
 
-- Generacion de imagen en GPUs de 12 GB: sustituir el text encoder Qwen3.5-9B (7,42 GiB cargados) por este 2B (2,17 GiB, pico 2,40 GiB) permite ejecutar MOSS-Image INT8 (5,16 GiB) y Flux2 VAE (0,16 GiB) simultaneamente con un pico de 9,50 GiB, eliminando el offloading entre text encoder y DiT.
-- Generacion de imagen en GPUs de 8 GB: el ahorro de 5,29 GiB de VRAM hace viable el pipeline completo en tarjetas de 8 GB, escenario que el autor menciona explicitamente para flujos comunitarios.
-- Reduccion de latencia en pipelines de txt2img: la codificacion de prompt baja de 0,57 s/prompt con el 9B a 0,192 s/prompt con el 2B (3,0x mas rapido) en una RTX 4070 de 12 GB con Forge-Neo.
-- Flujos de trabajo en ComfyUI: mediante los nodos `MOSSQwen35_2BLoader` y `MOSSQwen35_2BBridge`, integrar el text encoder y el puente en grafos de generacion de imagen existentes.
-- Extension de SD WebUI Forge - Neo: instalar el zip de extension en `extensions/sd-forge-moss-qwen35-2b/` y seleccionar el safetensors del 2B junto a `flux2-vae.safetensors` en el desplegable de VAE / Text Encoder, con ajustes recomendados Euler, Simple, 32-50 pasos, CFG 3,5-4,5 y Shift 5,0.
-- Reutilizacion en pipelines downstream que esperan estados ocultos de Qwen3.5-9B: cualquier flujo que consuma las representaciones del 9B (por ejemplo, cadenas hacia modelos de video o audio) puede recibir las salidas proyectadas del puente `B2` sin cambiar la interfaz.
-- Adjuntar el puente a backbones alternativos: el archivo `moss_qwen35_2b_bridge_v3.safetensors` (368 MiB) permite acoplar el puente a ficheros GGUF o BF16 de Qwen3.5-2B sin usar el safetensors todo-en-uno.
+- Generacion de imagen txt2img en GPU de 12 GB: sustituir el text encoder de 9B (7.405 GiB) por el combinado de 2B (2.117 GiB) permite mantener cargados de forma simultanea el text encoder (2.17 GiB, pico 2.40 GiB), MOSS-Image INT8 (5.16 GiB) y el VAE de Flux2 (0.16 GiB) con un pico de 9.50 GiB, sin offloading entre text encoder y DiT.
+- Flujos en Forge - Neo: instalar la extension `SDUI-Forge-Neo-MOSS-Qwen3.5-2B.zip` y seleccionar `Qwen3.5-2B-Uncensored-MOSS-TE-int-quality.safetensors` en el desplegable VAE / Text Encoder; latencia reportada de 0.192 s/prompt con Euler, Simple, 32-50 pasos, CFG 3.5-4.5 y Shift 5.0.
+- Nodos de ComfyUI: usar `MOSSQwen35_2BLoader` para cargar el encoder y `MOSSQwen35_2BBridge` para acoplar el puente a ficheros Qwen3.5-2B GGUF/BF16 en grafos personalizados.
+- Experimentacion con hardware de 8 GB: la model card situa al modelo como opcion para encadenar pipelines de video o audio con text encoder de 2B, dado que la reduccion de VRAM libera entorno a 5.29 GiB.
+- Comparacion de calidad de encoders: el puente se distribuye por separado (368 MiB) para investigar alineacion de hidden states entre modelos de tamaños distintos sin recargar el backbone de 9B.
+- Reproduccion de resultados: las tablas de calibracion (Unseen-32 y Showdown-4) permiten verificar la alineacion medida con prompts fijos y distintos tipos de prompt.
 
 ## Benchmarks y rendimiento
 
-Comparativa de arquitecturas de puente sobre 32 prompts estrictamente no vistos:
+Resultados internos autoinformados por el autor en la model card. No proceden de suites publicas externas.
 
-| Puente | Taps | Prompts de entrenamiento | Tamano | Coseno medio (Unseen-32) | Coseno minimo (Unseen-32) | Showdown-4 medio | Rel L2 medio |
-|---|---|---|---:|---:|---:|---:|---:|
-| A0 lineal simple (2048 a 4096) | 1 | 2,6k | 16 MB | 0,85437 | 0,77771 | 0,85215 | 0,5105 |
-| A1 ridge multi-tap (8192 a 4096) | 4 | 2,6k | 64 MB | 0,87558 | 0,79298 | 0,87244 | 0,4729 |
-| B1 4-tap + 2xSwiGLU residual | 4 | 2,6k | 136 MB | 0,88273 | 0,79707 | 0,87858 | 0,4579 |
-| C1 4-tap + 2L atencion bidireccional | 4 | 2,6k | 178 MB | 0,87759 | 0,79419 | 0,87386 | 0,4684 |
-| A2 ridge ponderado 8-tap (16384 a 4096) | 8 | 7,7k | 128 MB | 0,88827 | 0,82801 | 0,88473 | 0,4487 |
-| D1 8-tap + transformer causal-RoPE 3L | 8 | 7,7k | 400 MB | 0,88995 | 0,83250 | 0,88644 | 0,4572 |
-| B2 8-tap + 4xSwiGLU residual (publicado) | 8 | 7,7k | 368 MB | 0,89775 | 0,83551 | 0,89237 | 0,4373 |
+Puente (32 prompts no vistos):
 
-Fidelidad del backbone cuantizado frente a BF16 (Unseen-32): coseno medio 0,99953, coseno minimo 0,99936, rel_L2 0,0308, cero NaN.
+| Arquitectura del puente | Taps | Prompts de entrenamiento | Tamano | Unseen-32 Mean Cos | Unseen-32 Min Cos | Showdown-4 Mean | Mean Rel L2 |
+|---|---|---|---|---|---|---|---|
+| A0 Lineal unica (2048 -> 4096) | 1 | 2.6k | 16 MB | 0.85437 | 0.77771 | 0.85215 | 0.5105 |
+| A1 Multi-Tap Ridge (8192 -> 4096) | 4 | 2.6k | 64 MB | 0.87558 | 0.79298 | 0.87244 | 0.4729 |
+| B1 4-Tap + 2xSwiGLU Residual | 4 | 2.6k | 136 MB | 0.88273 | 0.79707 | 0.87858 | 0.4579 |
+| C1 4-Tap + 2L BiDir Attention | 4 | 2.6k | 178 MB | 0.87759 | 0.79419 | 0.87386 | 0.4684 |
+| A2 8-Tap Weighted Ridge (16384 -> 4096) | 8 | 7.7k | 128 MB | 0.88827 | 0.82801 | 0.88473 | 0.4487 |
+| D1 8-Tap + 3L Causal-RoPE Transformer | 8 | 7.7k | 400 MB | 0.88995 | 0.83250 | 0.88644 | 0.4572 |
+| B2 8-Tap + 4xSwiGLU Residual (distribuido) | 8 | 7.7k | 368 MB | 0.89775 | 0.83551 | 0.89237 | 0.4373 |
 
-Rendimiento real en RTX 4070 de 12 GB con Forge-Neo:
+Velocidad y VRAM en RTX 4070 12 GB, Forge-Neo:
 
 | Metrica | Qwen3.5-9B int-quality | Qwen3.5-2B int-quality (B2) |
-|---|---:|---:|
-| Tamano de fichero | 7,405 GiB | 2,117 GiB (3,5x menor) |
-| VRAM cargada del TE | 7,42 GiB | 2,17 GiB (pico 2,40 GiB) |
-| Latencia de codificacion de prompt | 0,57 s/prompt | 0,192 s/prompt (3,0x mas rapido) |
-| Co-residencia con MOSS INT8 (5,16 GiB) + Flux2 VAE (0,16 GiB) | Offloading TE-DiT | Los tres caben simultaneamente (pico 9,50 GiB en 12 GB) |
+|---|---|---|
+| Tamano del fichero | 7.405 GiB | 2.117 GiB (3.5x menor) |
+| VRAM cargada | 7.42 GiB | 2.17 GiB (pico 2.40 GiB) |
+| Latencia de encodeo de prompt | 0.57 s/prompt | 0.192 s/prompt (3.0x mas rapido) |
+| Co-residencia con MOSS INT8 (5.16 GiB) + Flux2 VAE (0.16 GiB) | Offloading TE y DiT | Los tres encajan (pico 9.50 GiB en 12 GB) |
+
+Fidelidad del backbone cuantizado vs BF16 (Unseen-32): `mean_cos = 0.99953`, `min_cos = 0.99936`, `rel_L2 = 0.0308`, `n_nan = 0`.
+
+No se han publicado resultados MMLU, HumanEval, GSM8K ni similares; este artefacto es un text encoder, no un modelo generativo de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 2,17 GiB cargados y pico de 2,40 GiB para el text encoder 2B con puente; el 9B original requiere 7,42 GiB.
-- Pipeline completo MOSS-Image INT8 + text encoder 2B + Flux2 VAE: pico de 9,50 GiB, cabe en GPUs de 12 GB y el autor indica que tambien en 8 GB sin offloading TE-DiT.
-- GPU recomendadas: RTX 4070 de 12 GB es el hardware medido por el autor; GPUs consumer de 8 GB o mas son el objetivo declarado. Datos para A100, H100 u otras GPUs profesionales: no disponibles.
-- Cabe en GPU consumer: si, desde 8 GB de VRAM para el pipeline completo, y desde aproximadamente 2,5 GB si solo se ejecuta el text encoder.
-- Opciones de despliegue: SD WebUI Forge - Neo (extension incluida), ComfyUI (nodos beta incluidos), y uso directo del safetensors en pipelines personalizados; el puente separado permite acoplarse a ficheros GGUF o BF16 de Qwen3.5-2B. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: 0,192 s/prompt en RTX 4070 de 12 GB con Forge-Neo; sobrecoste del puente inferior a 3 ms por prompt.
+- VRAM aproximada: 2.17 GiB cargado (pico 2.40 GiB) con el fichero INT8+B2; 2.117 GiB en disco. El puente independiente suma 368 MiB si se usa por separado.
+- GPU recomendadas: la medicion del autor se realizo en RTX 4070 12 GB. La model card menciona tambien casos en GPU de 8 GB.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB y 12 GB cuando el resto del pipeline (MOSS-Image INT8 + VAE de Flux2) se mantiene en el mismo dispositivo; pico de 9.50 GiB con el conjunto completo.
+- Opciones de despliegue: SD WebUI Forge - Neo (extension), ComfyUI (nodos Beta), y acople del puente a backbones Qwen3.5-2B GGUF/BF16. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0.192 s/prompt (0.57 s en el 9B de referencia); overhead del puente inferior a 3 ms. No se reporta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension de representacion | Tamano en disco | Latencia de prompt | Licencia |
-|---|---|---:|---:|---:|---|
-| Qwen3.5-9B int-quality (referencia) | 9B | 4096 | 7,405 GiB | 0,57 s/prompt | no disponible |
-| Qwen3.5-2B-Uncensored-MOSS-TE-int-quality (este) | 1,882B + puente | 4096 (proyectado) | 2,117 GiB | 0,192 s/prompt | Apache 2.0 |
-| HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive (base) | 1,882B | 2048 | no disponible | no disponible | no disponible |
-
-Frente al Qwen3.5-9B original, este modelo reduce el tamano 3,5x y la latencia 3,0x, con una fidelidad de representacion de coseno medio 0,89775 sobre prompts no vistos. Frente a su modelo base sin puente, la diferencia es la proyeccion a 4096 dimensiones que permite compatibilidad drop-in con pipelines MOSS-Image. No se dispone de comparativas con otros text encoders (T5, CLIP, etc.) en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NekoPatsu/Qwen3.5-9B-to-2B-TextEncoder (este) | 1.882B en backbone + puente de 368 MiB | no disponible | Unseen-32 Mean Cos 0.89775; 0.192 s/prompt | apache-2.0 | Hugging Face, extensiones Forge - Neo y ComfyUI |
+| HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive | 1.882B | no disponible | no disponible | no disponible en la informacion aportada | Hugging Face |
+| Qwen3.5-9B int-quality (text encoder de referencia) | 9B | no disponible | 0.57 s/prompt; 7.405 GiB en INT8 | no disponible en la informacion aportada | Uso en el mismo pipeline MOSS-Image |
+| Alternativas publicas equivalentes de puente 9B -> 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La fidelidad de representacion no es perfecta: coseno medio de 0,89775 y minimo de 0,83551 frente a los estados ocultos reales de Qwen3.5-9B, con rel_L2 medio de 0,4373. Puede haber degradacion cualitativa en prompts fuera de la distribucion de calibracion.
-- El backbone deriva de una variante "Uncensored" y "Aggressive" de Qwen3.5-2B; el comportamiento de contenido sin censura puede no ser adecuado para todos los entornos de produccion.
-- El modelo no genera texto ni soporta tool calling, agentes o razonamiento: es exclusivamente un text encoder. No debe usarse como LLM.
-- La torre visual (ViT) se omite intencionalmente, por lo que no hay soporte de vision; img2img e inpaint dependen del VAE estandar.
-- Las integraciones de ComfyUI estan marcadas como beta por el autor.
-- Los nombres de fichero se mantienen intencionalmente sin cambios por compatibilidad con flujos existentes, lo que puede resultar confuso.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad independientes.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene licencia no disponible en la informacion proporcionada; conviene verificar la cadena de licencias antes de uso comercial.
+- El puente B2 es una aproximacion: la similitud coseno media en prompts no vistos es 0.89775 y la minima 0.83551, con `rel_L2 = 0.4373`. No es una equivalencia exacta con las hidden states del Qwen3.5-9B original, por lo que la salida de imagen puede diferir respecto a usar el encoder de 9B.
+- Las cifras de calidad y velocidad son autoinformadas por el autor en la model card y no se han validado en suites externas.
+- El backbone de partida es una variante "Uncensored" de terceros (HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive); su origen, datos de entrenamiento y filtros de seguridad no se detallan. Existe riesgo de generar contenido inapropiado en prompts sin moderacion.
+- La torre de vision ViT se elimina deliberadamente: no hay capacidades visuales. Img2img e Inpaint dependen del VAE, no del text encoder.
+- Los nodos de ComfyUI se publican en version Beta, y la extension de Forge - Neo esta marcada como sin cambios en el core; ambas pueden requerir revision de compatibilidad con versiones futuras.
+- No se informan idiomas soportados ni longitud de contexto en la ficha, lo que limita evaluar el uso multilingue fuera de los tipos de prompt usados en la calibracion (ingles, chino, JSON, tipografia).
+- La licencia del repositorio es apache-2.0, pero la del modelo base `HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive` no se especifica en la informacion aportada; conviene verificarla antes de uso comercial.
+- El modelo tiene 0 descargas y 3 likes en el momento de la consulta; soporte de la comunidad y mantenimiento son limitados.
+- No se documenta comportamiento con tool calling, function calling ni agentes; no debe asumirse ninguno.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/NekoPatsu/Qwen3.5-9B-to-2B-TextEncoder
+- Modelo en Hugging Face: https://huggingface.co/NekoPatsu/Qwen3.5-9B-to-2B-TextEncoder
 - Modelo base: https://huggingface.co/HauhauCS/Qwen3.5-2B-Uncensored-HauhauCS-Aggressive
-- MOSS-Image Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- Modelo objetivo (MOSS-Image): https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- README en chino referenciado en la model card: https://huggingface.co/NekoPatsu/Qwen3.5-9B-to-2B-TextEncoder/blob/main/README_zh.md
+- Otros enlaces relevantes: no disponibles

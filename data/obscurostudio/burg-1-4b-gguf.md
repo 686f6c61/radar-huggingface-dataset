@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Burg-1-4B-GGUF es la colección de cuantizaciones en formato GGUF del modelo ObscuroStudio/Burg-1-4B, un modelo de generación de texto de 4.326.350.848 parámetros derivado de Qwen/Qwen3.5-4B y publicado por Obscuro Studio el 23 de diciembre de 2026. El modelo está orientado a uso agéntico y a tool calling, con soporte nativo de llamadas a herramientas en XML y un modo de razonamiento opcional.
+Burg-1-4B-GGUF es la distribucion oficial en formato GGUF de Burg-1-4B, un modelo de lenguaje de 4.326.350.848 parametros (~4,3 mil millones) desarrollado por Obscuro Studio y derivado de Qwen/Qwen3.5-4B. La publicacion se centro en generar cuantizaciones listas para Ollama y llama.cpp, con el objetivo de facilitar el despliegue local en equipos con VRAM limitada sin renunciar a la precision en tool calling.
 
-La relevancia de este repositorio radica en que no se limita a exportar pesos: incluye Modelfiles con ajustes anti-bucle, una configuración por defecto sin modo thinking activado y unos parámetros de muestreo recomendados (temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5) que buscan evitar bucles infinitos de razonamiento en despliegues locales con Ollama y llama.cpp.
+El modelo esta orientado a flujos agente y conversacionales (tags agentic, tool-calling, hinglish) y documenta soporte para ingles e hindi. La ficha del repositorio indica que el comportamiento por defecto es el modo no-thinking, con el flag desactivado ya incorporado en los metadatos GGUF para evitar bucles infinitos de "etiquetas think" en produccion.
 
-El modelo declara soporte para inglés e hindi, con etiqueta específica para hinglish, y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 7.1 GB e incluye tres ficheros de cuantización: un proyector multimodal BF16, un Q4_K_M y un Q6_K.
+Su relevancia practica radica en el empaquetado: solo dos ficheros de pesos principales (Q4_K_M de 2,62 GB y Q6_K de 3,32 GB), una plantilla de chat compatible con llama.cpp (--jinja), Modelfiles opcionales y una licencia Apache 2.0 que permite uso comercial. El repositorio completo ocupa 13,4 GB, aunque el modelo base de referencia pesa del orden de 8,65 GB en 16 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el model card no detalla la arquitectura interna; el tag qwen3.5 y la atribución a Qwen/Qwen3.5-4B sugieren una arquitectura tipo transformer de la familia Qwen 3.5) |
-| Parametros totales | 4.326.350.848 (4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens por defecto; 32.768 tokens en el Modelfile de modo thinking |
-| Tipos de cuantizacion | BF16 (proyector multimodal mmproj), Q4_K_M (4 bits), Q6_K (6 bits) |
-| Idiomas soportados | en, hi (con soporte declarado para hinglish) |
+| Arquitectura | Transformer derivada de Qwen/Qwen3.5-4B (no se detallan capas ni configuracion interna) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 16.384 tokens (ctx-size recomendado en la llamada de llama-cli) |
+| Tipos de cuantizacion | Q4_K_M (4-bit K-Quant) y Q6_K (6-bit K-Quant) |
+| Idiomas soportados | en, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio; los pesos de 16 bits están en ObscuroStudio/Burg-1-4B) |
+| Formato de pesos | GGUF (safetensors en el modelo base Burg-1-4B) |
 
 ## Arquitectura y entrenamiento
 
-El model card no proporciona detalles sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La única información estructural disponible es la atribución explícita a Qwen/Qwen3.5-4B como modelo origen y la existencia de un proyector multimodal BF16 (Burg-1-4B.BF16-mmproj.gguf), lo que indica que el modelo base incorpora capacidades de visión que se conservan en la versión GGUF mediante el fichero mmproj.
+La model card no describe la arquitectura interna, los datos de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO. La unica referencia tecnica explicita es que Burg-1-4B deriva de Qwen/Qwen3.5-4B, por lo que se hereda la arquitectura del transformer de esa familia. La ficha del modelo base en el Hub apunta a pesos en 16 bits, mientras que este repositorio contiene unicamente las versiones cuantizadas en K-Quant.
 
-La innovación técnica destacable de este repositorio no está en los pesos, sino en el empaquetado: los GGUF se exportan desde los pesos de 16 bits parcheados con el modo no-thinking fijado por defecto en los metadatos, lo que evita los bucles de etiquetas think. Además, se incluyen Modelfiles específicos: uno universal anti-bucle, uno con RENDERER y PARSER nativos de qwen3.5 para Ollama 0.32.12+ y uno de razonamiento profundo opcional con contexto de 32.768 tokens.
+Las innovaciones documentadas se centran en el empaquetado y en el control del modo de razonamiento. El GGUF incorpora una plantilla de chat Jinja y un flag `enable_thinking` que permite conmutar entre modo con razonamiento y sin razonamiento; los metadatos GGUF tienen el modo no-thinking fijado por defecto para evitar repeticiones infinitas de las etiquetas think. La model card menciona que el modelo "mantiene la identidad Burg 1 a nivel de pesos" y funciona sin system prompt, pero no aporta detalles sobre el proceso de entrenamiento o ajuste fino que lo producen.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés e hindi, con soporte declarado para hinglish.
-- Tool calling nativo mediante etiquetas XML `<tool_call>`, compatible con Ollama y con `llama.cpp --jinja`.
-- Uso agéntico y razonamiento multi-paso, según los tags agentic y tool-calling del repositorio.
-- Modo de razonamiento opcional (thinking) activable mediante el Modelfile.thinking, con contexto ampliado a 32.768 tokens.
-- Capacidades multimodales a través del proyector BF16 (Burg-1-4B.BF16-mmproj.gguf), utilizable con `llama.cpp --mmproj`.
-- Modo no-thinking por defecto, pensado para reducir latencia y evitar bucles de razonamiento.
-- Compatibilidad con endpoints compatibles (tag endpoints_compatible).
+- Generacion de texto conversacional multi-turno con plantilla de chat compatible con Jinja.
+- Tool calling y function calling, orientado a flujos agenticos segun los tags del repositorio.
+- Modo con razonamiento (thinking) conmutable mediante `enable_thinking`; el modo no-thinking es el predeterminado en los metadatos GGUF.
+- Razonamiento de varios pasos en tareas de agente, segun la etiqueta "agentic".
+- Capacidad multilingue en ingles e hindi; el repositorio menciona hinglish como etiqueta adicional, aunque la model card no detalla el tratamiento.
+- Integracion nativa con Ollama (ejecucion directa desde Hugging Face) y llama.cpp.
+- Compatibilidad con endpoints compatibles (tag `endpoints_compatible`).
+- No se documentan capacidades de vision, audio, o tareas no textuales.
 
 ## Casos de uso
 
-- Agentes locales con tool calling: el modelo emite llamadas a herramientas en XML nativo, por lo que puede integrarse en flujos agénticos sobre Ollama o llama.cpp sin capas de parseo adicionales, ejecutando funciones locales en máquinas de 8 GB de VRAM o menos con Q4_K_M.
-- Asistentes de atención al cliente en inglés e hindi: el soporte declarado de hinglish y de ambos idiomas permite atender conversaciones multi-turno en mercados del sur de Asia, con un contexto de 16.384 tokens suficiente para historiales extensos.
-- Automatización de tareas de oficina en CPU: la cuantización Q4_K_M (2,62 GB) permite ejecutar el modelo en equipos sin GPU dedicada mediante llama.cpp, gestionando resúmenes, extracción de datos y clasificación de texto.
-- Razonamiento profundo puntual: el Modelfile.thinking con 32.768 tokens de contexto sirve para análisis de documentos largos o problemas que requieren cadena de pensamiento, activando el modo thinking solo cuando aporta valor.
-- Procesamiento de documentos con imágenes: el proyector mmproj BF16 permite pasar capturas o páginas escaneadas a llama.cpp junto con el modelo de texto para tareas de extracción y descripción.
-- Integración en pipelines de desarrollo: el repositorio incluye run_llama_cpp.txt con los flags óptimos de muestreo, lo que facilita incorporar el modelo a scripts de CI o a herramientas internas de generación de código y documentación con parámetros reproducibles.
-- Prototipado de agentes en entornos con recursos limitados: al ser un modelo de 4B con licencia Apache 2.0, es adecuado para validar arquitecturas agénticas antes de escalar a modelos mayores.
+- Atencion al cliente automatizada: gestion de conversaciones multi-turno en ingles o hindi con una ventana de 16.384 tokens, adecuada para historiales de interaccion largos y respuestas contextualizadas.
+- Agentes locales con tool calling: integracion en pipelines de agente donde el modelo decide llamadas a funciones o APIs; la cuantizacion Q6_K preserva precision de tool calling cerca de BF16, segun la model card.
+- Asistente de escritorio en equipos sin GPU dedicada: la version Q4_K_M (2,62 GB) permite ejecucion en CPU con llama.cpp o Ollama, reduciendo la barrera de despliegue.
+- Prototipado de aplicaciones agenticas en estaciones de trabajo con 8 GB de VRAM: la Q6_K ocupa 3,32 GB de pesos y deja margen para el contexto en GPUs consumer.
+- Automatizacion de tareas multi-paso en entornos locales: el modo con razonamiento conmutable permite ejecutar pasos intermedios explicitos cuando se necesita y desactivarlos para reducir latencia.
+- Despliegue en servidores con llama.cpp y flags de muestreo recomendados (temp 0.7, top-p 0.8, top-k 20, presence-penalty 1.5) para mantener coherencia en generaciones largas.
+- Uso comercial dentro de productos derivados bajo Apache 2.0, con atribucion al modelo base y a Qwen segun las notas de NOTICE del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model card no incluye métricas de MMLU, HumanEval, GSM8K ni de evaluaciones de tool calling.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,6 GB con Q4_K_M y 3,3 GB con Q6_K, más el espacio de contexto (el model card recomienda 8 GB o más de VRAM para Q6_K).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q6_K; Q4_K_M funciona en GPUs de 4 GB o en CPU.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB como RTX 3060, RTX 4060 o RTX 4070 con Q6_K, y en GPUs de 4 GB con Q4_K_M.
-- Opciones de despliegue: Ollama (`ollama run hf.co/ObscuroStudio/Burg-1-4B-GGUF:Q6_K` o importación local con Modelfile), llama.cpp (`llama-cli` con `--jinja`, `--mmproj` para visión y los flags de muestreo incluidos en run_llama_cpp.txt).
-- Latencia y throughput estimados: no disponible; el model card no publica cifras.
+- VRAM estimada para inferencia: aproximadamente 3 GB para Q4_K_M (2,62 GB de pesos) y en torno a 4 GB para Q6_K (3,32 GB) antes de contar con el margen de contexto y de la cache KV.
+- GPU recomendadas: el modelo esta disenado para GPUs consumer; con 8 GB de VRAM o mas se ejecuta comodamente en Q6_K. No se proponen GPUs de datacenter especificas.
+- Cabe en GPUs consumer: si, en tarjetas de 6 GB o 8 GB con la cuantizacion Q4_K_M o Q6_K; tambien es viable en CPU con llama.cpp.
+- Opciones de despliegue: Ollama (ejecucion directa con `ollama run hf.co/ObscuroStudio/Burg-1-4B-GGUF:Q6_K`), llama.cpp con `llama-cli` y plantilla Jinja, y Modelfile para importacion local.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Longitud de contexto practica sugerida: 16.384 tokens (`--ctx-size 16384` segun llama.cpp en la model card).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Burg-1-4B-GGUF | 4,33B | 16.384 (32.768 en modo thinking) | Apache 2.0 | GGUF en Hugging Face, Ollama, llama.cpp | Derivado de Qwen3.5-4B; tool calling XML; en e hi |
-| Qwen/Qwen3.5-4B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Pesos originales en Hugging Face | Modelo origen declarado por el autor |
-| ObscuroStudio/Burg-1-4B | 4,33B | no disponible en la informacion | Apache 2.0 | Pesos de 16 bits en Hugging Face | Versión sin cuantizar del mismo modelo |
+| ObscuroStudio/Burg-1-4B-GGUF | 4,33 B | 16.384 tokens | Apache 2.0 | GGUF + Ollama + llama.cpp | Base derivada de Qwen3.5-4B; foco en agente y tool calling |
+| Qwen/Qwen3.5-4B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Referenciado como base en la model card | Modelo base del que deriva Burg-1-4B |
+| ObscuroStudio/Burg-1-4B | 4,33 B | no disponible en la informacion | no disponible en la informacion | Repositorio en Hugging Face | Peso 16 bits del que se generan las cuantizaciones |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y formato de distribución.
+La comparativa con otros modelos de ~4B no puede completarse porque la informacion proporcionada solo cubre Burg-1-4B y su modelo base Qwen3.5-4B.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en el model card; al estar entrenado principalmente en inglés e hindi, es previsible un rendimiento inferior en castellano y otros idiomas no declarados.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como modelo de 4B, la precisión en tareas factuales y de tool calling puede degradarse con contextos largos o peticiones ambiguas.
-- Limitaciones de contexto e idioma: el contexto por defecto es de 16.384 tokens; ampliarlo a 32.768 requiere el Modelfile.thinking y activa el modo razonamiento. El soporte multilingüe se limita a inglés, hindi y hinglish según los metadatos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar la atribución a Obscuro Studio y a Qwen/Qwen3.5-4B según el NOTICE incluido.
-- Caveats para producción: el model card advierte de bucles infinitos de etiquetas think si no se usa el modo no-thinking por defecto o los parámetros de muestreo anti-bucle; el repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia comunitaria de estabilidad en producción. La fecha de creación (diciembre de 2026) y la ausencia de benchmarks publicados recomiendan validar el modelo con evaluaciones propias antes de desplegarlo.
+- No se describen sesgos conocidos ni resultados de evaluacion de seguridad en la informacion disponible.
+- Riesgo de alucinacion: no se proporcionan datos de benchmarks ni evaluaciones de fiabilidad; como en la mayoria de modelos de 4B, se recomienda verificar salidas en tareas criticas.
+- Idioma: el soporte documentado se limita a ingles e hindi; el castellano no se menciona entre los idiomas soportados.
+- El modo thinking puede entrar en bucles; la model card advierte de ello y recomienda mantener `enable_thinking=false` en produccion si no se necesita razonamiento explicito.
+- Licencia Apache 2.0: uso comercial permitido, pero requiere cumplir con las notas de atribucion (docs/NOTICE) que mencionan Qwen/Qwen3.5-4B como origen.
+- Solo se publican dos cuantizaciones (Q4_K_M y Q6_K); no hay versiones de 2-bit, 3-bit, 5-bit ni 8-bit en este repositorio.
+- El modelo base se publica en 16 bits sin cuantizar; las cuantizaciones GGUF pueden degradar precision en tool calling comparadas con el modelo completo, aunque el autor no aporta cifras.
+- No se documentan capacidades multimodales ni ventanas de contexto superiores a 16.384 tokens.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ObscuroStudio/Burg-1-4B-GGUF
-- Pesos de 16 bits: https://huggingface.co/ObscuroStudio/Burg-1-4B
-- Modelo origen citado: https://huggingface.co/Qwen/Qwen3.5-4B
-- Licencia: https://huggingface.co/ObscuroStudio/Burg-1-4B-GGUF/blob/main/LICENSE
-- NOTICE: https://huggingface.co/ObscuroStudio/Burg-1-4B-GGUF/blob/main/NOTICE
+- Modelo GGUF en Hugging Face: https://huggingface.co/ObscuroStudio/Burg-1-4B-GGUF
+- Modelo base Burg-1-4B: https://huggingface.co/ObscuroStudio/Burg-1-4B
+- Referencia al modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Documentacion de licencia y atribucion en el repositorio: `docs/LICENSE` y `docs/NOTICE`
+- Modelfile de Ollama para importacion local: `ollama/Modelfile`

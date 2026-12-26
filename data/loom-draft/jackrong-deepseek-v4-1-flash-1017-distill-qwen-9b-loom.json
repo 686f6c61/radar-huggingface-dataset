@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/Jackrong-DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-loom",
   "created_at": "2026-12-25T06:26:27.000Z",
-  "updated_at": "2026-12-25T06:26:28.000Z",
+  "updated_at": "2026-12-25T07:17:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

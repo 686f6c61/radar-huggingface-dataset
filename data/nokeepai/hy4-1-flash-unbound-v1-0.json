@@ -5,7 +5,7 @@
   "author": "nokeepai",
   "url": "https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0",
   "created_at": "2026-12-24T16:32:36.000Z",
-  "updated_at": "2026-12-24T20:19:49.000Z",
+  "updated_at": "2026-12-26T11:13:48.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -55,7 +55,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 220257630765,
   "parameters_human": "220.26B",

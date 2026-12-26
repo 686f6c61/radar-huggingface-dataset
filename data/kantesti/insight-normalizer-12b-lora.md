@@ -1,118 +1,112 @@
 # kantesti/insight-normalizer-12b-lora
 
 ## Resumen
+Kantesti Insight Normalizer 12B es un adaptador LoRA sobre el modelo base `google/gemma-4-12B-it`, orientado a la normalización de nombres de pruebas de laboratorio a códigos LOINC. Resuelve un problema de interoperabilidad sanitaria: las etiquetas reales que imprimen los laboratorios ("HGB", "Açlık kan şekeri", "S-Kreatinin") son muy heterogéneas y no coinciden con las nomenclaturas estandarizadas que exigen sistemas como HL7 v2 y FHIR R4.
 
-Kantesti Insight Normalizer 12B (LoRA adapter) es un adaptador PEFT de tipo LoRA entrenado sobre el modelo base `google/gemma-4-12B-it`. Su función es la normalización de nombres de pruebas de laboratorio clínico a códigos LOINC, el estándar de terminología para observaciones clínicas. El adaptador se publica como repositorio separado del modelo fusionado (`kantesti/insight-normalizer-12b`) y está orientado a pipelines de interoperabilidad sanitaria, con soporte explícito para HL7 v2 y FHIR R4.
+El sistema combina una etapa de búsqueda (búsqueda léxica más un modelo de embeddings afinado) que propone 10 candidatos, y un selector de 12B de parámetros que elige una de esas opciones o devuelve "ninguno de estos". Incluye, además, una confianza calibrada y una señal de revisión humana. El adaptador está publicado en el repositorio `kantesti/insight-normalizer-12b-lora`, con licencia Apache 2.0 y soporte declarado para 51 idiomas.
 
-El sistema completo combina una etapa de búsqueda (búsqueda léxica más un modelo de embeddings afinado) que recupera 10 candidatos, seguida de este modelo de 12B que selecciona una opción de la lista cerrada o responde "ninguno de estos". El modelo no genera códigos libres: al elegir de una lista cerrada, no puede devolver un código que no exista en la tabla LOINC 2.83. El adaptador está entrenado sobre 59.972 ejemplos que cubren 27.702 códigos.
-
-Su relevancia radica en que aborda un problema real de interoperabilidad sanitaria: los laboratorios imprimen nombres heterogéneos ("HGB", "Açlık kan şekeri", "S-Kreatinin") que deben mapearse a códigos estándar. El sistema reporta una precisión Top-1 exacta del 63,5 % sobre 1.125 ítems reales de hospital anotados por expertos externos (MIT-LCP, MIMIC-IV), con una confianza calibrada que permite marcar casos para revisión humana.
+Su relevancia actual reside en el enfoque híbrido sobre un vocabulario cerrado: al restringir la salida a los 105.173 términos LOINC activos y de ensayo indexados, el modelo no puede generar un código inventado, lo que lo hace atractivo para entornos clínicos con requisitos de trazabilidad y revisión médica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder `google/gemma-4-12B-it` |
-| Parametros totales | 12B en el modelo base; el adaptador LoRA ocupa 0,3 GB en disco |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer `google/gemma-4-12B-it`; sistema de dos etapas: búsqueda de candidatos (léxica + embeddings) y selector de código |
+| Parametros totales | No disponible (el modelo base declara 12B; el adaptador LoRA ocupa 0,3 GB) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio contiene pesos safetensors del adaptador LoRA) |
-| Idiomas soportados | 51 idiomas: en, ar, az, bg, bn, ca, cs, da, de, el, es, et, fa, fi, fr, he, hi, hr, hu, hy, id, it, ja, ka, kk, ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sq, sr, sv, sw, th, tl, tr, uk, ur, uz, vi, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | 51: en, ar, az, bg, bn, ca, cs, da, de, el, es, et, fa, fi, fr, he, hi, hr, hu, hy, id, it, ja, ka, kk, ko, lt, lv, mk, ms, nb, nl, pl, pt, ro, ru, sk, sl, sq, sr, sv, sw, th, tl, tr, uk, ur, uz, vi, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); existe modelo fusionado en `kantesti/insight-normalizer-12b` |
 
 ## Arquitectura y entrenamiento
+El componente publicado es un adaptador LoRA que se carga sobre `google/gemma-4-12B-it`. No se describe en detalle la arquitectura interna del bloque base (se asume transformer, aunque la información disponible no la detalla). El flujo de inferencia es en dos etapas: un buscador combina coincidencia de palabras y un modelo de embeddings afinado para recuperar 10 candidatos del conjunto LOINC 2.83, y el selector de 12B elige entre ellos o responde que ninguno es válido.
 
-El adaptador se aplica sobre `google/gemma-4-12B-it`, un transformer decoder de 12.000 millones de parámetros. La tarea se formula como clasificación sobre una lista cerrada de candidatos: la etapa de búsqueda (búsqueda léxica más un modelo de embeddings afinado) recupera 10 términos candidatos y el modelo de 12B elige una letra de la lista o la opción "ninguno de estos". El repositorio contiene únicamente el adaptador LoRA; el modelo fusionado se distribuye por separado.
-
-El entrenamiento del selector de 12B se realizó sobre 59.972 ejemplos que cubren 27.702 códigos LOINC. El modelo de embeddings recuperador se entrenó sobre 102.944 códigos distintos, con al menos una línea de entrenamiento por código. Se reservaron 2.000 códigos fuera de todo entrenamiento para evaluar la generalización a códigos no vistos. La tabla de búsqueda contiene 105.173 términos LOINC 2.83 activos y de prueba (64.776 de laboratorio, 40.397 clínicos y de encuesta). El umbral de confianza (0,87) se fijó para obtener un 95 % de precisión sobre una mezcla de líneas de validación y un 20 % de la muestra hospitalaria.
+El retriever de embeddings se entrenó sobre 102.944 códigos distintos, con al menos una línea de entrenamiento por código. El selector de 12B se entrenó con 59.972 ejemplos que cubren 27.702 códigos, dejando 2.000 códigos fuera de todo entrenamiento para la prueba de códigos no vistos. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La calibración de la confianza y el umbral de revisión (0,87) se fijaron sobre una mezcla de líneas de validación propias y un 20% fijo del conjunto hospitalario (263 ítems), nunca sobre el conjunto de test.
 
 ## Capacidades
-
-- Normalización de nombres de pruebas de laboratorio a códigos LOINC mediante selección sobre lista cerrada de candidatos.
-- Clasificación de texto con salida estructurada: código, nombre LOINC, confianza calibrada, indicador `needs_review` y siguientes mejores candidatos.
-- Conversión de mensajes HL7 v2 ORU a bundles FHIR R4 (módulos `kantesti_normalizer.hl7` y `kantesti_normalizer.fhir`, que solo requieren la biblioteca estándar de Python).
-- Detección de casos fuera de dominio: pide revisión en el 98,0 % de 600 casos sin respuesta correcta en la lista o que no son pruebas de laboratorio.
-- Capacidad multilingüe: 51 idiomas declarados, con evaluación por idioma en ortografías excluidas del entrenamiento y del índice de búsqueda.
-- Modo ligero (`light=True`) que omite el modelo de 12B y usa solo la etapa de búsqueda.
-- No se documenta soporte de tool calling, agentes, visión ni audio en la información disponible.
+- Normalización de nombres de pruebas de laboratorio a códigos LOINC, a partir de texto libre tal y como lo emiten los laboratorios.
+- Salida restringida a vocabulario cerrado: índice de 105.173 términos LOINC 2.83 (64.776 de laboratorio y 40.397 clínicos y de encuestas).
+- Confianza calibrada por predicción y señal `needs_review` cuando la seguridad es baja.
+- Devolución de la lista de candidatos alternativos ("next best candidates") y de "ninguno de estos" cuando no hay coincidencia razonable.
+- Conversión de mensajes HL7 v2 ORU a bundles FHIR R4 mediante el módulo `kantesti_normalizer.hl7` y `kantesti_normalizer.fhir`, con solo la biblioteca estándar de Python.
+- En la salida FHIR, los códigos marcados para revisión se emiten como sugerencia y nunca como código del test; se conservan siempre el texto original y el código local.
+- Multilingüe: 51 idiomas declarados, con prueba específica de variantes ortográficas retenidas (73,5% frente a 61,8% del Gemma 4 12B base).
+- No se declaran capacidades de generación abierta, visión, audio ni tool calling nativo; el pipeline es `text-classification`.
 
 ## Casos de uso
-
-- Normalización de resultados de laboratorio en integración hospitalaria: el sistema mapea nombres locales ("HGB", "S-Kreatinin") a códigos LOINC, manteniendo siempre el texto original y el código local, lo que permite trazabilidad en pipelines de interoperabilidad.
-- Conversión de mensajes HL7 v2 a FHIR R4: la función `convert_hl7` transforma mensajes ORU en bundles FHIR R4; los códigos marcados para revisión se escriben como sugerencia y nunca como código definitivo de la prueba.
-- Enriquecimiento de historiales clínicos electrónicos: al normalizar a LOINC se habilita la consulta agregada entre laboratorios con terminologías distintas.
-- Revisión humana asistida: la confianza calibrada y el indicador `needs_review` permiten enrutar solo los casos dudosos a un codificador humano (en la muestra hospitalaria, el 40,4 % se responde sin revisión con un 89,4 % de acierto).
-- Procesamiento multilingüe de informes: con 51 idiomas declarados, puede normalizar nombres de pruebas en informes de laboratorio en distintos idiomas; en la evaluación multilingüe con ortografías reservadas alcanza un 73,5 % Top-1.
-- Codificación de pruebas poco frecuentes: la evaluación sobre códigos nunca usados como respuesta de entrenamiento alcanza un 94,7 % Top-1, lo que lo hace adecuado para catálogos amplios con colas largas.
-- Validación previa a la carga en almacenes de datos clínicos: la etapa de búsqueda ligera (`light=True`) permite filtrar y preclasificar grandes volúmenes antes de invocar el modelo de 12B.
+- Integración de resultados de laboratorio en sistemas FHIR: pasar mensajes HL7 v2 ORU a bundles R4 con `convert_hl7`, con los códigos dudosos marcados como sugerencia y el texto original preservado, lo que permite conciliar un laboratorio concreto con un servidor FHIR central sin perder trazabilidad.
+- Migración de catálogos locales a LOINC: recorrer los códigos internos de un LIS ya existentes y obtener para cada uno el código LOINC propuesto, su confianza y los candidatos alternativos, generando una cola de revisión priorizada para un técnico de laboratorio.
+- Búsqueda de pruebas en aplicaciones clínicas: exponer la interfaz `map(texto, unit=..., specimen=...)` como servicio para que un profesional escriba "Açlık kan şekeri" en turco o "S-Kreatinin" y obtenga el código LOINC y su nombre canónico en milisegundos frente a una búsqueda por texto completa.
+- Normalización de datos de investigación retrospectivos: mapear etiquetas heterogéneas de un repositorio hospitalario (como los ítems de MIMIC-IV usados en la evaluación) a LOINC para consolidar cohortes multimodales; los ítems con revisión obligatoria quedan separados del conjunto analítico.
+- Enriquecimiento de mensajes en pipelinas de integración: en un broker de mensajes, aplicar la normalización como paso previo a la validación de esquemas, rechazando o marcando los estudios cuyo código no supere el umbral de 0,87.
+- Control de calidad de catálogos de laboratorio: detectar pruebas duplicadas o mal codificadas comparando el código oficial frente al que devuelve el modelo, usando el campo de candidatos alternativos para revisar equivalencias dudosas.
+- Aplicaciones de salud multilingüe: en un panel orientado a pacientes o a laboratorios de varios países, normalizar términos en cualquiera de los 51 idiomas declarados; la evaluación específica de variantes ortográficas es de 73,5% top-1, por lo que la revisión humana sigue siendo necesaria.
 
 ## Benchmarks y rendimiento
+Conjunto hospitalario de 1.125 ítems reales de laboratorio (MIMIC-IV) con etiquetas elegidas por el equipo MIT-LCP, no usadas en entrenamiento:
 
-Conjunto hospitalario: 1.125 ítems reales de laboratorio de un hospital de EE. UU. (MIMIC-IV) con código LOINC elegido por el equipo MIT-LCP; no usados para entrenar.
-
-| Sistema | Top-1 exacto | IC 95 % | Top-3 | Mismo componente |
+| Sistema | Top-1 código exacto | IC 95% | Top-3 | Mismo componente |
 |---|---|---|---|---|
-| Solo búsqueda léxica | 59,6 % | 56,7 % – 62,5 % | 76,7 % | 72,4 % |
-| bge-m3 sin afinar | 29,2 % | 26,7 % – 32,0 % | 48,8 % | 58,5 % |
-| Modelo de embeddings afinado | 54,0 % | 51,0 % – 57,0 % | 74,1 % | 72,3 % |
-| Etapa de búsqueda (léxica + embeddings) | 61,0 % | 58,2 % – 63,9 % | 81,2 % | 78,0 % |
-| Búsqueda + Gemma 4 12B sin afinar | 62,4 % | 59,6 % – 65,2 % | 83,6 % | 77,9 % |
-| **Búsqueda + Insight Normalizer 12B** | **63,5 %** | 60,6 % – 66,2 % | 86,0 % | 78,4 % |
+| Solo búsqueda por palabras | 59,6% | 56,7 – 62,5% | 76,7% | 72,4% |
+| bge-m3 sin afinar | 29,2% | 26,7 – 32,0% | 48,8% | 58,5% |
+| Embeddings afinados | 54,0% | 51,0 – 57,0% | 74,1% | 72,3% |
+| Etapa de búsqueda (palabras + embeddings) | 61,0% | 58,2 – 63,9% | 81,2% | 78,0% |
+| Búsqueda + Gemma 4 12B base | 62,4% | 59,6 – 65,2% | 83,6% | 77,9% |
+| **Búsqueda + Insight Normalizer 12B** | **63,5%** | 60,6 – 66,2% | 86,0% | 78,4% |
 
-La etapa de búsqueda coloca el código del experto entre los 10 candidatos en el 90,5 % de los ítems. Sobre ítems sin solapamiento textual con las líneas de entrenamiento, el Top-1 es del 54,9 % (n = 654).
+Otros conjuntos de prueba construidos por Kantesti a partir de nombres LOINC con etiquetas basadas en reglas:
 
-Calibración y revisión:
-
-| Conjunto de prueba | Respondidos sin revisión | Correctos entre ellos | Error de calibración (ECE) |
-|---|---|---|---|
-| Ítems hospitalarios | 40,4 % | 89,4 % | 0,077 |
-| Multilingüe | 49,3 % | 97,7 % | 0,044 |
-| Códigos no vistos | 77,8 % | 99,8 % | 0,056 |
-
-Otros conjuntos construidos por Kantesti a partir de nombres LOINC con etiquetas basadas en reglas:
-
-| Conjunto de prueba | n | Búsqueda léxica | Búsqueda embeddings | Etapa de búsqueda | Gemma 4 12B base | **Este sistema** |
+| Conjunto | n | Palabras | Embeddings | Búsqueda | Gemma 4 12B base | Este sistema |
 |---|---|---|---|---|---|---|
-| Multilingüe, ortografías reservadas | 1.500 | 31,8 % | 66,8 % | 57,9 % | 61,8 % | **73,5 %** |
-| Códigos nunca usados como respuesta | 1.500 | 89,6 % | 83,2 % | 93,1 % | 90,5 % | **94,7 %** |
+| Multilingüe, ortografías retenidas | 1.500 | 31,8% | 66,8% | 57,9% | 61,8% | **73,5%** |
+| Códigos nunca usados como respuesta | 1.500 | 89,6% | 83,2% | 93,1% | 90,5% | **94,7%** |
 
-Top-1 por idioma (ortografías excluidas de entrenamiento e índice de búsqueda, n = 100 por idioma): azerbaiyano 79,0 % (Top-3 85,0 %), búlgaro 84,0 % (90,0 %), bengalí 17,0 % (18,0 %), catalán 86,0 % (93,0 %), checo 83,0 % (92,0 %), danés 88,0 % (95,0 %), alemán 77,0 % (91,0 %), griego 62,0 % (69,0 %), inglés (resto de datos no disponible en la información proporcionada).
+Calibración y revisión (umbral 0,87, fijado para 95% de precisión):
+
+| Conjunto | Respondido sin revisión | Correctos entre esos | Error de calibración (ECE) |
+|---|---|---|---|
+| Ítems hospitalarios | 40,4% | 89,4% | 0,077 |
+| Multilingüe | 49,3% | 97,7% | 0,044 |
+| Códigos no vistos | 77,8% | 99,8% | 0,056 |
+
+Datos complementarios: la etapa de búsqueda coloca el código experto entre los 10 candidatos en el 90,5% de los ítems. El 41,9% de los ítems hospitalarios tienen texto que coincide con líneas de entrenamiento; excluyéndolos, el top-1 es de 54,9% (n = 654).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo base tiene 12B parámetros; en precisión completa (bf16) se estiman en torno a 24 GB de VRAM, y en cuantización 4 bits en torno a 7-8 GB. El adaptador LoRA añade solo 0,3 GB en disco.
-- GPU recomendadas: A100, H100, L40S o similares para el modelo en bf16; RTX 4090 (24 GB) puede alojar el modelo en bf16 al límite o con cuantización.
-- Cabe en GPU de consumo: sí, con cuantización 4 bits en GPUs de 8-12 GB; en bf16 requiere una GPU de 24 GB o superior.
-- Opciones de despliegue: la librería PEFT y `transformers` con `accelerate` son el camino documentado en la model card; no se documentan configuraciones específicas para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- El adaptador descargado ocupa 0,3 GB; el peso mayor recae en el modelo base `google/gemma-4-12B-it`, de 12B de parámetros.
+- VRAM estimada para el modelo base en precisión de 16 bits: alrededor de 24 GB, más el margen para caché KV y el retriever de embeddings; en cuantización de 8 bits, en torno a 12-13 GB; en 4 bits, alrededor de 7-8 GB. Estas cifras son estimaciones, no datos publicados.
+- GPU recomendadas para inferencia en precisión completa: A100 40 GB, H100, L40S; en cuantización de 8 o 4 bits puede ejecutarse en RTX 4090 o RTX 3090.
+- En GPU de consumo con 12 GB o menos solo es viable el modelo base cuantizado; no se publican builds GGUF del adaptador.
+- Opciones de despliegue: el paquete `kantesti-normalizer` (vía `huggingface_hub` y `transformers`, más `accelerate`, `scipy`, `pandas`, `pyarrow`); el modo `light=True` omite el modelo de 12B y usa únicamente la etapa de búsqueda, lo que reduce drásticamente los requisitos. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (Top-1 hospitalario) | Licencia | Disponibilidad |
+| Modelo | Enfoque | Parámetros | Contexto | Resultado en conjunto hospitalario | Licencia |
 |---|---|---|---|---|---|
-| Kantesti Insight Normalizer 12B (sistema completo) | 12B + retriever | No disponible | 63,5 % | Apache 2.0 | Hugging Face (adaptador y modelo fusionado) |
-| Gemma 4 12B-it sin afinar + búsqueda | 12B | No disponible | 62,4 % | Apache 2.0 | Hugging Face |
-| Etapa de búsqueda sola (léxica + embeddings) | No disponible | No disponible | 61,0 % | Apache 2.0 | Incluida en el paquete kantesti_normalizer |
-| bge-m3 sin afinar | No disponible | No disponible | 29,2 % | No disponible | Hugging Face |
+| Insight Normalizer 12B (este) | Búsqueda de 10 candidatos + selector de 12B | 12B base + LoRA | No disponible | 63,5% top-1 | Apache 2.0 |
+| Solo búsqueda por palabras | Búsqueda léxica | Sin parámetros | No aplica | 59,6% top-1 | No disponible |
+| bge-m3 sin afinar | Embeddings generales | No disponible | No disponible | 29,2% top-1 | No disponible |
+| Gemma 4 12B base | Modelo generalista sin adaptar | 12B | No disponible | 62,4% top-1 | No disponible en la información |
 
-La ganancia del adaptador sobre el modelo base sin afinar es de 1,1 puntos porcentuales en Top-1 exacto sobre el conjunto hospitalario (62,4 % a 63,5 %), y de 11,7 puntos sobre la etapa de búsqueda sola en el conjunto multilingüe (57,9 % a 73,5 %).
+No se dispone de comparativas con otros normalizadores LOINC de terceros (por ejemplo, motores comerciales de terminología clínica) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La precisión Top-1 exacta sobre ítems hospitalarios reales es del 63,5 %; el sistema está diseñado para asistir la codificación con revisión humana, no para sustituirla.
-- El modelo no puede corregir errores de la etapa de búsqueda: si el código correcto no está entre los 10 candidatos (9,5 % de los ítems hospitalarios), el modelo no puede acertar.
-- La evaluación en bengalí es muy baja (17,0 % Top-1), muy por debajo del resto de idiomas evaluados; conviene revisar el rendimiento por idioma antes de desplegar en mercados concretos.
-- Los conjuntos multilingüe y de códigos no vistos fueron construidos por Kantesti con etiquetas basadas en reglas, no anotados por expertos humanos independientes, a diferencia del conjunto hospitalario.
-- El umbral de confianza (0,87) y otros hiperparámetros se ajustaron sobre un 20 % de la muestra hospitalaria; aunque la medición final se hizo sobre el 80 % restante, existe riesgo de sobreajuste a ese dominio concreto.
-- Riesgo de alucinación mitigado por la selección sobre lista cerrada, pero el sistema puede asignar un código incorrecto con confianza alta en nombres ambiguos o abreviaturas locales no representadas.
-- En la salida FHIR, los códigos marcados para revisión se escriben como sugerencia y nunca como código definitivo de la prueba; el texto original y el código local se conservan siempre.
-- La licencia Apache 2.0 del adaptador no exime de verificar los términos del modelo base `google/gemma-4-12B-it` para uso comercial.
-- La longitud de contexto no está documentada en la información disponible.
+- Techo de la etapa de búsqueda: el código experto está entre los 10 candidatos en el 90,5% de los ítems hospitalarios; por debajo de esa cifra el selector no puede acertar.
+- Precisión real por debajo de dos tercios del top-1 exacto en el conjunto hospitalario, y del 54,9% cuando hay solapamiento con el texto de entrenamiento (n = 654). No apto para codificación automática sin revisión humana.
+- El umbral de 0,87 se fijó para 95% de precisión nominal, pero la precisión medida entre los ítems respondidos sin revisión es de 89,4% en el conjunto hospitalario, con un ECE de 0,077.
+- La versión previa, calibrada solo con líneas de validación propias, rendía por debajo de la etapa de búsqueda (56,8% frente a 59,5%) y no se publicó; esto sugiere sensibilidad alta a los hiperparámetros de calibración y de fusión de búsqueda.
+- Los conjuntos multilingüe y de códigos no vistos están etiquetados por reglas a partir de nombres LOINC, no por expertos, a diferencia del conjunto hospitalario; las cifras de 73,5% y 94,7% deben interpretarse con esa cautela.
+- El vocabulario está cerrado a LOINC 2.83; términos fuera de esa versión u otras terminologías (SNOMED, CPT) no se cubren.
+- Riesgo de que líneas que no son pruebas de laboratorio o que carecen de respuesta correcta en la lista se codifiquen de forma incorrecta; el uso de la señal `needs_review` y del campo de candidatos es imprescindible en producción.
+- Sesgos no documentados: no hay información sobre sesgos por idioma, origen geográfico del catálogo o representación de pruebas poco frecuentes.
+- Licencia Apache 2.0 en el adaptador; sin embargo, las condiciones de uso del modelo base `google/gemma-4-12B-it` deben verificarse aparte antes de un despliegue comercial.
 
 ## Enlaces
-
-- Repositorio del adaptador LoRA: https://huggingface.co/kantesti/insight-normalizer-12b-lora
+- Hugging Face del adaptador: https://huggingface.co/kantesti/insight-normalizer-12b-lora
 - Modelo fusionado: https://huggingface.co/kantesti/insight-normalizer-12b
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Logo del proyecto: https://huggingface.co/kantesti/insight-normalizer-12b-lora/resolve/main/assets/kantesti-logo.png
+- Página del modelo en kantesti.net: https://www.kantesti.net/open-source/kantesti-normalizer-12b/
+- Repositorio de modelos open source de Kantesti: https://www.kantesti.net/open-source/
+- Sitio principal: https://www.kantesti.net/
+- DOI (Zenodo): https://doi.org/10.5281/zenodo.25566315

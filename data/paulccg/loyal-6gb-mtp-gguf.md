@@ -1,96 +1,99 @@
 # paulccg/Loyal-6GB-MTP-GGUF
 
 ## Resumen
+Loyal-6GB-MTP-GGUF es un paquete GGUF de 6,40 GB publicado por el usuario paulccg que combina el modelo Loyal 6GB de LoyalAI (27B parámetros según la nomenclatura del modelo base) con una capa de multi-token prediction (MTP) para decodificación especulativa en llama.cpp. El objetivo es añadir drafting especulativo sin descargar un fichero draft independiente: la capa predictora reutiliza los pesos de entrada y salida de Loyal, lo que ahorra 1,44 GB en disco frente a instalar el draft Q4_0 separado de ggml-org.
 
-Loyal-6GB-MTP-GGUF es una conversión experimental a GGUF que combina en un único archivo el modelo ternario Loyal 6GB (derivado de LoyalAI/loyal-6gb) con una capa de predicción multi-token (MTP) extraída del borrador Qwen3.8-27B de ggml-org. El objetivo es habilitar decodificación especulativa en llama.cpp sobre CPU sin necesidad de cargar un segundo archivo de borrador, reduciendo el espacio en disco de 7,84 GB a 6,40 GB y los buffers planificados de 7,61 GiB a 6,28 GiB en contexto de 2K con caché F16.
+El modelo está pensado para ejecución en CPU con llama.cpp (release b13638) y cuantización ternaria TQ1_0, con un plan de buffers de 6,28 GiB a 2K de contexto y caché F16. La relevancia actual radica en que permite probar decodificación especulativa en hardware sin GPU con un único fichero, aunque las mediciones del propio autor muestran que la ganancia de velocidad es marginal en CPU: la mediana del ratio de decodificación es 1,0196 con draft de 1 token y 0,9995 con draft de 2 tokens, con 705 de 1.058 sugerencias aceptadas.
 
-El modelo base emplea pesos ternarios (formato TQ1_0) y comparte las matrices de embedding (Q2_K) y de salida (Q3_K) entre el modelo principal y el predictor, de modo que la capa MTP añade solo 15 tensores del bloque 64. No hubo entrenamiento ni cuantización adicional: es un trabajo de fusión y empaquetado de pesos.
+El repo tiene 1.583 descargas y 3 likes, licencia Apache 2.0, y declara explícitamente que no hay resultados de GPU, móvil ni contexto largo.
 
-La relevancia radica en que permite medir el impacto real de MTP en hardware de consumo con 6-7 GB de RAM, aunque el propio autor lo marca como experimental y advierte de que el predictor puede costar más tiempo del que ahorra. La licencia es Apache 2.0.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con pesos ternarios (TQ1_0) más capa de predicción multi-token (MTP) de bloque 64 |
-| Parámetros totales | No disponible (recuento de parámetros sin verificar en la ficha de HF) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en la model card; los ejemplos usan 2048 tokens |
-| Tipos de cuantización | TQ1_0 (ternaria) para el modelo principal; Q2_K en embeddings y Q3_K en la matriz de salida del predictor; cachés F16 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer con capa de multi-token prediction (MTP) para decodificación especulativa; base derivada de LoyalAI/loyal-6gb y ggml-org/Qwen3.8-27B-GGUF |
+| Parametros totales | No disponible de forma verificada (el recuento del repo es sin verificar; el modelo base se denomina 27B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 2048 tokens en la configuración de ejemplo y en los benchmarks del autor |
+| Tipos de cuantizacion | TQ1_0 (ternaria); el draft MTP procede de un Q4_0 de ggml-org |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, release b13638) |
+| Formato de pesos | GGUF (un único fichero de 6,40 GB; variante sin MTP de 6,16 GB) |
 
 ## Arquitectura y entrenamiento
+La ficha describe un merge de pesos: el modelo objetivo es Loyal 6GB en cuantización ternaria TQ1_0 y la capa predictora MTP se construye a partir de los pesos de entrada y salida de Loyal, en lugar de usar el draft Q4_0 independiente de ggml-org. El resultado es un GGUF único que contiene todos los pesos, con soporte de `--spec-type draft-mtp` y `--spec-draft-n-max` en llama-server. El conversor (`add-mtp.mjs`, Node.js 22 o superior, sin dependencias npm) permite añadir la capa MTP a una copia local descargando solo los últimos 239 MB del draft y verificando cada chunk utilizado.
 
-El modelo principal es un transformer de pesos ternarios en formato TQ1_0, derivado de LoyalAI/loyal-6gb, que a su vez procede de Qwen3.8-27B. La conversión aplicó la idea de plegado de signos de Mogra AI directamente sobre TQ1_0 y mantuvo los 851 tensores resultantes sin cambios. Sobre esa base se añadieron los 15 tensores del bloque 64 provenientes del borrador Qwen3.8-27B-Q4_0 de ggml-org, que constituyen la capa MTP. El predictor reutiliza los embeddings Q2_K y la matriz de salida Q3_K del modelo objetivo, y conserva sus propios pesos de normalización final en el bloque 64.
-
-No se realizó entrenamiento ni cuantización adicional: el proceso es una fusión de pesos verificada byte a byte (866 digests de tensores documentados). El tokenizador, la plantilla de chat y los 20 campos de arquitectura coinciden con el modelo objetivo. La decodificación especulativa se activa con `--spec-type draft-mtp` y un límite de borrador configurable (`--spec-draft-n-max 2` en el ejemplo del autor).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card únicamente documenta el proceso de fusión y las pruebas de inferencia en CPU con llama.cpp b13638, cuatro hilos, contexto 2K, caché F16, un slot y decodificación greedy con thinking desactivado.
 
 ## Capacidades
-
-- Generación de texto conversacional en llama.cpp, con soporte de modo thinking (desactivable mediante `enable_thinking` en la plantilla de chat).
-- Decodificación especulativa con predicción multi-token integrada en el mismo archivo GGUF.
-- Ejecución en CPU con llama-server, sin necesidad de GPU (`-ngl 0`).
-- Compatibilidad con el tokenizador y la plantilla de chat de Qwen3.8-27B.
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generación de texto conversacional en formato chat, con plantilla de chat de Qwen y opción de thinking activable o desactivable mediante `enable_thinking`.
+- Decodificación especulativa integrada mediante MTP, con límite configurable de tokens draft (1, 2 o 4).
+- Ejecución en CPU con llama.cpp, sin necesidad de GPU (`-ngl 0 -ngld 0`).
+- Compatibilidad con el ecosistema llama.cpp: llama-server, llama-cli y el formato GGUF.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni multilingüismo.
 
 ## Casos de uso
-
-- Medición de MTP en hardware de consumo: el modelo está pensado para que desarrolladores con 6-7 GB de RAM libre comparen la aceptación de tokens propuestos frente a la versión sin MTP (Loyal-6GB-TQ1_0-GGUF) y decidan si la decodificación especulativa compensa en su máquina.
-- Chat local en CPU: con llama-server b13638, contexto de 2K, un slot y thinking desactivado, el modelo ofrece una alternativa de 6,40 GB que cabe en equipos sin GPU dedicada.
-- Integración en pipelines de CI para validación de conversiones GGUF: los scripts de conversión (MIT) y los ficheros de verificación (tensors.json, verification.json) permiten reproducir y auditar la fusión de pesos en entornos automatizados.
-- Conversión incremental de modelos existentes: el conversor `add-mtp.mjs` (Node.js 22+) permite añadir la capa MTP a una copia local de Loyal 6GB descargando solo 239 MB, útil para usuarios que ya tienen el modelo base.
-- Experimentación con decodificación especulativa en llama.cpp: el modelo sirve como banco de pruebas para medir tasas de aceptación de borradores en prompts de suma y conteo, donde el autor reporta 22 de 23 tokens aceptados.
-- Despliegue de bajo presupuesto en servidores sin acelerador: el ejemplo oficial arranca en 127.0.0.1:8080 con 4 hilos de CPU y caché F16, adecuado para prototipos y demos internas.
+- Chat local en CPU sin GPU: el fichero de 6,40 GB se carga con llama-server y un plan de buffers de 6,28 GiB a 2K de contexto, adecuado para equipos con 8 GB de RAM libre y sin acelerador gráfico.
+- Evaluación de decodificación especulativa: permite comparar el draft MTP integrado frente al draft Q4_0 separado de ggml-org en el mismo entorno, con el protocolo de benchmark publicado por el autor.
+- Despliegue en entornos con almacenamiento limitado: al compartir los pesos de entrada y salida con el predictor, se ahorran 1,44 GB frente a la instalación de dos ficheros (6,40 GB frente a 7,84 GB).
+- Integración en pipelines de CI para pruebas de regresión de inferencia: el conversor y el benchmark offline (`which-gguf` release `mtp-speed-v1.0`) permiten reproducir las mediciones sin conexión.
+- Prototipado de asistentes conversacionales con thinking desactivado: la configuración de ejemplo arranca el servidor en 127.0.0.1:8080 con `--reasoning off` y `enable_thinking:false`, útil para respuestas directas.
+- Conversión de modelos Loyal existentes: el conversor en navegador (Chrome o Edge) o en terminal añade MTP a una copia local de Loyal 6GB sin subir el modelo a ningún servicio.
 
 ## Benchmarks y rendimiento
+El autor publica mediciones en CPU Linux x86-64 con llama.cpp b13638, cuatro hilos, contexto 2K, caché F16, un slot, decodificación greedy y thinking desactivado, sobre 100 peticiones cronometradas y diez prompts ejecutados dos veces por configuración:
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta una prueba piloto con dos hilos de CPU y decodificación greedy: con el archivo combinado se aceptaron 22 de 23 tokens propuestos, y con el borrador separado 22 de 22. No hay resultados en GPU, móvil ni contexto largo.
+| Limite de draft | Ratio mediano de decodificacion | Tokens/s agrupados | Prompts mas rapidos | Aceptados / propuestos | RAM pico |
+|---|---:|---:|---:|---:|---:|
+| Desactivado | 1,0000 | 2,017 | — | — | 6,31 GiB |
+| Integrado · 1 | 1,0196 | 2,008 | 6 / 10 | 539 / 693 | 6,62 GiB |
+| Integrado · 2 | 0,9995 | 1,859 | 5 / 10 | 705 / 1.058 | 6,62 GiB |
+| Integrado · 4 | 0,8660 | 1,502 | 4 / 10 | 813 / 1.666 | 6,64 GiB |
+| Separado · 2 | 0,9750 | 1,838 | 4 / 10 | 705 / 1.054 | 8,01 GiB |
+
+Un ratio superior a 1 indica mayor velocidad. En el prompt de potencias de dos la decodificación se aceleró un 17,9 % con draft integrado de dos tokens; en el aviso de biblioteca se ralentizó un 23,3 %. Con límite de cuatro tokens la mediana cayó un 13,4 %. No hay resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: 6,28 GiB de buffers planificados en CPU a 2K con caché F16; pico de RAM de 6,61 GiB durante dos prompts cortos (frente a 6,24 GiB en la versión sin MTP y 8,00 GiB con borrador separado).
-- GPU recomendadas: no disponible; el autor no ha probado GPU.
-- Cabe en GPU de consumo: no disponible (sin pruebas).
-- Opciones de despliegue: llama.cpp release b13638 (llama-server), con flags `--fit off --no-repack --no-mmproj -ngl 0 -ngld 0 -fa on`; también conversor Node.js para añadir MTP a copias locales.
-- Latencia y throughput: no disponibles; el piloto usó dos hilos de CPU sin warmup y no publica cifras de velocidad.
+- RAM/VRAM estimada: 6,04 GiB de buffers planificados para Loyal TQ1_0 sin MTP, 6,28 GiB con MTP integrado y 7,61 GiB con draft separado, todos a 2K de contexto y caché F16.
+- RAM pico medida durante dos prompts cortos: 6,24 GiB (sin MTP), 6,61 GiB (MTP integrado) y 8,00 GiB (draft separado).
+- GPU recomendadas: no disponible; el autor indica que no hay pruebas en GPU, móvil ni contexto largo.
+- Cabe en GPU de consumo: no verificado. El único entorno probado es CPU Linux con cuatro hilos.
+- Opciones de despliegue: llama.cpp release b13638 (llama-server, llama-cli). No se documentan vLLM, TGI, Ollama ni otras.
+- Latencia y throughput estimados: mediana de 2,017 tokens/s sin draft y 2,008 tokens/s con draft de un token en el entorno CPU descrito; el throughput cae a 1,502 tokens/s con límite de cuatro.
+- Espacio en disco: 6,40 GB para el fichero combinado; 7 GB libres recomendados durante la conversión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño en disco | Buffers planificados (2K, F16) | Pico RAM (piloto) | Licencia |
-|---|---:|---:|---:|---|
-| Loyal-6GB-MTP-GGUF (este) | 6,40 GB | 6,28 GiB | 6,61 GiB | Apache 2.0 |
-| Loyal-6GB-TQ1_0-GGUF (sin MTP) | 6,16 GB | 6,04 GiB | 6,24 GiB | Apache 2.0 |
-| Loyal 6GB + borrador ggml-org separado | 7,84 GB | 7,61 GiB | 8,00 GiB | Apache 2.0 |
+| Modelo | Parametros | Contexto | Rendimiento en el entorno del autor | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Loyal-6GB-MTP-GGUF (este) | No verificado (base 27B) | 2.048 | 2,008 tok/s con draft 1; 6,62 GiB pico | Apache 2.0 | GGUF, 6,40 GB |
+| Loyal-6GB-TQ1_0-GGUF (sin MTP) | Igual que el base | 2.048 | 2,017 tok/s; 6,31 GiB pico | Apache 2.0 | GGUF, 6,16 GB |
+| Loyal TQ1_0 + draft Q4_0 de ggml-org | Igual que el base + draft | 2.048 | 1,838 tok/s con draft 2; 8,01 GiB pico | Apache 2.0 | Dos ficheros, 7,84 GB |
 
-La ventaja del archivo combinado es el ahorro de 1,44 GB en disco y de 1,33 GiB de buffers frente a la instalación con borrador separado, a cambio de un coste de 0,24 GB y 0,24 GiB sobre la versión sin MTP. No se dispone de comparativas con otros modelos de la misma categoría.
+La diferencia principal entre las tres variantes es el consumo de disco y RAM: el paquete combinado ahorra 1,44 GB en disco y unos 1,4 GiB de RAM pico frente al draft separado, con un rendimiento en CPU prácticamente equivalente al modelo sin MTP.
 
 ## Limitaciones y advertencias
-
-- Modelo experimental: el propio autor advierte de que la capa de predicción puede costar más tiempo del que ahorra.
-- Sin pruebas en GPU, móvil ni contexto largo; todos los datos de memoria provienen de CPU Linux con contexto de 2K.
-- Las pruebas de aceptación se limitaron a prompts triviales de suma y conteo; no hay evidencia de comportamiento en conversaciones reales.
-- El borrador integrado tiene sus propios pesos de normalización final, por lo que sus propuestas pueden diferir de las del borrador separado.
-- El recuento de parámetros no está verificado en Hugging Face; no debe inferirse tamaño de pesos ni VRAM a partir de él.
-- Idiomas soportados no disponibles; el comportamiento multilingüe no está documentado.
-- Licencia Apache 2.0 para los pesos; los scripts de conversión usan MIT. Es una release independiente no oficial de Loyal AI ni de ggml-org.
-- Requiere la release b13638 de llama.cpp; versiones anteriores pueden no soportar `--spec-type draft-mtp`.
-- Riesgo de alucinación no evaluado en la información disponible.
+- El propio autor recomienda el fichero de 6,16 GB sin MTP para un primer chat, porque la ganancia de velocidad del draft integrado es marginal en CPU (ratio mediano 0,9995 con dos tokens).
+- El recuento de parámetros del repo no está verificado; no deben inferirse tamaño de pesos ni requisitos de VRAM a partir de él.
+- No hay mediciones en GPU, dispositivos móviles ni contextos largos; el contexto probado es de 2K tokens.
+- El protocolo de benchmark usa decodificación greedy, thinking desactivado y prompts cortos; los resultados no garantizan el comportamiento en conversaciones reales.
+- Los prompts de prueba de cableado (suma y conteo) alcanzaron el límite de 32 tokens en la respuesta de conteo, por lo que no evalúan aceptación en diálogo real.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el draft de ggml-org tienen sus propias condiciones que deben revisarse por separado.
+- La ejecución requiere llama.cpp b13638 o posterior para soportar `--spec-type draft-mtp`; versiones anteriores no reconocerán la capa MTP.
+- El plan de buffers de 6,28 GiB no incluye el sistema operativo, prompts largos ni otros programas; hay que reservar memoria adicional.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/paulccg/Loyal-6GB-MTP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/paulccg/Loyal-6GB-MTP-GGUF
 - Descarga directa del GGUF: https://huggingface.co/paulccg/Loyal-6GB-MTP-GGUF/resolve/main/Loyal-6GB-TQ1_0-MTP.gguf?download=true
 - Modelo base LoyalAI/loyal-6gb: https://huggingface.co/LoyalAI/loyal-6gb
-- Borrador ggml-org/Qwen3.8-27B-GGUF: https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF
-- Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Versión sin MTP: https://huggingface.co/paulccg/Loyal-6GB-TQ1_0-GGUF
+- Modelo base ggml-org/Qwen3.8-27B-GGUF: https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF
+- Variante sin MTP: https://huggingface.co/paulccg/Loyal-6GB-TQ1_0-GGUF
 - Herramienta de conversión en navegador: https://paul-cch.github.io/which-gguf/loyal-6gb/#convert
 - Comparativa de memoria: https://paul-cch.github.io/which-gguf/loyal-6gb/#mtp
+- Resultados por prompt: https://paul-cch.github.io/which-gguf/mtp-speed/
+- Benchmark offline: https://github.com/paul-cch/which-gguf/releases/tag/mtp-speed-v1.0
 - Conversor en terminal: https://paul-cch.github.io/which-gguf/loyal-6gb/loyal-converter.zip
-- Space Which GGUF?: https://huggingface.co/spaces/paulccg/which-gguf
-- Idea de plegado de signos de Mogra AI: https://huggingface.co/mogra-ai/loyal-6gb-iphone
-- Release llama.cpp b13638: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
-- Código y protocolo MTP: https://github.com/paul-cch/which-gguf/tree/main/tools/loyal/mtp
-- Fichero de normalización final en llama.cpp: https://github.com/ggml-org/llama.cpp/blob/5c9cd370bbf6c9fa4aaf4a73fd28c89df47d6098/src/models/qwen35.cpp#L687-L702
+- Release de llama.cpp b13638: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
+- Protocolo de benchmark: https://github.com/paul-cch/which-gguf/blob/3d4397e4d9f8a825202224a250723c34917a3a21/tools/mtp/benchmark.md#fixed-loyal-protocol

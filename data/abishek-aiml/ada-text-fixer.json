@@ -5,17 +5,19 @@
   "author": "abishek-aiml",
   "url": "https://huggingface.co/abishek-aiml/ada-text-fixer",
   "created_at": "2026-12-25T05:29:45.000Z",
-  "updated_at": "2026-12-25T05:30:04.000Z",
+  "updated_at": "2026-12-25T14:49:48.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
-  "library": "onnx",
+  "library": "ada-speech",
   "languages": [
     "ta",
     "en"
   ],
   "tags": [
+    "ada-speech",
     "onnx",
+    "ada-text-fixer",
     "punctuation",
     "truecasing",
     "inverse-text-normalization",

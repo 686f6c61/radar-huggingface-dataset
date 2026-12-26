@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-NVFP4 es una cuantizacion de 4 bits del modelo meta-llama/Llama-3.3-70B-Instruct, publicada por Xylolabs. El checkpoint original en BF16 ocupa 141,11 GB y se reduce a 42,71 GB repartidos en 9 shards de safetensors, aplicando NVFP4 con formato `compressed-tensors` y esquema `W4A16` (pesos de 4 bits, activaciones de 16 bits). Los 560 pesos lineales de atencion y MLP se cuantizan a 4 bits E2M1 con micro-escalas E4M3 y `group_size=16`, mientras que los embeddings de tokens, `lm_head` y las capas RMSNorm se mantienen en BF16 exacto.
+Llama-3.3-70B-Instruct-NVFP4 es una cuantizacion en formato NVFP4 (pesos de 4 bits con activaciones de 16 bits, esquema W4A16) del modelo meta-llama/Llama-3.3-70B-Instruct, publicada por Xylolabs con la libreria compressed-tensors para su uso en Transformers. El modelo base es un transformer denso de 70.000 millones de parametros de Meta, orientado a generacion de texto conversacional, y esta version reduce el repositorio a 42,709 GB.
 
-El modelo hereda las capacidades conversacionales y de razonamiento del Llama 3.3 70B Instruct original, pero con un requisito de memoria notablemente menor, lo que permite desplegarlo en GPUs de 80 GB o incluso en configuraciones multi-GPU de consumo. Es relevante ahora porque NVFP4 es el formato de cuantizacion nativo de las GPUs Blackwell de NVIDIA, y este build muestra una ruta practica para servir modelos de 70B con precision efectiva cercana al BF16.
+El interes de esta build reside en su fidelidad respecto al modelo BF16 original: el autor reporta una divergencia KL media de 0,0419 y un 93,5 % de acuerdo Top-1 frente a BF16, valores mejores que las alternativas NVFP4 de RedHatAI (KL medio 0,0842) y NVIDIA (KL medio 0,0848) al mismo tamano de fichero. Es, por tanto, una opcion relevante para desplegar Llama 3.3 70B con menor huella de memoria manteniendo una degradacion controlada.
 
-Advertencia importante del propio autor: este build puede perder bastante precision en vLLM porque algunas capas se guardaron con escalas separadas que vLLM fusiona; el autor indica que hay una build corregida en camino y recomienda usar el modelo original mientras tanto.
+No obstante, la propia model card advierte de que esta build puede perder bastante precision en vLLM porque algunas capas se guardaron con escalas separadas que vLLM fusiona, y recomienda usar el modelo original de Meta hasta que se publique una version corregida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer autoregresivo denso (Llama 3.3), cuantizado a NVFP4 |
-| Parametros totales | 70B (modelo base); recuento del checkpoint cuantizado no verificado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 W4A16 (4 bits E2M1 con micro-escalas E4M3, `group_size=16`), formato `compressed-tensors` |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (Llama 3.3) |
+| Parametros totales | no disponible (el recuento de parametros de la ficha de Hugging Face no esta verificado) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4, W4A16 (pesos de 4 bits, activaciones de 16 bits), formato compressed-tensors |
+| Idiomas soportados | no disponible |
 | Licencia | Llama 3.3 Community License (con Acceptable Use Policy) |
-| Formato de pesos | safetensors (9 shards, 42,71 GB) |
+| Formato de pesos | safetensors (42,709 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Llama-3.3-70B-Instruct de Meta, un transformer denso de 70B parametros con atencion multi-cabeza agrupada (GQA) y MLP con SwiGLU. Esta build no reentrena el modelo: aplica cuantizacion post-entrenamiento NVFP4 sobre los pesos lineales de atencion y MLP, manteniendo en BF16 los embeddings, `lm_head` y todas las RMSNorm. La cuantizacion usa el formato `compressed-tensors` de la libreria `llm-compressor`, con pesos de 4 bits en formato E2M1 y micro-escalas E4M3 por grupo de 16 elementos.
+La arquitectura corresponde al modelo base Llama 3.3 70B Instruct de Meta: un transformer denso de gran escala con atencion por grupos (GQA). Esta publicacion no entrena el modelo desde cero, sino que aplica una cuantizacion de pesos a 4 bits en formato NVFP4 sobre los pesos del modelo instruct, manteniendo las activaciones en 16 bits (W4A16). Los pesos se empaquetan con la libreria compressed-tensors, compatible con Transformers, y el resultado ocupa 42,709 GB en disco.
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no se detallan en la informacion proporcionada. El autor publica una evaluacion comparativa frente al modelo BF16 en una GPU NVIDIA H200 SXM, midiendo divergencia KL y acuerdo Top-1 sobre conjuntos de evaluacion de wiki, chat y held-out.
+La model card no detalla el proceso de calibracion, el dataset utilizado para cuantizar ni los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, fases de RLHF o DPO). La unica evaluacion tecnica publicada son las metricas de divergencia frente a BF16 sobre WikiText-2, chat multilingue y texto y codigo reservados, que se recogen en la seccion de benchmarks. El autor menciona que algunas capas se guardaron con escalas separadas que vLLM fusiona al cargar, lo que provoca perdida de precision en ese runtime.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, heredado de Llama-3.3-70B-Instruct.
-- Razonamiento multi-paso y matematicas, segun las capacidades del modelo base.
-- Generacion y comprension de codigo.
-- Soporte de tool calling y function calling (capacidad del modelo base).
-- Uso en agentes y pipelines multi-paso (capacidad del modelo base).
-- Capacidades multilingues del modelo base (idiomas exactos no disponibles).
-- No incluye vision, audio ni modo thinking segun la informacion disponible.
+- Generacion de texto conversacional en formato instruct, heredada del modelo base Llama 3.3 70B Instruct.
+- Razonamiento y respuesta a instrucciones de multiples turnos.
+- Generacion de codigo y tareas de programacion, segun las capacidades del modelo base.
+- Soporte de tool calling y function calling, segun las capacidades del modelo base.
+- Uso en agentes y razonamiento multi-paso, segun las capacidades del modelo base.
+- Capacidades multilingues, segun las capacidades del modelo base (la ficha no enumera idiomas concretos).
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- Capacidades especiales adicionales (modo thinking, vision, audio): no disponibles en esta publicacion.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en modo instruct; su tamano de 70B le da capacidad de seguir instrucciones complejas, y la cuantizacion NVFP4 reduce el coste de servir cada sesion frente al BF16.
-- Generacion de codigo asistida: el modelo base soporta tool calling, por lo que puede integrarse en pipelines de CI/CD o asistentes de IDE que invocan herramientas externas.
-- Analisis y resumen de documentos largos: el modelo base tiene ventana de contexto amplia (no confirmada en esta ficha), adecuada para resumir informes o extraer datos estructurados.
-- Prototipado de agentes en GPUs Blackwell: NVFP4 es el formato nativo de las GPUs Blackwell de NVIDIA, por lo que este build permite probar agentes de 70B con menor huella de memoria.
-- Evaluacion de cuantizacion en produccion: util para equipos que quieran medir el impacto real de NVFP4 frente a BF16 en sus propios datos, usando las metricas KL y Top-1 publicadas como referencia.
-- Despliegue en infraestructura con VRAM limitada: al ocupar 42,71 GB, el modelo cabe en una sola GPU de 48 GB o 80 GB, o en configuraciones multi-GPU de consumo, algo inviable con el BF16 de 141 GB.
-- Servicio de generacion de texto con TGI: el checkpoint incluye el tag `text-generation-inference` y `endpoints_compatible`, pensado para despliegue con Text Generation Inference.
+- Evaluacion comparativa de cuantizaciones NVFP4: sirve para reproducir las metricas de KL y acuerdo Top-1 frente a BF16 y comparar con las builds de RedHatAI y NVIDIA, ya que el autor publica los scripts y resultados en BENCHMARKS.md.
+- Investigacion con requisitos de memoria reducida en Transformers: al cargarse con compressed-tensors y reducir el repositorio a 42,709 GB, permite experimentar con Llama 3.3 70B en entornos donde el BF16 completo no cabe.
+- Generacion de codigo asistida en pipelines de desarrollo: el modelo base esta ajustado para instrucciones y soporta tool calling, por lo que puede integrarse en flujos de autocompletado o revision, teniendo en cuenta la advertencia sobre vLLM.
+- Chat conversacional multilingue de evaluacion: las metricas de chat KL del autor permiten estimar la fidelidad en conversacion multilingue antes de desplegar la build en un asistente interno.
+- Prototipado de agentes y llamadas a herramientas: el modelo base acepta function calling y razonamiento multi-paso; esta build permite probar esos flujos con menor consumo de memoria de pesos.
+- Benchmarking de servidores de inferencia: util como carga de trabajo para medir latencia y throughput de kernels NVFP4 en Transformers o TGI, no tanto en vLLM por el problema de escalas fusionadas.
+- Fine-tuning o adaptacion ligera sobre una base cuantizada: puede servir como punto de partida para experimentos de destilacion o adaptadores, siempre que la licencia Llama 3.3 lo permita.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor en una NVIDIA H200 SXM frente al modelo BF16 (`meta-llama/Llama-3.3-70B-Instruct` @ `6f6073b42301`):
+La model card publica metricas de fidelidad frente a BF16 (divergencia KL y acuerdo Top-1) sobre WikiText-2, chat multilingue y texto y codigo reservados. Todos los modelos comparados ocupan 42,709 GB.
 
-| Precision | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Mean Top-1 | Greedy Answers |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| W4A16 NVFP4 | 42,71 GB | 0,0789 | 0,0186 | 0,0281 | 0,0419 | 93,50% | 33/33 (BF16: 32/33) |
+| Build W4A16 | Tamano (GB) | KL WikiText-2 | KL chat | KL reservado | KL medio | Top-1 medio |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (compressed-tensors) | 42,709 | 0,0789 | 0,0186 | 0,0281 | 0,0419 | 93,5 % |
+| RedHatAI NVFP4 (compressed-tensors) | 42,709 | 0,1249 | 0,0577 | 0,0699 | 0,0842 | 90,2 % |
+| NVIDIA FP4 (ModelOpt) | 42,709 | 0,1248 | 0,0588 | 0,0708 | 0,0848 | 90,1 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 42,71 GB en disco; en inferencia hay que sumar KV cache y overhead, por lo que se recomienda al menos 48 GB de VRAM.
-- GPUs recomendadas: NVIDIA H200 SXM (usada en la evaluacion del autor), B200/GB200 (Blackwell, con soporte nativo NVFP4), H100 80 GB.
-- Cabe en GPU de consumo: no en una sola GPU de 24 GB; si en configuraciones multi-GPU o en GPUs profesionales de 48 GB.
-- Opciones de despliegue: Text Generation Inference (tag `text-generation-inference` y `endpoints_compatible`), transformers con `compressed-tensors`. El autor advierte de problemas de precision en vLLM con este build concreto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card; el repositorio de pesos ocupa 42,709 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, mas overhead de activaciones y KV cache.
+- GPU recomendadas: no disponible; el formato NVFP4 esta orientado a GPUs con soporte nativo de FP4, aunque la ficha no enumera modelos concretos.
+- Cabe en GPU consumer: no disponible; con 42,709 GB de pesos no cabe en GPUs de 24 GB (RTX 4090) ni de 48 GB sin tecnicas adicionales de descarga de capas.
+- Opciones de despliegue: Transformers con compressed-tensors (soporte principal), text-generation-inference y endpoints compatibles segun los tags. vLLM presenta problemas de precision conocidos en esta build.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Llama-3.3-70B-Instruct-NVFP4 | 70B | No disponible | NVFP4 W4A16 (42,71 GB) | Llama 3.3 Community | Hugging Face |
-| meta-llama/Llama-3.3-70B-Instruct | 70B | No disponible | BF16 (141,11 GB) | Llama 3.3 Community | Hugging Face |
-| Otras cuantizaciones de Llama-3.3-70B (GGUF, AWQ, GPTQ) | 70B | No disponible | 4-8 bits | Llama 3.3 Community | Hugging Face |
-
-La ventaja principal de este build frente al BF16 es la reduccion de 141,11 GB a 42,71 GB con una divergencia KL media de 0,0419 y un 93,50% de acuerdo Top-1. No hay datos comparativos publicados frente a otras cuantizaciones de 4 bits en la informacion disponible.
+| Modelo | Parametros | Contexto | Formato | KL medio vs BF16 | Top-1 medio | Licencia |
+|---|---|---|---|---|---|---|
+| Xylolabs Llama-3.3-70B-Instruct-NVFP4 | 70B (no verificado) | no disponible | NVFP4 W4A16, 42,709 GB | 0,0419 | 93,5 % | Llama 3.3 Community |
+| RedHatAI Llama-3.3-70B-Instruct-NVFP4 | 70B | no disponible | NVFP4 W4A16, 42,709 GB | 0,0842 | 90,2 % | Llama 3.3 Community |
+| NVIDIA Llama-3.3-70B-Instruct-FP4 | 70B | no disponible | FP4 (ModelOpt), 42,709 GB | 0,0848 | 90,1 % | Llama 3.3 Community |
+| meta-llama/Llama-3.3-70B-Instruct | 70B | no disponible | BF16 (referencia) | 0 (referencia) | 100 % (referencia) | Llama 3.3 Community |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que este build puede perder bastante precision en vLLM porque algunas capas se guardaron con escalas separadas que vLLM fusiona; recomienda usar el modelo original hasta que publique una build corregida.
-- Al ser una cuantizacion de 4 bits, existe degradacion respecto al BF16 (Mean KL de 0,0419, Top-1 del 93,50%).
-- Riesgo de alucinacion heredado del modelo base; no se ha medido especificamente tras la cuantizacion.
-- Restricciones de licencia: Llama 3.3 Community License con Acceptable Use Policy; hay que revisar los terminos para uso comercial y redistribucion.
-- Idiomas soportados no confirmados en la informacion disponible.
-- Longitud de contexto no confirmada en la informacion disponible.
-- El checkpoint solo es practico en GPUs con soporte NVFP4 o en entornos que lo emulen; en hardware sin soporte nativo el rendimiento puede degradarse.
+- La model card advierte explicitamente de que esta build puede perder bastante precision en vLLM, porque algunas capas se guardaron con escalas separadas que vLLM fusiona; recomienda usar meta-llama/Llama-3.3-70B-Instruct hasta que se publique una version corregida.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; son los propios del modelo base Llama 3.3 70B Instruct.
+- Idiomas soportados y limitaciones de contexto: la ficha no los detalla, por lo que no pueden verificarse.
+- Restricciones de licencia: Llama 3.3 Community License y Acceptable Use Policy; el uso comercial esta sujeto a los terminos de dicha licencia, que deben revisarse antes de produccion.
+- El recuento de parametros de la ficha de Hugging Face no esta verificado; no debe inferirse el tamano del modelo a partir de el.
+- El modelo tiene un uso reducido en Hugging Face (347 descargas, 0 likes) y fue creado el 14 de diciembre de 2026, por lo que la validacion comunitaria es escasa.
+- Al ser una cuantizacion a 4 bits, existe degradacion medible frente a BF16 (KL medio 0,0419 y 93,5 % de acuerdo Top-1), aceptable para muchas tareas pero no equivalente al modelo original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks del autor: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4/blob/main/BENCHMARKS.md
-- Datos CSV: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4/blob/main/accuracy-by-size.csv
-- Licencia: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4/blob/main/LICENSE
-- Acceptable Use Policy: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4/blob/main/USE_POLICY.md
+- RedHatAI NVFP4: https://huggingface.co/RedHatAI/Llama-3.3-70B-Instruct-NVFP4
+- NVIDIA FP4: https://huggingface.co/nvidia/Llama-3.3-70B-Instruct-FP4
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmark detallado: https://huggingface.co/Xylolabs/Llama-3.3-70B-Instruct-NVFP4/blob/main/BENCHMARKS.md

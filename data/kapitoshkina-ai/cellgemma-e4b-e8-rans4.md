@@ -2,84 +2,89 @@
 
 ## Resumen
 
-CellGemma-E4B-E8-RANS4 es una cuantización de precisión mixta del modelo google/cellgemma-e4b, un modelo de lenguaje especializado en biología de células únicas (single-cell), transcriptómica y biología de perturbaciones. Lo publica el usuario kapitoshkina-ai como un checkpoint derivado (base_model_relation: quantized) y se distribuye bajo licencia Apache-2.0, con un tamaño de repositorio de 10,4 GB en formato safetensors para la librería transformers.
+CellGemma-E4B-E8-RANS4 es un ajuste fino (finetune) publicado por kapitoshkina-ai sobre el modelo base google/cellgemma-e4b, un modelo de texto orientado al dominio de célula única (single-cell). El autor lo distribuye como la variante "E8-RANS4" de una familia de hubs denominada Wave 13, con un empaquetado propietario de pesos y codificación entrópica rANS sobre la red de Gosset E8. La arquitectura subyacente es la del modelo base Gemma de Google, aunque la model card no desglosa los detalles del transformer original.
 
-El modelo se presenta como una edición orientada a instalaciones reguladas y aisladas de la red (air-gapped), con cuantización selectiva de las matrices MLP FFN de las 42 capas a 3,6783 bits por peso (1,414 GiB) mientras mantiene en BF16 sin pérdida las atenciones, embeddings, PLE y decodificadores. La model card declara verificación formal en Lean 4, sellado post-cuántico NIST FIPS 205 y un paquete de conformidad con estándares ISO/IEC/FDA/NIST, aunque estos elementos proceden únicamente de la documentación del autor y no han sido validados de forma independiente.
+El repo ocupa 10,4 GB y se publica con licencia Apache-2.0, idioma inglés y la etiqueta de librería bespoke-dsv41-cpp17. La model card describe un ecosistema de despliegue muy específico (clúster de GPU AMD MI50, aceleradores Tenstorrent Blackhole P150A, formato de caché .kvblk v3, sellado con NIST FIPS 205) que condiciona seriamente su portabilidad a infraestructura convencional. Con 172 descargas y 1 like, es un artefacto de nicho orientado a un pipeline de ingeniería concreto más que a un uso generalista.
 
-Es relevante para equipos que necesitan desplegar modelos de dominio biológico en entornos con requisitos de trazabilidad y sin salida a red, aunque la ausencia de benchmarks públicos y de descargas independientes obliga a tratarlo como un artefacto experimental que requiere validación propia antes de cualquier uso en producción.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Gemma 4 (gemma4_text), 42 capas, con PLE (per-layer embeddings) |
-| Parametros totales | No disponible (denominación E4B; cifra exacta no publicada) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1.048.576 tokens (según la model card, referido a la caché KV) |
-| Tipos de cuantizacion | Cuantización selectiva de matrices MLP FFN a 3,6783 bpw (RANS4); resto en BF16/FP32 sin pérdida |
+| Arquitectura | No disponible (modelo base Gemma; la card cita 42 capas + 13 decoders Stage-2 y codificación entrópica E8-RANS) |
+| Parámetros totales | No disponible (la nomenclatura "E4B" sugiere ~4B en el base, no confirmado) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | Hasta 1.048.576 tokens según la card (page leases B=4..8 sobre 256 tokens) |
+| Tipos de cuantización | No disponible (existe hermano E8-RANS3 marcado como "quantized") |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 (con enlace a ai.google.dev/gemma/apache_2) |
-| Formato de pesos | safetensors (checkpoint cellgemma-e4b-e8-rans4.safetensors, 10,4 GB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tag safetensors; librería bespoke-dsv41-cpp17) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de 42 capas del linaje Gemma 4 (campo gemma4_text en transformers), con embeddings por capa (PLE) y un decodificador de 13 bloques. El autor no documenta el entrenamiento original de google/cellgemma-e4b ni el número de tokens, la composición del dataset o si hubo RLHF/DPO; esta ficha hereda esa ausencia de información del modelo base.
+La model card no detalla el proceso de entrenamiento ni el dataset utilizado: no se mencionan número de tokens, composición del corpus, ni uso de RLHF/DPO. Lo que sí describe es un empaquetado propio sobre el modelo base: codificación entrópica rANS (E8-RANS4), red de Gosset E8, 42 capas más 13 decoders, "Engram-E8-HiFi8" con 280 B/row y 396.026.528 filas (103,26 GiB canónicos), y un formato de caché KV en superpáginas de 8.192 B (.kvblk v3) con prefijo inmutable. También cita 5 pruebas formales Lean 4 y un sello NIST FIPS 205 SLH-DSA-SHA2-256s.
 
-La innovación declarada de esta variante es la cuantización E8-RANS4: las 126 matrices MLP FFN de las 42 capas se comprimen a 3,6783 bits por peso mediante codificación entrópica rANS sobre la retícula de Gosset E8 y un coset Hamming 8-4-4, con una SQNR declarada de 20,30 dB. Las atenciones (self_attn.*), los embeddings, el PLE y los decodificadores se mantienen en BF16 sin pérdida. La model card menciona además técnicas de análisis numérico (Koksma-Hlawka, Radon-Nikodym tail tilting, redes digitales GF(2), intersección de subespacios de Dumitrescu) como base de las cotas de error, pero no aporta detalles reproducibles de cómo se aplican.
+Técnicamente, la card presenta una concordancia Kolmogorov de 225.113 celdas y un checkpoint de 9,661 GiB. Todo este aparato de empaquetado y verificación es propio del autor y no corresponde a la arquitectura interna del transformer Gemma, de la que la card no aporta detalles.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a dominio biomédico: transcriptómica de célula única y biología de perturbaciones.
-- Razonamiento sobre experimentos de perturbación génica y de fármacos (etiquetas erap1, hla-b27, tahoe_methotrexate en la documentación).
-- Capacidad de contexto muy largo declarada (hasta 1.048.576 tokens en caché KV), útil para cohortes de miles de células.
-- Soporte de tool calling / function calling: no disponible (no se documenta).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta).
-- Capacidades multilingües: limitadas al inglés según el campo language.
-- Modo de razonamiento extendido (etiquetas think): no disponible (no se documenta).
-- Visión, audio u otras modalidades: no disponible (no se documenta; la model card menciona "vision towers" en el contexto de preservar pesos sin pérdida, sin detallar capacidades de visión).
+- Generación de texto en inglés (pipeline text-generation).
+- Inferencia sobre el dominio de célula única (single-cell) heredada del base google/cellgemma-e4b.
+- Contexto largo declarado, hasta 1.048.576 tokens mediante page leases 3D.
+- Soporte de codificación entrópica E8-RANS y caché .kvblk v3 (capacidad de infraestructura, no funcional del LLM).
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitado a inglés según la etiqueta de idioma.
+- Capacidades especiales (visión, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Análisis de experimentos de perturbación en célula única: el modelo puede procesar descripciones de experimentos CRISPR o de cribado de fármacos y generar hipótesis o resúmenes estructurados, apoyándose en su contexto declarado de 1.048.576 tokens para incluir cohortes completas de células.
-- Asistencia en laboratorios de investigación clínica con requisitos de confidencialidad: al distribuirse como pesos safetensors ejecutables en local y con la orientación air-gapped de la model card, encaja en entornos donde no se permite enviar datos a APIs externas.
-- Documentación regulatoria y trazabilidad: el repositorio incluye supuestos paquetes de conformidad (ISO 27001, ISO 42001, IEC 62304, FDA ICH M15) que pueden servir como punto de partida para equipos de calidad, siempre que se validen de forma independiente.
-- Generación de resúmenes de literatura biomédica en inglés: su especialización en transcriptómica y biología de perturbaciones lo hace adecuado para condensar artículos y notas de laboratorio en ese dominio.
-- Prototipado de pipelines de análisis con cuantización de bajo bit: el formato E8-RANS4 permite estudiar el impacto de la compresión en tareas de dominio con cotas de error declaradas (SQNR 20,30 dB), útil para investigación en cuantización.
-- Evaluación comparativa de robustez numérica: los datos declarados de reproducibilidad entre semillas (D_KS = 0,000504) y de variabilidad (ISO 5725-2 s_R = 0,000214) pueden servir como caso de estudio en metodología de validación, sujetos a verificación propia.
+- Procesamiento de datos de célula única a gran escala: el contexto declarado de 1.048.576 tokens permite concatenar perfiles de expresión, anotaciones y metadatos de un experimento completo en una sola ventana, útil para resumir y razonar sobre cohortes sin trocear el corpus.
+- Asistente de anotación de genes y marcadores: dado un conjunto de identificadores y valores de expresión en inglés, el modelo puede generar descripciones y sugerencias de etiquetado celular.
+- Despliegue en entornos aislados (zero-egress): la arquitectura declarada de "facility-first" y cero salida de red encaja en hospitales, laboratorios clínicos o entornos con restricciones de datos personales.
+- Validación regulatoria y auditoría: el sellado NIST FIPS 205 y las pruebas Lean 4 pueden integrarse en pipelines de trazabilidad de modelos en contextos ISO 13485 o ISO 42001, aunque su valor real depende de revisar los artefactos.
+- Inferencia sobre aceleradores heterogéneos: la card documenta soporte para AMD MI50 (gfx906), Tenstorrent Blackhole P150A, TPU v6e y CUDA 13.0 mediante tres tracks de GitHub, permitiendo desplegar en infraestructura no convencional.
+- Reproducción de benchmark de concordancia Kolmogorov: el dato de 225.113 celdas sirve para verificar en pipeline propio la consistencia numérica del empaquetado E8-RANS4 frente a E8-RANS3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de cuantización y reproducibilidad (SQNR de 20,30 dB, mean |Delta CVaR_0.96| = 0,000158, s_R = 0,000214, D_KS = 0,000504, tail4_jaccard = 0,9437) sin comparación con MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+No se han publicado resultados de benchmarks en la información disponible. La model card cita métricas de ingeniería (48/48 mutantes, 26/26 gates, Clopper-Pearson 0.939497, 10/10 iso_release_gate PASS), pero ninguna corresponde a pruebas estándar del tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 10,4 GB en safetensors; en BF16 completo el modelo base sería sustancialmente mayor, pero no se publica la cifra exacta. Con la cuantización E8-RANS4, el peso en disco es de 10,4 GB, por lo que se necesita al menos esa cantidad de memoria más la caché KV.
-- GPU recomendadas según la model card: AMD Instinct MI50 (5 unidades), Tenstorrent Blackhole P150A (3 unidades), Google Cloud TPU Trillium v6e, NVIDIA Blackwell SM120 y DGX Spark SM121a, con CPU host AMD EPYC 7542.
-- Cabe en GPU de consumo: no disponible (no se documenta soporte para RTX 4090 u otras GPU consumer; el formato E8-RANS4 requiere decodificación específica).
-- Opciones de despliegue: transformers (librería declarada); la model card menciona binarios C++17 propios (27/27 ELF64) y ejecución en bare-metal. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El checkpoint pesa 9,661 GiB; el repo completo ocupa 10,4 GB. La VRAM real de inferencia no está indicada y depende del formato no estándar bespoke-dsv41-cpp17.
+- La configuración documentada por el autor es 5x AMD Instinct MI50 (gfx906, 128 GiB HBM2) + 3x Tenstorrent Blackhole P150A + EPYC 7542. No se detalla VRAM mínima ni requisitos reducidos.
+- Compatibilidad con GPU de consumo (RTX 4090, 3090): no disponible; el empaquetado propietario y la librería bespoke-dsv41-cpp17 sin soporte estándar apuntan a que no funciona directamente con llama.cpp, Ollama, vLLM o TGI.
+- Motores de despliegue: el autor publica tres árboles GitHub específicos (bare-metal C++17, TPU v6e, CUDA 13.0). No se anuncia integración con vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles; la card cita 0 ULP de deriva respecto a B=1 y ausencia de solapamiento entre slots en page leases, pero no tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| CellGemma-E4B-E8-RANS4 | No disponible (E4B) | 1.048.576 tokens (declarado) | Apache-2.0 | Hugging Face, 0 descargas | Cuantización E8-RANS4 de google/cellgemma-e4b; dominio single-cell |
-| google/cellgemma-e4b | No disponible (E4B) | No disponible | Apache-2.0 (según enlace) | Hugging Face (modelo base) | Modelo original sin cuantizar; referencia directa |
-| Gemma 4 (familia base) | No disponible | No disponible | Apache-2.0 / Gemma terms | Hugging Face | Arquitectura gemma4_text de la que deriva; uso generalista |
+| Modelo | Base | Contexto declarado | Licencia | Formato |
+|---|---|---|---|---|
+| CellGemma-E4B-E8-RANS4 | google/cellgemma-e4b | 1.048.576 tokens | Apache-2.0 | safetensors + empaquetado propietario |
+| google/cellgemma-e4b | — | No disponible | Apache-2.0 (según upstream) | safetensors |
+| CellGemma-E4B-E8-RANS3 | google/cellgemma-e4b | No disponible | Apache-2.0 | No disponible (marcado "quantized") |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativos entre las variantes E8-RANS3 y E8-RANS4 ni frente a otros modelos del dominio single-cell, por lo que no es posible realizar una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un derivado de un modelo entrenado principalmente en inglés, es previsible un sesgo hacia literatura y terminología anglosajona.
-- Riesgo de alucinación: no evaluado; no hay benchmarks que cuantifiquen la fiabilidad factual en dominio biomédico.
-- Limitaciones de contexto o idioma: solo inglés; el contexto de 1.048.576 tokens es una cifra declarada por el autor sin verificación independiente.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el enlace de licencia apunta a los términos de Google (ai.google.dev/gemma/apache_2), por lo que conviene revisar las condiciones del modelo base antes de desplegar.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, sin validación externa; las afirmaciones de verificación formal en Lean 4, sellado NIST FIPS 205 y conformidad con 22 estándares proceden únicamente de la documentación del autor; el formato de cuantización E8-RANS4 es no estándar y requiere herramientas específicas de decodificación; el soporte de despliegue se limita a transformers y binarios propios, sin integración documentada con servidores de inferencia habituales; el tamaño de 10,4 GB y la ausencia de cifras de VRAM dificultan planificar el despliegue en hardware consumer.
+- Sesgos: no se documentan; al estar entrenado en inglés y en un dominio muy especializado, no hay evaluación de sesgo ni de robustez general.
+- Riesgo de alucinación: no se proporcionan evaluaciones de fidelidad en hechos; no se recomienda su uso en aplicaciones críticas sin validación propia.
+- Idioma: solo inglés según la tag de idioma; no se declara soporte de castellano ni multilingüe.
+- Licencia: Apache-2.0, aunque la card remite a los términos de la familia Gemma de Google; conviene revisar la compatibilidad del uso comercial con las políticas upstream.
+- Portabilidad: el formato bespoke-dsv41-cpp17 y el ecosistema de caché .kvblk v3 implican que no es un checkpoint estándar cargable por llama.cpp, vLLM o similares; requiere los repositorios del autor y compilación C++17.
+- Hype y vocabulario no verificable: la card mezcla terminología formal, regulatoria (ISO 13485, ISO 27001, ISO 42001, ISO 5725-2) y crypto (NIST FIPS 205) con afirmaciones de rendimiento; no es posible verificar en tiempo de lectura los artefactos citados.
+- Advertencia de atribución: el autor declara explícitamente que no hay afiliación con Google LLC ni con DeepSeek; algunos tags y refundiciones de nombres pueden confundir al lector sobre el origen real del modelo.
+- Disponibilidad: 172 descargas y 1 like indican una adopción muy baja; es un artefacto experimental.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS4
+- Hugging Face (este modelo): https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS4
+- Hugging Face (hermano cuantizado): https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS3
+- GitHub Track 1 (bare-metal): https://github.com/bespokeontology/cellgemma-e4b-e8-rans
+- GitHub Track 2 (TPU v6e): https://github.com/bespokeontology/cellgemma-e4b-e8-rans-tpu
+- GitHub Track 3 (CUDA 13.0): https://github.com/bespokeontology/cellgemma-e4b-e8-rans-cuda
+- Repositorio ancla de flota: https://github.com/bespokeontology/dsv41-flash-1214-e8-rans
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Licencia referenciada: https://ai.google.dev/gemma/apache_2
-- Repositorio del autor en Hugging Face: https://huggingface.co/kapitoshkina-ai
+- Sitio del autor: https://bespokeontology.com

@@ -2,107 +2,96 @@
 
 ## Resumen
 
-Mogan-ColBERT-TR es un modelo de recuperación de información (retrieval) en turco basado en interacción tardía (late interaction) y representación multi-vector, desarrollado por MoganAI (Furkan Yilmaz, Habibe Aleyna Tasdemir y Muhammed Faruk Gozay). En lugar de comprimir cada texto en un único vector, mantiene una representación por token mediante una proyección 768→128 y puntúa con MaxSim. Cuenta con 148.768.512 parámetros (148,9 M) y se distribuye bajo licencia Apache-2.0.
+Mogan-ColBERT-TR es un recuperador de información turco de tipo multi-vector con interacción tardía (late interaction), desarrollado por moganai. Se inicializa a partir de MoganBERT-Embed, un encoder ModernBERT entrenado desde cero con un corpus íntegramente turco, y no sobre un modelo base extranjero reajustado. El modelo cuenta con 148,9 millones de parámetros y mantiene una representación a nivel de token proyectada de 768 a 128 dimensiones, en lugar de un único vector por texto.
 
-El modelo parte de MoganBERT-Embed, un encoder ModernBERT entrenado desde cero sobre un corpus íntegramente turco (no es un ajuste fino de un base extranjero), y se entrena mediante destilación KL desde el cross-encoder `bge-reranker-v2-m3`. Las consultas se rellenan con `[MASK]` hasta 32 tokens y los documentos se codifican hasta 512 tokens.
+La relevancia del modelo radica en que ofrece recuperación neuronal de calidad tipo ColBERT sin depender de representaciones bilingües o multilingües entrenadas con predominio del inglés. Las consultas se rellenan con `[MASK]` hasta 32 tokens y los documentos se codifican hasta 512 tokens, puntuando mediante MaxSim. Fue entrenado por destilación KL de un cross-encoder (bge-reranker-v2-m3) sobre 1 positivo y 7 negativos duros minados.
 
-Su relevancia práctica es doble: cubre un hueco poco atendido (retrieval multi-vector de calidad en turco, un idioma con menos recursos que el inglés) y ofrece un pipeline de producción claro en dos etapas, con MoganBERT-Embed generando candidatos y este modelo reordenándolos. El autor publica resultados zero-shot sobre el benchmark TurkColBERT con el pipeline oficial (índice PLAID y MaxSim exacto), lo que permite comparar sin contaminación de entrenamiento.
+La versión del autor subraya un uso en producción de dos etapas: generación de candidatos con MoganBERT-Embed y reordenación con este modelo, dado que el índice multi-vector es decenas de veces mayor que un índice denso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ModernBERT con cabeza multi-vector de interacción tardía (ColBERT); proyección 768→128 y scoring MaxSim |
-| Parametros totales | 148.768.512 (148,9 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 512 tokens para documentos y 32 tokens para consultas (las consultas se rellenan con `[MASK]`); la ventana máxima del encoder base no se especifica en la información disponible |
-| Tipos de cuantizacion | No disponible; el repositorio solo publica pesos en safetensors |
-| Idiomas soportados | Turco (tr), monolingüe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamaño del repositorio: 0,6 GB) |
-
-Otros datos: `library_name` PyLate, `pipeline_tag` sentence-similarity, modelo base `moganai/MoganBERT-Embed`, etiquetas de compatibilidad con `text-embeddings-inference` y endpoints. 87 descargas y 4 likes en el momento de la consulta (creado el 27 de agosto de 2026, actualizado el 24 de septiembre de 2026).
+| Arquitectura | ModernBERT (encoder transformer) con proyeccion 768→128 y puntuacion MaxSim (late interaction / ColBERT multi-vector) |
+| Parametros totales | 148.768.512 (~148,9M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens para documentos; consultas rellenadas a 32 tokens con `[MASK]` |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | turco (tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder ModernBERT monolingüe en turco con el esquema ColBERT de interacción tardía: el encoder produce un embedding por token de 768 dimensiones que se proyecta a 128 dimensiones; la similitud consulta-documento se calcula con MaxSim, es decir, para cada token de la consulta se toma el máximo producto escalar contra los tokens del documento y se suman esos máximos. Las consultas se limitan a 32 tokens y los documentos a 512. Frente a un retriever denso de un solo vector, esta representación conserva granularidad léxica y semántica a nivel de token, a costa de un índice mucho mayor.
+El modelo se basa en un encoder ModernBERT inicializado desde MoganBERT-Embed (149M parámetros) y adaptado a recuperación multi-vector con interacción tardía. Cada texto se representa mediante vectores por token, proyectados de 768 a 128 dimensiones y puntuados con MaxSim. Las consultas se rellenan a 32 tokens con `[MASK]` y los documentos admiten hasta 512 tokens.
 
-El entrenamiento consiste en una destilación KL de una sola época desde el cross-encoder `bge-reranker-v2-m3`, con 1 positivo y 7 negativos duros minados por consulta, sobre 1×H100. El optimizador usa dos grupos de parámetros con tasas distintas —1e-5 para el encoder y 1e-4 para la proyección— porque la proyección parte de inicialización aleatoria mientras que el encoder ya está preentrenado. Los datos de entrenamiento son pares título→pasaje extraídos del corpus de preentrenamiento de MoganAI más dos conjuntos turcos de retrieval basados en preguntas. Los pasajes se dividen en el dominio de caracteres respetando límites de frase (en lugar de decodificar listas de tokens truncadas). Los negativos se minan en el espacio de embeddings de MoganBERT-Embed y se filtran con tres reglas simultáneas: descartar los 10 mejores, descartar candidatos que comparten el identificador de grupo de la consulta y descartar cualquier candidato con coseno superior a 0,95. La máscara de grupo es relevante porque un segundo pasaje del mismo documento puntúa alto para el mismo título sin ser un negativo real.
+El entrenamiento consistió en una única época de destilación KL desde el cross-encoder `bge-reranker-v2-m3`, con 1 positivo y 7 negativos duros minados, sobre 1×H100. Se usaron dos grupos de parámetros con tasas distintas: 1e-5 para el encoder y 1e-4 para la proyección, al iniciarse esta última de forma aleatoria. Los datos proceden de pares título→pasaje extraídos del corpus de preentrenamiento del autor más dos conjuntos de recuperación turcos basados en preguntas. Los pasajes se dividieron en el dominio de caracteres en fronteras de frase. Los negativos se minaron en el espacio de MoganBERT-Embed y se filtraron con tres reglas simultáneas: descartar el top 10, eliminar candidatos con el mismo identificador de grupo que la consulta y descartar todo lo que superase 0,95 de coseno.
 
 ## Capacidades
 
-- Recuperación de información en turco mediante representación multi-vector y scoring MaxSim, con codificación asimétrica de consultas (32 tokens) y documentos (hasta 512 tokens).
-- Generación de candidatos en índices PLAID, con búsqueda exacta MaxSim sobre los vectores almacenados.
-- Reordenación (reranking) de listas de candidatos previamente recuperadas por un retriever denso, mediante `pylate.rank.rerank`.
-- Búsqueda semántica tolerante a reformulaciones y a variaciones morfológicas propias del turco (lengua aglutinante), gracias a la representación a nivel de token.
-- Integración con el ecosistema PyLate y con `sentence-transformers` para pipelines de embeddings.
-- Compatibilidad declarada con `text-embeddings-inference` y con endpoints gestionados.
-- No dispone de modo de razonamiento (thinking), tool calling, capacidades de agente, visión ni audio: es exclusivamente un modelo de representación y recuperación de texto.
+- Recuperación y reordenación de información en turco mediante representación multi-vector (ColBERT) y puntuación MaxSim.
+- Encodificación por token con vectores proyectados de 128 dimensiones.
+- Búsqueda sobre índices PLAID mediante la librería PyLate.
+- Reordenación de candidatos con `pylate.rank.rerank` tras una etapa de generación de candidatos.
+- Compatibilidad con la pipeline `sentence-similarity` y con `text-embeddings-inference`.
+- Relleno de consultas a 32 tokens con `[MASK]` para alinear la entrada en recuperación.
+- No dispone de capacidades generativas, de tool calling, de agentes ni multimodales.
 
 ## Casos de uso
 
-- **RAG sobre documentación corporativa en turco**: usar MoganBERT-Embed para recuperar los 100 primeros candidatos de un índice denso y Mogan-ColBERT-TR para reordenarlos con MaxSim. Es el despliegue que el propio autor recomienda, porque evita el coste de mantener un índice multi-vector completo sobre todo el corpus.
-- **Búsqueda semántica en comercio electrónico turco**: indexar descripciones de producto y títulos para resolver consultas coloquiales ("kışlık mont kadın") contra catálogos con vocabulario heterogéneo, aprovechando que el modelo fue entrenado sobre pares título→pasaje.
-- **Atención al cliente y bases de conocimiento/FAQ**: dado un corpus de artículos de ayuda en turco, recuperar el artículo relevante para una consulta de usuario y alimentar un generador de respuestas; el componente de recuperación es el que determina la precisión final del sistema.
-- **Búsqueda jurídica o administrativa**: localizar artículos, cláusulas o expedientes relevantes en repositorios largos en turco, donde los términos exactos importan y la coincidencia a nivel de token aporta ventaja frente a un único vector.
-- **Búsqueda académica y de literatura técnica turca**: consultar tesis, resúmenes y artículos indexados, con reranking sobre los resultados de un primer recuperador.
-- **Deduplicación y agrupación de documentos**: comparar documentos entre sí con MaxSim para detectar duplicados casi idénticos o versiones solapadas de un mismo texto; el filtrado por coseno superior a 0,95 usado en el entrenamiento es una heurística directamente reutilizable.
-- **Evaluación y ajuste de pipelines de retrieval turcos**: al publicar resultados zero-shot con un pipeline reproducible (índice PLAID, MaxSim exacto, `document_length=300`, `k=100`), sirve como línea base para comparar nuevos retrievers en turco.
+- Buscador documental en turco: desplegar como reordenador de segunda etapa en una arquitectura candidato→rerank, usando un modelo denso para recuperar los primeros cientos de documentos y este modelo para afinarlos con MaxSim.
+- Asistente de FAQ web en turco: codificar la base de preguntas frecuentes con `is_query=False` y consultar con `is_query=True`, obteniendo vectores por token que capturan coincidencias léxicas finas que un embedding denso suele perder.
+- Recuperación en bases jurídicas turcas: la segmentación en fronteras de frase y la representación token a token ayudan cuando los términos clave aparecen dispersos en pasajes técnicos.
+- Reranking en e-commerce turco: reordenar resultados de búsqueda de productos combinando título y descripción, con la ventaja del emparejamiento por token frente a un único vector.
+- Investigación académica en IR turca: modelo base para reproducir el benchmark TurkColBERT con la pipeline oficial (PLAID, MaxSim exacto, `document_length=300`, `k=100`).
+- Indexación de archivos internos: aplicar un pipeline de dos etapas (MoganBERT-Embed para candidatos, Mogan-ColBERT-TR para reordenar) controlando el coste de almacenamiento del índice multi-vector.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados sobre TurkColBERT con el pipeline oficial (índice PLAID, MaxSim exacto, `document_length=300`, `k=100`). Ninguno de los cinco conjuntos de datos aparece en el pool de entrenamiento, por lo que los resultados son zero-shot. La benchmark evalúa a `document_length=300` mientras que el modelo se entrenó a 512, de modo que el autor los describe como una cota inferior.
+Resultados publicados por el autor en TurkColBERT con la pipeline oficial (índice PLAID, MaxSim exacto, `document_length=300`, `k=100`), promediados sobre los cinco conjuntos, todos ellos fuera del corpus de entrenamiento (zero-shot):
 
-| Metrica (media de 5 datasets) | Valor |
+| Metrica (media de 5 conjuntos) | Valor |
 |---|---|
 | nDCG@10 | 31,81 |
 | nDCG@100 | 35,53 |
 | Recall@100 | 56,98 |
 | mAP | 25,13 |
 
-No se han publicado en la información disponible los resultados desglosados por dataset ni comparaciones numéricas directas contra otros modelos en la misma tabla. Tampoco se han proporcionado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K), que además no aplican a un modelo de retrieval.
+El benchmark evalúa con `document_length=300` mientras el modelo se entrenó con 512, por lo que el autor indica que estos valores son un límite inferior. No se publican resultados comparativos de MMLU, HumanEval ni GSM8K (no aplicables a un modelo de recuperación).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: con 148,9 M de parámetros, los pesos ocupan aproximadamente 595 MB en fp32 y 298 MB en fp16/bf16. Sumando activaciones y overhead del runtime, cabe holgadamente en 2-4 GB de VRAM.
-- GPU recomendadas: entra en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, e incluso iGPU o CPU para volúmenes pequeños). Para indexación masiva o reranking a gran escala, una A100 o H100 acelera el proceso, pero no son necesarias.
-- El entrenamiento documentado se realizó en 1×H100, lo que da idea del coste si se quiere reproducir la destilación.
-- Opciones de despliegue: PyLate (`pylate.models.ColBERT`, `pylate.indexes.PLAID`, `pylate.retrieve.ColBERT`, `pylate.rank.rerank`), `sentence-transformers` y `text-embeddings-inference` (compatibilidad declarada). No se mencionan pesos GGUF, por lo que el despliegue con llama.cpp u Ollama no está soportado tal cual.
-- Almacenamiento del índice: un índice multi-vector es "decenas de veces mayor" que uno denso, según la model card. Como referencia aritmética, 512 tokens × 128 dimensiones = 65.536 valores por documento, aproximadamente 128 KB por documento en fp16 antes de la compresión que aplica PLAID; el índice completo puede reducirse notablemente con cuantización de centroides y poda.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 148,9M parámetros en fp16 el peso ronda los 0,3 GB, pero la memoria real depende del tamaño de lote y de la longitud de documentos (hasta 512 tokens por documento).
+- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM en fp16 para tareas de codificación por lotes pequeños; el autor entrenó en 1×H100 para el ajuste completo, pero la inferencia es ligera.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna (por ejemplo RTX 3060 o superior) para inference; el índice multi-vector es la limitación principal, no el modelo.
+- Opciones de despliegue: PyLate (anotación `ColBERT`), `text-embeddings-inference` (endpoints compatibles), y uso de índice PLAID. No se indica soporte de llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles. El autor advierte que el índice multi-vector es decenas de veces mayor que uno denso, lo que afecta a memoria y velocidad de búsqueda sobre grandes colecciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / uso | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mogan-ColBERT-TR | 148,9 M | 32 tokens consulta, 512 tokens documento | Multi-vector, interacción tardía | Apache-2.0 | Hugging Face (PyLate) |
-| MoganBERT-Embed | 149 M | Embeddings de un solo vector | Denso | no disponible en la información proporcionada | Hugging Face |
-| MoganBERT-TR | 149,4 M | Encoder base | Encoder | no disponible en la información proporcionada | Hugging Face |
-| bge-reranker-v2-m3 | No disponible en la información proporcionada | Cross-encoder de reranking | Cross-encoder | no disponible en la información proporcionada | Referenciado en la model card como docente |
+| Mogan-ColBERT-TR | 148,9M | 512 (documentos) / 32 (consultas) | ColBERT multi-vector, turco | Apache 2.0 | Hugging Face (moganai) |
+| MoganBERT-Embed | 149M | no disponible | Embedding denso, turco | Apache 2.0 | Hugging Face (moganai) |
+| TurkColBERT (referencia del benchmark) | no disponible | no disponible | ColBERT multi-vector, turco | no disponible | no disponible |
 
-Los tres primeros modelos pertenecen a la misma familia MoganBERT y comparten escala de parámetros; la diferencia es el tipo de representación (encoder base, denso de un vector y multi-vector de interacción tardía). No se dispone de valores de benchmark comparativos entre ellos en la información proporcionada, ni de resultados de otros retrievers multi-vector en turco para establecer una comparación numérica.
+No se dispone en la información proporcionada de resultados comparativos frente a TurkColBERT ni de otros modelos ColBERT turcos; los benchmarks del autor solo indican la media sobre TurkColBERT sin desglose por modelo rival.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe en turco: no se ha entrenado ni evaluado para otros idiomas, por lo que su uso fuera del turco no está respaldado.
-- Sesgos conocidos: no disponible. El modelo hereda los sesgos del corpus de preentrenamiento de MoganBERT-Embed y de los datos de destilación, pero no se documenta un análisis específico de sesgos.
-- Riesgo de alucinación: el modelo no genera texto, por lo que no alucina contenido; el riesgo se traslada al generador que consuma sus resultados si la recuperación falla.
-- La representación multi-vector implica un índice mucho mayor que el de un retriever denso (decenas de veces, según el autor), con el consiguiente coste de almacenamiento, memoria y tiempo de indexación. El propio autor recomienda un esquema de dos etapas en producción.
-- Los resultados publicados son una cota inferior: se evaluó a `document_length=300` aunque el entrenamiento fue a 512 tokens, de modo que el rendimiento real con documentos de hasta 512 tokens puede ser superior, pero no está cuantificado.
-- Las consultas se truncan o rellenan a 32 tokens; consultas más largas pueden perder información respecto a la codificación completa.
-- Uso comercial: la licencia Apache-2.0 lo permite sin restricciones adicionales conocidas, pero conviene verificar las condiciones de los datos de entrenamiento y del corpus propietario de MoganAI, no detalladas en la información disponible.
-- El identificador arXiv citado en las etiquetas (`arxiv:2608.26344`) y las fechas del repositorio son posteriores a la fecha de consulta habitual; conviene verificar la disponibilidad del paper antes de citarlo.
-- No se especifican tasas de latencia, throughput ni límites de batch recomendados, por lo que el dimensionado de producción debe medirse empíricamente.
+- Sesgos: no se documentan sesgos específicos; al ser un modelo entrenado sobre un corpus turco, puede heredar sesgos de ese corpus.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de recuperación, pero la calidad de los resultados depende de la cobertura del índice; modelos fuera de dominio no están medidos.
+- Idioma: únicamente turco, según la model card y los metadatos; no hay capacidades multilingües declaradas.
+- Restricción de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la atribución y el tipo de distribución del repo al integrarlo.
+- Caveat de producción: el índice multi-vector (PLAID) es decenas de veces más grande que un índice denso; el autor recomienda explícitamente el pipeline de dos etapas (MoganBERT-Embed para candidatos + Mogan-ColBERT-TR para reordenar) en producción.
+- Los resultados del benchmark se obtuvieron con `document_length=300` frente a los 512 tokens de entrenamiento, lo que implica un margen de mejora no medido.
+- No se informa de cuantizaciones disponibles ni de soporte de vLLM/Ollama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/moganai/Mogan-ColBERT-TR
-- Paper (según las etiquetas de la model card): https://huggingface.co/papers/2608.26344
-- Blog del autor: https://moganai.github.io/
-- Colección de modelos MoganBERT: https://huggingface.co/collections/moganai/moganbert
-- Modelo base: https://huggingface.co/moganai/MoganBERT-Embed
-- Encoder base de la familia: https://huggingface.co/moganai/MoganBERT-TR
-- Cross-encoder docente referenciado en la model card: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Librería PyLate (instalación: `pip install -U pylate`)
-- Benchmark TurkColBERT: referenciado en la model card, no se ha proporcionado URL en la información disponible
-- Repositorio de la librería PyLate: no se ha proporcionado URL en la información disponible
+- Modelo base MoganBERT-Embed: https://huggingface.co/moganai/MoganBERT-Embed
+- Encoder base MoganBERT-TR: https://huggingface.co/moganai/MoganBERT-TR
+- Artículo: https://huggingface.co/papers/2608.26344
+- Colección MoganBERT: https://huggingface.co/collections/moganai/moganbert
+- Página del modelo en moganai.com: https://moganai.com/en/models/mogan-colbert-tr

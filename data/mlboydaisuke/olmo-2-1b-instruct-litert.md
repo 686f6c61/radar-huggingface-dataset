@@ -2,106 +2,106 @@
 
 ## Resumen
 
-OLMo-2-1B-Instruct-LiteRT es una conversión del modelo allenai/OLMo-2-0425-1B-Instruct de AllenAI al formato LiteRT-LM (`.litertlm`), empaquetado por el usuario mlboydaisuke para inferencia on-device con el runtime LiteRT-LM de Google. El objetivo es llevar un modelo de lenguaje de 1B parámetros al bolsillo: el bundle pesa aproximadamente 0,93 GB y se ha verificado su funcionamiento en un iPhone 17 Pro, además de en GPUs Metal de la serie M de Apple.
+OLMo-2-1B-Instruct-LiteRT es una conversion del modelo allenai/OLMo-2-0425-1B-Instruct al formato LiteRT-LM (`.litertlm`) para inferencia on-device, realizada por el usuario mlboydaisuke con el conversor oficial `litert-torch` de Google. El objetivo es llevar la familia OLMo-2 de AllenAI, completamente abierta (pesos, datos y codigo de entrenamiento bajo Apache-2.0), a dispositivos moviles y equipos de escritorio mediante el runtime LiteRT-LM, el mismo motor que usa la coleccion oficial `litert-community/*`.
 
-La conversión utiliza el exportador oficial `litert-torch` sin parches propios. La receta de cuantización es int4 por bloques de 32 con clipping óptimo OCTAV simétrico y embeddings en INT8, con cómputo entero. El contexto de la caché KV está fijado en 4096 tokens y el bundle incluye tokenizador y plantilla de prompt en formato Tülu nativo de OLMo-2.
+Con 1.000 millones de parametros en una arquitectura transformer decoder-only, el modelo se cuantiza a pesos int4 mediante blockwise (bloque 32) con recorte optimo OCTAV y embedding en INT8, produciendo un unico archivo `model.litertlm` de aproximadamente 0,93 GB. La ventana de contexto del KV cache es de 4096 tokens. El bundle incluye tokenizer y plantilla de prompt en formato Tulu (`<|user|>` / `<|assistant|>`, token de parada `<|endoftext|>`), por lo que no hacen falta ficheros adicionales.
 
-El interés actual radica en la combinación de una licencia Apache-2.0 totalmente abierta (pesos, datos y código de entrenamiento del modelo base) con un formato ejecutable en dispositivos móviles y de escritorio. Es una opción realista para aplicaciones de texto en local sin conexión, con un coste de calidad medido y documentado frente a la referencia en bf16.
+Su relevancia practica es que permite ejecutar un modelo de chat instructivo de 1B en un telefono (verificado en iPhone 17 Pro) y en macOS/Linux/Windows, incluyendo un servidor local con API compatible con OpenAI, con una velocidad de decodificacion de ~24 tok/s en iPhone 17 Pro y ~138 tok/s en Mac M-series con GPU Metal.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Olmo2ForCausalLM), post-norm reordenada con QK-norm |
-| Parámetros totales | 1B (modelo base allenai/OLMo-2-0425-1B-Instruct) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (caché KV) |
-| Tipos de cuantización | int4 por bloques (bloque 32) + OCTAV, simétrico; embeddings INT8; cómputo entero |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Olmo2ForCausalLM, QK-norm, post-norm reordenada) |
+| Parametros totales | 1B (base: allenai/OLMo-2-0425-1B-Instruct) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 (KV cache) |
+| Tipos de cuantizacion | int4 blockwise (bloque 32) + OCTAV con clipping optimo, simetrica; embedding en INT8; computo entero |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM, ~0,93 GB); modelo base en safetensors |
+| Formato de pesos | LiteRT-LM (`.litertlm`, ~0,93 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only de la familia OLMo-2 de AllenAI. La conversión a LiteRT-LM aprovecha el conversor estándar sin código personalizado: la QK-norm y la post-norm reordenada de OLMo-2 se traducen a operaciones genéricas del runtime. La cuantización aplicada es int4 con bloques de 32 elementos y clipping óptimo OCTAV simétrico, mientras que la capa de embeddings se mantiene en INT8. El cómputo resultante es puramente entero, lo que permite ejecución eficiente en aceleradores móviles y GPUs integradas.
+El modelo base es OLMo-2-0425-1B-Instruct de AllenAI, un transformer decoder-only con normalizacion QK y post-norm reordenada. Segun la model card, el conversor oficial `litert-torch` (`export_hf`) soporta `Olmo2ForCausalLM` sin codigo personalizado: QK-norm y la post-norm reordenada se traducen a operaciones genericas. El modelo convertido no ha sido reentrenado; se trata de una cuantizacion del modelo base, con relacion `base_model_relation: quantized`.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de alineación (RLHF/DPO) del modelo base. La model card sí documenta una corrección posterior del tokenizador embebido: la versión inicial llevaba el pre-tokenizador por defecto de GPT-2 en lugar de la regex propia del modelo, lo que provocaba diferencias de segmentación en los marcadores de rol (`<|user|>\n` y `<|assistant|>\n` diferían en 3 tokens por turno). Desde el 30 de agosto de 2026 el bundle incorpora el `tokenizer.json` upstream byte a byte, sin cambios en los pesos.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base OLMo-2. La conversion aplica un recipe int4 blockwise (bloque 32) + OCTAV y embedding INT8. La unica innovacion tecnica documentada en esta ficha es el formato `.litertlm`, que empaqueta tokenizer y plantilla de prompt junto con los pesos para inferencia on-device; una actualizacion del 2026-08-30 reemplazo la seccion del tokenizer embebido (que llevaba por error el pre-tokenizer por defecto de GPT-2 en lugar de la regex propia del modelo) sin cambiar los pesos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de prompt nativa de OLMo-2 (formato Tülu: `<|user|>` / `<|assistant|>`, token de parada `<|endoftext|>`).
-- Razonamiento aritmético de cadena de pensamiento (chain-of-thought) con respuestas terminadas en estilo `\boxed{}` que finalizan limpiamente en el token de parada.
-- Inferencia on-device completa: el bundle incluye tokenizador y plantilla, sin necesidad de ficheros auxiliares.
-- Ejecución en Android mediante la app Google AI Edge Gallery (importación directa desde Hugging Face desde la versión 1.0.16) o mediante la API Kotlin `com.google.ai.edge.litertlm:litertlm-android` para integración en apps propias.
-- Ejecución en escritorio (macOS, Linux, Windows) mediante la CLI oficial LiteRT-LM, incluyendo un servidor local compatible con la API de OpenAI.
-- Selección de backend CPU o GPU en el runtime.
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Generacion de texto para chat instructivo (pipeline `text-generation`), con plantilla Tulu nativa.
+- Razonamiento aritmetico y resolucion de problemas matematicos basicos (medido en GSM8K).
+- Conversacion multi-turno acotada a 4096 tokens de contexto.
+- Ejecucion on-device en Android (via Google AI Edge Gallery o API Kotlin de LiteRT-LM) y en escritorio (CLI de LiteRT-LM, macOS/Linux/Windows).
+- Servidor local con API compatible con OpenAI mediante `litert-lm serve`.
+- Soporte de backend CPU y GPU en el runtime LiteRT-LM.
+- No consta soporte de tool calling, function calling, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de texto sin conexión en aplicaciones móviles: el bundle de 0,93 GB cabe en un teléfono de 8 GB y se ejecuta con la API Kotlin de LiteRT-LM, lo que permite ofrecer chat local sin enviar datos a servidores externos.
-- Prototipado rápido en Android con Google AI Edge Gallery: la importación directa desde Hugging Face en la versión 1.0.16 o superior permite evaluar el modelo en minutos sin ordenador ni `adb`, útil para validar la viabilidad de una idea antes de invertir en desarrollo.
-- Servidor local compatible con OpenAI para desarrollo y pruebas: `litert-lm serve` expone una API que permite apuntar clientes existentes al modelo sin modificar el código de la aplicación, adecuado para entornos de desarrollo con requisitos de privacidad.
-- Aplicaciones de escritorio con GPU integrada: en Macs de la serie M el modelo alcanza aproximadamente 138 tok/s con backend Metal, suficiente para interfaces de chat interactivas o generación de texto en herramientas ofimáticas locales.
-- Educación y demostraciones de IA on-device: el modelo sirve para ilustrar en talleres y cursos cómo funciona la cuantización int4 y el despliegue en edge, con métricas reproducibles de velocidad y calidad documentadas en la model card.
-- Evaluación de la degradación por cuantización en modelos pequeños: la comparación publicada entre bf16 (72,0 % en GSM8K) e int4 (63,0 %) permite estudiar el coste de la cuantización agresiva en modelos de 1B frente a alternativas int8 (65 % con un 60 % más de tamaño).
-- Procesamiento de texto por lotes en dispositivos de bajos recursos: con un footprint de aproximadamente 1,2 GB en memoria, el modelo puede ejecutarse en paralelo con otras aplicaciones en hardware modesto para tareas de resumen o clasificación.
+- Asistente de chat offline en Android: distribucion del archivo `model.litertlm` y uso en Google AI Edge Gallery para conversaciones privadas sin red, gracias a los 4096 tokens de contexto y a un footprint de ~1,2 GB.
+- Integracion en aplicaciones Android propias: usando la API Kotlin `com.google.ai.edge.litertlm:litertlm-android` para asistentes embebidos, ayuda contextual o resumen de notas en dispositivos con 8 GB de RAM.
+- Prototipado de servicios locales con API compatible OpenAI: despliegue con `litert-lm serve` en portatiles para pruebas de integracion con clientes que esperan la API de OpenAI antes de migrar a un modelo mayor.
+- Automatizacion de tareas de razonamiento aritmetico ligero: resolucion de problemas como los de GSM8K en entornos sin conexion, con expectativa de ~63 % de acierto en este formato cuantizado.
+- Herramientas de escritorio en Mac M-series: generacion de texto interactiva a ~138 tok/s para asistencia de redaccion o autocompletado en terminal.
+- Demos educativas y de investigacion: estudio de cuantizacion int4 en modelos de 1B y de pipelines de conversion `litert-torch`, con el modelo y el proceso completamente reproducibles bajo Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre GSM8K (n=100, greedy, 0-shot chain-of-thought, prompt y extracción de respuesta idénticos en todas las filas):
+GSM8K (n=100, greedy, 0-shot chain-of-thought, mismo prompt y extraccion de respuesta para todas las filas):
 
-| Configuración | GSM8K |
+| Configuracion | GSM8K |
 |---|---|
 | bf16 (referencia) | 72,0 % |
-| LiteRT int4 (BOCTAV4, este modelo) | 63,0 % |
+| Este modelo: LiteRT int4 (blockwise + OCTAV) | 63,0 % |
 
-No se han publicado resultados de otros benchmarks (MMLU, HumanEval, etc.) en la información disponible.
+La model card senala que un build int8 solo recupera ~2 puntos (65 %) frente a un 60 % adicional de tamano, por lo que int4 se distribuye como el mejor compromiso tamano/calidad para on-device. No hay resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
 
-Métricas de velocidad documentadas por el autor:
+Rendimiento de inferencia:
 
-| Plataforma | Decodificación | Carga | Footprint |
-|---|---|---|---|
-| iPhone 17 Pro | ~24 tok/s | 5,2 s | ~1,2 GB |
-| Mac serie M (GPU Metal) | ~138 tok/s | no disponible | no disponible |
+| Plataforma | Velocidad de decodificacion | Notas |
+|---|---|---|
+| iPhone 17 Pro | ~24 tok/s | Carga en 5,2 s, footprint ~1,2 GB |
+| Mac M-series (GPU Metal) | ~138 tok/s | Backend GPU de LiteRT-LM |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 1,2 GB de footprint en inferencia; el fichero en disco ocupa ~0,93 GB.
-- Cabe en GPUs de consumo y en teléfonos: verificado en iPhone 17 Pro y en GPUs Metal de la serie M; el autor indica que cabe holgadamente en un teléfono de 8 GB.
-- GPUs de datacenter (A100, H100): no documentadas en la información disponible; el modelo está orientado a edge, no a servidores de altas prestaciones.
-- Opciones de despliegue: runtime LiteRT-LM (CLI `litert_lm_main` en escritorio y Android), app Google AI Edge Gallery para Android, API Kotlin `litertlm-android` para integración en apps, y servidor local compatible con OpenAI mediante `litert-lm serve`.
-- Backends: CPU y GPU (Metal en Mac).
-- Latencia y throughput: ~24 tok/s en iPhone 17 Pro y ~138 tok/s en Mac serie M con GPU Metal; carga de 5,2 s en iPhone 17 Pro.
-- Advertencia operativa: las versiones 0.14.0 a 0.19.2 de la CLI (y la nightly 0.20.0.dev20261112) pueden conservar descargas incompletas en `~/.litert-lm/cache/huggingface/mlboydaisuke/OLMo-2-1B-Instruct-LiteRT/` e importarlas sin comprobar el tamaño, provocando errores de bus o mensajes `too large for file size`; la solución es borrar el fichero en caché y repetir `import`. Lo mismo aplica a importaciones realizadas antes del 30 de agosto de 2026 (05:48 UTC), que conservan la versión anterior del bundle.
+- VRAM/RAM: el archivo pesa ~0,93 GB y el footprint en ejecucion se mide en ~1,2 GB en iPhone 17 Pro; cabe en telefonos con 8 GB de RAM.
+- GPU: verificada en GPU Metal de Apple M-series y en el chip de iPhone 17 Pro; el runtime LiteRT-LM ofrece backend CPU como alternativa.
+- Consumer GPU: si, en cualquier GPU o sistema con al menos ~1,5 GB de memoria disponible; no se ha verificado en RTX/A100/H100 en la informacion disponible.
+- Despliegue: LiteRT-LM (CLI `litert_lm_main`, paquete `litert-lm` de pip, API Kotlin `litertlm-android`, app Google AI Edge Gallery). No consta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: ~24 tok/s en iPhone 17 Pro (carga 5,2 s) y ~138 tok/s en Mac M-series con GPU.
+- Advertencia operativa: el CLI `litert-lm` (0.14.0 a 0.19.2 y nightly 0.20.0.dev20261112) puede conservar descargas incompletas en `~/.litert-lm/cache/huggingface/`; si aparece un bus error o un log con `too large for file size`, hay que borrar el archivo cacheado y repetir `import`. Si se importo antes del 2026-08-30 (05:48 UTC), hay que borrar la copia cacheada para obtener la version con el tokenizer corregido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Calidad documentada |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| OLMo-2-1B-Instruct-LiteRT (este) | 1B | 4096 | `.litertlm`, LiteRT-LM, edge | Apache-2.0 | GSM8K 63,0 % (int4), 72,0 % (bf16) |
-| OLMo-2-0425-1B-Instruct (base) | 1B | no disponible | safetensors, servidores y frameworks estándar | Apache-2.0 | GSM8K 72,0 % (bf16) |
-| Modelos `litert-community/*` | no disponible | no disponible | `.litertlm`, LiteRT-LM | no disponible | no disponible |
+| OLMo-2-1B-Instruct-LiteRT (este) | 1B | 4096 | `.litertlm` int4 | Apache-2.0 | GSМ8K 63 % int4, 72 % bf16; ~24 tok/s iPhone, ~138 tok/s Mac |
+| allenai/OLMo-2-0425-1B-Instruct (base) | 1B | No disponible en esta ficha | safetensors bf16 | Apache-2.0 | Referencia sin cuantizar, GSM8K 72 % |
+| Otras conversiones LiteRT-LM de la coleccion `litert-community/*` | No disponible | No disponible | `.litertlm` | No disponible | Mismo runtime y formato |
 
-La comparación con alternativas de terceros de la misma categoría (modelos de 1B en formato edge) no está disponible en la información proporcionada.
+No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones de modelos alternativos de 1B para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Degradación por cuantización: la receta int4 pierde aproximadamente 9 puntos en GSM8K frente a bf16 (63,0 % frente a 72,0 %); un build int8 solo recupera unos 2 puntos (65 %) con un 60 % más de tamaño, según el autor.
-- Contexto limitado: la caché KV está fijada en 4096 tokens, insuficiente para documentos largos o conversaciones muy extensas.
-- Idiomas soportados no documentados: no hay información sobre cobertura multilingüe; el uso en castellano no está verificado en la model card.
-- Riesgo de alucinación: inherente a un modelo de 1B parámetros; no se han publicado evaluaciones de factualidad ni de sesgos.
-- Historial de tokenizador defectuoso: las versiones anteriores al 30 de agosto de 2026 segmentaban mal los marcadores de rol; cualquier copia importada antes de esa fecha debe regenerarse.
-- Fallos de importación documentados en la CLI de LiteRT-LM (versiones 0.14.0 a 0.19.2 y nightly 0.20.0.dev20261112) por descargas incompletas no verificadas.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar las condiciones del modelo base allenai/OLMo-2-0425-1B-Instruct.
-- Madurez del ecosistema: el formato `.litertlm` y el runtime LiteRT-LM son recientes y con cambios frecuentes; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Alucinacion: modelo de 1B; la model card espera respuestas coherentes pero no garantiza fiabilidad factual. No usar como fuente de verdad sin verificacion.
+- Perdida de calidad por cuantizacion: int4 a 1B cuesta ~9 puntos en GSM8K frente a bf16 (63 % vs 72 %); modelos pequenos absorben peor el redondeo int4 que modelos de 3B o mas.
+- Contexto limitado a 4096 tokens; no apto para documentos largos sin chunking.
+- Idiomas soportados no declarados en esta ficha; no se garantiza cobertura multilingue amplia.
+- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion con las condiciones de la licencia; el modelo base es de AllenAI.
+- Sin tool calling, agentes, vision ni modo de razonamiento extendido documentados.
+- Dependencia de un runtime especifico (LiteRT-LM); no es directamente usable con vLLM, llama.cpp u Ollama.
+- Problemas conocidos del tooling: descargas incompletas en cache del CLI `litert-lm` y tokenizer defectuoso en importaciones anteriores al 2026-08-30.
+- La model card cita etiquetas think solo como referencia general; la plantilla nativa del bundle es Tulu (`<|user|>` / `<|assistant|>`).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/OLMo-2-1B-Instruct-LiteRT
+- Hugging Face: https://huggingface.co/mlboydaisuke/OLMo-2-1B-Instruct-LiteRT
 - Modelo base: https://huggingface.co/allenai/OLMo-2-0425-1B-Instruct
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Conversor litert-torch: https://github.com/google-ai-edge/litert
-- App Google AI Edge Gallery: https://github.com/google-ai-edge/gallery
-- Releases de la app Gallery: https://github.com/google-ai-edge/gallery/releases
-- Guía de importación de modelos locales: https://github.com/google-ai-edge/gallery/wiki/6.-Importing-Local-Models-(optional)
+- LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- LiteRT-LM CLI (repositorio): https://github.com/google-ai-edge/LiteRT-LM
+- litert-torch: https://github.com/google-ai-edge/litert-torch
+- Google AI Edge Gallery: https://github.com/google-ai-edge/gallery
+- Releases de Google AI Edge Gallery: https://github.com/google-ai-edge/gallery/releases
+- Guia de importacion de modelos locales (Gallery): https://github.com/google-ai-edge/gallery/wiki/6.-Importing-Local-Models-(optional)

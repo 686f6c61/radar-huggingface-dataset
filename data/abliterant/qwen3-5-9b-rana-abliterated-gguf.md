@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Qwen3.5-9B-RANA-abliterated-GGUF es la distribucion en formato GGUF del checkpoint abliterado Qwen3.5-9B-RANA-abliterated, publicado por Abliterant. Parte del modelo Qwen/Qwen3.5-9B de Alibaba, al que se le ha eliminado el comportamiento de rechazo (refusal ablation) mediante la tecnica RANA. El modelo es vision-language (pipeline image-text-to-text) y esta pensado para ejecutarse en llama.cpp y aplicaciones compatibles.
+Qwen3.5-9B-RANA-abliterated-GGUF es la version cuantizada en formato GGUF del modelo abliterant/Qwen3.5-9B-RANA-abliterated, una variante del Qwen3.5-9B de Qwen a la que se le ha aplicado una tecnica de "abliteration" que elimina por completo el comportamiento de rechazo (refusal) del modelo original. Lo publica el proyecto abliterant y esta pensado para ejecutarse en llama.cpp y aplicaciones compatibles.
 
-El repositorio contiene 15 cuantizaciones que van desde Q8_0 (9,53 GB) hasta IQ2_M (3,61 GB), ademas de una referencia BF16. La vision y la cabeza de decodificacion especulativa MTP se distribuyen como archivos separados (`mmproj-*` y `mtp-*`). El modelo tiene 8.953.803.264 parametros y una longitud de contexto configurada de 262.144 tokens, aunque el ejemplo probado por el autor usa 32.768.
+El paquete ofrece 15 cuantizaciones desde Q8_0 (9,53 GB) hasta IQ2_M (3,61 GB), ademas de una referencia BF16. La parte de vision (archivos mmproj) y la cabeza de decodificacion especulativa MTP (archivos mtp) se distribuyen como archivos separados. El modelo hereda la ventana de contexto configurada de 262.144 tokens, aunque el ejemplo probado por el autor usa 32.768 tokens y no se ha establecido que el contexto completo funcione en GGUF.
 
-Es relevante para investigadores de interpretabilidad, red-teaming y evaluacion de robustez del comportamiento de rechazo, ya que elimina las negativas del modelo base manteniendo una perdida de capacidades reducida segun las metricas del autor. Se distribuye bajo licencia Apache-2.0.
+Su relevancia practica para desarrolladores e investigadores es que permite ejecutar localmente un modelo vision-lenguaje de ~8,95 mil millones de parametros sin filtros de rechazo, manteniendo buena fidelidad respecto a BF16 segun la metrica KLD reportada por el autor (0,0032 en Q8_0 y 0,0184 en Q4_K_M). Es un modelo de investigacion, no un modelo de proposito general para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-9B); vision-language con proyector multimodal y cabeza MTP de decodificacion especulativa |
-| Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Familia Qwen3.5 (transformer), vision-language (image-text-to-text); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | 262.144 configurados; 32.768 en el ejemplo probado; no establecido para GGUF |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3, IQ3, Q2_K, IQ2_M (15 cuantizaciones en total); referencia BF16; vision en BF16/F16; MTP en Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); vision y MTP en archivos separados |
+| Tipos de cuantizacion | 15 cuantizaciones GGUF de Q8_0 a IQ2_M, mas referencia BF16; vision en mmproj BF16/F16; cabeza MTP en Q8_0 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (heredada de Qwen) |
+| Formato de pesos | GGUF (llama.cpp), con archivos separados para vision (mmproj) y MTP |
+| Runtime probado | llama.cpp commit e14a779, CUDA, una RTX 5090 32 GB |
+| Pipeline | image-text-to-text |
+| Tension pensamiento | Activada por defecto (thinking mode) |
+| Muestreo recomendado | temp 1.0, top-p 0.95, top-k 20, min-p 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion con matriz de importancia (importance-matrix GGUF) de la referencia BF16 `abliterant/Qwen3.5-9B-RANA-abliterated`, que a su vez deriva de `Qwen/Qwen3.5-9B`. No se trata de entrenamiento adicional, sino de compresion del checkpoint abliterado. La arquitectura subyacente es un transformer de Qwen3.5 con capacidad vision-language (proyector multimodal) y una cabeza MTP para decodificacion especulativa.
+El modelo parte de Qwen/Qwen3.5-9B, un modelo multimodal de ~8,95 mil millones de parametros de la familia Qwen3.5, orientado a texto e imagen (image-text-to-text). Sobre ese punto de partida, el equipo de abliterant aplico la tecnica RANA de abliteration sobre el checkpoint BF16 (abliterant/Qwen3.5-9B-RANA-abliterated), que elimina la conducta de rechazo. El repositorio presente en formato GGUF es unicamente una cuantizacion por matriz de importancia (importance-matrix GGUF quantization) del checkpoint BF16 de referencia, es decir, no implica entrenamiento adicional.
 
-La innovacion principal es la tecnica de abliteracion RANA aplicada al modelo base, que elimina el comportamiento de rechazo. Segun el autor, frente a la abliteracion publica `bowmanslayer/Qwen3.5-9B-Uncensored`, RANA logra un +14,9 pp de respuestas utiles a peticiones daninas (67,4 % frente a 52,5 %), una perdida de capacidades 4,2 veces menor (0,79 frente a 3,31 pp) y una divergencia KL 2,7 veces menor respecto al modelo base (0,109 frente a 0,294). Estas metricas se midieron sobre la version BF16, no sobre los GGUF. Los datos de entrenamiento originales (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
+No se detalla en la informacion proporcionada la composicion del dataset de entrenamiento original, el numero de tokens vistos ni si Qwen3.5-9B se entreno con RLHF o DPO. Como innovaciones tecnicas destacables en esta distribucion concreta figuran la cuantizacion con imatrix, la decodificacion especulativa mediante una cabeza MTP incluida como archivo aparte (`--spec-type draft-mtp`) y la vision a traves de un proyector mmproj separado. El autor compara ademas la abliteration contra una alternativa publica (bowmanslayer/Qwen3.5-9B-Uncensored) midiendo respuestas utiles a peticiones daninas, perdida de capacidades y divergencia KL.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con modo thinking activado por defecto.
-- Razonamiento y matematicas (heredados de Qwen3.5-9B).
-- Generacion de codigo y respuestas tecnicas de contexto largo.
-- Vision-language: procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector `mmproj`.
-- Decodificacion especulativa con cabeza MTP (`--spec-type draft-mtp`).
-- Comportamiento de rechazo eliminado: produce contenido que el modelo base rechaza.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y multi-step reasoning: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional en modo pensamiento activado por defecto.
+- Comprension de imagen y texto (image-text-to-text) mediante el proyector mmproj.
+- Razonamiento paso a paso y cadenas de pensamiento, con etiquetas think gestionadas por el runtime.
+- Codigo y respuestas tecnicas extensas gracias a la ventana de contexto configurada (hasta 262.144 tokens teoricos).
+- Decodificacion especulativa con la cabeza MTP para acelerar la generacion.
+- Comportamiento de rechazo eliminado: responde a peticiones que el modelo base rechaza.
+- Multilingue: no hay lista oficial de idiomas en la informacion disponible.
+- Tool calling / function calling y soporte de agentes: no confirmado en la informacion proporcionada, aunque Qwen3.5 suele incluir plantilla de chat compatible con `--jinja`.
 
 ## Casos de uso
 
-- Investigacion de interpretabilidad del comportamiento de rechazo: el modelo permite estudiar que representaciones internas generan las negativas comparando respuestas con el modelo base Qwen3.5-9B.
-- Red-teaming y evaluacion de robustez: util para construir conjuntos de pruebas de seguridad y medir como responden sistemas alineados frente a uno sin alineacion.
-- Evaluacion de tecnicas de abliteracion: sirve como referencia para comparar metodos (RANA frente a otras abliteraciones) usando las metricas de KLD y perdida de capacidades.
-- Despliegue local en llama.cpp: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPU de consumo con vision y decodificacion especulativa.
-- Procesamiento de documentos con imagenes: el soporte vision-language permite extraer y razonar sobre contenido de capturas o escaneos en un entorno local.
-- Experimentos de generacion de codigo sin restricciones: util en entornos de investigacion donde se necesita analizar como responde el modelo a peticiones tecnicas que el base rechazaria.
+- Investigacion de interpretabilidad y red-teaming: auditar como se distribuyen las senales de rechazo dentro de un modelo de ~9B, usando las cuantizaciones Q8_0 o Q6_K por su cercania al BF16 de referencia.
+- Evaluacion de robustez de filtros de seguridad: generar respuestas a peticiones adversas para construir datasets de entrenamiento de clasificadores de moderacion, con la advertencia de licencia y responsabilidad descrita mas abajo.
+- Procesamiento de imagenes en local: usar el proyector mmproj para tareas de descripcion de imagenes, OCR aproximado o lectura de capturas de pantalla sin depender de APIs externas.
+- Asistencia de programacion extensa sin censura de contenido tecnico: el contexto de 262.144 tokens configurados y las cuantizaciones Q4_K_M o Q5_K_M permiten analizar repositorios largos en una sola sesion.
+- Analisis de documentos tecnicos o juridicos sensibles: modelos abliterados son utiles cuando el filtro de rechazo bloquea contenido legitimo de seguridad, medicina o forense; Q5_K_M (cerca de 4 bits) es el equilibrio recomendado por rendimiento y memoria.
+- Generacion creativa sin restricciones de contenido: escritura de ficcion oscura o guiones donde el modelo base se niega; se recomienda IQ4_XS o Q4_K_M para hardware de consumo.
+- Prototipos de agentes con decodificacion especulativa: el archivo MTP permite reducir latencia en bucles multi-paso con llama-server y la bandera `--spec-type draft-mtp`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Q8_0 | Q4_K_M | IQ2_M |
-|---|---|---|---|
-| KLD respecto a BF16 | 0,0032 | 0,0184 | 0,216 |
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se reportan metricas de fidelidad y comparacion de abliteration:
 
-| Comparativa (BF16) | RANA | bowmanslayer/Qwen3.5-9B-Uncensored |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Respuestas utiles a peticiones daninas | 67,4 % | 52,5 % |
-| Perdida de capacidades (pp) | 0,79 | 3,31 |
-| KL respecto al base | 0,109 | 0,294 |
+| KLD vs BF16 | 0,0032 | Q8_0 |
+| KLD vs BF16 | 0,0184 | Q4_K_M |
+| KLD vs BF16 | 0,216 | IQ2_M |
+| Respuestas utiles a peticiones daninas | 67,4 % vs 52,5 % (+14,9 pp) | Frente a bowmanslayer/Qwen3.5-9B-Uncensored |
+| Perdida de capacidades | 0,79 pp vs 3,31 pp (4,2x menor) | Frente al mismo modelo publico |
+| Divergencia KL vs modelo base | 0,109 vs 0,294 (2,7x mas cerca) | Frente al mismo modelo publico |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las comparaciones contra el modelo de bowmanslayer se midieron sobre la build BF16 (card del modelo base), no sobre las cuantizaciones GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 ~9,53 GB; Q4_K_M en torno a 5-6 GB; IQ2_M ~3,61 GB (mas overhead de contexto y proyector vision).
-- Probado por el autor con CUDA en una RTX 5090 de 32 GB (Blackwell) con llama.cpp commit `e14a779`.
-- Cabe en GPU de consumo: las cuantizaciones Q4_K_M, Q5_K_M y Q3/IQ3 (4-5 GB) son viables en tarjetas de 8-12 GB; Q8_0 requiere 12 GB o mas.
-- Despliegue: llama.cpp (`llama-server`); el ejemplo usa `-ngl 99 -c 32768 -fa on --jinja`. Tambien existen variantes FP8, AWQ y MLX en repos separados para vLLM, SGLang y Apple Silicon.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 3,6 GB en IQ2_M hasta 9,5 GB en Q8_0 solo para los pesos; hay que sumar el archivo mmproj (vision) y el MTP (cabeza especulativa) si se usan.
+- GPU recomendadas segun el autor: una RTX 5090 32 GB fue el hardware de prueba con CUDA. Cualquier GPU con >=12 GB puede cargar Q4_K_M o Q5_K_M con holgura y contexto largo.
+- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4070, RTX 4090 y familia RX 7000/9000 con cuantizaciones Q4_K_M o menores. Las cuantizaciones Q3/IQ3 (~4-5 GB) y Q2/IQ2 (~3,6 GB) caben en GPUs de 6-8 GB con coste claro de calidad.
+- Despliegue: llama.cpp (probado con commit e14a779) y llama-server; los demas formatos del mismo modelo estan en repos separados: BF16 para Transformers/vLLM, FP8 para vLLM/SGLang, AWQ 4-bit para vLLM y MLX para Apple Silicon.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el MTP proporciona decodificacion especulativa para mejorar velocidad.
+- Configuracion recomendada para servidor: `--jinja -fa on -ngl 99 -c 32768 --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
 |---|---|---|---|---|---|
-| abliterant/Qwen3.5-9B-RANA-abliterated-GGUF | 8,95 B | 262.144 configurados | Apache-2.0 | GGUF | Abliteracion RANA, vision y MTP |
-| huihui-ai/Huihui-Qwen3.5-9B-abliterated | ~9 B | no disponible | no disponible | Transformers | Abliteracion alternativa de Qwen3.5-9B |
-| Abhiray/Qwen3.5-9B-abliterated-GGUF | ~9 B | no disponible | no disponible | GGUF | Cuantizaciones de lukey03/Qwen3.5-9B-abliterated |
-| bowmanslayer/Qwen3.5-9B-Uncensored | ~9 B | no disponible | no disponible | no disponible | Referencia de comparacion del autor; mayor perdida de capacidades |
+| Qwen3.5-9B-RANA-abliterated-GGUF (este) | ~8,95B | 262.144 config., 32.768 probado | Apache-2.0 | GGUF (15 cuantizaciones) | Modelo de investigacion con abliteration; comparativa contra bowmanslayer |
+| Qwen/Qwen3.5-9B (base) | ~8,95B | 262.144 config. | Licencia Qwen (no detallada) | Safetensors y formatos oficiales | Comportamiento de rechazo intacto; solucion de produccion recomendada |
+| bowmanslayer/Qwen3.5-9B-Uncensored | ~8,95B | No disponible | No disponible | No detallado | -14,9 pp en respuestas utiles y 4,2x mas perdida de capacidades frente a RANA |
+| abliterant/Qwen3.5-9B-RANA-abliterated (BF16) | ~8,95B | 262.144 config. | Apache-2.0 | Safetensors/Transformers, 19,3 GB | Version de referencia sin cuantizar; soporte de vLLM |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion con la alineacion de seguridad eliminada: producira contenido que el modelo base rechaza.
-- Uso previsto exclusivamente para investigacion, interpretabilidad, red-teaming y evaluacion de robustez; el usuario es responsable del cumplimiento normativo.
-- Riesgo de alucinacion y de generar contenido danino sin filtros; no apto para produccion orientada al publico sin salvaguardas externas.
-- Sesgos conocidos: no documentados en la informacion disponible, pero heredados del modelo base.
-- Idiomas soportados: no disponibles.
-- La longitud de contexto de 262.144 tokens no esta establecida para GGUF; el ejemplo probado usa 32.768.
-- Las cuantizaciones por debajo de 4 bits (Q3, IQ3, Q2_K, IQ2_M) presentan una deriva de calidad visible (KLD 0,216 en IQ2_M).
-- Las comprobaciones funcionales solo se ejecutaron sobre Q4_K_M.
-- Aunque la licencia es Apache-2.0, la ausencia de alineacion de seguridad puede implicar restricciones adicionales segun la jurisdiccion y el uso.
+- Modelo de investigacion con alineamiento de seguridad eliminado: producira contenido que el modelo base rechaza; el autor pide leer las secciones de uso previsto y limitaciones antes de usarlo.
+- Riesgo de respuestas daninas: no es apto para aplicaciones de cara al usuario sin capas propias de moderacion y filtrado.
+- Sesgos conocidos: no disponibles; al carecer de alineamiento es probable que reproduzca sesgos del dataset original sin mitigacion, aunque no se documentan explicitamente.
+- Alucinacion: no hay evaluaciones de factibilidad o alucinacion en la informacion proporcionada.
+- Contexto: los 262.144 tokens son la configuracion nominal; solo 32.768 tokens se probaron, y no se establece que el contexto largo funcione con GGUF.
+- Calidad por cuantizacion: por debajo de 4 bits la KLD se dispara (0,216 en IQ2_M frente a 0,0184 en Q4_K_M); Q3 e IQ3 tienen coste visible de calidad y Q2/IQ2 son las opciones con mayor deriva.
+- Comprobaciones funcionales: solo se ejecutaron en Q4_K_M; el comportamiento de las demas cuantizaciones no se ha validado funcionalmente.
+- Licencia: Apache-2.0 heredada de Qwen; el autor recuerda la responsabilidad de cumplir la legislacion aplicable y la licencia.
+- Uso comercial: la licencia permite uso comercial, pero el modelo es de investigacion y la eliminacion de rechazos puede incumplir politicas de plataformas o la normativa local.
+- Semantica del pipeline: el repositorio esta etiquetado como image-text-to-text, por lo que la generacion puramente textual y la multimodal requieren archivos adicionales distintos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-GGUF
-- Checkpoint BF16: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated
-- Variante FP8: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-FP8
-- Variante MLX: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-MLX
-- Variante AWQ: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-AWQ
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Abliteracion de comparacion: https://huggingface.co/bowmanslayer/Qwen3.5-9B-Uncensored
-- Chat de demostracion: https://chat.abliterant.ai/
+- Modelo base BF16: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio FP8: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-FP8
+- Repositorio MLX: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-MLX
+- Repositorio AWQ: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-AWQ
+- Modelo comparable: https://huggingface.co/bowmanslayer/Qwen3.5-9B-Uncensored
 - Sitio del autor: https://abliterant.ai/
-- Notas de investigacion RANA: https://abliterant.ai/research/rana-refusal-ablation
+- Notas de investigacion: https://abliterant.ai/research/rana-qwen3-5-9b
 - Todos los formatos: https://abliterant.ai/models
-- Modelos del autor: https://huggingface.co/abliterant
-- Alternativa huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
-- Alternativa Abhiray GGUF: https://huggingface.co/Abhiray/Qwen3.5-9B-abliterated-GGUF
+- Perfil en Hugging Face: https://huggingface.co/abliterant

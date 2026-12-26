@@ -5,7 +5,7 @@
   "author": "akumaburn",
   "url": "https://huggingface.co/akumaburn/NemoChonk-Nano-95B-A7B-Preview-LiberShift-W8A8-INT8",
   "created_at": "2026-12-20T07:47:36.000Z",
-  "updated_at": "2026-12-20T22:47:09.000Z",
+  "updated_at": "2026-12-25T19:11:25.000Z",
   "license": "mistral-5-ecosystem-open-weight",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

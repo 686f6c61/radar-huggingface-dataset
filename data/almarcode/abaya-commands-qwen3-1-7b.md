@@ -2,104 +2,107 @@
 
 ## Resumen
 
-`AlmarCode/abaya-commands-qwen3-1.7b` es un ajuste fino (LoRA fusionado) de Qwen/Qwen3-1.7B especializado en convertir mensajes de clientas de una tienda de abayas, escritos en dialecto arabe, en una lista de comandos JSON que una aplicacion de comercio electronico puede ejecutar. Lo desarrolla el usuario AlmarCode y se publica bajo licencia Apache 2.0 con pesos en safetensors, listo para `transformers` y compatible con text-generation-inference.
+`abaya-commands-qwen3-1.7b` es un ajuste fino (LoRA fusionado) de Qwen/Qwen3-1.7B desarrollado por AlmarCode que convierte mensajes de clientas de una tienda de abayas, escritos en dialecto arabe, en una lista de comandos JSON que una aplicacion de comercio electronico puede ejecutar. El problema que resuelve es la traduccion de lenguaje natural dialectal y coloquial a acciones estructuradas (busqueda con filtros de color, talla y precio, consulta de politicas, navegacion o cambio de tema), un paso habitualmente fragil cuando se hace con prompts largos sobre un modelo generalista.
 
-El modelo resuelve un problema acotado de traduccion de lenguaje natural a acciones estructuradas (intent + slots) en arabe dialectal, con soporte de function calling implicito: cada salida es un array de objetos con `action` y parametros. Su relevancia radica en que demuestra que un modelo de 1.7B parametros puede especializarse con 3.875 frases y unos 11 minutos de entrenamiento en una Tesla T4, alcanzando un 0.680 de precision de accion y un 0.624 de coincidencia exacta en un conjunto de 178 frases de prueba fuera de entrenamiento, frente a 0.444 y 0.208 del modelo base con instrucciones largas.
+El modelo se entrena sobre el dataset `AlmarCode/abaya-commands` (3875 frases de entrenamiento y 416 de validacion, mas 178 frases de test) y utiliza una unica frase de sistema fija, reduciendo la necesidad de instrucciones extensas en tiempo de inferencia. Fue entrenado en Google Colab sobre una Tesla T4 durante unos 11 minutos, con LoRA de r=16, alpha=32 y dropout=0.05 (6.4 millones de parametros entrenados, el 0.37 % del total).
 
-Es un modelo de nicho, no un asistente general: el prompt de sistema debe usarse tal cual se indica, la salida esperada es JSON estricto y el ambito linguistico se limita al arabe (principalmente dialectos yemeni y del Golfo).
+Su relevancia actual es de nicho pero clara: demuestra que un modelo de 1.7 mil millones de parametros, ajustado con un dataset pequeno y bien definido, puede superar a su modelo base en una tarea de function calling muy acotada (exact match de 0.208 a 0.624 en test), con un coste de entrenamiento minimo y capacidad de ejecutarse en hardware consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-1.7B) con adaptador LoRA fusionado |
-| Parametros totales | 1.73 mil millones (1.7B, segun model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el repo ocupa 3.5 GB) |
-| Idiomas soportados | Arabe (dialectos yemeni y del Golfo principalmente); ingles no entrenado suficientemente |
+| Arquitectura | Transformer decoder-only (Qwen3-1.7B) con LoRA fusionado en los pesos base |
+| Parametros totales | 1.73 mil millones (segun la model card: 1.73 B; 6.4 M entrenados via LoRA) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3-1.7B, no especificada en la informacion) |
+| Tipos de cuantizacion | no disponible explicitamente; se menciona uso en float16 (`dtype=torch.float16`) |
+| Idiomas soportados | arabe (dialectos yemeni y del Golfo principalmente; ingles insuficiente) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
-| Modelo base | Qwen/Qwen3-1.7B |
-| Dataset de entrenamiento | AlmarCode/abaya-commands (3.875 frases) |
-| Etiquetas | arabic, dialect, text-to-json, function-calling, lora, e-commerce |
-| Compatibilidad de despliegue | transformers, text-generation-inference, endpoints_compatible |
+| Formato de pesos | safetensors (repo 3.5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only de 1.73 mil millones de parametros. Sobre el se aplico un ajuste fino con LoRA de rango 16, alpha 32 y dropout 0.05, que entreno 6.4 millones de parametros (0.37% del total). Los pesos LoRA se fusionaron posteriormente con el modelo base, de modo que el checkpoint publicado es un modelo completo, no un adaptador separado.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only denso de 1.73 mil millones de parametros. Sobre el se aplica un ajuste fino supervisado con LoRA r=16, alpha=32 y dropout=0.05, entrenando 6.4 millones de parametros (0.37 % del total). Tras el entrenamiento, los pesos LoRA se fusionan en el modelo base para su distribucion como safetensors con la misma arquitectura original.
 
-El entrenamiento uso 3.875 frases del dataset `AlmarCode/abaya-commands`, durante 3 epocas (729 pasos), con tamano de lote 16 y tasa de aprendizaje 2e-4, en una Tesla T4 de Google Colab en aproximadamente 11 minutos. La perdida de entrenamiento bajo de 0.0218 a 0.0014 y la de validacion de 0.0675 a 0.0315 entre la primera y la tercera epoca. El autor indica que la mayor parte de los datos se genero con plantillas, lo que condiciona la generalizacion a lenguaje real. No se menciona RLHF ni DPO; el ajuste es puramente supervisado sobre pares mensaje-comandos. La generacion se realiza con `enable_thinking=False`, es decir, sin modo de razonamiento extendido.
+El entrenamiento usa 3875 frases del dataset `AlmarCode/abaya-commands`, 3 epocas (729 pasos), batch size 16, learning rate 2e-4 y se ejecuto en una Tesla T4 via Google Colab en unos 11 minutos. La perdida de entrenamiento baja de 0.0218 a 0.0014 y la de validacion de 0.0675 a 0.0315. La mayoria de las frases del dataset estan generadas a partir de plantillas, igual que las de test, tal como advierte el autor. No se menciona RLHF, DPO ni otras tecnicas de alineacion.
+
+Una innovacion practica destacable es el uso de una unica instruccion de sistema fija en arabe, con `enable_thinking=False` en el template de chat: el modelo aprende a producir JSON directamente sin razonamiento intermedio, lo que simplifica la integracion y reduce tokens generados.
 
 ## Capacidades
 
-- Generacion de texto en arabe dialectal orientada a la extraccion de intenciones y parametros.
-- Traduccion de lenguaje natural a JSON estricto (text-to-JSON), con salida en forma de lista de objetos `{"action": ..., ...}`.
-- Function calling implicito: cada accion del array corresponde a una funcion de la aplicacion (busqueda, politica, tema, navegacion, etc.).
-- Razonamiento multi-paso dentro de una misma frase: el modelo puede emitir varias acciones encadenadas, por ejemplo cambiar el tema y abrir una pagina en una sola respuesta.
-- Gestion de comandos de interfaz: `set_theme`, `open_page` (por ejemplo, favoritos), `ask_policy` (por ejemplo, devoluciones), `search` con filtros de color, talla y precio maximo.
-- Capacidad multilingue limitada: el arabe es el idioma principal; el ingles aparece en los ejemplos de error y el autor reconoce que no se entreno lo suficiente.
-- No se documentan capacidades de vision, audio ni tool calling externo con esquemas arbitrarios.
+- Generacion de texto estructurado: salida en JSON con una lista de comandos, cada uno con un campo `action` y parametros especificos.
+- Function calling dirigido al dominio de tienda de abayas: acciones como `search` (con `color`, `size`, `max_price`), `ask_policy` (temas como `returns`), `set_theme` (valores como `light`), `open_page` (paginas como `favorites`), entre otras definidas en el dataset.
+- Comprension de dialectos arabes, principalmente yemeni y del Golfo.
+- Soporte de conversaciones multi-turno via `apply_chat_template` con roles system y user (aunque el modelo esta optimizado para una interaccion simple).
+- Generacion determinista recomendada (`do_sample=False`) para reducir variabilidad en la salida estructurada.
+- No soporta vision, audio ni tool calling generico fuera del esquema de comandos aprendido.
+- Capacidad multilingue limitada: ingles no suficientemente entrenado.
 
 ## Casos de uso
 
-- Atencion al cliente en una tienda de abayas: el modelo transforma el mensaje de la clienta en una accion ejecutable (`search`, `ask_policy`), reduciendo la necesidad de un LLM grande en produccion y permitiendo respuestas en milisegundos con un modelo de 1.7B.
-- Busqueda de producto con filtros: a partir de "اشتي عباية كحلي مقاس 56 ما تزيد عن 450" el modelo extrae color, talla y precio maximo y los entrega como JSON listo para consultar el catalogo.
-- Automatizacion de politicas de devolucion y envio: la accion `ask_policy` con `topic: "returns"` permite enrutar la consulta a la base de conocimiento correspondiente sin clasificadores adicionales.
-- Control de interfaz por voz o chat: las acciones `set_theme` y `open_page` permiten que la clienta cambie el modo oscuro o abra favoritos mediante lenguaje natural, util en apps moviles con accesibilidad reducida.
-- Enrutado de intenciones en backend de e-commerce: el array JSON se puede validar contra un esquema y ejecutar como comandos de API, integrándose en pipelines existentes sin reentrenar un modelo grande.
-- Prototipado rapido en entornos con recursos limitados: con 1.7B parametros y pesos safetensors de ~3.5 GB, cabe en una GPU consumer y se puede servir con `transformers` o TGI en una sola maquina.
-- Evaluacion de calidad de datos dialectales: el modelo y su dataset sirven como referencia para medir cuanto mejora un ajuste LoRA pequeno frente al modelo base en una tarea concreta de arabe dialectal.
+- Asistente de compra en tienda de abayas online: el modelo recibe la frase dialectal de la clienta y devuelve comandos `search` con filtros de color, talla y precio maximo, que la aplicacion traduce a consultas a la base de datos.
+- Atendimiento de politicas de la tienda: frases como "kif arja' al abaya" se convierten en `ask_policy` con el tema `returns`, permitiendo respuestas controladas y auditables sin generacion libre.
+- Control de interfaz por voz o texto: comandos `set_theme`, `open_page` o similares permiten a la clienta cambiar el modo nocturno o abrir la lista de favoritos mediante lenguaje natural.
+- Automatizacion de atencion al cliente por chat: el modelo sirve como capa de interpretacion en un bot que convierte mensajes ambiguos en acciones verificables antes de ejecutarlas.
+- Generacion de datos de entrenamiento para otros modelos del dominio: al tener un esquema JSON claro y un dataset publico asociado, se puede usar como generador o filtro en pipelines de datos sinteticos para comercio electronico en arabe.
+- Prototipado de function calling en arabe dialectal: sirve como referencia para evaluar si un ajuste fino pequeno de 1.7 B supera a modelos mayores con prompts largos en tareas de extraccion estructurada.
+- Clasificacion y enrutado de intenciones: uso del campo `action` como etiqueta de intent para derivar conversaciones a humanos o a flujos automatizados.
+- Despliegue en entornos con hardware limitado: al ocupar poco mas de 3 GB en float16, puede ejecutarse en GPU consumer o incluso CPU con cuantizacion, adecuado para tiendas con requisitos de privacidad o sin acceso a APIs cloud.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 178 frases de prueba fuera del conjunto de entrenamiento:
+Resultados publicados por el autor sobre 178 frases de test no vistas en entrenamiento:
 
 | Metrica | Significado | Antes del ajuste | Despues del ajuste |
 |---|---|---|---|
-| `json_valid` | JSON sintacticamente valido | 0.994 | 1.000 |
+| `json_valid` | La salida es JSON valido | 0.994 | 1.000 |
 | `action_acc` | Accion correcta | 0.444 | 0.680 |
 | `exact_match` | Accion y todos los campos correctos | 0.208 | 0.624 |
 | `field_f1` | F1 de campos | 0.193 | 0.676 |
 
-Sobre 416 frases de validacion, `exact_match` subio de 0.310 a 0.887; el autor advierte de que esta cifra es optimista porque las frases de validacion provienen de las mismas plantillas que el entrenamiento. La comparacion "antes" se hizo dando al modelo base instrucciones largas con todos los comandos y ejemplos, para que fuera justa; tras el ajuste basta una frase de sistema.
+Sobre 416 frases de validacion, `exact_match` pasa de 0.310 a 0.887. El autor advierte que este ultimo dato es optimista porque las frases de validacion comparten plantillas con las de entrenamiento. La comparacion "antes" se hizo dando al modelo base instrucciones largas con todos los comandos y ejemplos, para que fuera justa; tras el ajuste basta una sola frase de sistema.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3.5 GB de pesos mas overhead de activaciones y cache KV, en torno a 4-5 GB en total (estimacion a partir de 1.73B parametros y del tamano de repo de 3.5 GB; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para fp16; Tesla T4 (usada en el entrenamiento) es suficiente. Para mayor throughput, A100 o H100 con vLLM o TGI.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4090; tambien en configuraciones con cuantizacion de 8 o 4 bits, aunque el autor no publica pesos GGUF.
-- Opciones de despliegue: `transformers` (codigo de ejemplo en la model card), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles; no se documentan pesos GGUF ni Ollama.
-- Latencia y throughput: no disponibles. El autor solo reporta el tiempo de entrenamiento (unos 11 minutos en T4) y `max_new_tokens=128` con decodificacion greedy en el ejemplo.
+- VRAM estimada para inferencia en float16: alrededor de 3.5 GB de pesos mas overhead de activaciones y cache KV, del orden de 4 a 5 GB en la practica.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090, A100, H100). El propio autor entreno en una Tesla T4 de 16 GB.
+- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 y superiores con holgura. Con cuantizacion a 8 o 4 bits (no documentada por el autor) cabria en GPUs de 4 GB.
+- Opciones de despliegue: transformers (metodo recomendado por el autor con `device_map="auto"`), text-generation-inference (el repo tiene tag `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp/Ollama si se generan pesos GGUF a partir de los safetensors (no distribuidos por el autor).
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo de 729 pasos en una T4 duro unos 11 minutos; no se publican cifras de inferencia.
+- Tamano del repo: 3.5 GB, coherente con pesos en float16 de un modelo de 1.7 B y ficheros auxiliares.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AlmarCode/abaya-commands-qwen3-1.7b | 1.73B | No disponible | Text-to-JSON en arabe dialectal para e-commerce | Apache 2.0 | Hugging Face, pesos safetensors |
-| Qwen/Qwen3-1.7B (base) | 1.73B | No disponible | Generacion de texto general, multilingue | Apache 2.0 | Hugging Face |
-| Modelos de function calling generalistas (por ejemplo, familias Qwen o Llama con tool calling) | 1B-8B | Variable | Tool calling generico multilingue | Variable | Hugging Face |
+| AlmarCode/abaya-commands-qwen3-1.7b | 1.73 B | no disponible | Conversion texto arabe dialectal a comandos JSON de tienda | Apache 2.0 | Hugging Face, demo en Spaces |
+| Qwen/Qwen3-1.7B (modelo base) | 1.73 B | no disponible | Generacion de texto general y function calling | Apache 2.0 | Hugging Face |
+| Modelos de function calling generalistas de ~7 B (p. ej. Qwen3-7B u otros) | ~7 B | no disponible | Function calling generico multilingue | segun modelo | Hugging Face |
 
-La comparacion directa con el modelo base es la mas informativa: en la misma tarea, el ajuste sube `action_acc` de 0.444 a 0.680 y `exact_match` de 0.208 a 0.624, con la ventaja adicional de requerir un prompt de sistema mucho mas corto. Frente a modelos generalistas de tool calling, este checkpoint sacrifica cobertura linguistica y de dominios a cambio de precision en un esquema JSON concreto y de un coste de inferencia muy bajo. No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
+Comparativa cualitativa: frente a su modelo base, `abaya-commands-qwen3-1.7b` eleva `exact_match` en test de 0.208 a 0.624 y permite usar una sola frase de sistema en lugar de instrucciones extensas. Frente a modelos generalistas mas grandes, el modelo ajustado es mas ligero (1.7 B, ~3.5 GB en float16), ejecutable en GPU consumer y con un esquema JSON cerrado y especifico del dominio, a cambio de no cubrir tareas fuera del dominio de la tienda de abayas. No hay datos comparativos publicados con modelos alternativos equivalentes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgo de plantillas: los datos de entrenamiento y de prueba se generaron en su mayoria con plantillas; el rendimiento sobre mensajes reales de clientas puede ser inferior al reportado.
-- Cobertura dialectal desigual: cubre mejor los dialectos yemeni y del Golfo; no se entreno suficientemente en ingles y falla en casos como "i want a beige abaya size 56", donde devuelve el color en ingles en lugar de `بيج`.
-- Errores en frases indirectas: de 178 frases de prueba fallo en 67; por ejemplo, "معي 500 بس ايش تعطوني" se clasifica como `ask_policy` de pago en lugar de `search` con precio maximo 500.
-- Riesgo de JSON valido con accion incorrecta: el modelo puede emitir JSON sintacticamente correcto pero semanticamente equivocado (`json_valid` = 1.000 frente a `action_acc` = 0.680), por lo que la aplicacion debe validar el esquema y el contenido antes de ejecutar.
-- Necesidad de confirmacion en acciones destructivas: el autor recomienda pedir confirmacion antes de borrar o comprar.
-- Dependencia del prompt de sistema: el modelo se entreno con una frase de instrucciones concreta y debe usarse tal cual; variaciones pueden degradar el resultado.
-- Licencia Apache 2.0: permite uso comercial, pero no se documentan garantias ni soporte del autor.
-- No se documentan sesgos sociales especificos ni evaluaciones de seguridad; el ambito de aplicacion es acotado a comandos de tienda.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica un modelo muy reciente y con poca validacion comunitaria.
+- Sesgo de plantillas: el autor indica que la mayoria de las frases de entrenamiento y de test estan generadas a partir de plantillas, por lo que el rendimiento sobre conversaciones reales de clientas puede diferir.
+- Errores en frases indirectas: el modelo falla en 67 de 178 frases de test, muchas de ellas con peticiones indirectas (por ejemplo, "معي 500 بس ايش تعطوني" se clasifica como `ask_policy` de pago en lugar de `search` con precio maximo 500).
+- Normalizacion de valores: puede devolver valores en transliteracion latin (por ejemplo `beige`) en lugar del valor esperado en arabe (`بيج`).
+- Cobertura dialectal parcial: cubre principalmente arabe yemeni y del Golfo; el ingles no se ha entrenado lo suficiente, como muestra el ejemplo fallido en ingles de la model card.
+- Riesgo de JSON valido con accion incorrecta: aunque `json_valid` sea 1.000 en test, `action_acc` es 0.680, de modo que la aplicacion debe validar el comando antes de ejecutarlo.
+- Requiere confirmacion humana en acciones sensibles: el autor recomienda pedir confirmacion antes de borrar o comprar.
+- Instruccion de sistema fija: el rendimiento depende de usar literalmente la frase de sistema con la que se entreno; cambiarla puede degradar la precision.
+- Sin datos de contexto, cuantizacion ni benchmarks generales publicados, lo que limita la evaluacion comparativa fuera del dominio.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; el usuario debe cumplir las condiciones de la licencia del modelo base Qwen3-1.7B.
+- No hay informacion sobre sesgos demograficos o linguisticos mas alla de la cobertura dialectal mencionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AlmarCode/abaya-commands-qwen3-1.7b
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/AlmarCode/abaya-commands
+- Dataset: https://huggingface.co/datasets/AlmarCode/abaya-commands
 - Notebook de entrenamiento: https://huggingface.co/datasets/AlmarCode/abaya-commands/blob/main/train_abaya_commands.ipynb
-- Demo en Spaces: https://huggingface.co/spaces/2716omar/abaya-commands
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/2716omar/abaya-commands
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Perfil del coautor Omar AbdulFattah: https://huggingface.co/2716omar
+- Perfil del coautor Ali Mutahar: https://huggingface.co/Eng-Ali

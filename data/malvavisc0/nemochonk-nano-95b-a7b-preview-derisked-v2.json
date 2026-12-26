@@ -5,7 +5,7 @@
   "author": "malvavisc0",
   "url": "https://huggingface.co/malvavisc0/NemoChonk-Nano-95B-A7B-Preview-Derisked-v2",
   "created_at": "2026-12-25T19:32:09.000Z",
-  "updated_at": "2026-12-25T19:51:16.000Z",
+  "updated_at": "2026-12-26T09:30:50.000Z",
   "license": "mistral-5-ecosystem-open-weight",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,98 +2,111 @@
 
 ## Resumen
 
-`greek-pii-redactor-ner` es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección de nombres de persona en texto en griego moderno. Lo desarrolla el usuario de Hugging Face elajeff como componente principal del proyecto open source [greek-pii-redactor](https://github.com/elajeff/greek-pii-redactor), una herramienta que sustituye nombres e identificadores por marcadores de posición antes de enviar un texto a un LLM y los restaura en la respuesta. El modelo se construye mediante fine-tuning de `FacebookAI/xlm-roberta-large` y clasifica tokens en tres etiquetas: `O`, `B-PERSON` e `I-PERSON`.
+`elajeff/greek-pii-redactor-ner` es un modelo de reconocimiento de entidades con nombre (NER) especializado en la deteccion de nombres de persona en texto griego. Lo desarrolla el usuario de Hugging Face elajeff como componente del proyecto de codigo abierto `greek-pii-redactor`, cuyo objetivo es sustituir nombres e identificadores por marcadores de posicion antes de enviar texto a un LLM y restaurarlos en la respuesta. Resuelve un problema concreto de privacidad: evitar que datos personales en griego lleguen a servicios de terceros.
 
-Con 558,8 millones de parámetros y un tamaño de repositorio de 5,6 GB, el modelo está pensado para su uso en pipelines de anonimización previos a la inferencia con modelos de lenguaje, un caso de uso cada vez más relevante por las obligaciones de privacidad (RGPD) al procesar documentos con datos personales. Su relevancia actual radica en que cubre un idioma históricamente poco atendido por las herramientas NER comerciales y lo hace con una licencia permisiva (MIT) y métricas publicadas frente a alternativas como Presidio + spaCy para griego.
+Es un fine-tuning de `FacebookAI/xlm-roberta-large` (558,8 millones de parametros) con 47.277 registros de entrenamiento que combinan WikiANN, elNER4, datos sinteticos y documentos de Diavgeia. El modelo etiqueta tres tipos de entidad (PERSON, LOC, ORG), aunque su uso previsto se centra en PERSON. Es relevante porque la mayoria de los modelos NER multilingues rinden mal en griego, especialmente con texto en mayusculas o sin acentos, y porque este modelo publica evaluaciones detalladas frente a alternativas como Presidio + spaCy el.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa large), token classification |
-| Parametros totales | 558.843.907 |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-large), fine-tuned para token-classification |
+| Parametros totales | 558.848.007 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana (el pipeline lee textos largos en ventanas de 512 tokens) |
-| Tipos de cuantizacion | no disponible en el repo principal; existe una copia ONNX de 8 bits de 561 MB |
-| Idiomas soportados | Griego (`el`); pruebas sintéticas en inglés |
+| Longitud de contexto | no disponible (limitada por XLM-RoBERTa-large) |
+| Tipos de cuantizacion | ONNX en int8 disponible como repositorio separado (`elajeff/greek-pii-redactor-ner-onnx`, 574 MB); no se documentan otras cuantizaciones |
+| Idiomas soportados | Griego (el); pruebas en ingles solo con datos sinteticos |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo principal); ONNX (repo separado `elajeff/greek-pii-redactor-ner-onnx`) |
+| Formato de pesos | safetensors (transformers); variante ONNX en el repositorio dedicado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `FacebookAI/xlm-roberta-large` para clasificación de tokens con tres etiquetas (`O`, `B-PERSON`, `I-PERSON`). Se entrenó con el script `train/train_tagger.py` del repositorio, con acumulación de gradiente 4, learning rate 1e-5, `caps-share` de 0,25 y semilla 3, durante 15 épocas, conservando la época 13 (mejor F1 medio en las validaciones de WikiANN y elNER).
+Es un fine-tuning directo de `FacebookAI/xlm-roberta-large` sobre la tarea de token classification, con etiquetas BIO para PERSON, LOC y ORG. El entrenamiento (script `train/train_tagger.py`) uso un learning rate de 1e-5, grad acumulation de 4, `caps-share` de 0,25 y seed 3, con 47.277 registros: 20.000 frases del train split de WikiANN `el`, 17.132 frases del train split de elNER4 (noticias griegas), 2.000 frases sinteticas en griego e ingles, 6.500 formularios, tablas, direcciones y firmas sinteticas (con cargos, organismos, bienes y lugares extraidos de Diavgeia y ESCO v1.0.9) y 1.645 pasajes de 187 decisiones de Diavgeia con los nombres reales sustituidos por ficticios.
 
-Los datos de entrenamiento combinan tres fuentes: el split de entrenamiento de WikiANN `el` (20.000 frases), el split de entrenamiento de elNER4 de [nmpartzio/elNER](https://github.com/nmpartzio/elNER) (17.132 frases de noticias griegas) y 2.000 frases sintéticas en griego e inglés generadas con `eval/make_synthetic.py` (semilla 11). Como técnica de aumento de datos, en cada época se pasa a minúsculas una cuarta parte aleatoria de las frases y otra cuarta parte se escribe en mayúsculas sin acentos, manteniendo las etiquetas. El autor entrenó tres semillas de xlm-roberta-base y tres de xlm-roberta-large, además de tres semillas de large con la cuarta parte en mayúsculas, y seleccionó el modelo final por validación, no por los conjuntos de test.
+Las datos incluyen aumento de datos especifico para el problema: cada epoca un cuarto aleatorio de los registros se pasa a minusculas manteniendo las etiquetas y otro cuarto se escribe en mayusculas sin acentos; ademas se normaliza el espaciado alrededor de puntuacion en WikiANN y elNER. Los pesos guardados son una media movil de los pasos de entrenamiento, tomados de la epoca con mejor F1 medio en los splits de validacion de WikiANN y elNER (8 de 10). El entrenamiento no es completamente replicable, segun indica el autor.
 
 ## Capacidades
 
-- Detección de nombres de persona en griego moderno con etiquetado BIO (`O`, `B-PERSON`, `I-PERSON`).
-- Procesamiento de textos largos mediante ventanas de 512 tokens y ensanchado de nombres parcialmente marcados a la palabra completa.
-- Funcionamiento sobre texto en minúsculas, en mayúsculas sin acentos y con erratas o caracteres latinos visualmente similares (aunque con mayor tasa de fuga en esos casos).
-- Integración con `transformers` como `AutoModelForTokenClassification` y con la librería `greek_pii_redactor` mediante `load_tagger`.
-- Capacidad multilingüe limitada: solo hay pruebas sintéticas en inglés, no hay validación real fuera del griego.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un modelo puramente de clasificación de tokens.
+- Deteccion de nombres de persona en griego dentro de texto libre, formularios, tablas, direcciones y firmas.
+- Etiquetado auxiliar de lugares (LOC) y organizaciones (ORG) para desambiguar nombres de persona; el autor advierte que estas dos clases no se han evaluado y que `greek-pii-redactor` no las oculta.
+- Robustez frente a mayusculas, ausencia de acentos y texto en minusculas gracias al aumento de datos.
+- Integracion directa con `greek-pii-redactor` para redactar y restaurar datos personales antes y despues de llamar a un LLM.
+- Uso como `AutoModelForTokenClassification` en `transformers`, o como modelo ONNX int8 para CPU.
+- No tiene capacidades de generacion, razonamiento, codigo, vision ni audio: es un clasificador de tokens.
 
 ## Casos de uso
 
-- Anonimización previa a LLM: el modelo detecta nombres en un documento griego y el pipeline `greek-pii-redactor` los sustituye por marcadores antes de enviar el texto a un modelo de lenguaje, restaurándolos en la respuesta. Es el caso de uso principal para el que se diseñó.
-- Cumplimiento del RGPD en atención al cliente: permite procesar correos o transcripciones en griego sin exponer nombres de clientes a servicios externos de inferencia.
-- Procesamiento de documentos públicos griegos: el autor lo evaluó sobre 50 decisiones gubernamentales de Diavgeia, donde detectó correctamente 311 de 342 nombres, lo que lo hace apto para redacción de expedientes administrativos.
-- Preprocesado de datasets para investigación: útil para limpiar corpus de noticias griegas (elNER, WikiANN) antes de publicarlos o compartirlos.
-- Enmascarado en pipelines de búsqueda y recuperación (RAG): permite indexar documentos griegos con nombres anonimizados y rehidratarlos solo en la capa de presentación al usuario autorizado.
-- Moderación y revisión de contenido: detección de nombres de personas en foros o comentarios griegos para aplicar políticas de privacidad antes de almacenar o mostrar.
-- Integración en flujos de OCR de formularios: al ser un modelo de token classification, puede aplicarse sobre texto extraído de formularios griegos para localizar campos de nombre.
+- Redaccion previa a LLM: sustituir nombres propios griegos por marcadores antes de enviar texto a un modelo externo y restaurarlos en la respuesta, reduciendo la exposicion de datos personales.
+- Procesamiento de decisiones gubernamentales de Diavgeia: extraer y anonimizar nombres de personas en documentos publicos masivos donde los formatos y formularios son heterogeneos.
+- Atencion al cliente en griego: limpiar transcripciones o mensajes antes de almacenarlos o procesarlos en sistemas de terceros.
+- Cumplimiento RGPD en pipelines documentales: marcar automaticamente nombres en formularios, contratos o correspondencia griega como paso previo a la revision humana.
+- Prevencion de datos en entornos de evaluacion: anonimizar corpus griegos antes de compartirlos con investigadores o de usarlos en fine-tuning.
+- Normalizacion de corpus para NLP: generar versiones pseudonimizadas de noticias y documentos para entrenar otros modelos sin exponer individuos identificables.
 
 ## Benchmarks y rendimiento
 
-Precisión y recall de span exacto, evaluados con `greek-pii-redactor` 0.4.0 (ventanas de 512 tokens y ensanchado de nombres parciales):
+Resultados sobre 50 decisiones gubernamentales de Diavgeia con 342 nombres reales (un nombre cuenta como detectado si se oculta cada letra):
 
-| Conjunto de test | Este modelo (P / R) | Presidio + spaCy el (P / R) |
-| --- | --- | --- |
-| WikiANN `el` test, 2000 frases, 894 nombres | 0.913 / 0.931 | 0.639 / 0.649 |
-| elNER4 test, 2000 frases, 1012 nombres | 0.955 / 0.964 | 0.875 / 0.846 |
-| Universal NER Greek, 2521 frases, 509 nombres | 0.917 / 0.917 | 0.738 / 0.731 |
-| Universal NER en minúsculas | 0.897 / 0.912 | 0.548 / 0.291 |
+| Modelo | Nombres ocultos | Otras palabras ocultas como nombres |
+|---|---|---|
+| Este modelo | 338 | 16 |
+| Este modelo con greek-pii-redactor 0.4.0 | 339 | 36 |
+| Version anterior (`c55ed74`) | 311 | 34 |
+| qwen3:4b-instruct | 216 | 9 |
+| Presidio + spaCy el | 163 | 111 |
 
-En 50 decisiones gubernamentales griegas de Diavgeia etiquetadas a mano (342 nombres), el modelo oculta todos los caracteres de 311 nombres y 34 palabras que no son nombres; Presidio oculta 163 nombres y 111 palabras no-nombre; `qwen3:4b-instruct` oculta 216 nombres y 9 palabras no-nombre. En los 530 nombres de test de WikiANN cuyo texto no aparece en entrenamiento, el recall es 0.917. Los comandos y el resto de cifras están en `docs/evaluation.md` del repositorio.
+Precision / recall exactos por conjunto de test:
+
+| Conjunto | Este modelo | Version anterior | Presidio + spaCy el |
+|---|---|---|---|
+| Universal NER Greek (2521 frases, 509 nombres) | 0,909 / 0,925 | 0,917 / 0,917 | 0,738 / 0,731 |
+| Mismas frases en minusculas | 0,896 / 0,902 | 0,897 / 0,912 | 0,548 / 0,291 |
+| WikiANN `el` test (2000 frases, 894 nombres) | 0,921 / 0,941 | 0,913 / 0,931 | 0,639 / 0,649 |
+| elNER4 test (2000 frases, 1012 nombres) | 0,954 / 0,962 | 0,955 / 0,964 | 0,875 / 0,846 |
+
+El recall sobre los 528 nombres de WikiANN cuyo texto no aparece en entrenamiento es 0,926. El modelo no entrenó con las 50 decisiones ni con Universal NER, aunque el autor senala que resultados de tests anteriores influyeron en las decisiones de entrenamiento, por lo que las evaluaciones no son totalmente ciegas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,1-1,3 GB para los pesos, más overhead de activaciones; en la práctica cabe en GPUs consumer de 4 GB o más.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090, A100, H100). El modelo es pequeño y no requiere GPUs de centro de datos.
-- Cabe en GPU consumer: sí, en cualquier GPU con 4 GB o más; también en CPU, aunque lento.
-- Opciones de despliegue: `transformers` (`AutoModelForTokenClassification`), la librería `greek_pii_redactor` con `load_tagger`, y la copia ONNX de 8 bits (`elajeff/greek-pii-redactor-ner-onnx`, 561 MB) para CPU sin PyTorch.
-- Latencia y throughput: en CPU, el autor reporta 191 s para las 2000 frases de test de WikiANN frente a 74 s de la versión anterior; la copia ONNX 8 bits fue unas 6 veces más rápida que PyTorch en esa misma CPU. No hay cifras publicadas de throughput en GPU.
+- VRAM estimada para inferencia en fp32: alrededor de 2,2 GB para los pesos, mas memoria de activaciones; en fp16/bf16, aproximadamente 1,1-1,3 GB.
+- Version ONNX int8: 574 MB en disco, apta para CPU sin PyTorch.
+- GPU recomendadas: cualquiera con al menos 4 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4); para mayor throughput, A10, L4, A100 o H100.
+- Cabe con holgura en GPU de consumo; el cuello de botella es la latencia en CPU, no la VRAM.
+- Opciones de despliegue: `transformers` (AutoModelForTokenClassification), ONNX Runtime para la variante int8, y el CLI `greek-pii-redactor`. No se documenta soporte especifico en vLLM ni TGI (no son aplicables a un encoder de clasificacion).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor indica que es "lento sin GPU".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- | --- |
-| `elajeff/greek-pii-redactor-ner` (este) | 558,8 M | 512 tokens por ventana | NER de nombres en griego | MIT | Hugging Face + ONNX 8 bits |
-| `elajeff/greek-pii-redactor-ner` revision `cb9d773` (xlm-roberta-base) | ~278 M (1,1 GB) | 512 tokens por ventana | NER de nombres en griego | MIT | Hugging Face (revisión antigua) |
-| Presidio + spaCy `el` | no disponible | no disponible | NER genérico + reglas | MIT (Presidio) / MIT (spaCy) | Librerías Python |
-| `qwen3:4b-instruct` (como NER zero-shot) | 4 B | no disponible | LLM generalista | no disponible | Ollama / Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento griego (UNER) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `elajeff/greek-pii-redactor-ner` | 558,8 M | no disponible | 0,909 / 0,925 (P/R) | MIT | Hugging Face |
+| Version anterior (`c55ed74`) | ~558,8 M (xlm-roberta-large) | no disponible | 0,917 / 0,917 | MIT | Hugging Face (revision) |
+| `cb9d773` (xlm-roberta-base) | ~278 M | no disponible | recall 0,733 | MIT | Hugging Face (revision) |
+| Presidio + spaCy el | no disponible | no disponible | 0,738 / 0,731 | MIT (Presidio) / licencia spaCy | Paquete spaCy |
+| qwen3:4b-instruct | 4 B | no disponible | 216/342 nombres en Diavgeia | Apache 2.0 (Qwen3) | Ollama / Hugging Face |
 
-La versión anterior basada en xlm-roberta-base obtiene recall 0.733 frente a 0.917 en Universal NER, por lo que el salto a large justifica el mayor tamaño. Presidio + spaCy queda por debajo en todos los conjuntos evaluados. `qwen3:4b-instruct` se usó como referencia en el conjunto de Diavgeia y detectó menos nombres (216 frente a 311).
+La comparativa se limita a los sistemas con los que el autor reporta evaluaciones; no hay datos de otros modelos NER griegos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los nombres escritos en mayúsculas sin acentos siguen filtrándose más que los escritos de forma normal: en una copia de Universal NER en mayúsculas, 53 de 509 nombres se filtran parcial o totalmente, frente a 32 en texto normal.
-- El modelo etiqueta a veces palabras comunes como nombres, especialmente en formularios (por ejemplo, ΤΑΜΙΑΣ, "cajero").
-- Solo detecta nombres de persona; no encuentra direcciones ni otros datos personales.
-- Las pruebas en inglés son únicamente sintéticas; no hay validación en corpus reales en inglés.
-- La licencia de WikiANN figura como desconocida y sus etiquetas son generadas automáticamente a partir de Wikipedia; el repositorio de elNER no declara licencia. El autor aplica MIT porque es la licencia del modelo base, pero advierte de que no puede garantizar las implicaciones de las licencias de los datos de entrenamiento.
-- El entrenamiento en GPU no es exactamente reproducible: reejecutarlo produce un modelo ligeramente distinto.
-- Los resultados de test no son completamente ciegos: el autor reconoce que los resultados previos en test orientaron algunas decisiones de entrenamiento (entrenar con elNER, pasar a minúsculas o mayúsculas parte de las frases).
-- No es un modelo de propósito general: no genera texto, no razona y no soporta tool calling; su única salida es la secuencia de etiquetas BIO.
+- Los nombres en mayusculas se fuga mas: en una copia de Universal NER en mayusculas sin acentos, 47 de 509 nombres se filtran total o parcialmente frente a 26 en su forma original.
+- En texto en minusculas detecta algo menos que la version anterior (459 frente a 464 de 509).
+- A veces etiqueta palabras corrientes como nombres, especialmente en formularios.
+- Solo esta pensado para nombres de persona; no detecta direcciones, telefonos, identificadores fiscales u otros datos personales.
+- Las clases LOC y ORG no se han evaluado y no las oculta la herramienta que lo integra.
+- El modelo solo se ha probado en griego; en ingles solo hay tests sinteticos.
+- Riesgo de alucinacion bajo en esta tarea, pero riesgo real de falsos positivos y falsos negativos en nombres poco frecuentes o extranjeros.
+- Licencia: MIT, pero el autor advierte que WikiANN tiene licencia desconocida y que el repositorio de elNER no declara ninguna, por lo que la situacion legal de los datos de entrenamiento es incierta para uso comercial.
+- Entrenamiento no completamente reproducible: ejecutar de nuevo el script da resultados ligeramente distintos.
+- Sesgos conocidos no documentados mas alla de la dependencia de datos gubernamentales y noticias griegas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/elajeff/greek-pii-redactor-ner
-- Copia ONNX 8 bits: https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/elajeff/greek-pii-redactor
 - Repositorio del proyecto: https://github.com/elajeff/greek-pii-redactor
-- Repositorio elNER (datos de entrenamiento): https://github.com/nmpartzio/elNER
-- Dataset WikiANN: https://huggingface.co/datasets/unimelb-nlp/wikiann
+- Demo: https://huggingface.co/spaces/elajeff/greek-pii-redactor
+- Variante ONNX int8: https://huggingface.co/elajeff/greek-pii-redactor-ner-onnx
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
-- Documentación de evaluación (referenciada en la model card): `docs/evaluation.md` dentro del repositorio del proyecto
+- Datos elNER: https://github.com/nmpartzio/elNER
+- Datos Abiertos Diavgeia: https://diavgeia.gov.gr/opendata
+- Dataset WikiANN: https://huggingface.co/datasets/unimelb-nlp/wikiann

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-DC-AE 2.0 f32c128-structured es un autoencoder de imagenes distribuido por dc-ai como componente del ecosistema DC-Gen 2.0. Su funcion es comprimir y reconstruir imagenes en un espacio latente de 128 canales, actuando como codificador y decodificador dentro de pipelines de generacion de imagenes texto-a-imagen. Se publica en formato nativo PyTorch (`.pt`) con pesos FP32, y se debe descargar desde la raiz del checkout de DC-Gen.
+dc-ae-2.0-f32c128-structured es un modelo publicado por dc-ai en Hugging Face el 23 de diciembre de 2026. La model card no incluye descripcion narrativa ni documentacion tecnica: unicamente declara una licencia personalizada denominada nsclv1, con enlace a los terminos de NVIDIA, y los metadatos basicos del repositorio. El repositorio ocupa 1,9 GB, lo que sugiere un modelo de escala media, pero no se especifica el numero de parametros ni el tipo de arquitectura.
 
-El modelo se integra con el generador dc-ai/DC-Gen-2.0-AnyFlow-FLUX.2-dev-f32c128-structured, donde se configura con un factor de escala de 0,6936. El repositorio ocupa 1,9 GB, lo que es coherente con un autoencoder convolucional de 128 canales en precision completa. No se dispone de informacion sobre arquitectura interna, parametros, licencia ni idiomas.
+El sufijo del identificador ("f32c128-structured") apunta a una variante con pesos almacenados en formato estructurado (probablemente fp32 empaquetado con algun esquema de compresion o cuantizacion de matriz), pero esta interpretacion es inferencia a partir del nombre y no esta confirmada por la documentacion disponible. No se ha publicado pipeline, idiomas soportados, contexto, dataset de entrenamiento ni resultados de evaluacion.
 
-Es relevante porque los autoencoders de alta compresion (128 canales) permiten a los modelos de difusion operar en espacios latentes mas ricos que los VAE clasicos de 4 u 8 canales, a costa de mayor coste computacional en el codificador y decodificador.
+La relevancia actual del artefacto es limitada y experimental: registra cero descargas y cero "likes" en el momento de la consulta, y carece de informacion operativa para integrarlo en produccion. Cualquier evaluacion seria requiere contactar con el autor o inspeccionar los ficheros de pesos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder de imagenes (codificador/decodificador), detalle interno no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (tamano del repo: 1,9 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el nombre sugiere "f32c128-structured", sin confirmar) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch nativo (`.pt`), FP32 |
+| Licencia | nsclv1 (licencia personalizada de NVIDIA; enlace: https://developer.nvidia.com/downloads/license/nsclv1) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que se trata de un autoencoder de imagenes con 128 canales latentes (`f32c128`) en formato nativo PyTorch de DC-Gen 2.0. El nombre sugiere precision FP32 y 128 canales en el espacio latente, pero no se detalla la arquitectura interna (tipos de capas, profundidad, uso de atencion o convoluciones, funcion de perdida).
+No hay informacion publicada sobre la arquitectura del modelo en la model card. El identificador "f32c128-structured" sugiere un esquema de almacenamiento de pesos en precision flotante de 32 bits con agrupacion cada 128 elementos, un patron habitual en tecnicas de cuantizacion o compresion estructurada, pero no se documenta ni el formato exacto ni el metodo de entrenamiento.
 
-No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens o imagenes, procesos de regularizacion, ni innovaciones tecnicas especificas. Tampoco se documenta si el entrenamiento empleo reconstruccion perceptual, adversarial o combinaciones de perdidas.
+Tampoco se indica el volumen de tokens de entrenamiento, la composicion del dataset, si hubo fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa, atencion lineal o tecnicas MoE. El modelo no incluye etiquetas de region o idioma mas alla de "region:us".
 
 ## Capacidades
 
-- Codificacion de imagenes a un espacio latente de 128 canales.
-- Decodificacion de latentes de vuelta a imagenes RGB.
-- Integracion como componente de pipelines de difusion texto-a-imagen (DC-Gen 2.0).
-- Configuracion mediante el parametro `autoencoder.scaling_factor=0.6936`.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, multilingue, vision de alto nivel, audio ni modo de pensamiento.
+- No se documenta ninguna capacidad en la model card: no hay pipeline declarado.
+- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No hay informacion sobre tool calling ni function calling.
+- No hay informacion sobre uso agente o razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay informacion sobre modos especiales (thinking, etiquetas think, audio, etc.).
 
 ## Casos de uso
 
-- Generacion de imagenes texto-a-imagen: el autoencoder se empareja con DC-Gen-2.0-AnyFlow-FLUX.2-dev-f32c128-structured para codificar y decodificar imagenes durante la difusion en el espacio latente.
-- Edicion de imagenes basada en latentes: al disponer de codificador y decodificador separados, puede usarse para invertir imagenes a latentes, aplicar transformaciones y reconstruir el resultado.
-- Compresion de imagenes para almacenamiento o transmision: el espacio latente de 128 canales ofrece una representacion compacta que puede almacenarse y decodificarse posteriormente.
-- Investigacion en espacios latentes: permite estudiar propiedades de representaciones de 128 canales frente a VAE de 4 u 8 canales en tareas de reconstruccion.
-- Fine-tuning de modelos de difusion: sirve como autoencoder fijo para entrenar o adaptar modelos generativos sobre su espacio latente.
-- Integracion en demos de DC-Gen 2.0: se descarga mediante `hf download` y se referencia en `projects/DC-Gen-2.0/DC-AE-2.0.md` para ejecutar el pipeline completo.
-- Evaluacion de reconstruccion: util para medir fidelidad de reconstruccion (PSNR, SSIM, LPIPS) en comparacion con otros autoencoders.
+Dada la ausencia total de documentacion funcional, no es posible recomendar casos de uso con base tecnica. Las aplicaciones plausibles (inferencia de embeddings, clasificacion, generacion condicional, integracion en pipelines de investigacion) son meras hipotesis y no estan respaldadas por la model card. Se detallan a continuacion solo como escenarios condicionales que habria que validar inspeccionando los ficheros del repositorio:
+
+- Exploracion academica de formatos de pesos estructurados: el sufijo del identificador sugiere una variante de almacenamiento comprimido que podria estudiarse para analizar tecnicas de compresion en modelos de 1,9 GB.
+- Investigacion sobre cuantizacion: si el formato "c128-structured" corresponde a agrupacion de 128 elementos, serviria como banco de pruebas para comparar precision y tamano frente a fp32 o int8.
+- Integracion experimental en pipelines de investigacion interna: solo si el autor proporciona una configuracion (`config.json`) y un tokenizador compatibles.
+- Evaluacion de la licencia nsclv1 en entornos corporativos: como caso de estudio legal de licencias derivadas de NVIDIA antes de adoptar modelos con ese tipo de terminos.
+- Comparativa de rendimiento de formatos de pesos: si el repositorio contiene varias variantes del mismo modelo base (por ejemplo, fp32 frente a structured), permitiria medir latencia y memoria.
+- Reproduccion de experimentos del autor: util solo si el autor publica el codigo de carga y el tokenizador asociados al repositorio.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; el repositorio pesa 1,9 GB en FP32, lo que sugiere un requisito de memoria en torno a 2-4 GB para cargar los pesos, mas el espacio de activaciones segun la resolucion de imagen.
-- GPU recomendadas: no disponibles; al ser un autoencoder convolucional, deberia ejecutarse en GPUs consumer con suficiente VRAM, aunque no se especifica.
-- Compatibilidad con GPU consumer: probablemente si, dado el tamano del repositorio, pero no confirmado por el autor.
-- Opciones de despliegue: formato nativo PyTorch de DC-Gen 2.0; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM).
+- No se especifica arquitectura ni numero de parametros, por lo que no puede calcularse la VRAM de inferencia con rigor.
+- Como referencia de la huella en disco: el repositorio ocupa 1,9 GB, dimension compatible con modelos de rango 1B-3B en fp16 o variantes cuantizadas de mayor escala; no es posible concretar.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no disponible; si los pesos estuvieran en fp32 sin cuantizar y el modelo estuviera en el rango de 0,5B-1B parametros, cabria en GPUs consumer con 8-16 GB, pero es una suposicion sin confirmar.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; sin `config.json` publicado ni formato de pesos confirmado, ninguno de estos motores esta garantizado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Canales latentes | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DC-AE 2.0 f32c128-structured | Autoencoder de imagenes | 128 | PyTorch (.pt) | no disponible | Hugging Face (dc-ai) |
-| FLUX.1 VAE | Autoencoder de imagenes | 16 | safetensors | no disponible en esta ficha | Hugging Face |
-| SDXL VAE | Autoencoder de imagenes | 4 | safetensors | no disponible en esta ficha | Hugging Face |
+| dc-ae-2.0-f32c128-structured | no disponible | no disponible | nsclv1 | Hugging Face, 0 descargas | Sin documentacion tecnica |
+| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar |
+| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar |
+| Alternativa 3 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar |
 
-La comparativa se basa en caracteristicas generales conocidas de autoencoders de difusion; no se dispone de datos de rendimiento ni de licencias verificadas para los modelos alternativos en la informacion proporcionada.
+No hay informacion publicada que permita identificar modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos del modelo.
-- Riesgo de alucinacion no aplica directamente (no es un modelo de lenguaje), pero la reconstruccion puede introducir artefactos o perdida de detalle.
-- No se documentan limitaciones de resolucion, dominio de imagenes ni idiomas.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial.
-- El modelo requiere el ecosistema DC-Gen 2.0 y un formato nativo PyTorch, lo que limita su portabilidad a otros frameworks.
-- El factor de escala (`0.6936`) debe configurarse correctamente para evitar desviaciones en la generacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Ausencia total de model card: no se especifican arquitectura, tokenizador, contexto ni idiomas, lo que impide evaluar su idoneidad sin inspeccionar el repositorio.
+- La licencia nsclv1 apunta a terminos legales de NVIDIA; conviene revisar el enlace oficial antes de cualquier uso, ya que puede incluir restricciones para uso comercial, redistribucion o entrenamiento derivado.
+- No hay informacion sobre sesgos, riesgos de alucinacion ni datos de entrenamiento; no es posible garantizar el comportamiento del modelo.
+- El estado experimental (0 descargas, 0 "likes", publicacion reciente) implica que no hay una comunidad que haya validado el artefacto.
+- La procedencia de los pesos y sus terminos efectivos de uso no estan documentados mas alla del fichero de licencia.
+- Si el nombre indica compresion estructurada, la calidad puede diferir del modelo base original; no hay mediciones que lo avalen.
+- No se recomienda su uso en produccion sin una auditoria tecnica previa del repositorio (configuracion, tokenizador, scripts de carga y evaluacion).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dc-ai/dc-ae-2.0-f32c128-structured
-- Modelo generador asociado: https://huggingface.co/dc-ai/DC-Gen-2.0-AnyFlow-FLUX.2-dev-f32c128-structured
+- Modelo en Hugging Face: https://huggingface.co/dc-ai/dc-ae-2.0-f32c128-structured
+- Licencia nsclv1: https://developer.nvidia.com/downloads/license/nsclv1
+- Paper, blog, repositorio de codigo o demos: no disponible.

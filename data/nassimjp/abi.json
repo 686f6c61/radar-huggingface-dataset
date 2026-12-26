@@ -5,10 +5,10 @@
   "author": "nassimjp",
   "url": "https://huggingface.co/nassimjp/ABI",
   "created_at": "2026-12-25T10:52:06.000Z",
-  "updated_at": "2026-12-25T10:55:32.000Z",
+  "updated_at": "2026-12-26T01:40:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "image-text-to-text",
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
     "en"
@@ -18,12 +18,19 @@
     "safetensors",
     "gemma4_unified",
     "image-text-to-text",
-    "text-generation-inference",
+    "pashto",
+    "gemma4",
     "unsloth",
+    "lora",
+    "sft",
+    "breshna-abi",
+    "ipashto-lab",
+    "afghanistan",
+    "bilingual",
+    "text-generation",
     "conversational",
+    "ps",
     "en",
-    "base_model:Eas00000n/RepressedMouse",
-    "base_model:finetune:Eas00000n/RepressedMouse",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -36,7 +43,7 @@
   "storage_bytes": 23951706569,
   "storage_human": "24.0 GB",
   "context_length": null,
-  "base_model": "Eas00000n/RepressedMouse",
+  "base_model": "google/gemma-4-12b-it",
   "formats": [
     "safetensors"
   ],
@@ -46,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nassimjp/Breshna-ABI-12B",
+  "renamed_at": "2026-12-26T12:04:05.152Z",
   "benchmarks": [],
   "sources": []
 }

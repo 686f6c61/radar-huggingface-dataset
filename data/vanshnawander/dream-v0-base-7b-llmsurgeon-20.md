@@ -2,91 +2,85 @@
 
 ## Resumen
 
-Dream-v0-Base-7B-LLMSurgeon-20 es una variante podada (pruned) del modelo Dream-v0-Base-7B de Dream-org, un modelo de lenguaje de difusión enmascarada (masked diffusion LM) de 7.615.616.512 parámetros. La poda ha sido realizada por el usuario vanshnawander aplicando el método Structured LLM Surgeon (van der Ouderaa et al., ICLR 2024) como baseline, eliminando filas y columnas de todas las capas lineales del decodificador con curvatura KFAC, umbral global y un calendario lineal de 40 disparos hasta alcanzar el 20 % de esos pesos (medido 0,2000). El resultado se guarda en BF16 aunque la poda se hizo en fp32.
+Dream-v0-Base-7B-LLMSurgeon-20 es una variante podada del modelo Dream-v0-Base-7B de Dream-org, un modelo de lenguaje basado en difusión enmascarada (masked diffusion LM) en lugar de la generación autorregresiva clásica. El autor, vanshnawander, aplica la técnica Structured LLM Surgeon (van der Ouderaa et al., ICLR 2024) para eliminar filas y columnas de todas las capas lineales del decodificador, manteniendo la forma densa mediante ceros, hasta alcanzar un 20 % de esos pesos podados (medido como 0,2000).
 
-El modelo se distribuye en formato safetensors con código personalizado (`custom_code`), requiere `trust_remote_code=True` para cargarse con `transformers.AutoModel.from_pretrained`, y ocupa 15,2 GB en el repositorio del Hub. Su relevancia es metodológica: sirve como referencia reproducible para comparar técnicas de compresión (SparseGPT, SinkAware, SliceGPT) sobre modelos de difusión enmascarada, no como modelo listo para producción.
+El modelo conserva la arquitectura y los pesos del checkpoint base Dream-org/Dream-v0-Base-7B (commit 6572adb5535263e4d1a337b56942ba48b6dee2a9) con 7.615.616.512 parámetros totales en el repositorio, y se publica en formato safetensors en BF16 (podado en fp32). Es relevante porque explora la combinación de poda estructurada con modelos de difusión para lenguaje, un área poco cubierta por las técnicas de compresión habituales, que suelen asumir modelos autorregresivos.
 
-No hay información pública sobre licencia, idiomas soportados, pipeline ni resultados de benchmarks en la información proporcionada. El modelo se creó el 23 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+La ficha se basa únicamente en la información disponible en el Hub y la model card; no hay datos publicados de benchmarks, licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión enmascarada (masked diffusion LM) con código personalizado |
+| Arquitectura | Transformer de difusión enmascarada (masked diffusion LM) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos guardados en BF16; poda realizada en fp32) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Modelo base | Dream-org/Dream-v0-Base-7B (commit 6572adb5535263e4d1a337b56942ba48b6dee2a9) |
-| Metodo de poda | Structured LLM Surgeon (van der Ouderaa et al., ICLR 2024) |
-| Nivel de poda | 20 % de pesos en capas lineales del decodificador (medido 0,2000) |
-| Calibracion | 128 ventanas de WikiText-2 de 2048 tokens (seed 42), mismas que SparseGPT, SinkAware y SliceGPT |
-| Tamano del repositorio | 15,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dream-v0-Base-7B es un transformer de difusión enmascarada: en lugar de generar tokens autorregresivamente, predice tokens enmascarados mediante un proceso de difusión discreta. La adaptación del método LLM Surgeon al modelo solo afecta a la función de pérdida: la curvatura KFAC se calcula sobre el objetivo de difusión enmascarada del propio modelo (t ~ U(eps, 1), entropía cruzada sobre tokens enmascarados dividida por t). La poda elimina filas y columnas de cada capa lineal del decodificador mediante umbral global, manteniendo la forma densa de los tensores (los pesos eliminados se ponen a cero). Se aplica un calendario lineal de 40 disparos hasta alcanzar el 20 % de esos pesos.
+El modelo base es Dream-v0-Base-7B, un transformer de 7,6 mil millones de parámetros que genera texto mediante un proceso de difusión enmascarada: el modelo predice tokens enmascarados bajo un objetivo de entropía cruzada condicionado al nivel de ruido t ~ U(eps, 1). Sobre ese checkpoint se aplica poda estructurada con LLM Surgeon: se eliminan filas y columnas de cada capa lineal del decodificador usando curvatura KFAC, un umbral global y un calendario lineal de 40 pasos hasta el 20 % de esos pesos.
 
-La calibración usa exactamente las mismas 128 ventanas de WikiText-2 de 2048 tokens (seed 42) que los baselines SparseGPT, SinkAware y SliceGPT, lo que permite comparaciones controladas. La poda se realizó en fp32 y el modelo resultante se guardó en BF16, con recarga verificada. Los ajustes concretos están en el fichero `pruning_statistics.json` del repositorio. No hay información sobre el dataset de entrenamiento original, número de tokens, RLHF/DPO ni innovaciones técnicas adicionales del modelo base en la información proporcionada.
+La adaptación al modelo de difusión afecta únicamente a la función de pérdida: la curvatura se calcula con el objetivo de difusión enmascarada propio del modelo (CE sobre tokens enmascarados dividido por t). La calibración usa las mismas 128 ventanas de 2048 tokens de WikiText-2 (semilla 42) que los baselines SparseGPT, SinkAware y SliceGPT. El proceso se ejecutó en fp32, se guardó en BF16 y se verificó la recarga. Los ajustes están documentados en pruning_statistics.json. Existe además un checkpoint derivado con adaptadores LoRA y recuperación tipo SliceGPT, con orden de entrenamiento wikitext2 → c4.
 
 ## Capacidades
 
 - Generación de texto mediante difusión enmascarada (no autorregresiva).
-- Razonamiento y generación condicionada por contexto, heredados del modelo base Dream-v0-Base-7B.
-- Carga mediante `transformers` con `trust_remote_code=True` y código personalizado.
-- Reproducibilidad de experimentos de poda estructural sobre modelos de difusión.
-- No se ha documentado soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento en la información disponible.
+- Razonamiento y código: capacidades heredadas del modelo base Dream-v0-Base-7B; no se documentan métricas específicas tras la poda.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponibles.
+- Modo de pensamiento o visión/audio: no disponible.
+- Carga mediante transformers.AutoModel.from_pretrained con trust_remote_code=True (requiere código personalizado).
 
 ## Casos de uso
 
-- Investigación en compresión de modelos: sirve como baseline reproducible de LLM Surgeon sobre un modelo de difusión enmascarada, permitiendo comparar frente a SparseGPT, SinkAware y SliceGPT con la misma calibración (128 ventanas WikiText-2, seed 42).
-- Estudio de la interacción entre poda estructurada y objetivos de difusión: al adaptar la curvatura KFAC al objetivo de difusión (CE sobre tokens enmascarados / t), es útil para analizar cómo se degrada la predicción de tokens enmascarados al eliminar el 20 % de pesos.
-- Benchmark de pipelines de poda: el repositorio incluye `pruning_statistics.json` y un calendario de 40 disparos, lo que facilita validar implementaciones propias de LLM Surgeon.
-- Evaluación de robustez de modelos de difusión: permite medir la degradación de perplejidad o precisión al reducir parámetros en un modelo de 7,6 B.
-- Docencia y formación: ejemplo práctico de poda estructurada con curvatura KFAC sobre un transformer de difusión, con todos los hiperparámetros documentados.
-- Experimentos de despliegue en BF16: al guardarse en BF16 con recarga verificada, puede usarse para medir el impacto de la poda en latencia y memoria en GPUs de gama alta.
-- No se recomienda su uso en producción para atención al cliente, generación de código, agentes ni tareas comerciales, dado que no hay licencia declarada ni benchmarks publicados.
+- Investigación en compresión de modelos de difusión: el checkpoint sirve como referencia reproducible para comparar técnicas de poda (LLM Surgeon, SparseGPT, SinkAware, SliceGPT) sobre modelos de lenguaje no autorregresivos, con la misma calibración y semilla.
+- Evaluación de recuperación tras poda: el par LLMSurgeon-20 y su variante LoRA permite medir cuánto rendimiento se recupera con ajuste fino sobre wikitext2 y c4.
+- Experimentos académicos de eficiencia: al mantener la forma densa con ceros, el modelo es útil para estudiar el efecto de la poda estructurada sin cambiar la arquitectura ni el flujo de inferencia.
+- Integración en pipelines de transformers: se puede cargar directamente con AutoModel y trust_remote_code para reproducir los experimentos del autor.
+- Estudio de robustez de modelos de difusión: permite analizar cómo afecta la eliminación de filas y columnas al proceso de denoising enmascarado.
+- Base para desarrollo de técnicas de poda específicas para diffusion LMs: la model card documenta la adaptación del objetivo de pérdida, lo que facilita extender el método a otros checkpoints de la familia Dream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo de pesos (7.615.616.512 parámetros × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 24 GB para contexto moderado.
-- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) puede cargar los pesos en BF16 con margen ajustado.
-- No cabe en GPUs consumer de 16 GB o menos en BF16 sin cuantización adicional; no se han publicado cuantizaciones GGUF ni AWQ/GPTQ para esta variante.
-- Opciones de despliegue: carga con `transformers.AutoModel.from_pretrained(..., trust_remote_code=True)`; no hay información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el código personalizado de difusión enmascarada puede requerir adaptadores específicos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 7,6 mil millones de parámetros en BF16 se requiere aproximadamente 15 GB solo para pesos, más memoria para activaciones y KV/contexto.
+- GPU recomendadas: no disponible; por tamaño, GPUs de 24 GB o superiores (RTX 4090, A100, H100) son las candidatas habituales, aunque el autor no lo especifica.
+- Cabe en GPU consumer: no confirmado; el tamaño del repo es de 15,2 GB, lo que apunta a que una GPU de 24 GB podría alojar los pesos, pero no hay datos de latencia ni de requisitos mínimos.
+- Opciones de despliegue: transformers con trust_remote_code=True es el método documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors con código personalizado puede limitar su soporte directo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Dream-v0-Base-7B-LLMSurgeon-20 | 7,62 B (20 % podado en lineales del decodificador) | No disponible | No disponible | Hugging Face (0 descargas) | Baseline LLM Surgeon sobre difusión enmascarada |
-| Dream-org/Dream-v0-Base-7B | 7,6 B (aprox.) | No disponible | No disponible | Hugging Face | Modelo base sin podar |
-| SparseGPT baseline sobre Dream-v0-Base-7B | No disponible | No disponible | No disponible | No disponible | Mencionado como baseline en la model card |
-| SinkAware baseline sobre Dream-v0-Base-7B | No disponible | No disponible | No disponible | No disponible | Mencionado como baseline en la model card |
-| SliceGPT baseline sobre Dream-v0-Base-7B | No disponible | No disponible | No disponible | No disponible | Mencionado como baseline en la model card |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dream-v0-Base-7B-LLMSurgeon-20 | 7.615.616.512 | no disponible | no disponible | Hugging Face, 90 descargas |
+| Dream-org/Dream-v0-Base-7B (base) | 7B (aprox.) | no disponible | no disponible | Hugging Face |
+| vanshnawander/Dream-v0-Base-7B-LLMSurgeon-20-LoRA | no disponible | no disponible | no disponible | Hugging Face (variante con LoRA) |
+
+No se dispone de datos de rendimiento ni de especificaciones de contexto para establecer una comparativa cuantitativa con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial sin verificar la licencia del modelo base Dream-org/Dream-v0-Base-7B.
-- Sin benchmarks publicados: no hay evidencia cuantitativa del impacto de la poda del 20 % en calidad, perplejidad o precisión.
-- Modelo de difusión enmascarada: no es autorregresivo, por lo que no es directamente intercambiable con pipelines estándar de generación de texto.
-- Requiere `trust_remote_code=True` y código personalizado, lo que implica revisar el código antes de ejecutarlo en entornos de producción.
-- Sin información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos de esta variante.
-- Repositorio con 0 descargas y 0 likes: no hay validación comunitaria ni informes de uso.
-- La poda mantiene la forma densa de los tensores (pesos a cero), por lo que no reduce el tamaño en disco ni la VRAM respecto al modelo base; solo reduce el número de pesos efectivos no nulos.
-- No hay cuantizaciones publicadas (GGUF, AWQ, GPTQ) para esta variante.
+- La poda elimina el 20 % de los pesos de las capas lineales del decodificador; el impacto en calidad no está cuantificado en la información disponible.
+- Riesgo de alucinación: no evaluado tras la poda; se hereda del modelo base sin métricas publicadas.
+- Limitaciones de contexto e idioma: no documentadas.
+- Licencia no disponible: no se puede confirmar el uso comercial permitido; conviene verificar la licencia del modelo base Dream-org/Dream-v0-Base-7B antes de usarlo en producción.
+- Requiere trust_remote_code=True y código personalizado, lo que implica revisar el código remoto antes de ejecutarlo.
+- Es un checkpoint de investigación (baseline de poda), no un modelo orientado a despliegue en producción; no hay garantías de estabilidad ni de soporte.
+- El repositorio tiene 90 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Base-7B-LLMSurgeon-20
 - Modelo base: https://huggingface.co/Dream-org/Dream-v0-Base-7B
-- Paper LLM Surgeon (van der Ouderaa et al., ICLR 2024): no disponible en la información proporcionada
-- Repositorio de código, blog o demo: no disponible en la información proporcionada
+- Variante con LoRA: https://huggingface.co/vanshnawander/Dream-v0-Base-7B-LLMSurgeon-20-LoRA
+- Paper de LLM Surgeon (van der Ouderaa et al., ICLR 2024): no disponible como enlace en la información proporcionada.

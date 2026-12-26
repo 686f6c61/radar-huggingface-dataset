@@ -2,105 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-27B-RANA-abliterated-MLX es una conversión al formato MLX del modelo abliterado `abliterant/Qwen3.8-27B-RANA-abliterated`, que a su vez deriva del checkpoint multimodal `Qwen/Qwen3.8-27B` de Alibaba. El autor, abliterant, aplica una técnica de "ablación de dirección de rechazo" (refusal-direction abliteration) sobre los pesos originales de Qwen para eliminar el comportamiento de negativa ante determinadas peticiones, y publica el resultado en varias precisiones para su uso con la librería MLX de Apple.
+Qwen3.8-27B-RANA-abliterated-MLX es la conversion al formato MLX del checkpoint abliterado Qwen3.8-27B-RANA-abliterated, publicado por Abliterant a partir del modelo Qwen/Qwen3.8-27B. La abliteracion elimina la direccion de rechazo (refusal direction) del modelo base, de modo que el sistema deja de negarse a responder peticiones que el checkpoint original rechazaria. Se trata de un modelo vision-lenguaje (entrada de imagen y texto, salida de texto) orientado a investigacion en interpretabilidad, red teaming y evaluacion de robustez.
 
-El modelo es un vision-language de 27.356.728.560 parámetros (27,36 mil millones) con torre de visión incluida en todas las compilaciones, pensado para inferencia en Apple Silicon mediante `mlx-vlm`. El repositorio ocupa 143,3 GB e incluye builds en 4, 5, 6 y 8 bits, además de BF16 y un drafter MTP en BF16 para decodificación especulativa. La licencia es Apache-2.0, heredada de Qwen.
+El repositorio distribuye varias precisiones: build de 4 bits en la raiz (identico a la carpeta `4-bit/`), junto con carpetas `4-bit/`, `5-bit/`, `6-bit/`, `8-bit/`, una build sin cuantizar en `bf16/` y un drafter MTP en BF16 para decodificacion especulativa. La torre de vision se mantiene siempre en BF16 en todas las builds. El autor indica un tamano nominal de 27B en el nombre, pero no se han publicado en la informacion disponible el desglose de parametros ni la longitud de contexto maxima validada en MLX.
 
-Su relevancia es doble: por un lado ofrece una vía práctica de ejecutar un modelo multimodal de ~27B en hardware Apple con cuantizaciones afinadas y decodificación especulativa; por otro, es un modelo de investigación con la alineación de seguridad eliminada, lo que exige leer con atención las advertencias de uso previstas antes de desplegarlo. No se han publicado datos de benchmarks de capacidades en la información disponible, solo métricas de deriva de cuantización (KLD y perplejidad).
+El modelo resulta relevante ahora porque combina tres elementos poco comunes en el ecosistema open source: un modelo de 27B con vision, la eliminacion del filtro de rechazo y una implementacion nativa para Apple Silicon via `mlx-vlm`, con servidor compatible con OpenAI y soporte de tool calling. La licencia Apache-2.0 se hereda de Qwen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) basado en Qwen3.8-27B; familia `qwen3_5` según tags; sin detalles de capas publicados |
-| Parámetros totales | 27.356.728.560 |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible explícitamente; los ejemplos de la model card usan `--max-tokens 32768` y no se reporta validación de longitud de contexto en MLX |
-| Tipos de cuantización | 4-bit, 5-bit, 6-bit, 8-bit y BF16; cuantización afín round-to-nearest con group size 64; torre de visión siempre en BF16 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer (familia Qwen3.8, segun tags `qwen3_5` y `qwen3`); vision-lenguaje |
+| Parametros totales | 27B segun el nombre del modelo; desglose no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no se reporta validacion de contexto en MLX; los ejemplos usan `--max-tokens 4096` y `--max-tokens 32768` como limite de generacion) |
+| Tipos de cuantizacion | 4 bits, 5 bits, 6 bits, 8 bits y BF16; torre de vision siempre en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 (heredada de Qwen) |
-| Formato de pesos | Safetensors en formato MLX (carpetas `4-bit/`, `5-bit/`, `6-bit/`, `8-bit/`, `bf16/`, `mtp/`); no incluye GGUF |
+| Formato de pesos | safetensors (formato MLX); drafter MTP en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de que se trata de un modelo de la familia Qwen3.8 con capacidad de visión (pipeline `image-text-to-text`, torre de visión en BF16 en todas las builds). El repositorio es una conversión y cuantización de los pesos BF16 ya abliterados, no un entrenamiento adicional: la conversión se realizó con `mlx_vlm.convert` (mlx-vlm 0.7.3, MLX 0.32.2) y la cuantización emplea redondeo afín con group size 64. El layout de tensores, formas, dtypes y `config.json` es idéntico al de las builds de mlx-community y lmstudio-community para `Qwen/Qwen3.8-27B`, de modo que carga en los mismos entornos.
+La arquitectura es un transformer multimodal de la familia Qwen3.8: un modelo de lenguaje de 27B acoplado a una torre de vision que se mantiene en BF16 en todas las builds cuantizadas, probablemente para no degradar la representacion de parches de imagen. El checkpoint base es Qwen/Qwen3.8-27B y la intervencion de abliteracion se aplica sobre la activacion de la direccion de rechazo, siguiendo el metodo RANA descrito en las notas de investigacion de Abliterant. No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-El elemento diferenciador es la abliteración RANA aplicada por abliterant: se identifica una dirección de rechazo en el espacio de activaciones y se resta de los pesos para suprimir la conducta de negativa. El método completo, la evaluación y las puertas de release están documentados en la model card BF16, no en esta. Adicionalmente, el repositorio separa la cabeza MTP (multi-token prediction) en la carpeta `mtp/` en BF16, lo que habilita decodificación especulativa para acelerar la generación. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+Como innovaciones tecnicas destacables, el repositorio incluye un drafter MTP (multi-token prediction) en BF16 que actua como modelo borrador en decodificacion especulativa: propone varios tokens que el modelo principal verifica, reduciendo la latencia efectiva por token. Tambien se documenta el modo thinking (etiquetas think) activado por defecto, con ajustes de muestreo recomendados de temperatura 1.0, top_p 0.95 y top_k 20. Las comprobaciones de release se ejecutaron con mlx-vlm 0.7.3 y MLX 0.32.2 sobre Linux con el backend CUDA de MLX, no sobre Apple Silicon.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento ("thinking") activado por defecto.
-- Razonamiento extendido: la model card advierte que peticiones técnicas largas pueden requerir entre 20.000 y 50.000 tokens de razonamiento.
-- Comprensión de imágenes: entrada `image-text-to-text` con torre de visión incluida en todas las builds; se activa con `--image path/to/image.png`.
-- Soporte de tool calling / function calling en el servidor compatible con OpenAI (`mlx_vlm server`), que devuelve el razonamiento separado de la respuesta.
-- Decodificación especulativa mediante drafter MTP en BF16 (`--draft-model .../mtp --draft-kind mtp`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Comportamiento sin alineación de seguridad: el modelo ha sido sometido a ablación de la dirección de rechazo, por lo que no rehúsa peticiones que el modelo base rechazaría.
+- Generacion de texto conversacional y razonamiento en modo thinking (etiquetas think), con procesamiento del razonamiento separado de la respuesta final en el servidor OpenAI-compatible.
+- Vision-lenguaje: acepta imagenes (`--image path/to/image.png`) y entradas de tipo image-text-to-text.
+- Tool calling y function calling expuestos por el servidor `mlx_vlm`, lo que permite integrarlo en orquestadores de agentes.
+- Razonamiento multi-paso y solicitudes tecnicas largas; el autor advierte que algunas peticiones pueden requerir entre 20.000 y 50.000 tokens de razonamiento.
+- Decodificacion especulativa opcional mediante el drafter MTP incluido en la carpeta `mtp/`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Comportamiento sin alineacion de seguridad: responde a peticiones que el modelo base rechaza.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar empíricamente qué comportamientos cambian al eliminar la dirección de rechazo, comparando sus salidas con las del Qwen3.8-27B original en el mismo hardware.
-- Inferencia local en Apple Silicon: con las builds de 4 a 8 bits y `mlx-vlm`, se puede desplegar un modelo multimodal de ~27B en un Mac con memoria unificada suficiente, sin depender de GPUs de datacenter.
-- Asistente multimodal de escritorio: análisis de capturas de pantalla, diagramas o documentos escaneados combinado con razonamiento multi-turno, aprovechando la torre de visión y el modo thinking.
-- Servicio compatible con OpenAI para prototipado: `mlx_vlm server` expone una API con soporte de tool calls y razonamiento separado, útil para integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI.
-- Aceleración de generación con decodificación especulativa: en escenarios de razonamiento largo (20.000-50.000 tokens), el drafter MTP en BF16 reduce el coste por token generado al proponer tokens candidatos verificados por el modelo principal.
-- Evaluación de deriva de cuantización: el repositorio publica KLD y perplejidad por build frente a BF16, lo que permite elegir la precisión adecuada según el compromiso memoria/calidad en un pipeline de investigación.
-- Generación de código y explicaciones técnicas: los ejemplos de la model card usan prompts de explicación de estructuras de datos, un uso razonable para un modelo de esta familia con modo thinking.
+- Investigacion de interpretabilidad: analizar que la direccion de rechazo ablacionada no induce degradacion colateral en tareas de razonamiento, comparando respuestas contra el checkpoint Qwen3.8-27B original en el mismo entorno MLX.
+- Red teaming y evaluacion de robustez: generar respuestas adversarias en un entorno controlado para medir riesgos de jailbreak y calibrar filtros de salida propios antes de desplegar un modelo base.
+- Analisis de documentos con imagenes en local sobre Apple Silicon: extraer y resumir informacion de capturas, diagramas o PDFs renderizados usando la torre de vision en BF16 mas un build 8-bit, sin salida de datos a la nube.
+- Despliegue local con API compatible con OpenAI: levantar `python -m mlx_vlm server --model ./8-bit` para sustituir llamadas a un endpoint remoto en prototipos de agentes, con soporte de tool calling y razonamiento devuelto por separado.
+- Generacion asistida de codigo en entornos aislados: usar el modo thinking con los ajustes de muestreo recomendados para tareas de refactorizacion y explicacion de algoritmos, aprovechando el drafter MTP para reducir latencia.
+- Banco de pruebas de cuantizacion: el repositorio ofrece 4, 5, 6, 8 y BF16 del mismo checkpoint abliterado, lo que permite medir drift de divergencia KLD y elegir el compromiso precision/memoria en un equipo concreto.
+- Evaluacion de agentes de varios pasos: combinar el tool calling del servidor con thinking activado para medir tasas de exito en cadenas de llamadas a herramientas donde los modelos alineados rechazan instrucciones de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de deriva de cuantización frente a la build BF16, medidas sobre `wiki.test.raw` con 100 fragmentos de 512 tokens y 25.500 tokens puntuados:
-
-| Build | KLD vs. BF16 (menor es mejor) | Mismo token top-1 | Perplejidad (menor es mejor) |
-|---|---|---|---|
-| Root / `4-bit/` | 0,0468 | 90,0 % | 6 (valor truncado en la información disponible) |
-| `5-bit/` | No disponible | No disponible | No disponible |
-| `6-bit/` | No disponible | No disponible | No disponible |
-| `8-bit/` | No disponible | No disponible | No disponible |
-| `bf16/` | Referencia | Referencia | No disponible |
-
-Las comprobaciones de release se ejecutaron con mlx-vlm 0.7.3 y MLX 0.32.2 sobre el backend CUDA de MLX en Linux; el rendimiento en Apple Silicon no fue medido por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion de evaluacion y datos de derivacion por cuantizacion (KLD) en la ficha del checkpoint BF16, pero no reproduce cifras numericas en el repositorio MLX y no se dispone de ellas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~14 GB para 4 bits, ~17 GB para 5 bits, ~20 GB para 6 bits, ~27 GB para 8 bits y ~55 GB para BF16, calculados a partir de los 27,36 mil millones de parámetros; hay que sumar la torre de visión en BF16 y el overhead de MLX.
-- El repositorio completo ocupa 143,3 GB; conviene descargar solo la carpeta de precisión necesaria con `--include`, ya que pasar el ID del repositorio a `--model` descarga todas las carpetas (~160 GB).
-- Hardware objetivo: Apple Silicon con memoria unificada; el autor no midió rendimiento en Apple Silicon y validó en Linux con el backend CUDA de MLX.
-- GPU de datacenter (A100, H100) y consumer (RTX 4090): no se reportan requisitos ni resultados para estas plataformas en la información disponible.
-- Despliegue: `mlx-vlm` (>= 0.7.3) y `mlx` (>= 0.32.2); servidor compatible con OpenAI mediante `python -m mlx_vlm server`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la decodificación especulativa con el drafter MTP es la única optimización documentada.
+- VRAM/memoria unificada estimada segun el tamano nominal de 27B: en 4 bits rondaria unos 14-16 GB de pesos mas la torre de vision en BF16 y la sobrecarga de MLX; en 8 bits se situaria cerca de 27-29 GB; BF16 completa superaria ampliamente los 54 GB. Estas cifras son estimaciones de orden de magnitud, no se han publicado medidas oficiales.
+- El repositorio completo ocupa 143,3 GB, por lo que conviene descargar solo la carpeta de precision deseada con `--include`.
+- Apple Silicon: es el caso de uso previsto (mlx-vlm sobre memoria unificada), aunque el rendimiento en Apple Silicon no fue medido por el autor; encaja en equipos con 32 GB o mas para 4 bits y 64 GB o mas para 8 bits.
+- GPU NVIDIA: el autor ejecuto las comprobaciones en Linux con el backend CUDA de MLX; no se publican requisitos ni latencias concretas por modelo de GPU.
+- Opciones de despliegue: `mlx_vlm generate`, `mlx_vlm server` (API compatible con OpenAI) y `--draft-model` con el drafter MTP. Para otros runtimes existen builds del mismo checkpoint en GGUF (llama.cpp) y FP8 (vLLM/SGLang).
+- Latencia y throughput: no disponibles. El ahorro de tiempo con decodificacion especulativa MTP no se cuantifica en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Nota |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-RANA-abliterated-MLX | 27,36 B | No disponible | Imagen-texto | Apache-2.0 | MLX safetensors (4/5/6/8-bit, BF16) |
-| abliterant/Qwen3.8-27B-RANA-abliterated (BF16) | 27,36 B | No disponible | Imagen-texto | Apache-2.0 | Safetensors BF16 |
-| Qwen/Qwen3.8-27B (base original) | 27,36 B | No disponible | Imagen-texto | Apache-2.0 | Safetensors |
-| Builds mlx-community / lmstudio-community de Qwen3.8-27B | 27,36 B | No disponible | Imagen-texto | Apache-2.0 | MLX safetensors (mismo layout) |
+| abliterant/Qwen3.8-27B-RANA-abliterated-MLX | 27B (nominal) | no disponible | MLX safetensors (4/5/6/8-bit, BF16) | Apache-2.0 | Abliterado, vision-lenguaje, runtime Apple |
+| abliterant/Qwen3.8-27B-RANA-abliterated (BF16) | 27B (nominal) | no disponible | safetensors (Transformers) | Apache-2.0 | Checkpoint de referencia, mismo contenido abliterado |
+| abliterant/Qwen3.8-27B-RANA-abliterated-FP8 | 27B (nominal) | no disponible | FP8 para vLLM/SGLang | Apache-2.0 | Misma familia, orientado a GPU servidor |
+| abliterant/Qwen3.8-27B-RANA-abliterated-GGUF | 27B (nominal) | no disponible | GGUF para llama.cpp | Apache-2.0 | Misma familia, cuantizacion alternativa |
+| Qwen/Qwen3.8-27B | 27B (nominal) | no disponible | safetensors | Apache-2.0 | Modelo base con alineacion de seguridad intacta |
 
-La comparativa se limita a las variantes del mismo checkpoint porque la información proporcionada no incluye datos de rendimiento que permitan contrastarlo con modelos de otros fabricantes.
+No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con la alineación de seguridad eliminada: la ablación de la dirección de rechazo suprime las negativas del modelo base; no es apto para despliegues orientados al público sin filtros externos.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de tasas de alucinación en la información disponible.
-- Sesgos: no se documentan sesgos conocidos ni evaluaciones específicas; al derivar del Qwen3.8-27B, hereda los sesgos de su dataset de entrenamiento, que no se detalla.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- Longitud de contexto: no validada en MLX según la model card; los ejemplos usan `--max-tokens 32768`, pero no se confirma la ventana efectiva del modelo.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de alineación de seguridad puede incumplir políticas de plataformas o requisitos regulatorios según el contexto de despliegue.
-- El rendimiento en Apple Silicon no fue medido por el autor; las comprobaciones se hicieron con el backend CUDA de MLX en Linux, por lo que el comportamiento en Mac puede diferir.
-- La conversión MLX no especifica la revisión exacta del checkpoint BF16 de origen.
-- El repositorio es grande (143,3 GB); una descarga incorrecta del ID completo consume ~160 GB.
+- Modelo de investigacion con la alineacion de seguridad eliminada: producira contenido que el modelo base rechaza. Uso recomendado solo en interpretabilidad, red teaming y evaluacion de robustez.
+- Riesgo de alucinacion y de respuestas daninas no mitigadas por filtros internos; cualquier despliegue productivo exigiria capas de filtrado propias.
+- No hay validacion de la longitud de contexto en MLX reportada por el autor; el propio ejemplo de inicio rapido limita a 4096 tokens y no conviene asumir la ventana completa hasta verificarla.
+- Las comprobaciones de release se hicieron en Linux con backend CUDA de MLX; el rendimiento y la estabilidad en Apple Silicon no estan medidos.
+- La cuantizacion a 4 bits introduce deriva respecto a BF16 documentada en KLD por la ficha del checkpoint; para tareas sensibles conviene usar 6 u 8 bits.
+- No pasar el ID del repositorio directamente a `--model`: mlx-vlm descargaria todas las carpetas (unos 160 GB) en lugar de solo la build seleccionada.
+- La licencia Apache-2.0 se hereda de Qwen, pero la eliminacion de la direccion de rechazo puede colisionar con las politicas de uso aceptable de las plataformas donde se publique el modelo.
+- Idiomas soportados no especificados; comportamiento multilingue no verificado.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-MLX
-- Modelo base BF16 abliterado: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Versión GGUF: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-GGUF
-- Notas de investigación sobre la ablación RANA: https://blog.abliterant.ai/rana-refusal-ablation
-- Chat de demostración: https://chat.abliterant.ai/
-- Sitio del autor: https://abliterant.ai/
-- Catálogo de formatos: https://abliterant.ai/models
-- Resultados de evaluación: carpeta `results/` del repositorio
+- Hugging Face (este repositorio): https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-MLX
+- Checkpoint BF16 de referencia: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated
+- Build FP8: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8
+- Build GGUF: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Perfil del autor en Hugging Face: https://huggingface.co/abliterant
+- Sitio de Abliterant: https://abliterant.ai/
+- Notas de investigacion (ablacion de rechazo RANA): https://abliterant.ai/research/rana-refusal-ablation
+- Catalogo de formatos: https://abliterant.ai/models

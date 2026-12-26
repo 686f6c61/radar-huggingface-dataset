@@ -2,117 +2,119 @@
 
 ## Resumen
 
-`litert-community/granite-4.1-3b` es la conversión al formato LiteRT-LM (`.litertlm`) del modelo denso instructivo Granite 4.1-3B de IBM, orientada a inferencia on-device y en el borde (edge). El modelo original es un transformer denso de 3.400 millones de parámetros, 40 capas, dimensión oculta 2560, atención con GQA 40:8, embeddings atados y vocabulario de 100.000 tokens, publicado en abril de 2026 con soporte de contexto largo y tool calling. Esta conversión la mantiene la comunidad `litert-community` y la ejecuta el runtime LiteRT-LM de Google (requiere litert-lm ≥ 0.16).
+Granite 4.1-3B LiteRT-LM es la conversion al formato `.litertlm` del modelo denso instruct de IBM `ibm-granite/granite-4.1-3b`, pensada para inferencia en dispositivo (on-device) mediante el runtime LiteRT-LM de Google. El modelo original tiene 3.4B parametros, 40 capas, dimension oculta de 2560, atencion GQA con proporcion 40:8, embeddings atados, vocabulario de 100k y capacidad de tool calling y contexto largo; fue publicado en abril de 2026. La conversion la mantiene `litert-community` y se distribuye en dos variantes cuantizadas (int4 y int8) dentro de un repositorio de 15.9 GB.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 3B con calidad razonable de razonamiento y matemáticas directamente en móviles, portátiles y GPUs de consumo, sin depender de la nube. El repositorio distribuye dos artefactos cuantizados: uno int4 (2,19 GB) con cuantización blockwise-32 más OCTAV en capas lineales y embeddings en int8, y otro int8 (3,83 GB) con cuantización dinámica. El modelo se publica bajo licencia Apache 2.0 y su tamaño total de repositorio es de 15,9 GB.
+Su relevancia actual radica en que permite ejecutar un modelo de 3.4B con licencia Apache 2.0 directamente en la GPU de un movil o de un Mac, sin dependencia de la nube. El fichero int4 ocupa 2.19 GB y el int8 3.83 GB, y ambos se cargan en el runtime LiteRT-LM (requiere version >= 0.16). Existe tambien una demo web que se ejecuta en el navegador con WebGPU descargando el fichero int4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (40 capas, hidden 2560, GQA 40:8, embeddings atados) |
-| Parametros totales | 3,4 mil millones (3.4B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens en el bundle LiteRT-LM (presupuesto de KV); el modelo base declara contexto largo (100k de vocabulario), valor exacto no disponible |
-| Tipos de cuantizacion | int4 blockwise-32 + OCTAV en lineales con embedding int8 (2,19 GB); int8 dinámico en lineales y embedding (3,83 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`); modelo base en safetensors (no confirmado en la información disponible) |
+| Arquitectura | Transformer denso (40 capas, hidden 2560, GQA 40:8, embeddings atados, vocab 100k) |
+| Parametros totales | 3.4B (modelo base ibm-granite/granite-4.1-3b) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens de presupuesto de KV en el bundle LiteRT-LM (el modelo base admite contexto largo) |
+| Tipos de cuantizacion | int4 blockwise-32 + OCTAV en lineales con embedding int8 (2.19 GB); int8 dinamico en lineales y embedding (3.83 GB) |
+| Idiomas soportados | no disponible (no declarados en la informacion proporcionada) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `ibm-granite/granite-4.1-3b` es un transformer denso de tipo decoder-only con 40 capas, dimensión oculta de 2560, atención con grouped-query attention en proporción 40:8, embeddings atados entre entrada y salida y un vocabulario de 100.000 tokens. Está diseñado como modelo instructivo con soporte de contexto largo y tool calling. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras.
+El modelo base `ibm-granite/granite-4.1-3b` es un transformer denso de 3.4B parametros con 40 capas, dimension oculta 2560, atencion de grupo de consultas (GQA) con 40 cabezas de consulta y 8 de clave/valor, embeddings atados y un vocabulario de 100k tokens. Esta version de `litert-community` es una cuantizacion de esos pesos al formato `.litertlm` para inferencia en dispositivo, no un modelo reentrenado.
 
-La conversión a LiteRT-LM introduce optimizaciones específicas para inferencia en dispositivo: cuantización blockwise de 32 elementos con OCTAV en las capas lineales, embeddings en int8, y un bundle que incluye el tokenizador y los marcadores de rol de Granite (`<|start_of_role|>…<|end_of_role|>`). El bundle fija un presupuesto de KV de 4096 tokens y seis firmas de prefill (1024, 256, 64, 16, 4 y 1); la reducción de once a seis firmas es deliberada para evitar el consumo de memoria del motor y permitir la inicialización en iOS con contexto completo de 4096 en un iPhone 17 Pro.
+El bundle incluye el tokenizador y los marcadores de rol de Granite (`<|start_of_role|>…<|end_of_role|>`), un presupuesto de KV de 4096 tokens y seis firmas de prefill (1024, 256, 64, 16, 4 y 1). La eleccion de seis firmas en lugar de once es deliberada: cada firma exportada consume memoria del motor aunque no se invoque, y una version con once firmas era terminada por iOS durante la inicializacion de Metal a menos que la aplicacion limitara el contexto a 1024 tokens. Este fichero crea su motor con los 4096 completos en un iPhone 17 Pro.
+
+No se proporcionan detalles en la informacion disponible sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO en el modelo base. Si se documenta la receta de cuantizacion: int4 blockwise-32 con OCTAV en lineales y embedding int8, e int8 dinamico para la variante int8.
 
 ## Capacidades
 
-- Generación de texto instructivo en inglés (idiomas no confirmados).
-- Razonamiento matemático de tipo chain-of-thought (evaluado con GSM8K 0-shot).
-- Tool calling y function calling según las capacidades declaradas del modelo base.
-- Razonamiento multi-paso y uso en agentes (según el modelo base).
-- Contexto largo en el modelo base; en el bundle LiteRT-LM limitado a 4096 tokens de KV.
-- Ejecución on-device en GPU (Metal en Apple, OpenCL en Android, WebGPU en navegador) y en CPU.
-- No se declaran capacidades de visión, audio ni modo thinking en la información disponible.
+- Generacion de texto instructiva en formato conversacional (marcadores de rol Granite).
+- Razonamiento y matematicas: la model card reporta resultados de GSM8K en modo cadena de pensamiento greedy 0-shot.
+- Tool calling y llamadas a funciones (el modelo base es "long-context and tool-calling capable" segun la model card).
+- Capacidad de contexto largo en el modelo base; en el bundle LiteRT-LM el presupuesto de KV es de 4096 tokens.
+- Ejecucion en dispositivo con aceleracion por GPU (OpenCL en Android, Metal en Apple, WebGPU en navegador).
+- Ejecucion en CPU como alternativa, con rendimiento inferior y menor estabilidad conocida en prompts largos a alto rendimiento.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional en móvil sin conexión: el bundle int4 (2,19 GB) cabe en un smartphone y ejecuta decodificación a 15,3 tok/s en un Galaxy S26 y 7,1 tok/s en un Pixel 8a, lo que permite un chat local con TTFT inferior a 1 segundo.
-- Aplicaciones de privacidad estricta: al ejecutarse íntegramente en el dispositivo mediante LiteRT-LM, los datos del usuario no salen del terminal, adecuado para notas, correo o documentos sensibles.
-- Automatización de tareas matemáticas y de razonamiento en el borde: con un 84% en GSM8K en int4 y 87% en int8, es viable para calculadoras asistidas, resolución de problemas escolares o validación de cálculos en apps de finanzas personales.
-- Prototipado web sin backend: la demo de LiteRT-LM Web chat carga el archivo int4 y lo ejecuta con WebGPU en el navegador, útil para demos y pruebas de concepto.
-- Integración en pipelines de agentes con tool calling: el modelo base soporta function calling, por lo que puede orquestar llamadas a APIs locales en asistentes de escritorio o automatizaciones de sistema.
-- Evaluación de cuantización en hardware de consumo: el repositorio publica comparativas int4 vs int8 en Mac M4 Max, Galaxy S26 y Pixel 8a, útil para decidir el artefacto según el dispositivo objetivo.
-- Despliegue en portátiles Apple: en un Mac M4 Max el int4 alcanza 86,3 tok/s de decodificación y 1241 tok/s de prefill en Metal, suficiente para generación interactiva de texto en local.
+- Asistentes conversacionales integrados en aplicaciones moviles: el bundle de 2.19 GB cabe en un telefono y, con todos los operadores delegados a la GPU (1784/1784 en el grafo de prefill de 1024 tokens), permite chat local sin conexion en un Galaxy S26 o Pixel 8a.
+- Procesamiento de texto en el borde sin envio de datos a la nube: escenarios de privacidad donde el prompt no puede salir del dispositivo; el modelo de 3.4B ofrece calidad suficiente para tareas de resumen, extraccion y clasificacion.
+- Asistente de escritorio en Mac: con 38.1 tok/s de decodificacion y 405 ms de TTFT en un M4 Max usando GPU (int4), es viable para autocompletado y redaccion interactiva.
+- Demo de chat en navegador: la demo web de LiteRT-LM carga el fichero int4 y lo ejecuta con WebGPU; util para evaluacion rapida y para embebidos en paginas web.
+- Automatizacion de tareas con tool calling: el modelo base soporta llamadas a funciones, lo que permite integraciones locales con APIs o herramientas del sistema en un dispositivo.
+- Razonamiento matematico paso a paso en aplicaciones educativas: el rendimiento en GSM8K (84% con int4, 87% con int8) es suficiente para resolucion de problemas escolares de aritmetica.
+- Prototipado de agentes en el borde: combinando el contexto de 4096 tokens gestionado por el bundle con llamadas a herramientas locales, pueden construirse flujos multi-paso sencillos sin dependencia de servidores.
 
 ## Benchmarks y rendimiento
 
-GSM8K, greedy, 0-shot chain-of-thought, max-tokens 512, n=100, mismo harness y extracción de respuesta para todas las filas:
+Resultados reportados en la model card (mismo harness, prompt y extraccion; GSM8K greedy, 0-shot chain-of-thought, max-tokens 512, n=100):
 
-| Configuración | GSM8K |
+| Configuracion | GSM8K |
 |---|---|
-| PyTorch bf16 (referencia, MPS) | 88,0% |
-| LiteRT int8 | 87,0% |
-| LiteRT int4 | 84,0% |
+| PyTorch bf16 (referencia, MPS) | 88.0% |
+| LiteRT int8 | 87.0% |
+| LiteRT int4 | 84.0% |
 
-Rendimiento en dispositivo (LiteRT-LM 0.16.0, edge-compat):
+La cuantizacion int4 supone una perdida de 4 puntos frente a la referencia bf16, considerado por el autor un resultado ordinario de int4 blockwise y aceptable por la reduccion de tamano de 1.7x para uso en movil.
 
-| Dispositivo | Cuantización | Backend | Decode (tok/s) | Prefill (tok/s) | TTFT |
-|---|---|---|---|---|---|
-| Galaxy S26 | int4 | GPU | 15,3 | 243 | 900 ms |
-| Pixel 8a | int4 | GPU | 7,1 | 20 | 990 ms |
-| Mac M4 Max | int4 | GPU | 38,1 | 715 | 405 ms |
-| Galaxy S26 | int8 | GPU | 9,5 | 162 | 1,35 s |
-| Pixel 8a | int8 | GPU | 3,9 | 15 | 1,36 s |
-| Mac M4 Max | int8 | GPU | 32,7 | 743 | 399 ms |
+Prueba de sanidad: el fichero int4 obtiene 8/8 en una comprobacion de 8 preguntas en CPU y GPU (Mac, litert-lm 0.16.0) y 8/8 en un iPhone 17 Pro en Metal (7/8 en su CPU).
 
-Benchmark de `litert-lm benchmark` en Apple M4 Max (`-p 256 -d 256 --cache no`, máquina en silencio, serializado):
+Rendimiento medido en dispositivo (LiteRT-LM 0.16.0, GPU):
 
-| Archivo | Backend | Prefill (256) | Decode | TTFT | Init |
-|---|---|---|---|---|---|
-| int4 | GPU (Metal) | 1241 tok/s | 86,3 tok/s | 0,23 s | 5,96 s |
-| int4 | CPU | 104 tok/s | 22,0 tok/s | 3,01 s | 12,5 s |
-| int8 | GPU (Metal) | 1221 tok/s | 71,8 tok/s | 0,24 s | 5,19 s |
-| int8 | CPU | 257 tok/s | 20,5 tok/s | 3,06 s | 43,2 s |
+| Dispositivo / fichero | Decode | Prefill | TTFT |
+|---|---|---|---|
+| Galaxy S26 / int4 | 15.3 tok/s | 243 tok/s | 900 ms |
+| Mac M4 Max / int4 | 38.1 tok/s | 715 tok/s | 405 ms |
+| Galaxy S26 / int8 | 9.5 tok/s | 162 tok/s | 1.35 s |
+| Mac M4 Max / int8 | 32.7 tok/s | 743 tok/s | 399 ms |
 
-Prueba de corrección: el archivo int4 obtiene 8/8 en una comprobación de 8 preguntas en CPU y GPU en Mac (litert-lm 0.16.0) y 8/8 en iPhone 17 Pro con Metal (7/8 en CPU). En Pixel 8a, todos los nodos (1784/1784 en prefill de 1024 tokens y 1614/1614 en decode) se delegaron al delegate OpenCL sin operaciones rechazadas.
+En Pixel 8a (LiteRT-LM 0.16.0, GPU) todos los operadores fueron delegados al delegado OpenCL: 1784/1784 en el grafo de prefill de 1024 tokens y 1614/1614 en decodificacion, sin operadores rechazados. Memoria pico en Galaxy S26: 1476 MiB para int8 y 1394 MiB para int4 (1464 MiB segun se cita para int4; ver nota en la model card).
+
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo int4 ocupa 2,19 GB en disco y pico de 1394 MiB en Galaxy S26; el int8 ocupa 3,83 GB y pico de 1476 MiB en el mismo dispositivo.
-- GPU de escritorio: no se publican requisitos para A100/H100/RTX 4090; el modelo está pensado para GPU integradas y móviles. Se menciona una prueba en un PC Windows con GeForce RTX 5080 Laptop GPU (LiteRT-LM 0.21.0).
-- GPU de consumo: funciona en Apple M4 Max (Metal), iPhone 17 Pro (Metal), Galaxy S26 y Pixel 8a (OpenCL), y en navegador con WebGPU.
-- Opciones de despliegue: LiteRT-LM ≥ 0.16 (CLI `litert-lm run`, backend GPU o CPU), demo web con WebGPU. No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: ver tablas de benchmarks; en Mac M4 Max con int4 y Metal, TTFT de 0,23 s y 86,3 tok/s de decodificación; en Pixel 8a, TTFT de 990 ms y 7,1 tok/s.
+- VRAM/RAM: aproximadamente 1.4 GiB de pico en Galaxy S26 con el fichero int4 y 1.476 GiB con el int8 (memoria del motor en GPU). El fichero int4 pesa 2.19 GB en disco; el int8, 3.83 GB.
+- GPU recomendadas: GPU de movil con OpenCL (Galaxy S26, Pixel 8a), GPU de Apple con Metal (M4 Max, iPhone 17 Pro) y GPU de PC compatible con LiteRT (el autor cita pruebas en un GeForce RTX 5080 Laptop con LiteRT-LM 0.21.0). Tambien funciona en CPU de telefono y de computador.
+- Cabe en GPU de consumo: si, con 2.19 GB para int4 y 3.83 GB para int8 es viable en telefonos modernos y en Mac; tambien cabe en GPU de portatil con 8 GB o mas.
+- Opciones de despliegue: LiteRT-LM (`litert-lm run`, version >= 0.16; benchmark con `litert-lm benchmark`), y demo web con WebGPU. Para el modelo base no cuantizado, las vias habituales de Hugging Face (no detalladas en la informacion proporcionada).
+- Latencia y throughput: decodificacion de 9.5 a 38.1 tok/s, prefill de 162 a 743 tok/s y TTFT de 399 ms a 1.35 s segun dispositivo y fichero (tabla anterior).
+- CPU en Android/PC: funciona; en iPhone 17 Pro el int4 obtiene 7/8 en la prueba de sanidad en CPU frente a 8/8 en Metal. Para prompts de mas de ~2048 tokens, la model card recomienda usar CPU para evitar fallos de copia de numeros largos o repeticiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Granite 4.1-3B (LiteRT int4) | 3,4B denso | 4096 en bundle (mayor en base) | 84,0% | Apache 2.0 | LiteRT-LM, on-device |
-| Granite 4.1-3B (LiteRT int8) | 3,4B denso | 4096 en bundle | 87,0% | Apache 2.0 | LiteRT-LM, on-device |
-| Granite 4.1-3B (PyTorch bf16) | 3,4B denso | Contexto largo (valor no disponible) | 88,0% | Apache 2.0 | Hugging Face |
-| Otros modelos de 3B | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone en la informacion proporcionada de datos cuantitativos sobre modelos comparables con la misma cuantizacion ni en el mismo runtime; por tanto, la comparacion se limita a la referencia interna bf16.
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos alternativos de tamaño similar (por ejemplo, familias de 3B de otros fabricantes) para una comparación cuantitativa rigurosa.
+| Modelo / configuracion | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ibm-granite/granite-4.1-3b (bf16) | 3.4B | no disponible | 88.0% | apache-2.0 | Hugging Face |
+| granite-4.1-3b LiteRT int8 | 3.4B cuantizado | 4096 KV (bundle) | 87.0% | apache-2.0 | Hugging Face (`.litertlm`) |
+| granite-4.1-3b LiteRT int4 | 3.4B cuantizado | 4096 KV (bundle) | 84.0% | apache-2.0 | Hugging Face (`.litertlm`) |
+| Otros modelos comparables (3-4B on-device) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación inherente a modelos de 3B; no se han publicado evaluaciones de fidelidad factual en la información disponible.
-- Problema conocido en `granite-4.1-3b_int8_gpu.litertlm`: en GPU con configuración por defecto puede copiar mal números largos sin error cuando el prompt supera aproximadamente 2048 tokens (incluyendo system prompt y turnos previos). En pruebas con 9 prompts de 2300 a 3600 tokens copió correctamente un número de 48 dígitos en 0 de 9 casos, y en 9 de 9 con activaciones de 32 bits.
-- Posible problema no probado en los archivos int4 e int8: en GPU y configuración por defecto podrían copiar mal números largos o entrar en repetición sin error con prompts de más de ~2048 tokens; se recomienda usar CPU si los prompts son largos.
-- El bundle LiteRT-LM limita el contexto a 4096 tokens de KV, inferior al contexto largo del modelo base.
-- Idiomas soportados no disponibles; no se garantiza un rendimiento multilingüe más allá del inglés.
-- Licencia Apache 2.0: permite uso comercial con atribución; revisar obligaciones de la licencia del modelo base.
-- El repositorio tiene 547 descargas y 0 likes; es una conversión comunitaria, no oficial de IBM, lo que implica menor soporte y validación.
-- El archivo int8 no es alcanzable en todos los dispositivos: en Galaxy S26 el pico fue de 1476 MiB y en Pixel 8a el rendimiento cae a 3,9 tok/s.
-- La inicialización en iOS puede fallar con Metal si se exportan demasiadas firmas de prefill; el bundle actual usa seis firmas para mitigarlo.
+- Problema conocido en `granite-4.1-3b_int8_gpu.litertlm`: en GPU con la configuracion por defecto puede copiar numeros largos incorrectamente sin dar error cuando el prompt supera unos 2048 tokens (contando el texto de sistema y los turnos previos). En las pruebas citadas, fallo al copiar un numero de 48 digitos en 9 de 9 prompts de 2300-3600 tokens, y acerto en 9 de 9 con activaciones de 32 bits.
+- Problema posible, no probado, en `granite-4.1-3b_int4.litertlm` e int8: en GPU y con la configuracion por defecto pueden copiar numeros largos mal o entrar en repeticiones sin error cuando el prompt supera ~2048 tokens. Si los prompts pueden ser tan largos, la model card recomienda CPU.
+- Las etiquetas de rol necesitan el formato de chat de Granite (`<|start_of_role|>…<|end_of_role|>`); el bundle las incluye, pero usos con plantillas ajenas pueden degradar la salida.
+- El presupuesto de KV del bundle es de 4096 tokens, menor que el contexto largo anunciado para el modelo base.
+- La variante int4 pierde 4 puntos de GSM8K frente a bf16; es una degradacion esperable, pero relevante para tareas numericas.
+- La cuantizacion int8 puede requerir hasta 1476 MiB de memoria en un Galaxy S26, lo que puede ser alto para dispositivos con menos memoria.
+- La latencia en moviles (por ejemplo, 1.35 s de TTFT en int8 en Galaxy S26) es visible en aplicaciones interactivas.
+- Sesgos y riesgos de alucinacion del modelo base: no se documentan en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones completas del modelo base `ibm-granite/granite-4.1-3b`.
+- No hay informacion sobre idiomas soportados, por lo que no se puede garantizar buen rendimiento fuera del ingles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/granite-4.1-3b
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/granite-4.1-3b
+- Fichero int4: https://huggingface.co/litert-community/granite-4.1-3b/blob/main/granite-4.1-3b_int4.litertlm
+- Fichero int8: https://huggingface.co/litert-community/granite-4.1-3b/blob/main/granite-4.1-3b_int8.litertlm
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/granite-4.1-3b
+- Demo web de chat: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/granite-4.1-3b
 - Ficha edge-compat int4: https://github.com/john-rocky/edge-compat/blob/main/cards/granite-4.1-3b-int4/CARD.md
 - Ficha edge-compat int8: https://github.com/john-rocky/edge-compat/blob/main/cards/granite-4.1-3b-int8/CARD.md

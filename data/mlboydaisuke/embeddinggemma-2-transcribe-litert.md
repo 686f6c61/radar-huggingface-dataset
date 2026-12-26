@@ -2,96 +2,96 @@
 
 ## Resumen
 
-EmbeddingGemma 2 Transcribe — LiteRT es una conversión a LiteRT/TFLite del codificador de audio del modelo google/embeddinggemma-2, junto con un lector (reader) entrenado específicamente para transcripción de voz en inglés. El proyecto lo publica el usuario mlboydaisuke y está orientado a reconocimiento automático de voz (ASR) totalmente en dispositivo (on-device) en teléfonos Android, sin enviar audio ni transcripciones a la nube.
+EmbeddingGemma 2 Transcribe LiteRT es una conversión a LiteRT/TFLite del codificador de audio del modelo `google/embeddinggemma-2` junto con un pequeño lector entrenado, orientada a reconocimiento automático de voz (ASR) en inglés directamente en dispositivos Android. El proyecto, publicado por el usuario `mlboydaisuke`, trocea el audio en ventanas de 30 s (o 10 s en la variante para NPU) y transforma cada 40 ms de audio en un vector de 512 dimensiones; un lector de 6 capas y 19,6 M de parámetros convierte cada vector en una de 200 000 palabras inglesas o en un token en blanco.
 
-Técnicamente, el codificador se mantiene congelado y transforma cada 40 ms de audio en un vector de 512 dimensiones; el lector, un transformer de 6 capas y 19,6 M de parámetros entrenado con CTC sobre LibriSpeech (960 h), clasifica cada vector entre 200.000 palabras inglesas o un token en blanco. El paquete se distribuye como grafos TFLite de ~589 MB (encoder) y ~387 MB (reader) más un vocabulario de 200.000 palabras, con un total de repo de 2,7 GB.
-
-Su relevancia actual radica en que demuestra que un modelo de embeddings multimodal de Google puede reconvertirse en un pipeline ASR competitivo (WER del 3,792 % en una grabación de 54 minutos) ejecutándose íntegramente en un móvil con GPU/NPU, con latencias de 156,7 ms por ventana de 30 s en GPU.
+El interés radica en el despliegue completamente on-device: audio, modelo y transcripción permanecen en el teléfono. En un Galaxy S26 el codificador tarda 156,7 ms por ventana de 30 s en GPU a precisión por defecto, frente a 344,6 ms en fp32, con una tasa de error de palabra del 3,792 % en una grabación de 54 minutos. El repositorio ocupa 2,7 GB y se distribuye bajo licencia Apache 2.0. Es un proyecto independiente no afiliado a Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de audio de EmbeddingGemma 2 (transformer con capas convolucionales y fully connected) + reader transformer de 6 capas con CTC y tabla de embeddings de palabras |
-| Parametros totales | Reader: 19,6 M; encoder: no disponible (pesos en fp16, ~589 MB por grafo) |
+| Arquitectura | Codificador de audio transformer (torre de audio de EmbeddingGemma 2) + lector transformer de 6 capas con CTC |
+| Parametros totales | No disponible el total conjunto; lector v2: 19,6 M de parametros. Encoder: no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas fijas de 30 s (750 tokens) o 10 s (250 tokens); solapamiento de 96 tokens (3,84 s) a la izquierda y 1 token a la derecha |
-| Tipos de cuantizacion | Pesos de capas fully connected y convolucionales en float16; RMSNorm reescalado para rango float16; reader en float32; ejecución en CPU/GPU en fp32 o fp16 y NPU en fp16 |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | Ventanas fijas de 30 s (750 tokens) o 10 s (250 tokens); solapamiento de 96 tokens a la izquierda y 1 a la derecha |
+| Tipos de cuantizacion | Pesos en float16 en capas fully connected y convolucionales, convertidos a float32 en el grafo; normalizaciones reescaladas para rango float16; lector en float32 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | TFLite / LiteRT (`.tflite`) + `vocab.txt` |
+| Formato de pesos | TFLite/LiteRT (`.tflite`), vocabulario en `vocab.txt` |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de dos piezas. El codificador es la torre de audio y la capa `embed_audio` de google/embeddinggemma-2 (revisión `914f7f89`), exportado con litert-torch 0.10.0 para LiteRT 2.2.0 `CompiledModel`. Recibe un espectrograma log-mel de 128 bins (16 kHz, frame de 20 ms cada 10 ms, extractor `Gemma4AudioFeatureExtractor` de transformers) con máscara de frames válidos, y produce un vector de 512 dimensiones cada 40 ms. Cada RMSNorm se reescala para que sus sumas permanezcan en rango float16 (requisito de GPU fp16 y NPU); en fp32 el grafo reescalado produce resultados idénticos bit a bit. Existen dos variantes de ventana: 30 s (F = 3.000, 750 tokens) para CPU/GPU y 10 s (F = 1.000, 250 tokens) para NPU.
+El codificador es la torre de audio más `embed_audio` de `google/embeddinggemma-2` (revisión `914f7f89`), exportado con litert-torch 0.10.0 para LiteRT 2.2.0 `CompiledModel`. Recibe un espectrograma log-mel de 128 bins generado con `Gemma4AudioFeatureExtractor` (audio a 16 kHz, trama de 20 ms cada 10 ms) y produce un vector de 512 dimensiones por cada 40 ms de audio. Las capas fully connected y convolucionales almacenan pesos en float16 y los convierten a float32 dentro del grafo. Existen dos ficheros de codificador: uno para ventanas de 30 s (firma `audio_30s`, usado en CPU y GPU) y otro para 10 s (firma `audio_10s`, usado en NPU).
 
-El lector (reader v2) es un transformer de 6 capas y 19,6 M de parámetros entrenado con CTC sobre los tres conjuntos de entrenamiento de LibriSpeech (960 h, de las cuales 890 h tras descartar enunciados con palabras fuera del vocabulario). El grafo incluye además la tabla de 200.000 palabras (cada una como embedding de texto de EmbeddingGemma 2 en float16) y una operación argmax. Por cada token emite `ids` (mejor palabra), `best` (puntuación = 216,351 × coseno con el embedding de la palabra) y `blank`; si el blanco puntúa más, se descarta el token, y las repeticiones consecutivas se colapsan. La decodificación usa ventanas deslizantes con solapamiento, lo que supone 750/653 = 1,149× el coste de una pasada única. Existe una versión previa (reader v1, 4 capas, 13,3 M de parámetros, entrenado con train-clean-100) en la revisión `54d0e902`.
+El lector v2 es un transformer de 6 capas con 19,6 M de parámetros, entrenado con CTC sobre los tres conjuntos de entrenamiento de LibriSpeech (960 h, de las cuales 890 h tras excluir enunciados con palabras fuera del vocabulario). Incluye en el mismo grafo la tabla de palabras (embedding de texto de EmbeddingGemma 2 de cada una de las 200 000 palabras en float16) y un argmax. Un token se asigna a su mejor palabra salvo que el token en blanco puntúe más alto; las repeticiones consecutivas se colapsan y los blancos se descartan. La versión v1 del lector (4 capas, 13,3 M de parámetros, entrenada con LibriSpeech train-clean-100) corresponde a la revisión `54d0e902` del repositorio.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés (ASR) con salida de palabras y marcas de tiempo implícitas por token (40 ms).
-- Ejecución completamente en dispositivo en Android mediante LiteRT: el audio, el modelo y la transcripción permanecen en el teléfono.
-- Procesamiento por ventanas de 30 s (750 tokens) o 10 s (250 tokens) con solapamiento para grabaciones largas (probado con una grabación de 54 minutos).
-- Aceleración por GPU (fp16 y fp32), CPU (fp32) y NPU (ventana de 10 s).
-- Vocabulario cerrado de 200.000 palabras inglesas; las palabras fuera de vocabulario no pueden emitirse.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio de salida ni modo de razonamiento explícito.
+- Reconocimiento automático de voz en inglés con transcripción palabra a palabra sobre un vocabulario de 200 000 palabras.
+- Inferencia completamente on-device en Android, sin envío de audio a servidores.
+- Procesamiento por ventanas con solapamiento controlado (96 tokens a la izquierda, 1 a la derecha) para transcripciones de larga duración.
+- Ejecución en CPU, GPU (ventana de 30 s) y NPU (ventana de 10 s) mediante LiteRT.
+- Salida por token con puntuación (`best`, 216,351 veces el coseno con el embedding de texto de la palabra) y puntuación del token en blanco.
+- No soporta tool calling, agentes, visión ni audio multilingüe; el idioma es únicamente inglés.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en el móvil: la app eg2-transcribe procesa grabaciones largas por ventanas de 30 s con solapamiento de 3,84 s, manteniendo todo el audio en el dispositivo, lo que resulta adecuado para contenido sensible que no debe salir del teléfono.
-- Dictado offline en aplicaciones Android: el encoder consume 156,7 ms por ventana de 30 s en GPU (Galaxy S26), lo que permite transcripción casi en tiempo real sin conexión de red.
-- Subtitulado de grabaciones existentes: el pipeline acepta audio de hasta 54 minutos (probado con WER del 3,792 %) y genera transcripciones con marcas temporales derivadas de la cadencia de 40 ms por token.
-- Asistentes de voz locales sin nube: al no requerir red, encaja en escenarios de privacidad estricta (sanidad, legal, entornos industriales) donde el audio no puede transmitirse.
-- Indexación y búsqueda de audio archivado: las transcripciones generadas en dispositivo pueden alimentar índices de texto locales para búsqueda sobre grabaciones históricas.
-- Evaluación de ASR en dispositivos de gama alta: el proyecto sirve como referencia reproducible para medir latencia y WER de LiteRT en GPU/NPU de Android (comparativa fp16 frente a fp32: 156,7 ms frente a 344,6 ms por ventana).
+- Transcripción de reuniones en el móvil: el modelo procesa grabaciones de larga duración con ventanas solapadas de 30 s y mantiene todo el contenido en el dispositivo, útil en entornos con requisitos de privacidad.
+- Dictado offline: integrado en una app Android, permite escribir por voz sin conexión con una tasa de error de palabra del 3,792 % en la evaluación publicada.
+- Notas de voz en aplicaciones de productividad: convierte grabaciones en texto con el lector incluido en el propio grafo y sin dependencia de servicios en la nube.
+- Subtitulado local de contenido en inglés: la latencia de 156,7 ms por ventana de 30 s en GPU permite generar subtítulos con retardo bajo en dispositivos compatibles.
+- Accesibilidad: transcripción en tiempo casi real para personas con dificultades auditivas mediante la app `eg2-transcribe`.
+- Procesamiento de audio en campo (periodismo, trabajo de campo): la app funciona sin conectividad y conserva los datos en el teléfono.
+- Evaluación e investigación de ASR on-device: los ficheros LiteRT y el código del lector permiten reproducir y comparar la conversión frente al modelo PyTorch original.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| WER (reader v2, fp32) | 3,792 % | Grabación de 54 minutos, Galaxy S26, encoder fp16 GPU |
-| WER (reader v2, fp32) | 3,812 % | Misma grabación, comparativa del 2026-10-31 |
-| Latencia encoder (30 s) | 156,7 ms | GPU, precisión por defecto (fp16) |
-| Latencia encoder (30 s) | 344,6 ms | GPU, fp32 |
-| Factor de trabajo por solapamiento | 1,149× | 750/653 tokens por ventana |
+| Metrica | Valor |
+|---|---|
+| Tasa de error de palabra (WER), grabación de 54 min, lector fp32 | 3,792 % |
+| WER en el mismo caso con variante de precisión | 3,812 % (2026-10-31) |
+| Latencia del codificador, ventana de 30 s, Galaxy S26 GPU, precision por defecto | 156,7 ms |
+| Latencia del codificador, ventana de 30 s, Galaxy S26 GPU, fp32 | 344,6 ms |
+| Sobrecoste por solapamiento (750/653) | 1,149× |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, LibriSpeech test-clean/test-other) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con otros modelos (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: encoder ~589 MB por archivo `.tflite`; reader ~387 MB; vocabulario ~1,7 MB; repo completo 2,7 GB.
-- GPU recomendadas: no se especifican modelos de escritorio; el proyecto está orientado a GPU integradas de Android (probado en Galaxy S26). En escritorio, cualquier GPU con soporte LiteRT GPU delegate puede ejecutar los grafos.
-- Consumer GPU: no hay datos de ejecución en RTX 4090 u otras GPU de escritorio; el formato TFLite/LiteRT no es el habitual en esos entornos.
-- Despliegue: LiteRT 2.2.0 `CompiledModel` en Android (app eg2-transcribe); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
-- Latencia y throughput: 156,7 ms por ventana de 30 s en GPU fp16 (Galaxy S26); 344,6 ms en fp32; ventana de 10 s para NPU (153 tokens nuevos de 250 por ventana).
+- Encoder de 30 s: 589 273 696 bytes; encoder de 10 s: 589 015 376 bytes. Lector: 386 726 384 bytes (30 s) o 386 470 384 bytes (10 s). Repositorio completo: 2,7 GB.
+- Recomendado para el flujo objetivo: smartphone Android con LiteRT 2.2.0 `CompiledModel` (probado en Galaxy S26; CPU y GPU para ventanas de 30 s, NPU para ventanas de 10 s).
+- No está pensado para GPU de servidor; no hay cifras publicadas de VRAM para A100, H100 o RTX 4090.
+- Despliegue en Android vía la app `eg2-transcribe` (los ficheros se colocan en el directorio de la app y en `reader/`).
+- Latencia medida: 156,7 ms por ventana de 30 s en GPU a precisión por defecto; throughput no disponible.
+- Demo web alternativa en el Space `mlboydaisuke/embeddinggemma-2-transcribe` (ejecuta los modelos PyTorch float32, no los ficheros LiteRT).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/ventana | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto/ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EmbeddingGemma 2 Transcribe LiteRT (este) | Reader 19,6 M + encoder congelado | Ventanas de 30 s / 10 s | WER 3,792 % (54 min, Galaxy S26) | Apache 2.0 | Hugging Face + app Android |
-| Reader v1 (revisión 54d0e902) | 13,3 M (4 capas) | Igual | No disponible | Apache 2.0 | Hugging Face |
-| Whisper (variantes pequeñas) | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
-| Otros ASR on-device LiteRT | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EmbeddingGemma-2-Transcribe-LiteRT (este) | ASR on-device en LiteRT | Lector 19,6 M (total no disponible) | Ventanas de 30 s / 10 s, solo ingles | Apache 2.0 | Hugging Face + app Android |
+| google/embeddinggemma-2 (base) | Modelo de embeddings de audio/texto | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| EmbeddingGemma-2-Transcribe-Reader | Lector de transcripcion (repo hermano) | 19,6 M (v2) | Depende del encoder | No disponible | Hugging Face |
+| Alternativas ASR Android comercial (p. ej. servicios de dictado) | ASR en nube/dispositivo | No disponible | No disponible | Propietaria | SDK cerrados |
 
-No se dispone de datos comparativos con otros sistemas ASR en la información proporcionada.
+No hay datos de rendimiento comparativo publicados entre este modelo y alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no soporta otros idiomas.
-- Vocabulario cerrado de 200.000 palabras: las palabras fuera de vocabulario no pueden transcribirse; durante el entrenamiento se descartaron enunciados con palabras fuera del vocabulario (960 h → 890 h).
-- Los tokens al inicio de cada ventana salen incorrectos porque el encoder no ve audio anterior al inicio de la ventana; se mitiga con 96 tokens (3,84 s) de solapamiento a la izquierda.
-- El log-mel debe calcularse sobre la grabación completa y recortar ventanas de sus frames; una ventana exacta de 30 s (480.000 muestras) daría 2.999 frames y el último token perdería su último frame.
-- El lector asume ventanas de 750 o 250 tokens; no es un modelo generativo y no admite prompts ni instrucciones.
-- Riesgo de alucinación: no aplica como en modelos generativos, pero el argmax sobre la tabla de palabras puede forzar palabras del vocabulario cuando el audio es ambiguo o ruidoso.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; el proyecto es independiente y no está afiliado a Google.
-- No se documentan sesgos específicos ni evaluación en acentos no nativos o audio con ruido.
-- La demo web (Space) no ejecuta los archivos LiteRT, sino los modelos PyTorch float32 originales en GPU.
+- Solo inglés: cualquier audio en otro idioma no está soportado.
+- Vocabulario cerrado de 200 000 palabras: nombres propios, siglas, jerga y neologismos fuera de la tabla no pueden transcribirse.
+- Los tokens al inicio de cada ventana se degradan porque el encoder no ve audio previo; el esquema de solapamiento (96 tokens a la izquierda) mitiga el problema, pero introduce un 1,149× de cómputo.
+- La tabla de palabras depende de los embeddings de texto de EmbeddingGemma 2, con sesgos heredados del modelo base no documentados en la información disponible.
+- Riesgo de alucinación en pauses y silencios no cuantificado; el mecanismo de token en blanco reduce inserciones pero no hay evaluación publicada de falsos positivos.
+- Los ficheros LiteRT se han probado en un Galaxy S26 con LiteRT 2.2.0; el comportamiento en otros dispositivos, precisiones o versiones de LiteRT no está documentado.
+- La demo web no ejecuta estos ficheros LiteRT sino los modelos PyTorch float32 originales.
+- Proyecto independiente no afiliado a Google; el mantenimiento depende del autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/EmbeddingGemma-2-Transcribe-LiteRT
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Reader (pesos, entrenamiento y evaluación): https://huggingface.co/mlboydaisuke/EmbeddingGemma-2-Transcribe-Reader
+- Repositorio del lector: https://huggingface.co/mlboydaisuke/EmbeddingGemma-2-Transcribe-Reader
 - App Android: https://github.com/john-rocky/eg2-transcribe
-- Demo en navegador: https://huggingface.co/spaces/mlboydaisuke/embeddinggemma-2-transcribe
+- Demo en Space: https://huggingface.co/spaces/mlboydaisuke/embeddinggemma-2-transcribe
+- Publicación de inspiración: Shahir (@TslShahir), 2026-10-13 (sin URL directa disponible)

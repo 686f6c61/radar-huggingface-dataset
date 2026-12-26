@@ -5,7 +5,7 @@
   "author": "lovetech-ai",
   "url": "https://huggingface.co/lovetech-ai/line-segmenter",
   "created_at": "2026-12-21T02:20:55.000Z",
-  "updated_at": "2026-12-21T02:56:11.000Z",
+  "updated_at": "2026-12-25T21:05:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 30,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

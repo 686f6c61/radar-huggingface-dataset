@@ -5,7 +5,7 @@
   "author": "ngocchau-ai",
   "url": "https://huggingface.co/ngocchau-ai/Qwen4-35b-NC-z3",
   "created_at": "2026-12-24T09:34:22.000Z",
-  "updated_at": "2026-12-25T09:45:00.000Z",
+  "updated_at": "2026-12-26T01:07:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 441,
+  "downloads_30d": 4389,
   "trending_score": 0,
   "parameters": 35037607040,
   "parameters_human": "35.04B",

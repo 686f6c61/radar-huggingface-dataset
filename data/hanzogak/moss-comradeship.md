@@ -2,76 +2,97 @@
 
 ## Resumen
 
-Moss-Comradeship es un repositorio de modelo publicado en Hugging Face por el usuario hanzogak bajo licencia Apache 2.0. La información disponible en la model card se limita a la declaración de licencia, sin descripción técnica, arquitectura, datos de entrenamiento ni ejemplos de uso. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, lo que sugiere que se trata de un artefacto recién creado o de carácter experimental.
+Moss-Comradeship es un modelo de generacion de imagenes texto-a-imagen (text-to-image) orientado a estilo anime, publicado por el usuario hanzogak en Hugging Face. Se trata de un merge experimental construido a partir de varios puntos de control de la familia MOSS-Image (MOSS-Image-Base, MOSS-Image-SFT, sus variantes destiladas de 4 y 8 pasos, y MossYume v0.2), con modificaciones realizadas mediante lo que el autor describe como "vibe coding" y nodos personalizados de ComfyUI.
 
-No es posible determinar qué problema resuelve, su tamaño, su ventana de contexto ni sus capacidades a partir de los datos proporcionados. La ficha se elabora con la información disponible y marca explícitamente como "no disponible" todos los parámetros que no han podido verificarse. Se recomienda precaución antes de evaluar o desplegar este modelo en entornos de producción, dado que no existe documentación técnica que permita anticipar su comportamiento.
+El objetivo del modelo es mejorar el conocimiento de personajes de anime y el rendimiento estetico respecto a sus bases, ofreciendo variantes con distintas caracteristicas: desde una version base (v1T1) hasta variantes Turbo de 6 pasos (v1T1H y v1T2H), pasando por versiones "Lite" obtenidas mediante Karcher-merge en proporciones 5:5. Es relevante como ejemplo de la practica comunitaria de fusionar modelos de difusion para especializarlos en dominios concretos, aunque su caracter experimental y la ausencia de documentacion tecnica detallada limitan su uso en produccion.
+
+No se dispone de informacion sobre arquitectura interna, numero de parametros, longitud de contexto ni datos de entrenamiento. El repositorio ocupa 124,6 GB e incluye los pesos y nodos personalizados de ComfyUI en la carpeta `Comfy_custom_nodes`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de difusion texto-a-imagen de la familia MOSS-Image) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (prompts en ingles implicito en el uso de etiquetas de artista) |
+| Licencia | Apache 2.0 (nodos personalizados derivados de KJNodes bajo GPLv3) |
+| Formato de pesos | no disponible (repositorio de 124,6 GB; incluye carpeta `Comfy_custom_nodes`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. Se desconoce si se trata de un transformer denso, una arquitectura MoE, un modelo híbrido o de otro tipo. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+No se han publicado detalles sobre la arquitectura del modelo base ni sobre procesos de entrenamiento o fine-tuning. La informacion disponible indica que Moss-Comradeship es un merge de puntos de control derivados de la familia MOSS-Image, en concreto MOSS-Image-Base, MOSS-Image-SFT, MOSS-Image-SFT-4-steps (akhaliq), MOSS-Image-Base-8-steps-dmd (lodestones) y MossYume v0.2 (duongve).
 
-La única información técnica verificable es la declaración de licencia Apache 2.0 en la cabecera de la model card. Cualquier afirmación adicional sobre el proceso de entrenamiento o las técnicas empleadas sería especulativa y no debe considerarse en una evaluación técnica.
+Existen varias versiones con tecnicas de fusion documentadas de forma parcial:
+
+- **v1T1**: basada en MossYume_v02, modificada mediante "vibe coding" para mejorar el conocimiento de personajes de anime.
+- **v1T2**: obtenida mediante la formula `(MOSS-Image-SFT - MOSS-Image-Base) × -1 + Moss-Comradeship-v1T1`. En modo de codificacion de texto L32 admite la funcionalidad de "artist tag", que debe empezar por el simbolo `@`.
+- **v1T2 Lite**: fusion Karcher-merge de v1T1 y v1T2 en proporcion 5:5.
+- **v1T3 y v1T4**: mejoras esteticas sobre v1T2, segun el autor todavia insuficientes.
+- **v1T3 Lite**: fusion Karcher-merge de v1T2 Lite y v1T3 en proporcion 5:5.
+- **v1T1H y v1T2H**: variantes Turbo obtenidas fusionando dos LoRAs Turbo sobre v1T1 y v1T2, con parametros recomendados CFG 1.0, sampler `euler_ancestral`, scheduler `simple` y 6 pasos.
+
+El repositorio incluye dos nodos personalizados para ComfyUI en `Comfy_custom_nodes`: `ComfyUI-MossYume-L32`, que mejora significativamente el conocimiento sobre personajes de anime, y `ComfyUI-MossYume-PromptWeight`, que incorpora la funcionalidad "MOSS-Image Prompt Weight" de KJNodes.
 
 ## Capacidades
 
-- Generación de texto: no disponible (no hay documentación que confirme esta capacidad).
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas no está informado).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de imagenes texto-a-imagen con estilo anime.
+- Mejora del reconocimiento de personajes de anime mediante el nodo `ComfyUI-MossYume-L32`.
+- Soporte de "artist tag" en modo L32 (etiquetas precedidas por `@`), necesario para obtener una calidad de estilo adecuada en v1T2.
+- Soporte de ponderacion de prompts mediante el nodo `ComfyUI-MossYume-PromptWeight`.
+- Generacion en pocos pasos (variantes Turbo H con 6 pasos y CFG 1.0).
+- No se documentan capacidades de vision, audio, tool calling, generacion de codigo ni razonamiento.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre las capacidades, el tamaño o el contexto del modelo. Los siguientes escenarios quedan condicionados a que el modelo resulte ser un modelo de lenguaje generativo estándar, extremo que no ha podido confirmarse:
-
-- Evaluación exploratoria en un entorno aislado: clonar el repositorio y ejecutar una carga básica con las herramientas estándar (transformers, llama.cpp u Ollama) para determinar el formato de pesos y la arquitectura reales antes de cualquier uso.
-- Pruebas de integración en pipelines de CI: únicamente tras verificar que el modelo carga correctamente y produce salidas coherentes, podría evaluarse su inclusión en pruebas automatizadas de generación de texto.
-- Análisis de licencia y compliance: el modelo declara Apache 2.0, lo que en principio permite uso comercial, pero debe confirmarse que los pesos y los datos subyacentes son compatibles con dicha licencia.
-- Investigación comparativa de modelos pequeños: si el tamaño resulta ser reducido, podría servir como punto de comparación en estudios de eficiencia, siempre que se documenten sus especificaciones reales.
-- Fine-tuning experimental: con licencia Apache 2.0, sería legalmente posible ajustar el modelo, aunque sin datos de arquitectura no puede planificarse el proceso.
-- Despliegue en producción: no recomendado en el estado actual, al no existir documentación técnica ni benchmarks que permitan estimar latencia, calidad o requisitos de hardware.
+- **Generacion de ilustraciones de fan art de anime**: el modelo esta optimizado para conocimiento de personajes de anime; con el nodo L32 se pueden generar imagenes de personajes concretos a partir de prompts descriptivos, reduciendo la necesidad de descripciones extensas.
+- **Exploracion de estilos artisticos**: en v1T2 con modo L32, el uso de etiquetas de artista con `@` permite replicar estilos de ilustradores concretos, util para estudios de direccion de arte o prototipado visual.
+- **Prototipado rapido con variantes Turbo**: las versiones v1T1H y v1T2H permiten generar imagenes en 6 pasos con CFG 1.0, adecuadas para iteracion rapida y lluvia de ideas antes de pasar a una version de mayor calidad.
+- **Pipelines de ComfyUI para produccion creativa**: al integrarse con nodos personalizados y soportar PromptWeight, el modelo encaja en flujos de trabajo de ComfyUI para generacion por lotes con pesos ajustados por termino.
+- **Investigacion sobre tecnicas de merge de modelos de difusion**: las formulas documentadas (resta de puntos de control, Karcher-merge 5:5, fusion de LoRAs Turbo) sirven como caso de estudio reproducible en investigacion sobre fusion de modelos generativos.
+- **Generacion de imagenes para proyectos personales o no comerciales experimentales**: la licencia Apache 2.0 facilita el uso, aunque el caracter experimental del merge y la falta de garantias de calidad recomiendan no usarlo en produccion critica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo, que no se ha informado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; habría que inspeccionar el repositorio para determinar si contiene pesos en safetensors, GGUF u otro formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio pesa 124,6 GB, lo que sugiere pesos de gran tamano; no se especifica la cuantizacion minima.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible. El tamano del repositorio hace improbable la ejecucion en GPU de consumo sin cuantizacion, pero no hay datos confirmatorios.
+- Opciones de despliegue: el modelo esta orientado a ComfyUI, con nodos personalizados incluidos en el repositorio (`ComfyUI-MossYume-L32` y `ComfyUI-MossYume-PromptWeight`). No se mencionan otros entornos (vLLM, llama.cpp, Ollama, TGI) por tratarse de un modelo de difusion.
+- Latencia y throughput: no disponibles. El autor recomienda 6 pasos con CFG 1.0 para las variantes Turbo, lo que reduce el coste frente a configuraciones estandar, pero sin cifras de latencia publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el tamaño, la arquitectura y las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoría.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Moss-Comradeship | Merge de difusion texto-a-imagen, estilo anime | no disponible | no disponible | Apache 2.0 | Experimental, basado en la familia MOSS-Image y MossYume |
+| OpenMOSS-Team/MOSS-Image-Base | Difusion texto-a-imagen | no disponible | no disponible | no disponible | Modelo base de la familia |
+| OpenMOSS-Team/MOSS-Image-SFT | Difusion texto-a-imagen | no disponible | no disponible | no disponible | Version SFT de la familia |
+| duongve/MossYume | Difusion texto-a-imagen, estilo anime | no disponible | no disponible | no disponible | Base directa de v1T1 |
+
+No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card solo contiene la licencia, lo que impide evaluar sesgos, calidad, idiomas soportados o comportamiento esperado.
-- Riesgo de alucinación: no evaluable sin datos de entrenamiento ni benchmarks.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: el modelo declara Apache 2.0, que permite uso comercial, modificación y redistribución con atribución; no obstante, debe verificarse que los pesos distribuidos sean efectivamente originales o compatibles con dicha licencia.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que exista una comunidad que haya validado su funcionamiento.
-- Fecha de creación futura en los metadatos (2026-12-23): conviene verificar la integridad y procedencia del repositorio antes de su uso.
-- Para producción: no se recomienda su despliegue sin una auditoría previa del contenido del repositorio (archivos de pesos, configuración, tokenizer) y sin pruebas de calidad reproducibles.
+- **Caracter experimental**: el autor indica que las modificaciones se realizaron mediante "vibe coding" y que los nodos personalizados "pueden contener varios problemas".
+- **Calidad estetica desigual**: el autor reconoce que v1T3 y v1T4 "todavia no son buenas" en rendimiento estetico.
+- **Dependencia de etiquetas de artista**: en v1T2, en modo L32, si no se usan etiquetas de artista (prefijadas con `@`), la calidad del estilo generado sera pobre.
+- **Repositorio de gran tamano**: 124,6 GB, lo que dificulta su descarga e inferencia en entornos con recursos limitados.
+- **Riesgo de sesgos**: no documentados, pero al estar especializado en personajes de anime hereda los sesgos y estilos de sus bases.
+- **Licencias mezcladas**: el modelo se distribuye bajo Apache 2.0, pero el nodo `ComfyUI-MossYume-PromptWeight` deriva de KJNodes y esta sujeto a GPLv3, lo que introduce obligaciones adicionales si se redistribuye.
+- **Sin datos de benchmarks ni de cuantizacion**: dificil de evaluar objetivamente frente a alternativas.
+- **Uso comercial**: la licencia Apache 2.0 lo permite en principio, pero la ausencia de documentacion sobre los modelos base y los nodos GPLv3 exige revision legal previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hanzogak/Moss-Comradeship
+- OpenMOSS-Team/MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- OpenMOSS-Team/MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- duongve/MossYume: https://huggingface.co/duongve/MossYume
+- akhaliq/MOSS-Image-SFT-4-steps: https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps
+- lodestones/MOSS-Image-Base-8-steps-dmd: https://huggingface.co/lodestones/MOSS-Image-Base-8-steps-dmd

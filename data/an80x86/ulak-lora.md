@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Ulak LoRA es un adaptador LoRA en formato GGUF publicado por el usuario an80x86 para el modelo base google/gemma-4-E2B-it. Su proposito es mejorar la seleccion de herramientas (tool calling) en turco coloquial, en el contexto de Ulak, una aplicacion Android de precontabilidad que funciona sin conexion. El adaptador se aplica sobre la cuantizacion Q4_K_M del modelo base distribuida por Unsloth, sin modificar los pesos originales.
+Ulak LoRA es un adaptador LoRA publicado por el usuario an80x86 sobre el modelo base `google/gemma-4-E2B-it`, diseñado específicamente para mejorar la selección de herramientas (tool calling) a partir de lenguaje informal de comerciantes turcos. Forma parte de Ulak, una aplicación de contabilidad offline-first para Android e iOS destinada a pequeños negocios, en la que el modelo se ejecuta íntegramente en el teléfono mediante llama.cpp.
 
-El adaptador tiene un tamano de fichero de 46 MB y se entreno con rango 16, alfa 32, una sola epoca y aproximadamente 3.700 ejemplos sinteticos. Segun la model card, en una prueba de agente de 207 frases el modelo paso de seleccionar correctamente la herramienta en 157 de 185 casos a 180 de 185 sobre un Samsung A35, lo que situa la mejora en 23 aciertos adicionales.
+El adaptador se distribuye como LoRA en formato GGUF y se aplica en tiempo de carga sobre la cuantización Q4_K_M del modelo base, sin modificar el archivo del modelo. Está entrenado con el formato y el system prompt propios de la aplicación (unos 4.100 tokens), por lo que no es un adaptador genérico de turco ni de tool calling: fuera de ese contexto aporta poco o ningún beneficio.
 
-Es relevante porque demuestra un patron de ajuste muy ligero orientado a un dominio estrecho (lenguaje de comerciantes turcos) y a un despliegue movil sin conexion, usando llama.cpp como runtime. No es un modelo generalista: es un complemento del modelo base y carece de sentido fuera de ese escenario.
+Su relevancia radica en la demostración de un caso de uso muy acotado: llevar un modelo de 2B parámetros a un dispositivo móvil (Samsung Galaxy A35 o Mac con Metal) y lograr una precisión alta en selección de herramientas mediante un LoRA de 46 MB entrenado con unos 3.700 ejemplos sintéticos, sin datos reales de clientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Gemma 4 E2B |
-| Parametros totales | 24.158.208 (adaptador; el modelo base no se incluye en el repo) |
+| Arquitectura | LoRA (rank 16, alpha 32) sobre modelo base transformer denso `google/gemma-4-E2B-it` |
+| Parametros totales | 46 MB de tamaño de adaptador; parámetros del adaptador no detallados. Parámetros del modelo base no disponibles en la información proporcionada |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada) |
-| Tipos de cuantizacion | GGUF; pensado para aplicarse sobre Q4_K_M del modelo base |
-| Idiomas soportados | turco (tr) |
+| Longitud de contexto | no disponible (el system prompt de la aplicación ocupa aproximadamente 4.100 tokens) |
+| Tipos de cuantizacion | Adaptador distribuido en GGUF sobre modelo base cuantizado en Q4_K_M; entrenado en bf16 |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (ulak-lora2.gguf, 46 MB) |
+| Formato de pesos | GGUF (LoRA en llama.cpp); archivo `ulak-lora2.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. Se entrena sobre google/gemma-4-E2B-it con rango 16 y alfa 32, en una unica epoca y con aproximadamente 3.700 ejemplos sinteticos orientados a la seleccion de herramientas a partir de frases de comerciantes turcos. El resultado se exporta a GGUF para cargarse con llama.cpp sobre la cuantizacion Q4_K_M publicada por Unsloth, de modo que los pesos del modelo base permanecen intactos y el adaptador se suma en tiempo de inferencia.
+El adaptador es un LoRA con rango 16 y alpha 32, entrenado durante 1 época en precisión bf16 con aproximadamente 3.700 ejemplos sintéticos. Se aplica sobre el modelo base `google/gemma-4-E2B-it` en su versión Q4_K_M (archivo `gemma-4-E2B-it-Q4_K_M.gguf` de `unsloth/gemma-4-E2B-it-GGUF`, SHA-256 `740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8`), y el adaptador no toca las tablas de embeddings, por lo que funciona sin cambios con versiones del modelo base con vocabulario podado.
 
-No se detalla en la informacion disponible la composicion exacta del dataset, el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones de decodificacion ni cambios en el mecanismo de atencion; la contribucion es exclusivamente el ajuste del comportamiento de tool calling en el dominio indicado.
+Los datos de entrenamiento son frases sintéticas generadas por modelos más grandes a partir de los esquemas de herramientas y reglas de decisión de la aplicación, filtradas con el parser, la gramática y la capa de decisión exclusivas de Ulak. No se usó ningún dato real de clientes. La salida del modelo está restringida mediante una gramática GBNF y sigue el formato de etiquetas `tool_call` con JSON. El modelo solo propone la acción; la aplicación calcula los importes desde su propia base de datos y muestra una tarjeta de confirmación antes de escribir nada.
 
 ## Capacidades
 
-- Seleccion de herramientas (tool calling) a partir de lenguaje natural en turco coloquial de comercio.
-- Mejora especifica del enrutado de funciones dentro de un agente de precontabilidad (seleccion de la herramienta correcta entre las disponibles).
-- Inferencia sin conexion en dispositivos Android mediante llama.cpp.
-- Generacion de texto heredada del modelo base Gemma 4 E2B, no evaluada de forma independiente en la model card.
-- Capacidades multilingues: limitadas al turco segun la etiqueta de idioma declarada.
-- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni agentes multi-paso mas alla del enrutado de herramientas.
+- Selección de herramientas (tool calling) a partir de lenguaje informal de comerciantes turcos, con salida JSON restringida por gramática GBNF y formato de etiquetas `tool_call`.
+- Inferencia en dispositivo mediante llama.cpp, con adaptador LoRA cargado en tiempo de ejecución.
+- Instrucciones bizantinas: el adaptador distingue intenciones muy parecidas en turco, como «veresiye yaz» (anotar en cuenta) frente a «fatura_kes» (venta a crédito de mercancía), «ödedi» (cobro) frente a «ödedim» (pago).
+- Generación de argumentos de llamada con campos como `cari` (cliente) y `tutar` (importe).
+- Compatibilidad con modelo base con vocabulario podado (no modifica embeddings).
+- No está diseñado para razonamiento general, matemáticas avanzadas, visión, audio ni conversación multilingüe fuera del turco.
 
 ## Casos de uso
 
-- Enrutado de herramientas en la app Ulak: el adaptador decide que funcion invocar (registro de gasto, consulta de saldo, alta de cliente) a partir de una frase dictada o escrita por un comerciante turco, con el modelo ejecutandose en el propio telefono.
-- Asistentes de voz para pequenos comercios: integrado en un pipeline de reconocimiento de voz a texto seguido de tool calling, permite operar la contabilidad por habla sin enviar datos a la nube.
-- Aplicaciones de campo sin conectividad: al ejecutarse sobre llama.cpp con un modelo cuantizado Q4_K_M, encaja en escenarios de obra, almacen o mercado donde no hay red.
-- Prototipado de agentes de dominio estrecho: sirve como referencia de como un LoRA de 46 MB y rango 16 puede especializar un modelo pequeno en un vocabulario sectorial concreto.
-- Investigacion sobre ajuste ligero: util para estudiar la relacion entre ejemplos sinteticos (~3.700), rango del adaptador y precision en seleccion de herramientas.
-- Despliegue en hardware movil de gama media: el caso reportado sobre un Samsung A35 sirve de referencia para validar latencia y viabilidad en telefonos Android convencionales.
+- **Contabilidad de pequeño comercio en móvil**: el modelo recibe el system prompt con las herramientas de la aplicación (venta, cobro, gasto, cuenta, presupuesto, entrada de stock, consultas de saldo e informes) y devuelve una llamada JSON; la app valida y confirma con el usuario.
+- **Aplicaciones de punto de venta sin conexión**: se ejecuta con llama.cpp en el teléfono (por ejemplo, Samsung Galaxy A35) sin dependencia de la nube, lo que permite operar en locales con conectividad intermitente.
+- **Asistentes de voz para comerciantes**: la entrada es texto o voz transcrita con lenguaje coloquial turco, por ejemplo «Ayşe'ye 300 lira veresiye yaz»; el adaptador traduce la frase a la herramienta `veresiye_ekle` con sus argumentos.
+- **Diseño de asistentes de nicho con LoRA sobre un modelo de 2B**: sirve como referencia para construir adaptadores pequeños (46 MB) entrenados con unos pocos miles de ejemplos sintéticos y gramática de salida acotada.
+- **Prototipado de agentes con tool calling restringido**: el formato de salida con etiquetas `tool_call` y JSON es reutilizable en pipelines donde el modelo solo propone y un parser valida.
+- **Investigación sobre datos sintéticos y filtrado por parser**: el flujo descrito (generación sintética, filtrado con parser, gramática y capa de decisión, y conjunto de test nunca mostrado al generador) es replicable para otros dominios.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Modelo base | Con Ulak LoRA | Contexto |
-|---|---|---|---|
-| Test de agente de 207 frases (seleccion correcta de herramienta) | 157/185 | 180/185 | Samsung A35 |
+Tests del autor sobre un conjunto de 207 frases de prueba (reservado fuera del entrenamiento; 20 tipos de negocio, jerga, información faltante e intenciones parecidas):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento es el test interno de agente descrito en la model card.
+| Metrica | Base Q4_K_M | + `ulak-lora2` |
+|---|---|---|
+| Elección bruta de herramienta (Samsung Galaxy A35) | 157/185 | 180/185 |
+| Elección bruta de herramienta (Mac M3, Metal, seed 42) | 162/185 | 179/185 |
+| Argumentos correctos (Mac) | 222/230 | 243/253 |
+| Elección final de herramienta tras capa de decisión (Mac) | 204/207 | 207/207 |
+| Tiempo medio de respuesta (Mac) | 2,5 s | 2,1 s |
+
+Los resultados brutos cuentan solo los casos en que la herramienta esperada es visible para el modelo; el resultado «final» es el que ve el usuario tras la capa de decisión basada en reglas de la aplicación. En la versión en turco se indica además 279/279 en argumentos con la capa de decisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita; el adaptador anade 46 MB sobre el modelo base cuantizado Q4_K_M.
-- GPU recomendadas: no especificadas. El escenario declarado es un telefono Android (Samsung A35) con ejecucion por CPU.
-- Cabe en GPU de consumo: previsiblemente si, al tratarse de un modelo base E2B cuantizado a Q4_K_M, aunque no se aportan mediciones.
-- Opciones de despliegue: llama.cpp con soporte de adaptadores LoRA en GGUF; el modelo base se obtiene de unsloth/gemma-4-E2B-it-GGUF (Q4_K_M).
-- Latencia y throughput: no disponibles; solo se reporta el resultado de precision del test de agente en el dispositivo citado.
+- El adaptador ocupa 46 MB; el requisito de VRAM/RAM lo marca el modelo base `gemma-4-E2B-it` en Q4_K_M, cuyas dimensiones exactas no se detallan en la información disponible.
+- Se ha probado en un Samsung Galaxy A35 (inferencia en móvil) y en un Mac con chip M3 y Metal.
+- No se han publicado requisitos para GPUs de datacenter (A100, H100) ni para tarjetas de consumo (RTX 4090 u otras); no disponible.
+- Despliegue: llama.cpp, en concreto `llama-server -m gemma-4-E2B-it-Q4_K_M.gguf --lora ulak-lora2.gguf --jinja`. No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia: tiempo medio de respuesta de 2,1 s en Mac M3 con el adaptador (2,5 s sin él); no se detalla throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Idioma | Licencia | Uso previsto |
 |---|---|---|---|---|---|
-| Ulak LoRA (este) | 24.158.208 (adaptador) | no disponible | Tool calling en turco coloquial sobre Gemma 4 E2B | Gemma | Hugging Face, GGUF |
-| google/gemma-4-E2B-it | no disponible | no disponible | Modelo base generalista | Gemma | Hugging Face |
-| unsloth/gemma-4-E2B-it-GGUF | no disponible | no disponible | Cuantizacion Q4_K_M del modelo base | Gemma | Hugging Face |
+| Ulak LoRA (`ulak-lora2.gguf`) | LoRA sobre Gemma 4 E2B | no disponible | Turco | Gemma | Tool calling restringido para contabilidad de comercio |
+| `google/gemma-4-E2B-it` (base sin adaptador) | Modelo base denso | no disponible | Multilingüe | Gemma | Uso general; en el test de Ulak obtiene 157/185 en elección bruta en móvil |
+| `unsloth/gemma-4-E2B-it-GGUF` Q4_K_M | Distribución GGUF del modelo base | no disponible | Multilingüe | Gemma | Inferencia cuantizada sobre llama.cpp |
 
-No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
+No se dispone de datos de otros adaptadores turcos de tool calling con los que comparar; no disponible.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: requiere el modelo base google/gemma-4-E2B-it y su cuantizacion Q4_K_M para funcionar.
-- Dominio muy restringido: entrenado para el vocabulario y las herramientas de la app Ulak; el rendimiento fuera de ese contexto no esta evaluado.
-- Idioma limitado al turco; no se declaran capacidades en castellano ni en otros idiomas.
-- Entrenamiento con una sola epoca y datos sinteticos: riesgo de sobreajuste al estilo de las frases generadas y de menor robustez ante variaciones reales.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad.
-- La licencia Gemma impone las Gemma Terms of Use, con condiciones especificas para uso comercial y redistribucion; es necesario revisarlas antes de integrarlo en un producto.
-- Sin descargas ni validacion de la comunidad (0 descargas, 0 likes en el momento de la consulta): madurez y soporte limitados.
-- El unico dato de rendimiento procede de un test interno del autor, sin protocolo publico ni comparacion independiente.
+- No es un adaptador generalista de turco ni de tool calling: está entrenado con el system prompt de la aplicación Ulak (~4.100 tokens) y sus propias herramientas; con otros prompts o conjuntos de herramientas el beneficio es nulo o mínimo.
+- Los datos de entrenamiento son sintéticos y generados por modelos más grandes; pueden heredar sesgos o sesgos lingüísticos de esos generadores.
+- El modelo solo propone la llamada; los importes se calculan en la aplicación, y se muestra confirmación antes de escribir. En otros usos sin esa capa de validación aumenta el riesgo de ejecutar acciones erróneas.
+- Los resultados de precisión (180/185 brutos, 207/207 finales con capa de decisión) provienen de tests propios del autor y no de benchmarks independientes.
+- La licencia Gemma implica cumplir los Gemma Terms of Use y la Prohibited Use Policy; el adaptador es una obra derivada y queda sujeta a esas condiciones.
+- Las dimensiones y el contexto del modelo base no se detallan en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/an80x86/ulak-lora
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Cuantizacion GGUF del modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Prohibited Use Policy de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

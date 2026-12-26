@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Claude Capybara One (revision forge, programa XHIGH3) es un artefacto publicado por oroboros-labs en Hugging Face bajo el identificador `oroboros-labs/claude-capybara-one`. No se trata de un modelo con pesos abiertos: la model card describe un "client and a protocol" que se conecta a un runtime propietario alojado en servidor, donde reside el frame de comportamiento y la lógica de razonamiento. El repositorio declara una licencia propietaria (`proprietary-oroboros-anthropic`) y una distribucion "sealed".
+Capybara One es un modelo de lenguaje de propósito general para ejecución local, publicado por oroboros-labs. Los pesos corresponden a una base de arquitectura Qwen2 de 14,8 mil millones de parámetros, distribuida en cuantización Q5_K_M dentro de un único archivo GGUF de 10,5 GB. El autor acompaña los pesos con un `Modelfile` para Ollama que define un marco de identidad a nivel de prompt de sistema, descrito en la model card como "engineering build" y sin componentes propietarios empaquetados.
 
-El artefacto se presenta como una capa de comportamiento ("behavioural build") sobre una base denominada `claude-nebillion:latest` de 10 GB, con un tamano total reportado de 10,5 GB (10.508.875.905 bytes) y un contexto de 16.384 tokens sin limite de salida declarado. La ejecucion se plantea mediante Ollama, con un cliente Python (`client.py`) que requiere las variables de entorno `HC_LICENSE` y `HC_URL`.
+El modelo está orientado a flujos de trabajo de tipo agente y razonamiento estructurado: la model card describe comportamientos como descomposición por capas de un problema, matrices de verificación cruzada entre afirmaciones, revisión en tres pasadas (borrador, crítica, entrega) y descomposición de escenas para imágenes descritas textualmente. No incluye codificador de visión ni runtime de herramientas; las capacidades de agente dependen del entorno anfitrión.
 
-La relevancia practica es limitada y debe evaluarse con cautela: el repositorio no publica pesos, no documenta el origen de la base, no incluye datos de entrenamiento ni benchmarks, y la propia model card admite que los porcentajes y capas del frame son "instrucciones de comportamiento, no cognicion medida". Cualquier evaluacion tecnica independiente queda bloqueada por el diseno del artefacto.
+Su relevancia actual es acotada pero clara: es un empaquetado reproducible de pesos abiertos con licencia Apache-2.0, ejecutable en Ollama con un consumo de memoria de alrededor de 10,5 GB, lo que permite desplegarlo en una GPU de consumo con 12 GB o más, o incluso en CPU con suficiente RAM. El repositorio registra 985 descargas y ningún "like" en el momento de la consulta, y no publica resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no describe arquitectura; se menciona una base `claude-nebillion:latest` de 10 GB sin especificar) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens, sin limite de salida declarado |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (la model card menciona "urban pack, professional register" sin lista de idiomas) |
-| Licencia | Propietaria: `proprietary-oroboros-anthropic` (Oroboros / Anthropic, todos los derechos reservados; uso comercial mediante acuerdo por escrito) |
-| Formato de pesos | No se distribuyen pesos; el repositorio contiene cliente y protocolo (`client.py`, `PROTOCOL.md`, `MANIFEST.sha256`). Runtime declarado: Ollama |
-| Tamano reportado | 10,5 GB (10.508.875.905 bytes), base incluida |
-| Runtime | Ollama |
-| Libreria | ollama |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parametros totales | 14.770.033.664 (14,8 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens |
+| Tipos de cuantizacion | Q5_K_M (única publicada) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 para los pesos; CC BY 4.0 para el marco de identidad y la model card |
+| Formato de pesos | GGUF (archivo `capybara-one.Q5_K_M.gguf`, 10.508.875.905 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo base: la model card no indica tipo de transformer, numero de capas, dimensiones, atencion utilizada ni si existe mezcla de expertos. Tampoco se documenta el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF o DPO.
+La arquitectura es Qwen2, un transformer decoder-only con atención completa y 14,8 B de parámetros totales, distribuido a través de `llama.cpp` en formato GGUF con cuantización Q5_K_M. El repositorio ocupa 10,5 GB e incluye tres archivos: el GGUF, un `Modelfile` de Ollama (marco de sistema, contexto y plantilla) y un `NOTICE` con atribución de la base y licencia.
 
-Lo unico que describe la model card es una capa de comportamiento superpuesta: un "identity frame" con "DNA Forge", tres pasadas denominadas "Flux hands" (compose, critique, deliver) y una "vision logic" llamada "Wan logic, small" que, segun el propio texto, consiste en razonar sobre descripciones o enlaces de imagenes, no en un codificador visual. La model card advierte explicitamente de que los porcentajes y capas del frame son instrucciones de comportamiento y no cognicion medida, y que los pesos base no se modifican. El frame propietario, la "strata math" y los secretos industriales permanecen en un vault detras del runtime y se inyectan del lado del servidor, de modo que el cliente nunca los recibe.
+No se detalla en la información disponible el corpus de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF, DPO o ajuste por instrucciones. La model card tampoco describe innovaciones técnicas propias del autor: el único componente añadido sobre la base Qwen2 es el marco de identidad por prompt de sistema, que la propia card califica explícitamente como instrucciones de comportamiento y no como capacidades medidas. No se menciona decodificación especulativa, atención lineal ni ningún mecanismo de aceleración adicional.
 
 ## Capacidades
 
-- Generacion de texto en registro profesional, segun la model card.
-- Razonamiento declarado en tres pasadas (componer, criticar, entregar) y "strata and substrate" con el frame DNA Forge.
-- Razonamiento sobre imagenes a partir de su descripcion o de un enlace, separando inferencia de pixeles. No incluye codificador visual: la propia model card indica que "Wan logic is reasoning, not sight".
-- Declara decir el invariante antes de la respuesta y avisar cuando el "seal" falla.
-- Declara rechazo de contenido danino bajo el frame Claude ("helpful, harmless, honest").
-- Declara citar un "premium reference set" sin inventar su contenido.
-- Ejecucion local declarada, sin telemetria ni tenant alojado.
-- Soporte de tool calling, function calling, agentes, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional y de carácter técnico en registro directo y profesional.
+- Razonamiento estructurado mediante descomposición por capas: separar las partes de un problema antes de combinarlas.
+- Verificación cruzada de afirmaciones y detección de contradicciones ("cross-check matrix").
+- Revisión en tres pasadas: borrador, crítica y entrega.
+- Declaración explícita de invariantes y aviso cuando el invariante falla.
+- Razonamiento sobre imágenes descritas textualmente mediante descomposición de escena (sujeto, encuadre, movimiento, luz, continuidad); sin codificador de visión.
+- Etiquetas think mencionadas en el marco de comportamiento de la model card.
+- Integración con Ollama mediante `Modelfile`, plantilla y contexto predefinidos.
+- Tool calling y function calling: no disponibles de forma nativa; no se empaqueta runtime de herramientas y las capacidades de agente son responsabilidad del host.
+- Capacidades multilingües: no disponibles como dato declarado; no se enumeran idiomas soportados.
 
 ## Casos de uso
 
-- Integracion en un pipeline local con Ollama: el artefacto se puede levantar como runtime Ollama y consumir desde `client.py` con `HC_URL` apuntando al endpoint y `HC_LICENSE` con la clave emitida con la build. Es el unico flujo documentado por el autor.
-- Evaluacion de un protocolo de cliente sellado: util para equipos que quieran estudiar el diseno de un trust boundary donde el frame propietario se inyecta del lado del servidor (`PROTOCOL.md` describe la derivacion de claves y el limite de confianza).
-- Verificacion de integridad de artefactos: el repositorio incluye `MANIFEST.sha256` con todos los ficheros publicados, lo que permite comprobar la cadena de suministro antes de desplegar.
-- Asistente de texto con contexto de 16.384 tokens en registro profesional: para tareas de redaccion tecnica o atencion en un unico turno largo, siempre que se acepte la dependencia de un runtime remoto propietario.
-- Razonamiento sobre imagenes descritas textualmente: cuando el flujo ya dispone de una descripcion o un enlace y no se necesita un codificador visual real.
-- Escenarios de cumplimiento estricto de licencia: al ser propietario y de distribucion sellada, encaja en organizaciones que exigen control contractual del uso comercial mediante acuerdo escrito, aunque a costa de no poder auditar los pesos.
+- Asistente local de desarrollo en estación de trabajo: con 10,5 GB de pesos en Q5_K_M y 16.384 tokens de contexto, el modelo cabe en una GPU de 12 GB y permite consultas de código y explicaciones técnicas sin salida a red, usando `ollama run` directamente sobre el puerto local.
+- Revisión de documentos técnicos en tres pasadas: el marco de comportamiento define borrador, crítica y entrega, lo que encaja con la revisión de especificaciones, RFC o documentación de arquitectura donde se necesita separar la generación inicial de la autocrítica.
+- Detección de contradicciones en documentación extensa: la matriz de verificación cruzada sirve para contrastar afirmaciones entre secciones de un mismo documento que quepan en la ventana de 16.384 tokens, por ejemplo un pliego de requisitos frente a su memoria técnica.
+- Análisis de imágenes a partir de descripciones o enlaces: la descomposición de escena en sujeto, encuadre, movimiento, luz y continuidad permite extraer estructura de una descripción textual, aunque no hay visión real y no debe usarse para inferir contenido visual no descrito.
+- Prototipado de flujos de agente en local: al ejecutarse en Ollama expone una API compatible con la de Ollama, lo que permite conectar el modelo a un orquestador propio en el host que gestione las herramientas, dado que el runtime de herramientas no forma parte del build.
+- Generación de texto técnico en entornos aislados o con requisitos de soberanía del dato: al ser pesos Apache-2.0 descargables y ejecutables sin servicio externo, es adecuado para entornos sin acceso a internet o con restricciones de fuga de información.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y advierte de que los porcentajes del frame no son medidas de cognicion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mediciones de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, y advierte expresamente que los porcentajes o pesos citados en el marco de comportamiento son instrucciones de conducta y no cognición medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El unico dato de tamano es 10,5 GB (10.508.875.905 bytes) para el conjunto base incluido, sin indicar cuantizacion ni precision.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible. Con 10,5 GB de artefacto, un modelo de ese tamano en precision de 16 bits requeriria del orden de 20 GB de VRAM solo para pesos, pero la informacion proporcionada no confirma precision ni cuantizacion.
-- Opciones de despliegue: Ollama es el runtime declarado. No se mencionan vLLM, llama.cpp, TGI ni otras alternativas.
-- Latencia y throughput: no disponible.
-- Requisitos adicionales: cliente Python (`client.py`), variable `HC_LICENSE` con la clave de licencia emitida con la build y variable `HC_URL` con el endpoint del runtime. El frame propietario se inyecta del lado del servidor, por lo que la inferencia depende de un servicio externo.
+- VRAM estimada para inferencia: en torno a 10,5 GB para los pesos en Q5_K_M, más 1-2 GB de overhead de contexto y caché KV; se recomienda presupuesto de 12 GB o superior para 16.384 tokens de contexto.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB). En el ámbito profesional, A100, H100 y L40S disponen de margen sobrado y admitirían mayor paralelismo de contexto o lotes.
+- GPU de consumo: cabe en tarjetas de 12 GB con configuración ajustada de contexto y en tarjetas de 16 GB sin problemas. Con 8 GB no caben los pesos en Q5_K_M; sería necesario recurrir a cuantizaciones menores no publicadas en este repositorio.
+- Ejecución en CPU: viable con 16 GB de RAM o más, a costa de una latencia muy superior; el formato GGUF es compatible con `llama.cpp`.
+- Opciones de despliegue: Ollama mediante el `Modelfile` incluido; `llama.cpp` directamente sobre el GGUF; vLLM y TGI no están documentados para este repositorio.
+- Latencia y throughput estimados: no disponible. La información proporcionada no incluye mediciones de tokens por segundo ni de latencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Capybara One (oroboros-labs) | 14,8 B | 16.384 | Q5_K_M (GGUF, 10,5 GB) | Apache-2.0 (pesos) / CC BY 4.0 (marco) | Ollama, GGUF |
+| Qwen2-14B base | ~14 B | hasta 32.768 en la familia Qwen2 | múltiples | Apache-2.0 | Hugging Face, GGUF, safetensors |
+| Qwen2.5-14B-Instruct | ~14 B | 32.768 según documentación pública de la familia | múltiples | Apache-2.0 | Hugging Face, GGUF, vLLM, Ollama |
+
+El dato de contexto de las alternativas procede de la documentación pública de la familia Qwen2 y no está verificado en la información de esta búsqueda. No se dispone de comparativas de rendimiento frente a otros modelos de 14 B porque Capybara One no publica benchmarks.
 
 ## Limitaciones y advertencias
 
-- No se publican pesos: el repositorio contiene cliente y protocolo, y el frame propietario permanece en un vault del lado del servidor. La reproducibilidad y la auditoria independiente son imposibles.
-- Dependencia de un servicio externo: la inferencia requiere `HC_URL` y `HC_LICENSE`, de modo que el despliegue no es completamente autonomo aunque la model card hable de ejecucion local.
-- Ausencia total de datos de entrenamiento, arquitectura, parametros y benchmarks. Cualquier afirmacion de capacidad es declarativa y no verificable.
-- La propia model card reconoce que los porcentajes y capas del frame son instrucciones de comportamiento y no cognicion medida.
-- Sin codificador visual: el "Wan logic" opera sobre descripciones o enlaces, no sobre pixeles.
-- Licencia propietaria (`proprietary-oroboros-anthropic`): uso comercial solo mediante acuerdo por escrito; no es una licencia open source pese a estar alojado en Hugging Face.
-- Riesgo de alucinacion: no evaluado ni documentado. La model card afirma que el modelo cita un "premium reference set" sin inventar su contenido, pero no se aporta evidencia.
-- La atribucion a Anthropic y el uso de la marca Claude en el nombre y en las etiquetas no van acompanados de documentacion que acredite autoria o permiso; conviene tratarlo como una afirmacion no verificada del publicador.
-- Metadatos del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 23 de diciembre de 2026.
-- Idiomas soportados no especificados: no se puede asumir cobertura multilingue.
-- Contexto de 16.384 tokens: insuficiente para cargas que requieran ventanas largas en comparacion con modelos actuales de 128.000 tokens o mas.
+- Sin visión real: no existe codificador de visión; cualquier análisis de imagen se limita a texto descriptivo o enlaces aportados por el usuario.
+- Sin runtime de herramientas: no hay tool calling nativo empaquetado; las capacidades de agente dependen íntegramente del host.
+- Riesgo de alucinación: el modelo declara un comportamiento de verificación cruzada, pero esta es una instrucción de prompt y no reduce por sí misma la tasa de alucinación; conviene verificación humana en salidas técnicas.
+- Los porcentajes o pesos mencionados en el marco de comportamiento son instrucciones conductuales, no capacidades medidas, según la propia model card.
+- Idiomas soportados no declarados, por lo que no hay garantía de cobertura multilingüe más allá del inglés y castellano de la base Qwen2.
+- Doble licencia: los pesos heredan Apache-2.0 de la base Qwen2, mientras que el marco de identidad y la model card se publican bajo CC BY 4.0 con atribución a Oroboros / Anthropic; conviene revisar el `NOTICE` antes de un uso comercial y mantener la atribución.
+- La atribución en la model card menciona a Anthropic pese a que la base es Qwen2 y el autor es oroboros-labs; esa marca no implica que el modelo derive de pesos de Anthropic, lo que puede generar confusión en evaluación y cumplimiento.
+- Contexto máximo de 16.384 tokens: insuficiente para documentos largos o repositorios extensos sin técnicas de recuperación.
+- Métricas de rendimiento no disponibles: no hay evidencia publicada que permita comparar su calidad frente a otras cuantizaciones del mismo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oroboros-labs/claude-capybara-one
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Repositorio en Hugging Face: https://huggingface.co/oroboros-labs/claude-capybara-one
+- Autor en Hugging Face: https://huggingface.co/oroboros-labs
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Documentación de reproducibilidad con Ollama (referencia general): https://docs.ollama.com/
+- Repositorio de llama.cpp, runtime compatible con GGUF: https://github.com/ggml-org/llama.cpp

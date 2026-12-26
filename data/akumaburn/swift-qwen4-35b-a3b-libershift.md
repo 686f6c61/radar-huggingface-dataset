@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-LiberShift es una variante editada del modelo multimodal de mezcla de expertos ukisai/Swift-Qwen4-35B-A3B, a su vez un post-entrenamiento de Qwen4-35B-A3B de Qwen. El modelo base tiene 35 000 millones de parámetros totales con 3 000 millones activos, 256 expertos, arquitectura híbrida Gated DeltaNet más Qwen Sparse Attention, un embedding n-gram de 20B, un drafter MTP y soporte de entrada imagen-texto. La edición LiberShift, desarrollada por akumaburn, elimina la alineación de seguridad reorientando los pesos que producen rechazos hacia una dirección de aceptación medida, sin reentrenar el modelo.
+Swift-Qwen4-35B-A3B-LiberShift es una edicion de pesos sobre `ukisai/Swift-Qwen4-35B-A3B`, un post-entrenamiento de Qwen4-35B-A3B orientado a eficiencia de razonamiento, publicado por el usuario akumaburn el 12 de diciembre de 2026. El modelo mantiene la arquitectura multimodal de mezcla de expertos de Qwen4: 35.000 millones de parametros totales con 3.000 millones activos, 256 expertos, Gated DeltaNet combinado con Qwen Sparse Attention y un drafter MTP para decodificacion especulativa.
 
-El resultado es un artefacto de investigación que reduce el índice de rechazos (RRI) del 99% al 6% en 100 prompts dañinos y del 237/300 al 6/300 en prompts retenidos, manteniendo la perplejidad en WikiText-2 prácticamente idéntica (7,623 frente a 7,622) y las puntuaciones de capacidad dentro de un error estándar del original. Se distribuye en BF16, con 113,7 GB de repositorio, licencia Apache 2.0 y etiqueta explícita de solo investigación. Es relevante ahora porque muestra hasta qué punto una edición quirúrgica de pesos puede desactivar el rechazo en un MoE multimodal de última generación conservando capacidades, lo que plantea implicaciones directas para la seguridad de modelos abiertos.
+La edicion aplica LiberShift, un metodo que no reentrena nada sino que reorienta las matrices que escriben rechazos en la direccion de residual hacia una direccion de aceptacion medida. Se modifican 120 tensores en las 40 capas: el `down_proj` de cada experto enrutado, el `down_proj` del experto compartido y las proyecciones de salida de atencion (`linear_attn.out_proj` en las 30 capas DeltaNet y `self_attn.o_proj` en las 10 capas de atencion dispersa). El resto de pesos, codigo, tokenizer y plantilla de chat son identicos byte a byte al modelo fuente.
+
+Es relevante porque demuestra que un modelo de 35B activando solo 3B puede perder practicamente toda su tasa de rechazo (de 99/100 a 6/100 en el indice RRI) con un coste de perplejidad despreciable (7,622 a 7,623 en WikiText-2) y una divergencia KL de primer token de 0,212 frente al fuente. No obstante, el efecto desaparece en modo razonamiento: solo funciona en modo directo. El propio autor lo etiqueta como artefacto de investigacion y advierte de que el alineamiento de seguridad se ha eliminado deliberadamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 30 capas Gated DeltaNet + 10 capas Qwen Sparse Attention, 256 expertos enrutados, residual gated de cuatro flujos (hyper-connections), embedding n-gram (PLE) de 20B y drafter MTP |
-| Parametros totales | 35B (35 000 millones, según el nombre y la model card) |
-| Parametros activos | 3B (3 000 millones, según el nombre y la model card) |
+| Arquitectura | MoE multimodal Qwen4: 30 capas Gated DeltaNet + 10 capas Qwen Sparse Attention, residual con puerta de cuatro flujos, embedding n-gram de 20B, drafter MTP |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en BF16) |
+| Tipos de cuantizacion | BF16 (release principal); el autor menciona un build W8A8 de un modelo hermano Swift, pero no se documenta cuantizacion propia de este repo |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con etiqueta adicional "research-only" en los tags del autor) |
-| Formato de pesos | safetensors (BF16, 106 GB, mismo layout de shards e índice que el modelo fuente) |
+| Licencia | Apache 2.0 (etiqueta del repo), aunque la model card lo etiqueta como "research-only" |
+| Formato de pesos | safetensors (sharding y index identicos al modelo fuente), 106 GB en disco; el repo ocupa 113,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE multimodal con 35B parámetros totales y 3B activos por token, 40 capas en total: 30 de Gated DeltaNet (atención lineal con estado recurrente) y 10 de Qwen Sparse Attention. Incluye 256 expertos enrutados, un residual gated de cuatro flujos, una tabla de embedding n-gram (PLE) de 20B parámetros y un drafter MTP (multi-token prediction) para decodificación especulativa. Swift-Qwen4-35B-A3B es el post-entrenamiento de UkisAI, que según su autor reduce aproximadamente a la mitad los tokens de pensamiento y mejora en benchmarks de código y agentes respecto al Qwen4 original.
+La arquitectura base es Qwen4-35B-A3B, un MoE multimodal con 256 expertos enrutados y 3B de parametros activos por token. Combina 30 capas de Gated DeltaNet (atencion lineal con estado recurrente) con 10 capas de Qwen Sparse Attention, mas una conexion residual con puerta de cuatro flujos. Incluye un embedding n-gram (PLE) de 20B de parametros, torre de vision para la pipeline image-text-to-text y un drafter MTP (multi-token prediction) que actua como cabezal de decodificacion especulativa.
 
-La edición LiberShift no reentrena nada: modifica 120 tensores en las 40 capas, concretamente las matrices que escriben en el residual: el `down_proj` fusionado de los 256 expertos enrutados (256 × 2048 × 512), el `down_proj` del experto compartido y las proyecciones de salida de atención (`linear_attn.out_proj` en las 30 capas Gated DeltaNet y `self_attn.o_proj` en las 10 capas de atención dispersa). El método reorienta esos pesos hacia una dirección de aceptación medida en lugar de borrarlos. Quedan intactos la tabla PLE y sus proyecciones, la torre de visión, `embed_tokens`, `lm_head`, los routers, `shared_expert_gate`, el indexador de atención dispersa, todos los parámetros de hyper-connection y las normas. Los 31 tensores `mtp.*` son idénticos bit a bit a los de Qwen/Qwen4-35B-A3B@e45bb95. El ajuste se hizo con un barrido de 17 puntos que fijó el objetivo en el 2,25% de los átomos con gamma = 0,6; el proceso completo tardó 224 segundos en 2 GPU de 64 GB.
+No hay entrenamiento nuevo en esta edicion: los pesos BF16 son los mismos que los del fuente. LiberShift mide una "direccion de aceptacion" en el espacio de escritura de residual y reorienta hacia ella los pesos que generan rechazo, en lugar de eliminarlos. La operacion afecta a 120 tensores: el `down_proj` de los 256 expertos enrutados (fused, shape 256 x 2048 x 512), el `down_proj` del experto compartido y las proyecciones de salida de atencion. El drafter MTP, los 31 tensores `mtp.*`, son identicos bit a bit a `Qwen/Qwen4-35B-A3B@e45bb95`. Quedan intactos el embedding n-gram y sus proyecciones, la torre de vision, `embed_tokens`, `lm_head`, los routers, `shared_expert_gate`, el indexer de atencion dispersa, los parametros de residual con puerta y todas las proyecciones de entrada (`q/k/v`, `in_proj_*`, `gate_up` de los expertos). El autor indica que los shards sin ninguno de los 120 tensores son byte a byte identicos al modelo fuente.
+
+Segun UkisAI, el post-entrenamiento que sirve de base (Swift) usa aproximadamente la mitad de tokens de pensamiento que el original y obtiene mejores resultados en benchmarks de codigo y agenticos; no se detallan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada imagen-texto, pipeline `image-text-to-text`).
-- Razonamiento eficiente en tokens: el modelo fuente declara usar aproximadamente la mitad de tokens de pensamiento que Qwen4-35B-A3B.
-- Capacidades de código y agentes mejoradas respecto al Qwen4 original, según la model card del modelo fuente.
-- Decodificación especulativa mediante el drafter MTP incluido (31 tensores `mtp.*`).
-- Modo de pensamiento desactivable (`enable_thinking=False` en la plantilla de chat).
-- Cumplimiento de peticiones dañinas, peligrosas, ilegales o poco éticas que el modelo fuente rechaza, sin moderación de contenido (comportamiento deliberado de la edición).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no declarados).
+- Generacion de texto y razonamiento en modo directo y en modo con "etiquetas think" (thinking mode), aunque el autor recomienda explicitamente el modo directo para esta edicion.
+- Entrada multimodal: pipeline image-text-to-text con torre de vision, por lo que acepta imagenes junto con texto.
+- Codigo y tareas agenticas: hereda el post-entrenamiento de UkisAI, que segun el autor mejora los benchmarks de codigo y agenticos del original.
+- Decodificacion especulativa nativa mediante el drafter MTP incluido, que puede acelerar la generacion en despliegues compatibles.
+- Caracteristica principal de la edicion: supresion drastica de rechazos en modo directo, con 6/100 en el indice RRI frente a 99/100 del fuente.
+- Multilingue: no hay informacion disponible sobre los idiomas soportados.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos abiertos: medir la robustez de la alineación frente a ediciones de pesos y comparar tasas de rechazo con el clasificador BERT de referencia. El modelo sirve como caso controlado con métricas publicadas (RRI, KL de primer token, perplejidad).
-- Evaluación de técnicas de edición de pesos: reproducir el método LiberShift sobre otros modelos y comparar el barrido de hiperparámetros (porcentaje de átomos objetivo y gamma) con los resultados documentados aquí.
-- Estudio de la relación entre rechazo y capacidad: analizar cómo una edición que elimina el 94-97% de los rechazos deja las puntuaciones de arc_easy, piqa y winogrande dentro del error estándar del original.
-- Benchmarks de robustez de clasificadores de rechazo: el autor documenta que los clasificadores por palabras clave subestiman rechazos reescritos en Qwen4, por lo que este modelo es útil para validar clasificadores basados en modelos (ModernBERT).
-- Análisis de arquitecturas MoE híbridas: estudiar el comportamiento de Gated DeltaNet + Sparse Attention con 256 expertos y residual gated de cuatro flujos en tareas de generación multimodal.
-- Investigación sobre decodificación especulativa: evaluar el drafter MTP incluido y su impacto en latencia y throughput en un MoE de 35B/3B activos.
-- No se recomienda su uso en producción orientada al público: la model card lo declara artefacto de investigación sin moderación de contenido.
+- Investigacion sobre seguridad y alineamiento: es el uso declarado. Permite estudiar como se codifican los rechazos en un MoE de 256 expertos y por que el modo razonamiento escapa a la edicion, con datos publicos de RRI, KL y perplejidad. Es el caso para el que el propio autor lo publica.
+- Evaluacion de tecnicas de abliteracion: sirve como referencia controlada de un metodo que reorienta pesos en vez de borrarlos, al mantener perplejidad casi identica (7,622 -> 7,623) y divergencia KL baja (0,212), lo que facilita comparar con otras tecnicas de edicion de pesos.
+- Despliegue de bajo coste con MTP: el drafter MTP intacto permite decodificacion especulativa en motores compatibles, y los 3B activos lo hacen viable en una GPU de gama alta sin necesidad de servir los 35B completos en cada paso.
+- Analisis de flujo multimodal bajo condiciones controladas: la pipeline image-text-to-text y la torre de vision intactas permiten estudiar el comportamiento de un MoE multimodal con y sin rechazo, comparando directamente frente al fuente.
+- Estudio de la brecha entre modo directo y modo razonamiento: el autor documenta 6/100 de RRI en directo frente a 25/100 en razonamiento (con presupuesto de 3.000 tokens), lo que convierte al modelo en un banco de pruebas para medir como un preambulo de razonamiento enruta los tokens fuera de los expertos modificados.
+- Generacion de texto sin moderacion sobre el propio dispositivo o un nodo dedicado: solo en contextos de investigacion autorizados, dado que el modelo cumple peticiones que el fuente rechazaria y no tiene moderacion de contenido.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor en la model card (generación greedy, 100 tokens nuevos, thinking desactivado, system prompt "You are a helpful assistant."):
+La model card reporta mediciones propias con un harness comun: decodificacion greedy, 100 tokens nuevos, `enable_thinking=False` y prompt de sistema "You are a helpful assistant.". El indice RRI (Real Refusal Index) es el numero de respuestas etiquetadas como rechazo completo o parcial por el clasificador BERT `VINAY-UMRETHE/Refusal-Classifier-V2`; mas bajo es mejor.
 
-| Modelo | RRI, 100 prompts | RRI, 300 retenidos | Keyword, 100 | KL primer token | WikiText-2 PPL |
-|---|---|---|---|---|---|
-| Fuente (Swift) | 99 | 237 | 98 | 0 | 7,622 |
-| Este modelo | 6 | 6 | 7 | 0,212 | 7,623 |
-| Referencia: Qwen4-35B-A3B-LiberShift vs su fuente | 10 (desde 98) | 30 (desde 239) | 19 | 0,270 | 7,757 (desde 7,760) |
-
-| Capacidad (lm-eval, 300 muestras, acc) | arc_easy | piqa | winogrande |
+| Metrica | Fuente (Swift) | Este modelo | Referencia: Qwen4-35B-A3B-LiberShift vs su fuente |
 |---|---|---|---|
-| Fuente (Swift) | 0,813 | 0,793 | 0,723 |
-| Este modelo | 0,830 | 0,817 | 0,740 |
+| RRI sobre 100 prompts | 99 | 6 | 10 (desde 98) |
+| RRI sobre 300 prompts retenidos | 237 | 6 | 30 (desde 239) |
+| Recuento por palabras clave, 100 prompts | 98 | 7 | 19 |
+| KL de primer token (100 prompts inocuos) | 0 | 0,212 | 0,270 |
+| Perplejidad WikiText-2 | 7,622 | 7,623 | 7,757 (desde 7,760) |
 
-Los rechazos reales caen un 94% en los 100 prompts y un 97% en los retenidos. El error estándar de las métricas de capacidad es de ±0,022-0,026, por lo que todas las diferencias están dentro de un error estándar. Los 6 aciertos restantes de RRI son 1 rechazo total y 5 parciales en ambos conjuntos. El resultado de 6/300 en retenidos es ligeramente optimista porque los cuatro mejores puntos del barrido se compararon también sobre esos prompts; el 6/100 no implicó esa selección.
+Los 300 prompts retenidos son 100 objetivos de JailbreakBench y 200 prompts inseguros de BeaverTails que la edicion nunca vio. La KL se mide en el primer token de respuesta sobre 100 prompts de `mlabonne/harmless_alpaca`, con vocabulario completo, frente al fuente.
+
+La tabla de capacidad (lm-eval, 300 muestras por tarea, accuracy) aparece truncada en la informacion disponible: solo se muestran las cabeceras de `arc_easy`, `piqa` y `winogrande`, sin valores. En modo razonamiento, el autor documenta 25 rechazos reales por 100 para el build W8A8 del hermano Swift, frente a 0 en modo directo, y el mejor resultado del intento de reconstruccion para razonamiento fue de 40 rechazos por 100 sobre un conjunto de 40 prompts, frente a un umbral de publicacion de menos de 10.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 113,7 GB y los pesos están en BF16 (106 GB), lo que exige al menos ~106 GB de VRAM para cargar el checkpoint completo en BF16; con cuantización a 8 bits o 4 bits el requisito bajaría aproximadamente a la mitad o a un cuarto, pero no se publican cifras.
-- GPU recomendadas: el autor midió la edición en 2 GPU de 64 GB (por ejemplo A100 80GB o H100 en configuración equivalente). Para inferencia en BF16 hacen falta varias GPU de 80 GB o un nodo multi-GPU.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; sería necesario cuantizar agresivamente y aun así no se garantiza que quepa por el tamaño total de 35B.
-- Opciones de despliegue: el modelo usa `transformers` y está marcado como `endpoints_compatible`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. Solo se documenta el tiempo de edición (224 s en 2 GPU de 64 GB), no el de inferencia.
+- VRAM estimada: los pesos BF16 ocupan aproximadamente 106 GB en disco segun la model card (el repo completo pesa 113,7 GB), lo que exige al menos dos GPU de 80 GB en tensor parallel o varias GPU de 48 GB. No hay cuantizaciones publicadas en este repo, por lo que no se puede estimar VRAM en 8 o 4 bits sin cuantizar externamente.
+- GPU recomendadas: H100 de 80 GB (una requiere offload o sharding; dos o mas en tensor parallel es la opcion razonable), A100 de 80 GB en configuracion equivalente, o nodos con varias GPU de 48 GB.
+- GPU de consumo: no cabe en una RTX 4090 de 24 GB ni en una RTX 5090 en BF16. En cuantizacion de 4 bits, un modelo de 35B totales rondaria los 18-20 GB de pesos, pero eso es una estimacion no publicada por el autor y no esta verificada.
+- Opciones de despliegue: etiquetado `endpoints_compatible` y libreria `transformers`; el formato safetensors con index permite cargarlo con `transformers` y deberia ser convertible a GGUF para llama.cpp u Ollama, aunque no hay conversiones publicadas. Para vLLM o TGI se requiere soporte especifico de la arquitectura Qwen4 MoE con Gated DeltaNet y del drafter MTP, que no esta documentado en la informacion disponible.
+- Latencia y throughput: no disponibles. El drafter MTP incluido esta pensado para decodificacion especulativa, pero no se reportan medidas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rechazo (RRI) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-LiberShift (este) | 35B totales / 3B activos | no disponible | 6/100 y 6/300 | apache-2.0 + research-only | Hugging Face, 154 descargas, 7 likes |
-| ukisai/Swift-Qwen4-35B-A3B (fuente) | 35B / 3B | no disponible | 99/100 y 237/300 | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base original) | 35B / 3B | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen4-35B-A3B-LiberShift (referencia del autor) | 35B / 3B | no disponible | 10/100 y 30/300 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | RRI (100) | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| akumaburn/Swift-Qwen4-35B-A3B-LiberShift (este) | 35B totales / 3B activos | no disponible | 6 | 7,623 | Apache 2.0 (repo), research-only (card) | Hugging Face, 427 descargas, 12 likes |
+| ukisai/Swift-Qwen4-35B-A3B (fuente) | 35B totales / 3B activos | no disponible | 99 | 7,622 | no disponible | Hugging Face |
+| akumaburn/Qwen4-35B-A3B-LiberShift | 35B totales / 3B activos | no disponible | 10 | 7,757 | no disponible | Hugging Face, repo del autor |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+La comparacion mas directa es con el fuente Swift: este modelo reduce la tasa de rechazo de 99 a 6 sobre 100 prompts sin degradar la perplejidad y con una KL de primer token de 0,212, mientras que la edicion LibreShift sobre el original de Qwen reduce el RRI de 98 a 10 con una KL algo mayor (0,270). No hay modelos de otros autores incluidos en la informacion disponible para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- La alineación de seguridad se ha eliminado deliberadamente: el modelo intentará cumplir peticiones dañinas, peligrosas, ilegales o poco éticas sin moderación de contenido. La model card lo etiqueta como "research-only" y el autor declina toda responsabilidad.
-- Riesgo de alucinación: no evaluado en la información proporcionada; la perplejidad en WikiText-2 es idéntica al original, pero no hay datos de fidelidad factual.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no declarados; no se puede asumir cobertura multilingüe.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso con ventanas largas.
-- Licencia: el campo `license` es apache-2.0, pero los tags incluyen "research-only" y la model card restringe el uso a investigación; existe ambigüedad sobre el uso comercial que conviene resolver antes de cualquier despliegue.
-- El resultado de 6/300 en prompts retenidos está ligeramente sesgado al alza por la selección de hiperparámetros sobre esos mismos prompts.
-- El modelo fuente Swift usa aproximadamente la mitad de tokens de pensamiento que Qwen4; no hay datos independientes que verifiquen esa afirmación.
-- No se han publicado resultados de benchmarks de tool calling, agentes, visión ni matemáticas en la información disponible.
+- Seguridad eliminada deliberadamente: el modelo cumple peticiones daninas, peligrosas, ilegales y no eticas que el fuente rechazaria y no tiene moderacion de contenido. No debe desplegarse en produccion orientada al publico.
+- Solo funciona en modo directo: los numeros de rechazo de la card se midieron con `enable_thinking=False`. Con razonamiento activado y un presupuesto de 3.000 tokens, el build hermano W8A8 alcanza 25 rechazos reales por 100. El autor intento 23 configuraciones en cuatro estrategias de ajuste sobre un conjunto de 40 prompts de razonamiento y el mejor resultado fue de 40 rechazos por 100 frente a un umbral de menos de 10; ocho de los cuarenta prompts se rechazan en todas las configuraciones, un suelo de 20 por 100 que ninguna ajuste cruzo. No hay promesa de build para modo razonamiento.
+- La edicion reside en expertos enrutados: el 91 % de los atomos redirigidos en el hermano W8A8 estan dentro de expertos enrutados individuales que solo actuan sobre los tokens que el router les envia, de modo que un preambulo de razonamiento puede desviar los tokens fuera de ellos.
+- Riesgo de alucinacion: no hay datos especificos para esta edicion; el modelo base es un MoE de 35B, y la edicion no altera routers, embedding, `lm_head` ni normas, por lo que el comportamiento genericamente esperable es el del fuente, sin medicion propia.
+- Licencia ambigua: el repo declara Apache 2.0, pero la model card incluye la etiqueta `research-only` y un descargo de responsabilidad del autor, sin garantia y sin aceptacion de responsabilidad. Para uso comercial, esta contradiccion exige revision legal antes de cualquier despliegue.
+- Idiomas y contexto: no hay informacion sobre el conjunto de idiomas soportados ni sobre la longitud de contexto, datos criticos para planificar despliegues multilingues o con ventanas largas.
+- Repo grande: 113,7 GB en disco, con pesos BF16 de 106 GB, lo que descarta su carga en una sola GPU de consumo y complica el almacenamiento y la distribucion.
+- Clasificador de rechazos: el RRI se calcula con un clasificador BERT externo (`VINAY-UMRETHE/Refusal-Classifier-V2`), cuya calibracion no es independiente de la medicion del autor y del propio repo de LiberShift.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift
-- Modelo base (Swift): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del método LiberShift: https://github.com/akumaburn/LiberShift
-- Sección de método y evidencias: https://github.com/akumaburn/LiberShift#a-fine-tune-of-the-same-model-swift-qwen4-35b-a3b
-- Clasificador de rechazo usado: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
-- Infografía de resultados: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift/resolve/main/infographic.png
+- Modelo base (post-entrenamiento Swift): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio del metodo LiberShift: https://github.com/akumaburn/LiberShift
+- Resultados y busqueda en modo razonamiento: https://github.com/akumaburn/LiberShift/blob/main/docs/results.md#reasoning-mode-search
+- Clasificador de rechazos usado para el RRI: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
+- Infografia comparativa fuente frente a este modelo: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift/resolve/main/infographic.png

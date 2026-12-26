@@ -5,7 +5,7 @@
   "author": "minagayid",
   "url": "https://huggingface.co/minagayid/atlas-tariff-headings",
   "created_at": "2026-12-25T08:59:22.000Z",
-  "updated_at": "2026-12-25T08:59:30.000Z",
+  "updated_at": "2026-12-25T09:34:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 135917571,
   "parameters_human": "135.9M",

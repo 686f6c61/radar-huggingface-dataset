@@ -5,7 +5,7 @@
   "author": "iulio",
   "url": "https://huggingface.co/iulio/FiscMind-WE1-Muse-Glimmer-1.5-30B",
   "created_at": "2026-12-24T17:57:44.000Z",
-  "updated_at": "2026-12-25T01:59:16.000Z",
+  "updated_at": "2026-12-25T15:42:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -59,8 +59,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "iulio/Fiscmind-WE1",
+  "renamed_at": "2026-12-26T09:35:49.755Z",
   "benchmarks": [],
   "sources": []
 }

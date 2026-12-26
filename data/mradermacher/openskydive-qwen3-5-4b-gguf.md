@@ -2,51 +2,48 @@
 
 ## Resumen
 
-OpenSkydive-Qwen3.5-4B es un modelo multimodal de tipo full-duplex orientado a agentes de interfaz grafica (GUI) y uso de ordenador, desarrollado por Traly sobre la base de Qwen3.5-4B. La ficha que nos ocupa corresponde a la cuantizacion GGUF realizada por mradermacher, que facilita su ejecucion en entornos locales con llama.cpp y derivados. El modelo esta disenado para procesar flujos de video y entrada multimodal en tiempo real, lo que lo hace adecuado para tareas de computer-use y streaming multimodal.
+OpenSkydive-Qwen3.5-4B-GGUF es la version cuantizada en formato GGUF del modelo Traly/OpenSkydive-Qwen3.5-4B, publicada por el usuario mradermacher. Se trata de un modelo multimodal orientado a streaming continuo (full-duplex) de video y a tareas de agente GUI (computer use), construido sobre la arquitectura Qwen 3.5 de 4.000 millones de parametros. La cuantizacion en GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp y motores compatibles.
 
-Con aproximadamente 4.205 millones de parametros, se situa en la categoria de modelos compactos, lo que permite desplegarlo en GPU de consumo. La cuantizacion GGUF ofrecida abarca desde Q2_K (2,1 GB) hasta f16 (8,5 GB), con variantes recomendadas como Q4_K_M (2,8 GB) y Q8_0 (4,6 GB). La licencia es Apache 2.0, lo que permite uso comercial sin restricciones significativas.
+El modelo base incorpora etiquetas que apuntan a capacidades de streaming multimodal y control de interfaces graficas, lo que lo posiciona en el nicho de agentes que observan una pantalla o flujo de video y actuan sobre ella en tiempo real. La version GGUF de mradermacher ofrece un abanico amplio de niveles de cuantizacion (desde Q2_K de 2,1 GB hasta f16 de 8,5 GB) junto con los ficheros mmproj necesarios para el proyector multimodal, lo que facilita su despliegue en entornos locales y en pipelines de inferencia ligera.
 
-Su relevancia actual radica en la combinacion de un modelo pequeno con capacidades full-duplex y multimodal-streaming, un nicho poco cubierto por modelos de este tamano. La informacion publicada sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada, por lo que muchos apartados de esta ficha se indican como no disponibles.
+Su relevancia actual radica en la combinacion de licencia Apache 2.0, tamano reducido (factible en GPU de 8-16 GB de VRAM) y orientacion a agentes GUI y streaming, un area en la que la mayoria de modelos de 4B no ofrecen soporte nativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivada de Qwen3.5-4B, tipo transformer) |
-| Parametros totales | 4.205.751.296 (~4,2 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen 3.5), multimodal con proyector mmproj |
+| Parametros totales | 4.205.751.296 (~4,2B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
+| Formato de pesos | GGUF (multiples cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no esta documentada en la informacion disponible. El modelo deriva de Qwen3.5-4B, por lo que se asume una arquitectura transformer con aproximadamente 4.205 millones de parametros, pero no se especifican detalles como numero de capas, dimensiones de atencion, mecanismo de atencion o si incorpora componentes hibridos o de atencion lineal. Tampoco se detalla el proceso de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras.
+El modelo base es Traly/OpenSkydive-Qwen3.5-4B, una variante de la familia Qwen 3.5 con 4.205.751.296 parametros. Se trata de un transformer multimodal que incorpora un proyector de vision separado (los ficheros mmproj en Q8_0 y f16) para procesar entradas visuales. Las etiquetas del modelo (full-duplex, gui-agent, computer-use, video-streaming, multimodal-streaming) indican que ha sido ajustado para operar sobre flujos de video y pantallas en modo continuo, no solo sobre imagenes estaticas.
 
-Las etiquetas del modelo indican capacidades de full-duplex, gui-agent, computer-use, video-streaming y multimodal-streaming, lo que sugiere que el modelo fue adaptado o afinado especificamente para procesar entradas multimodales continuas y actuar como agente sobre interfaces graficas. No obstante, no se proporcionan detalles tecnicos sobre como se implementa el full-duplex ni sobre el mecanismo de fusion multimodal. La cuantizacion GGUF incluye archivos mmproj (multi-modal supplement) en Q8_0 y f16, lo que confirma la presencia de un componente de proyeccion multimodal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas mas alla de la orientacion a streaming full-duplex y al uso como agente GUI. La cuantizacion GGUF la realiza mradermacher con un pipeline estandar (convert_type: hf, quantize_version 2), y existe una version adicional con cuantizaciones ponderadas/imatrix en el repositorio hermano OpenSkydive-Qwen3.5-4B-i1-GGUF.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Capacidades multimodales: procesamiento de video y streaming multimodal (segun etiquetas del modelo).
-- Operacion full-duplex: capacidad de procesar entradas continuas y responder en tiempo real (segun etiquetas).
-- Actuacion como agente GUI (computer-use): interaccion con interfaces graficas, segun las etiquetas del modelo.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: parcialmente implicito por la etiqueta gui-agent, sin detalles.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: streaming multimodal y full-duplex; no se mencionan modos de razonamiento extendido, audio ni vision estandar fuera del contexto de streaming.
+- Procesamiento de entradas visuales mediante proyector multimodal (mmproj).
+- Soporte de streaming multimodal y video en modo full-duplex, segun las etiquetas del modelo.
+- Capacidades de agente GUI (computer use): interpretacion y accion sobre interfaces graficas.
+- Integracion con endpoints compatibles (tag endpoints_compatible) para despliegue como servicio.
+- No hay evidencia en la informacion disponible de soporte explicito de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Agente de automatizacion de escritorio: el modelo puede integrarse en un pipeline de computer-use para interpretar capturas de pantalla y ejecutar acciones sobre interfaces graficas, aprovechando su etiqueta gui-agent y su capacidad multimodal.
-- Asistente en tiempo real sobre flujos de video: gracias a la etiqueta video-streaming y full-duplex, puede emplearse en aplicaciones que requieren analisis continuo de video con respuestas de baja latencia, como soporte remoto o monitorizacion.
-- Prototipado de agentes GUI en local: al estar cuantizado en GGUF con variantes desde 2,1 GB, permite experimentar con agentes de computer-use en equipos de consumo sin depender de APIs externas.
-- Investigacion en modelos full-duplex: util como base para estudiar interacciones continuas multimodal en modelos de ~4B, dado su licencia Apache 2.0 y su disponibilidad abierta.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_M (2,8 GB) y Q4_K_S (2,7 GB) permiten ejecutar el modelo en GPU de consumo o incluso CPU, adecuado para demos y pruebas de concepto.
-- Integracion en pipelines de streaming multimodal: el archivo mmproj permite conectar el modelo a entradas visuales en aplicaciones de analisis de video en tiempo real, aunque no hay documentacion sobre latencia real.
-- Fine-tuning posterior: al estar bajo Apache 2.0 y disponible en transformers (modelo base), puede servir como punto de partida para ajustes especificos en tareas de agentes GUI.
+- Agente de automatizacion de escritorio: el modelo puede observar capturas o flujos de pantalla y decidir acciones sobre la GUI, gracias a su entrenamiento especifico como gui-agent y a su proyector multimodal. Encaja en tareas RPA de bajo coste en equipos locales.
+- Asistente de soporte con observacion de video: en escenarios donde un operador comparte pantalla o un flujo de video, el modelo puede interpretar el contenido visual y responder en tiempo real; la orientacion full-duplex permite procesar flujos continuos.
+- Prototipado de agentes de computer use en estaciones de trabajo: con cuantizacion Q4_K_M (2,8 GB) puede ejecutarse en GPU de consumo, lo que facilita iterar sobre politicas de control de interfaces sin infraestructura de servidor.
+- Monitorizacion de interfaces en tiempo real: el modelo puede analizar un flujo de video de una aplicacion y detectar estados o errores visuales, aprovechando las etiquetas de video-streaming.
+- Evaluacion comparativa de agentes GUI: al ser un modelo de 4B con licencia Apache 2.0, sirve como linea base ligera frente a modelos mayores en experimentos academicos de computer use.
+- Despliegue empaquetado en aplicaciones de escritorio: los GGUF con llama.cpp permiten embarcar el modelo en herramientas nativas sin dependencias de nube, manteniendo el proyector mmproj junto al modelo cuantizado.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~2,1 GB; Q3_K_S ~2,2 GB; Q3_K_M ~2,4 GB; Q3_K_L ~2,6 GB; Q4_K_S ~2,7 GB; IQ4_XS ~2,7 GB; Q4_K_M ~2,8 GB; Q5_K_S ~3,1 GB; Q5_K_M ~3,2 GB; Q6_K ~3,6 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB. A esto hay que sumar el archivo mmproj (0,5 GB en Q8_0 o 0,8 GB en f16) y el overhead de contexto y KV cache.
-- GPU recomendadas: no se especifican en la informacion. Por tamano, el modelo cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090, y en GPU de datacenter como A100 o H100 sin problemas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o inferiores; con Q8_0 o f16 se recomienda 8 GB o mas.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, kobold.cpp) al estar en formato GGUF; tambien transformers para el modelo base. No se menciona soporte explicito de vLLM o TGI para la version GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada (solo pesos, sin contar KV cache ni proyector): Q2_K ~2,1 GB; Q4_K_M ~2,8 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB. Anadir ~0,5-0,8 GB para el mmproj.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 8 GB, RTX 4060, RTX 4070, RTX 4090) permite Q4_K_M o Q8_0 con holgura; para f16 se recomienda 12-16 GB (RTX 4080, RTX 4090, A10, L4).
+- Cabe en GPU de consumo: si, en todas las cuantizaciones hasta Q8_0 en tarjetas de 8 GB o mas; Q2_K y Q3 permiten incluso GPUs de 4-6 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con endpoints (tag endpoints_compatible). vLLM y TGI requeririan el modelo base en formato safetensors, no la version GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base Qwen3.5-4B pertenece a la familia Qwen, pero no se han proporcionado datos de rendimiento que permitan una comparativa rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenSkydive-Qwen3.5-4B-GGUF | ~4,2 B | No disponible | Apache 2.0 | GGUF | Full-duplex, GUI agent |
-| Qwen3.5-4B (base) | ~4,2 B | No disponible | No disponible | transformers | Modelo base del que deriva |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| OpenSkydive-Qwen3.5-4B-GGUF | ~4,2B | No disponible | Agente GUI / streaming multimodal | Apache 2.0 | GGUF en HF |
+| Qwen 3.5 4B base | ~4B | No disponible | Texto/multimodal general | Apache 2.0 (segun familia Qwen) | HF (safetensors) |
+| Modelos de computer use de 7B+ | 7B+ | No disponible | Agente GUI | Variables | Varios |
+
+No se dispone de datos suficientes para establecer comparativas numericas con modelos concretos de la misma categoria; las alternativas de agentes GUI suelen ser de mayor tamano (7B o superior) y con licencias mas restrictivas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; al estar entrenado principalmente en ingles, puede presentar sesgos linguisticos y culturales propios de ese idioma.
-- Riesgo de alucinacion: no se evalua en la informacion disponible; como modelo de ~4B, es esperable un riesgo moderado-alto en tareas complejas de razonamiento.
-- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se indican restricciones adicionales.
-- Caveats para produccion: la ausencia de benchmarks, de documentacion de arquitectura y de datos de entrenamiento dificulta evaluar su fiabilidad en produccion. Las etiquetas de full-duplex y video-streaming no estan respaldadas por documentacion tecnica en la informacion disponible. El modelo esta orientado a ingles y a tareas de agente GUI, por lo que su uso fuera de ese nicho no esta validado.
-- La cuantizacion es estatica (no weighted/imatrix), segun indica el autor de las cuantizaciones; para maxima calidad se recomienda Q8_0 o f16, con mayor coste de VRAM.
+- Solo soporta ingles segun el campo language; el rendimiento en castellano no esta garantizado.
+- No hay resultados publicados de benchmarks, por lo que no se puede validar su rendimiento frente a alternativas.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de control de interfaz donde una accion erronea tiene consecuencias reales.
+- La longitud de contexto no esta documentada; el uso con flujos de video largos puede verse limitado por el KV cache y por la ausencia de datos sobre ventana efectiva.
+- Las cuantizaciones agresivas (Q2_K, Q3_K) degradan la calidad; se recomiendan Q4_K_M o superiores para tareas de agente.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo base hereda de Qwen 3.5, por lo que conviene revisar la licencia de la familia subyacente antes de produccion.
+- La model card es minima y generada automaticamente por el cuantizador; no detalla datos de entrenamiento, sesgos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/OpenSkydive-Qwen3.5-4B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/OpenSkydive-Qwen3.5-4B-GGUF
 - Modelo base: https://huggingface.co/Traly/OpenSkydive-Qwen3.5-4B
-- Pagina de descargas del autor de cuantizaciones: https://hf.tst.eu/model#OpenSkydive-Qwen3.5-4B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/OpenSkydive-Qwen3.5-4B-i1-GGUF
+- Lista de descargas/vision general: https://hf.tst.eu/model#OpenSkydive-Qwen3.5-4B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

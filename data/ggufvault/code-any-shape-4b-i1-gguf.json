@@ -43,7 +43,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1035,
+  "downloads_30d": 1059,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
@@ -63,11 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "如何看待前特斯拉员工、现小鹏汽车员工曹光植窃取特斯拉自动驾驶系 …",
-      "url": "https://www.zhihu.com/question/390497145",
-      "snippet": "Comparison Of Source Codes Proves Xpeng Didn't Use Tesla IP：尽管此案以不得再诉的撤诉告终，并且证明小鹏并未使用特斯拉的 …"
-    }
-  ]
+  "sources": []
 }

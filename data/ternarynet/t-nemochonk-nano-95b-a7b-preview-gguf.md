@@ -2,112 +2,104 @@
 
 ## Resumen
 
-T-NemoChonk-Nano-95B-A7B-Preview-GGUF es una cuantizacion ternaria del modelo Mistral NemoChonk-Nano-95B-A7B-Preview, publicada por TernaryNet en formato GGUF para su uso con llama.cpp. El modelo base es un Mixture-of-Experts (MoE) de Mistral con 95.262.226.655 parametros totales y aproximadamente 7.000 millones de parametros activos por token (la nomenclatura A7B del identificador asi lo indica). La cuantizacion comprime los pesos de los expertos enrutados a formatos empaquetados ternarios y de nueve niveles, logrando un unico archivo de 24,65 GB (2,07 bits por peso), un 7,9 % mas pequeno que la cuantizacion UD-IQ2_XXS de Unsloth (26,76 GB) con una precision media practicamente equivalente en seis benchmarks (87,8 % frente a 88,3 %).
+T-NemoChonk-Nano-95B-A7B-Preview-GGUF es una cuantizacion ternaria de un modelo MoE (Mixture of Experts) de 95.262.226.655 parametros totales publicado por TernaryNet, derivada del checkpoint base mistralai/NemoChonk-Nano-95B-A7B-Preview de Mistral. El objetivo es empaquetar los expertos enrutados en pesos ternarios (y de nueve niveles) dentro de un unico archivo GGUF de 24,65 GB, equivalente a 2,07 bits por peso, para su ejecucion en llama.cpp mediante un fork propio de TernaryNet.
 
-La relevancia de esta ficha radica en que demuestra que es posible ejecutar un MoE de ~95B parametros en una sola GPU de gama profesional (RTX PRO 6000 Blackwell) con 147 tokens/s de decodificacion, manteniendo cerca del 95 % de la precision del modelo original (92,2 % de media). Requiere un fork especifico de llama.cpp mantenido por TernaryNet, ya que los formatos empaquetados ternarios no son compatibles con el llama.cpp upstream. La licencia es la mistral-5-ecosystem-open-weight-license.
+La propuesta resulta relevante porque comprime el modelo original (63,3 GB con expertos enrutados a 4 bits) un 61 % sin perder practicamente rendimiento frente a la alternativa UD-IQ2_XXS de Unsloth (26,76 GB): en seis benchmarks de razonamiento, codigo, conocimiento y seguimiento de instrucciones, la media de aciertos es 89,5 % frente a 89,4 %, mientras que los pesos originales promedian 93,6 %. La ventana de contexto efectiva en las pruebas alcanza 131.072 tokens de salida.
+
+La ficha se limita a los datos publicados en la model card y los metadatos del repositorio: no hay informacion sobre datos de entrenamiento, composicion del dataset ni detalles del proceso de cuantizacion mas alla del formato de empaquetado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer, modelo base Mistral |
-| Parametros totales | 95.262.226.655 (95,3B) |
-| Parametros activos | ~7B (segun nomenclatura A7B; no confirmado en la model card) |
-| Longitud de contexto | No disponible en la ficha; los benchmarks se corrieron hasta 131.072 tokens de salida |
-| Tipos de cuantizacion | Ternaria y de nueve niveles para expertos enrutados, formatos empaquetados exactos (2,07 bits/peso) |
-| Idiomas soportados | No disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
-| Formato de pesos | GGUF (un unico archivo de 24,65 GB) |
+| Arquitectura | MoE (Mixture of Experts) de tipo transformer, segun el modelo base; al no detallarse en la model card, se indica "no disponible" el detalle de capas y atencion |
+| Parametros totales | 95.262.226.655 (segun metadatos del Hub) |
+| Parametros activos | indicado en el nombre del modelo como A7B (7B activos), no verificado en la model card |
+| Longitud de contexto | no estrictamente definida; en evaluacion se usan respuestas de hasta 131.072 tokens de salida |
+| Tipos de cuantizacion | ternaria (y nueve niveles para los expertos enrutados), empaquetada en formato exacto; 2,07 bits por peso |
+| Idiomas soportados | no disponibles |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | GGUF, en un unico archivo de 24,65 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de Mistral con 95,3B parametros totales y ~7B activos, disenado para razonamiento y generacion de codigo. La cuantizacion de TernaryNet almacena los expertos enrutados como pesos ternarios y de nueve niveles en formatos empaquetados exactos, lo que reduce el tamano a 2,07 bits por peso. Esta cuantizacion no es compatible con llama.cpp upstream: requiere el fork de TernaryNet (release `t-nemochonk-v1.0-ce0c72e`).
+El modelo parte de mistralai/NemoChonk-Nano-95B-A7B-Preview, un checkpoint MoE de Mistral. TernaryNet no reentrena los pesos: reempaqueta los expertos enrutados en dos formatos empaquetados exactos, ternario y de nueve niveles, que ejecuta un fork especifico de llama.cpp (releases `t-nemochonk-v1.0-ce0c72e` para evaluacion y `6c80e60c2` para pruebas de velocidad). El archivo final ocupa 24,65 GB, lo que equivale a 2,07 bits por peso y es un 7,9 % mas pequeno que UD-IQ2_XXS de Unsloth (26,76 GB). Los pesos originales de Mistral ocupan 63,3 GB con los expertos enrutados a 4 bits e incluyen ademas un codificador de vision y una capa draft que este GGUF aun no incorpora.
 
-El modelo original de Mistral (63,3 GB) incluye un codificador de vision y una capa draft (para decodificacion especulativa) que no estan presentes en esta cuantizacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+En las pruebas de velocidad, todas las operaciones de calculo se ejecutaron en GPU salvo la busqueda de embeddings de tokens, con atencion flash en modo auto y cache KV en F16. La model card no detalla el numero de tokens de entrenamiento, la composicion del corpus, ni el uso de RLHF o DPO en el modelo base. Los prompts se renderizaron con la plantilla de chat y el tokenizer del modelo original de Mistral, pensamiento activado al nivel alto por defecto, temperatura 1.0, top-p 1.0, top-k 0 y min-p 0.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento avanzado: el modelo soporta modo de pensamiento (thinking mode) activado por defecto con esfuerzo de razonamiento alto en la plantilla de chat.
-- Razonamiento matematico: evaluado en AIME 2025 y HMMT February 2026 con resultados superiores al 88 %.
-- Generacion y comprension de codigo: evaluado en LiveCodeBench v6 con 82,7 %.
-- Conocimiento general: evaluado en MMLU-Pro (subconjunto de 1.203 preguntas) con 83,8 %.
-- Seguimiento de instrucciones: evaluado en IFEval con 92,8 % (prompt-level strict).
-- Razonamiento cientifico: evaluado en GPQA Diamond con 85,0 %.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision: no incluida en esta cuantizacion (el modelo original de Mistral si la incluye, pero este archivo no).
-- Decodificacion especulativa: no incluida en esta cuantizacion (el modelo original tiene una capa draft que no esta presente).
+- Generacion de texto conversacional y razonamiento multi-paso con modo de pensamiento activado por defecto (etiquetas think en la plantilla de chat).
+- Resolucion de problemas matematicos competitivos (AIME 2025, HMMT febrero 2026).
+- Razonamiento cientifico de nivel avanzado (GPQA Diamond).
+- Generacion y resolucion de codigo competitivo (LiveCodeBench v6).
+- Seguimiento estricto de instrucciones (IFEval a nivel de prompt).
+- Conocimiento general y profesional (MMLU-Pro).
+- Respuestas largas de hasta 131.072 tokens de salida, con continuacion exacta desde 65.536 tokens.
+- Compatible con endpoints (tag `endpoints_compatible`) y con llama.cpp mediante el fork de TernaryNet.
+- Vision: no incluida en este archivo, aunque el modelo original de Mistral si incorpora un codificador de vision.
+- Tool calling, function calling, modo agente y capacidades multilingues: no documentados en la model card.
 
 ## Casos de uso
 
-- Razonamiento matematico de alta precision en entornos con recursos limitados: el modelo obtiene un 94,0 % en AIME 2025 y un 88,6 % en HMMT, por lo que es adecuado para resolver problemas de competicion o asistencia matematica avanzada en una sola GPU RTX PRO 6000.
-- Generacion de codigo en produccion: con un 82,7 % en LiveCodeBench v6 y soporte de contexto hasta 131.072 tokens, puede integrarse en pipelines de revision de codigo o generacion asistida en entornos con presupuesto de VRAM ajustado.
-- Evaluacion de conocimiento cientifico: con un 85,0 % en GPQA Diamond, es util para tareas de preguntas y respuestas de nivel experto en fisica, quimica y biologia.
-- Seguimiento estricto de instrucciones: con un 92,8 % en IFEval, es adecuado para aplicaciones donde se requiere que el modelo cumpla formatos y restricciones de salida de forma fiable.
-- Despliegue en infraestructura de una sola GPU: al ocupar 24,65 GB, puede ejecutarse en una RTX PRO 6000 Blackwell con 147 tokens/s de decodificacion, lo que permite servir aplicaciones conversacionales con latencia aceptable.
-- Prototipado y experimentacion con modelos MoE cuantizados: sirve como referencia para investigar el impacto de la cuantizacion ternaria en modelos de gran escala, dado que el autor publica comparativas detalladas frente a UD-IQ2_XXS y el modelo original.
-- Analisis de documentos largos: aunque la longitud de contexto no esta confirmada en la ficha, los benchmarks se ejecutaron con hasta 131.072 tokens de salida, lo que sugiere capacidad para tareas de razonamiento prolongado.
+- Razonamiento matematico asistido: el modelo resuelve problemas estilo competicion (AIME, HMMT) con 92-95 % de aciertos en la evaluacion, lo que permite usarlo como verificador o generador de soluciones paso a paso con cadenas de pensamiento largas hasta 131.072 tokens.
+- Generacion de codigo en competicion y revision: puntúa 86,0 en LiveCodeBench v6, adecuado para generar soluciones a problemas de programacion y producir explicaciones asociadas, desplegable en llama-server como servicio local.
+- Evaluacion de conocimiento cientifico: con 86,2 en GPQA Diamond, sirve para tareas de respuesta a preguntas de nivel doctorado en fisica, quimica y biologia con verificacion humana final.
+- Agentes conversacionales de contexto largo: los 131.072 tokens de salida permiten mantenerinteracciones extensas con pensamiento activado, aunque la model card no documenta soporte de tool calling, que habria que validar antes de produccion.
+- Cumplimiento de instrucciones en pipelines de datos: con 92,8 % estricto en IFEval, el modelo es util para generar y filtrar respuestas sujetas a restricciones de formato, por ejemplo en pipelines de anotacion o sintesis de datos.
+- Procesamiento de conocimiento general en entornos de contexto largo: un 84,1 en MMLU-Pro sobre 1.203 preguntas permite usarlo como modelo de base para preguntas abiertas en dominios profesionales con una unica GPU RTX PRO 6000.
+- Despliegue en un solo servidor: con 147 tokens/s en decodificacion de una peticion sobre una RTX PRO 6000 Blackwell Server Edition, es viable para atender peticiones de baja concurrencia sin infraestructura H100.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (porcentaje de acierto, limite de salida de 65.536 tokens, pensamiento activado con esfuerzo alto):
+Resultados de seis benchmarks con las mismas preguntas, prompts y semillas para los tres archivos comparados (% de aciertos; desviaciones estandar agrupadas por pregunta entre parentesis):
 
-| Benchmark | Muestras | T-NemoChonk-Nano | UD-IQ2_XXS | Original |
-|---|---|---|---|---|
-| AIME 2025 | 16 | 94,0 | 95,0 | 100,0 |
-| HMMT February 2026 | 16 | 88,6 | 90,3 | 93,9 |
-| GPQA Diamond | 4 | 85,0 | 83,6 | 90,4 |
-| LiveCodeBench v6 | 4 | 82,7 | 85,1 | 88,6 |
-| IFEval (prompt-level strict) | 1 | 92,8 | 92,8 | 93,0 |
-| MMLU-Pro (subconjunto 1.203) | 1 | 83,8 | 83,1 | 87,1 |
-| **Media de 6** | | **87,8** | **88,3** | **92,2** |
-
-Diferencias pareadas frente a UD-IQ2_XXS: -0,5 (0,6) de media; ninguna diferencia supera dos errores estandar. Frente al original: -5,5 (1,5) de media.
-
-Porcentaje de respuestas cortadas a 65.536 tokens (contadas como incorrectas):
-
-| | AIME 2025 | HMMT | GPQA | LiveCodeBench | IFEval | MMLU-Pro |
+| Benchmark | Muestras | T-NemoChonk-Nano | UD-IQ2_XXS | vs UD-IQ2_XXS | Original | vs original |
 |---|---|---|---|---|---|---|
-| T-NemoChonk-Nano | 1,7 | 7,8 | 3,2 | 6,1 | 0,0 | 0,7 |
-| UD-IQ2_XXS | 1,3 | 5,1 | 0,8 | 4,7 | 0,2 | 0,0 |
+| AIME 2025 | 16 | 95.2 | 96.0 | -0.8 (2.2) | 100.0 | -6.7 (4.6) |
+| HMMT febrero 2026 | 16 | 92.6 | 93.0 | -0.4 (1.6) | 100.0 | -9.1 (5.1) |
+| GPQA Diamond | 4 | 86.2 | 83.7 | +2.5 (1.3) | 90.9 | -5.6 (2.2) |
+| LiveCodeBench v6 | 4 | 86.0 | 87.9 | -1.9 (1.3) | 90.9 | -4.0 (2.0) |
+| IFEval (prompt-level strict) | 1 | 92.8 | 92.8 | 0.0 (1.0) | 93.0 | -0.2 (1.1) |
+| MMLU-Pro (subconjunto de 1.203) | 1 | 84.1 | 83.1 | +1.0 (0.9) | 87.1 | -3.0 (0.8) |
+| Media de los 6 | | 89.5 | 89.4 | +0.1 (0.6) | 93.6 | -4.7 (1.3) |
 
-A 131.072 tokens los resultados estan pendientes para este archivo; con los datos parciales la media es 88,1 frente a 89,4 de UD-IQ2_XXS (-1,3 (0,7)), subestimada porque el 2,8 % de las respuestas de este archivo siguen cortadas.
+A limite de 65.536 tokens de salida, la media es 87,8 para este archivo, 88,3 para UD-IQ2_XXS y 92,2 para el original, con diferencias emparejadas de -0,5 (0,6) frente a UD-IQ2_XXS y -5,5 (1,5) frente al original. Las respuestas inacabadas en el limite de 131.072 tokens son 0,4 % en AIME, 2,7 % en HMMT, 0,6 % en GPQA, 1,4 % en LiveCodeBench y 0 % en IFEval y MMLU-Pro.
 
-Rendimiento de decodificacion (llama-batched-bench, 1 peticion, 2 x RTX PRO 6000): 147 tokens/s para T-NemoChonk-Nano frente a 175 tokens/s de UD-IQ2_XXS. El original no tiene dato publicado en esa configuracion.
+Rendimiento (llama-batched-bench, prompt de 512 tokens y 256 generados, 2 x RTX PRO 6000 Blackwell Server Edition, capas repartidas entre ambas tarjetas): 147 tokens/s en decodificacion con una peticion para este archivo, frente a 175 tokens/s de UD-IQ2_XXS. El original de Mistral no tiene cifra de velocidad publicada. La model card no incluye resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~24,65 GB de pesos mas overhead de contexto y KV cache; con contexto largo (131.072 tokens) el consumo adicional de KV cache puede ser significativo.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (1 GPU por servidor en los benchmarks). El modelo original se ejecuto en 1 x NVIDIA H100.
-- Cabe en GPU consumer: no confirmado; 24,65 GB de pesos no caben en GPUs consumer de 24 GB (RTX 4090) sin offloading a RAM, y no hay datos de rendimiento en ese escenario.
-- Opciones de despliegue: llama-server del fork TernaryNet/llama.cpp (release `t-nemochonk-v1.0-ce0c72e`), que tambien lee archivos de llama.cpp upstream. No compatible con vLLM ni con llama.cpp upstream para estos formatos empaquetados.
-- Latencia y throughput: 147 tokens/s de decodificacion con 1 peticion en 2 x RTX PRO 6000 (llama-batched-bench, prompt de 512 tokens y 256 generados; datos de 1, 4, 16 y 32 peticiones truncados en la informacion disponible).
+- VRAM estimada: el archivo GGUF pesa 24,65 GB; con cache KV en F16 para hasta 131.072 tokens habria que sumar el espacio correspondiente, no cuantificado en la model card. En la evaluacion, este archivo y UD-IQ2_XXS se ejecutaron cada uno en 1 x NVIDIA RTX PRO 6000 Blackwell Server Edition; el original corrio en 1 x H100 con vLLM.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell Server Edition (usada en evaluacion y en las pruebas de velocidad), NVIDIA H100 para el modelo original via vLLM.
+- GPU de consumo: no confirmado; el peso del archivo (24,65 GB) queda por encima de los 24 GB de una RTX 4090, por lo que no siempre cabria en una tarjeta consumer de esa clase. No hay pruebas publicadas en consumer GPUs.
+- Opciones de despliegue: llama-server (llama.cpp, mediante el fork TernaryNet/llama.cpp; release `t-nemochonk-v1.0-ce0c72e`) para este archivo y para UD-IQ2_XXS; vLLM con el build de Mistral para el modelo original. No se mencionan Ollama ni TGI.
+- Latencia y throughput: 147 tokens/s por peticion en decodificacion con 1 peticion (2 x RTX PRO 6000 Blackwell); frente a 175 tokens/s de UD-IQ2_XXS. No se publican cifras con 4, 16 y 32 peticiones concurrentes, aunque se describe el experimento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision media (6 benchmarks) | Tamano | Licencia | Disponibilidad |
+| Modelo | Tamano / formato | Bits por peso | Contexto de salida probado | Media en 6 benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| T-NemoChonk-Nano-95B (esta ficha) | 95,3B totales, ~7B activos | No disponible (hasta 131.072 tokens de salida en benchmarks) | 87,8 % | 24,65 GB (2,07 bits/peso) | mistral-5-ecosystem-open-weight-license | GGUF, fork TernaryNet llama.cpp |
-| UD-IQ2_XXS (Unsloth) | 95,3B totales, ~7B activos | No disponible | 88,3 % | 26,76 GB | no disponible | GGUF, llama.cpp |
-| NemoChonk-Nano-95B-A7B-Preview (original Mistral) | 95,3B totales, ~7B activos | No disponible | 92,2 % | 63,3 GB (expertos a 4 bits, incluye vision y draft) | mistral-5-ecosystem-open-weight-license | vLLM (build de Mistral) |
+| T-NemoChonk-Nano-95B (TernaryNet) | GGUF, 24,65 GB | 2,07 | 131.072 tokens | 89.5 | mistral-5-ecosystem-open-weight-license | Hugging Face, llama-server (fork TernaryNet) |
+| UD-IQ2_XXS (Unsloth) | GGUF, 26,76 GB | no disponible | 131.072 tokens | 89.4 | licencia del modelo base | llama-server (mismo build de TernaryNet, tambien compatible upstream) |
+| NemoChonk-Nano-95B-A7B-Preview (original de Mistral) | pesos completos 63,3 GB, expertos enrutados a 4 bits | no disponible | 131.072 tokens | 93.6 | mistral-5-ecosystem-open-weight-license | vLLM (build de Mistral `16916ca8`), H100 |
 
 ## Limitaciones y advertencias
 
-- Requiere un fork especifico de llama.cpp (TernaryNet) para leer los formatos empaquetados ternarios; no funciona con llama.cpp upstream ni con vLLM.
-- No incluye el codificador de vision ni la capa draft del modelo original, por lo que no soporta entrada de imagenes ni decodificacion especulativa.
-- Perdida de precision frente al original: -5,5 puntos de media en los seis benchmarks, con brechas superiores a dos errores estandar en GPQA, LiveCodeBench y MMLU-Pro.
-- Mayor proporcion de respuestas cortadas a 65.536 tokens que UD-IQ2_XXS (especialmente en HMMT, 7,8 % frente a 5,1 %), lo que penaliza tareas de razonamiento largo.
-- Los resultados a 131.072 tokens estan pendientes para este archivo; las cifras actuales subestiman su rendimiento.
-- La licencia mistral-5-ecosystem-open-weight-license impone restricciones de uso comercial que deben revisarse en el archivo LICENSE.md antes de desplegar en produccion.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico en la informacion proporcionada.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente (23 de diciembre de 2026) sin validacion comunitaria amplia.
-- La longitud de contexto no esta confirmada en la ficha; los 131.072 tokens mencionados corresponden al limite de salida de los benchmarks, no necesariamente a la ventana de contexto del modelo.
+- Degradacion por cuantizacion: las diferencias emparejadas frente al original son -4,7 (1,3) puntos de media, y las brechas en GPQA y MMLU-Pro superan dos errores estandar.
+- Riesgo de respuestas incompletas: con limite de 65.536 tokens y modo de pensamiento, el 7,8 % de las respuestas de HMMT y el 6,1 % de LiveCodeBench quedaron sin terminar (se cuentan como incorrectas).
+- Licencia: mistral-5-ecosystem-open-weight-license (campo `license: other`); hay que revisar el archivo LICENSE.md para confirmar las condiciones de uso comercial en produccion.
+- Vision ausente: este GGUF no incluye el codificador de vision ni la capa draft del modelo original, asi que no soporta tareas de imagen ni decodificacion especulativa con ese draft.
+- Soporte limitado de runtime: el empaquetado ternario exige el fork TernaryNet/llama.cpp; llama.cpp upstream solo lee los archivos de Unsloth, no los ternarios.
+- Idiomas no documentados: la model card no especifica el conjunto de idiomas soportados.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Datos incompletos: no hay informacion sobre datos de entrenamiento, alineacion (RLHF/DPO) ni evaluacion de tool calling o agentes; conviene validar estas capacidades antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Modelo en Hugging Face: https://huggingface.co/TernaryNet/T-NemoChonk-Nano-95B-A7B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Fork de llama.cpp de TernaryNet: no disponible como URL en la informacion proporcionada (release `t-nemochonk-v1.0-ce0c72e`)
-- Cuantizacion UD-IQ2_XXS de Unsloth: no disponible como URL en la informacion proporcionada
-- Licencia (LICENSE.md): referenciada en el repositorio de Hugging Face del modelo
+- Licencia: LICENSE.md dentro del repositorio de Hugging Face
+- Fork de llama.cpp: TernaryNet/llama.cpp, releases `t-nemochonk-v1.0-ce0c72e` y `6c80e60c2`
+- Modelo comparado: Unsloth UD-IQ2_XXS (mencionado en la model card, sin enlace directo)
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

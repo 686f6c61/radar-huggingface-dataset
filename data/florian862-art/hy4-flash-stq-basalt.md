@@ -2,113 +2,116 @@
 
 ## Resumen
 
-Hy4-flash-STQ-Basalt es un paquete de cuantizacion experimental del modelo multimodal tencent/Hy4-flash, publicado por el usuario florian862-art y empaquetado para el motor de inferencia Basalt. Se trata de una cuantizacion STQ (PAIR1 v8) de 4.000 bits por peso aplicada a los 41 x 512 expertos enrutados del modelo base, con un tronco denso mantenido en Q8_0/BF16, un codificador de vision SigLIP2 y un borrador especulativo DFly2.
+Hy4-flash-STQ-Basalt es un paquete de cuantización experimental del modelo multimodal `tencent/Hy4-flash`, publicado por el usuario `florian862-art`. Se trata de una conversión de los 41 expertos enrutados del modelo base (arquitectura MoE con pipeline `image-text-to-text`) a un formato propio denominado STQ `PAIR1` (v8) a 4.000 bits por peso, manteniendo el tronco denso en Q8_0/BF16, el codificador de visión SigLIP2 y un borrador especulativo DFly2.
 
-El modelo base es un MoE multimodal de Tencent con capacidad image-text-to-text y soporte para ingles, chino, aleman y otros idiomas. El pack reduce el peso activo a 79,6 GiB (69,55 GiB de expertos y 10,03 GiB de tronco denso, vision y DFly2), lo que permite ejecutarlo en estaciones de trabajo con 96-128 GB de RAM y GPU de 16 GB o 32 GB o mas, mientras que los 59,01 GiB del Engram en formato F8_E4M3_RAW se transmiten desde NVMe sin ocupar RAM.
+El paquete está diseñado específicamente para el motor de inferencia Basalt (no para vLLM, llama.cpp ni Ollama) y su rasgo diferencial es la gestión de memoria: incluye un flujo Engram de 59,01 GiB en `F8_E4M3_RAW` que se lee directamente desde NVMe, de modo que el modelo activo ocupa 79,58 GiB en RAM/VRAM en lugar de los 138,59 GiB del archivo completo. Según el autor, este enfoque reduce la divergencia KL respecto a BF16 un 24,2 % frente a la cuantización oficial NVFP4.
 
-Su relevancia radica en que ofrece una alternativa cuantizada con menor divergencia KL respecto a BF16 que la version oficial NVFP4 (-23,4% de KLD, +1,68 puntos porcentuales de Top-1) y un tamano en disco 9,2 GiB menor, con soporte nativo delegado en una pull request de Basalt pendiente de fusion.
+Es relevante ahora porque permite ejecutar un modelo MoE multimodal de gran tamaño en estaciones NVIDIA de 16–32 GB de VRAM con 96–128 GB de RAM, y porque ilustra una alternativa comunitaria a los formatos de cuantización estándar. La contrapartida es que depende de un PR aún no fusionado en Basalt (PR #2593), por lo que no funciona en versiones estables del motor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (transformer con expertos enrutados) |
+| Arquitectura | MoE (mixture of experts) transformer multimodal; 41 expertos enrutados cuantizados a STQ `PAIR1` v8, tronco denso en Q8_0/BF16, codificador de visión SigLIP2 y borrador especulativo DFly2 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ PAIR1 v8 a 4.000 bpw en expertos; tronco denso 100% Q8_0/BF16; Engram F8_E4M3_RAW sin perdida |
-| Idiomas soportados | en, zh, de, multilingual |
-| Licencia | tencent-hy-license (Tencent Hy License v1.0) |
-| Formato de pesos | .basalt (formato propio del motor Basalt) |
-
-Otros datos tecnicos: el pack ocupa 138,59 GiB en disco, de los cuales 59,01 GiB corresponden al Engram; el peso activo en RAM+VRAM es de 79,58 GiB. El modelo base es tencent/Hy4-flash.
+| Tipos de cuantizacion | STQ `PAIR1` (v8) a 4.000 bpw en expertos; Q8_0/BF16 en tronco denso; `F8_E4M3_RAW` en Engram; referencia a NVFP4 y a híbridos Q5_K/Q4_K del ecosistema Basalt |
+| Idiomas soportados | inglés (en), chino (zh), alemán (de) y multilingüe |
+| Licencia | Tencent Hy License v1.0 (`other`, `tencent-hy-license`) |
+| Formato de pesos | `.basalt` (formato propietario del motor Basalt); el repositorio ocupa 297,6 GB |
+| Tamaño activo en RAM+VRAM | 79,58 GiB (69,55 GiB expertos + 10,03 GiB tronco/visión/DFly2) |
+| Tamaño del archivo `.basalt` | 138,59 GiB, incluyendo 59,01 GiB de Engram leídos desde NVMe |
+| Librería / motor | `basalt` (jesdga95/basalt, soporte en PR #2593 pendiente de fusión) |
+| Modelo base | tencent/Hy4-flash |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura MoE con 41 x 512 expertos enrutados, segun la model card del pack. El autor ha cuantizado esos expertos directamente desde los pesos oficiales en BF16 mediante un proceso de calibracion multi-dominio con Hessian y compensacion de error de activacion de extremo a extremo, generando pesos uniformes STQ PAIR1 v8 a 4.000 bpw. El tronco denso se mantiene en Q8_0/BF16, se conserva el codificador de vision SigLIP2 y se incluye un borrador especulativo DFly2 para decodificacion especulativa.
+El modelo base es un MoE multimodal que combina un tronco denso con 41 expertos enrutados y un codificador de visión SigLIP2. Esta ficha corresponde a una cuantización comunitaria, no a un entrenamiento nuevo: el autor indica que los expertos se cuantizaron directamente desde los pesos BF16 oficiales de `tencent/Hy4-flash` mediante un pipeline calibrado con Hessian multidominio y compensación de error de activación de extremo a extremo, con un convertidor acelerado por GPU en su versión v2.
 
-El pack incorpora ademas un Engram en formato F8_E4M3_RAW de 59,01 GiB declarado sin perdida, que se transmite desde NVMe mediante la opcion `--ple-io direct` sin consumir RAM ni VRAM adicional. El autor indica que la cuantizacion corrige el bucle de etiquetas think en modo greedy (T=0) que presentaba la version v1, con cero bucles severos en las ocho pruebas realizadas con el loop-breaker desactivado.
+Sobre esa base, el paquete añade dos componentes técnicos propios: un borrador de decodificación especulativa `DFly2` y un Engram de 59,01 GiB en formato `F8_E4M3_RAW` calificado como sin pérdida, que se transmite por streaming desde NVMe con la opción `--ple-io direct` del motor Basalt. El autor también menciona kernels AVX2 de decodificación amplia, enrutado por niveles de VRAM y soporte multi-GPU con `--gpu-mode peer`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multimodal image-text-to-text.
-- Razonamiento y capacidades de agente segun el modelo base.
-- Soporte multilingue: ingles, chino, aleman y otros idiomas.
-- Modo de razonamiento con etiquetas think (el pack reporta correccion de bucles en modo greedy).
-- Decodificacion especulativa mediante el borrador DFly2 incluido en el pack.
-- Compatibilidad con el motor Basalt en CUDA y AVX2, con modo multi-GPU `--gpu-mode peer` y `--gpu-mode split`.
-- Capacidades concretas de tool calling, function calling y matematica: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal: el pipeline declarado es `image-text-to-text`, con codificador de visión SigLIP2.
+- Comprensión de imágenes y texto combinados en una misma conversación.
+- Capacidad multilingüe en inglés, chino y alemán, con etiqueta genérica `multilingual`.
+- Decodificación especulativa mediante el borrador DFly2, orientada a acelerar la generación.
+- Ejecución en modo híbrido VRAM + RAM + NVMe, con streaming del Engram sin ocupar memoria principal.
+- Soporte de tool calling, function calling y modo agente: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Parámetros totales y activos: no disponibles, por lo que no se puede detallar la ratio de activación de los expertos.
 
 ## Casos de uso
 
-- Asistente multimodal en estacion de trabajo: el modelo procesa imagenes y texto en local sobre una maquina con 96-128 GB de RAM y GPU de 16 GB o 32 GB, gracias al peso activo de 79,6 GiB y al Engram transmitido desde NVMe sin ocupar memoria.
-- Analisis documental con imagenes: al conservar el codificador de vision SigLIP2 y el tronco denso en Q8_0/BF16, el pack mantiene la calidad de percepcion visual y permite extraer informacion de capturas, diagramas y documentos escaneados.
-- Atencion al cliente multilingue en ingles, chino y aleman: el modelo base declara soporte para esos idiomas y otros, lo que permite desplegar una unica instancia para varios mercados.
-- Generacion de codigo asistida en local: el modelo base es un MoE de gran escala y el pack reduce el requisito de memoria para ejecutarlo en hardware de estacion de trabajo sin depender de la nube.
-- Investigacion sobre cuantizacion de MoE: el pack publica metricas de KLD frente a BF16 y comparativas con NVFP4 y cuantizaciones Q4_K/Q5_K, lo que lo convierte en una referencia reproducible para estudiar el impacto de STQ en modelos MoE multimodales.
-- Despliegue en configuraciones multi-GPU economicas: el soporte `--gpu-mode split` permite repartir el modelo entre dos GPU de 16 GB, ampliando el acceso a hardware de gama media.
-- Evaluacion comparativa de decodificacion especulativa: al incluir DFly2 y publicar tasas de decodificacion por tipo de contenido (conversacional, estructurado y prosa), sirve para medir el rendimiento de tecnicas especulativas en produccion.
+- Inferencia multimodal en estaciones de trabajo modestas: con 16 GB de VRAM y 96–128 GB de RAM se puede servir un MoE multimodal de 138,59 GiB en disco, porque solo 79,58 GiB quedan activos y el Engram se lee desde NVMe.
+- Procesamiento de documentos con imágenes en servidores internos: el pipeline `image-text-to-text` permite extraer y describir información de capturas, gráficos o páginas escaneadas sin enviar datos a la nube.
+- Atención multilingüe en inglés, chino y alemán: útil para equipos con documentación y soporte en esos tres idiomas, aunque la cobertura fuera de ellos no está garantizada.
+- Experimentación en cuantización de MoE: el paquete sirve como referencia reproducible del enfoque STQ `PAIR1` a 4.000 bpw, con métricas KLD y Top-1 frente a BF16 y NVFP4.
+- Evaluación comparativa de formatos: permite medir en un mismo motor la diferencia entre cuantización propia y NVFP4 oficial, útil para decidir qué formato desplegar en producción.
+- Aplicaciones de bajo presupuesto de memoria con caché en disco: cargas de trabajo donde la latencia de acceso a NVMe es aceptable a cambio de reducir la VRAM necesaria.
+- Prototipado de decodificación especulativa: el borrador DFly2 permite estudiar aceleraciones de generación en modelos MoE grandes sin infraestructura de centro de datos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | STQ PAIR1 v2 | STQ v1 | NVFP4 oficial | Q5_K/Q4_K Hybrid |
+| Métrica | STQ v2 (4.000 bpw) | STQ v1 (FullLDLQ) | NVFP4 oficial | Híbrido Q5_K/Q4_K |
 |---|---|---|---|---|
-| BF16 KLD-100 mediana | 0,1601 | 0,1741 | 0,2090 | 0,1444 |
-| BF16 KLD-100 p99 | 2,559 | 2,870 | no disponible | no disponible |
-| BF16 Top-1 | 87,82% | 87,05% | 86,14% | 88,86% |
-| Multi-Domain KLD (Top-1) | 0,0135 (97,05%) | 0,0155 (96,85%) | no disponible | no disponible |
-| Prefill pp8k / pp16k | 1.441 / 1.801 t/s | 1.266 / no disponible t/s | no disponible | no disponible |
-| Decode conv / struct / prose | 52,0 / 95,9 / 51,9 t/s | 58,4 / 102,5 / 61,9 t/s | no disponible | no disponible |
-| RAM+VRAM activa | 79,6 GiB | 79,6 GiB | 87,8 GiB | 100,7 GiB |
-| Tamano en disco | 138,59 GiB | 138,59 GiB | 147,8 GiB | 159,7 GiB |
+| KLD frente a BF16 (mediana) | 0,1601 | 0,1741 | 0,2090 | 0,1444 |
+| KLD frente a BF16 (p99) | 0,0220 / 2,559 | 0,0241 / 2,870 | no disponible | no disponible |
+| Top-1 frente a BF16 | 87,82 % | 87,05 % | 86,14 % | 88,86 % |
+| KLD multidominio | 0,0135 | 0,0155 | no disponible | no disponible |
+| Multi-domain Top-1 | 97,05 % | 96,85 % | no disponible | no disponible |
+| Prefill pp8k / pp16k | 1.441 / 1.801 t/s | 1.266 / no disponible | no disponible | no disponible |
+| Decode conv / struct / prose (DFly2) | 52,0 / 95,9 / 51,9 t/s | 58,4 / 102,5 / 61,9 t/s | no disponible | no disponible |
 
-Frente a NVFP4 oficial, el pack reporta un 23,4% menos de KLD respecto a BF16, 1,68 puntos porcentuales mas de Top-1 y 9,2 GiB menos en disco. Frente a v1, mejora un 8,0% el KLD de Wiki, un 10,8% el p99 y un 13,3% el KLD multi-dominio, a costa de un descenso en la tasa de decodificacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Según el autor, frente a NVFP4 oficial la KLD es un 24,2 % menor (0,16082 frente a 0,21209, Δ = −0,05127 ± 0,00605 con IC del 95 % [−0,06284, −0,03928]) y gana 1,56 ± 0,25 puntos porcentuales de Top-1, con paridad total en VRAM. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM/RAM activa estimada: 79,6 GiB en total (69,55 GiB de expertos y 10,03 GiB de tronco denso, vision y DFly2), con 59,01 GiB adicionales de Engram en NVMe sin consumo de RAM.
-- Configuracion recomendada por el autor: 96-128 GB de RAM de sistema y GPU de 16 GB o 32 GB o mas, con 0% de spill a disco.
-- Multi-GPU: soporte para dos GPU de 16 GB mediante `--gpu-mode split` y para `--gpu-mode peer`.
-- GPU concretas (A100, H100, RTX 4090): no disponibles en la informacion proporcionada.
-- Opciones de despliegue: motor Basalt, compilado desde la pull request #2593 (pendiente de fusion) para soporte nativo hy4flash STQ PAIR1 v8. Como alternativa con Basalt upstream estandar, el autor recomienda los packs Hy4-flash-Hybrid-Q4_K-Q3_K-Basalt o Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt.
-- Latencia y throughput: prefill de 1.441 t/s en pp8k y 1.801 t/s en pp16k; decodificacion de 52,0 t/s en conversacional, 95,9 t/s en estructurado y 51,9 t/s en prosa con DFly2.
+- Memoria activa: 79,6 GiB de RAM+VRAM (69,55 GiB de expertos y 10,03 GiB de tronco, visión y DFly2).
+- Memoria en disco: 138,59 GiB para el archivo `.basalt`, de los cuales 59,01 GiB son el Engram leído desde NVMe; se requiere almacenamiento NVMe rápido.
+- Configuración recomendada: 96–128 GB de RAM del sistema junto con una GPU de 16 GB o de 32 GB o más, o bien dos GPU de 16 GB con `--gpu-mode split` o `--gpu-mode peer`.
+- Despliegue: exclusivamente mediante el motor Basalt compilado desde el PR #2593 mientras siga pendiente de fusión. Para el Basalt upstream están indicados los paquetes alternativos híbridos Q4_K/Q3_K y Q6_K/NVFP4 del mismo autor.
+- Rendimiento medido por el autor: prefill de 1.441 t/s (pp8k) y 1.801 t/s (pp16k); decodificación de 52,0 t/s en conversación, 95,9 t/s en estructurado y 51,9 t/s en prosa.
+- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible; el formato `.basalt` no es interoperable con esos motores según la documentación del paquete.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros activos | Contexto | Rendimiento (KLD/Top-1) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Memoria activa | Licencia | Motor |
 |---|---|---|---|---|---|
-| Hy4-flash-STQ-Basalt (este pack) | no disponible | no disponible | 0,1601 KLD / 87,82% Top-1 | tencent-hy-license | Publicado en HF, requiere PR #2593 de Basalt |
-| Hy4-flash NVFP4 oficial | no disponible | no disponible | 0,2090 KLD / 86,14% Top-1 | tencent-hy-license | Publicado por Tencent |
-| Hy4-flash Hybrid Q5_K/Q4_K | no disponible | no disponible | 0,1444 KLD / 88,86% Top-1 | tencent-hy-license | Publicado por florian862-art, Basalt upstream |
-| Hy4-flash Hybrid Q6_K/NVFP4 | no disponible | no disponible | no disponible | tencent-hy-license | Publicado por florian862-art, Basalt upstream |
+| Hy4-flash STQ v2 (esta ficha) | no disponible | no disponible | 79,6 GiB RAM+VRAM | Tencent Hy License v1.0 | Basalt (PR #2593) |
+| Hy4-flash NVFP4 oficial | no disponible | no disponible | 87,8 GiB | Tencent Hy License v1.0 | no disponible |
+| Hy4-flash híbrido Q5_K/Q4_K | no disponible | no disponible | 100,7 GiB | Tencent Hy License v1.0 | Basalt upstream |
+| Hy4.1-flash STQ (línea 4.000/3.500/3.000 bpw) | no disponible | no disponible | no disponible | no disponible | Basalt (DFly2.1) |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye modelos de otros autores de la misma categoria. El pack STQ ocupa un punto intermedio: mejor fidelidad que NVFP4 oficial con menor huella, pero peor fidelidad que la cuantizacion hibrida Q5_K/Q4_K, que a cambio requiere 100,7 GiB activos frente a 79,6 GiB.
+Las cuatro variantes comparten el modelo base de Tencent y la misma licencia; la diferencia relevante es la memoria activa y el soporte del motor: la STQ v2 reduce la huella frente a NVFP4 y al híbrido Q5_K/Q4_K, pero exige una compilación no fusionada de Basalt. El híbrido Q5_K/Q4_K obtiene mejor KLD (0,1444) y Top-1 (88,86 %) que la STQ v2, a cambio de 21 GiB más de memoria activa.
 
 ## Limitaciones y advertencias
 
-- Caracter experimental: el pack esta etiquetado como experimental y su soporte nativo en Basalt depende de la pull request #2593, aun pendiente de fusion; sin ella no se puede ejecutar en Basalt upstream estandar.
-- Requiere compilar el motor desde una rama no fusionada, lo que implica riesgo de cambios de API y menor soporte de la comunidad.
-- Licencia tencent-hy-license: es una licencia propia de Tencent con condiciones que deben revisarse antes de cualquier uso comercial; no es una licencia open source estandar.
-- El Engram de 59,01 GiB debe residir en NVMe y transmitirse en cada inferencia; el rendimiento dependera de la velocidad del almacenamiento.
-- La decodificacion es mas lenta que en la version v1 (52,0 frente a 58,4 t/s en conversacional), por lo que en escenarios de baja latencia puede ser preferible otra variante.
-- La cuantizacion introduce divergencia respecto a BF16 (KLD mediano de 0,1601 y p99 de 2,559); en tareas sensibles a la precision conviene validar contra el modelo original.
-- No se dispone de datos sobre sesgos, riesgo de alucinacion, longitud de contexto ni rendimiento en benchmarks estandar, por lo que deben evaluarse antes de llevar el modelo a produccion.
-- El autor declara haber corregido el bucle de etiquetas think en modo greedy de v1, pero la correccion se ha verificado solo en ocho pruebas internas.
+- Soporte incompleto: el paquete depende del PR #2593 de `jesdga95/basalt`, pendiente de fusión; en el Basalt upstream actual no se puede ejecutar este archivo.
+- Formato propietario `.basalt`: no hay rutas de despliegue indicadas para vLLM, llama.cpp, Ollama ni TGI.
+- Naturaleza experimental: está etiquetado como `experimental` y con la versión `v2`; el autor mantiene una versión `v1` archivada y una línea posterior Hy4.1-flash, lo que indica evolución rápida y posible falta de estabilidad de API.
+- Licencia Tencent Hy License v1.0: no es una licencia open source estándar; deben revisarse las restricciones comerciales antes de cualquier uso en producción.
+- Idiomas: solo se declaran inglés, chino, alemán y una etiqueta genérica multilingüe; no hay evidencia de rendimiento en castellano.
+- Riesgo de alucinación: no hay datos de evaluación de benchmarks estándar (MMLU, HumanEval, GSM8K), solo métricas de fidelidad frente a BF16, por lo que no se puede acotar el error semántico.
+- Rendimiento dependiente de E/S: el Engram de 59,01 GiB se transmite desde NVMe; un almacenamiento lento degradaría la latencia y el throughput.
+- Parámetros totales y activos no disponibles, lo que impide verificar tamaños y comparar de forma rigurosa con otras variantes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Pull request de Basalt #2593: https://github.com/jesdga95/basalt/pull/2593
-- Pull request de Basalt #1793: https://github.com/jesdga95/basalt/pull/1793
-- Pull request de Basalt #1887: https://github.com/jesdga95/basalt/pull/1887
-- Pull request de Basalt #2215: https://github.com/jesdga95/basalt/pull/2215
-- Pull request de Basalt #2422: https://github.com/jesdga95/basalt/pull/2422
-- Contribuciones del autor en Basalt: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Pack alternativo Q4_K/Q3_K: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q4_K-Q3_K-Basalt
-- Pack alternativo Q6_K/NVFP4: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt
-- Version v1 archivada: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt/tree/v1
 - Perfil del autor: https://huggingface.co/florian862-art
-- Apoyo al autor: https://ko-fi.com/florian862art
+- Línea Hy4.1-flash STQ: https://huggingface.co/florian862-art/Hy4.1-flash-STQ-Basalt
+- Variante híbrida Q4_K/Q3_K: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q4_K-Q3_K-Basalt
+- Variante híbrida Q6_K/NVFP4: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt
+- Versión v1 archivada: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt/tree/v1
+- Licencia: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt/blob/main/LICENSE
+- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
+- PR #2593 (soporte Hy4-flash STQ): https://github.com/jesdga95/basalt/pull/2593
+- PR #1793 (integración STQ PAIR1 / experts.layout v8): https://github.com/jesdga95/basalt/pull/1793
+- PR #1887: https://github.com/jesdga95/basalt/pull/1887
+- PR #2215 (multi-GPU `--gpu-mode peer`): https://github.com/jesdga95/basalt/pull/2215
+- PR #2422 (kernels AVX2 y enrutado por niveles de VRAM): https://github.com/jesdga95/basalt/pull/2422
+- Contribuciones fusionadas del autor: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
+- Donaciones (Ko-fi): https://ko-fi.com/florian862art

@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 17,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -61,8 +61,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "neon37/reachy_mimic",
+  "renamed_at": "2026-12-26T12:54:28.091Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Jupiter-ASR-Callisto es un adaptador LoRA de reconocimiento automatico del habla (ASR) para neerlandes, especializado en dominio medico, desarrollado por Jupiter-AI. Se construye sobre el modelo base CohereLabs/cohere-transcribe-2.0 y se distribuye como adaptador PEFT en formato safetensors, con un tamano de repositorio de 0,1 GB, lo que indica que unicamente contiene los pesos del adaptador y no el modelo completo.
+Jupiter-ASR-Callisto es un adaptador LoRA de reconocimiento automático del habla (ASR) en neerlandés, desarrollado por Jupiter-AI y publicado en Hugging Face. Se construye sobre el modelo base CohereLabs/cohere-transcribe-2.0 mediante la librería PEFT, lo que hace que el repositorio ocupe apenas 0,1 GB: no se distribuyen pesos completos, sino los pesos delta del adaptador en formato safetensors.
 
-El modelo resuelve la transcripcion de audio en neerlandes en contextos clinicos y medicos, un nicho donde los modelos ASR genericos suelen degradarse por terminologia especializada, acronimos y condiciones acusticas de consulta o telemedicina. Su relevancia radica en que aplica ajuste fino parametrizado eficiente (LoRA) sobre un backbone moderno de transcripcion, permitiendo desplegar transcripcion medica en neerlandes con un coste de almacenamiento minimo adicional respecto al modelo base.
+El modelo está orientado al dominio médico y al idioma neerlandés (`nl`), dos restricciones que lo especializan frente a modelos ASR multilingües genéricos. Su caso de uso natural es la transcripción de audio clínico en neerlandés, donde la terminología específica y el acento local degradan con frecuencia el rendimiento de modelos generalistas.
 
-El acceso al repositorio esta restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es la jupiter-asr-research-license-1.0, orientada a investigacion.
+Es relevante ahora porque el acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, y la licencia `jupiter-asr-research-license-1.1` impone condiciones específicas que hay que revisar antes de cualquier despliegue. En el momento de redactar esta ficha el repositorio registra 7 descargas y 0 likes, y se actualizó por última vez el 25 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre CohereLabs/cohere-transcribe-2.0; arquitectura del backbone no disponible |
-| Parametros totales | No disponible (el repo de 0,1 GB contiene solo el adaptador; los parametros del modelo base no se detallan) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre CohereLabs/cohere-transcribe-2.0; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (solo se distribuyen los pesos del adaptador; tamaño del repo 0,1 GB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Neerlandes (nl) |
-| Licencia | jupiter-asr-research-license-1.0 |
+| Idiomas soportados | Neerlandes (`nl`) |
+| Licencia | jupiter-asr-research-license-1.1 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado mediante PEFT sobre el checkpoint CohereLabs/cohere-transcribe-2.0. Al tratarse de un adaptador, la arquitectura efectiva en inferencia es la del modelo base con las matrices de bajo rango inyectadas en las capas seleccionadas; el repositorio no detalla que capas se adaptaron, el rango del adaptador ni el modulo alfa.
+No se dispone de información sobre la arquitectura interna del modelo base CohereLabs/cohere-transcribe-2.0 ni sobre la del adaptador más allá de que se trata de un LoRA gestionado con la librería PEFT. El repositorio contiene únicamente los pesos del adaptador en safetensors (0,1 GB), por lo que para la inferencia es imprescindible cargar también el modelo base desde CohereLabs.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus (horas de audio, procedencia, anotaciones), ni sobre si se aplicaron tecnicas de aumento de datos o ajuste adicional. Tampoco hay datos publicados sobre el proceso de validacion o sobre posibles innovaciones tecnicas especificas del adaptador. El tag "medical" indica la especializacion de dominio, pero no se documenta el protocolo de anotacion ni los criterios de calidad del corpus clinico utilizado.
+Tampoco hay datos públicos en la información disponible sobre el volumen de datos de entrenamiento, la composición del corpus médico neerlandés utilizado, la duración total de audio, ni si se aplicó algún tipo de ajuste posterior (RLHF, DPO u otros). Cualquier afirmación sobre estos puntos sería especulativa.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en neerlandes, con especializacion declarada en dominio medico.
-- Transcripcion de audio a texto mediante el pipeline automatic-speech-recognition de Hugging Face.
-- Especializacion en terminologia clinica y medica en neerlandes (segun los tags del repositorio).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue: el unico idioma declarado es nl.
-- No se documentan capacidades de vision, audio generativo, modo thinking ni etiquetas think.
+- Reconocimiento automático del habla (ASR) en neerlandés.
+- Especialización declarada en el dominio médico (etiqueta `medical`), lo que sugiere mayor robustez ante terminología clínica en neerlandés.
+- Integración mediante PEFT: el adaptador se carga sobre el modelo base, permitiendo combinarlo con el pipeline `automatic-speech-recognition` de Hugging Face.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible (el modelo es de transcripción, no de generación de texto libre).
+- Capacidades multilingües: limitadas al neerlandés según la etiqueta de idioma declarada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible más allá de la transcripción de audio inherente a la tarea ASR.
 
 ## Casos de uso
 
-- Transcripcion de consultas medicas en neerlandes: el adaptador convierte grabaciones de consulta en texto para historia clinica electronica, aprovechando el ajuste fino sobre terminologia medica neerlandesa.
-- Dictado clinico para especialistas: medicos que dictan notas en neerlandes pueden obtener transcripciones con vocabulario tecnico del dominio, reduciendo correcciones manuales.
-- Telemedicina y consulta remota: transcripcion de llamadas o videollamadas en neerlandes para generar resumenes posteriores o registros auditables.
-- Documentacion de enfermeria: transcripcion de notas de turno dictadas en entorno hospitalario neerlandes.
-- Investigacion clinica: conversion de entrevistas o grabaciones de estudio a texto para analisis cualitativo, siempre que el uso encaje en la licencia de investigacion.
-- Generacion de subtitulos en contenido sanitario neerlandes: subtitulado de material formativo o divulgativo medico en neerlandes.
-- Pipelines de accesibilidad: transcripcion en tiempo casi real de sesiones clinicas para pacientes con discapacidad auditiva en neerlandes.
+- Transcripción de dictados clínicos en neerlandés: el adaptador está etiquetado como `medical`, por lo que es adecuado para convertir notas de voz de profesionales sanitarios en texto, con la ventaja de que el ajuste LoRA se aplica sobre un modelo base ya entrenado para ASR.
+- Historiales clínicos de audio en sistemas hospitalarios neerlandeses: se puede integrar en el pipeline `automatic-speech-recognition` y encadenar la salida a un sistema de historia clínica electrónica, con la salvedad de revisar la licencia antes de uso en producción.
+- Accesibilidad y documentación médica: transcripción de consultas o sesiones informativas para generar actas, aprovechando la restricción de idioma `nl` que evita confusiones con otros idiomas.
+- Evaluación comparativa de ASR en neerlandés: dado el tamaño reducido del adaptador (0,1 GB), es barato cargar y descartar el LoRA sobre el modelo base para comparar configuraciones en experimentos de investigación.
+- Prototipado de asistentes de voz en neerlandés: al ser un adaptador PEFT, se puede combinar con cuantización del modelo base para desplegarlo en entornos con recursos limitados.
+- Investigación en adaptación de ASR a dominios especializados: el repositorio sirve como ejemplo reproducible de cómo especializar un modelo de transcripción Cohere con LoRA en un dominio y un idioma concretos.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; al ser un adaptador LoRA sobre CohereLabs/cohere-transcribe-2.0, los requisitos vendran determinados por el modelo base, cuyos parametros no se detallan en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. El adaptador es de 0,1 GB, pero los requisitos reales dependen del modelo base CohereLabs/cohere-transcribe-2.0, cuyas dimensiones no están disponibles en la información proporcionada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano del modelo base y de la cuantizacion aplicada.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT y puede cargarse junto al modelo base en frameworks de inferencia que soporten transformers/PEFT; no se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI.
+- Cabe en GPU de consumo: no disponible (depende del modelo base y de la cuantización aplicada).
+- Opciones de despliegue: el pipeline `automatic-speech-recognition` de Hugging Face es la vía declarada (librería PEFT); no hay datos sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos alternativos de ASR en neerlandes de dominio medico. No disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Jupiter-ASR-Callisto | Adaptador LoRA de 0,1 GB sobre CohereLabs/cohere-transcribe-2.0 | No disponible | jupiter-asr-research-license-1.1 | Gated en Hugging Face |
+| CohereLabs/cohere-transcribe-2.0 (modelo base) | No disponible | No disponible | No disponible | Referenciado como base_model |
+| Alternativas ASR en neerlandes | No disponible | No disponible | No disponible | No disponible |
+
+No hay datos suficientes en la información proporcionada para comparar este modelo con alternativas concretas de la misma categoría; la única referencia fiable es su propio modelo base.
 
 ## Limitaciones y advertencias
 
-- El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- La licencia jupiter-asr-research-license-1.0 esta orientada a investigacion; el uso comercial requiere revision legal explicita de sus terminos, que no se detallan en la informacion disponible.
-- El modelo solo cubre neerlandes (nl); no se declara soporte de otros idiomas, por lo que no es adecuado para entornos multilingues sin validacion adicional.
-- Al ser un adaptador LoRA, no es autocontenido: requiere cargar el modelo base CohereLabs/cohere-transcribe-2.0, con los requisitos de hardware y licencia que este imponga.
-- No hay benchmarks publicados que permitan estimar la tasa de error (WER) en audio clinico real ni compararla con alternativas.
-- Riesgo de alucinacion en transcripcion: los modelos ASR pueden generar texto plausible en segmentos con ruido, solapamiento de hablantes o jerga no vista; se recomienda validacion humana en contextos clinicos.
-- Sesgos conocidos: no disponibles; al estar especializado en dominio medico neerlandes, puede degradarse en acentos regionales, audio telefonico de baja calidad o terminologia fuera del corpus de entrenamiento.
-- No se documentan procesos de evaluacion de sesgo, privacidad de datos de entrenamiento ni cumplimiento normativo sanitario (por ejemplo, RGPD o normativa de datos clinicos), aspectos criticos antes de un despliegue en produccion sanitaria.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia `jupiter-asr-research-license-1.1`: el nombre indica uso orientado a investigación; hay que leer el texto completo de la licencia para determinar si se permite uso comercial en producción.
+- Es un adaptador LoRA, no un modelo independiente: no puede ejecutarse sin cargar CohereLabs/cohere-transcribe-2.0.
+- Idioma cubierto limitado al neerlandés (`nl`); no hay evidencia de rendimiento en otros idiomas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación y errores de transcripción: no cuantificado en la información proporcionada; en ASR, el riesgo se manifiesta como sustituciones, omisiones e inserciones de texto, especialmente con terminología clínica y audio ruidoso.
+- Limitaciones de contexto: no disponibles.
+- Ausencia de benchmarks publicados: no es posible estimar su calidad frente a alternativas sin evaluar por cuenta propia.
+- Advertencia para producción: el bajo número de descargas (7) y la nula actividad (0 likes) sugieren un modelo poco validado por la comunidad; conviene realizar una evaluación propia en el corpus objetivo antes de adoptarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Jupiter-AI/Jupiter-ASR-Callisto
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- No se han encontrado en la busqueda web enlaces relevantes adicionales al modelo (los resultados obtenidos corresponden a la planeta Jupiter y a una pelicula homonima, sin relacion con el modelo).
+- Modelo en Hugging Face: https://huggingface.co/Jupiter-AI/Jupiter-ASR-Callisto
+- Paper, blogs, repositorios o demos: no disponible en la información proporcionada.

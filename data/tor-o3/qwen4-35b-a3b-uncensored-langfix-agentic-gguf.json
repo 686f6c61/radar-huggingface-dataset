@@ -5,7 +5,7 @@
   "author": "ToR-O3",
   "url": "https://huggingface.co/ToR-O3/Qwen4-35B-A3B-Uncensored-LangFix-Agentic-GGUF",
   "created_at": "2026-12-25T06:40:28.000Z",
-  "updated_at": "2026-12-25T08:54:45.000Z",
+  "updated_at": "2026-12-25T09:52:45.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -42,7 +42,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": 35896231808,
   "parameters_human": "35.90B",

@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Jan-nano es un modelo de lenguaje de 4.000 millones de parámetros desarrollado por Menlo, afinado a partir de Qwen3-4B mediante un recetario de RLVR (aprendizaje por refuerzo con recompensa verificable) en varias etapas, y orientado específicamente a tareas de agente de investigación profunda (*deep research*) con uso intensivo de herramientas a través del Model Context Protocol (MCP). Es un modelo de razonamiento: emite una cadena de pensamiento mediante etiquetas think antes de su respuesta final.
+Jan-nano es un modelo de lenguaje de 4.000 millones de parametros desarrollado por Menlo, afinado a partir de Qwen3-4B (arquitectura `Qwen3ForCausalLM`) mediante un recetario de RLVR (reinforcement learning with verifiable rewards) en varias etapas. Su proposito principal es actuar como agente de investigacion profunda (deep-research) optimizado para el uso de herramientas a traves del Model Context Protocol (MCP), emitiendo cadenas de razonamiento antes de la respuesta final.
 
-La ficha que nos ocupa no es el modelo original, sino la conversión publicada por la comunidad `litert-community` al formato LiteRT-LM (`.litertlm`) de Google, pensado para inferencia en dispositivo (*on-device*): móviles Android, Raspberry Pi 5, Mac con Apple Silicon y navegador vía WebGPU. La conversión aplica cuantización blockwise int4 y reescribe los grafos de prefill y decode para GPU sin modificar los pesos.
+La version recogida en esta ficha, publicada por `litert-community`, es una conversion del modelo original al formato LiteRT-LM (`.litertlm`) cuantizado a int4 en bloques, disenado para inferencia en dispositivo (on-device) y en el borde (edge) con el runtime LiteRT-LM de Google, sucesor de TensorFlow Lite. El archivo principal `model.litertlm` ocupa 2,48 GB y esta pensado para GPU de Mac o telefono, o para CPU.
 
-Su relevancia actual radica en que demuestra que un modelo de razonamiento de 4B con soporte de agentes puede ejecutarse en hardware de consumo y en el borde con velocidades utilizables (hasta 69 tok/s de decode en un Mac Studio M4 Max y 20,4 tok/s en la GPU de un Galaxy S26), lo que abre la puerta a asistentes de investigación y automatización de tareas offline y con privacidad local.
+La relevancia de esta ficha radica en que demuestra que un modelo de razonamiento de 4B con soporte de tool calling puede ejecutarse en hardware movil y de placa unica: en pruebas publicadas por el repositorio, alcanza 69 tok/s de decodificacion en un Mac Studio M4 Max y 9,3 tok/s en la GPU de un Galaxy S26, con delegacion completa de operadores (1.674 ops). El repositorio tiene 1.294 descargas y 1 like en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3ForCausalLM), con modo de razonamiento mediante etiquetas think |
-| Parámetros totales | 4B (heredados de Qwen3-4B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen3-4B soporta contexto largo, pero la card no lo cifra para esta conversión) |
-| Tipos de cuantización | Blockwise int4 (formato `.litertlm`); el repo incluye `model.litertlm` y `model_block32.litertlm` |
+| Arquitectura | Transformer causal (Qwen3ForCausalLM), con modo de razonamiento mediante etiquetas think |
+| Parametros totales | 4B (según indica la model card: "Jan-nano es un 4B deep-research agent fine-tuned from Qwen3-4B") |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; la model card advierte de posibles fallos de copy/repeticion con prompts de mas de ~2.048 tokens en GPU con la configuracion por defecto |
+| Tipos de cuantizacion | int4 por bloques (blockwise int4) en formato LiteRT-LM; variantes `model.litertlm` y `model_block32.litertlm` |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), con rama `web` para WebGPU; modelo base en formato original de Menlo/Jan-nano |
-| Tamaño del repo | 20,6 GB (el archivo `model.litertlm` pesa 2,3 GiB según el CLI) |
-| Librería / runtime | `litert-lm` (LiteRT-LM, antes TensorFlow Lite) |
-| Modelo base | Menlo/Jan-nano (quantized) |
+| Formato de pesos | `.litertlm` (LiteRT-LM, runtime de Google); no se distribuyen safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B, un transformer decoder-only con atención causal estándar, al que Menlo aplicó un ajuste fino con un recetario multi-etapa de RLVR para convertirlo en un agente de investigación profunda especializado en el uso de herramientas vía MCP. El modelo conserva el modo de razonamiento de Qwen3: antes de responder genera una cadena de pensamiento delimitada por etiquetas think, lo que permite que el mismo convertidor y runtime de Qwen3 lo ejecuten sin cambios estructurales.
+Jan-nano parte de Qwen3-4B con arquitectura transformer causal (`Qwen3ForCausalLM`). El entrenamiento original, segun la model card, emplea un recetario multi-etapa de RLVR (reinforcement learning con recompensas verificables) orientado a un comportamiento de agente de investigacion profunda y al uso de herramientas via Model Context Protocol. El modelo es de tipo "reasoning": genera una cadena de razonamiento delimitada por etiquetas think antes de emitir la respuesta final. No se aportan datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas adicionales de alineamiento como DPO o RLHF clasico.
 
-La conversión a LiteRT-LM realizada por `litert-community` no altera los pesos: aplica cuantización blockwise int4 y, en la versión publicada el 16 de noviembre de 2026, reescribe los grafos de prefill y decode para GPU. Según las mediciones de la card, esa reescritura mejora el decode entre 1,45 y 1,54 veces y el prefill entre 1,30 y 1,41 veces respecto a los archivos anteriores, con un aumento del 4 % en el contador de asignación GPU del dispositivo (`kgsl_page_alloc`). El conversor `litert-torch` (antes `ai-edge-torch`) permite convertir modelos PyTorch sin modificar con una fidelidad numérica de hasta 4e-7 frente al original en un Galaxy S26.
+La innovacion tecnica de esta version concreta no reside en el entrenamiento sino en el despliegue. La conversion a LiteRT-LM se realiza con `litert_torch.convert` (antiguo `ai-edge-torch`), un conversor de PyTorch. La model card indica que una conversion sin modificar de un modelo PyTorch con esta herramienta coincidio con el original con un error de 4e-7 en un Galaxy S26 (LiteRT 2.2.0, Android 16, 2026-09-05). Los archivos `model.litertlm` y `model_block32.litertlm` fueron reemplazados el 2026-11-16 por versiones cuyo grafo de prefill/decode se reescribio para GPU sin modificar ningun peso. El conversor y el runtime de Qwen3 se reutilizan directamente porque Jan-nano comparte arquitectura con Qwen3.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento explícito (cadena de pensamiento mediante etiquetas think).
-- Agente de investigación profunda (*deep research*): planificación multi-paso y descomposición de tareas de búsqueda y síntesis.
-- Uso de herramientas mediante Model Context Protocol (MCP) y *function calling*.
-- Razonamiento multi-paso orientado a agentes autónomos.
-- Generación y análisis de código (heredado de Qwen3-4B), incluyendo planificación de tareas sobre repositorios.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Ejecución en dispositivo (*on-device*) con LiteRT-LM en Android, iOS, macOS, Linux y navegador (WebGPU).
-- No se documentan capacidades de visión ni audio en esta conversión.
+- Generacion de texto con modo de razonamiento: emite cadena de pensamiento (etiquetas think) antes de la respuesta; en el CLI de litert-lm el pensamiento se imprime entre `[thought]` y `[/thought]`.
+- Uso de herramientas via Model Context Protocol (MCP) y function calling, segun la model card.
+- Comportamiento de agente de investigacion profunda (deep-research) con planificacion en multiples pasos; el ejemplo de la model card muestra el modelo produciendo un plan numerado para localizar donde se configuran los reintentos HTTP en un repositorio Python.
+- Razonamiento multi-paso y descomposicion de tareas, orientado a workflows de agente.
+- Inferencia on-device en formato LiteRT-LM para GPU de Mac, GPU y CPU de movil, y CPU de placa unica.
+- Demo web con WebGPU (carga `model.litertlm` desde la rama `web` del repositorio, descarga de 2,47 GB).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de investigación local en móvil: el modelo puede planificar y ejecutar búsquedas y síntesis de información sin conexión a la nube, aprovechando su recetario de RLVR para deep research y su ejecución vía LiteRT-LM en la GPU de un Galaxy S26 a ~20 tok/s de decode.
-- Automatización de tareas sobre repositorios de código: con soporte de MCP y tool calling, puede recibir una pregunta del tipo "planifica cómo localizar dónde se configuran los reintentos HTTP en un repo Python" y devolver un plan accionable en pasos numerados, como demuestra el ejemplo de la card.
-- Agentes de escritorio privados en Mac con Apple Silicon: con 69 tok/s de decode y 278 ms de TTFT en un Mac Studio M4 Max, es viable integrarlo en flujos de trabajo de escritorio que requieran razonamiento multi-paso sin enviar datos a servicios externos.
-- Prototipado de agentes MCP en el borde: desarrolladores que quieran validar servidores y herramientas MCP en Raspberry Pi 5 o dispositivos Android pueden usar este modelo como cerebro del agente, aceptando velocidades de ~1,5 tok/s en CPU de Raspberry Pi para pruebas no interactivas.
-- Chat web sin instalación: la demo de LiteRT-LM carga `model.litertlm` desde la rama `web` (2,47 GB) y lo ejecuta con WebGPU en el navegador, útil para demos públicas y evaluación rápida.
-- Filtrado y clasificación de consultas de investigación: su modo de razonamiento permite justificar decisiones de enrutamiento o priorización de fuentes antes de delegar en modelos mayores, reduciendo coste y latencia en pipelines híbridos.
-- Educación y formación offline: al caber en dispositivos de consumo y no requerir red, sirve para tutores locales que explican su razonamiento paso a paso mediante la cadena de pensamiento.
+- **Agente de investigacion de codigo en local:** para tareas como localizar donde se configura algo en un repositorio, el modelo planifica en pasos numerados y puede encadenar llamadas a herramientas MCP, ejecutandose integramente en el portatil sin dependencia de la nube (69 tok/s de decodificacion en Mac Studio M4 Max).
+- **Asistente de desarrollo en movil:** en un Galaxy S26 con GPU y delegacion completa de operadores (1.674 ops), el modelo genera 9,3 tok/s de decodificacion, suficiente para tareas interactivas de planificacion o respuesta a consultas sobre codigo sin conexion.
+- **Automatizacion de flujos MCP en el borde:** el modelo esta especificamente afinado con RLVR para tool calling via MCP, por lo que encaja en pipelines de agentes que invocan herramientas y APIs con esquemas MCP, con la latencia controlada por prefill de 102-171 tok/s segun dispositivo.
+- **Procesamiento en placa unica (Raspberry Pi 5):** en CPU con 4 hilos rinde 1,5 tok/s de decodificacion y TTFT de 25,51 s; es adecuado para ejecuciones por lotes o asincronas de bajo coste (resumenes, clasificacion o generacion de planes) donde la latencia no sea critica.
+- **Demo interactivo en navegador con WebGPU:** la estandarizacion en `.litertlm` permite cargar el modelo directamente en una pagina web mediante WebGPU, util para prototipos y evaluacion rapida sin instalar dependencias (con una compilacion inicial lenta: ~13 minutos en un M4 Max).
+- **Aplicaciones de escritorio con privacidad de datos:** al ser Apache 2.0 y ejecutarse en local, puede integrarse en herramientas de desarrollador que procesan codigo o documentacion sensible sin enviarla a servidores externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La card sí incluye mediciones de rendimiento en dispositivo:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se han medido cifras de inferencia en dispositivo:
 
-| Dispositivo | Runtime | Decode (tok/s) | Prefill (tok/s) | TTFT |
-|---|---|---|---|---|
-| Mac Studio M4 Max (GPU) | LiteRT-LM 0.14.0 | 69,0 | 970 | 278 ms |
-| Galaxy S26 (GPU, `model.litertlm`) | LiteRT-LM 0.19.0 | 20,4 | 171 (1.024 tokens) | no disponible |
-| Galaxy S26 (GPU, `model_block32.litertlm`) | LiteRT-LM 0.19.0 | 18,2 | 161 (1.024 tokens) | no disponible |
-| Galaxy S26 (GPU, archivos previos) | LiteRT-LM 0.16.0 | 9,3 | 102 | 2,08 s |
-| Galaxy S26 (CPU, archivos previos) | LiteRT-LM 0.16.0 | 5,9 | 29 | 7,14 s |
-| Raspberry Pi 5 (CPU, 4 hilos) | LiteRT-LM 0.16.1 | 1,5 | 11 | 25,51 s |
-
-Las mediciones del Galaxy S26 con LiteRT-LM 0.19.0 son la mediana de las repeticiones 2 y 3 sobre dos ejecuciones. En el Galaxy S26 con GPU se delegaron los 1.674 operadores.
+| Plataforma | Runtime | Dispositivo | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|---|---|
+| Mac Studio M4 Max | LiteRT-LM 0.14.0, GPU | `model.litertlm` (version 2026-07-23) | 69,0 | 970 | 278 ms |
+| Raspberry Pi 5 | LiteRT-LM 0.16.1, CPU 4 hilos | `model.litertlm` | 1,5 | 11 | 25,51 s |
+| Galaxy S26 | LiteRT-LM 0.16.0, GPU | `model_block32.litertlm` | 9,3 | 102 | 2,08 s |
+| Galaxy S26 | LiteRT-LM 0.16.0, CPU | `model_block32.litertlm` | 5,9 | 29 | 7,14 s |
+| Raspberry Pi 5 | LiteRT-LM 0.16.1, CPU 4 hilos | `model_block32.litertlm` | 1,4 | 10 | 28,00 s |
+| Galaxy S26 | LiteRT-LM 0.19.0, GPU | `model.litertlm` | 20,4 | 171 (1.024 tokens) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo `model.litertlm` ocupa 2,3 GiB en disco; en ejecución se necesita espacio adicional para el contexto y buffers de cómputo, aunque la card no cifra la RAM pico. El repo completo ocupa 20,6 GB.
-- GPU recomendadas: Apple Silicon (M4 Max medido a 69 tok/s), GPU integrada de Galaxy S26 (20,4 tok/s). No hay datos para A100, H100 ni RTX 4090 en esta conversión, orientada a borde.
-- Cabe en GPU de consumo: sí, en Apple Silicon y en móviles de gama alta con GPU compatible; en Raspberry Pi 5 funciona solo por CPU a ~1,5 tok/s.
-- Opciones de despliegue: CLI `litert-lm` (`litert-lm run --from-huggingface-repo litert-community/Jan-nano model.litertlm`), LiteRT-LM en Android (necesita 0.19.0 o superior para la ruta GPU), demo web con WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: ver tabla de benchmarks; TTFT de 278 ms en Mac Studio M4 Max y de 2,08 s en Galaxy S26 GPU con archivos previos.
-- Nota de compilación: la primera carga en la demo web compiló el archivo durante 13 minutos en un M4 Max antes de responder.
+- VRAM/tamano en disco: el archivo principal `model.litertlm` ocupa 2,48 GB (2,3 GiB segun el CLI); el repositorio completo ocupa 20,6 GB.
+- GPU recomendadas: segun las mediciones publicadas, funciona en GPU de Mac (Apple Silicon), GPU de movil (Galaxy S26) y CPU de placa unica (Raspberry Pi 5). No se aportan datos sobre A100, H100 ni RTX 4090.
+- Cabe en hardware de consumo: si, en telefonos de gama alta con GPU, Mac con Apple Silicon y Raspberry Pi 5 (este ultimo solo en CPU y a baja velocidad).
+- Opciones de despliegue: runtime LiteRT-LM (`pip install litert-lm`), CLI `litert-lm run --from-huggingface-repo litert-community/Jan-nano model.litertlm`, y demo web con WebGPU. La version 0.21.0 de LiteRT-LM exige Python 3.11 o superior; el backend GPU en PyPI para Mac ejecuta sobre WebGPU.
+- Latencia y throughput: ver tabla de benchmarks. En el Galaxy S26 GPU con LiteRT-LM 0.19.0, decode 20,4 tok/s y prefill de 1.024 tokens a 171 tok/s (mediana de las iteraciones 2-3 sobre dos ejecuciones). La compilacion inicial del modelo en la demo web tardo 13 minutos en un M4 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato/Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Jan-nano (LiteRT-LM, esta ficha) | 4B | no disponible | `.litertlm` / LiteRT-LM | Apache 2.0 | Hugging Face, demo web |
-| Menlo/Jan-nano (original) | 4B | no disponible | pesos originales (Qwen3) | Apache 2.0 | Hugging Face |
-| Qwen3-4B | 4B | no disponible en esta ficha | safetensors / GGUF (ecosistema amplio) | Apache 2.0 | Hugging Face |
+| **Jan-nano (LiteRT-LM)** | 4B | No disponible en la informacion proporcionada | Apache 2.0 | `.litertlm`, on-device | Conversion de Menlo/Jan-nano, optimizada para LiteRT-LM y edge |
+| Menlo/Jan-nano | 4B | No disponible en la informacion proporcionada | Apache 2.0 | Original en Hugging Face | Modelo base sin converir; mismo entrenamiento de deep-research |
+| Qwen3-4B | 4B | No disponible en la informacion proporcionada | Apache 2.0 | Safetensors y formatos de ecosistema | Modelo base del que deriva Jan-nano; sin el afinado especifico de RLVR/MCP |
 
-La comparativa se limita a estos tres porque la información proporcionada no incluye datos de otros modelos de la misma categoría. La diferencia clave de esta conversión frente al original y frente a Qwen3-4B es el runtime: LiteRT-LM permite ejecución en dispositivo y navegador, mientras que el original y Qwen3-4B se despliegan habitualmente con frameworks de servidor.
+No se dispone de datos de rendimiento comparativo (benchmarks) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de razonamiento: con `litert-lm` 0.19.2, `--thinking false` no desactiva el pensamiento, por lo que hay que asignar un límite de tokens alto para evitar respuestas truncadas.
-- Posible problema no probado en `model.litertlm` y `model_block32.litertlm`: en GPU y con ajustes por defecto, con prompts de más de ~2.048 tokens pueden copiar mal números largos o entrar en repeticiones sin dar error; la card recomienda usar CPU para prompts largos.
-- El CLI `litert-lm` (0.14.0 a 0.19.2) reutiliza un `model.litertlm` descargado previamente sin verificarlo contra el repo, por lo que copias antiguas o descargas incompletas siguen en uso; hay que borrar el archivo y volver a ejecutar.
-- Los archivos publicados el 16 de noviembre de 2026 no se han probado en iPhone (los anteriores sí).
-- En Android, la ruta GPU requiere LiteRT-LM 0.19.0 o superior.
-- La primera compilación en la demo web puede tardar varios minutos (13 minutos medidos en un M4 Max).
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada, pero al ser un modelo de razonamiento de 4B conviene validar sus planes y citas en producción.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero el modelo base y los datos de entrenamiento de Qwen3-4B pueden tener condiciones adicionales que no se detallan aquí.
-- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe más allá del inglés sin evaluación propia.
+- Riesgo de fallo silencioso en GPU: la model card advierte de que, con la configuracion por defecto en GPU, `model.litertlm` y `model_block32.litertlm` pueden copiar mal numeros largos o entrar en repeticiones sin error cuando el prompt supera ~2.048 tokens (contando el texto de sistema y los turnos previos). Recomienda usar CPU si los prompts pueden alcanzar esa longitud.
+- Es un modelo de razonamiento: con litert-lm 0.19.2, `--thinking false` no desactiva el pensamiento, por lo que hay que asignar un limite alto de tokens.
+- El CLI de litert-lm (0.14.0 a 0.19.2) reutiliza un `model.litertlm` ya descargado sin comprobarlo contra el repositorio; copias antiguas o descargas incompletas siguen en uso. La model card indica que hay que borrar el archivo y volver a ejecutar.
+- Compatibilidad de runtime: en Android la ruta GPU requiere LiteRT-LM 0.19.0 o superior; LiteRT-LM 0.21.0 requiere Python 3.11 o superior.
+- Los archivos publicados el 2026-11-16 no se probaron en iPhone (version anteriores si); no se garantiza compatibilidad iOS.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Limitaciones de idioma: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0: permisiva, sin restricciones de uso comercial conocidas; la model card no anade restricciones adicionales.
+- Transferencia de estados de conversacion y soporte de vision o audio: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Jan-nano
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Jan-nano
 - Modelo base: https://huggingface.co/Menlo/Jan-nano
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Jan-nano
-- Ficha de mediciones edge-compat (jan-nano): https://github.com/john-rocky/edge-compat/blob/main/cards/jan-nano/CARD.md
-- Ficha de mediciones edge-compat (jan-nano-model-block32): https://github.com/john-rocky/edge-compat/blob/main/cards/jan-nano-model-block32/CARD.md
-- Benchmark de runtimes en Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Demo web LiteRT-LM (WebGPU): https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Jan-nano
+- Pagina edge-compat de jan-nano: https://github.com/john-rocky/edge-compat/blob/main/cards/jan-nano/CARD.md
+- Pagina edge-compat de jan-nano-model-block32: https://github.com/john-rocky/edge-compat/blob/main/cards/jan-nano-model-block32/CARD.md
+- Medicion de conversion LiteRT (resultados Android): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

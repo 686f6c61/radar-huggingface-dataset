@@ -2,47 +2,50 @@
 
 ## Resumen
 
-`mradermacher/jqweave-7b-synthetic-v2-i1-GGUF` es un repositorio de cuantizaciones en formato GGUF del modelo base `asterbraid/jqweave-7b-synthetic-v2`, un modelo de aproximadamente 7,6 mil millones de parametros (7.615.616.512 segun los metadatos del Hub). El autor de las cuantizaciones es mradermacher, conocido por publicar conversiones GGUF de modelos de terceros listas para su uso con llama.cpp y herramientas derivadas.
+jqweave-7b-synthetic-v2-i1-GGUF es la distribucion en formato GGUF de cuantizacion dinamica (imatrix) del modelo asterbraid/jqweave-7b-synthetic-v2, un modelo de 7,6 mil millones de parametros orientado a generacion de codigo jq y manipulacion de JSON. El paquete ha sido producido por mradermacher, un autor conocido en el ecosistema de cuantizaciones GGUF para llama.cpp y Ollama, y se publica bajo licencia Apache 2.0.
 
-El modelo base parece orientado a uso conversacional (la etiqueta `conversational` aparece en los metadatos) y ha sido entrenado o ajustado con datos sinteticos, segun indica su nombre. El repositorio incluye cuantizaciones tanto de tipo `imatrix` (importancia ponderada) como estandar, con un amplio abanico de niveles de compresion que van desde Q2_K hasta Q6_K, pasando por variantes IQ (IQ1, IQ2, IQ3, IQ4) y Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S y Q5_K_M.
+El modelo base pertenece a la familia Qwen (segun las etiquetas del repositorio) y esta especializado en text-to-code para el lenguaje jq, con datos de entrenamiento sinteticos verificados por ejecucion (execution-verified) procedentes del dataset asterbraid/jqweave-data. Su proposito es resolver la generacion fiable de filtros jq sobre estructuras JSON, una tarea donde los modelos generalistas suelen fallar por sintaxis o semantica.
 
-Su relevancia practica reside en que permite ejecutar el modelo en hardware de consumo mediante cuantizacion agresiva, aunque la informacion publicada sobre el modelo base es muy escasa: no se detallan licencia, idiomas soportados, arquitectura concreta ni resultados de benchmarks.
+La relevancia actual radica en que ofrece una alternativa compacta y ejecutable en hardware de consumo para tareas de procesamiento de JSON en pipelines locales, sin depender de APIs externas. El repositorio incluye 25 variantes de cuantizacion desde IQ1_S (2,0 GB) hasta Q6_K (6,4 GB), lo que permite desplegarlo en un rango amplio de equipos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 7.615.616.512 (aprox. 7,6 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (etiquetas indican familia Qwen; transformer, sin confirmar) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no consta como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_M, IQ1_S, IQ2_M, IQ2_XS, IQ2_XXS, IQ2_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_M, IQ3_XS, IQ3_XXS, IQ3_S, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado; el modelo base original no se incluye en este repo) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas variantes i1/imatrix) |
+| Idiomas soportados | ingles (segun model card; no se declaran otros) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (imatrix / weighted quants); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base `asterbraid/jqweave-7b-synthetic-v2`. Por el numero de parametros (aprox. 7,6 B) y la nomenclatura habitual de modelos de ese tamano, es plausible que se trate de un transformer decoder-only, pero no hay confirmacion en la informacion proporcionada. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Las etiquetas del repositorio lo asocian a la familia Qwen y a un pipeline de transformers, lo que sugiere un transformer decoder-only, pero no se confirma el tipo exacto de atencion, el numero de capas ni la dimension del estado oculto.
 
-Lo unico documentado en el repositorio es el proceso de cuantizacion: se han generado cuantizaciones ponderadas por matriz de importancia (`imatrix`), lo que suele mejorar la calidad de los formatos de baja precision (especialmente IQ1, IQ2 e IQ3) frente a cuantizaciones sin ponderar. Los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversion se realizo desde pesos en formato Hugging Face mediante la herramienta de cuantizacion de llama.cpp.
+Respecto al entrenamiento, la model card indica que el modelo se entreno sobre el dataset asterbraid/jqweave-data con enfasis en generacion de codigo jq y JSON, y que los datos son sinteticos y verificados por ejecucion (execution-verified). No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion i1 de mradermacher emplea una matriz de importancia (imatrix) generada a partir del modelo base para mejorar la calidad de las cuantizaciones de baja precision.
 
 ## Capacidades
 
-- Generacion de texto en un contexto conversacional (etiqueta `conversational` en los metadatos).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere que puede servirse mediante APIs compatibles con OpenAI a traves de servidores como llama.cpp server o vLLM.
-- Soporte de cuantizacion amplio, desde formatos de muy baja precision (IQ1_S, IQ1_M) hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y memoria.
-- No se documentan capacidades especificas de razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
-- No se documenta soporte multilingue ni modo de razonamiento explicito (etiquetas think).
+- Generacion de texto y codigo especializado en jq y JSON.
+- Traduccion de instrucciones en lenguaje natural a filtros jq (text-to-code).
+- Generacion de codigo verificada por ejecucion durante el entrenamiento, orientada a reducir errores sintacticos.
+- Conversacion multi-turno (etiqueta conversational en el repositorio).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidad multilingue: solo ingles declarado; no se documentan otros idiomas.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Prototipado conversacional en local: gracias a las cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en una GPU de consumo (por ejemplo, una RTX 3060 de 12 GB o una RTX 4090) con llama.cpp u Ollama, permitiendo probar un asistente conversacional sin depender de servicios en la nube.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 e IQ3 permiten ejecutar el modelo en equipos con 6-8 GB de VRAM o incluso en CPU con RAM moderada, a costa de una perdida de calidad que conviene evaluar.
-- Integracion en pipelines de generacion de texto por lotes: al ser un GGUF compatible con llama.cpp server, puede exponerse como endpoint HTTP y consumirse desde scripts de procesamiento de documentos o resumenes.
-- Experimentacion con tecnicas de cuantizacion: el repositorio ofrece una matriz muy completa de niveles (desde IQ1_S hasta Q6_K), lo que lo convierte en un buen banco de pruebas para comparar degradacion de calidad frente a tamano de archivo.
-- Evaluacion comparativa de modelos sinteticos: si el interes es estudiar el comportamiento de modelos entrenados con datos sinteticos, estas cuantizaciones permiten desplegarlo rapidamente en hardware asequible.
-- Uso educativo y de investigacion: para quienes quieran analizar el efecto de la cuantizacion ponderada por imatrix en un modelo de 7,6 B, el repositorio proporciona variantes con y sin ponderacion (Q4_0, Q4_1 frente a Q4_K_S, Q4_K_M, IQ4_XS).
+- Transformacion de JSON en pipelines ETL: el modelo puede generar filtros jq a partir de descripciones en lenguaje natural para normalizar registros JSON dentro de scripts de procesamiento de datos, reduciendo el tiempo de escritura manual de expresiones jq.
+- Validacion y limpieza de respuestas de API: dado un esquema JSON de entrada, el modelo produce expresiones jq para extraer campos concretos, filtrar valores nulos o reestructurar objetos en servicios backend.
+- Asistente de desarrollo en IDE: integrado como modelo local, sugiere expresiones jq para consultas sobre ficheros de configuracion o logs estructurados en formato JSON, sin enviar datos a servicios externos.
+- Procesamiento de logs en el borde: al caber en cuantizaciones de 2 a 5 GB, puede desplegarse en equipos con GPU de consumo para transformar logs JSON en tiempo real en entornos con requisitos de privacidad.
+- Generacion de consultas para herramientas CLI: el modelo traduce peticiones como "extrae todos los usuarios activos con rol admin" a expresiones jq ejecutables en scripts de shell.
+- Formacion y documentacion tecnica: sirve como ejemplo de modelo pequeno especializado con datos verificados por ejecucion, util para estudiar tecnicas de cuantizacion imatrix y evaluacion de text-to-code en dominios concretos.
+- Automatizacion de pruebas de expresiones jq: el modelo puede generar casos de prueba y expresiones alternativas para validar filtros jq en suites de CI.
 
 ## Benchmarks y rendimiento
 
@@ -50,47 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de cada cuantizacion; no se proporcionan cifras oficiales en el repositorio):
-  - Q6_K: en torno a 6-7 GB.
-  - Q5_K_M / Q5_K_S: en torno a 5-6 GB.
-  - Q4_K_M / Q4_K_S: en torno a 4,5-5 GB.
-  - IQ4_XS / IQ4_NL: en torno a 4-4,5 GB.
-  - Q3_K_M / Q3_K_L: en torno a 3,5-4 GB.
-  - IQ3_M / IQ3_S / IQ3_XS: en torno a 3-3,5 GB.
-  - IQ2_M / IQ2_XS / IQ2_XXS / IQ2_S: en torno a 2,5-3 GB.
-  - IQ1_M / IQ1_S / Q2_K: en torno a 2-2,5 GB.
-  - Estas cifras son estimaciones basadas en el numero de parametros y el tipo de cuantizacion; deben verificarse con el tamano real de cada archivo del repositorio.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para cuantizaciones Q4 o superiores (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10, L4). Para cuantizaciones IQ2/IQ3 puede bastar una GPU de 6 GB o incluso CPU.
-- Cabe en GPU de consumo: si, en la mayoria de configuraciones con cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI mediante llama.cpp server. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 2,0 GB (IQ1_S) y 6,4 GB (Q6_K) solo para pesos; anadir margen para contexto y overhead del runtime (tipicamente 0,5-1,5 GB adicionales).
+- Cuantizaciones recomendadas por el autor: Q4_K_M (4,8 GB, "fast, recommended") y Q4_K_S (4,6 GB, "optimal size/speed/quality"); IQ4_XS (4,3 GB) como alternativa de calidad similar.
+- GPU recomendadas: no especificadas en la informacion; por tamano, cabe en GPU de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070) usando cuantizaciones Q4 o inferiores.
+- Cabe en consumer GPU: si, en tarjetas con 6-8 GB de VRAM para cuantizaciones Q3/Q4; las variantes Q5/Q6 requieren 8-10 GB.
+- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; el repositorio incluye etiqueta endpoints_compatible. No se documenta soporte explicito de vLLM o TGI para esta variante GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que no es posible establecer una comparativa cuantitativa fiable. A modo orientativo, modelos de tamano similar (7-8 B) con cuantizaciones GGUF publicadas incluyen:
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Por categoria (modelos pequenos especializados en generacion de codigo para JSON/jq), no se identifican alternativas concretas con datos verificables en esta ficha.
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| jqweave-7b-synthetic-v2 (este repo) | ~7,6 B | no disponible | no disponible | Si (amplia gama de quants) |
-| Mistral-7B-Instruct (cuantizaciones de terceros) | ~7,2 B | 8k-32k segun version | Apache 2.0 | Si |
-| Llama 3.1 8B Instruct (cuantizaciones de terceros) | ~8 B | 128k | Llama 3.1 Community License | Si |
-| Qwen2.5 7B Instruct (cuantizaciones de terceros) | ~7,6 B | 128k | Apache 2.0 (segun variante) | Si |
-
-La comparativa de rendimiento no esta disponible para este modelo.
+| jqweave-7b-synthetic-v2-i1-GGUF | 7,6 B | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Conviene consultar el repositorio del modelo base (`asterbraid/jqweave-7b-synthetic-v2`) antes de cualquier despliegue en produccion.
-- Idiomas soportados no disponibles: no se puede garantizar un buen rendimiento en castellano u otros idiomas distintos del que se uso en el entrenamiento.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas sin verificarlo en el modelo base.
-- Modelo entrenado con datos sinteticos (segun el nombre): existe riesgo de sesgos derivados del proceso de generacion de datos y de alucinaciones, especialmente en dominios factuales.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q3) pueden degradar notablemente la calidad de las respuestas; se recomienda Q4_K_M o superior para uso general.
-- El repositorio ocupa 85,5 GB en total debido al gran numero de variantes; no es necesario descargarlo completo, solo el archivo de la cuantizacion elegida.
-- No hay informacion sobre tool calling, agentes ni modo de razonamiento; no debe asumirse su soporte.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un repositorio muy reciente o poco validado por la comunidad.
+- Sesgos conocidos: no documentados; al entrenarse con datos sinteticos en ingles, puede presentar sesgos derivados de la generacion sintetica y del dominio limitado a jq/JSON.
+- Riesgo de alucinacion: presente en cualquier modelo generativo; aunque los datos son verificados por ejecucion, no hay garantia de que las expresiones jq generadas sean correctas en todos los casos, por lo que conviene validarlas antes de ejecutarlas en produccion.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada, lo que impide planificar tareas con entradas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y conservacion de avisos; no obstante, deben revisarse las condiciones del modelo base y del dataset de entrenamiento.
+- Caveats para produccion: las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, Q2_K_S) tienen calidad degradada segun las notas del autor ("very low quality", "for the desperate"); para uso productivo se recomienda Q4_K_M o superior.
+- El modelo esta especializado en jq/JSON; su uso fuera de ese dominio no esta respaldado por datos de evaluacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/jqweave-7b-synthetic-v2-i1-GGUF
 - Modelo base: https://huggingface.co/asterbraid/jqweave-7b-synthetic-v2
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Dataset: https://huggingface.co/datasets/asterbraid/jqweave-data
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/jqweave-7b-synthetic-v2-GGUF
+- Vista general y lista de descargas: https://hf.tst.eu/model#jqweave-7b-synthetic-v2-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests

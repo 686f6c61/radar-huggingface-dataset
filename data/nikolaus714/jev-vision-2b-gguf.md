@@ -2,55 +2,66 @@
 
 ## Resumen
 
-Jev-Vision-2B es un modelo multimodal de 1.881.825.088 parámetros (aproximadamente 1.88 mil millones) desarrollado por IntelligenceLab como un "SystemOne Decision Model", es decir, un modelo especializado en tomar decisiones tipadas sobre imágenes y texto en lugar de generar respuestas libres. Está afinado a partir de Qwen3.5-2B de Qwen y su tarea principal es seleccionar una opción entre un conjunto de candidatos etiquetados (A, B, C...) dado un contexto o estado y una pregunta, lo que elimina la necesidad de parsear explicaciones en lenguaje natural para determinar la acción elegida.
+Jev-Vision-2B-GGUF es una conversión comunitaria a formato GGUF del modelo multimodal IntelligenceLab/Jev-Vision-2B, un modelo de decisión ("SystemOne Decision Model") ajustado a partir de Qwen3.5-2B. Su propósito no es generar texto libre, sino seleccionar de forma tipada una opción entre un conjunto de candidatas (etiquetas A, B, C...) a partir de una imagen o secuencia de imágenes y un contexto textual. El repositorio lo publica el usuario nikolaus714 y está pensado para inferencia local con Ollama y llama.cpp.
 
-El repositorio que nos ocupa, nikolaus714/Jev-Vision-2B-GGUF, es una conversión y cuantización comunitaria del checkpoint original en BF16 de Transformers, publicada para inferencia local con Ollama y llama.cpp. Incluye tres variantes del modelo de lenguaje (BF16, Q8_0 y Q4_K_M) más un proyector visual independiente en BF16 que debe cargarse junto al GGUF cuantizado para poder procesar imágenes.
+El modelo base tiene 1.881.825.088 parámetros (aproximadamente 1,88 B) y soporta entre cero y cuatro imágenes por consulta, además de contextos expresados como cadena, objeto o array. El pipeline declarado en el Hub es visual-question-answering y el único idioma listado es inglés. La relevancia actual radica en que ofrece un patrón de decisión estructurada (elección de letra, sí/no o puntuación ordenada) que evita parsear explicaciones en lenguaje natural, algo útil para agentes, robótica y automatización de GUI.
 
-Su relevancia actual radica en que ofrece un flujo de decisión estructurado y ligero (1.19 GiB en Q4_K_M) que cabe en GPUs de consumo y permite integrar toma de decisiones visual en entornos locales sin depender de APIs externas, algo útil en robótica, automatización de GUI y tareas de selección sobre imágenes.
+El propio autor de la conversión advierte en la model card que no lo recomienda para producción y que los modelos de decisión pequeños tienen dificultades con visión comparados con alternativas como D1 o Clef-flash. La licencia no está disponible en los metadatos del repositorio GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (derivado de Qwen3.5-2B) con proyector visual; detalles completos no disponibles |
-| Parametros totales | 1.881.825.088 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal (base Qwen3.5-2B con proyector de visión); detalles internos no disponibles |
+| Parametros totales | 1.881.825.088 (~1,88 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (modelo de lenguaje); proyector visual en BF16 |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (lenguaje); proyector de visión en BF16 |
 | Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (con archivo `mmproj` separado para visión) |
+
+Tamaños de archivo declarados en la model card:
+
+| Archivo | Cuantización | Tamaño aproximado | Notas |
+|---|---:|---:|---|
+| `jev-vision-2b-bf16.gguf` | BF16 | 3,52 GiB | Referencia de precisión completa convertida |
+| `jev-vision-2b-Q8_0.gguf` | Q8_0 | 1,88 GiB | Opción cuantizada de mayor fidelidad |
+| `jev-vision-2b-Q4_K_M.gguf` | Q4_K_M | 1,19 GiB | Opción más pequeña y eficiente en memoria |
+| `mmproj-jev-vision-2b-bf16.gguf` | Proyector BF16 | 0,63 GiB | Proyector de visión; obligatorio para entradas de imagen con modelos de lenguaje cuantizados |
+
+Los tres GGUF de lenguaje son alternativas excluyentes: se carga uno cada vez. El proyector BF16 debe mantenerse junto al GGUF de lenguaje seleccionado para inferencia multimodal; cuantizar el modelo de lenguaje no cuantiza el proyector.
 
 ## Arquitectura y entrenamiento
 
-El modelo base IntelligenceLab/Jev-Vision-2B es un fine-tune multimodal de Qwen3.5-2B orientado a la toma de decisiones. La información disponible no detalla la arquitectura interna más allá de su naturaleza transformer con un proyector visual separado (mmproj) que acompaña al modelo de lenguaje en los GGUF. El proyector se mantiene en BF16 incluso cuando el modelo de lenguaje se cuantiza, lo que indica que la cuantización solo afecta al componente lingüístico.
+La información disponible indica que el modelo deriva de Qwen3.5-2B y que fue ajustado por IntelligenceLab como "SystemOne Decision Model" multimodal. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras técnicas de alineamiento. Tampoco se especifica la arquitectura interna del proyector de visión ni la del transformer subyacente más allá de su origen en Qwen3.5-2B.
 
-Respecto al entrenamiento, la model card upstream reporta resultados sobre un conjunto interno de validación de 65.989 registros y advierte de que las filas de test de BEV y las derivadas de Mind2Web se incluyeron en el entrenamiento, por lo que no deben usarse para afirmaciones de generalización no contaminada. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO. La innovación destacable es el formato de decisión tipada: el modelo elige entre etiquetas temporales (A, B, C...) que el llamante mapea de vuelta a las opciones semánticas, y soporta formas de decisión de elección, sí/no (`noul`) y puntuación ordenada.
+La innovación destacable es el formato de salida tipado: el modelo elige entre etiquetas temporales (`A`, `B`, `C`, ...) que el llamador mapea de vuelta a las opciones semánticas correspondientes, lo que evita parsear explicaciones en texto libre. Soporta formas de decisión de elección, sí/no (etiqueta `noul`) y puntuación ordenada. La model card recomienda mantener el modo de razonamiento desactivado (etiquetas think desactivadas) para puntuación de decisión en un solo forward pass, y sugiere barajar el orden de las candidatas para reducir el sesgo de posición, invirtiendo después el mapeo.
 
 ## Capacidades
 
-- Toma de decisiones tipadas sobre imágenes y texto: recibe un estado o contexto (cadena, objeto o array), una pregunta y entre 2 y 26 opciones candidatas, y devuelve una etiqueta de opción.
+- Decisión tipada sobre imágenes y texto: el modelo elige entre 2 y 26 opciones candidatas, devolviendo una etiqueta de letra.
 - Soporte de cero a cuatro imágenes por consulta; varias imágenes pueden representar una secuencia cronológica.
-- Formas de decisión: elección única, sí/no (`noul`) y puntuación ordenada por niveles.
-- Aplicable a GUI, visual question answering, robótica y fotogramas de vídeo, juegos, tareas espaciales y decisiones solo de texto.
-- Capacidad de razonamiento visual para evaluar evidencia en la imagen y el contexto.
-- Soporte de plantilla de chat con etiquetas `<|im_start|>`/`<|im_end|>` y bloque `<think>`.
-- Inferencia multimodal local mediante llama.cpp y Ollama con proyector visual.
-- Capacidades multilingües limitadas al inglés.
+- Contexto de estado expresado como cadena, objeto o array.
+- Formas de decisión: elección única, sí/no (etiqueta `noul`) y puntuación ordenada.
+- Aplicaciones declaradas: GUI, visual question answering, robótica y fotogramas de vídeo, videojuegos, tareas espaciales y decisiones solo de texto.
+- Capacidad multilingüe: limitada al inglés según los metadatos.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Modo de razonamiento: la model card menciona etiquetas think en el formato de chat, pero recomienda desactivarlo para puntuación de decisión de un solo paso.
 
 ## Casos de uso
 
-- Automatización de interfaces gráficas (GUI): el modelo puede recibir una captura de pantalla y un contexto de estado para seleccionar la siguiente acción entre opciones declaradas, lo que encaja en pipelines de agentes que necesitan decisiones deterministas y parseables.
-- Robótica basada en visión: con hasta cuatro imágenes en secuencia, puede decidir entre opciones de movimiento o manipulación a partir de fotogramas, útil en bucles de control donde la salida debe ser una etiqueta concreta.
-- Visual question answering con selección controlada: en lugar de generar texto libre, responde eligiendo entre opciones predefinidas, lo que facilita la validación automática de respuestas en sistemas de evaluación.
-- Verificación de escenas industriales: el smoke test del publicador con escenas de almacén (furgoneta junto a muelle, carretilla con caja, operario con chaleco) sugiere uso en inspección visual y control de seguridad con decisiones sí/no.
-- Clasificación y selección en juegos o entornos simulados: permite elegir acciones entre un conjunto acotado de opciones, con la posibilidad de barajar el orden de candidatos para reducir el sesgo de posición.
-- Decisiones solo de texto: sin cargar el proyector visual, el modelo puede usarse para selección entre opciones en flujos de texto, como enrutamiento de consultas o selección de respuestas en un chatbot.
-- Evaluación de tareas espaciales: con contexto estructurado (objeto o array) puede decidir sobre relaciones espaciales entre elementos de una imagen.
+- Automatización de GUI: el modelo puede recibir una captura de pantalla y un contexto de estado, y elegir entre opciones como "hacer clic en el botón A" o "abrir el menú B", devolviendo la letra de la opción seleccionada sin necesidad de parsear texto libre.
+- Robótica basada en visión: con hasta cuatro imágenes en secuencia cronológica, puede seleccionar la siguiente acción entre un conjunto acotado de candidatas, útil para políticas de decisión de bajo nivel.
+- Visual question answering con opciones cerradas: en lugar de generar una respuesta abierta, el modelo elige entre 2 y 26 respuestas candidatas, lo que simplifica la evaluación automática.
+- Análisis de fotogramas de vídeo: las secuencias de hasta cuatro imágenes permiten decisiones sobre evolución temporal, como detectar el fotograma en el que ocurre un evento entre opciones predefinidas.
+- Tareas espaciales y videojuegos: selección de acciones o direcciones entre opciones discretas a partir de una imagen del entorno.
+- Decisiones solo de texto: omitiendo el proyector y la imagen, el modelo puede elegir entre opciones candidatas a partir de un contexto textual, por ejemplo para enrutamiento de consultas o clasificación con etiquetas explícitas.
+- Evaluación de agentes en entornos simulados: al devolver etiquetas tipadas, facilita la integración en bucles de evaluación donde cada acción debe mapearse a una opción conocida.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el modelo upstream (BF16) sobre un conjunto interno de validación de 65.989 registros. No son evaluaciones independientes de estas cuantizaciones GGUF.
+La model card del modelo upstream (BF16) reporta resultados internos en un conjunto de validación propio (held-out) de 65.989 registros. No son evaluaciones independientes de estas cuantizaciones GGUF.
 
 | Metrica | Valor |
 |---|---|
@@ -58,49 +69,58 @@ Resultados reportados por el modelo upstream (BF16) sobre un conjunto interno de
 | Precisión macro por familia | 87,36 % |
 | NLL condicional | 0,1963 |
 | ECE | 1,14 % |
-| Precisión GUI | 95,54 % |
-| Precisión VQA | 92,62 % |
-| Precisión robótica | 92,67 % |
-| Precisión espacial | 91,64 % |
-| Precisión juegos | 85,10 % |
-| Precisión texto | 66,57 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Precisión por familia reportada por el upstream:
+
+| Familia | Precisión |
+|---|---:|
+| GUI | 95,54 % |
+| VQA | 92,62 % |
+| Robótica | 92,67 % |
+| Espacial | 91,64 % |
+| Videojuegos | 85,10 % |
+| Texto | 66,57 % |
+
+La model card advierte que las filas de test de BEV y las derivadas de Mind2Web se incluyeron en el entrenamiento, por lo que no deben usarse para afirmaciones de generalización no contaminada. La cuantización puede afectar a la precisión y a la calibración; se recomienda evaluar el archivo seleccionado con datos representativos del caso de uso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M requiere aproximadamente 1,19 GiB para el modelo de lenguaje más 0,63 GiB del proyector visual; Q8_0 aproximadamente 1,88 GiB más 0,63 GiB; BF16 aproximadamente 3,52 GiB más 0,63 GiB.
-- GPU recomendadas: el publicador verificó el funcionamiento en una NVIDIA RTX 3050 con 4 GB de VRAM y 64 GB de RAM de sistema, con el cliente en WSL. GPUs de gama alta (A100, H100, RTX 4090) no se han documentado en la información disponible.
-- Cabe en GPU de consumo: sí, al menos en una RTX 3050 de 4 GB con Q4_K_M y Q8_0; el BF16 podría requerir más margen.
-- Opciones de despliegue: Ollama (probado con la versión 0.40.13 y el endpoint `/v1/systemone`) y llama.cpp con soporte multimodal (probado con `llama-cli` y `--mmproj`). vLLM y TGI no se mencionan.
-- Latencia y throughput: no disponibles; el smoke test no midió utilización de GPU, offload ni carga concurrente del host.
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 1,19 GiB y el Q8_0 1,88 GiB; el BF16 3,52 GiB. A esto hay que sumar el proyector de visión BF16 de 0,63 GiB cuando se usan imágenes, más el overhead de contexto y activaciones.
+- GPU recomendadas: no se especifican GPU recomendadas en la información disponible. La prueba de humo del publicador se realizó en una NVIDIA RTX 3050 con 4 GB de VRAM y 64 GB de RAM de sistema, en Windows 11 con cliente en WSL, mediante el endpoint `/v1/systemone` de Ollama 0.40.13.
+- Cabe en GPU de consumo: sí, según la prueba de humo con RTX 3050 de 4 GB. No se detallan otras GPU de consumo probadas.
+- Opciones de despliegue: Ollama (importando un `Modelfile` con dos líneas `FROM`, una para el GGUF de lenguaje y otra para el proyector) y llama.cpp con soporte multimodal (`llama-cli` con `--mmproj` y `--image`). Para decisiones solo de texto se omite `--mmproj` y `--image`.
+- Latencia y throughput estimados: no disponibles. La prueba de humo no midió utilización de GPU, offload ni carga concurrente del host.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables en la información proporcionada. La comparación con alternativas de la misma categoría (modelos multimodales de ~2B para decisión visual) no está disponible.
+La model card del publicador menciona alternativas de la misma categoría (modelos de decisión con visión) sin aportar sus especificaciones completas. Los datos disponibles son limitados:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Jev-Vision-2B | 1.881.825.088 | no disponible | no disponible | GGUF en HF, Ollama, llama.cpp |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jev-Vision-2B-GGUF | ~1,88 B | no disponible | 92,61 % global (upstream, interno) | no disponible | Hugging Face (GGUF) |
+| Jev-Vision 0.8B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
+| D1 | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
+| Clef-flash | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
+| Clef 27B | no disponible | no disponible | no disponible | no disponible | mencionado en la model card |
+
+El publicador afirma que tanto esta versión de 2B como la de 0,8B tienen dificultades con visión en comparación con D1, Clef-flash y Clef 27B. No se proporcionan números que respalden esa comparación.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y etiquetado únicamente para inglés; el rendimiento en otros idiomas no está documentado.
-- La licencia no está disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial; debe consultarse el repositorio upstream.
-- Los resultados de benchmarks son internos y del modelo upstream en BF16; la cuantización puede afectar a la precisión y a la calibración, por lo que se recomienda evaluar el archivo elegido con datos representativos del caso de uso.
-- Las filas de test de BEV y las derivadas de Mind2Web se incluyeron en el entrenamiento del modelo upstream, por lo que no sirven para afirmaciones de generalización no contaminada.
-- La precisión en la familia de texto es notablemente inferior (66,57 %) que en las familias visuales (GUI 95,54 %, robótica 92,67 %).
-- Riesgo de sesgo de posición en la selección de opciones; el autor recomienda barajar el orden de candidatos y revertir el mapeo.
-- Para decisiones de un solo forward, el autor recomienda mantener el modo thinking desactivado.
-- El soporte de imágenes depende de que la build de llama.cpp u Ollama soporte la arquitectura y el proyector multimodal; puede fallar en versiones no actualizadas.
-- Es una conversión comunitaria, no el checkpoint original; para pesos originales y detalles completos de entrenamiento debe usarse el repositorio upstream.
-- No se han documentado sesgos específicos ni tasas de alucinación en la información disponible.
+- El propio publicador de la conversión GGUF declara que no usaría estos cuantizados en producción y los describe como un experimento.
+- Los modelos de decisión pequeños tienen dificultades con visión según el publicador, en comparación con alternativas como D1 o Clef-flash.
+- La precisión en la familia de texto es notablemente inferior (66,57 %) que en GUI, VQA o robótica (por encima del 91 %).
+- Riesgo de sesgo de posición en la selección de opciones; la model card recomienda barajar el orden de las candidatas y revertir el mapeo.
+- Las etiquetas de razonamiento (etiquetas think) deben mantenerse desactivadas para puntuación de decisión de un solo paso; el formato de chat y la sintaxis de imagen pueden variar según la build de llama.cpp.
+- La cuantización puede degradar la precisión y la calibración respecto al BF16; hay que evaluar el archivo concreto con datos propios.
+- Las filas de test de BEV y las derivadas de Mind2Web se incluyeron en el entrenamiento del upstream, por lo que los resultados reportados no son una medida limpia de generalización.
+- Idioma limitado al inglés.
+- Licencia no disponible en los metadatos del repositorio GGUF; hay que consultar el repositorio upstream para las notas de licencia del modelo fuente.
+- La importación en Ollama y el manejo de imágenes pueden variar según versión y empaquetado; el estado probado no garantiza todas las builds.
+- El proyector de visión no se cuantiza al cuantizar el modelo de lenguaje y debe cargarse por separado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/nikolaus714/Jev-Vision-2B-GGUF
-- Modelo base (upstream): https://huggingface.co/IntelligenceLab/Jev-Vision-2B
-- Modelo Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Ollama: https://ollama.com
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo upstream: https://huggingface.co/IntelligenceLab/Jev-Vision-2B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

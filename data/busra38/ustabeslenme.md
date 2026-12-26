@@ -2,84 +2,82 @@
 
 ## Resumen
 
-`busra38/ustabeslenme` es un ajuste fino (fine-tuning) del modelo Llama 3.1 8B en su variante cuantizada a 4 bits de Unsloth (`unsloth/Llama-3.1-8B-unsloth-bnb-4bit`), publicado por el usuario busra38 en Hugging Face. El repositorio contiene pesos en formato safetensors, está etiquetado como `text-generation` y se distribuye bajo licencia Apache 2.0. El entrenamiento se realizó con Unsloth y la librería TRL de Hugging Face, según indica la propia model card.
+ustabeslenme es un ajuste fino (fine-tuning) del modelo Llama-3.1-8B distribuido por el usuario busra38 en Hugging Face. El modelo parte del checkpoint cuantizado en 4 bits unsloth/Llama-3.1-8B-unsloth-bnb-4bit y se ha entrenado y convertido al formato GGUF mediante Unsloth, una herramienta que acelera el ajuste fino y la conversion de pesos para su uso con llama.cpp. El repositorio incluye pesos en safetensors y una unica variante GGUF lista para ejecutar con llama-cli.
 
-El modelo hereda la arquitectura Transformer decoder-only de Llama 3.1 8B, con aproximadamente 8.000 millones de parámetros y una ventana de contexto de 128.000 tokens (según las especificaciones del modelo base). El ajuste se ha realizado sobre una base cuantizada en 4 bits mediante bitsandbytes, lo que reduce el tamaño del repositorio a 6,0 GB. La model card no detalla el dataset, el número de pasos de entrenamiento ni el propósito específico del ajuste, más allá de la etiqueta `ustabeslenme` (que sugiere un uso relacionado con nutrición o alimentación en turco, aunque no se confirma en la documentación).
+La relevancia principal del modelo es practica: ofrece un Llama 3.1 8B ajustado y empaquetado para inferencia local en formato GGUF Q4_K_M, compatible con llama.cpp y con soporte de la plantilla Jinja mediante la bandera --jinja. La licencia declarada es Apache 2.0, lo que permite uso comercial sin restricciones adicionales segun los terminos de la propia licencia.
 
-Su relevancia es limitada: se trata de un modelo experimental con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentación técnica detallada. Resulta útil principalmente como ejemplo de flujo de trabajo de fine-tuning con Unsloth sobre Llama 3.1 8B cuantizado, o como base para experimentos que requieran un modelo ligero en inglés.
+No se dispone de informacion detallada sobre el dataset de ajuste fino, la naturaleza del dominio para el que fue entrenado ni los parametros exactos del proceso, mas alla de que la arquitectura subyacente corresponde a Llama 3.1 8B con 8.000 millones de parametros y 128.000 tokens de longitud de contexto, segun las especificaciones publicas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
-| Parametros totales | ~8.000 millones (heredados del modelo base; no verificado en el recuento del repo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens (según Llama 3.1 8B; no especificado en la model card) |
-| Tipos de cuantizacion | 4-bit (bitsandbytes) en el modelo base; pesos publicados en safetensors |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer decoder-only (Llama 3.1 8B) |
+| Parametros totales | 8.000 millones (segun modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128.000 tokens (segun modelo base) |
+| Tipos de cuantizacion | GGUF Q4_K_M disponible; repositorio en 8-bit (bnb-4bit base) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Llama-3.1-8B-unsloth-bnb-4bit`, una versión de Llama 3.1 8B cuantizada a 4 bits con bitsandbytes y preparada para entrenamiento eficiente con Unsloth. Llama 3.1 8B es un Transformer decoder-only denso con 8.000 millones de parámetros, atención con RoPE, GQA (Grouped Query Attention) y una ventana de contexto de 128.000 tokens. El ajuste fino se realizó con Unsloth y TRL, según la model card, con una eficiencia declarada de 2x más rápido que el entrenamiento estándar.
+La arquitectura heredada es la de Llama 3.1 8B, un transformer decoder-only con atencion con ventana deslizante y RoPE, entrenado originalmente con 15 billones de tokens. El modelo aqui presentado se construye sobre el checkpoint cuantizado en 4 bits de Unsloth (unsloth/Llama-3.1-8B-unsloth-bnb-4bit) y se ajusta con la libreria Unsloth, que segun la model card acelera el entrenamiento 2x.
 
-No se dispone de información sobre el dataset utilizado, el número de tokens de entrenamiento, la composición de los datos, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas propias del ajuste. La única indicación del propósito es el nombre del repositorio (`ustabeslenme`), que en turco podría traducirse como "sobre nutrición", pero no hay confirmación en la documentación.
+No se especifica el dataset de ajuste fino, el numero de tokens adicionales, ni si se aplicaron tecnicas de RLHF o DPO. La model card unicamente documenta el proceso de conversion a GGUF y proporciona instrucciones de uso con llama-cli. El nombre del modelo ("ustabeslenme") sugiere un proposito en turco, pero la informacion no lo confirma.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Llama 3.1 8B.
-- Razonamiento y respuesta a preguntas generales, en la medida en que el ajuste no haya degradado estas capacidades (no verificado).
-- Generación de código y matemáticas básicas, capacidades presentes en Llama 3.1 8B (no verificadas tras el ajuste).
-- Soporte de tool calling y function calling, heredado del modelo base (no verificado en el ajuste).
-- Capacidades multilingües limitadas al inglés según la etiqueta `language: en`; el modelo base soporta más idiomas, pero el ajuste no lo declara.
-- No se documentan capacidades especiales como modo thinking, visión o audio.
+- Generacion de texto autocompletiva y conversacional en el idioma ingles.
+- Razonamiento general y resolucion de tareas textuales, heredadas del modelo base Llama 3.1.
+- Posible soporte de tool calling y function calling (heredado de Llama 3.1, aunque no documentado en la model card).
+- Capacidades multilingues limitadas: el unico idioma declarado es el ingles.
+- Compatibilidad con llama.cpp y llama-cli para ejecucion local.
+- Soporte de plantilla Jinja mediante la bandera --jinja, segun la model card.
 
 ## Casos de uso
 
-- Experimentación con fine-tuning de Llama 3.1 8B en 4 bits: el modelo sirve como ejemplo reproducible de un flujo Unsloth + TRL sobre una base cuantizada, útil para desarrolladores que quieran replicar el proceso con sus propios datos.
-- Clasificación o generación de texto en inglés en entornos con recursos limitados: al estar cuantizado a 4 bits, puede desplegarse en GPU de consumo (por ejemplo, RTX 4090) para tareas de generación de texto de baja latencia.
-- Prototipado de asistentes conversacionales en inglés: el modelo puede gestionar conversaciones multi-turno aprovechando la ventana de contexto de 128.000 tokens del modelo base, aunque el ajuste no está documentado para este fin.
-- Evaluación de degradación tras cuantización: permite comparar el rendimiento del ajuste frente al modelo base cuantizado para medir el impacto del fine-tuning en tareas concretas.
-- Base para ajustes posteriores: al estar bajo licencia Apache 2.0 y en formato safetensors, puede servir como punto de partida para nuevos fine-tunings o para fusiones de modelos (model merging).
-- Investigación sobre sesgos y comportamiento de modelos ajustados con datos no documentados: útil para estudiar cómo un fine-tuning sin documentación afecta a las capacidades del modelo base.
+- Generacion de texto en local: el modelo puede ejecutarse en portatiles con GPU consumer mediante llama.cpp con cuantizacion Q4_K_M, sin necesidad de servicios en la nube.
+- Prototipado rapido de asistentes conversacionales en ingles: la integracion con llama-cli y --jinja permite experimentar con plantillas de chat sin infraestructura adicional.
+- Ajuste fino posterior en dominios especificos: al estar basado en Unsloth, el modelo puede volverse a entrenar rapidamente sobre tareas concretas manteniendo la compatibilidad GGUF.
+- Inferencia con cuantizacion reducida para edge computing: el GGUF Q4_K_M reduce los requisitos de memoria y permite desplegarse en dispositivos con 8-16 GB de VRAM.
+- Procesamiento de texto en pipelines batch de investigacion: aprovechando el contexto de 128.000 tokens del modelo base, puede emplearse en tareas de resumen o analisis de documentos largos.
+- Integracion en aplicaciones de escritorio basadas en llama.cpp: el formato nativo y la instruccion llama-cli simplifican la carga del modelo en herramientas de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~8.000 millones de parámetros en 4 bits, se estiman aproximadamente 5-6 GB de VRAM para los pesos, más overhead de contexto y activaciones (no verificado en el repo; el tamaño del repo es de 6,0 GB).
-- GPU recomendadas: RTX 4090 (24 GB), A100 (40/80 GB), H100 (80 GB) para inferencia con contexto largo; RTX 3090 o RTX 4080 también son viables para contextos moderados.
-- Cabe en GPU de consumo: sí, en GPU con al menos 8-12 GB de VRAM para contextos cortos (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090).
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta `text-generation-inference`), vLLM, llama.cpp y Ollama son compatibles con pesos Llama en safetensors o tras conversión a GGUF (no verificado para este repo concreto).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 5-6 GB para el GGUF Q4_K_M (WAG: la model card no especifica tamaños exactos pero esta es la estimacion tipica para Llama 8B en 4 bits).
+- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100 o H100 para altas cargas; tambien puede ejecutarse con llama.cpp en CPU.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM usando Q4_K_M.
+- Opciones de despliegue: llama.cpp (llama-cli -hf busra38/ustabeslenme --jinja), Ollama, y potencialmente vLLM o TGI con los pesos safetensors.
+- Latencia y throughput: no disponible.
+- Tamaño del repositorio: 10.9 GB, que sugiere la presencia de pesos safetensors en 8-bit junto al GGUF Q4_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| busra38/ustabeslenme | ~8B (4-bit) | 128K (heredado) | Apache 2.0 | Hugging Face | Fine-tuning sin documentar; 0 descargas |
-| meta-llama/Llama-3.1-8B | 8B | 128K | Llama 3.1 Community License | Hugging Face | Modelo base oficial; benchmarks publicados |
-| unsloth/Llama-3.1-8B-unsloth-bnb-4bit | 8B (4-bit) | 128K | Apache 2.0 | Hugging Face | Modelo base cuantizado usado para el ajuste |
-| Mistral-7B-v0.3 | 7B | 32K | Apache 2.0 | Hugging Face | Alternativa densa de tamaño similar, contexto menor |
+| busra38/ustabeslenme | 8.000 M (base Llama 3.1) | 128.000 | en | apache-2.0 | safetensors, GGUF |
+| unsloth/Llama-3.1-8B-unsloth-bnb-4bit | 8.000 M | 128.000 | en | apache-2.0 | safetensors |
+| Llama-3.1-8B (Meta) | 8.000 M | 128.000 | en | Llama 3.1 Community | safetensors |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento, el número de pasos ni el propósito del ajuste, lo que impide evaluar su calidad y sesgos.
-- Riesgo de alucinación inherente a los modelos de 8B; el ajuste no documenta mitigaciones.
-- El modelo está etiquetado solo en inglés (`en`); no se garantiza un buen rendimiento en otros idiomas, incluido el español.
-- La cuantización a 4 bits del modelo base puede degradar ligeramente el rendimiento respecto al modelo en precisión completa.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Llama 3.1 tiene su propia licencia (Llama 3.1 Community License) que puede aplicar restricciones adicionales; conviene revisar ambas.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
-- El nombre del repositorio sugiere un dominio concreto (nutrición en turco), pero el modelo solo declara inglés; posible desajuste entre propósito y datos.
-- No se han publicado benchmarks, por lo que no hay evidencia objetiva de su rendimiento frente al modelo base.
+- Sesgos: al derivar de Llama 3.1 8B, hereda los sesgos conocidos de ese modelo base (genero, raza, religion, etc.).
+- Riesgo de alucinacion: el ajuste fino sobre datos no documentados puede aumentar o reducir este riesgo sin que se pueda evaluar con la informacion disponible.
+- Limitaciones de idioma: solo se declara ingles; el comportamiento en castellano o turco no esta documentado.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar que los terminos de Llama 3.1 (Licencia Comunitaria) no impongan restricciones adicionales sobre el modelo base.
+- Model card escasa: no hay informacion sobre el dataset de ajuste ni evaluaciones; en produccion citica se recomienda validar el comportamiento en tareas concretas.
+- La cuantizacion Q4_K_M introduce perdida de precision frente a los pesos originales en FP16.
+- El modelo fue creado y actualizado el 23 de diciembre de 2026; no hay historial de mantenimiento ni versionado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/busra38/ustabeslenme
-- Modelo base: https://huggingface.co/unsloth/Llama-3.1-8B-unsloth-bnb-4bit
-- Unsloth (GitHub): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://huggingface.co/docs/trl
+- Modelo en Hugging Face: https://huggingface.co/busra38/ustabeslenme
+- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Modelo base cuantizado: https://huggingface.co/unsloth/Llama-3.1-8B-unsloth-bnb-4bit

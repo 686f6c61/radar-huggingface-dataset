@@ -2,55 +2,50 @@
 
 ## Resumen
 
-spellmtei es un modelo de corrección ortográfica y gramatical para meetei mayek (manipuri), un idioma de la familia tibetano-birmana hablado principalmente en Manipur, India, y escrito con el alfabeto meetei mayek. Lo desarrolla el usuario helloboyn como un ajuste fino (fine-tuning) de google/byt5-small, un modelo encoder-decoder basado en T5 que opera directamente sobre bytes en lugar de tokens de subpalabras. El resultado es un modelo text2text-generation especializado en normalizar texto manipuri con errores ortográficos.
+`helloboyn/spellmtei` es un modelo de correccion ortografica y gramatical para meetei mayek (manipuri, codigo de idioma `mni`), desarrollado por el usuario helloboyn. Se trata de un ajuste fino (fine-tuning) del modelo base `google/byt5-small`, con 299.637.760 parametros, lo que lo convierten en una propuesta ligera, apta para entornos con recursos limitados. El problema que resuelve es la normalizacion de texto en una lengua de bajos recursos: deteccion y correccion de erratas y de construcciones gramaticales incorrectas sin depender de una tokenizacion subword especifica del idioma. El modelo fue creado el 1 de diciembre de 2026 y actualizado el 20 de diciembre de 2026, con 6 descargas y 1 like en el Hub.
 
-El modelo cuenta con 299.637.760 parámetros y se distribuye en formato safetensors bajo licencia "other" y acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargarlo. Su relevancia radica en cubrir una lengua de bajos recursos con un enfoque byte-level, que evita los problemas de vocabulario fragmentado típicos de los tokenizadores entrenados en idiomas mayoritarios. La información pública disponible es muy limitada (4 descargas, 0 likes), por lo que muchos datos técnicos deben marcarse como no disponibles.
+ByT5 emplea una arquitectura encoder-decoder basada en Transformer con tokenizacion a nivel de bytes, lo que evita la necesidad de un vocabulario especifico para el alfabeto meetei mayek y permite manejar de forma robusta caracteres raros o errores tipograficos. El modelo se distribuye con acceso restringido (gated) en Hugging Face: es necesario aceptar las condiciones de uso antes de descargarlo. Su licencia Creative Commons Atribucion 4.0 permite uso comercial con atribucion, lo que lo hace atractivo para integrarlo en herramientas de procesamiento de texto en manipuri.
 
-Al estar basado en ByT5-small, hereda la arquitectura T5 estándar con encoder y decoder, sin tokenizador de subpalabras: procesa secuencias de bytes UTF-8. Esto lo hace robusto frente a errores tipográficos y variantes ortográficas, pero también implica secuencias más largas y mayor coste computacional por token de texto. El modelo está pensado exclusivamente para manipuri (código de idioma mni) y para la tarea de corrección, no como modelo generativo general.
+La relevancia actual del modelo radica en la escasez de herramientas de correccion automatica para lenguas indigenas de la India con alfabetos propios, como el meetei mayek. Un modelo de 300 millones de parametros que se ejecuta en CPU o en GPUs de consumo resulta practico para corregir y normalizar grandes volumenes de texto en entornos academicos, editoriales o de preservacion linguistica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5) con tokenización byte-level (ByT5) |
-| Parametros totales | 299.637.760 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ByT5-small soporta hasta 1024 bytes de entrada/salida en su configuración original; no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF publicadas) |
-| Idiomas soportados | mni (meetei mayek / manipuri) |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | safetensors |
-| Modelo base | google/byt5-small |
-| Tamano del repo | 1.2 GB |
-| Pipeline | text2text-generation / text-generation |
-| Acceso | gated (restringido) |
+| Arquitectura | Transformer encoder-decoder (ByT5), tokenizacion a nivel de bytes |
+| Parametros totales | 299.637.760 (~300 M) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no se listan versiones cuantizadas GGUF en la informacion disponible) |
+| Idiomas soportados | meetei mayek / manipuri (`mni`) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/byt5-small, una variante de T5 que sustituye el tokenizador de subpalabras por una codificación directa de bytes UTF-8. La arquitectura es un transformer encoder-decoder estándar con atención completa, adaptada para recibir y emitir secuencias de bytes. Esta elección es especialmente adecuada para lenguas de bajos recursos como el manipuri, porque elimina la dependencia de un vocabulario entrenado en corpus mayoritarios y permite representar cualquier carácter del alfabeto meetei mayek sin tokens desconocidos.
+El modelo parte de `google/byt5-small`, un encoder-decoder Transformer que representa el texto como secuencias de bytes UTF-8 en lugar de tokens subword. Esta eleccion es especialmente adecuada para el meetei mayek, cuyo rango Unicode puede quedar mal cubierto en tokenizadores BPE o SentencePiece entrenados mayoritariamente con lenguas con alfabeto latino o devanagari. Al trabajar a nivel de byte, el modelo no sufre de tokens desconocidos (UNK) y puede aprender a corregir errores sobre glifos individuales.
 
-No se dispone de información publicada sobre el volumen de datos de entrenamiento, la composición del corpus de ajuste fino, ni sobre si se aplicaron técnicas de RLHF, DPO u otras optimizaciones posteriores. Tampoco se documentan innovaciones técnicas adicionales más allá de la herencia byte-level de ByT5. El ajuste parece orientado a una tarea supervisada de corrección (texto erróneo como entrada, texto corregido como salida), pero los detalles del dataset no están disponibles.
+En cuanto al ajuste fino, la informacion disponible no detalla el numero de tokens de entrenamiento ni la composicion del dataset, ni si se utilizo RLHF o DPO. Las etiquetas indican las tareas `spelling-correction` y `grammatical-error-correction`, por lo que el ajuste fino se oriento a pares de texto corrupto y texto corregido. El pipeline declarado es `text-generation`, aunque la arquitectura ByT5 es `text2text-generation`.
 
 ## Capacidades
 
-- Corrección ortográfica de texto en meetei mayek (manipuri): recibe una frase con errores y devuelve la versión normalizada.
-- Corrección gramatical básica dentro de la misma tarea text2text.
-- Robustez frente a errores tipográficos gracias a la tokenización byte-level, que no falla ante caracteres fuera de vocabulario.
-- Generación de texto condicionada a la tarea de corrección (no es un modelo conversacional general).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking o razonamiento explícito: no disponible.
+- Correccion ortografica de texto en meetei mayek / manipuri.
+- Correccion de errores gramaticales en la misma lengua.
+- Generacion de texto text2text con arquitectura encoder-decoder.
+- Robustez frente a caracteres raros y errores tipograficos gracias a la tokenizacion a nivel de bytes.
+- Integracion con la libreria `transformers` y con `text-generation-inference` (endpoints compatibles).
+- No dispone de soporte de tool calling, agentes, vision ni audio.
+- No hay capacidad declarada de razonamiento multi-paso, modo thinking ni multilingue fuera del codigo `mni`.
 
 ## Casos de uso
 
-- Normalización de corpus en manipuri: antes de entrenar otros modelos o construir índices de búsqueda, se pasa el texto por spellmtei para eliminar variantes ortográficas y errores tipográficos, mejorando la calidad del dataset.
-- Edición y publicación de contenido en meetei mayek: revisión automática de artículos, blogs o documentos antes de su publicación, reduciendo erratas en un idioma con escasa cobertura de correctores comerciales.
-- Preprocesado en pipelines de OCR: tras digitalizar documentos en escritura meetei mayek, el modelo corrige los errores de reconocimiento de caracteres antes de almacenar el texto.
-- Herramientas de escritura para hablantes nativos: integración en editores o correctores de texto que ofrezcan sugerencias de normalización en manipuri, un nicho prácticamente sin herramientas disponibles.
-- Investigación lingüística: generación de pares erróneo-corregido para estudiar patrones ortográficos del manipuri y evaluar la variabilidad de la escritura meetei mayek.
-- Enseñanza del idioma: apoyo a estudiantes que cometen errores ortográficos, mostrando la forma correcta de una frase mediante la salida del modelo.
-- Limpieza de datos para proyectos de traducción automática: normalizar el lado manipuri de corpus paralelos antes de entrenar sistemas de traducción.
+- Normalizacion de corpus para investigacion linguistica en manipuri: dado que ByT5 opera sobre bytes, el modelo puede limpiar grandes colecciones de textos digitalizados con erratas de OCR o de transcripcion, facilitando la construccion de corpus de alta calidad para estudios linguisticos o para entrenar otros modelos.
+- Correccion de textos editoriales y periodicos en meetei mayek: los editores pueden pasar borradores por el modelo para detectar errores ortograficos y gramaticales antes de la publicacion; su tamano de 300 M permite procesar volumenes elevados en una estacion de trabajo.
+- Preprocesado de entradas para pipelines de NLP descendentes: al normalizar la ortografia antes de tareas de traduccion, clasificacion o analisis de sentimiento en manipuri, se reduce la dispersion del vocabulario y se mejora la consistencia de los resultados.
+- Herramientas de escritura para usuarios finales: el modelo puede integrarse en un corrector ortografico interactivo o en un editor de texto con verificacion en tiempo real, aprovechando su bajo coste de inferencia en GPU de consumo o incluso CPU.
+- Digitalizacion y preservacion linguistica: bibliotecas y archivos pueden ejecutar correccion masiva de textos historicos en meetei mayek para hacerlos buscables y legibles, contribuyendo a la preservacion de una lengua con recursos digitales escasos.
+- Generacion de datos de entrenamiento aumentados: el modelo puede producir correcciones de pares ruido-texto limpio que sirvan para entrenar o validar otros sistemas de correccion ortografica para idiomas indigenas con problemas similares.
+- Formacion y asistencia en el aula: instituciones educativas que ensenan manipuri podrian usar el modelo para detectar errores frecuentes en ejercicios de estudiantes y ofrecer retroalimentacion automatica.
 
 ## Benchmarks y rendimiento
 
@@ -58,39 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos, más memoria para activaciones y caché; en la práctica, 2-3 GB.
-- VRAM estimada en fp16/bf16: alrededor de 0,6 GB para pesos; 1,5-2 GB con activaciones para secuencias cortas.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (PyTorch), text-generation-inference (el repo es endpoints_compatible), y potencialmente llama.cpp/Ollama si se generan conversiones GGUF (no publicadas).
-- Latencia y throughput estimados: no disponibles; por el tamaño (300M parámetros) y la tokenización byte-level, se espera una latencia de decenas de milisegundos por frase corta en GPU de consumo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos, por lo que unos 2 GB incluyendo activaciones y overhead del runtime.
+- En fp16 o bf16: alrededor de 0,6 GB para pesos, apto para cualquier GPU con 2 GB o mas.
+- GPU recomendadas: se ejecuta en RTX 3090, RTX 4090, A100, H100 y cualquier GPU de gama media (T4, L4, RTX 3060) sin problema por su tamano reducido.
+- Cabe en GPU de consumo y tambien en CPU con latencias aceptables para lotes pequenos.
+- Opciones de despliegue: `transformers` (PyTorch), `text-generation-inference` (endpoints compatibles), `onnxruntime` si se exporta a ONNX; no se lista una version GGUF en la informacion disponible, por lo que llama.cpp u Ollama requeririan conversion previa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| helloboyn/spellmtei | 299,6 M | no disponible | mni | other (gated) | Hugging Face, acceso restringido |
-| google/byt5-small | 299,6 M | 1024 bytes | multilingüe (byte-level) | Apache 2.0 | Hugging Face, abierto |
-| google/mt5-small | 300 M | 512 tokens | multilingüe (incluye mni parcialmente) | Apache 2.0 | Hugging Face, abierto |
-| google/t5-small | 60 M | 512 tokens | inglés principalmente | Apache 2.0 | Hugging Face, abierto |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| helloboyn/spellmtei | ~300 M | no disponible | CC BY 4.0 | Correccion ortografica y gramatical en meetei mayek |
+| google/byt5-small | ~300 M | no disponible | Apache 2.0 | Modelo base multilingue byte-level; no especializado en correccion |
+| google/mt5-small | ~300 M | no disponible | Apache 2.0 | Modelo base multilingue con tokenizador subword; no cubre bien meetei mayek |
+| Modelos de correccion ortografica para lenguas indigenas | no disponible | no disponible | no disponible | no disponible |
 
-La comparación más directa es con byt5-small, del que hereda arquitectura y tamaño; la diferencia es el ajuste específico para corrección en manipuri. Frente a mt5-small, la ventaja del enfoque byte-level es la cobertura completa del alfabeto meetei mayek sin tokens desconocidos, a costa de secuencias más largas. No hay datos de rendimiento comparativo publicados.
+No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar las condiciones del autor en Hugging Face antes de descargar los pesos; no es un modelo de uso inmediato.
-- Licencia "other" sin texto detallado disponible: no se puede confirmar si se permite uso comercial; hay que revisar las condiciones del repositorio antes de integrarlo en producción.
-- Especialización estrecha: está entrenado para corrección en manipuri; su uso como generador de texto general producirá resultados pobres.
-- Riesgo de alucinación: como todo modelo generativo, puede reescribir frases más allá de la corrección ortográfica o introducir cambios no deseados; conviene validar las salidas en tareas críticas.
-- Sesgos: no documentados, pero al derivar de un modelo entrenado mayoritariamente con datos multilingües, puede reflejar sesgos de esos corpus.
-- Cobertura limitada a un solo idioma y a la escritura meetei mayek; no se ha verificado su comportamiento con variantes dialectales o con texto en alfabeto bengalí usado también para manipuri.
-- Sin benchmarks publicados ni documentación de entrenamiento: difícil evaluar su calidad objetiva antes de probarlo.
-- Tokenización byte-level: secuencias de entrada y salida más largas que con tokenizadores de subpalabras, lo que puede limitar la longitud práctica de las frases corregidas.
-- Comunidad muy pequeña (4 descargas, 0 likes): sin validación externa ni mantenimiento conocido.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre un corpus limitado de manipuri, puede sobrerrepresentar variantes ortograficas de una region o de un estilo concreto.
+- Riesgo de alucinacion: al ser un modelo generativo text2text, puede producir correcciones plausibles pero incorrectas, especialmente en palabras poco frecuentes o en nombres propios; se recomienda revision humana en produccion.
+- Limitaciones de idioma: solo cubre el codigo `mni` (meetei mayek / manipuri); no esta validado para otras lenguas ni para el manipuri escrito en alfabeto bengali.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial y modificacion, pero exige atribucion al autor y compartir la licencia en obras derivadas.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede anadir friccion en despliegues automatizados.
+- Documentacion escasa: no se detallan la longitud de contexto, los datos de entrenamiento ni las metricas de evaluacion, lo que dificulta justificar su uso en entornos regulados.
+- Licencia y autor: el modelo procede de un usuario individual con pocas descargas e interacciones, por lo que no cuenta con el respaldo de un equipo de investigacion consolidado.
+- Caveat de produccion: el pipeline declarado (`text-generation`) no coincide con la arquitectura ByT5 (`text2text-generation`); conviene verificar la configuracion al cargarlo con `transformers`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/helloboyn/spellmtei
-- Modelo base google/byt5-small: https://huggingface.co/google/byt5-small
-- Paper de ByT5 (Xue et al., 2021): https://arxiv.org/abs/2105.13626
-- Paper de T5 (Raffel et al., 2019): https://arxiv.org/abs/1910.10683
+- Modelo base: https://huggingface.co/google/byt5-small

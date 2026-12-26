@@ -5,7 +5,7 @@
   "author": "karthikeya1212",
   "url": "https://huggingface.co/karthikeya1212/adaption_quantum_mutation_diagnosis_q",
   "created_at": "2026-12-16T12:32:15.000Z",
-  "updated_at": "2026-12-17T02:14:00.000Z",
+  "updated_at": "2026-12-26T01:04:29.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

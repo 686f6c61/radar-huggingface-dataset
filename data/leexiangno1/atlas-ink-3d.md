@@ -2,94 +2,106 @@
 
 ## Resumen
 
-AtlasInk3D v1 es un paquete de pesos y configuracion de inferencia publicado bajo licencia MIT por el usuario LeeXiangNO1, orientado a la deteccion de tinta en 3D sobre los rollos carbonizados de Herculano mediante tomografia sincrotron. No es un modelo de lenguaje: es un sistema de vision 3D compuesto por una red de topologia y modelo de valles (`atlas_topo_net_v1.safetensors`) y cinco lectores de mascara de pelado de la segunda ola (`m6_raw`, `w2_m4pu_ep02`, `w2_arg_ep02`, `w2_rv3_ep08`, `w2_v4pu_ep04`, en formato `.pth`).
+TriGeoInk3D v2 es un conjunto de pesos y modelos de detección de tinta 3D para el Vesuvius Challenge, la competición de lectura de rollos de papiro carbonizados de Herculano mediante tomografía de sincrotrón. Lo publica el usuario LeeXiangNO1 bajo licencia MIT y comprende tanto los modelos de inferencia (red de topología, lectores volumétricos y lectores planos) como volúmenes Zarr OME-NGFF listos para su visualización en VC3D. El lanzamiento incluye además informes de verificación, manifiestos SHA-256 y un registro de auditoría de regiones de entrenamiento.
 
-El paquete se presenta como la entrega oficial de pesos abiertos para el Vesuvius Challenge (premio de 150.000 USD de deteccion de tinta 3D) y declara cumplimiento estricto con restricciones del concurso: uso exclusivo de recortes locales de hasta 2,50 mm (`256³`), sin mallas externas, sin entrenamiento con el tercio superior reservado de GP, sin escaneos secundarios y sin fugas de evaluacion.
+El paquete se organiza en torno a tres modos de inferencia (`peel`, `dual` y `trigeo`), con una arquitectura de dos etapas: un modelo de topología y valles entre láminas (`atlas_topo_net_v1.safetensors`) y varios lectores de tinta. El lector limpio principal, `atlas_reader_v5_mit_v2.pth`, es un `VolumetricReader + AutoFocus(16)` de 21 capas y 29,02 M de parámetros entrenado desde cero sin pesos con licencia CC-BY-NC. El modelo ha sido renombrado desde `AtlasInk3D` para evitar confusión con los modelos `atlas` / `atlas-mini` de Qual.
 
-Su relevancia actual es acotada pero especifica: ofrece una linea base reproducible y verificable (manifiesto SHA-256 y registro de 605 regiones de entrenamiento) para investigadores que trabajan en reconstruccion de patrimonio cultural, procesado de CT de alta resolucion y segmentacion volumetrica con modelos de vision 3D. El repositorio ocupa 1,4 GB.
+Es relevante ahora porque el autor reporta resultados en el benchmark `eval_p0` de 20 recortes reservados que superan a la referencia privada `v2.8` en las métricas de lockbox ciego (`ROC 0.8402` frente a `0.7431`) manteniendo una tasa de falsos positivos nula en la región en blanco `PHerc0800_blank`, todo con pesos 100 % MIT y sin mallas externas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales de vision 3D en PyTorch: modelo de topologia y valles (stage 1) mas cinco lectores de mascara de pelado |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de vision 3D, no de texto); entrada volumetrica de recortes de 256³ |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Pipeline de dos etapas: red de topología 3D (`atlas_topo_net_v1`) + lector volumétrico 21 capas con `AutoFocus(16)` (`atlas_reader_v5_mit_v2.pth`); lectores planos de paridad de máscara de peel en 5 linajes |
+| Parámetros totales | 29,02 M en el lector limpio principal; no disponible para el resto de componentes |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada basada en recortes 3D de `256³` voxeles (máximo local `<= 2,50 mm`) |
+| Tipos de cuantización | no disponible; pesos en precisión nativa (safetensors / PyTorch `.pth`) |
+| Idiomas soportados | no aplica (modelo de visión 3D, no de lenguaje); se evalúa sobre letras griegas en rollos de Herculano |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`atlas_topo_net_v1.safetensors`) y PyTorch `.pth` (cinco lectores) |
+| Formato de pesos | `safetensors` (`atlas_topo_net_v1.safetensors`), PyTorch `.pth` (lectores), OME-NGFF v0.4 Zarr `uint8` (volúmenes 3D) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna de las redes (capas, bloques, atencion o convoluciones 3D). Se sabe que el sistema se organiza en dos etapas: una primera etapa de topologia quirurgica y modelo de valles (`atlas_topo_net_v1`) y una segunda etapa formada por cinco lectores de paridad de mascara de pelado pertenecientes a cinco linajes distintos de la "Wave-2". La entrada son recortes volumetricos de 256³ correspondientes a regiones locales de hasta 2,50 mm, obtenidos de tomografia sincrotron de los rollos de Herculano.
+El sistema combina una fase de segmentación geométrica y una fase de lectura de tinta. La primera, `atlas_topo_net_v1`, modela la topología de las láminas de papiro y los valles entre ellas, con el objetivo de aislar correctamente las superficies antes de leer la tinta. La segunda emplea `atlas_reader_v5_mit_v2.pth`, un lector volumétrico de 21 capas con `AutoFocus(16)` (29,02 M de parámetros) que consume los recortes 3D y produce mapas de probabilidad de tinta. Adicionalmente se distribuyen cinco lectores planos de paridad de máscara de peel (`m6_raw`, `w2_m4pu_ep02`, `w2_arg_ep02`, `w2_rv3_ep08`, `w2_v4pu_ep04`) que corresponden a otros tantos linajes de entrenamiento.
 
-El entrenamiento se documenta mediante un registro de auditoria de 605 filas (`training_regions.csv`) que enumera las regiones empleadas. La model card afirma explicitamente que no se usaron mallas externas, escaneos secundarios, checkpoints privados de terceros ni el tercio superior reservado de GP, y que no hay fugas de evaluacion. No se indica el numero de tokens, el volumen de datos de entrenamiento en vóxeles, ni si se aplicaron tecnicas de refinamiento como RLHF o DPO (no aplicables en este dominio). Tampoco se describe ninguna innovacion como decodificacion especulativa o atencion lineal.
+Según la model card, el entrenamiento cumple restricciones estrictas de procedencia: solo regiones locales `<= 2,50 mm` con recortes `256³`, sin mallas externas, sin usar el tercio superior reservado para entrenamiento GP, sin escaneos secundarios, sin fugas de evaluación y sin checkpoints privados (`sf3`/`v2.8`) ni de terceros con licencia CC-BY-NC. El archivo `training_regions.csv` documenta 605 filas de auditoría de regiones. Se reporta además una verificación de localidad frente a mutaciones del exterior con `max |u8_diff| = 0`. No se especifican en la información disponible el número total de tokens o vóxeles de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de refuerzo o preferencia como RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de tinta en volumenes 3D procedentes de tomografia sincrotron de rollos carbonizados.
-- Segmentacion de superficies y modelado de valles topologicos sobre recortes de 256³.
-- Inferencia zero-shot sobre recortes no vistos del conjunto `eval_p0` (20 recortes retenidos).
-- Produccion de mapas de probabilidad de tinta evaluables con metricas ROC y PR.
-- Control de falsos positivos en regiones en blanco (por ejemplo, `PHerc0800_blank`).
-- Verificacion de integridad de pesos mediante manifiesto SHA-256.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
-- No dispone de modo de razonamiento extendido, vision 2D generica ni audio.
+- Detección de tinta en volúmenes 3D de tomografía de sincrotrón de rollos de papiro carbonizados.
+- Segmentación de topología: separación de láminas y localización de valles entre hojas de papiro.
+- Lectura de caracteres griegos sobre superficies ya segmentadas (evaluado sobre `PHerc0211` con `ROC 0.9973` y correlación de Pearson `0,9013` frente al oráculo `reader-v4`).
+- Tres modos de inferencia: `peel`, `dual` (dos ramas) y `trigeo` (configuración principal, de tres geometrías más Vol3D).
+- Inferencia local con ventana máxima de `2,50 mm` (`256³` vóxeles), sin dependencias de mallas externas.
+- Exportación de volúmenes de tinta en OME-NGFF v0.4 Zarr `uint8` de `384³` (volúmenes ya incluidos para `PHerc0211` y `PHerc1447 w058`).
+- Sin soporte de *tool calling*, agentes, visión 2D genérica, audio ni generación de texto: el modelo es específico de visión 3D científica.
 
 ## Casos de uso
 
-- Reconstruccion de texto en rollos de Herculano: el modelo se aplica sobre recortes de 256³ de tomografia sincrotron para generar mapas de probabilidad de tinta que despues se proyectan sobre la superficie del papiro y se pasan a un pipeline de lectura epigrafica.
-- Investigacion academica en patrimonio cultural: sirve como linea base reproducible (MIT, con manifiesto SHA-256 y registro de 605 regiones) para comparar nuevos metodos de deteccion de tinta 3D sin depender de checkpoints privados.
-- Validacion de pipelines de CT de alta resolucion: los recortes de hasta 2,50 mm permiten comprobar la calidad de la reconstruccion volumetrica antes de escalar a volumenes completos.
-- Deteccion de falsos positivos en zonas en blanco: la metrica `PHerc0800_blank` (maximo 0,259 y 0,0000 % por encima de 0,35 %) permite calibrar umbrales en regiones sin tinta conocida.
-- Auditoria de cumplimiento en competiciones: el registro `training_regions.csv` y el manifiesto SHA-256 facilitan demostrar que un envio respeta las reglas de un concurso (sin mallas externas, sin escaneos secundarios, sin fugas de evaluacion).
-- Desarrollo de herramientas de segmentacion volumetrica: los cinco lectores de mascara de pelado pueden reutilizarse como componentes de ensemble o como referencia para entrenar modelos propios de segmentacion de superficies en volumenes 3D.
-- Reproducibilidad de resultados publicados: la configuracion portable `atlas_ink_3d_v1.json` permite replicar las metricas de la tabla de benchmarks en un entorno local con PyTorch.
+- Lectura de rollos del Vesuvius Challenge: aplicar los modos `peel`, `dual` o `trigeo` sobre recortes `256³` de los escaneos de sincrotrón para generar mapas de probabilidad de tinta antes de entrenar o evaluar clasificadores de caracteres.
+- Integración en pipelines de VC3D: consumir los Zarr OME-NGFF `uint8` de `384³` exportados por el modelo para visualizar y anotar segmentos de texto griego sin reentrenar lectores propios.
+- Reproducción de resultados con pesos abiertos: emplear los lectores MIT y el `configs/trigeo_ink_3d_v2.json` para replicar el benchmark `eval_p0` de 20 recortes reservados y verificar las métricas reportadas contra la referencia privada `v2.8`.
+- Investigación sobre segmentación de láminas: usar `atlas_topo_net_v1.safetensors` como modelo independiente para separar hojas de papiro y localizar valles entre ellas en volúmenes de tomografía de cualquier colección.
+- Validación de procedencia de datos: utilizar `training_regions.csv` (605 filas), `WEIGHTS_SHA256_MANIFEST.json` y `THIRD_PARTY_NOTICES.md` para auditar que un pipeline de entrenamiento no ha tocado las regiones reservadas del tercio superior ni escaneos secundarios.
+- Docencia y formación en visión 3D científica: emplear el repo de 4,4 GB con pesos, configuraciones y volúmenes de ejemplo (`PHerc0211_lower23`, `PHerc1447_lower23`) para enseñar detección de tinta 3D y el formato OME-NGFF sin depender de pesos con licencia CC-BY-NC.
+- Desarrollo de lectores de tinta alternativos: partir de los lectores planos de los cinco linajes (`m6_raw`, `w2_m4pu_ep02`, `w2_arg_ep02`, `w2_rv3_ep08`, `w2_v4pu_ep04`) para comparar estrategias de *peel mask parity* bajo licencia MIT.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot sobre `eval_p0` (20 recortes retenidos), segun la model card:
+Resultados reportados en el benchmark `eval_p0` sobre 20 recortes reservados (métricas ROC / PR):
 
-| Metrica | Stock `v2.8` (privado `sf3`) | Fixed `v2.8` (`NoVersoFlip`) | AtlasInk3D v1 (MIT, sin `sf3`) |
-|---|---:|---:|---:|
-| Legacy 7-Seg (ROC / PR) | 0,8753 / 0,8977 | 0,8753 / 0,8977 | 0,8840 / 0,9060 |
-| Blind Lockbox 12 (ROC / PR) | 0,7431 / 0,7280 | 0,7855 / 0,7814 | 0,8049 / 0,7988 |
-| Exact `d0` Surface (ROC / PR) | 0,7412 / 0,7273 | 0,7830 / 0,7800 | 0,8037 / 0,7987 |
-| Off-Sheet `bleed35` (menor es mejor) | 0,788 | 0,788 | 0,769 |
-| `PHerc0800_blank` (max / >0,35 %) | 0,256 / 0,0000 % | 0,256 / 0,0000 % | 0,259 / 0,0000 % |
+| Método | Pesos privados / CC-BY-NC | Legacy 7-Seg (ROC / PR) | Blind Lockbox 12 (ROC / PR) | Exact `d0` (ROC / PR) | `bleed35` ↓ | `PHerc0800_blank` (máx. / >0,35 %) ↓ |
+|---|:---:|---:|---:|---:|---:|---:|
+| `v2.8` Stock Reference (`verso_flip=True`) | Sí | 0,8753 / 0,8977 | 0,7431 / 0,7280 | 0,7412 / 0,7273 | 0,788 | 0,256 / 0,0000 % |
+| `v2.8` Fixed Upper Bound (`S0_NoVersoFlip`) | Sí | 0,8753 / 0,8977 | 0,7855 / 0,7814 | 0,7830 / 0,7800 | 0,788 | 0,256 / 0,0000 % |
+| `yupengtang/vesuvius-3d-ink` | No (MIT `argus-v3`) | 0,8531 / 0,8824 | 0,7965 / 0,8004 | 0,7954 / 0,7984 | 0,938 | 0,948 / 12,4685 % |
+| `TriGeoInk3D v1` | No (100 % MIT) | 0,8840 / 0,9060 | 0,8049 / 0,7988 | 0,8037 / 0,7987 | 0,769 | 0,259 / 0,0000 % |
+| `TriGeoInk3D v2 --mode peel` | No (100 % MIT) | 0,8864 / 0,9087 | 0,8122 / 0,8102 | 0,8113 / 0,8098 | 0,763 | 0,329 / 0,0000 % |
+| `TriGeoInk3D v2 --mode dual` | No (100 % MIT) | 0,8833 / 0,9039 | 0,8381 / 0,8354 | 0,8379 / 0,8351 | 0,838 | 0,312 / 0,0000 % |
+| `TriGeoInk3D v2 --mode trigeo` (principal) | No (100 % MIT) | 0,8824 / 0,9029 | 0,8402 / 0,8349 | 0,8398 / 0,8349 | 0,837 | 0,321 / 0,0000 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, comparativas con modelos de vision 3D genericos) en la informacion disponible.
+Evaluación ciega sobre el rollo no visto `PHerc0211` (letras griegas, cero píxeles de entrenamiento, sin entrada de malla), contra el oráculo `reader-v4` en `20261028201525-crop1711-lines123-v9` (`z=[7744, 8128)`, `valid = 91,3 %`):
+
+| Modelo | ROC | PR | Pearson r | Spearman ρ |
+|---|---:|---:|---:|---:|
+| `TriGeoInk3D v1` | 0,9965 | 0,9968 | 0,8939 | 0,8544 |
+| `TriGeoInk3D v2` | 0,9973 | 0,9973 | 0,9013 | 0,8670 |
+
+No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K u equivalentes) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio pesa 1,4 GB, lo que da una cota inferior del espacio en disco necesario; la VRAM depende del tamano real de las redes, no indicado.
-- GPU recomendadas: no disponible. Al tratarse de inferencia sobre volumenes 256³ en PyTorch, se requiere una GPU con memoria suficiente para tensores 3D; no se especifica modelo concreto (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: inferencia local con PyTorch y la configuracion `atlas_ink_3d_v1.json`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision 3D).
-- Latencia y throughput: no disponibles.
+No disponible en la información proporcionada para la mayoría de apartados. Se detalla lo que sí consta:
+
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas (A100, H100, RTX 4090, etc.): no disponible.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el stack declarado es PyTorch (tag `pytorch`), con configuraciones portables en `configs/trigeo_ink_3d_v2.json`.
+- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio en Hugging Face: 4,4 GB, por lo que conviene reservar espacio en disco suficiente para los pesos, los dos volúmenes Zarr `384³` y los informes de verificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento (Blind Lockbox 12, ROC / PR) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AtlasInk3D v1 | no disponible | recortes 256³ | 0,8049 / 0,7988 | MIT | publico (Hugging Face) |
-| Stock `v2.8` (privado `sf3`) | no disponible | recortes 256³ | 0,7431 / 0,7280 | no disponible (privado) | no disponible |
-| Fixed `v2.8` (`NoVersoFlip`) | no disponible | recortes 256³ | 0,7855 / 0,7814 | no disponible | no disponible |
-
-No se dispone de comparativas con otros modelos de deteccion de tinta 3D ajenos al Vesuvius Challenge en la informacion proporcionada.
+| Modelo | Licencia | Parámetros | Contexto / entrada | ROC (Lockbox 12) | PR (Lockbox 12) | Disponibilidad |
+|---|---|---:|---|---:|---:|---|
+| `TriGeoInk3D v2 --mode trigeo` | MIT | 29,02 M (lector principal) | `256³` vóxeles, local `<= 2,50 mm` | 0,8402 | 0,8349 | Público en Hugging Face |
+| `TriGeoInk3D v2 --mode peel` | MIT | 29,02 M (lector principal) | `256³` vóxeles, local `<= 2,50 mm` | 0,8122 | 0,8102 | Público en Hugging Face |
+| `TriGeoInk3D v1` | MIT | no disponible | `256³` vóxeles | 0,8049 | 0,7988 | Público en Hugging Face (versión anterior) |
+| `yupengtang/vesuvius-3d-ink` | MIT (`argus-v3`) | no disponible | no disponible | 0,7965 | 0,8004 | Público (algoritmo exacto reportado) |
+| `v2.8` Stock Reference | Privada (`sf3`, `v7`) | no disponible | no disponible | 0,7431 | 0,7280 | No distribuible; pesos privados |
+| `v2.8` Fixed Upper Bound | Privada (`sf3`, `v7`) | no disponible | no disponible | 0,7855 | 0,7814 | No distribuible; pesos privados |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al operar sobre tomografia sincrotron de rollos de Herculano, el rendimiento fuera de ese dominio (otros materiales, otras resoluciones de CT) no esta documentado.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos de tinta en regiones sin tinta; la metrica `PHerc0800_blank` (max 0,259, 0,0000 % > 0,35 %) acota ese riesgo en el conjunto de evaluacion.
-- Limitaciones de contexto o idioma: la entrada esta restringida a recortes locales de hasta 2,50 mm (256³); no se documenta el comportamiento sobre volumenes completos ni sobre escalas distintas.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificacion con atribucion; el aviso de copyright y la licencia deben conservarse.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se indica pipeline en Hugging Face; se recomienda validar los pesos con `WEIGHTS_SHA256_MANIFEST.json` antes de desplegar. No se documentan requisitos de VRAM ni latencias, por lo que el dimensionamiento en produccion debe medirse localmente.
+- Sesgos conocidos: no se documentan en la información disponible; el alcance del entrenamiento se restringe a regiones locales `<= 2,50 mm` de escaneos de sincrotrón de rollos de Herculano, por lo que la generalización fuera de ese dominio (otros materiales, otros escáneres, otras resoluciones) no está verificada.
+- Riesgo de alucinación: al tratarse de un modelo de segmentación de tinta sobre superficies de papiro, no se reporta alucinación de texto; no obstante, la lectura final de caracteres requiere un clasificador o un intérprete humano, y las métricas reportadas se calculan contra el oráculo `reader-v4`, no contra transcripción filológica independiente.
+- Limitaciones de contexto o idioma: la ventana es espacial (`256³` vóxeles, `<= 2,50 mm` por lado). Solo se evalúa sobre escritura griega en `PHerc0211` y `PHerc1447 w058`; el comportamiento sobre otros alfabetos o idiomas no está documentado.
+- Restricciones de licencia: la licencia MIT cubre los pesos, configuraciones y volúmenes Zarr distribuidos; algunos modelos de la propia comparativa (`v2.8`) son privados o CC-BY-NC y no se incluyen. Cualquier usuario debe comprobar en `THIRD_PARTY_NOTICES.md` que su pipeline no arrastra checkpoints CC-BY-NC.
+- Caveats de producción: el repositorio lleva solo dos días desde su última actualización y cuenta con 0 descargas y 0 *likes* en el momento de redactar; conviene verificar de forma independiente las métricas publicadas mediante `v2_live_standalone_20crop_report.json`, `pherc0211_blind_showcase_stats.json` y `WEIGHTS_SHA256_MANIFEST.json` antes de usarlo en un flujo crítico.
+- El nombre del repositorio en Hugging Face es `LeeXiangNO1/atlas-ink-3d`, mientras que el modelo se denomina oficialmente `TriGeoInk3D v2` y la configuración legada conserva `atlas_ink_3d_v1.json` por compatibilidad; hay que tener presente esa diferencia al referenciar rutas en scripts.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LeeXiangNO1/atlas-ink-3d
-- Repositorio de codigo: https://github.com/laoniandisko/atlas-ink-3d
-- Vesuvius Challenge (contexto del concurso): no disponible en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/LeeXiangNO1/atlas-ink-3d
+- Repositorio de código (MIT independiente): https://github.com/laoniandisko/trigeo-ink-3d

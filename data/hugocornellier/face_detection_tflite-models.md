@@ -2,105 +2,118 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino un espejo byte a byte de los activos `.tflite` publicados en la release `models-v1` del proyecto `face_detection_tflite`. Se trata de un conjunto de modelos de vision por computador de Google MediaPipe (BlazeFace para deteccion de rostros, Face Mesh para landmarks, Iris para puntos del iris, Blendshapes para expresiones faciales y Selfie Segmentation para segmentacion de personas), redistribuidos sin modificacion bajo licencia Apache 2.0. El autor, hugocornellier, mantiene este espejo para que el paquete Flutter `face_detection_tflite` pueda descargar los modelos desde Hugging Face en lugar de depender de las URLs de Google Cloud Storage.
+`hugocornellier/face_detection_tflite-models` es un repositorio espejo (mirror) que empaqueta los ficheros `.tflite` empleados por el paquete Flutter `face_detection_tflite`. Su contenido no es un modelo unico, sino una coleccion de 12 ficheros TensorFlow Lite (formato LiteRT) orientados a vision por computador sobre rostros: deteccion facial, mallas de puntos faciales (landmarks), iris, blendshapes, segmentacion de personas y reidentificacion facial.
 
-El problema que resuelve es puramente de distribucion: ofrece una copia estable y verificable (con SHA-256 documentado para cada fichero) de los modelos que consume el paquete Flutter, evitando roturas por cambios o caidas en los buckets de MediaPipe. No hay reentrenamiento, cuantizacion ni poda: cada fichero coincide en bytes con el activo original de la release.
+Once de los doce ficheros son modelos de Google MediaPipe redistribuidos sin modificaciones; el restante, `intel0095_float32.tflite`, es una conversion a float32 del modelo `face-reidentification-retail-0095` de Intel procedente del Open Model Zoo de OpenVINO. Todos los ficheros se publican bajo licencia Apache 2.0 y son copias byte a byte de los assets del release `models-v2` del repositorio GitHub del autor.
 
-Es relevante para desarrolladores de aplicaciones moviles y de escritorio con Flutter que necesiten deteccion facial, landmarks, iris, blendshapes o segmentacion de selfies en el dispositivo, sin depender de infraestructura de inferencia remota. Los modelos son de tipo TFLite/LiteRT y estan pensados para ejecucion en CPU movil, con tamanos que van desde los 229 KB de `face_detection_short_range.tflite` hasta los 16,4 MB de `selfie_multiclass.tflite`.
+Su relevancia practica radica en que agrupa en un unico lugar los modelos necesarios para construir pipelines de analisis facial en dispositivos moviles y entornos con recursos limitados: los ficheros mas pequenos (deteccion frontal, 229 KB) pueden ejecutarse en CPU en tiempo real, mientras que los mayores (segmentacion multiclase, 16,4 MB) cubren tareas de mayor coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes convolucionales ligeras de Google MediaPipe (BlazeFace, Face Mesh, Iris, Blendshape, Selfie Segmentation); no es un transformer ni un modelo de lenguaje |
-| Parametros totales | no disponible (el autor no publica recuento de parametros; solo tamanos de fichero) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no de texto) |
-| Tipos de cuantizacion | float16 y float32 segun el fichero (p. ej. `selfie_segmenter.tflite` es float16; `selfie_multiclass.tflite` es float32); no hay versiones int8 en este espejo |
-| Idiomas soportados | no disponible (no aplica; modelos de vision sin componente linguistico) |
-| Licencia | Apache 2.0 (Copyright Google LLC) |
-| Formato de pesos | `.tflite` (TensorFlow Lite / LiteRT) |
+| Arquitectura | Redes convolucionales (BlazeFace, FaceMesh/MobileNet y variantes MobileNet-SE) convertidas a TensorFlow Lite / LiteRT |
+| Parametros totales | No disponible (el repositorio publica tamanos de fichero, no recuento de parametros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelos de vision, sin ventana de contexto textual) |
+| Tipos de cuantizacion | Float16, float32 y modelos sparse; no se documentan variantes int8 |
+| Idiomas soportados | No aplica (modelos de imagen) |
+| Licencia | Apache 2.0 (todos los ficheros) |
+| Formato de pesos | TensorFlow Lite (`.tflite`), libreria `litert` |
 
-Tamano del repositorio: 0,0 GB segun Hugging Face; suma de ficheros listados aproximadamente 25,4 MB.
+Inventario de ficheros incluidos:
+
+| Fichero | Tamano | Origen |
+|---|---:|---|
+| `face_detection_short_range.tflite` | 229.032 B | MediaPipe |
+| `face_detection_front.tflite` | 229.032 B | Identico a `face_detection_short_range.tflite` |
+| `face_detection_back.tflite` | 315.332 B | MediaPipe |
+| `face_detection_full_range.tflite` | 1.083.984 B | MediaPipe |
+| `face_detection_full_range_sparse.tflite` | 680.736 B | MediaPipe |
+| `face_landmark.tflite` | 2.439.440 B | MediaPipe |
+| `iris_landmark.tflite` | 2.640.568 B | MediaPipe |
+| `face_blendshapes.tflite` | 955.312 B | MediaPipe (extraido de `face_landmarker.task`, float16 v1) |
+| `selfie_segmenter.tflite` | 249.537 B | MediaPipe (float16 v1) |
+| `selfie_segmenter_landscape.tflite` | 250.177 B | MediaPipe (float16 v1) |
+| `selfie_multiclass.tflite` | 16.371.837 B | MediaPipe (`selfie_multiclass_256x256`, float32 v1) |
+| `intel0095_float32.tflite` | 4.500.984 B | Conversion de Intel `Mobilenet_se_focal_121000.pt` |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros son modelos convolucionales de deteccion y segmentacion facial desarrollados por Google para MediaPipe. BlazeFace (variantes short range, full range y full range sparse) es un detector de rostros basado en anchors con una red troncal convolucional muy ligera, disenado para inferencia en tiempo real en movil. Face Mesh V2 (`face_landmark.tflite`) predice una malla densa de landmarks faciales; `iris_landmark.tflite` anade puntos del iris; `face_blendshapes.tflite` estima coeficientes de blendshapes faciales. Los modelos de segmentacion (`selfie_segmenter`, `selfie_segmenter_landscape`, `selfie_multiclass`) generan mascaras de persona o de clases multiples (pelo, piel, ropa, fondo, etc.).
+El repositorio no entrena modelos propios: agrega artefactos preentrenados y documenta su procedencia con SHA-256. La deteccion facial corresponde a la familia BlazeFace de MediaPipe, con variantes de rango corto (`short_range`/`front`, 229 KB) y rango completo (`full_range`, 1,08 MB, y su version `sparse`, 681 KB). Las mallas faciales y el seguimiento de iris emplean las redes MobileNet de MediaPipe usadas en FaceMesh e IrisLandmarker. Los blendshapes provienen del miembro `face_blendshapes.tflite` de `face_landmarker.task` en su version float16 v1. La segmentacion de personas usa `selfie_segmenter` (float16) y `selfie_multiclass_256x256` (float32, 256x256).
 
-No se dispone de informacion sobre el numero de tokens, composicion del dataset ni proceso de entrenamiento (RLHF, DPO u otros) en la informacion proporcionada; ademas, al tratarse de modelos de vision, esos conceptos no aplican. La innovacion tecnica relevante es la propia familia BlazeFace/Face Mesh de MediaPipe, optimizada para latencia baja en dispositivos moviles, y el hecho de que este repositorio garantiza integridad byte a byte mediante SHA-256 documentado por fichero.
+`intel0095_float32.tflite` es una modificacion del checkpoint PyTorch `Mobilenet_se_focal_121000.pt` de Intel, base de `face-reidentification-retail-0095`. La conversion anade un wrapper de entrada y transforma la red a TensorFlow Lite float32 sin alterar los pesos. Intel no hace publica la composicion de los datos de entrenamiento de este modelo, y el `NOTICE` del repositorio indica explicitamente que se desconoce. No se documentan datos de entrenamiento, numero de tokens, tecnicas de RLHF/DPO ni innovaciones como decodificacion especulativa, por tratarse de modelos de vision preentrenados de terceros.
 
 ## Capacidades
 
-- Deteccion de rostros en imagen o video (BlazeFace short range, full range y full range sparse).
-- Prediccion de landmarks faciales densos (Face Mesh V2).
-- Prediccion de landmarks del iris.
-- Estimacion de blendshapes faciales (coeficientes de expresion).
-- Segmentacion de personas (selfie segmenter, versiones vertical y apaisada).
-- Segmentacion multiclase de personas y elementos asociados (pelo, piel, ropa, fondo).
-- Inferencia en dispositivo mediante TensorFlow Lite / LiteRT, sin necesidad de servidor.
-- Integracion con el paquete Flutter `face_detection_tflite` y con el ecosistema MediaPipe.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- Deteccion de rostros en imagen o video en dos rangos de distancia (corto y completo), con variantes optimizadas (`sparse`).
+- Prediccion de mallas de puntos faciales (landmarks) con `face_landmark.tflite`.
+- Seguimiento de iris y puntos oculares con `iris_landmark.tflite`.
+- Estimacion de blendshapes faciales (expresiones) con `face_blendshapes.tflite`.
+- Segmentacion binaria de persona frente a fondo y segmentacion multiclase (pelo, rostro, fondo, ropa, etc.) con `selfie_segmenter`, `selfie_segmenter_landscape` y `selfie_multiclass`.
+- Extraccion de embeddings faciales para reidentificacion y reconocimiento con `intel0095_float32.tflite`.
+- Ejecucion en dispositivo mediante LiteRT/TensorFlow Lite, con wrappers de MediaPipe y del paquete Flutter `face_detection_tflite`.
+- Sin soporte de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no aplica a este tipo de modelos.
 
 ## Casos de uso
 
-- Filtros y efectos faciales en apps moviles: usar `face_landmark.tflite` e `iris_landmark.tflite` para anclar efectos (gafas, maquillaje virtual, mascaras) a landmarks estables en tiempo real.
-- Deteccion de presencia y encuadre en videollamadas: `face_detection_short_range.tflite` permite saber si hay un rostro en camara y su bounding box para encuadre automatico o difuminado de fondo.
-- Animacion de avatares: `face_blendshapes.tflite` proporciona coeficientes de expresion que se pueden mapear a blendshapes de un avatar 3D o 2D.
-- Segmentacion de fondo en selfies: `selfie_segmenter.tflite` y `selfie_multiclass.tflite` permiten sustituir o desenfocar el fondo en fotos y video, con variante apaisada para capturas horizontales.
-- Analitica de atencion o presencia: usar la deteccion de rostros para contar personas en camara en aplicaciones de kiosco o senalizacion digital, ejecutando todo en el dispositivo.
-- Verificacion de integridad en pipelines de build: dado que el repositorio documenta SHA-256 por fichero, se puede usar como fuente de activos verificables en CI para el empaquetado de la app Flutter.
-- Prototipado rapido en Flutter: el paquete `face_detection_tflite` carga estos modelos directamente, lo que permite validar funcionalidades de vision facial sin montar infraestructura de inferencia.
+- Desbloqueo facial y verificacion en apps moviles: se combina `face_detection_short_range` para localizar el rostro con `intel0095_float32` para comparar embeddings frente a una referencia; la huella ligera (229 KB + 4,5 MB) permite ejecucion en CPU sin GPU.
+- Efectos de realidad aumentada y filtros en tiempo real: `face_landmark` y `iris_landmark` alimentan la posicion de ojos y malla facial para anclar overlays, con pesos de 2,4-2,6 MB compatibles con moviles de gama media.
+- Analisis de expresiones y comportamiento en videollamadas: `face_blendshapes` genera coeficientes de expresion para metricas de atencion, sonrisa o fatiga en aplicaciones de formacion y accesibilidad.
+- Segmentacion de fondo y fondos virtuales: `selfie_segmenter` y `selfie_segmenter_landscape` obtienen mascaras persona/fondo de baja latencia; `selfie_multiclass` añade clases por region para retoque o sustitucion de fondo.
+- Procesado masivo offline de imagenes: la redistribucion byte a byte con SHA-256 permite replantear pipelines de vision reproducibles en lotes sobre CPU, validando la integridad de cada asset antes de desplegar.
+- Integracion en aplicaciones Flutter: el repositorio es el espejo exacto de los assets del paquete `face_detection_tflite`, por lo que sirve para compilaciones reproducibles, auditoria de licencias y despliegues sin dependencia del release de GitHub.
+- Investigacion en biometria responsable y deteccion de vida: los modelos de deteccion y reidentificacion permiten prototipar deteccion de suplantacion, siempre con las salvaguardas indicadas en el apartado de limitaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo documenta tamanos de fichero y hashes SHA-256, sin metricas de precision (por ejemplo, MAP de deteccion o accuracy de reidentificacion) ni datos de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; son modelos TFLite para CPU movil. Los ficheros ocupan entre 229 KB y 16,4 MB, por lo que la memoria de trabajo es del orden de decenas de MB.
-- GPU recomendadas: no requiere GPU dedicada; estan disenados para CPU de movil y, opcionalmente, aceleracion por GPU movil o NPU mediante delegados de LiteRT.
-- Cabe en cualquier GPU de consumo y en practicamente cualquier dispositivo movil moderno; no necesita A100, H100 ni RTX 4090.
-- Opciones de despliegue: LiteRT / TensorFlow Lite (interprete nativo), MediaPipe Tasks, paquete Flutter `face_detection_tflite`; no estan pensados para vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada; dependeran del dispositivo y del delegado usado (CPU, GPU o NPU).
+- Inferencia en CPU y en dispositivos moviles como escenario principal, al estar diseñados para LiteRT/TensorFlow Lite.
+- Ficheros de deteccion y segmentacion ligeros: `face_detection_short_range` (229 KB), `selfie_segmenter` (250 KB) y `face_detection_back` (315 KB) caben holgadamente en memoria de cualquier telefono.
+- Segmentador multiclase: `selfie_multiclass.tflite` (16,4 MB en float32) es el asset mas pesado y aun asi es ejecutable en moviles, aunque con mayor consumo de memoria y latencia.
+- Reidentificacion facial: `intel0095_float32.tflite` (4,5 MB) puede ejecutarse en GPU consumer (RTX 4090, RTX 3060) sin problemas de VRAM; no requiere aceleradores de centro de datos.
+- Opciones de despliegue: runtime LiteRT/TensorFlow Lite en Android, iOS, Linux y web; wrappers de MediaPipe y del paquete Flutter `face_detection_tflite`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de vision `.tflite`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| face_detection_tflite-models (este repositorio) | Conjunto de modelos TFLite de vision facial | ~25,4 MB en total; ficheros de 229 KB a 16,4 MB | no aplica | Apache 2.0 | Hugging Face y GitHub |
-| MediaPipe Face Landmarker / Face Detector (Google) | Modelos TFLite originales | Similar; los mismos ficheros | no aplica | Apache 2.0 | Google Cloud Storage y GitHub de MediaPipe |
-| Modelos de deteccion facial genericos en TFLite (p. ej. variantes de BlazeFace de terceros) | Deteccion facial | Variable | no aplica | Variable segun autor | Hugging Face y otros |
-| Modelos de segmentacion de personas en TFLite (p. ej. Selfie Segmentation de MediaPipe) | Segmentacion | Similar | no aplica | Apache 2.0 | Google Cloud Storage |
+| Modelo | Enfoque | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este repositorio (espejo MediaPipe + Intel0095) | Deteccion, landmarks, iris, blendshapes, segmentacion y reidentificacion en `.tflite` | 12 ficheros, de 229 KB a 16,4 MB | Apache 2.0 | Hugging Face y GitHub |
+| MediaPipe Face Landmarker (`face_landmarker.task`) | Todo-en-uno de deteccion y landmarks en un solo `.task` | No disponible en la informacion | Apache 2.0 | MediaPipe / Google |
+| OpenVINO `face-reidentification-retail-0095` | Reidentificacion facial en formato OpenVINO IR | No disponible en la informacion | Apache 2.0 | Open Model Zoo |
+| `mobilefacenet.tflite` (release `models-v1`) | Reidentificacion facial ligera | No disponible en la informacion | Apache 2.0 | Excluido del espejo (`SKIPPED.md`) |
 
-La comparativa con modelos de lenguaje no procede: este repositorio no contiene un modelo de lenguaje y no compite en tareas de texto.
+La ventaja diferencial del repositorio es su caracter verificable: cada fichero coincide byte a byte con su origen y se publica el SHA-256 de cada asset, algo que no suelen ofrecer los repositorios comparables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no hace codigo ni matematicas y no soporta tool calling ni agentes.
-- Es un espejo sin modificaciones; cualquier limitacion de los modelos originales de MediaPipe aplica igual aqui.
-- Los modelos estan pensados para rostros y personas; el rendimiento puede degradarse con oclusiones, angulos extremos, iluminacion pobre o rostros muy pequenos.
-- Riesgo de falsos positivos y negativos en deteccion facial en escenas complejas; no debe usarse como unico mecanismo en sistemas de seguridad o autenticacion.
-- Posibles sesgos de los datasets de entrenamiento originales de Google (demografia, tono de piel, accesorios); no se documentan en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de copyright de Google LLC y el fichero NOTICE.
-- El uso esta limitado a lo previsto por las model cards de Google; usos fuera de alcance (p. ej. vigilancia, identificacion biometrica) pueden quedar restringidos por las politicas de Google y por la legislacion aplicable (RGPD en la UE).
-- `mobilefacenet.tflite` de la misma release no esta incluido en este espejo; si se necesita, hay que obtenerlo de la fuente original.
-- El repositorio no incluye pesos en safetensors ni GGUF; solo `.tflite`.
+- `intel0095_float32.tflite` es un modelo biometrico: su uso para identificar personas esta sujeto a normativas de proteccion de datos (por ejemplo, RGPD) y a controles de consentimiento, y no se debe desplegar en produccion sin evaluacion legal y tecnica.
+- Intel no publica la composicion de los datos de entrenamiento de `face-reidentification-retail-0095`; el `NOTICE` lo advierte, por lo que no es posible auditar sesgos demograficos a partir de la documentacion.
+- Los modelos MediaPipe redistribuidos son copias sin modificar de Google LLC: la licencia Apache 2.0 aplica con las condiciones de Google y las tarjetas de modelo de MediaPipe definen usos previstos y fuera de alcance.
+- No hay metricas de precision, sesgo ni robustez publicadas para ninguno de los ficheros; la evaluacion sobre datos propios es obligatoria antes de produccion.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de falsos positivos de deteccion en condiciones de baja iluminacion, oclusiones u angulos extremos, habitual en detectores BlazeFace.
+- Sin soporte de idioma ni de texto: no sirve para tareas linguisticas.
+- El repositorio no es un modelo entrenado por el autor; los datos de parametros, entrenamiento y benchmarks no existen en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hugocornellier/face_detection_tflite-models
-- Repositorio GitHub del proyecto: https://github.com/hugocornellier/face_detection_tflite
-- Release `models-v1`: https://github.com/hugocornellier/face_detection_tflite/releases/tag/models-v1
-- Paquete Flutter: https://pub.dev/packages/face_detection_tflite
+- Repositorio Hugging Face: https://huggingface.co/hugocornellier/face_detection_tflite-models
+- Repositorio GitHub de origen y release `models-v2`: https://github.com/hugocornellier/face_detection_tflite/releases/tag/models-v2
+- Paquete Flutter en pub.dev: https://pub.dev/packages/face_detection_tflite
 - MediaPipe (Google AI Edge): https://github.com/google-ai-edge/mediapipe
-- Guia Face Detector: https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector
-- Guia Face Landmarker: https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
-- Guia Image Segmenter: https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter
-- Model card BlazeFace short range: https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Short%20Range).pdf
-- Model card BlazeFace full range: https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Full%20Range).pdf
-- Model card BlazeFace sparse full range: https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Sparse%20Full%20Range).pdf
-- Model card Face Mesh V2: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf
-- Model card Blendshape V2: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Blendshape%20V2.pdf
-- Model card Selfie Segmentation: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf
-- Model card Multiclass Segmentation: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf
-- Copias archivadas de las model cards: https://github.com/hugocornellier/face_detection_tflite/tree/main/doc/model_cards
+- `face_landmarker.task` (float16, v1): https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+- `face_detection_short_range.tflite`: https://storage.googleapis.com/mediapipe-assets/face_detection_short_range.tflite
+- `face_detection_full_range.tflite`: https://storage.googleapis.com/mediapipe-assets/modules/face_detection/face_detection_full_range.tflite
+- `face_detection_full_range_sparse.tflite`: https://storage.googleapis.com/mediapipe-assets/modules/face_detection/face_detection_full_range_sparse.tflite
+- `face_landmark.tflite`: https://storage.googleapis.com/mediapipe-assets/models/face_landmark.tflite
+- `iris_landmark.tflite`: https://storage.googleapis.com/mediapipe-assets/iris_landmark.tflite
+- `selfie_multiclass_256x256.tflite` (float32, v1): https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite
+- `selfie_segmenter.tflite` (float16, v1): https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite
+- `selfie_segmenter_landscape.tflite` (float16, v1): https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter_landscape/float16/1/selfie_segmenter_landscape.tflite
+- Open Model Zoo `face-reidentification-retail-0095`: https://github.com/openvinotoolkit/open_model_zoo/blob/master/models/intel/face-reidentification-retail-0095/README.md
+- Checkpoint PyTorch de Intel `Mobilenet_se_focal_121000.pt`: https://download.01.org/openvinotoolkit/open_model_zoo/training_toolbox_pytorch/models/fr/Mobilenet_se_focal_121000.pt
+- MediaPipe BlazeFace Model Card (Short Range): https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Short%20Range).pdf

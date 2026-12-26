@@ -2,90 +2,98 @@
 
 ## Resumen
 
-G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 es un checkpoint cuantizado del modelo base zerofata/G4-MeroMero-v2-31B, un transformer de 31.000 millones de parametros de la familia Gemma 4. Lo publica el usuario karwin7664 mediante una conversion automatica en la infraestructura FITQ Model Factory, y su proposito principal es reducir el peso del modelo hasta 19,94 GB para que pueda ejecutarse en configuraciones de dos GPU de 16 GiB (32 GiB totales) manteniendo una ventana de contexto de 128k.
+G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 es un checkpoint cuantizado del modelo zerofata/G4-MeroMero-v2-31B, publicado por el usuario karwin7664 en Hugging Face. El modelo base pertenece a la familia Gemma 4 (segun las etiquetas del repositorio) y cuenta con 31B parametros en su version original; esta variante aplica cuantizacion post-entrenamiento con el formato FITQ 1.0 (Fewest-Instruction Trellis Quantization) a 4,50 bits por peso, reduciendo el peso del repositorio a 19,94 GB.
 
-El modelo emplea el formato FITQ 1.0 (Fewest-Instruction Trellis Quantization), un esquema de cuantizacion con estructura de retícula (trellis) que el autor describe como neutral respecto al hardware: el mismo fichero .fitq funciona sobre runtimes CUDA sm_70 en adelante y Apple Metal sin reconversion especifica por arquitectura. La tasa efectiva es de 4,50 bits por peso y el KV cache se almacena en cuantizacion q8.
+La relevancia de esta ficha radica en su objetivo de despliegue: el checkpoint esta disenado para ejecutarse en configuraciones de 2 GPU de 16 GiB (32 GiB totales) con KV cache en q8 y una ventana de contexto de 128k, lo que lo hace adecuado para entornos de consumo o estaciones de trabajo modestas donde un modelo de 31B en precision completa no cabreria. El autor lo etiqueta como "portable" porque el formato FITQ es neutral respecto al hardware y funciona sin reconversion sobre CUDA sm_70 a sm_121a y Apple Metal, siempre que se use un motor compatible como CUDAXceed.
 
-Es relevante para desarrolladores que quieran desplegar un modelo conversacional de 31B en hardware de gama alta de consumo o en nodos modestos de dos GPU, sin renunciar a contexto largo. La ficha se limita a los datos publicados en la model card; no hay informacion sobre el entrenamiento original ni sobre benchmarks.
+La model card atribuye la licencia Apache 2.0 del modelo base y proporciona verificacion de integridad mediante SHA-256 (`fitq verify PASS`). No se documentan datos sobre arquitectura interna, composicion del entrenamiento ni benchmarks, por lo que esas secciones se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4, segun tags del modelo base); detalles no disponibles |
-| Parametros totales | 31B (heredados del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128k (objetivo de la conversion) |
-| Tipos de cuantizacion | FITQ 1.0, 4,50 bpw; KV cache q8 |
+| Arquitectura | no disponible (familia Gemma 4 segun etiquetas) |
+| Parametros totales | 31B (nombre del modelo base) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 128k (configuracion objetivo de cuantizacion) |
+| Tipos de cuantizacion | FITQ 1.0 trellis a 4,50 bpw; KV cache en q8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | .fitq (FITQ 1.0); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | FITQ 1.0 (`.fitq`); tamano del repo 19,94 GB |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una derivacion cuantizada del modelo zerofata/G4-MeroMero-v2-31B, que por sus tags pertenece a la familia Gemma 4. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF, DPO u otras tecnicas de alineamiento. Tampoco se detalla la arquitectura interna (atencion, capas, dimensiones), solo el tamano total de 31B parametros.
+La model card no ofrece detalles sobre la arquitectura interna del modelo base zerofata/G4-MeroMero-v2-31B, su proceso de entrenamiento, datos utilizados, ni si se aplicaron tecnicas como RLHF, DPO o decodificacion especulativa. Las etiquetas del repositorio indican que pertenece a la familia Gemma 4, pero no aportan informacion adicional sobre capas, atencion o sistema de entrenamiento. Tampoco se especifica si el modelo es denso o MoE, aunque el nombre y la ausencia de etiquetas MoE apuntan a un modelo denso; este dato no esta confirmado.
 
-La innovacion tecnica de esta publicacion es el esquema FITQ 1.0: una cuantizacion basada en retícula (trellis quantization) que produce checkpoints deterministas y neutrales al hardware. Segun la model card, el mismo fichero se ejecuta en CUDA sm_80, sm_86, sm_89, sm_90, sm_100 y sm_120, asi como en Apple Metal, sin necesidad de reconvertir por arquitectura. La asignacion de cuantizacion viene determinada unicamente por el presupuesto de VRAM (2×16 GiB), el contexto (128k) y el dtype del KV cache (q8). La conversion se realizo en un servidor con GPUs Tesla V100-SXM2 (sm_70) usando un fork publico de FITQ para Volta, derivado del proyecto Morrowmake/fitq bajo licencia Apache 2.0. La integridad se verifico con `fitq verify PASS` y un SHA-256 registrado en SHA256SUMS.txt.
+Lo unico documentado es el proceso de cuantizacion: la conversion se realizo automaticamente en la "EPYC2 FITQ Model Factory" con el cuantizador/verificador FITQ 1.0 (`fitq-Volta`), y el resultado se verifico con `fitq verify PASS`. La cuantizacion fue calibrada para un presupuesto de VRAM de 2 x 16 GiB (32 GiB total), contexto de 128k, KV en q8 y un perfil de calidad "fast". El formato `.fitq` es determinista y neutral respecto al hardware, por lo que el mismo fichero funciona en distintas arquias de GPU CUDA (sm_80, sm_86, sm_89, sm_90, sm_100, sm_120) y en Apple Metal sin reconversion especifica.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
-- Ventana de contexto de 128k tokens, adecuada para documentos largos y dialogos extensos.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion publicada (dependen del modelo base, no documentado aqui).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se listan idiomas).
-- Modo thinking u otras capacidades especiales: no disponible.
-- Portabilidad de hardware: el mismo checkpoint funciona en CUDA y Metal sin reconversion.
+- Generacion de texto y dialogos conversacionales segun el pipeline declarado `text-generation`.
+- No se documentan capacidades especificas de razonamiento avanzado, matematicas, codigo, vision, audio o tool calling; el repositorio no las incluye.
+- No se declara soporte de function calling ni uso en agentes.
+- No se especifica soporte multilingue; el campo de idiomas aparece como no disponible.
+- No consta ningun "thinking mode" ni etiquetas think en la model card.
+- Compatible con motores de inferencia de la familia CUDAXceed (forkes por arquitectura: Volta, Turing, Ampere, Ada, Blackwell) y potencialmente con runtimes FITQ sobre Metal.
 
 ## Casos de uso
 
-- Despliegue en nodos de dos GPU de 16 GiB: el checkpoint esta dimensionado para 32 GiB totales con KV q8, lo que permite servir un modelo de 31B en estaciones de trabajo con dos RTX 4090, dos A4000 o configuraciones equivalentes, algo inviable con los pesos en precision completa.
-- Procesamiento de documentos largos: con 128k tokens de contexto se pueden ingerir informes, contratos o bases de codigo extensas en una sola pasada para tareas de resumen, extraccion o preguntas y respuestas.
-- Asistentes conversacionales de dominio: el pipeline conversacional declarado lo hace apto para chatbots multi-turno en atencion al cliente o soporte interno, manteniendo el historial largo gracias al contexto extendido.
-- Prototipado en Apple Silicon: al ser neutral respecto al hardware y compatible con Metal, el mismo fichero sirve para desarrollo local en Mac antes de pasar a produccion en CUDA, sin reconvertir.
-- Investigacion sobre cuantizacion: util como caso de estudio reproducible de FITQ 1.0 a 4,50 bpw con verificacion de integridad SHA-256, para comparar calidad frente al modelo base.
-- Inferencia por lotes en entornos con VRAM limitada: la tasa de 4,50 bpw reduce el peso a 19,94 GB, lo que deja margen para el KV cache en q8 y permite procesar lotes moderados en hardware de gama alta de consumo.
+- Despliegue en estaciones de trabajo con 2 GPU de 16 GiB: el checkpoint de 19,94 GB encaja en 32 GiB totales con KV q8 y 128k de contexto, permitiendo servir un modelo de 31B en hardware de consumo o profesional moderado (por ejemplo, 2 x RTX 4080/4090 o 2 x A4000) que no admitirian el modelo en BF16.
+- Asistente conversacional de contexto largo: la ventana de 128k permite mantener conversaciones multi-turno con documentos largos, sin recortar historial.
+- Procesamiento de documentos extensos en memoria local: resumenes o extraccion de informacion de libros tecnicos o expedientes, dentro de un presupuesto de memoria controlado.
+- Investigacion y evaluacion rapida de modelos cuantizados: el formato FITQ con verificacion SHA-256 expuesta permite reproducir experimentos de cuantizacion a 4,5 bpw y comparar calidad frente a otras cuantizaciones (GGUF, AWQ, etc.).
+- Prototipos en entornos sin acceso a GPU de centro de datos: al ser neutral respecto al hardware (CUDA sm_70+ y Metal), puede desplegarse en una estacion con V100, RTX 30/40/50 o incluso en Apple Silicon via Metal si el runtime lo soporta.
+- Inferencia local con motores CUDAXceed: al ser un checkpoint publicado junto con la toolchain de ese ecosistema, sirve de ejemplo funcional de integracion de FITQ en pipelines de inferencia personalizados.
+- Uso como alternativa a un modelo de 31B en BF16 cuando el limite de VRAM es estricto: la reduccion a 4,5 bpw reduce el peso aproximadamente a la cuarta parte respecto a 16 bits, con un riesgo de degradacion de calidad que el usuario debe evaluar (no hay benchmarks publicados).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad (MMLU, HumanEval, GSM8K ni otras) ni comparaciones con el modelo base sin cuantizar. Tampoco se documentan latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni comparaciones de calidad frente al modelo base o a otras cuantizaciones. Solo indica que la cuantizacion se realizo con perfil `--quality fast`, sin cuantificar el impacto.
 
 ## Requisitos de hardware
 
-- VRAM: presupuesto objetivo de 2×16 GiB (32 GiB totales) con KV cache en q8.
-- Tamano de pesos: 19,94 GB en formato .fitq a 4,50 bpw.
-- GPUs compatibles: CUDA sm_70 (V100), sm_80 (A100), sm_86 (RTX 30), sm_89 (RTX 40), sm_90 (H100), sm_100 y sm_120 (Blackwell), ademas de Apple Metal.
-- Consumer GPU: si, en configuracion de dos tarjetas de 16 GiB; no cabe en una unica GPU de consumo de 24 GiB con contexto de 128k.
-- Opciones de despliegue: runtime FITQ (libreria `fitq`); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: presupuesto objetivo de 2 x 16 GiB (32 GiB totales) con KV cache q8 y contexto de 128k, segun la model card.
+- Tamanos: repositorio de 19,94 GB para los pesos en FITQ 4,50 bpw; a esto se anade el KV cache (q8) y overhead del runtime.
+- GPU recomendadas (segun el ecosistema documentado): arquitecturas CUDA sm_70 (V100, Titan V), sm_75 (T4, 2080 Ti, Quadro RTX 6000/8000), sm_80/86 (A100, RTX 30), sm_89 (RTX 40, L40S, RTX 6000 Ada), sm_90 (H100) y sm_120a/121a (RTX 50, RTX PRO 6000, DGX Spark). Compatible tambien con Apple Metal.
+- Cabe en consumer GPU: si, en configuraciones de 2 GPU con al menos 16 GiB cada una (por ejemplo 2 x RTX 4080/4090) o en una sola GPU de 24-32 GiB si el contexto se reduce. No cabe en una GPU consumer de 8-12 GiB sin un contexto mucho menor.
+- Opciones de despliegue: motores CUDAXceed (hub principal y forkes por arquitectura: AmpereXceed-Dense, VoltaXceed-Dense, TuringXceed-Dense, AdaXceed-Dense, BlackwellXceed-Dense, y los forkes completos VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, BlackwellXceed); el formato FITQ no parece compatible de forma nativa con vLLM, llama.cpp, Ollama o TGI segun la informacion disponible, por lo que estos motores no deben asumirse sin verificacion.
+- Latencia y throughput estimados: no disponibles. La model card menciona "native Tensor-Core speed" de forma generica sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 | 31B | 128k | FITQ 1.0, 4,50 bpw | Apache 2.0 | Hugging Face (0 descargas) |
-| zerofata/G4-MeroMero-v2-31B (base) | 31B | no disponible | pesos originales | Apache 2.0 | Hugging Face |
-| Alternativas de 31B en GGUF/AWQ | no disponible | no disponible | no disponible | no disponible | no disponible |
+| G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2 | 31B (base) | 128k | FITQ 1.0, 4,50 bpw | Apache 2.0 | Objetivo 2 x 16 GiB, KV q8 |
+| zerofata/G4-MeroMero-v2-31B | 31B | no disponible | Modelo base sin cuantizar | Apache 2.0 | Referencia original; sin datos de peso en esta informacion |
+| Otras cuantizaciones del mismo modelo base (GGUF, AWQ, GPTQ) | 31B | no disponible | Formatos estandar de la comunidad | Apache 2.0 | No se han documentado en esta informacion |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria. La unica comparacion posible es con el modelo base, del que este checkpoint es una derivacion cuantizada a 4,50 bpw.
+No se dispone de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados: se desconoce la perdida de calidad respecto al modelo base tras la cuantizacion a 4,50 bpw.
-- Riesgo de alucinacion: inherente a los modelos generativos de esta escala; no se documenta mitigacion especifica.
-- Sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad del modelo base.
-- Idiomas: no se especifican los idiomas soportados, por lo que el rendimiento multilingue es incierto.
-- Licencia: Apache 2.0 heredada del modelo base, lo que permite uso comercial, pero el autor remite a la model card original para los terminos completos.
-- Dependencia de runtime: requiere la libreria `fitq` y sus runtimes; no hay pesos en safetensors ni GGUF, lo que limita la integracion con ecosistemas estandar como llama.cpp u Ollama.
-- Madurez: el repositorio tiene 0 descargas y 0 likes, y el esquema FITQ 1.0 es poco comun; conviene validar el comportamiento en produccion antes de adoptarlo.
-- Contexto de 128k: es un objetivo de conversion; no se documenta la calidad real de atencion a esa longitud.
+- No hay benchmarks publicados: se desconoce la degradacion de calidad introducida por la cuantizacion a 4,5 bpw, especialmente en tareas sensibles como razonamiento matematico o generacion de codigo.
+- El formato FITQ 1.0 no es un estandar ampliamente soportado: solo los motores del ecosistema CUDAXceed (y potencialmente Metal via FITQ) aparecen como compatibles. No asumir compatibilidad con llama.cpp, Ollama, vLLM o TGI sin verificar.
+- El modelo es un derivado de terceros (conversion automatica en EPYC2 FITQ Model Factory): no hay informacion detallada sobre la calibracion ni sobre los datos utilizados por el autor original del modelo base.
+- No se conocen detalles sobre sesgos, idiomas de entrenamiento ni seguridad; el campo de idiomas esta vacio.
+- El aviso de licencia remite a la model card del modelo base (Apache 2.0); para uso comercial y redistribucion, revisar los terminos upstream completos, no solo la etiqueta del repo derivado.
+- La model card incluye banners promocionales y enlaces externos (CUDAXceed, X, GitHub Sponsors); no son documentacion del modelo y deben tratarse con las precauciones habituales de contenido de terceros.
+- El modelo tiene muy poca traccion (58 descargas, 0 likes) en el momento de la consulta; se recomienda validar su reproducibilidad y calidad antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2
+- Hugging Face: https://huggingface.co/karwin7664/G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2
 - Modelo base: https://huggingface.co/zerofata/G4-MeroMero-v2-31B
+- Repositorio del hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador interactivo de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta en X: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Fork AmpereXceed-Dense: https://github.com/wjsghk7664/AmpereXceed-Dense
+- Fork VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
+- Fork TuringXceed-Dense: https://github.com/wjsghk7664/TuringXceed-Dense
+- Fork AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Forks completos: https://github.com/wjsghk7664/VoltaXceed · https://github.com/wjsghk7664/TuringXceed · https://github.com/wjsghk7664/AmpereXceed · https://github.com/wjsghk7664/AdaXceed · https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta de cuantizacion/verificacion FITQ: https://github.com/wjsghk7664/fitq-Volta
 - Especificacion FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Repositorio FITQ: https://github.com/Morrowmake/fitq
-- Fork FITQ para Volta: https://github.com/wjsghk7664/fitq-Volta
-- Fichero de sumas SHA-256: https://huggingface.co/karwin7664/G4-MeroMero-v2-31B-FITQ-4.5bpw-tp2/blob/main/SHA256SUMS.txt
+- Fichero de integridad SHA-256: SHA256SUMS.txt (dentro del repositorio de Hugging Face)

@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "abanzubair/whisper-large-v3-turbo-indicvoices-hi-lora",
+  "slug": "abanzubair-whisper-large-v3-turbo-indicvoices-hi-lora",
+  "author": "abanzubair",
+  "url": "https://huggingface.co/abanzubair/whisper-large-v3-turbo-indicvoices-hi-lora",
+  "created_at": "2026-12-26T08:06:55.000Z",
+  "updated_at": "2026-12-26T08:09:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "whisper-large-v3-turbo",
+    "lora",
+    "peft",
+    "hindi",
+    "hinglish",
+    "indic-asr",
+    "speech-recognition",
+    "ctranslate2",
+    "faster-whisper",
+    "intel-xpu",
+    "automatic-speech-recognition",
+    "hi",
+    "dataset:ai4bharat/IndicVoices",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 846576331,
+  "storage_human": "847 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ai4bharat/IndicVoices (Hindi valid slice, 284 clips / 30.15 min)",
+      "metric": "Normalized WER (Fine-tuned BF16)",
+      "value": 29.009
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ai4bharat/IndicVoices (Hindi valid slice, 284 clips / 30.15 min)",
+      "metric": "Normalized CER (Fine-tuned BF16)",
+      "value": 13.547
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ai4bharat/IndicVoices (Hindi valid slice, 284 clips / 30.15 min)",
+      "metric": "Normalized WER (CTranslate2 INT8 + Silero VAD)",
+      "value": 30.23
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ai4bharat/IndicVoices (Hindi valid slice, 284 clips / 30.15 min)",
+      "metric": "Normalized CER (CTranslate2 INT8 + Silero VAD)",
+      "value": 14.032
+    }
+  ],
+  "sources": []
+}

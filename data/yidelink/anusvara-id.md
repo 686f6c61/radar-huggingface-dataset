@@ -1,85 +1,67 @@
 # yidelink/ANUSvara.iD
 
 ## Resumen
+ANUSvara.iD es un modelo experimental de conversion de texto a voz (TTS) en bahasa indonesio, desarrollado por el usuario de Hugging Face yidelink. Su rasgo diferencial es que funciona integramente en el navegador del usuario mediante WebAssembly y WebGPU, sin servidor, con un paquete principal de apenas 129 MB y un modulo opcional de clonacion de voz de 39 MB.
 
-ANUSvara.iD es un modelo de síntesis de voz (text-to-speech) en indonesio desarrollado por el usuario yidelink, publicado bajo licencia Apache 2.0. Su propuesta principal es la inferencia completamente en el lado del cliente: el modelo está empaquetado en GGUF cuantizado a Q8_0 y diseñado para ejecutarse en navegador mediante WebAssembly SIMD128 y WebGPU, así como en Android y CPU de escritorio, sin necesidad de servidor GPU ni claves de API.
+El modelo se distribuye bajo licencia CC-BY-NC-4.0 y se presenta explicitamente como una demo tecnica no comercial. Incluye sintesis de voz a 24 kHz optimizada para la fonetica del indonesio y capacidad de voice cloning, cuyos perfiles ocupan entre 155 y 307 KB. El proyecto esta en una fase temprana (version 0.1) y acumula un uso muy reducido en el Hub.
 
-El modelo combina un TTS de 24 kHz mono con un codificador de hablante (speaker encoder) modular que permite clonación de voz a partir de 2,5 a 10 segundos de audio, generando ficheros `.safetensors` de 155 a 307 KB. La arquitectura se apoya en el ecosistema pocket-tts y en un encoder tipo Mimi, con pesos totales de aproximadamente 9,78 millones de parámetros según los metadatos del Hub.
-
-Su relevancia radica en el tamaño reducido (128,7 MB el modelo TTS en Q8, 39,1 MB el encoder) y en el enfoque de privacidad: el audio del usuario nunca sale del dispositivo. Está especializado exclusivamente en bahasa indonesia y no cubre otros idiomas.
+Su relevancia radica en proponer un enfoque de inferencia local en el borde (edge) para TTS y clonacion de voz, con implicaciones claras de privacidad: ni el audio ni el texto se envian a ningun servidor.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neural basado en pocket-tts con speaker encoder Mimi modular; inferencia en WASM SIMD128 y WebGPU |
-| Parametros totales | 9.781.792 (metadatos del Hub) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | No disponible (biblioteca pocket-tts; inferencia via WASM/WebGPU) |
+| Parametros totales | No disponible (la model card indica "0.1B" en el titulo, pero no se especifica ni verifica el recuento) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); pesos de referencia FP32 de 417,7 MB |
-| Idiomas soportados | Indonesio (id / bahasa indonesia) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (model.q8.gguf, encoder.q8.gguf), safetensors (embeddings de voz), WASM (encoder de navegador) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Indonesio (id) |
+| Licencia | CC-BY-NC-4.0 (solo uso no comercial) |
+| Formato de pesos | No disponible (repo de 0,2 GB; paquete de assets ~129 MB y encoder ~39 MB) |
 
 ## Arquitectura y entrenamiento
-
-El modelo se compone de dos piezas diferenciadas. Por un lado, el modelo TTS principal (`model.q8.gguf`, 128,7 MB) que sintetiza audio a 24 kHz mono con streaming en bloques de 80 ms. Por otro, un speaker encoder (`encoder.q8.gguf`, 39,1 MB) basado en Mimi que convierte 2,5 a 10 segundos de audio PCM en un embedding de voz almacenado como `.safetensors` de 155 a 307 KB. El encoder se ofrece también compilado a WebAssembly con SIMD128 (`anusvara_encoder_bg.wasm`, 3,0 MB) para ejecutar la clonación íntegramente en el navegador.
-
-La cuantización Q8_0 reduce el peso del modelo TTS un 69 % respecto a FP32 (417,7 MB) y un 38 % respecto a un Q8 all-in-one de 206,2 MB, separando el encoder para que solo se descargue bajo demanda. No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El tokenizador específico de indonesio ocupa 666,8 KB.
+No se ha publicado informacion sobre la arquitectura interna, los datos de entrenamiento, el numero de tokens procesados ni el uso de tecnicas como RLHF o DPO. La unica referencia tecnica disponible es la libreria indicada en el Hub (pocket-tts) y el modo de ejecucion: inferencia en cliente mediante WebAssembly y WebGPU, con un paquete principal de aproximadamente 129 MB, un encoder de aproximadamente 39 MB que solo se carga para clonacion de voz y perfiles de voz derivados de 155 a 307 KB. El perfil del sistema se almacena en la Cache API del navegador para futuras visitas.
 
 ## Capacidades
-
-- Síntesis de voz en bahasa indonesia a 24 kHz mono con streaming cada 80 ms.
-- Clonación de voz a partir de 2,5 a 10 segundos de audio (WAV, MP3, M4A, OGG o micrófono).
-- Codificación de voz en navegador mediante WASM SIMD128, con generación de ficheros `.safetensors` reutilizables.
-- Ejecución 100 % en cliente: navegador (WASM/WebGPU), Android y CPU de escritorio, sin servidor GPU ni API key.
-- Caché offline en la Cache API del navegador: tras la primera descarga, las visitas posteriores no requieren red.
-- Voz por defecto incluida (`default-voice.safetensors`, 307,3 KB).
-- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada más allá del audio usado para clonación.
+- Conversion de texto a voz en bahasa indonesia a 24 kHz.
+- Clonacion de voz mediante un modulo encoder cargado bajo demanda.
+- Ejecucion 100% local en el navegador del usuario (WASM / WebGPU), sin peticiones a servidor.
+- Persistencia de assets y perfiles en la Cache API del navegador.
+- Preservacion de privacidad: ni audio, ni texto, ni ficheros de voz salen del dispositivo.
+- Orientado a entornos ligeros (edge): paquete principal de unos 129 MB.
+- Soporte de multi-turno o tool calling: no disponible; se trata de un modelo TTS, no de un LLM.
 
 ## Casos de uso
-
-- Lectura de contenidos web en indonesio: integración en el navegador mediante WASM para leer artículos o noticias en voz alta sin enviar texto a servidores externos, aprovechando la caché offline.
-- Asistentes de accesibilidad en Android: síntesis de voz local para usuarios con discapacidad visual, con clonación de la propia voz del usuario a partir de unos segundos de grabación.
-- Aplicaciones de aprendizaje de idiomas: generación de pronunciaciones en indonesio con voces personalizadas para prácticas de escucha y repetición.
-- Sistemas de megafonía o avisos en kioscos y dispositivos edge: despliegue en CPU de escritorio o Android sin GPU, con latencia baja gracias al streaming de 80 ms.
-- Privacidad en aplicaciones sanitarias o financieras: la clonación de voz se realiza en el dispositivo, de modo que las grabaciones no salen del terminal, lo que facilita el cumplimiento de requisitos de privacidad.
-- Creación de voces sintéticas personalizadas para contenidos de vídeo o podcasts en indonesio: el usuario genera un fichero `.safetensors` de 155-307 KB que puede reutilizar y compartir; cien voces ocupan aproximadamente 20 MB.
-- Demos web sin coste de servidor: aplicaciones estáticas alojadas en Hugging Face Spaces o CDN que ofrecen TTS y clonación sin backend GPU.
+- Narracion offline de articulos o documentos en indonesio: el modelo sintetiza texto a voz en el propio navegador del usuario, lo que resulta adecuado para lectores web o aplicaciones de accesibilidad que no pueden depender de un servicio en la nube.
+- Prototipos de asistentes de voz en bahasa indonesia: un desarrollador puede integrat el modelo en una aplicacion web para explorar respuestas habladas sin desplegar infraestructura de inferencia.
+- Clonacion de voz para pruebas internas: el modulo encoder de unos 39 MB permite generar perfiles de voz de 155-307 KB, util para validar productos de personalizacion vocal en fase de demo.
+- Aplicaciones de privacidad estricta: sectores con requisitos normativos que prohen enviar datos de audio a terceros encontraran util una sintesis que se ejecuta al completo en el cliente.
+- Educacion y aprendizaje de la fonetica del indonesio: la salida a 24 kHz optimizada para bahasa indonesia puede emplearse en materiales didacticos y ejercicios de pronunciacion.
+- Demos e investigacion en TTS ligero: el modelo se presenta como demo experimental apta para reproducir y auditar sintesis y clonacion de voz sobre WebAssembly/WebGPU.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica en el modo previsto; la inferencia se ejecuta en CPU o GPU integrada mediante WASM/WebGPU. El modelo TTS Q8 ocupa 128,7 MB y el encoder 39,1 MB.
-- GPU recomendadas: no se especifican modelos concretos; el autor cita WebGPU en navegador, Android y CPU de escritorio.
-- Cabe en GPU de consumo: sí, por tamaño (menos de 200 MB en disco), aunque no se documentan pruebas con tarjetas concretas como RTX 4090 o similares.
-- Opciones de despliegue: navegador con WASM SIMD128 y WebGPU, Android, CPU de escritorio; el formato GGUF permite, en principio, otros runners compatibles, aunque la información disponible solo detalla el flujo WASM.
-- Latencia y throughput: la codificación de voz en navegador tarda aproximadamente 3 segundos para 2,5-10 segundos de audio; el streaming de salida es de 80 ms por bloque. No se proporcionan cifras de throughput de síntesis.
+- No se dispone de cifras de VRAM publicadas por el autor; el modelo no indica tamano verificado de pesos. El recuento de parametros no esta verificado y no debe inferirse a partir de el.
+- Ejecucion en navegador: requiere soporte de WebGPU o WebAssembly en el cliente; el video y la memoria del dispositivo son los recursos determinantes.
+- Paquete principal de aproximadamente 129 MB; el encoder de clonacion anade unos 39 MB, y los perfiles de voz ocupan 155-307 KB.
+- No se dispone de datos sobre GPU recomendadas (A100, H100, RTX 4090, etc.) ni sobre si cabe en GPU consumer, por falta de informacion.
+- Opciones de despliegue: integracion web via WASM/WebGPU usando la libreria pocket-tts; no se documentan despliegues con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| ANUSvara.iD | 9,78 M | No disponible | Indonesio | Apache 2.0 | Navegador WASM/WebGPU, Android, CPU |
-| TTS neurales de clonación de voz habituales (referencia del autor) | No disponible | No disponible | Multilingüe | Variable | Servidor GPU; 1,5-5 GB |
-| Modelos pocket-tts genéricos | No disponible | No disponible | Variable | Variable | Edge/CPU |
-
-La comparación se limita a los datos que aporta el propio autor: frente a los TTS de clonación de voz convencionales de 1,5 a 5 GB con servidor GPU, ANUSvara.iD es entre 10 y 30 veces más pequeño y funciona sin servidor. No se dispone de datos de benchmarks que permitan comparar calidad objetiva con alternativas concretas.
+No disponible: no hay informacion sobre modelos comparables en los datos proporcionados.
 
 ## Limitaciones y advertencias
-
-- Solo soporta bahasa indonesia; no hay capacidades multilingües documentadas.
-- No se han publicado benchmarks de calidad, inteligibilidad ni similitud de voz clonada.
-- El riesgo de alucinación en TTS se traduce en posibles errores de pronunciación o prosodia; no hay evaluación publicada al respecto.
-- La clonación de voz plantea riesgos de suplantación y uso indebido; aunque la licencia Apache 2.0 permite uso comercial, el despliegue debe gestionar consentimiento y marcas de agua o detección de voz sintética.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, por lo que no existe validación comunitaria ni soporte contrastado.
-- La información sobre entrenamiento, dataset y contexto es inexistente en la model card.
-- El despliegue fuera del flujo WASM documentado (por ejemplo, vLLM o llama.cpp) no está verificado en la información disponible.
+- Uso estrictamente no comercial: la licencia CC-BY-NC-4.0 prohibe el uso comercial sin autorizacion adicional.
+- El autor declara que el modelo es una demo experimental (version 0.1) y no ofrece garantias sobre su calidad o robustez.
+- Solo soporta bahasa indonesia; no se documenta multiidioma.
+- Riesgo derivado del voice cloning: el propio autor prohibe el uso para fraude, suplantacion de identidad sin permiso, desinformacion o actividades ilegales.
+- La ausencia de benchmarks impide valorar objetivamente la calidad de la sintesis frente a alternativas.
+- La ejecucion en navegador depende de la disponibilidad de WebGPU/WebAssembly, con variacion de rendimiento segun hardware y navegador.
+- El autor no asume responsabilidad por el uso indebido del modelo ni por los contenidos generados.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/yidelink/ANUSvara.iD
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/yidelink/ANUSvara.iD-Demo
+- Demo en navegador: https://huggingface.co/spaces/yidelink/ANUSvara

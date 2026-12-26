@@ -2,97 +2,101 @@
 
 ## Resumen
 
-BX-Llama-3.3-70B-Instruct-NVFP4-VTQ es una conversión cuantizada del modelo Llama-3.3-70B-Instruct de Meta, publicada por el usuario karwin7664 en Hugging Face. El repositorio redistribuye pesos en formato GGUF cuantizados en NVFP4 (FP4 E2M1 nativo de la arquitectura Blackwell de NVIDIA) y una variante híbrida denominada Win32G que combina atención y cabeza en NVFP4 con capas FFN en VTQ_T3, orientada a ejecutar el modelo completo en una única GPU de consumo de 32 GB.
+BX-Llama-3.3-70B-Instruct-NVFP4-VTQ es una conversion cuantizada del modelo Llama-3.3-70B-Instruct (en su variante publicada por unsloth) realizada por el usuario karwin7664 para el runtime BlackwellXceed-Dense (`bxd`). El artefacto principal son pesos en formato GGUF con cuantizacion NVFP4 nativa (FP4 E2M1 de 4 bits) y, en una variante hibrida bautizada como Win32G, atencion y cabeza en NVFP4 junto con el bloque FFN en VTQ_T3, una cuantizacion vectorial/retricular sin calibracion. El objetivo declarado es reducir un modelo denso de 70B de parametros lo suficiente como para caber completo en una unica GPU consumer de 32 GB (RTX 5090) o en GPUs profesionales Blackwell de 96 GB.
 
-El paquete incluye además un modelo borrador (drafter) Llama-3.2-1B-Instruct también en NVFP4 para decodificación especulativa, lo que permite acelerar la generación manteniendo verificación sin pérdida. La librería propietaria empleada es `blackwellxceed-dense` (abreviada `bxd`), disponible en un repositorio de GitHub del mismo autor.
+El repositorio incluye ademas un drafter companion de decodificacion especulativa: Llama-3.2-1B-Instruct en NVFP4 (671 MiB), pensado para ser servido junto al modelo principal y acelerar la generacion mediante verificacion especulativa sin perdida. La libreria propietaria que consume estos pesos es CUDAXceed / BlackwellXceed-Dense, un ecosistema de inferencia CUDA del mismo autor con soporte para sm_61 a sm_121a (incluye una ruta de compatibilidad NVFP4 a FP8 QMMA para GPUs Ada Lovelace).
 
-La relevancia de esta ficha radica en que demuestra una vía práctica para servir un modelo denso de 70B en hardware Blackwell de gama alta para consumidor (RTX 5090 de 32 GB) mediante cuantización FP4 nativa y decodificación especulativa, algo que con cuantizaciones tradicionales de 4 bits requeriría más memoria o particionado entre varias GPU.
+Es relevante ahora porque combina tres tecnicas poco habituales en el formato GGUF estandar: cuantizacion FP4 nativa de tipo Tensor Core Blackwell, cuantizacion hibrida por bloques (atencion en FP4, FFN en VTQ) y decodificacion especulativa con drafter companion, todo verificado, segun la model card, sobre hardware fisico con generacion coherente en ingles y coreano. El tamaño total del repositorio es de 70,4 GB, aunque los ficheros individuales ocupan bastante menos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.3), cuantizado en NVFP4 / VTQ híbrido |
-| Parametros totales | 70B (según el modelo base Llama-3.3-70B-Instruct; recuento sin verificar en este repo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de arranque usa `--ctx 16384`) |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1 nativo Blackwell); variante Win32G con NVFP4 en atención/cabeza y VTQ_T3 en FFN; drafter en NVFP4 |
-| Idiomas soportados | No disponibles de forma oficial en el repo; la model card menciona generación coherente en inglés y coreano |
+| Arquitectura | Transformer denso (Llama 3.3), cuantizado con NVFP4 y VTQ |
+| Parametros totales | 70B (modelo base Llama-3.3-70B-Instruct); recuento sin verificar segun la ficha de Hugging Face |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | Hasta 16384 tokens en el ejemplo de arranque (`--ctx 16384`); no se documenta el maximo del modelo base |
+| Tipos de cuantizacion | NVFP4 nativa (FP4 E2M1) y VTQ_T3 (cuantizacion vectorial/retricular sin calibracion) en variante hibrida; drafter en NVFP4 |
+| Idiomas soportados | No disponibles de forma explicita; la model card cita verificacion de generacion en ingles y coreano |
 | Licencia | llama3.3 (Llama 3.3 Community License) |
-| Formato de pesos | GGUF (archivos `llama3_3_70b_instruct_nvfp4.gguf`, `llama3_3_70b_instruct_win32g_nvfp4_vtq.gguf`, `llama3_2_1b_instruct_nvfp4.gguf`) |
+| Formato de pesos | GGUF (GGUF v3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Llama-3.3-70B-Instruct, un transformer denso de 70 000 millones de parámetros entrenado por Meta con instrucciones y optimizado mediante técnicas de alineación (RLHF/DPO según la documentación pública de Llama 3.3). Este repositorio no reentrena el modelo: parte de `unsloth/Llama-3.3-70B-Instruct` y aplica una conversión cuantizada a formatos propietarios de la librería `blackwellxceed-dense`.
+El modelo base es Llama-3.3-70B-Instruct, un transformer denso de 70.000 millones de parametros con atencion por cabezas agrupadas y ajuste por instrucciones. Esta ficha no documenta el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO); dicha informacion corresponde al modelo original de Meta. Lo que si documenta es el proceso de cuantizacion: los pesos fueron convertidos directamente desde `unsloth/Llama-3.3-70B-Instruct` a NVFP4 nativa y, en la variante Win32G, a una mezcla de NVFP4 para atencion y cabeza con VTQ_T3 para el bloque FFN. VTQ es un cuantizador vectorial y de reticulos de tipo "calibration-free" que no requiere conjunto de calibracion, lo que reduce el coste y el sesgo de calibracion.
 
-La innovación técnica principal es el uso de NVFP4, un formato de punto flotante de 4 bits (E2M1) con escalado de bloque soportado por hardware en las GPU Blackwell (sm_120a, como la RTX 5090). La variante Win32G reduce aún más el pie de memoria al mantener atención y cabeza en NVFP4 y aplicar VTQ_T3 (una cuantización vectorial de 3 bits) a las capas feed-forward. El paquete incluye un drafter Llama-3.2-1B-Instruct en NVFP4 que actúa como modelo especulativo, con verificación exacta de las propuestas para no degradar la salida. La model card indica que todos los artefactos fueron verificados en GPU física con sumas de comprobación en `SHA256SUMS.txt`.
+La innovacion tecnica mas visible es el sistema de decodificacion especulativa bundled: Llama-3.2-1B-Instruct en NVFP4 actua como drafter companion y el modelo de 70B verifica las propuestas. La model card reporta un ratio esperado de aceptacion E[tau] de 4,86 en tareas de codigo y 6,89 en tareas estructuradas, medido sobre una V100 de 32 GB, y afirma que la verificacion especulativa es sin perdida (los logits del modelo objetivo determinan la salida). Todos los artefactos llevan sumas SHA-256 en `SHA256SUMS.txt`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y coreano (según la verificación del autor; otros idiomas no documentados).
-- Instrucciones conversacionales multi-turno heredadas de Llama-3.3-70B-Instruct.
-- Generación de código, con verificación específica en el benchmark `sparkDash` (código) y `sparkDash-KO` (estructurado).
-- Decodificación especulativa con drafter Llama-3.2-1B-Instruct, con E[τ] reportado de 4,86 en código y 6,89 en estructurado.
-- Ejecución 100 % en VRAM de una RTX 5090 de 32 GB con la variante Win32G.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de visión, audio ni tool calling específicas en este repositorio (aunque el modelo base Llama-3.3 las soporta parcialmente vía tool calling).
+- Generacion de texto en ingles y, segun la model card, coreano, con verificacion end-to-end en ambos idiomas.
+- Razonamiento, codigo y matematicas heredadas del modelo base Llama-3.3-70B-Instruct.
+- Ajuste por instrucciones y conversaciones multi-turno hasta la ventana configurada (16384 tokens en el ejemplo).
+- Decodificacion especulativa nativa mediante el drafter companion Llama-3.2-1B-Instruct en NVFP4.
+- Salida compatible con endpoints de tipo OpenAI a traves del servidor `bxd serve`.
+- Ejecucion "full-VRAM" en una unica RTX 5090 de 32 GB con la variante Win32G.
+- Ruta de compatibilidad NVFP4 a FP8 para GPUs Ada Lovelace (`sm_89`) mediante el puente QMMA de AdaXceed.
+- No se documenta tool calling, function calling, modo de razonamiento separado ni capacidades de vision o audio en la informacion disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia en una única RTX 5090 de 32 GB: la variante Win32G (27,95 GiB) permite cargar el 70B completo sin offload a CPU, adecuado para prototipos y despliegues locales con presupuesto de hardware limitado.
-- Aceleración de generación en producción mediante decodificación especulativa: el drafter de 1B en NVFP4 propone tokens que el 70B verifica, reduciendo la latencia por token en tareas de código y salida estructurada.
-- Generación de código asistida en estaciones de trabajo: el modelo base Llama-3.3-70B-Instruct mantiene buen rendimiento en HumanEval y tareas de programación; con la cuantización FP4 se puede integrar en IDE locales o pipelines de revisión.
-- Evaluación de cuantización FP4 en hardware Blackwell: útil para investigadores que quieran medir la degradación de calidad de NVFP4 y VTQ_T3 frente a BF16 o GGUF Q4_K_M en tareas reales.
-- Chat multi-turno en inglés y coreano: la verificación del autor cubre generación coherente en ambos idiomas, útil para asistentes locales bilingües.
-- Experimentación con decodificación especulativa: el par 70B + 1B permite reproducir y ajustar parámetros de drafter (temperatura, ventana) en entornos de investigación.
-- Despliegue en entornos con requisitos de memoria estrictos: la variante NVFP4 pura (36,97 GiB) encaja en RTX PRO 6000 de 96 GB o B200, mientras que Win32G cubre el caso de 32 GB.
+- Asistencia de codigo en local con una RTX 5090: la variante Win32G (27,95 GiB) entra completa en 32 GB de VRAM y el drafter de 1B acelera la generacion de codigo, donde la model card reporta E[tau] de 4,86; es adecuado para desarrolladores que no quieren depender de la nube.
+- Generacion de salidas estructuradas (JSON, tablas, plantillas) de forma repetitiva: el ratio de aceptacion especulativa reportado en tareas estructuradas (E[tau] 6,89) es el mas alto, lo que lo hace util en pipelines de extraccion de datos.
+- Despliegue on-premise en una GPU profesional Blackwell (RTX PRO 6000 de 96 GB o B200): con el fichero NVFP4 de 36,97 GiB se puede usar un contexto mas largo y mayor concurrencia sin recurrir a la cuantizacion hibrida.
+- Investigacion sobre cuantizacion FP4 y decodificacion especulativa: el repositorio公开发 los scripts de cuantizacion VTQ y los benchmarks de aceptacion, util para evaluar la perdida de calidad de FP4 frente a FP16 en un denso de 70B.
+- Servir un asistente multilingue en ingles y coreano para entornos con GPUs NVIDIA de distintas generaciones, gracias a las rutas de ejecucion de CUDAXceed que cubren sm_61 a sm_121a.
+- Inferencia de baja latencia en un workstation: la combinacion de un unico fichero de 27,95 GiB mas el drafter de 671 MiB permite arrancar con `bxd serve` con `--ctx 16384` sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-La model card reporta únicamente datos de throughput y aceptación del drafter en hardware físico, sin métricas de calidad tipo MMLU, HumanEval o GSM8K:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas de rendimiento de la decodificacion especulativa:
 
-| Configuración | Suite | Temp | Throughput / notas |
+| Configuracion | Suite | Temp | Metricas reportadas |
 |---|---|---|---|
-| Blackwell sm_120a (Win32G NVFP4-VTQ + Companion) | `sparkDash` EN + `sparkDash-KO` | 0,0 / 0,7 | Full-VRAM Native FP4 + VTQ; E[τ] = 4,86 (código) / 6,89 (estructurado) verificado en V100 32 GB |
+| Win32G NVFP4-VTQ + Companion, 1x RTX 5090 32 GB | sparkDash (EN) + sparkDash-KO | 0.0 / 0.7 | E[tau] = 4,86 (codigo) y 6,89 (estructurado), verificados sobre V100 32 GB |
+| NVFP4 nativa (36,97 GiB) | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se dan cifras de throughput en tok/s para la RTX 5090, pese a que la tabla de benchmarks las sugiere en su cabecera.
 
 ## Requisitos de hardware
 
-- VRAM para `llama3_3_70b_instruct_nvfp4.gguf` (NVFP4 puro): 36,97 GiB; requiere GPU Blackwell de gran capacidad (RTX PRO 6000 96 GB, B200) o configuración híbrida PCIe de 32 GB.
-- VRAM para `llama3_3_70b_instruct_win32g_nvfp4_vtq.gguf`: 27,95 GiB; cabe al 100 % en una RTX 5090 de 32 GB.
-- VRAM para el drafter `llama3_2_1b_instruct_nvfp4.gguf`: 671 MiB; se carga junto al modelo principal.
-- GPU recomendadas: RTX 5090 (32 GB, sm_120a) para Win32G; RTX PRO 6000 (96 GB) o B200 para NVFP4 puro.
-- No cabe en GPU de consumo de gama media (RTX 4090 de 24 GB, RTX 4080, etc.) sin offload o cuantizaciones más agresivas no incluidas en este repo.
-- Despliegue: la librería propietaria `bxd` (BlackwellXceed-Dense) con el comando `bxd serve --model ... --drafter ... --ctx 16384 --port 8080`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no se publican cifras concretas de tok/s; solo el factor E[τ] del drafter y la indicación de "Full-VRAM Native FP4 + VTQ".
+- VRAM estimada: 36,97 GiB para el fichero NVFP4 nativo; 27,95 GiB para la variante hibrida Win32G; 671 MiB adicionales para el drafter.
+- GPUs objetivo: RTX PRO 6000 de 96 GB, B200, DGX Spark, RTX 5090 de 32 GB y, mediante puente NVFP4 a FP8 QMMA, GPUs Ada Lovelace (RTX 40, L40S, RTX 6000 Ada).
+- Cabe en GPU consumer: si, una unica RTX 5090 de 32 GB con el fichero Win32G, que la model card describe como "100 % full-VRAM" junto al companion.
+- Opciones de despliegue: servidor `bxd serve` de BlackwellXceed-Dense (`bxd`) o el hub CUDAXceed; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles numericamente; la model card solo reporta los ratios de aceptacion especulativa E[tau].
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BX-Llama-3.3-70B-Instruct-NVFP4-VTQ (este repo) | 70B denso | No disponible (ejemplo con 16 384) | NVFP4 / VTQ_T3, GGUF | llama3.3 | Hugging Face, librería `bxd` |
-| Llama-3.3-70B-Instruct (Meta original) | 70B denso | 128 000 tokens (según ficha oficial de Llama 3.3) | BF16, safetensors | llama3.3 | Hugging Face, vLLM, TGI, llama.cpp |
-| unsloth/Llama-3.3-70B-Instruct (base de este repo) | 70B denso | 128 000 tokens | safetensors (BF16/FP8) | llama3.3 | Hugging Face |
-| Quantized GGUF Q4_K_M de Llama-3.3-70B (comunidad) | 70B denso | 128 000 tokens | GGUF Q4_K_M (~40 GB) | llama3.3 | Hugging Face, llama.cpp, Ollama |
-
-No se dispone de comparativas publicadas con otros modelos de la misma categoría (por ejemplo, Qwen2.5-72B o Mixtral) en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---:|---|---|---|---|
+| BX-Llama-3.3-70B-Instruct-NVFP4-VTQ | 70B (denso) | 16384 en el ejemplo | GGUF NVFP4 / VTQ | llama3.3 | Cuantizacion FP4 nativa + drafter especulativo; requiere runtime `bxd` |
+| Llama-3.3-70B-Instruct (original) | 70B (denso) | 128k en la version de Meta | safetensors BF16 | llama3.3 | Peso completo de ~140 GB en BF16; no cabe en consumer |
+| Llama-3.3-70B-Instruct GGUF Q4_K_M (comunidad) | 70B (denso) | no disponible | GGUF Q4_K_M | llama3.3 | Estandar de cuantizacion de 4 bits compatible con llama.cpp, sin FP4 nativo ni drafter |
+| Llama-3.3-70B-Instruct NVFP4 (otros repositorios) | 70B (denso) | no disponible | GGUF / safetensors | llama3.3 | No disponible informacion verificable en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Cuantización NVFP4 y VTQ_T3 pueden introducir degradación de calidad frente a BF16; el autor no publica métricas de perplejidad ni benchmarks estándar para cuantificarla.
-- La librería `blackwellxceed-dense` es propietaria y específica de hardware Blackwell (sm_120a); no es portable a GPU Ampere, Hopper o AMD sin conversión adicional.
-- El recuento de parámetros (70B) se infiere del modelo base y no está verificado en este repositorio.
-- El contexto efectivo no está documentado en la model card; el ejemplo usa 16 384 tokens, muy por debajo de los 128 000 del Llama-3.3 original.
-- Los idiomas soportados no están documentados oficialmente; solo se verifican inglés y coreano.
-- La licencia llama3.3 impone restricciones de uso comercial (umbral de 700 millones de usuarios mensuales, atribución y cláusulas de uso aceptable de Meta); es responsabilidad del usuario revisar los términos.
-- Riesgo de alucinación inherente a los modelos Llama-3.3-70B-Instruct, no mitigado por la cuantización.
-- El repositorio tiene 0 likes y 803 descargas; es un artefacto de comunidad sin revisión independiente más allá de las comprobaciones del autor.
-- No se documenta compatibilidad con servidores de inferencia estándar (vLLM, TGI, llama.cpp), lo que limita su integración en pilas existentes.
+- El modelo solo es ejecutable con el runtime propio del autor (BlackwellXceed-Dense / CUDAXceed). No es compatible con llama.cpp, vLLM ni Ollama, lo que limita su portabilidad y aumenta el riesgo de dependencia de un proyecto pequeno y reciente.
+- La cuantizacion FP4 (E2M1) de un modelo denso de 70B introduce degradacion que no se cuantifica en la model card: no hay evaluaciones de calidad frente a BF16 ni frente a Q4.
+- Las metricas de E[tau] se verificaron sobre una V100 de 32 GB, no sobre la RTX 5090 objetivo, y no se publica throughput en tok/s.
+- Los idiomas soportados no estan declarados; la verificacion se limita a ingles y coreano, y no hay garantia de calidad en castellano.
+- El recuento de parametros nvFP4 y los detalles del modelo se dan sin verificar por parte de Hugging Face; el tamano del repo (70,4 GB) no refleja el tamano de los ficheros individuales.
+- La licencia llama3.3 impone restricciones de uso comercial (politica de uso aceptable y umbral de usuarios activos mensuales para licencia independiente).
+- Riesgo de alucinacion heredado del modelo base, no mitigado de forma documentada.
+- La model card mezcla texto coreano, chino y japones en enlaces promocionales del ecosistema; conviene contrastar la informacion tecnica con los repositorios de GitHub del autor antes de llevarla a produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/karwin7664/BX-Llama-3.3-70B-Instruct-NVFP4-VTQ
+- Hugging Face: https://huggingface.co/karwin7664/BX-Llama-3.3-70B-Instruct-NVFP4-VTQ
 - Modelo base: https://huggingface.co/unsloth/Llama-3.3-70B-Instruct
-- Drafter: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
-- Librería BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Drafter companion: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
+- CUDAXceed (hub): https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- VTQ: https://github.com/wjsghk7664/VTQ
+- Demo interactiva de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed

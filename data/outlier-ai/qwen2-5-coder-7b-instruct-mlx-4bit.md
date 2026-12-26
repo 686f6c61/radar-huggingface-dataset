@@ -2,94 +2,93 @@
 
 ## Resumen
 
-Qwen2.5-Coder-7B-Instruct-MLX-4bit es una conversion cuantizada en formato MLX de 4 bits del modelo Qwen2.5-Coder-7B-Instruct de Alibaba, publicada por Outlier-Ai para su ejecucion local en Apple Silicon (chips M1, M2, M3 y M4). El modelo base es un transformer denso de 7.000 millones de parametros especializado en generacion y comprension de codigo, con soporte de conversacion instructiva, tool calling y function calling. Esta version no modifica los pesos originales: solo cambia el formato en disco a safetensors MLX 4-bit con grupo de cuantizacion de tamano 64 y cuantizacion simetrica, compatible con `mlx-lm` 0.31.x.
+Qwen2.5-Coder-7B-Instruct-MLX-4bit es una conversion a formato MLX 4-bit del modelo Qwen2.5-Coder-7B-Instruct de Alibaba Qwen, publicada por Outlier-Ai. El modelo original es un transformer decoder-only de 7.000 millones de parametros especializado en generacion, completado y razonamiento sobre codigo, ademas de instrucciones conversacionales y uso de herramientas (tool calling). Esta version cuantizada reduce el peso en disco y memoria para ejecutarse en Apple Silicon mediante el framework MLX.
 
-Su relevancia radica en que permite ejecutar un modelo de codigo de 7B en portatiles y equipos de sobremesa con chip de Apple sin conexion a la nube, manteniendo la licencia Apache 2.0 del modelo original. El repositorio ocupa 4,3 GB y las etiquetas del autor lo orientan a casos de uso de codigo, agentes locales y flujos privados sin salida a internet. El modelo soporta 15 idiomas, entre ellos espanol, ingles, chino, frances, portugues, aleman, italiano, ruso, japones, coreano, arabe, vietnamita, tailandes, neerlandes y polaco.
+El repositorio no entrena ni modifica los pesos: solo cambia el formato en disco (safetensors con cuantizacion MLX de 4 bits, grupo de tamano 64 y simetria) y empaqueta el tokenizador y la plantilla de chat. Mantiene la licencia Apache 2.0 del modelo base. Con 731 descargas y un tamano de repositorio de 4,3 GB, es una opcion practica para desarrolladores que quieren un asistente de codigo local y sin dependencia de la nube en Macs con chips M1 a M4.
 
-Es importante senalar que el autor advierte que la conversion no se distribuye dentro de su aplicacion Outlier y que los numeros que aparecen en la model card proceden de experimentos internos, no de pruebas de release propias.
+Su relevancia actual radica en que permite ejecutar un modelo de codigo de 7B con buena calidad en portatiles Apple, lo que facilita flujos de trabajo privados (codigo propietario que no debe salir de la maquina), integracion con herramientas de desarrollo y prototipado offline con tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen2.5-Coder) |
-| Parametros totales | 7B (modelo base); el recuento del repo no esta verificado |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 7B (segun el modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | 4-bit MLX, grupo de tamano 64, simetrica |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | MLX 4-bit, grupo de tamano 64, simetrico |
 | Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX 4-bit), shards, mas `config.json`, tokenizer y `chat_template.jinja` |
+| Formato de pesos | safetensors (MLX 4-bit), shards, config.json, tokenizer, chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion de formato del Qwen2.5-Coder-7B-Instruct original, un transformer denso de la familia Qwen2.5 orientado a tareas de codigo. La conversion realizada por Outlier-Ai no reentrena ni modifica los pesos: solo repaqueta el modelo en safetensors MLX 4-bit con cuantizacion simetrica de grupo 64, anade la plantilla de chat y el tokenizer necesarios para `mlx-lm` y conserva la licencia Apache 2.0 del modelo base.
+No se dispone de detalles propios de entrenamiento en la informacion proporcionada. El repositorio es una conversion de formato del modelo base Qwen/Qwen2.5-Coder-7B-Instruct, por lo que la arquitectura, los datos de entrenamiento, el corpus, el numero de tokens y las fases de alineacion (si las hubo) corresponden a la model card del modelo original de Alibaba Qwen, que no se incluye en los datos facilitados.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del modelo base. Cualquier dato de arquitectura fina (atencion, capas, dimensiones) debe consultarse en la model card del modelo base Qwen/Qwen2.5-Coder-7B-Instruct.
+La unica innovacion tecnica documentada en esta ficha es la cuantizacion MLX 4-bit con grupo de 64 y simetria, orientada a Apple Silicon (Metal). El paquete es compatible con mlx-lm 0.31.x y se carga directamente mediante `mlx_lm.load`. No se documentan tecnicas como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de codigo en multiples lenguajes, incluyendo Python, SQL y refactorizaciones, segun los ejemplos de la model card.
-- Completado de codigo (code completion) y generacion de codigo (code generation).
-- Conversacion instructiva con plantilla de chat (`chat_template.jinja`).
-- Soporte de tool calling y function calling, segun las etiquetas del repositorio.
-- Capacidades multilingues en 15 idiomas, con espanol incluido.
-- Ejecucion local y offline en Apple Silicon mediante MLX y Metal.
-- No se menciona modo de razonamiento extendido, vision ni audio en la informacion disponible.
+- Generacion y completado de codigo en multiples lenguajes (el modelo base esta especializado en codigo).
+- Conversacion instruccional (instruct) y respuesta a instrucciones en lenguaje natural.
+- Tool calling / function calling, indicado por los tags `tool-use` y `function-calling`.
+- Generacion de SQL, refactorizacion y depuracion de codigo, segun los ejemplos del widget de la model card.
+- Multilingue en 15 idiomas (en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl).
+- Ejecucion local y offline en Apple Silicon, sin conexion a la nube.
+- Compatibilidad con pipelines de text-generation mediante mlx-lm.
 
 ## Casos de uso
 
-- Asistente de programacion local en un MacBook: el modelo puede atender consultas de codigo y conversaciones multi-turno sin salida a la nube, usando `mlx-lm` sobre Metal y aprovechando la cuantizacion 4-bit para reducir el consumo de memoria unificada.
-- Completado de codigo en editores y entornos de desarrollo: al estar empaquetado con plantilla de chat y tokenizer, se integra en flujos de autocompletado y refactorizacion en local, manteniendo el codigo del usuario fuera de servidores externos.
-- Generacion de consultas SQL y analisis de datos: la model card incluye un ejemplo de consulta SQL para obtener los 10 usuarios con mayor valor de compra en los ultimos 90 dias, caso habitual en herramientas internas de business intelligence.
-- Agentes y automatizacion con tool calling: las etiquetas del repo indican soporte de function calling, lo que permite conectar el modelo a herramientas locales (ficheros, terminal, APIs internas) en pipelines de agentes de un solo equipo.
-- Depuracion y revision de codigo: el ejemplo de la model card pide refactorizar codigo por legibilidad y senalar un bug, un uso directo en revisiones previas a commit o en tareas de calidad de codigo.
-- Prototipado privado en entornos regulados: al ejecutarse offline y sin nube, encaja en equipos que no pueden enviar codigo propietario a servicios externos, siempre que se acepte la licencia Apache 2.0 y las limitaciones de un modelo de 7B cuantizado.
-- Formacion y demos en Apple Silicon: util para talleres y pruebas de concepto en macOS con chips M1 a M4, donde el objetivo es mostrar inferencia local reproducible con `brew` o `pip install mlx-lm`.
+- Asistente de codigo local en un MacBook: el modelo se ejecuta con mlx-lm directamente desde el repositorio, permitiendo completar funciones y explicar codigo sin enviar el codigo a un servicio externo.
+- Repositorios privados: como el modelo corre en local y sin nube, es adecuado para empresas que necesitan analizar o generar codigo que no puede salir de la maquina.
+- Generacion de consultas SQL: el widget incluye un ejemplo de consulta SQL para top 10 de usuarios por valor de compra en 90 dias, util para herramientas de BI asistidas.
+- Refactorizacion y depuracion: el modelo puede recibir un fragmento de codigo y devolver una version refactorizada con un bug marcado, segun el ejemplo de la model card.
+- Integracion en editores y linters locales: al soportar tool calling, puede integrarse en extensiones de editor que llamen a funciones del entorno (leer archivos, ejecutar tests) bajo un bucle de agente.
+- Prototipado de agentes de codigo: combinando tool calling con ejecucion local, sirve para probar flujos multi-paso en portatiles sin depender de API remotas.
+- Tareas multilingues complementarias: al soportar 15 idiomas, puede usarse para documentar codigo o explicar errores en espanol, frances, aleman, etc.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que los numeros que aparecen en ella proceden de experimentos internos y no de pruebas de release, pero no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible. Los tags incluyen `humaneval`, pero la model card no aporta cifras. Los numeros que menciona el autor son de "internal experiments, not our release tests" y no se detallan en el texto facilitado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 4,3 GB en disco en formato MLX 4-bit; el consumo en ejecucion sera superior por el contexto y las estructuras de inferencia, aunque no se proporciona una cifra exacta en la informacion disponible.
-- GPU recomendadas: chips Apple Silicon M1, M2, M3 y M4, segun las etiquetas del repositorio (mac, mac-mini, mac-studio, macbook-air, macbook-pro). No se mencionan GPU NVIDIA ni AMD.
-- Cabe en equipos consumer de Apple Silicon: si, en funcion de la memoria unificada disponible del equipo; no se especifica un minimo exacto.
-- Opciones de despliegue: `mlx-lm` 0.31.x (linea de comandos y API de Python), con soporte de Metal en macOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- VRAM/memoria unificada: no disponible de forma oficial; el repo ocupa 4,3 GB en disco, por lo que el modelo en memoria de 4 bits se situa en ese orden de magnitud.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4), segun los tags y la orientacion del repo a Metal/MLX.
+- Cabe en GPU de consumidor: si, en Mac con Apple Silicon; no hay informacion sobre GPUs NVIDIA en esta conversion.
+- Opciones de despliegue: mlx-lm 0.31.x (comando `python -m mlx_lm.generate` o la API de Python `mlx_lm.load`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato MLX.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-7B-Instruct-MLX-4bit (este) | 7B (base) | no disponible | MLX 4-bit safetensors | Apache 2.0 | Hugging Face, 742 descargas |
-| Qwen2.5-Coder-14B-Instruct-MLX-4bit (Outlier-Ai) | 14B (base) | no disponible | MLX 4-bit safetensors | Apache 2.0 | Hugging Face, 816 descargas |
-| Qwen2.5-Coder-32B-Instruct-MLX-4bit (Outlier-Ai) | 32B (base) | no disponible | MLX 4-bit safetensors | Apache 2.0 | Hugging Face, 650 descargas |
-| DeepSeek-R1-Distill-Qwen-7B-MLX-4bit (Outlier-Ai) | 7B (base) | no disponible | MLX 4-bit safetensors | no disponible en la informacion | Hugging Face, 1.932 descargas |
+| Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit | 7B | no disponible | MLX 4-bit safetensors | Apache 2.0 | Hugging Face, 731 descargas |
+| Outlier-Ai/Qwen2.5-Coder-14B-Instruct-MLX-4bit | 14B | no disponible | MLX 4-bit safetensors | Apache 2.0 | Hugging Face, 816 descargas |
+| Outlier-Ai/Qwen2.5-Coder-32B-Instruct-MLX-4bit | 32B | no disponible | MLX 4-bit safetensors | Apache 2.0 | Hugging Face, 650 descargas |
+| Qwen/Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible | safetensors | Apache 2.0 | Hugging Face |
 
-Las alternativas de la misma familia (14B y 32B) ofrecen mayor capacidad a cambio de mas memoria y un repositorio mas grande; la version de 7B es la opcion mas ligera de la serie para equipos con memoria unificada limitada. No se dispone de comparativas de rendimiento numericas entre ellas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion facilitada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte que la conversion no se distribuye dentro de la aplicacion Outlier y que los numeros citados provienen de experimentos internos, no de pruebas de release.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de ese dato.
-- Al ser una cuantizacion 4-bit, es esperable cierta perdida de calidad frente al modelo base en tareas complejas de codigo, aunque no se cuantifica en la informacion disponible.
-- No se proporciona la longitud de contexto efectiva en esta ficha; debe consultarse en la model card del modelo base.
-- Riesgo de alucinacion en codigo y en llamadas a herramientas: no hay datos de evaluacion de fiabilidad en la informacion proporcionada.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos; debe revisarse el texto canonico del modelo base.
-- Solo es ejecutable en Apple Silicon con MLX; no es un formato portable a CUDA sin reconversion.
-- El modelo esta orientado a codigo y conversacion; no se documentan capacidades de vision ni audio.
+- Es una cuantizacion 4-bit: puede perder precision respecto al modelo base de 7B en tareas de razonamiento o generacion de codigo complejo; no se documentan metricas de degradacion.
+- La model card indica que el contenido de la conversion no se envia en la app Outlier y que ciertas cifras provienen de experimentos internos, no de tests de release.
+- Riesgo de alucinacion de APIs, librerias o sintaxis, comun en modelos de codigo; conviene validar el codigo generado con tests.
+- La longitud de contexto no esta especificada en la informacion disponible, lo que limita el dimensionado de ventanas largas.
+- La licencia Apache 2.0 permite uso comercial, pero la model card remite al modelo base para el texto canonico y posibles restricciones adicionales.
+- Solo se documenta despliegue via mlx-lm; la compatibilidad con herramientas como llama.cpp, vLLM u Ollama no esta confirmada.
+- La cuantizacion esta orientada a Apple Silicon; en otras plataformas no hay soporte documentado en esta ficha.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit
+- Hugging Face: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Aplicacion Outlier: https://outlier.host/?utm_source=huggingface&utm_medium=modelcard
-- Benchmarks de Outlier: https://outlier.host/data/?utm_source=huggingface&utm_medium=modelcard
-- Qwen2.5-Coder-14B-Instruct-MLX-4bit: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-14B-Instruct-MLX-4bit
-- Qwen2.5-Coder-32B-Instruct-MLX-4bit: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-32B-Instruct-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B-MLX-4bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Outlier-Core-27B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier-Nano-4B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- App Outlier: https://outlier.host/
+- Datos/benchmarks de Outlier: https://outlier.host/data/
+- Conversiones relacionadas:
+  - https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-14B-Instruct-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-32B-Instruct-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit

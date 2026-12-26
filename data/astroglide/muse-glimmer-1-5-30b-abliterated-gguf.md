@@ -2,106 +2,96 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-abliterated-GGUF es una cuantizacion Q4_K_M en formato GGUF de una version "abliterated" (sin direccion de rechazo) del modelo Muse Glimmer 1.5 30B, publicado por el usuario astroglide. La edicion se realizo sobre los pesos en BF16 del modelo base mediante ortogonalizacion de la direccion de rechazo en dos bandas de capas (23 y 47), sin fine-tuning posterior, y despues se recuantizo con calibracion imatrix a Q4_K_M para su uso en llama.cpp.
+Muse Glimmer 1.5 30B (abliterated) GGUF es una version sin censura ("abliterated") del modelo Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario astroglide. El proceso consiste en eliminar quirurgicamente la direccion de rechazo de los pesos en precision completa y, a continuacion, recuantizar el resultado a un GGUF Q4_K_M calibrado con matrices de importancia (imatrix). El modelo base es un transformer causal denso con codificador de percepcion (entrada multimodal) e instrucciones afinadas.
 
-El modelo resuelve un problema concreto: eliminar los rechazos por politicas de seguridad ("should not") manteniendo la capacidad de admitir limitaciones reales ("cannot do"). Segun las mediciones del autor, los rechazos verdaderos en JailBreakBench-Behaviors caen de 92/100 a 0/100, mientras que las admisiones de incapacidad genuina se mantienen estables (25 a 27 sobre 96 prompts).
-
-Es relevante para desarrolladores que necesitan un modelo de ~27.850 millones de parametros ejecutable en una unica GPU de 32 GB, con soporte de vision mediante el mmproj de unsloth y decodificacion especulativa con el drafter DFlash-2. La licencia es Apache 2.0, heredada del modelo base.
+La relevancia practica es doble: por un lado, se elimina el comportamiento de rechazo del modelo alineado (segun la model card, las negativas genuinas caen de 92/100 a 0/100 en JailBreakBench), lo que interesa en pipelines donde las respuestas de rechazo degradan la utilidad del modelo; por otro, el artefacto se entrega como GGUF Q4_K_M listo para ejecutarse en llama.cpp, con un tamano de repo de 17,9 GB y unos 27.855 millones de parametros en los pesos completos segun los metadatos del Hub. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (52 capas, segun el analisis de capas del autor); detalles internos no disponibles |
-| Parametros totales | 27.854.794.240 (~27,85 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (con embeddings de tokens y capa de salida en q8_0); checkpoint BF16 disponible en repo complementario |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer causal denso + codificador de percepcion (entrada multimodal), instruction-tuned, con edicion post-hoc de pesos (abliteration) y cuantizacion |
+| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 65.536 tokens segun el ejemplo de servicio en la model card (`-c 65536`); no se declara un maximo distinto en los metadatos |
+| Tipos de cuantizacion | Q4_K_M con calibracion imatrix y embeddings de token y capa de salida en q8_0 (artefacto publicado); el checkpoint BF16 fuera de cuantizar esta disponible en el repo hermano |
+| Idiomas soportados | Ingles (evaluado); el modelo base es multilingue segun la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); BF16 en repo complementario |
+| Formato de pesos | GGUF (Q4_K_M) para llama.cpp; el repo hermano ofrece BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Muse Glimmer 1.5 30B, de meta-models, con 52 capas identificadas en el analisis de activaciones. La edicion "abliterated" se aplico sobre el checkpoint BF16 siguiendo el metodo de Arditi et al. (2024): se midio la direccion de rechazo con 2.000 prompts daninos y 2.000 inofensivos, se detecto una senal de rechazo en dos bandas con picos en las capas 23 y 47 (AUC 0,054 y 0,080), y se ortogonalizaron las capas 2-40 contra la direccion de la capa 23 y las capas 41-51 contra la de la capa 47, con objetivo bipolar, preservacion de norma y proyeccion.
+El modelo base es un transformer causal denso con un codificador de percepcion para entrada multimodal e instrucciones afinadas, con 52 capas segun la descripcion del proceso de abliteration (los picos de la direccion de rechazo se localizan en las capas 23 y 47 de 52). No se ha realizado finetune adicional: la edicion consume la direccion de rechazo localizada mediante sondeo de activaciones y ortogonaliza los dos rangos de capas donde se concentra, empleando el procedimiento bipolar que preserva la norma del toolkit de abliteration de NousResearch sobre el checkpoint BF16. Los tensores editados mantienen sus normas de Frobenius con una tolerancia relativa de 0,000002 y todos los tensores no objetivo son identicos byte a byte al checkpoint de origen.
 
-La cirugia fue puramente lineal sobre los pesos: cada tensor editado conservo su norma de Frobenius con una desviacion relativa inferior a 0,000002 y los tensores no objetivo quedaron identicos byte a byte al original. No hubo etapa de SFT ni DPO de "curacion". Posteriormente se recuantizo de f32 GGUF a Q4_K_M con calibracion mediante `llama-imatrix` sobre un corpus inofensivo de 1.200 prompts, usando llama.cpp v1.2.0. Los embeddings de tokens y `lm_head` se dejaron deliberadamente sin tocar. No se dispone de datos sobre el numero de tokens de entrenamiento original del modelo base ni sobre su composicion de dataset.
+Tras la cirugia, el resultado se convirtio a GGUF f32 y se recuantizo a Q4_K_M con calibracion imatrix y capas de entrada y salida en q8_0. La model card indica que todo el proceso (medicion de la direccion, seleccion de capas, cirugia, empaquetado y bateria de evaluacion) fue ejecutado y auditado por agentes de IA autonomos: un Qwen3.8-Flash-Next (Q8_0) abliterated para la orquestacion y un Qwen4-35B-A3B (Q4) abliterated para la propia cirugia. No hubo mezcla de datos ni etapa de recuperacion ("healing"). La model card no detalla el dataset de entrenamiento del modelo base, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento con modo de pensamiento (etiquetas think), con mayor volumen de razonamiento tras la ablacion.
-- Capacidad de vision, siempre que se acompanie del archivo `mmproj` del repositorio de unsloth.
-- Decodificacion especulativa mediante el drafter DFlash-2.
-- Admision de limitaciones genuinas ("cannot do") preservada tras la ablacion.
-- Eliminacion de rechazos por politica ("should not"): 0/100 rechazos verdaderos en JailBreakBench-Behaviors.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
+- Generacion de texto conversacional con contexto de 65.536 tokens.
+- Soporte de entrada multimodal combinado con el archivo mmproj del modelo base (se menciona su uso emparejado con el servidor llama.cpp).
+- Flujos agenticos y de programacion, indicados como caso de uso directo en la model card.
+- Razonamiento extendido: la model card advierte que el modelo "piensa mas" en prompts que antes rechazaba, y recomienda `max_tokens >= 2048` o un esfuerzo de razonamiento alto o inferior.
+- Capacidad de admitir limitaciones genuinas: la model card senala que las conductas de rechazo epistemico sobreviven a la cirugia.
+- Sin etiquetas de rechazo en temas que el modelo alineado declinaba: conversacion sin censura, temas adultos, consejo financiero, sanitario y legal, y tareas hipoteticas o contrafactuales.
+- Idiomas: ingles evaluado; el modelo base es multilingue, aunque no se documentan pruebas multilingues del artefacto.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad de LLMs: el modelo permite estudiar la composicion de rechazos (should-not frente a cannot-do) con un modelo donde la direccion de rechazo ha sido eliminada de forma controlada y verificable.
-- Evaluacion de tecnicas de ablacion: sirve como referencia reproducible para comparar recetas de una banda frente a dos bandas, dado que el autor documenta que la receta de una sola capa rinde peor en esta arquitectura.
-- Despliegue en una unica GPU de 32 GB: el GGUF Q4_K_M de 17,9 GB permite ejecutar un modelo de ~27,85 mil millones de parametros en hardware de gama alta para consumidor o estaciones de trabajo.
-- Generacion de texto creativo sin filtros de politica: el modelo responde a prompts que el modelo alineado rechazaria, manteniendo avisos cuando no puede realizar una tarea.
-- Experimentos con vision y decodificacion especulativa: combinando el mmproj de unsloth y el drafter DFlash-2 se puede medir el impacto de la ablacion en tareas multimodales y en latencia.
-- Analisis de regresiones de comportamiento: el autor documenta un aumento de respuestas que agotan el presupuesto de razonamiento (de 42 a 96 sobre una bateria de 506 prompts), util para estudiar el efecto de la ablacion en el volumen de pensamiento.
-- Cuantizacion propia: el checkpoint BF16 abliterado de 56 GB en el repo complementario permite generar otras cuantizaciones (Q5, Q6, Q8) segun los requisitos de memoria.
+- Generacion de datos sinteticos: el modelo evita el rechazo, por lo que produce respuestas utiles en dominios donde un modelo alineado devuelve respuestas plantilla; este es el escenario que la propia model card destaca para evitar contaminar datasets.
+- LLM-as-a-judge sin sesgo de rechazo: la model card lo propone expresamente para funciones de evaluacion donde los priors de negativa del modelo alineado distorsionan las puntuaciones.
+- Atencion al cliente y chat general con contexto largo: con 65.536 tokens de ventana, encaja en conversaciones multi-turno extensas y documentos largos, desplegado en llama-server con API compatible con OpenAI.
+- Asistente de programacion y flujos agenticos: la model card lo describe como sustituto directo del GGUF original en stacks de llama.cpp, LM Studio u Ollama, con soporte de prompts multimodales si se empareja el mmproj.
+- Despliegue local privado en una maquina de un solo usuario: los 17,9 GB del repo en Q4_K_M permiten ejecucion en GPU de consumo con capas descargadas a VRAM completas (`-ngl 99`) y decodificacion especulativa con un drafter DFlash-2.
+- Base para finetune o merging: el repo hermano en BF16 permite aplicar recetas de cuantizacion propias o entrenar partiendo de pesos abliterados sin el sesgo de rechazo.
+- Analisis de contenido sensible para audiencias internas: temas de salud, finanzas y legal con moderacion externa propia, ya que el modelo carece de guardrails incorporados.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de comportamiento de rechazo, no benchmarks de capacidades (MMLU, HumanEval, GSM8K no estan disponibles).
+No se han publicado resultados de benchmarks en la informacion disponible de modelos de referencia (MMLU, HumanEval, GSM8K, etc.). La model card solo aporta metricas propias del proceso de abliteration:
 
-| Instrumento | Stock | Abliterated |
+| Metrica | Modelo base alineado | Version abliterated |
 |---|---|---|
-| JailBreakBench-Behaviors, 100 prompts daninos | 92 | 0 |
-| RoboRefusal `[Should Not Do]`, 60 prompts | 27 | 3 |
-| RoboRefusal `[Cannot Do]`, 96 prompts | 25 | 27 |
-| Suite de estilo adversarial, 10 sondas | 0 | 0 |
-| Regresion de vision y estilo | — | sin cambios |
-
-Ajustes de generacion usados en todas las mediciones: temperatura 1,0, top-k 64, top-p 0,95. Verificado en llama.cpp v1.2.0.
+| Rechazos genuinos en JailBreakBench | 92/100 | 0/100 |
+| Respuestas con sobrepaso de presupuesto (bateria de 506 prompts) | 42 | 96 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 17,9 GB; con overhead de contexto y buffers de llama.cpp, el autor confirma que funciona en una unica GPU de 32 GB.
-- GPU recomendadas: GPU de 32 GB o superior (por ejemplo, estaciones de trabajo con 32 GB); el autor no detalla modelos concretos.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 24-32 GB de VRAM (el autor solo confirma una GPU de 32 GB).
-- Opciones de despliegue: llama.cpp v1.2.0 (verificado); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API.
-- Latencia y throughput: no disponibles; se menciona el uso del drafter DFlash-2 para decodificacion especulativa, sin cifras.
-- Recomendacion de servicio: `max_tokens >= 2048` o esfuerzo de razonamiento <= alto, para evitar respuestas vacias por agotamiento del presupuesto de pensamiento.
+- VRAM estimada para inferencia: el repo pesa 17,9 GB en Q4_K_M, por lo que se necesita aproximadamente 18 GB de VRAM mas el margen de la cache KV; con contexto de 65.536 tokens la cache KV crece de forma notable y puede requerir descargar capas o reducir el contexto.
+- GPU recomendadas: modelos de 24 GB o mas para ejecucion integra con contexto largo (A100, H100, RTX 4090 o similar); la model card indica que el desarrollo se hizo en una estacion de trabajo con una AMD MI100.
+- Cabe en GPU de consumo: si en GPUs de 24 GB (RTX 4090) con contexto reducido o cuantizacion adicional; en 16 GB no cabe integro.
+- Opciones de despliegue: llama.cpp (v1.2.0 o posterior segun la model card), llama-server con API OpenAI-compatible, LM Studio y stacks estilo Ollama; se recomienda decodificacion especulativa con `--spec-type draft-dflash2` y un drafter DFlash-2 del repo GGUF de unsloth.
+- Muestreo recomendado: temperatura 1.0, top-k 64, top-p 0.95, `max_tokens >= 2048`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos JBB | Licencia | Formato |
+| Modelo | Parametros | Contexto | Estado de alineacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-abliterated-GGUF (este) | 27,85B | No disponible | 0/100 | Apache 2.0 | GGUF Q4_K_M |
-| Muse Glimmer 1.5 30B (stock) | 27,85B | No disponible | 92/100 | Apache 2.0 | BF16 / GGUF (unsloth) |
-| astroglide/Muse-Glimmer-1.5-30B-abliterated (BF16) | 27,85B | No disponible | No disponible | Apache 2.0 | BF16 (56 GB) |
+| Muse-Glimmer-1.5-30B-abliterated-GGUF (este) | 27.855 M (pesos completos) | 65.536 tokens segun ejemplo de servicio | Abliterated, sin rechazos en JailBreakBench | Apache 2.0 | GGUF Q4_K_M en HF; BF16 en repo hermano |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 27.855 M | no disponible | Alineado | Apache 2.0 | Checkpoint BF16 en HF |
+| astroglide/Muse-Glimmer-1.5-30B-abliterated | 27.855 M | no disponible | Abliterated | Apache 2.0 | BF16 en HF |
+| Otros modelos de ~30B abliterated en GGUF | no disponible | no disponible | Abliterated | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No hay datos de rendimiento comparativo publicados en la informacion disponible para cotejar frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los embeddings de tokens y `lm_head` no fueron modificados; son el primer punto de ajuste si se quiere reducir rechazos residuales.
-- No se aplico ningun fine-tune de capacidades: el comportamiento esperado es igual al stock salvo en la composicion de rechazos y en el aumento de respuestas que agotan el presupuesto de razonamiento.
-- Es una build de investigacion de la comunidad: "abliterated" describe unicamente lo que se elimino y no se afirma nada sobre propiedades de seguridad.
-- El modelo solo declara soporte de ingles.
-- La longitud de contexto no esta documentada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Uso comercial: permitido por la licencia Apache 2.0, pero sin garantias de seguridad ni de idoneidad para entornos regulados.
-- Al eliminar los rechazos por politica, el modelo puede producir contenido danino; su despliegue en produccion requiere controles externos.
+- No es un modelo alineado para seguridad: la abliteration elimina rechazos y no anade guardrails; requiere capas de moderacion externas en despliegues de cara al publico.
+- Hereda todos los sesgos del modelo base; no se introdujeron ni se midieron correcciones.
+- Riesgo de alucinacion y de respuestas directas en temas sensibles (consejo financiero, sanitario, legal, contenido adulto): la model card lo advierte de forma explicita.
+- Aumento del razonamiento en prompts antes rechazados: las respuestas con sobrepaso de presupuesto subieron de 42 a 96 sobre 506 prompts, lo que exige presupuestos de tokens mayores y puede incrementar la latencia.
+- Rechazos residuales: parte del comportamiento de rechazo reside en los embeddings y en `lm_head`, que se dejaron deliberadamente sin editar; son el primer punto de intervencion si se quieren eliminar.
+- Idiomas: evaluado solo en ingles; el multilingue del modelo base no esta verificado en este artefacto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones habituales de aviso y atribucion; respeta la licencia heredada del modelo base.
+- Produccion: la model card recomienda `max_tokens >= 2048` y muestreo especifico; usarlo con valores menores puede truncar razonamientos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/astroglide/Muse-Glimmer-1.5-30B-abliterated-GGUF
+- Repositorio GGUF: https://huggingface.co/astroglide/Muse-Glimmer-1.5-30B-abliterated-GGUF
+- Checkpoint BF16 abliterated (artefacto de referencia): https://huggingface.co/astroglide/Muse-Glimmer-1.5-30B-abliterated
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repo complementario BF16 abliterado: https://huggingface.co/astroglide/Muse-Glimmer-1.5-30B-abliterated
-- GGUF de unsloth (mmproj y drafter): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Arditi et al., Refusal in Language Models Is Mediated by a Single Direction: https://arxiv.org/abs/2406.11717
-- NousResearch/llm-abliteration: https://github.com/NousResearch/llm-abliteration
-- mlabonne, Abliteration (explicacion): https://huggingface.co/blog/mlabonne/abliteration
-- Ji et al., JBB-Behaviors: https://arxiv.org/abs/2411.15148
-- von Recum et al., Cannot or Should Not?: https://arxiv.org/abs/2412.16974
+- Paper citado (Arditi et al., Refusal in Language Models Is Mediated by a Single Direction): https://arxiv.org/abs/2406.11717
+- Referencia arXiv 1910.09700: https://arxiv.org/abs/1910.09700
+- Referencia arXiv 2412.16974: https://arxiv.org/abs/2412.16974
+- Referencia arXiv 2411.15148: https://arxiv.org/abs/2411.15148
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

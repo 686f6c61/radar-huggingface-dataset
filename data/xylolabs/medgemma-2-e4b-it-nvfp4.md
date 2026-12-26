@@ -2,102 +2,107 @@
 
 ## Resumen
 
-MedGemma-2-E4B-it-NVFP4 es una version cuantizada en NVFP4 (FP4 E2M1 con escalas de grupo 16) del modelo multimodal google/medgemma-2-E4B-it, orientado a tareas de imagen-texto a texto en el ambito sanitario. La cuantizacion la ha realizado Xylolabs mediante OBS/GPTQ sobre las 42 capas del decodificador de texto y la proyeccion `per_layer_model_projection`, manteniendo el resto de componentes en BF16.
+`Xylolabs/medgemma-2-E4B-it-NVFP4` es una version cuantizada a NVFP4 del modelo multimodal `google/medgemma-2-E4B-it`, un modelo de Gemma 4 orientado a aplicaciones medicas que procesa imagen y texto. Lo publica Xylolabs Inc. como proyecto comunitario independiente y su aportacion concreta es una cuantizacion de precision muy reducida (FP4 E2M1 con grupos de 16) aplicada solo al decodificador de texto, manteniendo el resto de componentes en BF16.
 
-El objetivo es reducir el peso de los pesos de 15,99 GB (BF16) a 10,20 GB, facilitando el despliegue en hardware con VRAM limitada, como una NVIDIA DGX Spark, sin perder apenas precision: la divergencia KL media frente a BF16 es de 0,11188 y la concordancia top-1 del 87,46% en las ventanas evaluadas. Es relevante ahora porque permite ejecutar un modelo medico multimodal con contexto de hasta 32.768 tokens en GPUs de gama profesional con formato NVFP4 nativo.
+El objetivo de la cuantizacion es reducir el peso de 15,99 GB (BF16) a 10,20 GB (NVFP4), un 36 % menos, con una degradacion de calidad medida frente al modelo original: divergencia KL media de 0,11188 y acuerdo top-1 del 87,46 % en las ventanas de evaluacion, y una perplejidad de 1,220 frente a 1,172 del BF16 en respuestas de chat (un 4,1 % por encima). Se ha cuantizado con OBS/GPTQ sobre las 42 capas del decodificador de texto y la `per_layer_model_projection`.
 
-Al ser una cuantizacion de un modelo base de Google bajo la licencia Health AI Developer Foundations, hereda las restricciones de uso de dicha licencia, incluida la politica de usos prohibidos.
+Es relevante ahora porque permite ejecutar un modelo medico multimodal de la familia Gemma 4 en hardware con memoria limitada, con un camino de despliegue listo para usar en vLLM mediante `--quantization modelopt_fp4`, y porque la autora publica junto al modelo otros formatos (GGUF, MLX en 8/6/4/3 bits y una variante para Tenstorrent-Tensix), lo que facilita probar el mismo modelo base en distintas plataformas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Gemma 4; decodificador de texto de 42 capas |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1, group-16) via ModelOpt; resto de componentes en BF16; existen variantes GGUF y MLX (8, 6, 4 y 3 bits) |
+| Arquitectura | Transformer multimodal (Gemma 4), decodificador de texto de 42 capas; cuantizacion NVFP4 group-16 FP4 E2M1 en decodificador y `per_layer_model_projection`, resto en BF16 |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no se debe inferir el tamano) |
+| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
+| Longitud de contexto | 32768 tokens (valor empleado en el ejemplo de lanzamiento en vLLM) |
+| Tipos de cuantizacion | NVFP4 (W4A16, group-16 FP4 E2M1, via ModelOpt); el autor tambien ofrece GGUF, MLX en 8, 6, 4 y 3 bits y Tenstorrent-Tensix |
 | Idiomas soportados | no disponible |
-| Licencia | Health AI Developer Foundations Terms of Use (licencia "other") |
-| Formato de pesos | safetensors (repo de 10,2 GB) |
+| Licencia | Health AI Developer Foundations Terms of Use (`health-ai-developer-foundations`, licencia "other") |
+| Formato de pesos | safetensors (formato NVFP4/ModelOpt); GGUF y MLX disponibles en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/medgemma-2-E4B-it, un modelo multimodal de la familia Gemma 4 que procesa entradas de imagen y texto y genera texto. La version NVFP4 conserva la arquitectura original y solo modifica la precision de los pesos: se cuantizan a NVFP4 las 42 capas del decodificador de texto y la `per_layer_model_projection`, mientras que el resto de modulos permanece en BF16. La cuantizacion se ha realizado con OBS/GPTQ (ModelOpt, group-16 FP4 E2M1).
+El modelo parte de `google/medgemma-2-E4B-it` (revision upstream `394ee9f0`) y es un modelo `image-text-to-text`: recibe imagenes y texto y genera texto en formato conversacional. Xylolabs no reentrena el modelo; aplica cuantizacion post-entrenamiento NVFP4 con OBS/GPTQ sobre las 42 capas del decodificador de texto y sobre la proyeccion por capa (`per_layer_model_projection`), dejando el resto de tensores en BF16. En la actualizacion del 23 de diciembre de 2026 las capas que vLLM fusiona comparten una unica escala y los ficheros no incluyen escalas de activacion, de modo que el repositorio corresponde a una cuantizacion de pesos (W4A16).
 
-La revision de 2026-12-23 reemplazo los pesos para que las capas que vLLM fusiona compartan una unica escala y se eliminaron las escalas de activacion, ya que redondear las activaciones degradaba demasiado la precision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base en la informacion proporcionada.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF/DPO, ya que la ficha remite a la model card del modelo original. Tampoco se documentan innovaciones de inferencia especificas (decodificacion especulativa, atencion lineal u otras) mas alla del soporte de `modelopt_fp4` en vLLM.
 
 ## Capacidades
 
-- Generacion de texto multimodal: procesa imagenes y texto como entrada (pipeline image-text-to-text).
-- Razonamiento y respuesta conversacional en el ambito sanitario, segun el proposito del modelo base MedGemma.
-- Contexto largo de hasta 32.768 tokens, adecuado para historiales clinicos extensos o documentos con imagenes.
-- No se dispone de informacion explicita sobre soporte de tool calling, function calling, agentes, modo thinking, audio u otras capacidades especiales en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional multirronda, en el formato de chat del modelo base (etiqueta `it`).
+- Procesamiento de imagen y texto (`image-text-to-text`), en el perfil de aplicacion medica de MedGemma.
+- Cuantizacion de bajo rango compatible con vLLM mediante el backend `modelopt_fp4`.
+- Uso como servidor compatible con OpenAI mediante `vllm serve`, con contextos de hasta 32768 tokens.
+- Compatible con `transformers` (campo `library_name: transformers`).
+- Capacidades concretas de tool calling, agentes o razonamiento en varios pasos: no disponibles en la informacion proporcionada.
+- Idiomas concretos soportados: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes medicas en entornos de investigacion: el modelo puede recibir radiografias, imagenes dermatologicas o de patologia junto con una pregunta en texto y generar una descripcion o respuesta, aprovechando su naturaleza image-text-to-text.
-- Asistencia a la documentacion clinica: resumir informes o historiales extensos con imagenes adjuntas gracias a la ventana de 32.768 tokens.
-- Prototipado en hardware limitado: su tamano de 10,20 GB en NVFP4 permite desplegarlo en una unica NVIDIA DGX Spark o GPU con 16 GB o mas, facilitando pruebas de concepto en investigacion sanitaria.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el impacto de NVFP4 frente a BF16 en tareas medicas, con metricas de KL y perplejidad ya publicadas.
-- Integracion en pipelines de investigacion con vLLM: el comando `vllm serve ... --quantization modelopt_fp4` permite servir el modelo con batching para experimentos de evaluacion a escala.
-- Educacion y formacion: generar explicaciones sobre casos clinicos ilustrados con imagenes en entornos controlados y con supervision humana.
-- Uso en entornos con requisitos de eficiencia energetica: la reduccion de 15,99 GB a 10,20 GB disminuye el consumo de memoria y facilita el despliegue en nodos edge o estaciones de trabajo.
+- Despliegue de triaje clinico asistido sobre imagenes: el modelo acepta imagen y texto, por lo que puede recibir una radiografia o una fotografia clinica junto a la pregunta del profesional y devolver un borrador de observacion. La cuantizacion NVFP4 permite servirlo en GPUs con menos memoria que el BF16 (10,20 GB frente a 15,99 GB).
+- Servidor de chat medico en vLLM: con `vllm serve --quantization modelopt_fp4 --max-model-len 32768` se expone un endpoint compatible con la API de OpenAI para integrarlo en aplicaciones existentes; la ventana de 32768 tokens permite incluir historiales largos y varios estudios previos.
+- Ejecucion en estaciones de trabajo pequenas: la variante NVFP4 y las variantes MLX/GGUF del mismo autor permiten desarrollo local en portatiles con GPU limitada o equipos Apple, útil para prototipado antes de pasar a produccion.
+- Procesamiento por lotes de informes y transcripciones: el modelo puede resumir y estructurar texto largo en un contexto de 32K tokens, con un coste de memoria menor que el modelo original gracias al decodificador en 4 bits.
+- Evaluacion comparativa de cuantizaciones: los datos publicados (KL, acuerdo top-1 y perplejidad frente a BF16) facilitan la decision entre NVFP4, GGUF y MLX en funcion de la precision tolerada en cada aplicacion.
+- Integracion en pipelines de investigacion de IA medica: al estar bajo los terminos de Health AI Developer Foundations y disponible en `safetensors`, encaja en flujos de evaluacion con `transformers` para estudios reproducibles con revision upstream fijada (`394ee9f0`).
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad frente a BF16 publicadas por el autor (ventanas de 512 tokens, con las escalas que aplica vLLM):
+La model card publica metricas de fidelidad frente al modelo BF16, no resultados en benchmarks de tareas como MMLU o HumanEval.
 
-| Metrica | Xylolabs NVFP4 (W4A16) | BF16 |
-|---|---:|---:|
-| Tamano | 10,20 GB | 15,99 GB |
-| WikiText-2 KL | 0,13856 | - |
-| Chat KL | 0,07071 | - |
-| Held-out KL | 0,12638 | - |
-| Mean KL | 0,11188 | - |
-| Top-1 agreement | 87,46% | - |
-| Respuestas correctas | 5/7 | 7/7 |
-| Perplejidad en respuestas de chat | 1,220 (+4,1% sobre BF16) | 1,172 |
+Divergencia KL y acuerdo top-1 frente a BF16 sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas reservadas de 512 tokens, aplicando las escalas que usa vLLM:
 
-Con activaciones tambien en 4 bits la perplejidad sube a 1,298. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Reservado KL | KL medio | Top-1 | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 10,20 GB | 0,13856 | 0,07071 | 0,12638 | 0,11188 | 87,46 % | 6/7 (BF16 7/7) |
+
+Perplejidad sobre las respuestas del propio BF16 a 24 preguntas de chat (4233 tokens), con vLLM 0.35.0rc1.dev1031 en un NVIDIA DGX Spark:
+
+| Pesos | Tamano | Perplejidad | Incremento respecto a BF16 |
+|---|---:|---:|---:|
+| Xylolabs NVFP4 | 10,20 GB | 1,220 | +4,1 % |
+| BF16 | 15,99 GB | 1,172 | - |
+
+Con activaciones tambien en 4 bits, la perplejidad sube a 1,298.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10,2 GB solo para los pesos en NVFP4; con cache KV y overhead de vLLM se recomienda al menos 16 GB.
-- GPU recomendadas: NVIDIA DGX Spark (validado por el autor con vLLM 0.35.0rc1.dev1031); GPUs con soporte nativo de NVFP4 (arquitecturas Blackwell y posteriores).
-- Cabe en GPU consumer: no disponible de forma explicita; en GPUs sin soporte NVFP4 habria que recurrir a las variantes GGUF o MLX.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4`; variantes GGUF para llama.cpp/Ollama y MLX para Apple Silicon.
-- Latencia y throughput: no disponibles.
+- Peso total del repositorio cuantizado: 10,20 GB en NVFP4 (16 pesos por grupo de 16), frente a 15,99 GB en BF16. El repo completo ocupa 10,2 GB en disco.
+- Inferencia en vLLM con `--quantization modelopt_fp4`: validado por el autor en un NVIDIA DGX Spark; el comando de ejemplo usa `--gpu-memory-utilization 0.8` para reservar memoria a la CPU, opcion que el autor indica que puede omitirse en una GPU con memoria propia.
+- No se proporcionan cifras de VRAM pico, throughput ni latencia, por lo que no estan disponibles.
+- GPUs concretas recomendadas (A100, H100, RTX 4090 y similares): no disponibles en la informacion proporcionada. Por tamano de pesos (10,20 GB) las opciones de menor memoria deberian considerarse, pero el autor no publica pruebas en GPU de consumo.
+- Opciones de despliegue documentadas: vLLM 0.35.0rc1.dev1031 con `modelopt_fp4`, `transformers` y, en repos separados del mismo autor, GGUF y MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/medgemma-2-E4B-it-NVFP4 | no disponible | 32.768 | NVFP4 (10,2 GB) | Health AI Developer Foundations | Hugging Face |
-| google/medgemma-2-E4B-it (BF16) | no disponible | 32.768 | BF16 (15,99 GB) | Health AI Developer Foundations | Hugging Face |
-| Xylolabs/medgemma-2-E4B-it-GGUF | no disponible | no disponible | GGUF | Health AI Developer Foundations | Hugging Face |
-| Xylolabs/medgemma-2-E4B-it-MLX | no disponible | no disponible | 8, 6, 4 y 3 bits | Health AI Developer Foundations | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/medgemma-2-E4B-it-NVFP4 | no disponible | 32768 | NVFP4 W4A16 (ModelOpt) | safetensors | Health AI Developer Foundations | HF, 299 descargas, 0 likes |
+| google/medgemma-2-E4B-it (BF16, referencia) | no disponible | no disponible | BF16 | safetensors | Health AI Developer Foundations | HF (revision 394ee9f0) |
+| Xylolabs/medgemma-2-E4B-it-GGUF | no disponible | no disponible | GGUF | GGUF | Health AI Developer Foundations | HF |
+| Xylolabs/medgemma-2-E4B-it-MLX (8/6/4/3 bits) | no disponible | no disponible | MLX 8/6/4/3 bits | MLX | Health AI Developer Foundations | HF |
+| Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix | no disponible | no disponible | no disponible | Tenstorrent-Tensix | Health AI Developer Foundations | HF |
 
-No se dispone de datos de benchmarks comparativos con otros modelos medicos en la informacion proporcionada.
+Rendimiento comparado: frente a BF16, el NVFP4 presenta KL medio de 0,11188, acuerdo top-1 del 87,46 % y perplejidad 1,220 frente a 1,172. Otros modelos de la misma categoria (Gemma 4 multimodal no cuantizado) no tienen datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de precision: 5/7 respuestas correctas frente a 7/7 en BF16 en la prueba de chat, y +4,1% de perplejidad.
-- Requiere hardware con soporte NVFP4 para el formato principal; en otras GPUs hay que usar las variantes GGUF o MLX.
-- Licencia Health AI Developer Foundations: las restricciones de la seccion 3.2 y la politica de usos prohibidos aplican a cualquier uso o redistribucion; revisar antes de uso comercial.
-- Modelo orientado al ambito sanitario: no debe usarse como sustituto de diagnostico o decision clinica profesional.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de sesgos.
-- Idiomas soportados no disponibles.
-- Proyecto comunitario independiente de Xylolabs, no afiliado a Tenstorrent ni a Google.
+- La cuantizacion introduce perdida de precision medible: acuerdo top-1 del 87,46 % y un 4,1 % de aumento de perplejidad en chat frente a BF16; en una tarea de 7 preguntas obtiene 6/7 frente a 7/7 del BF16. Con activaciones en 4 bits la perplejidad sube a 1,298, peor que el perfil W4A16.
+- Las metricas publicadas son de fidelidad frente a BF16 y no de calidad clinica: no hay evidencia en la informacion disponible de rendimiento en benchmarks medicos.
+- Al ser un modelo de dominio medico, existe riesgo de alucinacion y de respuestas clinicas incorrectas; debe tratarse como asistencia, no como sustituto de juicio profesional.
+- Sesgos conocidos e idiomas soportados: no disponibles en la informacion proporcionada (los tags indican idiomas no disponibles).
+- Restricciones de licencia: los pesos estan sujetos a los Health AI Developer Foundations Terms of Use, incluida la seccion 3.2 y la Prohibited Use Policy; todo uso o redistribucion debe cumplir dichos terminos. La cuantizacion no relaja las condiciones del modelo original.
+- La version del 23 de diciembre de 2026 sustituyo los pesos (capas fusionadas por vLLM con una sola escala y sin escalas de activacion); resultados de versiones anteriores no son directamente comparables.
+- El despliegue documentado depende de una version concreta de desarrollo de vLLM (0.35.0rc1.dev1031); el soporte `modelopt_fp4` puede variar entre versiones.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Google ni por Tenstorrent.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-NVFP4
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Revision upstream: https://huggingface.co/google/medgemma-2-E4B-it/tree/394ee9f08c07a240872abc64a7b63e0bb8cbc13b
+- Revision upstream fijada: https://huggingface.co/google/medgemma-2-E4B-it/tree/394ee9f08c07a240872abc64a7b63e0bb8cbc13b
+- Terminos de licencia (Health AI Developer Foundations): https://developers.google.com/health-ai-developer-foundations/terms
 - Variante GGUF: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-GGUF
 - Variantes MLX: https://huggingface.co/models?search=Xylolabs/medgemma-2-E4B-it-MLX
 - Variante Tenstorrent-Tensix: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-Tenstorrent-Tensix
-- Licencia: https://developers.google.com/health-ai-developer-foundations/terms
-- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de codigo del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

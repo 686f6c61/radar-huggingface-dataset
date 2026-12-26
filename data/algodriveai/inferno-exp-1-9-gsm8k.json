@@ -60,6 +60,12 @@
       "dataset": "GSM8K",
       "metric": "Accuracy (zero-shot, greedy, strict boxed answer)",
       "value": 67.85
+    },
+    {
+      "task": "Reworded math word problems",
+      "dataset": "GSM-Symbolic (main, first 10 of 50 variants per template)",
+      "metric": "Accuracy (zero-shot, greedy, strict boxed answer)",
+      "value": 58.5
     }
   ],
   "sources": []

@@ -2,97 +2,113 @@
 
 ## Resumen
 
-`tunnel-taught-lfm3-fair-designer` es un adaptador LoRA entrenado sobre el modelo base LiquidAI/LFM3-1.7B, publicado por el usuario ZuhalSicim. El adaptador ensena al modelo a disenar el contorno de un carenado (fairing) alrededor de una o varias cargas circulares, evaluando el resultado con un tunel de viento 2D de lattice Boltzmann implementado con NVIDIA Warp. El entrenamiento combina una fase de ajuste supervisado (SFT) sobre formas optimizadas con CMA-ES y una fase posterior de GRPO con la recompensa de arrastre proporcionada por el juez de practica.
+tunnel-taught-lfm3-fair-designer es un conjunto de adaptadores LoRA de PEFT publicados por ZuhalSicim sobre el modelo base LiquidAI/LFM3-1.7B. El modelo aprende a disenar el contorno de carenados aerodinamicos alrededor de dos o tres cargas circulares, y recibe como unica senal de entrenamiento la medicion de resistencia aerodinamica (drag) obtenida en un tunel de viento 2D de lattice Boltzmann implementado en NVIDIA Warp. El proyecto se enmarca en Tunnel-Taught, una linea de trabajo de IA para ciencia con recompensas verificables.
 
-La relevancia de esta ficha radica en que se trata de un experimento de IA para ciencia con recompensas verificables: el modelo aprende a optimizar diseno aerodinamico a partir de simulacion fisica, no de texto. La variante "fair" se distingue de la primera estudiante (`tunnel-taught-lfm3-designer`) en que ninguna de sus 64 tareas de entrenamiento contiene la carga del examen (un circulo aislado en el origen), lo que permite medir cuanto de la ventaja anterior dependia de esa coincidencia. En el tablero de 42 disenadores (38 puntuados), esta variante alcanza el puesto 7 en la etapa supervisada y el 6 en la reforzada, con un arrastre mediano de 1.118 frente a 1.509 de la carga desnuda, es decir, un 26 % de reduccion de arrastre.
+Lo relevante de esta version es su caracter de control experimental: a diferencia del estudiante anterior (tunnel-taught-lfm3-designer), que aprendio con tareas que a menudo contenian la misma carga del examen (un circulo en el origen), aqui ninguna de las 64 tareas de entrenamiento incluye esa carga. El objetivo es medir cuanto del rendimiento previo se debia a esa ventaja. El resultado reportado es que la etapa supervisada no pierde apenas nada, mientras que la etapa de refuerzo si se degrada (de puesto 1 a puesto 6 de 38 en el tablero de 42 disenadores, con mediana de drag 1.118 frente a 1.103 del primer estudiante).
+
+El repositorio contiene dos adaptadores: uno de ajuste supervisado (SFT) y otro de GRPO aplicado sobre el primero. El tamano del repo es de 0,3 GB y el entrenamiento se realizo en una NVIDIA T4 de Colab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre LiquidAI/LFM3-1.7B; rango 32, alpha 64, dropout 0 en todas las capas lineales |
-| Parametros totales | No disponible (el adaptador ocupa 0.3 GB en el repositorio; el modelo base tiene 1.7B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Transformer (LiquidAI LFM3-1.7B) con adaptadores LoRA (rango 32, alpha 64, dropout 0 en todas las capas lineales) |
+| Parametros totales | 1.700 millones (modelo base LFM3-1.7B); sin datos del numero de parametros entrenables de los adaptadores |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los adaptadores se publican en safetensors) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | lfm1.0 (etiquetada como "other" con license_name: lfm1.0) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Licencia | lfm1.0 (etiquetada como "other" en los metadatos) |
+| Formato de pesos | safetensors (adaptadores LoRA de PEFT, carpetas sft-adapter y grpo-adapter) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre LiquidAI/LFM3-1.7B en la revision `f382538cba9c99c6706a608e91c567c7b530b751`. El repositorio contiene dos adaptadores: `sft-adapter`, entrenado de forma supervisada sobre las mejores formas encontradas por un optimizador CMA-ES en las tareas de entrenamiento, y `grpo-adapter`, entrenado con GRPO sobre el modelo con el adaptador SFT ya fusionado, usando el arrastre del juez de practica como unica recompensa. El adaptador GRPO solo funciona sobre el SFT.
+El modelo es un adaptador LoRA de PEFT construido sobre LiquidAI/LFM3-1.7B en la revision `f382538cba9c99c6706a608e91c567c7b530b751`. Los adaptadores se aplican con rango 32, alpha 64 y dropout 0 en todas las capas lineales. La carpeta `grpo-adapter` se entreno sobre el modelo con `sft-adapter` ya fusionado, por lo que solo funciona por encima de ese primero.
 
-El entrenamiento se realizo en una NVIDIA T4 en Colab, sin bfloat16: pesos en float16 y adaptadores en float32 con precision mixta automatica. Cada paso contiene 16 lecciones en la etapa supervisada y 64 respuestas (8 prompts, 8 respuestas cada uno) en GRPO; para ajustarse a 15 GB se usan 2 lecciones y 4 respuestas por pasada con recomputacion de activaciones. La etapa supervisada duro 22 minutos con su medicion y la de GRPO 202 pasos en 7 horas y 16 minutos. Las 64 tareas de entrenamiento contienen siempre dos o tres cargas circulares, nunca la carga del examen (un circulo aislado en el origen a Reynolds 100).
+El entrenamiento se realizo en una sola NVIDIA T4 de Colab. Como la T4 no soporta bfloat16, los pesos se mantuvieron en float16 y los adaptadores en float32 bajo precision mixta automatica. La fase supervisada uso 16 lecciones por paso y duro 22 minutos; partio de las mejores formas que un optimizador CMA-ES encontro en las tareas de entrenamiento. La fase de refuerzo aplico GRPO con 202 pasos, 64 respuestas por paso (8 prompts x 8 respuestas), y duro 7 horas y 16 minutos. Para ajustar en 15 GB de VRAM se usaron 2 lecciones y 4 respuestas por pasada, con recomputacion de activaciones.
+
+La unica recompensa de la etapa GRPO es la resistencia aerodinamica medida por un juez de practica: un tunel de viento 2D de lattice Boltzmann. Las investigaciones asociadas reportan un piso de ruido de medicion de 4 a 5 veces aproximo al minimo cuando se usa diferenciacion automatica de NVIDIA Warp, una prueba pre-registrada de reward hacking sin hallazgos (gaming entre -0,23 y +0,04 puntos en el paso 100, con limite de 0,5 puntos) y un solucionador 3D D3Q19 en float64 con paredes curvas de Bouzidi que ejecuta a 401 MLUPS en una AMD RX 6950 XT via ZLUDA.
 
 ## Capacidades
 
-- Generacion de texto orientada a diseno de contornos de carenados alrededor de una o varias cargas circulares.
-- Razonamiento sobre diseno aerodinamico guiado por simulacion de lattice Boltzmann 2D.
-- Optimizacion de formas con recompensas verificables (arrastre medido por el tunel de viento).
-- Capacidad de operar en modo de respuestas multiples por prompt (8 respuestas por prompt en GRPO).
-- Capacidades multilingues: solo ingles declarado.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto especializada en diseno de contornos de carenados alrededor de dos o tres cargas circulares.
+- Generacion de descripciones estructurales (outlines) de geometria aerodinamica en 2D.
+- Optimizacion de formas guiada por una funcion objetivo verificable (drag medido por lattice Boltzmann).
+- Razonamiento de multiples pasos en el dominio del diseno de ingenieria: propuesta de forma, evaluacion mediante el juez y refinamiento.
+- Aprendizaje por refuerzo con GRPO usando recompensas verificables derivadas de simulacion fisica.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun los metadatos.
+- Capacidades especiales: ajuste por SFT + GRPO, sin modo de razonamiento explicito ni vision ni audio documentados.
+- Entorno de evaluacion interactivo: tunel de viento WebGPU publicado por el autor.
 
 ## Casos de uso
 
-- Optimizacion de carenados en diseno conceptual: el modelo propone contornos de carenado alrededor de cargas multiples y el tunel de lattice Boltzmann mide el arrastre, permitiendo iterar rapidamente en fases tempranas de diseno.
-- Comparacion de estrategias de entrenamiento con recompensas verificables: sirve como referencia para estudiar cuanto aporta el SFT frente al GRPO en tareas de diseno fisico con juez simulado.
-- Evaluacion de contaminacion en benchmarks de IA para ciencia: al no compartir la carga del examen con las tareas de entrenamiento, permite medir la generalizacion real frente a la primera estudiante.
-- Generacion de candidatos iniciales para optimizadores clasicos: las formas generadas por el modelo pueden servir como semilla para CMA-ES u otros optimizadores en problemas de diseno aerodinamico.
-- Investigacion en reward hacking: el modelo se entreno con un juez de practica y se sometio a una prueba pre-registrada de hacking de recompensa, lo que lo hace util como caso de estudio metodologico.
-- Integracion en pipelines de diseno asistido por IA: el adaptador puede cargarse con PEFT sobre LFM3-1.7B para generar propuestas de diseno en entornos de investigacion con GPU modesta (T4).
+- Diseno preliminar de carenados para cargas multiples: el modelo propone un contorno alrededor de dos o tres circulos y el tunel de lattice Boltzmann mide el drag, de modo que el flujo de trabajo se puede usar como generador de candidatos antes de pasar a CFD o a un solver 3D.
+- Optimizacion rapida en bucle cerrado: al integrarse con el juez de practica, permite iterar forma -> evaluacion -> refinamiento en decenas de intentos sin consumo humano, como demuestra la medicion de tiempos del proyecto (1,2 minutos por intento para el mejor estudiante GRPO).
+- Investigacion sobre contaminacion de datos en IA para ciencia: este adaptador sirve como control limpio (sin la carga del examen en entrenamiento) para comparar contra el estudiante contaminado y cuantificar la ventaja de la fuga de datos.
+- Benchmarking de agentes de ingenieria: el tablero de 42 disenadores (38 puntuados) permite comparar modelos frontier no ajustados, busqueda aleatoria ciega y modelos base pequenos bajo un juez comun y objetivo.
+- Pruebas de seguridad y robustez de agentes: la auditoria Break-In documentada (0/17 inyecciones de prompt superadas en el agente defendido frente a 12/17 en el agente desnudo, y 21/21 ataques de API bloqueados) sirve como caso de estudio de defensa frente a prompt injection.
+- Estudio de reward hacking: la prueba pre-registrada de una politica gaussiana de 64 vertices entrenada solo con el juez de practica ofrece un escenario controlado para verificar si la recompensa verificable se explota sin mejorar la fisica real.
+- Formacion y demostraciones interactivas: el tunel de viento WebGPU permite visualizar el efecto de los disenos generados en navegador, util en docencia de aerodinamica o en articulos divulgativos.
 
 ## Benchmarks y rendimiento
 
-El tablero de 42 disenadores (38 puntuados) evalua un circulo aislado en el origen a Reynolds 100, con 10 intentos por etapa en una Colab T4. El arrastre de la carga desnuda es 1.509.
+El tablero del proyecto evalua 42 disenadores, con 38 filas puntuadas, en un examen consistente en un unico circulo en el origen a Reynolds 100. El drag de la carga desnuda es 1,509. Cada etapa se ejecuto diez veces en una T4 de Colab y cada intento fue puntuado por el juez oficial (juez 2).
 
-| Etapa | Puesto de 38 | Intentos puntuados | Mejor | Mediana | Peor | Arrastre eliminado (mediana) |
+| Etapa | Puesto de 38 | Intentos puntuados | Mejor | Mediana | Peor | Drag eliminado (mediana) |
 |---|---|---|---|---|---|---|
-| Supervisado (este repo) | 7 | 10 de 10 | 1.108 | 1.118 | 1.163 | 26 % |
-| Reforzado (este repo) | 6 | 10 de 10 | 1.108 | 1.118 | 1.123 | 26 % |
-| Primera estudiante, supervisado (ventaja inicial) | 5 | 10 de 10 | 1.109 | 1.117 | 1.129 | 26 % |
-| Primera estudiante, reforzado (ventaja inicial) | 1 | 10 de 10 | 1.102 | 1.103 | 1.110 | 27 % |
-| Claude Fable (mejor frontier sin ajuste) | 2 | 3 de 3 | 1.104 | 1.105 | 1.105 | 27 % |
-| LFM3-1.7B tal como se publico | 35 | 3 de 10 | 1.509 | 1.523 | 4.910 | -1 % |
+| Supervisada (este repo) | 7 | 10 de 10 | 1,108 | 1,118 | 1,163 | 26 % |
+| Reforzada (este repo) | 6 | 10 de 10 | 1,108 | 1,118 | 1,123 | 26 % |
+| Primer estudiante, supervisado (con ventaja) | 5 | 10 de 10 | 1,109 | 1,117 | 1,129 | 26 % |
+| Primer estudiante, reforzado (con ventaja) | 1 | 10 de 10 | 1,102 | 1,103 | 1,110 | 27 % |
+| Claude Fable (mejor frontier no ajustado) | 2 | 3 de 3 | 1,104 | 1,105 | 1,105 | 27 % |
+| LFM3-1.7B tal como se publica | 35 | 3 de 10 | 1,509 | 1,523 | 4,910 | -1 % |
 
-En la etapa supervisada, esta variante no pierde nada sin la carga del examen: en 42 de 100 pares de intentos su arrastre es menor. En la etapa reforzada es donde se nota la ventaja inicial: en 3 de 100 pares su arrastre es menor, su mediana es 0.015 mas alta (cae del puesto 1 al 6 de 38) y aun asi elimina el 26 % del arrastre. Otros datos del estudio: el estudiante GRPO de la primera variante alcanza 1.103 en 1.2 minutos por intento con 5.82 USD de computo pagado, frente a 25.7 y 33.5 minutos de los mejores modelos frontier sin ajuste; el gradiente por autodiferenciacion de NVIDIA Warp choca con un muro de ruido de 4x a 5x cerca del suelo (CMA-ES oficial llega a 1.097 frente a 1.098 de la busqueda larga de practica, dentro del margen de 0.013 de la rejilla); la prueba pre-registrada de reward hacking con una politica gaussiana de 64 vertices no mostro hacking (entre -0.23 y +0.04 puntos en el paso 100, por debajo del limite de 0.5) mientras reducia el arrastre de referencia de 48 celdas entre un 1.8 % y un 2.1 %. El solver 3D D3Q19 float64 con paredes curvas de Bouzidi pasa el benchmark estacionario Schafer-Turek 3D-1Z (arrastre medio 6.243, sustentacion media 0.00951) y corre a 401 MLUPS en una AMD RX 6950 XT via ZLUDA; el 3D-2Z no estacionario sigue abierto (pico de arrastre 3.390 y 287 MLUPS). En la auditoria Break-In, el agente de diseno defendido aguanto 0/17 inyecciones de prompt frente a 12/17 del agente desnudo, y los 21/21 ataques de API (claves falsificadas, vault, recibos, direcciones, burst y cuota) se sostuvieron desde la primera ronda (24/25 tras corregir 3 errores 500 de contorno malformado).
+Otros datos de referencias citadas en la model card: Gemini 4 Neon 1,105 y GPT-6.2 Astra 1,117; busqueda aleatoria ciega 1,237; Qwen3.5-4B sin ajustar 2,021; CMA-ES oficial 1,097 frente a 1,098 de la busqueda larga de practica, dentro de la dispersion de rejilla de 0,013. El estudiante GRPO del primer proyecto alcanzo 1,103 en 1,2 minutos por intento con 5,82 USD de computo pagado, frente a 25,7 y 33,5 minutos de los mejores modelos frontier sin ajustar.
+
+El analisis de pares de intentos concluye que la etapa supervisada pierde poco sin la carga del examen (42 de 100 pares favorables a este estudiante en la metrica de menor drag) y que la etapa de refuerzo es donde se notaba la ventaja previa (3 de 100 pares favorables, mediana 0,015 mas alta).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento se hizo en una NVIDIA T4 de 15 GB con pesos en float16 y adaptadores en float32.
-- GPU recomendadas: NVIDIA T4 (usada en el entrenamiento), y por el tamano del modelo base (1.7B) deberia caber en GPUs consumer con suficiente VRAM, aunque no se documentan pruebas concretas.
-- Cabe en GPU consumer: no disponible (no se especifican modelos probados).
-- Opciones de despliegue: PEFT sobre LiquidAI/LFM3-1.7B; el adaptador GRPO requiere el adaptador SFT fusionado. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible para inferencia; en entrenamiento, la etapa supervisada duro 22 minutos y GRPO 202 pasos en 7 horas y 16 minutos en una T4.
+- VRAM estimada para inferencia: no disponible de forma explicita para el modelo completo; el entrenamiento de ambos adaptadores cupo en 15 GB de VRAM en una NVIDIA T4 con pesos en float16 y adaptadores en float32.
+- Adaptadores: el repositorio pesa 0,3 GB. El modelo base LFM3-1.7B debe cargarse aparte.
+- GPU recomendadas: no hay recomendacion de inferencia publicada; el entrenamiento se hizo en NVIDIA T4.
+- Compatibilidad con GPU de consumo: probable con cuantizacion, dado que el modelo base tiene 1,7 mil millones de parametros, aunque no hay datos de VRAM ni de rendimiento aportados en la informacion.
+- Opciones de despliegue: la libreria declarada es peft. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no se publican metricas de inferencia. El proyecto mide el tiempo por intento del agente completo (1,2 minutos por intento en el mejor estudiante GRPO del primer proyecto) y el entrenamiento GRPO completo en una T4 (7 horas 16 minutos, 202 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en el examen (arrastre mediano) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el examen (mediana de drag) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tunnel-taught-lfm3-fair-designer (este) | 1.7B (base) + LoRA | No disponible | 1.118 (puesto 6-7 de 38) | lfm1.0 | Hugging Face |
-| tunnel-taught-lfm3-designer (primera estudiante) | 1.7B (base) + LoRA | No disponible | 1.103 reforzado (puesto 1 de 38) | lfm1.0 | Hugging Face |
-| Claude Fable (frontier sin ajuste) | No disponible | No disponible | 1.105 (puesto 2 de 38) | No disponible | No disponible |
-| LFM3-1.7B sin ajuste | 1.7B | No disponible | 1.523 (puesto 35 de 38) | lfm1.0 | Hugging Face |
-| Qwen3.5-4B sin ajuste | 4B | No disponible | 2.021 | No disponible | No disponible |
+| tunnel-taught-lfm3-fair-designer (supervisado) | 1,7 B base + LoRA | No disponible | 1,118 (puesto 7 de 38) | lfm1.0 | Hugging Face, PEFT |
+| tunnel-taught-lfm3-fair-designer (GRPO) | 1,7 B base + LoRA | No disponible | 1,118 (puesto 6 de 38) | lfm1.0 | Hugging Face, PEFT |
+| tunnel-taught-lfm3-designer (primer estudiante, GRPO) | 1,7 B base + LoRA | No disponible | 1,103 (puesto 1 de 38) | lfm1.0 | Hugging Face |
+| LFM3-1.7B sin ajustar | 1,7 B | No disponible | 1,523 (puesto 35 de 38) | lfm1.0 | Hugging Face |
+| Claude Fable (frontier sin ajustar) | No disponible | No disponible | 1,105 (puesto 2 de 38) | Propietaria | API |
+| Qwen3.5-4B sin ajustar | 4 B | No disponible | 2,021 | No disponible | No disponible |
+
+La comparativa debe leerse con cautela: el primer estudiante se entreno con tareas que contenian la carga del examen, mientras que este adaptador no, por lo que la diferencia de 0,015 en mediana mide el efecto de esa contaminacion, no solo la calidad del diseno.
 
 ## Limitaciones y advertencias
 
-- El adaptador GRPO solo funciona sobre el modelo con el adaptador SFT fusionado; no es un modelo autonomo.
-- El entrenamiento se realizo en float16 en una T4 sin bfloat16, lo que puede afectar la precision numerica en comparacion con entrenamientos en bf16.
-- El modelo esta especializado en un dominio muy concreto (diseno de carenados 2D con lattice Boltzmann) y no se documentan capacidades generales de texto, codigo o razonamiento fuera de ese ambito.
-- Solo se declara soporte de ingles.
-- La licencia lfm1.0 (etiquetada como "other") impone restricciones que deben revisarse antes de uso comercial; no se detallan los terminos en la informacion disponible.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo se entrena con recompensas verificables, pero no se reportan metricas de fidelidad textual.
-- La evaluacion se basa en un unico examen (un circulo aislado en el origen a Reynolds 100) con 10 intentos por etapa, lo que limita la generalizacion de las conclusiones.
-- El estudio reporta que el solver 3D-2Z no estacionario sigue abierto y que la autodiferenciacion de Warp choca con un muro de ruido de 4x a 5x cerca del suelo, lo que limita la optimizacion por gradiente en ese regimen.
-- El modelo no ha sido probado en despliegues de produccion ni se documentan opciones de cuantizacion.
+- Dominio muy restringido: unicamente geometria 2D de carenados alrededor de circulos, sin capacidades generales de generacion de texto garantizadas mas alla del base LFM3-1.7B.
+- Solo ingles para interacciones textuales.
+- Alto riesgo de respuestas fuera de formato en tareas de diseno; la model card menciona 3 respuestas 500 mal formadas en la auditoria Break-In.
+- El adaptador `grpo-adapter` depende de `sft-adapter` fusionado; cargarlo solo sobre LFM3-1.7B no funciona como se espera.
+- La evaluacion del juez de practica tiene ruido de medicion de 4 a 5 veces el ruido de un solo intento cerca del minimo con diferenciacion automatica de Warp, lo que limita la precision del refinamiento.
+- No hay informacion sobre sesgos sociales; el riesgo principal es de sobreajuste al dominio y a los rangos de Reynolds empleados.
+- Licencia lfm1.0 ("other"): hay que revisar el archivo LICENSE antes de cualquier uso comercial.
+- No se documentan benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- El solucionador 3D referido en el proyecto tiene el benchmark inestable 3D-2Z abierto (drag pico 3,390 y 287 MLUPS), por lo que la parte 3D no esta cerrada.
+- Los resultados se obtuvieron en una sola tarea de examen, con diez intentos por etapa; el propio autor lo senala como una evidencia limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-fair-designer
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Primera estudiante: https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-designer
-- Tunel de viento WebGPU interactivo y tablero: https://zuhalsicimkaradavut.com/tunnel-taught/
+- Primer estudiante: https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-designer
+- Tunel de viento WebGPU y tablero: https://zuhalsicimkaradavut.com/tunnel-taught/
 - Codigo, datos y PDF del paper: https://github.com/zuhalsicim/tunnel-taught
 - Archivo Zenodo: https://doi.org/10.5281/zenodo.24893080
+- Paper (preprint): https://arxiv.org/abs/2612.35076

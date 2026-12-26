@@ -2,104 +2,99 @@
 
 ## Resumen
 
-`nliaudat/digit-recognizer` es un conjunto de redes neuronales convolucionales (CNN) de muy pequeno tamano disenadas para leer un digito individual de un contador de agua o de servicios publicos a partir de un recorte de imagen en color de 20 x 32 pixeles en orden de canales BGR. Lo desarrolla el usuario de Hugging Face nliaudat y esta orientado explicitamente a TinyML y a microcontroladores de la familia ESP32 (ESP32, ESP32-S3 y ESP32-P4), con exportaciones a TFLite Micro, ESP-DL, ONNX y Keras.
+`nliaudat/digit-recognizer` es un conjunto de modelos de clasificación de imágenes basados en CNN de pequeño tamaño, desarrollados por el usuario nliaudat, diseñados para leer un dígito individual de un contador rotativo de servicios (agua, gas, electricidad) a partir de un recorte de 20 x 32 píxeles en color y orden de canales BGR. El problema que resuelve es la lectura automática de contadores analógicos en dispositivos con recursos muy limitados, como microcontroladores ESP32, mediante TinyML. El repositorio incluye variantes de 10 clases (dígitos 0-9) y una de 100 clases (lecturas 0.0-9.9), exportadas a múltiples formatos: TFLite cuantizado en uint8, TFLite float32, ESP-DL para ESP32, ESP32-S3 y ESP32-P4, ONNX y Keras.
 
-El modelo resuelve un problema de vision muy acotado: la lectura automatica de digitos rotatorios en contadores analogicos, donde el recorte ya viene segmentado y solo hay que clasificar el simbolo. La relevancia practica esta en que las variantes uint8 de TFLite ocupan entre 50,4 KB y 138,6 KB, lo que permite ejecutar la inferencia en un microcontrolador sin conexion a la nube. Existen dos familias: una de 10 clases (digitos 0-9) y otra de 100 clases (lecturas 0.0-9.9, util para el decimo de paso).
+El modelo es relevante porque ejemplifica el flujo completo de entrenamiento y despliegue en el borde para visión artificial: un modelo CNN compacto (entre 50,4 KB y 137,5 KB en uint8 TFLite) que puede ejecutarse en un microcontrolador sin necesidad de conexión a la nube. No se dispone de información sobre la arquitectura interna exacta (número de capas, filtros, etc.), solo que son CNN pequeñas. La licencia es `non-commercial-research`, lo que restringe su uso a investigación no comercial, en parte porque algunos conjuntos de datos de entrenamiento tienen esa misma restricción.
 
-No es un modelo de lenguaje ni un OCR general: es un clasificador de imagenes de dominio muy restringido, con licencia Apache-2.0 y publicado junto al dataset `nliaudat/digit-meter-dataset` y el repositorio de entrenamiento en GitHub.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN pequena (familia de variantes v16, v24 y v40) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificador de imagenes) |
-| Tipos de cuantizacion | uint8 (TFLite Micro), float32 (TFLite), ESP-DL por chip, ONNX y Keras |
-| Idiomas soportados | no aplica (clasificacion de imagenes) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | TFLite (uint8 y float32), ESP-DL (`.espdl`), ONNX, Keras (`.keras`) |
-
-Variantes publicadas:
-
-| Carpeta | Clases | Tamano uint8 TFLite | Precision | Precision con ruido +/-1 px | Salida |
-|---|---|---|---|---|---|
-| `10cls/v16` | 10 (0-9) | 127,7 KB | 99,42 % | 99,41 % | logits |
-| `10cls/v24` | 10 (0-9) | 66,8 KB | 99,25 % | 99,23 % | logits |
-| `10cls/v40` | 10 (0-9) | 50,4 KB | 99,06 % | 99,03 % | softmax |
-| `100cls/v16` | 100 (0.0-9.9) | 138,6 KB | 96,14 % | 96,05 % | logits |
+| Arquitectura | CNN pequeña (no se detalla la topología interna) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imágenes) |
+| Tipos de cuantizacion | uint8 (TFLite), float32 (TFLite), ESP-DL, ONNX, Keras |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Licencia | non-commercial-research (uso solo para investigación no comercial) |
+| Formato de pesos | TFLite (uint8 y float32), ESP-DL (.espdl), ONNX, Keras (.keras) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como "small CNNs" que leen un digito rotatorio a partir de un recorte de 20 x 32 pixeles en color BGR. No se detalla la profundidad, el numero de capas ni el numero de parametros de cada variante; la informacion disponible solo identifica tres versiones de arquitectura (v16, v24 y v40) con distintos tamanos de fichero cuantizado. La entrada en los ficheros TFLite tiene forma `(1, 32, 20, 3)` (32 de alto, 20 de ancho) y orden de canales BGR, coincidiendo con el valor por defecto de OpenCV. En uint8 se usan valores de pixel 0-255 sin normalizar; en float32 se dividen por 255.
+Los modelos son CNN pequeñas diseñadas para clasificar un recorte de 20 x 32 píxeles con 3 canales en orden BGR. La entrada para los archivos TFLite tiene forma `(1, 32, 20, 3)` y la salida es un vector de probabilidades softmax (10 o 100 clases). No se especifica el número de capas, canales ni parámetros totales en la información disponible.
 
-Los datos de entrenamiento combinan imagenes del repositorio `haverland/Tenth-of-step-of-a-meter-digit` (que segun la model card ya no estaba disponible en junio de 2026), imagenes reales adicionales de contadores (`real_integra`, `GWF_watermeter` y casos de fallo corregidos) e imagenes aumentadas y de mixup generadas por el propio proyecto. Las imagenes reales se publican en el dataset `nliaudat/digit-meter-dataset`, pero las aumentadas y de mixup no se incluyen. No se indica el numero de tokens ni un esquema de RLHF/DPO, por tratarse de un clasificador supervisado de imagenes; tampoco se detalla la composicion exacta del dataset ni el numero de ejemplos de entrenamiento por clase.
-
-Una innovacion tecnica destacable es la orientacion a despliegue en microcontrolador: se ofrecen exportaciones ESP-DL especificas para ESP32, ESP32-S3 y ESP32-P4, ademas de TFLite Micro en uint8. La model card advierte de que la variante v24 ejecuta su unica division (`DIV`) en float, por lo que en TFLite Micro hay que registrar los operadores `Quantize` y `Dequantize` junto al resto, y que los ficheros v24 no se han probado en un microcontrolador.
+El entrenamiento se realizó con imágenes procedentes de varias fuentes: el conjunto `haverland/Tenth-of-step-of-a-meter-digit` (ya no disponible desde junio de 2026), imágenes propias de contadores (`real_integra` y casos de fallo corregidos), `GWF_watermeter`, UFPR-AMR, SCUT-WMN y Dryad word-wheel water meters, además de imágenes aumentadas y mixup generadas a partir de las anteriores. No se indica el número total de tokens ni de imágenes de entrenamiento, aunque sí se menciona que la evaluación se hizo sobre 27.175 imágenes reales distintas (10 clases) y 27.188 (100 clases). Es importante señalar que el autor advierte explícitamente que **no son resultados de test retenido**: muchas de esas imágenes se usaron en entrenamiento, por lo que la precisión en contadores nuevos será menor. No se menciona uso de RLHF, DPO ni técnicas de ajuste por preferencias, algo esperable en un modelo de visión.
 
 ## Capacidades
 
-- Clasificacion de imagenes de un solo digito rotatorio de contador a partir de un recorte de 20 x 32 pixeles en BGR.
-- Dos cabeceras de clasificacion: 10 clases (digitos 0-9) y 100 clases (lecturas 0.0-9.9, donde la clase `n` corresponde a `n / 10`).
-- Salida en forma de logits (variantes v16 y v24, requieren softmax para obtener confianza) o de probabilidades (variante v40, softmax).
-- Exportacion a TFLite Micro uint8 para microcontroladores, TFLite float32, ESP-DL por chip (ESP32, ESP32-S3, ESP32-P4), ONNX y Keras.
-- Inferencia offline en dispositivo, sin dependencia de nube ni de GPU.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador de imagenes de dominio especifico.
-- No es un OCR general ni reconoce escritura manual; la model card lo restringe explicitamente a digitos de contador ya recortados.
+- Clasificación de imágenes: reconoce un dígito individual (0-9) o una lectura decimal (0.0-9.9) a partir de un recorte de 20 x 32 píxeles en BGR.
+- Salida con probabilidades por clase (softmax), lo que permite obtener una medida de confianza por dígito.
+- Ejecución en microcontroladores: formatos TFLite Micro (uint8) y ESP-DL para ESP32, ESP32-S3 y ESP32-P4.
+- Exportación a ONNX y Keras para integración en otros entornos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un clasificador de imágenes).
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Lectura automatica de contadores de agua en campo: el modelo clasifica cada digito de un recorte segmentado del contador y, combinando las 10 clases con la variante de 100 clases para el decimo de paso, permite reconstruir la lectura completa en un dispositivo ESP32 sin conectividad.
-- Telelectura de contadores de gas o electricidad con camara integrada: al ocupar entre 50,4 KB y 138,6 KB en uint8, cabe en la memoria flash de un microcontrolador y permite enviar solo la lectura, no la imagen, reduciendo el consumo de red.
-- Sistemas de bajo consumo alimentados por bateria: la inferencia local en ESP32-P4 o ESP32-S3 evita el coste energetico de transmitir imagenes a un servidor y permite ciclos de lectura periodicos.
-- Deteccion de anomalias en consumo: al obtener una lectura por digito con su confianza (aplicando softmax a los logits), se pueden marcar digitos dudosos o lecturas incoherentes frente a la serie historica.
-- Validacion en pipelines de vision industrial: la exportacion ONNX y Keras permite integrar el clasificador en un pipeline de OpenCV o TensorFlow en PC para preprocesar y verificar lecturas antes de enviarlas a un sistema de facturacion.
-- Prototipado rapido en TinyML: las variantes v16, v24 y v40 con distintos compromisos de tamano y precision (de 127,7 KB y 99,42 % a 50,4 KB y 99,06 %) permiten elegir el punto de operacion segun la memoria disponible del microcontrolador.
-- Investigacion sobre robustez a ruido de segmentacion: la model card reporta precision con ruido de +/-1 pixel (99,41 %, 99,23 % y 99,03 % en las variantes de 10 clases), lo que sirve como referencia para evaluar tecnicas de aumento y mixup en clasificacion de digitos.
+- Lectura automática de contadores de agua en campo: el modelo se integra en un dispositivo ESP32 con cámara que captura el recorte de cada dígito del contador y obtiene la lectura localmente, sin conexión a la nube, gracias a que el archivo uint8 TFLite ocupa entre 50,4 KB y 137,5 KB.
+- Monitorización remota de consumo en viviendas: un nodo IoT con ESP32-S3 y ESP-DL clasifica cada dígito y envía la lectura agregada por LoRa o Wi-Fi, reduciendo el coste frente a contadores inteligentes.
+- Verificación de lecturas en aplicaciones móviles: usando el archivo ONNX o Keras en un servidor o en el móvil, se puede validar la lectura introducida manualmente por el usuario a partir de una foto del contador.
+- Detección de anomalías en consumo de gas o electricidad: al obtener lecturas periódicas con confianza por dígito, se pueden marcar lecturas de baja confianza para revisión humana.
+- Investigación en TinyML para visión: el repositorio sirve como referencia reproducible de entrenamiento y exportación a TFLite Micro y ESP-DL para tareas de OCR restringido en el borde.
+- Sistemas de facturación en comunidades rurales o países en desarrollo: dispositivos de bajo coste basados en ESP32 pueden leer contadores analógicos existentes sin reemplazarlos, con el modelo ejecutándose íntegramente en el microcontrolador.
+- Clasificación de dígitos en entornos académicos: con la variante de 100 clases (91,79% de precisión sobre 27.188 imágenes) se pueden construir prototipos de lectura de décimas de contador para investigación no comercial.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las precisiones de la tabla de variantes, medidas en el modelo uint8 de TFLite ejecutado en PC. La propia model card advierte de que **no son resultados de test held-out**: se midieron sobre la coleccion completa de imagenes del proyecto (111.646 imagenes para 10 clases y 115.055 para 100 clases), que incluye imagenes de entrenamiento y copias aumentadas, por lo que cabe esperar una precision menor en contadores nuevos. Las cifras de precision no se midieron en los demas formatos (float32 TFLite, ESP-DL, ONNX, Keras).
+El autor publica cifras de precisión para los archivos uint8 TFLite evaluados en PC, sobre 27.175 imágenes reales distintas (10 clases) y 27.188 (100 clases). Se advierte que no son resultados de test retenido.
 
-| Variante | Clases | Precision (coleccion completa) | Precision con ruido +/-1 px |
+| Modelo | Clases | Tamano uint8 TFLite | Precision |
 |---|---|---|---|
-| `10cls/v16` | 10 | 99,42 % | 99,41 % |
-| `10cls/v24` | 10 | 99,25 % | 99,23 % |
-| `10cls/v40` | 10 | 99,06 % | 99,03 % |
-| `100cls/v16` | 100 | 96,14 % | 96,05 % |
+| `10cls/v16` | 10 (0-9) | 128,0 KB | 99,24% |
+| `10cls/v24` | 10 (0-9) | 68,9 KB | 99,02% |
+| `10cls/v40` | 10 (0-9) | 50,4 KB | 99,15% |
+| `10cls/v43` | 10 (0-9) | 137,5 KB | 99,31% |
+| `10cls/v46` | 10 (0-9) | 94,9 KB | 99,26% |
+| `100cls/v16` | 100 (0.0-9.9) | 138,9 KB | 91,79% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un clasificador de imagenes de dominio especifico.
+No se han publicado resultados de benchmarks en la información disponible para otros formatos (float32 TFLite, ESP-DL, ONNX, Keras) ni comparaciones con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso principal; el modelo esta pensado para ejecutarse en CPU de microcontrolador. En PC, el modelo uint8 de TFLite ocupa entre 50,4 KB y 138,6 KB, por lo que la huella de memoria es minima.
-- GPU recomendadas: no se requieren GPU; la model card reporta ejecucion en PC con TFLite y no menciona aceleracion por GPU.
-- Cabe en consumer GPU: si, aunque es innecesario; tambien cabe en CPU y en microcontroladores ESP32, ESP32-S3 y ESP32-P4 mediante ESP-DL.
-- Opciones de despliegue: TFLite Micro (uint8), TFLite (float32), ESP-DL (`.espdl` por chip), ONNX Runtime y Keras/TensorFlow.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card no publica tiempos de inferencia ni throughput, ni en PC ni en microcontrolador.
-- Nota de despliegue: la variante v24 ejecuta su operacion `DIV` en float, por lo que en TFLite Micro hay que registrar `Quantize` y `Dequantize` ademas del resto de operadores; los ficheros v24 no se han probado en microcontrolador.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo está pensado para ejecutarse en CPU o microcontrolador. En PC, el archivo uint8 TFLite de 50-138 KB se ejecuta sin requisitos significativos de memoria.
+- GPU recomendadas: no se requiere GPU; cualquier CPU es suficiente para la inferencia en PC.
+- Cabe en consumer GPU: sí, con un consumo de memoria insignificante (del orden de kilobytes para los pesos).
+- Cabe en microcontrolador: sí, es el objetivo principal; el autor proporciona archivos ESP-DL para ESP32, ESP32-S3 y ESP32-P4 y TFLite Micro uint8. No obstante, el autor indica que **ningún archivo del repositorio ha sido probado en un microcontrolador**.
+- Opciones de despliegue: TFLite (Interpreter de TensorFlow), TFLite Micro, ESP-DL, ONNX Runtime, Keras/TensorFlow. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
+- Nota técnica: el archivo `v24` uint8 ejecuta su única división (`DIV`) en float; en TFLite Micro hay que registrar `Quantize` y `Dequantize` junto al resto de operaciones. Las salidas uint8 deben de-cuantizarse con la escala y el punto cero del tensor de salida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable. Como referencia cualitativa de la misma categoria (clasificacion de digitos de contador en TinyML), la model card cita el repositorio `haverland/Tenth-of-step-of-a-meter-digit` como fuente de parte de los datos de entrenamiento, pero no se aportan cifras de precision ni tamanos de modelo de esa alternativa. Cualquier comparacion con OCR general (por ejemplo, modelos de reconocimiento de texto) no seria homogenea, ya que este modelo solo clasifica digitos previamente recortados de contadores.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, este modelo se sitúa en la categoría de clasificadores TinyML para OCR restringido de dígitos de contadores, pero no se han encontrado datos de parámetros, contexto ni rendimiento de alternativas en la información disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `nliaudat/digit-recognizer` | no disponible | no aplica | 99,15-99,31% (10 clases, uint8 TFLite, en PC) | non-commercial-research | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: hecho para digitos de contador ya recortados, no para escritura manual ni OCR general.
-- Las precisiones publicadas no son de test held-out: se midieron sobre la coleccion completa del proyecto, que incluye imagenes de entrenamiento y aumentadas; cabe esperar una precision inferior en contadores nuevos.
-- Las cifras de precision solo se midieron en el formato uint8 de TFLite; no hay datos para float32 TFLite, ESP-DL, ONNX ni Keras.
-- La variante v24 ejecuta una division en float y no se ha probado en microcontrolador; requiere registrar `Quantize` y `Dequantize` en TFLite Micro.
-- El orden de canales debe ser BGR (valor por defecto de OpenCV); usar RGB sin conversion produce entradas incorrectas.
-- En uint8 la entrada son pixeles 0-255 sin normalizar; en float32 deben dividirse por 255. Las salidas uint8 deben desnormalizarse con la escala y el punto cero del tensor de salida.
-- Los modelos con salida en logits (v16 y v24) no devuelven probabilidades; hay que aplicar softmax para obtener confianza.
-- La model card no detalla sesgos, composicion del dataset ni numero de ejemplos por clase, lo que limita la evaluacion de posibles sesgos en tipos de contador no representados.
-- La licencia Apache-2.0 permite uso comercial, pero no se ofrecen garantias de precision en produccion; conviene validar con imagenes reales del parque de contadores objetivo.
-- Parte de los datos de entrenamiento proviene de un repositorio que ya no estaba disponible en junio de 2026, y las imagenes aumentadas y de mixup no se publican, lo que dificulta la reproducibilidad exacta del entrenamiento.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el modelo está entrenado con contadores de determinadas marcas y tipos (agua, word-wheel); su comportamiento en otros contadores o condiciones de iluminación puede degradarse.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de clasificación errónea con confianza alta en dígitos mal recortados o con oclusión.
+- Limitaciones de contexto o idioma: el modelo está hecho para recortes de dígitos de contadores, no para escritura manual ni OCR general. La entrada debe respetar exactamente el formato (20 x 32, BGR, sin conversión de canales).
+- Restricciones de licencia: los archivos de esta revisión son solo para investigación no comercial; parte de los datos de entrenamiento (UFPR-AMR, SCUT-WMN) tienen la misma restricción. Revisiones anteriores del repositorio se publicaron bajo Apache-2.0 con pesos diferentes.
+- Caveat importante para producción: las precisiones publicadas no son de test retenido, ya que muchas imágenes de evaluación se usaron en entrenamiento; se espera menor precisión en contadores nuevos. Además, ningún archivo ha sido probado en microcontrolador, por lo que el despliegue en ESP32 requiere validación propia.
+- El archivo `v24` uint8 necesita registrar `Quantize` y `Dequantize` en TFLite Micro por su operación `DIV` en float.
+- El conjunto `haverland/Tenth-of-step-of-a-meter-digit` ya no está disponible desde junio de 2026, lo que dificulta la reproducción exacta del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nliaudat/digit-recognizer
-- Dataset: https://huggingface.co/datasets/nliaudat/digit-meter-dataset
-- Codigo de entrenamiento y exportacion: https://github.com/nliaudat/digit_recognizer
-- Repositorio de datos original (no disponible a junio de 2026): https://github.com/haverland/Tenth-of-step-of-a-meter-digit
+- Hugging Face: https://huggingface.co/nliaudat/digit-recognizer
+- Dataset en Hugging Face: https://huggingface.co/datasets/nliaudat/digit-meter-dataset
+- Código de entrenamiento y exportación: https://github.com/nliaudat/digit_recognizer
+- Conjunto haverland (no disponible desde junio de 2026): https://github.com/haverland/Tenth-of-step-of-a-meter-digit
+- UFPR-AMR: https://web.inf.ufpr.br/vri/databases/ufpr-amr/
+- SCUT-WMN: https://github.com/HCIILAB/Water-Meter-Number-DataSet
+- Dryad word-wheel water meters: https://doi.org/10.5061/dryad.7d7wm3860
+- Licencia: archivo `LICENSE` dentro del repositorio de Hugging Face

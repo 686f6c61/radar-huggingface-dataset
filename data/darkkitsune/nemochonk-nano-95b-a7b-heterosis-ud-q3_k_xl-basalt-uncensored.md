@@ -2,101 +2,93 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Heterosis-UD-Q3_K_XL-Basalt-Uncensored es un empaquetado en un único archivo `.basalt` de un modelo de lenguaje de tipo MoE (Mixture of Experts) de 95B de parámetros totales y 7B activos, derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview` (también conocido como Mistral-5-Nano-Preview) a través de la variante abliterated `botBehavior/NemoChonk-Nano-95B-A7B-Heterosis`. Lo publica el usuario DarkKitsune en Hugging Face y está pensado para su uso con el motor Basalt y Basalt-Ada.
+NemoChonk-Nano-95B-A7B-Heterosis-UD-Q3_K_XL-Basalt-Uncensored es un empaquetado en un único archivo `.basalt` de un modelo Mixture of Experts (MoE) de aproximadamente 95.000 millones de parámetros totales y unos 7.000 millones activos, derivado de `botBehavior/NemoChonk-Nano-95B-A7B-Heterosis`, que a su vez es una variante con rechazo ablacionado (uncensored) de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, conocido como Mistral-5-Nano-Preview. Lo publica el usuario DarkKitsune en Hugging Face con fecha del 22 de diciembre de 2026.
 
-Se trata de una cuantización híbrida Q3_K_XL con imatrix propio, diseñada para conservar la mayor parte de la precisión del modelo original manteniendo un tamaño manejable (56,8 GB en el repositorio). La variante es "uncensored" (abliterated), es decir, con los mecanismos de rechazo eliminados, y soporta contexto largo de hasta 1.048.576 tokens, visión a través de un encoder Pixtral y decodificación especulativa mediante un drafter MTP incluido.
+El modelo emplea arquitectura MoE con capacidades de visión (pipeline `image-text-to-text`, codificador Pixtral) y una ventana de contexto entrenada de 1.048.576 tokens. Esta versión concreta es una cuantización híbrida: las matrices de expertos del tronco mantienen en su mayoría formato MXFP4 bit-exacto (43 de 56 matrices), mientras que 9 proyecciones *down* se cuantizan a IQ3_S y 4 a IQ3_XXS usando una imatrix propia; las partes densas, de visión y MTP se copian en su formato nativo MXFP8 sin pasar por GGUF con pérdida.
 
-El modelo es relevante porque demuestra la viabilidad de ejecutar un MoE de 95B en GPUs de consumo (12 GB de VRAM) mediante caché de expertos en RAM y cuantización agresiva, manteniendo capacidades de razonamiento, código y agentes incluso a contexto completo.
+Es relevante ahora porque combina tres tendencias del ecosistema open source de finales de 2026: modelos MoE de 95B pensados para ejecutarse con huella de memoria reducida, cuantizaciones híbridas de alta precisión (Q3_K_XL con MXFP8 denso), y un formato de packing específico (Basalt / Basalt-Ada) con decodificación especulativa MTP integrada y servidor propio. La model card reporta pruebas reales en una RTX 4070 SUPER de 12 GB, con carga de 49,7 GiB y decodificación de ~21–25 tok/s activando el drafter MTP.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) tipo transformer con MTP (multi-token prediction) y encoder de visión Pixtral |
-| Parametros totales | 95B |
-| Parametros activos | 7B |
+| Arquitectura | MoE (Mixture of Experts) con rama de visión Pixtral y drafter MTP; base Mistral-5-Nano-Preview |
+| Parámetros totales | ~95B (95B según el nombre del modelo; recuento exacto no disponible) |
+| Parámetros activos | ~7B (A7B en el nombre del modelo) |
 | Longitud de contexto | 1.048.576 tokens (entrenado) |
-| Tipos de cuantizacion | Q3_K_XL híbrido: expertos en MXFP4 (43 de 56 matrices), IQ3_S (9) e IQ3_XXS (4); densos/visión/MTP en MXFP8, BF16 y F32 nativos |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantización | Híbrida: MXFP4 (43 de 56 matrices expertas del tronco), IQ3_S (9 proyecciones down), IQ3_XXS (4 proyecciones down), MXFP8 nativo en denso/visión/MTP; imatrix propia; empaquetado en un solo archivo `.basalt` |
+| Idiomas soportados | Inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | `.basalt` (pack single-file para Basalt / Basalt-Ada); tags indican también GGUF |
-| Pipeline | image-text-to-text |
-| Modelo base | botBehavior/NemoChonk-Nano-95B-A7B-Heterosis |
-| Tamaño del repositorio | 56,8 GB |
-| Librería | basalt |
+| Formato de pesos | `.basalt` (Basalt / Basalt-Ada); derivado de safetensors del modelo base |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un Mixture of Experts de Mistral (Mistral-5-Nano-Preview) con 95B de parámetros totales y 7B activos, complementado con un módulo de predicción multi-token (MTP) que actúa como drafter para decodificación especulativa, y un encoder de visión Pixtral para entrada image-text-to-text. El modelo base `NemoChonk-Nano-95B-A7B-Heterosis` es una variante abliterated (refusal-ablated) del modelo Mistral original, lo que elimina los comportamientos de rechazo.
+El modelo base es Mistral-5-Nano-Preview en su arquitectura MoE, con expertos del tronco y expertos MTP (Multi-Token Prediction) además de un codificador de visión Pixtral. La variante Heterosis de botBehavior aplica una ablación del comportamiento de rechazo (refusal ablation) para eliminar las negativas del modelo original. Esta ficha cubre la cuantización de DarkKitsune, que reorganiza y cuantiza las matrices: 43 de las 56 matrices expertas del tronco se mantienen en MXFP4 bit-exacto (las 28 *up* y 15 *down*), mientras que 9 proyecciones *down* se rebajan a IQ3_S y 4 a IQ3_XXS; los expertos MTP conservan su MXFP4 original.
 
-La cuantización de este pack es híbrida y sigue el esquema de Unsloth `UD-Q3_K_XL`: 43 de las 56 matrices de expertos del tronco permanecen en MXFP4 bit-exact (28 de up y 15 de down); 9 proyecciones down se cuantizan a IQ3_S y 4 a IQ3_XXS, usando un imatrix calibrado con una mezcla diversa de texto wiki/web, código, matemáticas, negocio, documentos y tokens reales de sesiones de agente (incluyendo tokens de control ChatML). Los expertos MTP permanecen en MXFP4 original. Los pesos densos, de visión y MTP se copian desde los safetensors de Heterosis en sus formatos nativos (MXFP8 con escalas de release, BF16, F32), evitando la pérdida de un round-trip GGUF denso.
-
-Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+La innovación técnica principal de esta versión reside en la imatrix: se calibró sobre una mezcla diversa de texto wiki y web, código, matemáticas, textos de negocios, documentos y tokens reales extraídos de sesiones de agente con contexto largo del autor (incluidos tokens de control ChatML). Además, los tensores densos, de visión y MTP no se re-cuantizan a Q6_K/Q8_0 como hace Unsloth en su `UD-Q3_K_XL`, sino que se copian en su MXFP8 nativo desde los safetensors de Heterosis, evitando el round-trip con pérdida por GGUF. No se describe en la información proporcionada el esquema de entrenamiento (tokens, composición del dataset pre-entrenamiento, RLHF/DPO), más allá de que el base es una ablación de un modelo de Mistral.
 
 ## Capacidades
 
 - Generación de texto y conversación multi-turno en inglés.
-- Razonamiento con modos de esfuerzo configurables: `low`, `high` y `max`.
-- Etiquetas think para razonamiento explícito (modo thinking).
-- Generación de código y capacidades de coder.
-- Capacidades de agente y razonamiento multi-paso (agentic).
-- Soporte de tool calling / function calling (indicado por el tag agentic).
-- Capacidades multilingües limitadas al inglés (`language: en`).
-- Visión: entrada image-text-to-text mediante encoder Pixtral en el propio motor (`--vision dynamic`).
-- Contexto largo de hasta 1.048.576 tokens.
-- Decodificación especulativa con drafter MTP incluido (`--spec 4`).
-- Variante uncensored / abliterated sin mecanismos de rechazo.
+- Razonamiento con niveles de esfuerzo configurables (`low` / `high` / `max`) y modo de "pensamiento" (etiquetas *think*).
+- Programación y tareas de código, con el modelo etiquetado como `coding`, `coder` y `reasoning`.
+- Input multilingüe limitado a inglés según la etiqueta de idioma.
+- Entrada de imagen junto con texto (pipeline `image-text-to-text`), con codificador Pixtral integrado mediante la opción `--vision dynamic`.
+- Comprensión de contexto largo: ventana entrenada de 1.048.576 tokens; la model card menciona calidad de código y razonamiento retenida "a plena longitud de 1 millón".
+- Decodificación especulativa integrada mediante drafter MTP (`--spec 4`), desactivable con `--spec 0`.
+- Uso agéntico y de conversación, etiquetado como `agentic` y `conversation`.
+- Es un modelo *uncensored* (*abliterated*): se ha ablacionado el mecanismo de rechazo, por lo que responde a instrucciones que el modelo original rechazaría.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M tokens) gracias a su ventana de 1.048.576 tokens, manteniendo el hilo de conversaciones extensas o con historial documental adjunto.
-- Generación de código en producción: soporta tool calling y razonamiento, por lo que puede integrarse en pipelines de CI/CD para revisión de código, generación de parches o asistencia en tareas de refactorización con contexto de repositorio amplio.
-- Agentes autónomos multi-paso: sus capacidades agentic y de razonamiento con modos de esfuerzo configurables permiten construir agentes que planifican, llaman a herramientas y verifican resultados en tareas largas.
-- Análisis de documentos extensos: con 1M de tokens de contexto puede procesar contratos, informes o bases de código completas en una sola pasada sin troceado agresivo.
-- Asistencia con visión: el encoder Pixtral integrado permite tareas image-text-to-text como descripción de imágenes, extracción de información de capturas o soporte a flujos que combinan texto e imagen.
-- Investigación sobre alineación y seguridad: al ser una variante abliterated, es útil para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con la versión original.
-- Despliegue en hardware de consumo: con caché de expertos en RAM y cuantización Q3_K_XL, permite ejecutar un MoE de 95B en GPUs de 12 GB, útil para prototipado y experimentación local.
+- Servidor de razonamiento con contexto largo: con `max-context 1048576`, se pueden procesar documentos extensos o sesiones de agente con histórico larguísimo sin truncar; el formato `.basalt` gestiona el contexto largo sacrificando VRAM de la caché de expertos.
+- Generación y refactorización de código en pipelines de CI/CD: el modelo etiqueta soporte de código/razonamiento y puede integrarse como servicio HTTP desde Basalt (`basalt serve ... --port 8080`) para revisar diffs o generar tests.
+- Automatización agéntica en local: las sesiones con herramientas y control ChatML se usan como referencia en la imatrix, y el modelo se etiqueta como agéntico, por lo que encaja en agentes que encadenan herramientas y pasos de razonamiento.
+- Análisis de imágenes con texto: la opción `--vision dynamic` carga el codificador Pixtral, permitiendo responder preguntas sobre capturas, diagramas o capturas de pantalla junto con instrucciones textuales.
+- Investigación de seguridad y red-teaming: al ser una variante *abliterated* / *uncensored*, resulta adecuada para estudiar el comportamiento de modelos sin rechazo y comparar sesgos o respuestas frente al base mastral.
+- Despliegue en un único nodo de 64–128 GB combinando VRAM y RAM: la propia model card indica 64 GB+ combinados como recomendado, lo que permite servir el modelo en una máquina única para prototiping y uso personal.
+- Generación con decodificación especulativa para reducir latencia: con `--spec 4`, la MTP mejora el throughput; se midió 21–25 tok/s en una RTX 4070 SUPER de 12 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento verificados que proporciona el autor son de despliegue: en una RTX 4070 SUPER de 12 GB con Basalt-Ada v0.10.0-ada.2, el modelo carga 49,7 GiB en aproximadamente 5 minutos, mantiene 46 de 512 expertos por capa en VRAM a 512K de contexto, y alcanza una decodificación de aproximadamente 21-25 tok/s con MTP activado. La prueba de imagen (círculo azul) devuelve correctamente `Blue`.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una prueba cualitativa de visión ("blue-circle image test → Blue") y una medición de decodificación de ~21–25 tok/s con MTP en una RTX 4070 SUPER de 12 GB cargando 49,7 GiB en ~5 min y con 46/512 expertos por capa en VRAM a 512K de contexto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en una tarjeta de 12 GB los pesos densos ocupan aproximadamente 4,3 GiB; los contextos largos restan VRAM disponible para la caché de expertos.
-- RAM del sistema: aproximadamente 44 GiB de expertos se fijan en RAM; se recomienda 64 GB o más, y 128 GB para mayor comodidad.
-- GPU recomendadas: el autor lo ha verificado en una RTX 4070 SUPER de 12 GB. No se proporcionan datos para A100, H100 u otras GPUs de datacenter.
-- Cabe en GPU de consumo: sí, verificado en RTX 4070 SUPER de 12 GB con caché de expertos en RAM.
-- Opciones de despliegue: motor Basalt y Basalt-Ada (comando `basalt serve` o configuración JSON). Los tags mencionan también GGUF, pero no se detalla compatibilidad con llama.cpp, Ollama, vLLM o TGI en la información disponible.
-- Latencia y throughput: decodificación de aproximadamente 21-25 tok/s con MTP en RTX 4070 SUPER de 12 GB; tiempo de carga de aproximadamente 5 minutos para 49,7 GiB.
-- Opciones de inferencia: `--kv fp8`, `--vision dynamic`, `--spec 4` (drafter MTP) o `--spec 0` para desactivarlo, `--max-context 1048576`.
-- Muestreo recomendado: valores por defecto de Mistral (`temp 1.0`, `top_p 1.0`, `min_p 0.005`); opcionalmente `presence_penalty 0.10` y `repetition_penalty 1.02`.
+- Peso del paquete en el repositorio: 56,8 GB; en disco el archivo `.basalt` único.
+- Model card indica que los pesos densos ocupan ~4,3 GiB en una tarjeta de 12 GB y que los contextos largos reducen el espacio disponible para la caché de expertos.
+- Recomendado: 64 GB+ de VRAM/RAM combinados; 128 GB es la configuración "cómoda" según el autor.
+- Verificado por el autor en RTX 4070 SUPER 12 GB: carga 49,7 GiB (probablemente con descarga a RAM), 46/512 expertos por capa residentes en VRAM a 512K, 21–25 tok/s de decode con MTP.
+- Despliegue: servidor Basalt / Basalt-Ada (no soporta NVFP4). Comandos de ejemplo: `basalt serve ... --gpu 0 --max-context 1048576 --kv fp8 --vision dynamic --spec 4 --port 8080`, o configuración JSON equivalente.
+- No se proporciona soporte explícito para vLLM, llama.cpp, Ollama o TGI; el formato `.basalt` es específico del servidor Basalt.
+- Recomendaciones de precisión KV: `kv fp8`; `vram-reserve-mib: 512` en el config de ejemplo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Heterosis-UD-Q3_K_XL-Basalt-Uncensored | 95B totales / 7B activos | 1.048.576 | no disponible | Hugging Face (DarkKitsune), pack `.basalt` | Variante abliterated cuantizada Q3_K_XL híbrida con visión y MTP |
-| botBehavior/NemoChonk-Nano-95B-A7B-Heterosis | 95B totales / 7B activos | no disponible | no disponible | Hugging Face | Modelo base abliterated en safetensors del que deriva esta cuantización |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral-5-Nano-Preview) | 95B totales / 7B activos | no disponible | no disponible | Hugging Face | Modelo original de Mistral sin abliterar |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DarkKitsune/NemoChonk-Nano-95B-A7B-Heterosis-UD-Q3_K_XL-Basalt-Uncensored | MoE ~95B (~7B activos), híbrido Q3_K_XL/MXFP8 | 1.048.576 | no disponible | Hugging Face, formato `.basalt` |
+| botBehavior/NemoChonk-Nano-95B-A7B-Heterosis (base) | MoE ~95B (~7B activos), safetensors abliterado | no disponible en la información | no disponible | Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (alias Mistral-5-Nano-Preview) | MoE ~95B (~7B activos) | no disponible en la información | no disponible | Hugging Face |
+| Cuantizaciones UD-Q3_K_XL de Unsloth para este base | MoE ~95B mitigado, Q6_K/Q8_0 en denso + MXFP4 expertos | 1M (según la model card) | no disponible | Hugging Face (referencia citada, no incluida con datos) |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de modelos comparables adicionales con datos medibles de benchmarks en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser una variante abliterated, los sesgos y comportamientos del modelo original pueden verse alterados de forma no controlada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el modo uncensored puede aumentar la probabilidad de respuestas no verificadas o inapropiadas en producción.
-- Limitaciones de idioma: el modelo solo declara soporte de inglés (`en`); el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede confirmar el uso comercial; es imprescindible verificar la licencia del modelo base antes de desplegarlo.
-- Caveat de producción: el modelo requiere el motor Basalt o Basalt-Ada; no se confirma compatibilidad con llama.cpp, Ollama, vLLM o TGI pese a los tags GGUF.
-- Requisitos de memoria: necesita aproximadamente 44 GiB de RAM para los expertos y se recomienda un mínimo de 64 GB de RAM del sistema; en GPUs de 12 GB el contexto largo reduce la caché de expertos en VRAM.
-- Variante uncensored: al eliminar los mecanismos de rechazo, no es adecuada para aplicaciones orientadas al público sin filtros adicionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación independiente.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial ni qué condiciones impone; conviene verificar antes de producción.
+- Es un modelo *uncensored* / *abliterated*: ha recibido una ablación del rechazo, lo que puede incrementar la probabilidad de respuestas dañinas y requiere filtros externos si se expone a usuarios.
+- Riesgo de alucinación inherente a modelos de lenguaje de este tamaño y a cuantizaciones agresivas (Q3).
+- Solo idioma inglés: no se soporta castellano ni otros idiomas según la etiqueta.
+- Es una cuantización con pérdida: aunque la imatrix retiene calidad, hay reducción de precisión frente al base MXFP8 en 13 de las proyecciones expertas down.
+- Contexto 1M entrenado, pero el rendimiento real en contextos extremos con 12 GB de VRAM dependerá de la caché de expertos fuera de VRAM, con penalización de latencia.
+- Formato `.basalt` propietario del servidor Basalt/Basalt-Ada; no es portable a GGUF, vLLM ni Ollama sin reconversión.
+- La model card indica 64 GB+ combinados de VRAM/RAM recomendados, por lo que en GPU consumer puede ser lento o inestable según el contexto.
+- No se han publicado benchmarks objetivos (MMLU, HumanEval, GSM8K, etc.), por lo que la comparación cualitativa con alternativas no es verificable.
+- El modelo base Heterosis proviene de una ablación; el comportamiento puede divergir del Mistral-5-Nano-Preview oficial, incluyendo capacidad de razonamiento y estabilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DarkKitsune/NemoChonk-Nano-95B-A7B-Heterosis-UD-Q3_K_XL-Basalt-Uncensored
+- Hugging Face (esta cuantización): https://huggingface.co/DarkKitsune/NemoChonk-Nano-95B-A7B-Heterosis-UD-Q3_K_XL-Basalt-Uncensored
 - Modelo base: https://huggingface.co/botBehavior/NemoChonk-Nano-95B-A7B-Heterosis
-- Modelo original de Mistral (referenciado en la model card): `mistralai/NemoChonk-Nano-95B-A7B-Preview` (sin URL directa en la información proporcionada)
+- Modelo original de Mistral (alias Mistral-5-Nano-Preview): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview (no listado en la información proporcionada; referencia nominal)

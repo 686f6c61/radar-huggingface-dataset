@@ -106,7 +106,7 @@
     },
     {
       "title": "Outlier",
-      "url": "https://app.outlier.ai/login",
+      "url": "https://app.outlier.ai/expert/login",
       "snippet": "Welcome to Outlier Competitive pay, delivered weekly Set your own schedule Improve pre-release AI models using your existing …Read more"
     },
     {
@@ -115,14 +115,14 @@
       "snippet": "General Inbound (Coding) – Join the Outlier Expert Community Highest Pay Highest Pay"
     },
     {
-      "title": "Outlier · Europe · Daily rarest-answer game",
-      "url": "https://clipsie.app/play/",
-      "snippet": "Seven prompts a day. Name the thing nobody else will."
-    },
-    {
       "title": "OUTLIER · Daily Global Word Game Scored on Rarity",
       "url": "https://playoutlier.com/",
       "snippet": "You've been challenged to OUTLIER, the daily word game sweeping the globe where the rarest words score the most points. …Read more"
+    },
+    {
+      "title": "Outlier",
+      "url": "https://www.outlier.org/",
+      "snippet": "You can work on your Outlier course anywhere in the universe with Wi-Fi and a laptop or desktop computer. A full list of technical …Read more"
     }
   ]
 }

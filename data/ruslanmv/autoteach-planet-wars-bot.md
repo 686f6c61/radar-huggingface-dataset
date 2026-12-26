@@ -2,90 +2,93 @@
 
 ## Resumen
 
-`ruslanmv/autoteach-planet-wars-bot` es un bot jugador para el entorno Planet Wars (el clasico juego de estrategia de la Google AI Challenge, hoy disponible en `kaggle-environments`). Lo publica Ruslan Magana Vsevolodovna (ruslanmv) dentro de su proyecto BOT-MMORPG-AI, y se presenta como un "runnable bot" de mundo de pruebas: codigo de bot escrito a mano con reglas y busqueda, no una red neuronal entrenada.
+`ruslanmv/autoteach-planet-wars-bot` es un bot para el juego de estrategia Planet Wars (el clasico de la Google AI Challenge, hoy empaquetado en `kaggle-environments`) publicado por Ruslan Magana Vsevolodovna dentro del proyecto BOT-MMORPG-AI. No es un modelo de lenguaje ni una red neuronal entrenada: la propia model card lo describe como un bot escrito a mano basado en reglas y busqueda, que decide movimientos sobre el estado del juego sin pesos aprendidos.
 
-El bot implementa una heuristica de planificacion concreta: cada planeta retiene suficientes naves para sobrevivir a los ataques ya en transito, y las naves sobrantes se envian a los planetas que crecen mas rapido con el menor coste en naves. El autor reporta una tasa de victoria del 98/100 frente al bot "nearest enemy" de Kaggle y del 100/100 frente a un bot aleatorio en 100 partidas nuevas con semillas 6001-6050 y lados intercambiados.
+El repositorio es un paquete reproducible de un agente jugable, no un checkpoint de inferencia. Incluye `bot.zip` con el codigo congelado (SHA-256 `805f1f3a2e8a6a1e2fa806f6385bb3630f5d04957bcee5fc6f14ff5fff8d070c`), un manifiesto de partidas (`play_manifest.json`), los registros de la prueba final en `final-test/*.jsonl` y un video `evidence.mp4` con partidas ganadas. El repo ocupa 0,0 GB porque el artefacto es codigo, no tensores.
 
-Es relevante como ejemplo reproducible y verificable de evaluacion de agentes en entornos de juego: incluye el codigo congelado (`bot.zip` con hash sha256), el manifiesto de partidas (`play_manifest.json`), los registros `final-test/*.jsonl` y un video de evidencia. No es un modelo de lenguaje ni una red entrenada, por lo que no tiene parametros, contexto ni cuantizacion en el sentido habitual.
+Su interes es metodologico: ejemplifica un flujo "autoteach" con evaluacion congelada y regla de aceptacion escrita antes del test. El bot gana 98 de 100 partidas contra el bot `nearest_enemy` y 100 de 100 contra el bot aleatorio en semillas 6001-6050 con intercambio de lados. El autor advierte explicitamente que esos rivales son los bots simples integrados en el entorno, no jugadores fuertes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bot heuristico escrito a mano (reglas + busqueda); no es una red neuronal ni un modelo de lenguaje |
-| Parametros totales | no disponible (no aplica: no hay pesos de red) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Agente basado en reglas y busqueda (no es una red neuronal entrenada) |
+| Parametros totales | 0 (codigo sin pesos aprendidos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (el estado lo define la observacion del entorno `kaggle-environments`) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles (el bot no procesa lenguaje natural) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible; el artefacto distribuido es `bot.zip` (codigo Python congelado, sha256 `805f1f3a2e8a6a1e2fa806f6385bb3630f5d04957bcee5fc6f14ff5fff8d070c`) |
+| Formato de pesos | No hay pesos; se distribuye codigo en `bot.zip` |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento. El bot es un planificador heuristico determinista: en cada turno calcula las naves necesarias para defender cada planeta frente a flotas enemigas ya lanzadas y, con el excedente, selecciona objetivos priorizando planetas de mayor crecimiento y menor coste de conquista. El autor lo describe explicitamente como "hand-written bot (rules and search), not a trained network".
+La politica del bot consta de dos reglas descritas en la model card: cada planeta retiene suficientes naves para sobrevivir a los ataques ya en curso, y las naves sobrantes se envian a capturar los planetas que crecen mas rapido con el menor coste en naves. La seleccion de objetivos se apoya en una busqueda (`planner`) sobre el estado del juego. No se documenta ningun proceso de entrenamiento supervisado, RL ni ajuste por preferencias: no hay dataset, ni numero de tokens, ni checkpoints.
 
-El artefacto se apoya en el motor `kaggle-environments==1.33.3` para ejecutar las partidas. La evaluacion se realiza con el script `devtools/planetwars/duel.py`, que enfrenta al planificador (`--a planner`) contra el bot `nearest_enemy` (`--b nearest_enemy`) sobre semillas 6001-6050, con intercambio de lados. El criterio de aceptacion se fijo antes de la prueba: >= 90 % de victorias contra `nearest_enemy` y >= 95 % contra un bot aleatorio en 100 partidas nuevas cada uno.
+La reproducibilidad se apoya en tres piezas: el codigo congelado con hash publicado, el manifiesto `play-package.v1` con todas las partidas de la prueba final y los JSONL por partida. El test se ejecuta con `devtools/planetwars/duel.py --a planner --b nearest_enemy --seeds 6001-6050`, que requiere `pip install kaggle-environments==1.33.3`. La regla de aceptacion (>= 90 % contra `nearest_enemy` y >= 95 % contra `random` en 100 partidas nuevas con lados intercambiados) se declaro antes de ejecutar el test.
 
 ## Capacidades
 
-- Juego autonomo de Planet Wars: toma decisiones de movimiento de flotas turno a turno sin intervencion humana.
-- Defensa reactiva: reserva naves suficientes para repeler ataques enemigos ya en transito.
-- Expansion ofensiva: envia el excedente a planetas con mayor tasa de crecimiento y menor coste.
-- Planificacion con busqueda sobre el estado del juego (reglas + search).
-- Ejecucion reproducible: el codigo congelado y las semillas permiten repetir exactamente la evaluacion.
-- Trazabilidad: genera registros JSONL por partida y un manifiesto de paquete de juego (`play-package.v1`).
-- No dispone de generacion de texto, codigo, vision, tool calling, agentes multi-paso ni capacidades multilingues.
+- Toma de decisiones en un juego de estrategia por turnos sobre el mapa de Planet Wars.
+- Gestion defensiva: calculo de naves necesarias para repeler ataques ya lanzados contra cada planeta.
+- Asignacion ofensiva: priorizacion de objetivos por velocidad de crecimiento y coste de captura.
+- Busqueda de planes (`planner`) mas alla de la heuristica inmediata.
+- Ejecucion autonoma contra el motor de `kaggle-environments` sin intervencion humana.
+- Sin soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Evaluacion de referencia en entornos de juego: usar el bot como linea base fuerte frente a bots simples (`nearest_enemy`, aleatorio) al comparar nuevos agentes en Planet Wars.
-- Investigacion en agentes heuristicos: servir de punto de partida para estudiar planificadores basados en reglas antes de pasar a metodos de aprendizaje por refuerzo.
-- Pruebas de integracion de `kaggle-environments`: validar que el entorno y la version del motor (1.33.3) funcionan correctamente ejecutando el duelo reproducible con las semillas fijadas.
-- Docencia y divulgacion: ejemplo completo de un bot con criterio de aceptacion predefinido, evidencia en video y registros de partidas.
-- Benchmark de infraestructura de simulacion: medir throughput de partidas y latencia del motor al ejecutar 100 duelos por oponente.
-- Base para bots de estrategia mas complejos: el planificador de defensa y expansion puede extenderse con busqueda mas profunda o aprendizaje.
+- Referencia base en competiciones de Planet Wars: sirve como bot rival fuerte frente a los bots incorporados del entorno para medir la calidad de nuevas heuristicas.
+- Desarrollo de agentes de juego: el codigo de `bot.zip` es un punto de partida legible para implementar y comparar planificadores propios en el mismo motor.
+- Docencia de IA para juegos: el par regla de aceptacion + test congelado con semillas fijas es un ejemplo reutilizable de evaluacion reproducible.
+- Pruebas de integracion de `kaggle-environments`: con la version fijada 1.33.3 y el comando `duel.py`, permite verificar que un entorno local instala y ejecuta partidas correctamente.
+- Benchmarking de agentes propios: los JSONL de `final-test` y el manifiesto `play-package.v1` permiten replicar exactamente las mismas semillas y condiciones para comparar resultados.
+- Material de divulgacion tecnica: `evidence.mp4` y los registros por partida documentan el comportamiento del bot para articulos o tutoriales del proyecto BOT-MMORPG-AI.
+- Automatizacion de pruebas de regresion: el hash del codigo y la ventana de semillas fija permiten detectar degradaciones de rendimiento tras cambios en el entorno o en el planificador.
 
 ## Benchmarks y rendimiento
 
-| Oponente | Partidas ganadas | Requisito | Resultado |
+| Rival | Partidas ganadas | Umbral exigido | Resultado |
 |---|---|---|---|
-| nearest enemy | 98 / 100 | >= 90 % | PASS |
-| random | 100 / 100 | >= 95 % | PASS |
+| `nearest_enemy` (bot integrado de Kaggle) | 98 / 100 | >= 90 % | PASS |
+| `random` | 100 / 100 | >= 95 % | PASS |
 
-Prueba ejecutada una vez sobre partidas nuevas (semillas 6001-6050, lados intercambiados). El propio autor advierte que estos oponentes son los bots simples incluidos en Kaggle, no jugadores fuertes.
+Condiciones del test: 100 partidas nuevas por rival, semillas 6001-6050, con intercambio de lados. El autor indica como limite honesto que los rivales son los bots simples integrados en el entorno y no jugadores fuertes. No se publican resultados frente a agentes competitivos.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el bot es codigo Python sin pesos de red.
-- GPU: no requiere GPU; se ejecuta en CPU.
-- Cabe en cualquier maquina capaz de ejecutar Python y `kaggle-environments==1.33.3`.
-- Despliegue: ejecucion local con `pip install kaggle-environments==1.33.3` y el motor de Kaggle; no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- VRAM: no aplica; no hay inferencia neuronal. El consumo lo determina el motor `kaggle-environments` y el proceso Python del bot.
+- GPU: no se requiere ninguna. Funciona en CPU.
+- Ejecucion en equipo de consumo: si, en cualquier maquina capaz de ejecutar Python 3 con `kaggle-environments==1.33.3`.
+- Despliegue: no procede vLLM, llama.cpp, Ollama ni TGI. La ejecucion es local con `devtools/planetwars/duel.py` y el codigo descomprimido de `bot.zip`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Bot | Tipo | Estrategia | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| autoteach-planet-wars-bot | Heuristico (reglas + busqueda) | Defensa de ataques en transito y expansion por crecimiento/coste | Apache-2.0 | Hugging Face (repo `ruslanmv/autoteach-planet-wars-bot`) |
-| nearest enemy (Kaggle) | Heuristico simple incluido en el entorno | Ataca al planeta enemigo mas cercano | Apache-2.0 (kaggle-environments) | Incluido en `kaggle-environments` |
-| random (Kaggle) | Aleatorio | Acciones aleatorias | Apache-2.0 (kaggle-environments) | Incluido en `kaggle-environments` |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `ruslanmv/autoteach-planet-wars-bot` | Bot de reglas y busqueda | 0 | No aplica | 98/100 vs `nearest_enemy`, 100/100 vs `random` | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
+| Bot `nearest_enemy` de `kaggle-environments` | Bot heuristico integrado | 0 | No aplica | No disponible | Apache-2.0 | Incluido en el paquete `kaggle-environments` |
+| Bot `random` de `kaggle-environments` | Bot aleatorio integrado | 0 | No aplica | No disponible | Apache-2.0 | Incluido en el paquete `kaggle-environments` |
 
-No se dispone de datos sobre otros bots comparables en la informacion proporcionada.
+No se dispone de informacion sobre otros agentes publicados para Planet Wars que permitan una comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: no hay aprendizaje ni generalizacion mas alla de las reglas programadas.
-- Los oponentes de la prueba son bots simples de Kaggle; el rendimiento frente a jugadores o agentes fuertes no esta medido.
-- El autor lo etiqueta como "test world" y "not yet a recommended model".
-- Requiere la version exacta `kaggle-environments==1.33.3` para reproducir la prueba.
-- El juego Planet Wars no se incluye en el repositorio; debe obtenerse de su pagina oficial.
-- Licencia Apache-2.0: permite uso comercial con atribucion y conservacion del aviso de licencia.
-- No hay informacion sobre sesgos, alucinacion ni soporte multilingue porque no aplica a un bot de juego.
+- No es un modelo entrenado: no hay pesos, ni cuantizaciones, ni inferencia en el sentido habitual; cualquier expectativa de uso como LLM es invalida.
+- Los resultados de 98/100 y 100/100 se miden solo contra los bots simples del entorno, no contra jugadores fuertes; el rendimiento en competicion real no esta caracterizado.
+- El bot esta especializado en el mapa y las reglas de Planet Wars; no generaliza a otros juegos sin reescritura.
+- No se documentan sesgos, comportamiento multilingue ni riesgo de alucinacion, porque no hay salida en lenguaje natural ni datos de entrenamiento.
+- Dependencia de version: el comando de reproduccion fija `kaggle-environments==1.33.3`; versiones distintas del entorno podrian cambiar el resultado.
+- El juego no se distribuye en el repositorio; debe obtenerse por separado desde su pagina oficial.
+- La licencia Apache-2.0 cubre el codigo del bot; el uso del entorno de juego se rige por la licencia de `kaggle-environments`.
+- Repositorio sin adopcion publica (0 descargas, 0 likes): no hay evidencia de mantenimiento ni de soporte mas alla de la publicacion inicial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ruslanmv/autoteach-planet-wars-bot
-- Proyecto BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- Sitio del autor: https://ruslanmv.com
-- Planet Wars en kaggle-environments: https://github.com/Kaggle/kaggle-environments
+- Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-planet-wars-bot
+- Repositorio BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
+- Entorno del juego (kaggle-environments): https://github.com/Kaggle/kaggle-environments
+- Pagina del autor: https://ruslanmv.com
+- `final-test`: https://huggingface.co/ruslanmv/autoteach-planet-wars-bot/tree/main/final-test
+- `evidence.mp4`: https://huggingface.co/ruslanmv/autoteach-planet-wars-bot/resolve/main/evidence.mp4

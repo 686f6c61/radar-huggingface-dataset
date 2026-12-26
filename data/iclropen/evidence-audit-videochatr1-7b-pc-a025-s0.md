@@ -2,94 +2,96 @@
 
 ## Resumen
 
-`evidence-audit-videochatr1-7b-pc-a025-s0` es un adaptador LoRA para el modelo de video-comprensión `OpenGVLab/VideoChat-R1_7B`, desarrollado por el autor `iclropen` en el marco del artículo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding* (envío a ICLR 2027, en revisión). El adaptador entrena al modelo base para que su respuesta dependa de la evidencia visual real (el fragmento de vídeo anotado) y no de atajos espurios, lo que se denomina "dependencia de evidencia" en tareas de localización temporal de vídeo.
+`iclropen/evidence-audit-videochatr1-7b-pc-a025-s0` es un adaptador LoRA sobre el modelo base `OpenGVLab/VideoChat-R1_7B`, un modelo multimodal de vision-lenguaje de 7.000 millones de parametros orientado a la comprension de video. Lo publica el equipo de autores del trabajo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*, aceptado en ICLR 2027, y su proposito concreto no es mejorar la precision bruta en localizacion temporal de eventos, sino forzar que el modelo base su evidencia su respuesta en el contenido real del video.
 
-El problema que aborda es la discrepancia entre precisión (accuracy) y evidencia: un modelo puede acertar la localización temporal en Charades-STA sin estar mirando realmente el intervalo correcto. El adaptador se entrena con un objetivo "placebo-controlled" que penaliza las caídas de verosimilitud que se producen tanto bajo una edición del intervalo de evidencia como bajo una edición placebo fuera de dicho intervalo, forzando al modelo a distinguir entre ambas. El base es VideoChat-R1_7B, de arquitectura Qwen2.5-VL, con unos 7 mil millones de parámetros; el adaptador ocupa 190,4 MB (190.435.728 bytes) y solo afecta al modelo de lenguaje, no a la torre visual.
+El adaptador se entrena con el objetivo "placebo-controlled" descrito en la Seccion 4 del articulo: se conserva la verosimilitud de la respuesta anotada ponderada por α = 0,25 y se anaden margenes por cada operador de edicion (swap, mask, blur, tshift, shuffle), de modo que la respuesta anotada debe ser mas probable en el video limpio y en un video con una edicion placebo fuera del evento que en el video con el evento editado. El resultado es un modelo que degrada su prediccion de forma controlada cuando se manipula la evidencia visual, algo medible con la metrica Γ (nats por token) que introduce el articulo.
 
-Es relevante ahora porque propone una metodología de auditoría de evidencia (edición controlada de vídeo, operadores swap/mask/blur/tshift/shuffle y auditoría de verosimilitud) aplicada a un modelo de grounding temporal, y publica un adaptador reproducible con un self-check de carga. La licencia es Apache 2.0 y el adaptador se distribuye únicamente en formato safetensors (PEFT).
+Es relevante porque expone un problema poco tratado en video temporal grounding: modelos que aciertan el intervalo temporal correcto por sesgos de lenguaje o de duracion sin haber mirado realmente la evidencia visual. El adaptador tiene un peso de repositorio de 0,2 GB, es solo de rango bajo (r=16) y afecta unicamente al modelo de lenguaje, ya que los pesos LoRA de la torre de vision quedaron a cero durante el entrenamiento con gradient checkpointing.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=16, alpha=32, dropout 0.05) sobre VideoChat-R1_7B, base con arquitectura Qwen2.5-VL |
-| Parametros totales | Modelo base: 7B (etiqueta del nombre); adaptador: 190.435.728 bytes de pesos LoRA |
-| Parametros activos | No procede (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador; el base se carga en bfloat16 según la card |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base VideoChat-R1_7B (familia Qwen2.5-VL, transformer multimodal con torre de vision) |
+| Parametros totales | No disponible para el adaptador; el modelo base VideoChat-R1_7B tiene 7́000 millones de parametros. El adaptador LoRA usa r=16, alpha=32, dropout 0,05 sobre proyecciones q/k/v/o y gate/up/down |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base; no se especifica en la informacion proporcionada) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; se carga con el modelo base en bfloat16) |
+| Idiomas soportados | No disponibles (no se declaran en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA, `adapter_model.safetensors`) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA PEFT de rango 16 y alpha 32 (dropout 0.05) aplicado sobre los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo base VideoChat-R1_7B, que sigue la arquitectura Qwen2.5-VL. Un detalle técnico importante: los adaptadores se entrenaron con transformers 4.51 y guardan las claves con la estructura `base_model.model.model.layers.*` / `base_model.model.visual.*`, incompatible con transformers 5 (que espera `base_model.model.model.language_model.layers.*`). Además, debido al gradient checkpointing usado en el entrenamiento, la torre visual no recibió gradiente: sus matrices `lora_B` son todas cero, por lo que estos adaptadores modifican únicamente el modelo de lenguaje.
+VideoChat-R1_7B, el modelo base, es un transformer multimodal de la familia Qwen2.5-VL con una torre de vision y un modelo de lenguaje de 7.000 millones de parametros. El adaptador anade capas LoRA de rango 16 y alpha 32 sobre las proyecciones de atencion (q, k, v, o) y las proyecciones del MLP (gate, up, down) del modelo de lenguaje. Segun la model card, los pesos LoRA de la torre de vision son cero porque las ejecuciones con transformers 4.51 usaron gradient checkpointing y esa torre no recibio gradiente, de modo que el adaptador solo modifica el lenguaje.
 
-El entrenamiento usa el objetivo del artículo (sección 4): L = alpha · NLL(clean) + suma sobre operadores de w_op · [softplus(-beta [r(x) - r(x_E)]) + softplus(-beta [r(x_O) - r(x_E)]) + hinge sobre la caída placebo], con x_E el vídeo con la evidencia editada y x_O la edición placebo emparejada fuera del intervalo anotado. Los hiperparámetros concretos son alpha=0.25 (peso de la supervisión limpia), beta=0.1, cota de placebo d_O(trained) ≤ 1.25 · d_O(reference) + 0.10 con peso de hinge 1.0, 2.400 pares de entrenamiento de Charades-STA train, 300 pasos de optimizador, seed 0, learning rate 5e-6 y acumulación de gradiente 8. Los operadores de edición empleados son swap, mask, blur, tshift y shuffle (dos por ejemplo), con entrada de vídeo a 2 fps y un máximo de 768 frames, estilo de prompt y respuesta "vchat", y orden de mensaje vídeo primero y texto después. El entrenador es `code/27_papo_train_qcdro_v3seln.py` y se usó flash_attention_2. El autor advierte que el adaptador original no se conservó y que estos pesos proceden de un reentrenamiento con la misma receta (mismo trainer, pares, hiperparámetros, semilla y orden de ejemplos, con fingerprint de orden `dbe11c117277743f99cb5852ed1bc7907e444054f5e1933ad697971fdb2f3485`).
+El entrenamiento emplea el objetivo placebo-controlled de la Seccion 4 del paper: mantiene la verosimilitud de la respuesta anotada ponderada por α = 0,25 y, para cada operador de edicion, impone dos margenes (la respuesta anotada debe ser mas probable en el video limpio que en el editado, y mas probable en un video con edicion placebo fuera del evento que en el video con el evento editado). La caida bajo la edicion placebo se acota con un hinge: placebo drop ≤ 1,25 × caida de referencia + 0,10. Los pesos de los operadores se ajustan con Group-DRO, con β = 0,1. Se entrena sobre 2.400 pares del split de entrenamiento de Charades-STA, con 300 pasos de optimizador, acumulacion de gradiente 8, tasa de aprendizaje 5e-6, semilla 0, entrada de video a 2 fps y como maximo 768 fotogramas, y plantilla de prompt `vchat`.
+
+El adaptador publicado no es el original del paper: se reentrenó con el mismo codigo, datos, ajustes, semilla y orden de ejemplos. En la auditoria frente a VideoChat-R1_7B sobre las primeras 200 preguntas del test de Charades-STA (transformers 4.51.3), el adaptador reentrenado obtiene Γ (mask) = +1,61 [1,45; 1,78] con n=135, frente a Γ (mask) = +1,63 con n=136 del run original; Γ (swap) = +0,95 [0,79; 1,12] con n=135.
 
 ## Capacidades
 
-- Localización temporal de vídeo (video temporal grounding): identifica el intervalo de un vídeo que responde a una consulta, evaluado sobre Charades-STA.
-- Dependencia de evidencia entrenada: bajo la métrica psi = d_E − d_O (caída de log-verosimilitud de la respuesta anotada bajo edición de evidencia menos caída bajo edición placebo), el adaptador muestra una mejora frente al base (gamma positive).
-- Robustez ante ediciones del intervalo de evidencia: entrenado con los operadores swap, mask, blur, tshift y shuffle.
-- Razonamiento multi-paso sobre vídeo: heredado de VideoChat-R1_7B (modelo de razonamiento de vídeo).
-- Generación de texto y respuesta a preguntas sobre vídeo: capacidades del base Qwen2.5-VL.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidad especial: auditoría de evidencia mediante self-check de carga de LoRA y scripts de evaluación (accuracy a 2 fps con decodificación greedy, auditoría de verosimilitud, auditoría de comportamiento).
+- Localizacion temporal de eventos en video (video temporal grounding) sobre el conjunto Charades-STA.
+- Razonamiento visual sobre secuencias de video a 2 fps con hasta 768 fotogramas por entrada.
+- Auditoria de dependencia de evidencia: la respuesta debe degradarse cuando se edita el evento en el video (mask, swap, blur, tshift, shuffle) y no degradarse ante una edicion placebo fuera del evento.
+- Comprension visual y respuesta en lenguaje natural heredadas del modelo base Qwen2.5-VL.
+- No se declara soporte especifico de tool calling, function calling ni modo agente en la informacion proporcionada.
+- Capacidades multilingues no disponibles.
 
 ## Casos de uso
 
-- Evaluación de fidelidad de grounding: usar el adaptador como referencia para medir cuánto depende un modelo de grounding de la evidencia visual real frente a atajos, comparando psi y gamma con el base bajo el mismo protocolo de auditoría.
-- Investigación en robustez de modelos de vídeo: entrenar o analizar modelos con ediciones controladas (swap, mask, blur) del intervalo de evidencia para estudiar el comportamiento ante perturbaciones.
-- Auditoría de modelos en producción de vídeo: aplicar los scripts de auditoría de verosimilitud y comportamiento a modelos desplegados en tareas de localización temporal antes de su puesta en producción.
-- Benchmarking de adaptadores LoRA de grounding temporal: usar el adaptador y su self-check como plantilla reproducible para comparar recetas de entrenamiento (por ejemplo, alpha=0.25 frente a alpha=0.5 del repositorio hermano).
-- Reproducción de resultados académicos: replicar las tablas del artículo (Tablas 6, 7, 13, 14, 16; Figuras 1, 4, 5) con el mismo código de evaluación y el adaptador reentrenado.
-- Docencia y formación en evaluación de modelos multimodales: ilustrar la diferencia entre accuracy y evidencia con un caso concreto y reproducible sobre Charades-STA.
+- Investigacion en dependencia de evidencia: el adaptador permite medir si un modelo de grounding usa realmente el contenido visual o atajos, comparando la caida de verosimilitud ante ediciones del evento frente a ediciones placebo. Es el proposito directo para el que se publico.
+- Auditoria de modelos de video grounding en produccion: sirve como modelo de referencia entrenado para ser sensible a la evidencia, de modo que un sistema de control pueda comparar la salida de otro modelo y detectar predicciones que no cambian al manipular el video.
+- Validacion de pipelines de anotacion automatica de video: si una etiqueta temporal propuesta por un modelo no se degrada al enmascarar o barajar el evento, probablemente se deba a un sesgo de duracion o de prompt y no al contenido.
+- Seleccion de datos para entrenamiento: el score de dependencia de evidencia puede usarse como filtro para descartar ejemplos de Charades-STA donde los modelos aciertan sin evidencia.
+- Reproduccion de resultados del articulo ICLR 2027: los scripts de evaluacion del repositorio `iclropen/evidence-audit-code` aceptan `--model  --adapter <este repositorio>`, lo que permite reproducir las tablas 6, 7, 13, 14 y 16 del paper.
+- Estudio metodologico de robustez multimodal: comparar con el adaptador `pc-a05-s0` (α = 0,5, Γ mask +1,43) para estudiar el efecto del peso α en la dependencia de evidencia.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la comprobación de reproducción del artículo (gamma en psi = d_E − d_O, en nats por token, sobre las preguntas entre las primeras 200 de Charades-STA test que ambos modelos localizan; intervalos bootstrap al 95 % agrupados por vídeo):
-
-| Lectura | Reentrenado (este repo) | Ejecución original |
+| Metrica (auditoria vs VideoChat-R1_7B, 200 preguntas de test de Charades-STA) | Adaptador reentrenado (este repo) | Run original del paper |
 |---|---|---|
-| Gamma, mask | +1,61 [1,45, 1,78], n=135 | +1,63, n=136 |
-| Gamma, swap | +0,95 [0,79, 1,12], n=135 | no disponible |
+| Γ, mask (nats/token, IC 95% bootstrap agrupado por video) | +1,61 [1,45; 1,78], n=135 | +1,63, n=136 |
+| Γ, swap (nats/token) | +0,95 [0,79; 1,12], n=135 | No disponible |
+| Γ, mask del adaptador pc-a05-s0 (α = 0,5) | +1,43, n=134 (auditoria) / +1,43, n=132 (Tabla 6) | +1,43, n=132 |
 
-Como referencia de escala, `evidence-audit-videochatr1-7b-pc-a05-s0` (alpha=0.5) da gamma (mask) +1,43, n=134 bajo el mismo protocolo, frente a +1,43, n=132 en la Tabla 6 del artículo. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni métricas de accuracy de grounding).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La metrica Γ mide la caida de verosimilitud de la respuesta anotada al aplicar operadores de edicion al video; un valor mayor indica mayor dependencia de la evidencia visual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; el base de 7B en bfloat16 requiere del orden de 14-16 GB solo para pesos, más activaciones y caché de vídeo (hasta 768 frames a 2 fps).
-- GPU recomendadas: no especificadas en la información proporcionada; el base Qwen2.5-VL de 7B requiere GPU con capacidad suficiente para bfloat16 y flash_attention_2 (por ejemplo, A100, H100, L40S, RTX 4090 en configuraciones viables).
-- Cabe en GPU consumer: no confirmado en la información disponible; el tamaño del base (7B) sugiere que puede caber en GPUs consumer de gama alta con cuantización adecuada, pero el adaptador en sí no modifica ese requisito.
-- Opciones de despliegue: carga mediante transformers 4.51.x (probado 4.51.3) con peft 0.20 y flash_attention_2; el adaptador es PEFT/safetensors y no se distribuye en GGUF. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador en si ocupa 0,2 GB en safetensors, pero la inferencia requiere cargar el modelo base VideoChat-R1_7B completo (7.000 millones de parametros), que en bfloat16 ronda los 14-16 GB de VRAM.
+- GPU recomendadas: se carga con `device_map="auto"` y `torch_dtype=torch.bfloat16`; funciona en A100, H100 y, presumiblemente, en GPUs consumer de 24 GB como la RTX 4090, siempre con el modelo base completo. No se indica una configuracion concreta en la informacion disponible.
+- Opciones de despliegue: la model card solo documenta transformers 4.51.3 con peft 0.20.0 y qwen-vl-utils. No hay instrucciones para vLLM, llama.cpp, Ollama ni TGI, y los adaptadores de transformers 4.51 y 5 usan nombres de modulo distintos, por lo que cargarlos en la version incorrecta deja los pesos LoRA sin usar sin lanzar error.
+- Latencia y throughput: no disponibles. La entrada de video se procesa a 2 fps con un maximo de 768 fotogramas, lo que condiciona el coste de atencion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Objetivo | Licencia |
 |---|---|---|---|---|---|
-| evidence-audit-videochatr1-7b-pc-a025-s0 (este) | 7B base + LoRA 190 MB | no disponible | Grounding temporal con dependencia de evidencia (alpha=0.25) | Apache 2.0 | Hugging Face |
-| evidence-audit-videochatr1-7b-pc-a05-s0 | 7B base + LoRA | no disponible | Misma receta con alpha=0.5 | no disponible | Hugging Face |
-| OpenGVLab/VideoChat-R1_7B | 7B | no disponible | Modelo base de razonamiento de vídeo (Qwen2.5-VL) | no disponible | Hugging Face |
+| `iclropen/evidence-audit-videochatr1-7b-pc-a025-s0` | LoRA sobre VideoChat-R1_7B | Base 7B; adaptador r=16 | No disponible | Dependencia de evidencia (α=0,25) | Apache 2.0 |
+| `iclropen/evidence-audit-videochatr1-7b-pc-a05-s0` | LoRA sobre VideoChat-R1_7B | Base 7B; adaptador r=16 | No disponible | Dependencia de evidencia (α=0,5) | Apache 2.0 |
+| `OpenGVLab/VideoChat-R1_7B` | Modelo base completo | 7B | No disponible | Grounding de video y razonamiento temporal | No disponible en la informacion proporcionada |
+| Otros adaptadores del equipo en `huggingface.co/jinzijie-bupt` | LoRA sobre VideoChat-R1_7B | Base 7B | No disponible | No disponible | No disponible |
+
+La diferencia medible entre los dos adaptadores publicados es el peso α: con α=0,25 el Γ (mask) es +1,61 frente a +1,43 con α=0,5, es decir, mayor dependencia de evidencia con menor peso en la verosimilitud de la respuesta anotada.
 
 ## Limitaciones y advertencias
 
-- Reproducibilidad: el adaptador original del artículo no se conservó; estos pesos son de un reentrenamiento, y el autor advierte que las cifras del artículo proceden de la ejecución original.
-- Carga silenciosa incorrecta: cargar el adaptador con la versión errónea de transformers (5.x en lugar de 4.51.x) no lanza error pero deja los pesos LoRA sin cargar; es obligatorio ejecutar el self-check proporcionado.
-- La torre visual no está adaptada: sus matrices `lora_B` son cero, por lo que solo se modifica el modelo de lenguaje.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado en la información disponible; el modelo base puede generar respuestas no sustentadas en el vídeo.
-- Limitaciones de contexto o idioma: no disponibles; la entrada de vídeo está limitada a 2 fps y 768 frames.
-- Dominio: entrenado específicamente sobre Charades-STA train (2.400 pares), por lo que la generalización a otros datasets de vídeo no está documentada.
-- Licencia comercial: Apache 2.0 para el adaptador, pero debe verificarse la licencia del base VideoChat-R1_7B, que no se detalla en la información proporcionada.
-- Estado del artículo: envío a ICLR 2027 bajo revisión, con autoría anónima; los resultados deben considerarse preliminares.
+- El adaptador no es el original del paper; se reentrenó posteriormente, aunque con el mismo codigo, datos, ajustes, semilla y orden de ejemplos. Todos los numeros publicados en el articulo provienen del run original.
+- Los pesos LoRA de la torre de vision son cero: el adaptador solo modifica el modelo de lenguaje, por lo que no puede enseñar al modelo a "mirar mejor" la imagen.
+- Dependencia critica de version: debe cargarse con transformers 4.51 (probado 4.51.3) y peft 0.20. Cargarlo en transformers 5 no lanza error pero deja los pesos LoRA sin usar; el script `tools/check_lora_keys.py` del repositorio de codigo verifica la carga real.
+- La licencia Apache 2.0 cubre el adaptador publicado; las condiciones de uso del modelo base VideoChat-R1_7B no se detallan en la informacion proporcionada y deben comprobarse aparte.
+- Entrenado unicamente sobre 2.400 pares del split de entrenamiento de Charades-STA: la generalizacion a otros dominios de video, otros idiomas o tareas de grounding distintas no esta evaluada en la informacion disponible.
+- Riesgo de sobreajuste al dominio de Charades-STA (videos cortos de actividades cotidianas) y al protocolo de edicion concreto (swap, mask, blur, tshift, shuffle); los valores de Γ dependen del conjunto de operadores y de la ponderacion α.
+- No se han declarado idiomas soportados ni evaluaciones de seguridad, sesgo o alucinacion.
+- El modelo puede seguir produciendo predicciones incorrectas; el aprendizaje del adaptador es de sensibilidad a la evidencia, no de precision absoluta.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/iclropen/evidence-audit-videochatr1-7b-pc-a025-s0
+- Repositorio Hugging Face: https://huggingface.co/iclropen/evidence-audit-videochatr1-7b-pc-a025-s0
 - Modelo base: https://huggingface.co/OpenGVLab/VideoChat-R1_7B
-- Código del proyecto: https://huggingface.co/iclropen/evidence-audit-code
-- Repositorio hermano (alpha=0.5): https://huggingface.co/iclropen/evidence-audit-videochatr1-7b-pc-a05-s0
+- Articulo: https://arxiv.org/abs/2611.30320
+- Codigo: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence
+- Modelos y datos del equipo: https://huggingface.co/jinzijie-bupt
+- Pagina del proyecto: https://jinzijie-bupt.github.io/Accuracy-Is-Not-Evidence/
+- Repositorio de codigo y evaluacion: https://huggingface.co/iclropen/evidence-audit-code

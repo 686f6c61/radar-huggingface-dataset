@@ -2,111 +2,118 @@
 
 ## Resumen
 
-Qwen3.5-9B-CoreAI-ANE es una conversión experimental de Qwen3.5-9B (Alibaba Cloud / Qwen team) para ejecutarse en la Apple Neural Engine (ANE) mediante Core AI en macOS 27. Desarrollada por Luoke Labs como release de investigación, cuantiza los pesos del modelo objetivo con GPTQ LUT4 y añade dos drafters especulativos (DFlash y el MTP nativo de Qwen3.5) para acelerar la decodificación en chips Apple silicon.
+Qwen3.5-9B-CoreAI-ANE es una conversión experimental de Qwen/Qwen3.5-9B (9.000 millones de parámetros, licencia Apache-2.0) compilada para ejecutarse en la Apple Neural Engine (ANE) mediante Core AI, el framework de inferencia de macOS 27. Lo publica Luoke Labs como release de investigación, no como modelo de producto, y su objetivo es demostrar que un modelo de 9B puede correr en la NPU de un Mac con una eficiencia energética y una velocidad en contexto largo muy superiores a las del camino GPU con MLX.
 
-El modelo resuelve un problema concreto de despliegue en local: conseguir latencias competitivas y menor consumo energético por token en Mac frente a la inferencia en GPU con MLX. Según los datos del autor, en un Mac mini M6 el decodificado tras prompts de 8K–16K alcanza 137–148 tok/s, aproximadamente 2,2 veces la velocidad de GPU MLX 4-bit con DFlash, con un 72–80 % menos de energía por token. Mantiene el contexto de 16K y el rendimiento en CMMLU (81,5 % en M6, 80,3 % en M4) respecto al modelo base en bf16.
+La conversión incluye el modelo objetivo en dos variantes por generación de chip (M6 y M4), dos drafters de decodificación especulativa (DFlash, destilado del propio objetivo, y el cabezal MTP nativo de Qwen3.5) y capas empaquetadas para un prefill en pipeline ANE+GPU. Solo los pesos del objetivo están cuantizados: la salida greedy es la del modelo original sin cambios de distribución, lo que se confirma con CMMLU idéntico al bf16 (81,5 % en M6).
 
-Es relevante ahora porque demuestra que la ANE puede ser una alternativa viable a la GPU para inferencia de LLM en local con contexto largo y salida estructurada, aunque el soporte se limita a macOS 27 y a los chips probados (M4 y M6).
+Es relevante porque la inferencia en NPU de Apple ha estado históricamente limitada a modelos pequeños o a operaciones parciales; esta conversión lleva un transformer híbrido de 9B con ventana de 16K tokens al ANE completo, con 137-148 tok/s de decodificación tras un prompt de 8K-16K en un M6 y 67-68 tok/s en un M4.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5) con DeltaNet; compilado a paquetes Core AI para Apple Neural Engine |
-| Parametros totales | 9B (según nombre del modelo base Qwen/Qwen3.5-9B; no verificado en el repo) |
-| Parametros activos | no disponible (no es MoE según la información) |
-| Longitud de contexto | 16K (paquetes de 8K y 16K incluidos) |
-| Tipos de cuantizacion | GPTQ LUT4 (tabla de 16 entradas por matriz + escala por fila, base Hadamard online), capas 8–15 en INT8 por canal (LUT6 en target_m4), drafter LUT4 |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer híbrido de Qwen3.5 (atención lineal DeltaNet + atención completa, con cabezal MTP), compilado a paquetes Core AI para Apple Neural Engine; 8 chunks de 4 capas + LM head en el objetivo |
+| Parámetros totales | 9B (modelo base Qwen/Qwen3.5-9B); recuento sin verificar según la plataforma |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 16.384 tokens (variantes de 8K y 16K) |
+| Tipos de cuantización | GPTQ LUT4 (tabla de 16 entradas por matriz + escala por fila, base Hadamard online por bloques); capas 8-15 en INT8 por canal en `target_m6/` y en LUT6 en `target_m4/`; embeddings en fp16; drafters en LUT4 |
+| Idiomas soportados | zh (chino), en (inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, paquetes Core AI, .npy (embeddings fp16) |
+| Formato de pesos | Paquetes Core AI compilados, safetensors y `embed_tokens_fp16.npy`; no hay checkpoint completo (el `model.safetensors` solo contiene la norma final, 8 KB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B y no se reentrena: se cuantiza y se compila para la ANE. La cuantización es GPTQ LUT4 con una tabla de 16 entradas por matriz y escala por fila sobre una base Hadamard online; las capas 8–15 usan INT8 por canal (en el target M4 se sustituyen por LUT6 y se elimina FP8). El repositorio se divide en `target_m6/` (8 chunks de 4 capas + LM head, 4,8 GB), `target_m4/` (4,5 GB), `dflash/` (drafter DFlash de bloque 16, destilado por conocimiento desde este mismo target, 0,8 GB), `mtp/` (cabeza MTP nativa de Qwen3.5, 0,2 GB), `gh_packed/` (capas 16–31 empaquetadas para prefill pipeline ANE+GPU, 1,6 GB) y `embed_tokens_fp16.npy` (2,0 GB).
+El modelo base Qwen3.5-9B es un transformer híbrido que combina capas de atención lineal DeltaNet con capas de atención completa, y dispone de un cabezal MTP (multi-token prediction) propio. Luoke Labs no reentrena el objetivo (no hay datos de tokens, composición de dataset ni RLHF/DPO en la información disponible): lo cuantiza y lo compila. La cuantización es GPTQ LUT4 con base de Hadamard por bloques y escala por fila; las capas 8-15 reciben un tratamiento distinto según el chip (INT8 por canal en M6, LUT6 en M4). El prefill puede acelerarse con las capas 16-31 en formato empaquetado (`gh_packed/`), reconstruidas en fp16 en el primer arranque para un pipeline ANE + GPU que se desactiva con `PP=0`.
 
-Las innovaciones destacables son la decodificación especulativa con dos drafters (DFlash y MTP) cuyas cabezas se restringen a subconjuntos de vocabulario (98.304 y 32.768 filas), el prefill pipeline entre ANE y GPU (desactivable con `PP=0`, que ahorra unos 6,5 GB de memoria) y la compilación a Core AI con caché persistente. El drafter DFlash se destiló sobre las salidas de este target concreto, por lo que la salida greedy coincide con la del objetivo.
+La innovación principal es la decodificación especulativa sobre ANE con dos drafters: DFlash (bloque 16, LUT4, cabezal reducido a 98.304 filas, destilado por knowledge distillation sobre las salidas de este mismísimo objetivo) y el cabezal MTP nativo de Qwen3.5 (LUT4, 32.768 filas). El objetivo verifica 8 o 16 filas por paso. Como solo se cuantiza el objetivo y la decodificación es greedy, la salida coincide con la del modelo sin cuantizar. La variante M4 adapta la conversión a las restricciones del compilador ANE de M4 (convolución DeltaNet en orden de canal, signos + matmul Hadamard compartida, sin FP8).
 
 ## Capacidades
 
-- Generación de texto en chino e inglés con modo thinking activable (los benchmarks principales se midieron con thinking desactivado).
-- Razonamiento y conversación multi-turno con ventana de 16K tokens.
-- Generación de código y salida JSON estructurada, donde el modelo rinde especialmente bien en ANE (135–160 tok/s en M6, 72,9–78,8 tok/s en M4 con prompts cortos).
-- Decodificación especulativa integrada mediante DFlash y MTP para reducir latencia.
-- Prefill pipeline ANE + GPU opcional para contextos largos.
-- Servidor con API compatible con OpenAI (`runtime/serve_q9.sh`, puerto 8775).
-- No se mencionan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generación de texto conversacional en chino e inglés.
+- Modo de razonamiento ("thinking") soportado en el base; las mediciones publicadas se hicieron con thinking desactivado.
+- Generación de código y JSON estructurado (los puntos fuertes de rendimiento: 135/160 tok/s en M6 y 72,9/78,8 tok/s en M4 con prompts cortos).
+- Contexto largo: decodificación estable tras prompts de 8K y 16K tokens.
+- Decodificación especulativa con drafters DFlash y MTP.
+- Servidor compatible con la API de OpenAI en `127.0.0.1:8775`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible (no se documentan).
+- Capacidades multimodales (visión, audio): no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Asistente conversacional local en chino: el modelo mantiene conversaciones multi-turno con 16K de contexto y un consumo de 0,47 J/token en M6, adecuado para uso continuado en portátil o Mac mini sin ventilador.
-- Generación de código y JSON en pipelines locales: con 135–160 tok/s en prompts cortos en M6, sirve para autocompletado, extracción estructurada y validación de esquemas en herramientas de desarrollo que corren íntegramente en el Mac.
-- Procesamiento de documentos largos: el decodificado tras prompts de 8K–16K se mantiene en 137–148 tok/s en M6 (2,2× la GPU MLX), lo que permite resumir o analizar contratos, informes o logs extensos sin degradación severa.
-- Servidor de inferencia privado en macOS: el script de servicio expone una API compatible con OpenAI en localhost, útil para prototipos y aplicaciones internas que no pueden enviar datos a la nube.
-- Evaluación de cuantización y decodificación especulativa: el repo incluye recetas, patches y resultados completos, por lo que es una base para investigar compilación a ANE y drafters destilados.
-- Despliegue en Mac mini M4 de 24 GB: con `target_m4/` y 4,5 GB de pesos, cabe en equipos de gama media y ofrece 68 tok/s en decodificado con 8K de contexto y 0,21 J/token.
-- Benchmarking energético: los datos de J/token permiten comparar eficiencia de ANE frente a GPU en cargas reales de chat y código.
+- Asistente de código local en Mac: el modelo despacha 135-160 tok/s en código y JSON con prompts cortos en un M6, y soporta un servidor con API de OpenAI, por lo que puede sustituir a un endpoint remoto en herramientas de autocompletado o generación de snippets sin salir del equipo.
+- Procesamiento de documentos largos en local: con 16K de contexto y 143-148 tok/s de decodificación tras un prompt de 8K en M6 (68 tok/s en M4), es adecuado para resumir, extraer campos o responder preguntas sobre informes, contratos o logs de varias páginas con privacidad total.
+- Extracción de JSON estructurado en pipelines de datos: la combinación de cuantización LUT4 y drafter DFlash da el mejor rendimiento del modelo en salidas estructuradas, útil para normalizar registros, clasificar tickets o generar esquemas en una estación de trabajo.
+- Chat en chino de bajo consumo: 40,7 tok/s y 0,47 J/token en M6 (18,8 tok/s y 0,21 J/token en M4) lo hacen viable para asistentes conversacionales en portátiles o Mac mini alimentados por batería o con presupuesto térmico ajustado.
+- Prototipado de investigación sobre inferencia en NPU: el repositorio incluye receta de compilación, parches de anemll-forge y resultados completos, por lo que sirve como base reproducible para estudiar cuantización LUT, decodificación especulativa en ANE o pipelines ANE+GPU.
+- Servicio local de inferencia para equipos pequeños: el servidor OpenAI-compatible permite exponer el modelo en la red interna de una oficina o laboratorio sin GPU dedicada ni coste de nube.
+- Evaluación comparativa de hardware Apple: las tablas M6 frente a M4 frente a MLX permiten decidir qué ruta usar (ANE para contexto largo y salida estructurada, GPU para chat corto en chino y prosa inglesa).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (greedy, thinking off, mismo harness OpenAI-style):
+Mac mini M6 (32 GB), greedy, thinking off, mismo arnés para todas las columnas:
 
-| Metrica | ANE (este modelo) | GPU MLX 4-bit + DFlash | GPU MLX 4-bit |
+| Métrica | ANE (este modelo) | GPU MLX 4-bit + DFlash | GPU MLX 4-bit |
 |---|---|---|---|
-| M6, chat chino (40 prompts), tok/s | 40,7 | 38,3 | 30,8 |
-| M6, chat chino, J/token (equipo completo) | 0,47 | 1,10 | 0,78 |
-| M6, code / JSON, prompts cortos, tok/s | 135 / 160 | 96 / 103 | ~32 |
-| M6, prosa inglesa, prompts cortos, tok/s | 37,3 | 46,3 | ~32 |
-| M6, decode tras 8K / 16K, tok/s | 143–148 / 137–141 | 65–76 / 56–66 | 29,5 / 27,9 |
-| M6, prefill 8K / 16K, tok/s | 1157 / 1127 | 1130 / 1050 | 1027 / 996 |
-| M6, CMMLU (335 preguntas) | 81,5 % | 81,5 % | 81,5 % (bf16: 81,5 %) |
-| M4, chat chino (40 prompts), tok/s | 18,8 | 23,3 | 21,3 |
-| M4, code / JSON, prompts cortos, tok/s | 72,9 / 78,8 | 62,4 / 64,0 | ~21,5 |
-| M4, decode tras 8K / 16K, tok/s | 68,2 / 67,0 | 44,2 / 32,5 | 20,1 / 19,2 |
-| M4, decode tras 8K, J/token | 0,21 | 0,75 | 1,52 |
-| M4, prefill 8K / 16K, tok/s | 419 / 416 | 223 / 209 | 223 / 209 |
-| M4, CMMLU (335 preguntas, ANE) | 80,3 % | 81,5 % | 81,5 % |
+| Chat en chino, 40 prompts (tok/s) | 40,7 | 38,3 | 30,8 |
+| Chat en chino, J/token (máquina completa) | 0,47 | 1,10 | 0,78 |
+| Código / JSON, prompts cortos (tok/s) | 135 / 160 | 96 / 103 | ~32 |
+| Prosa en inglés, prompts cortos (tok/s) | 37,3 | 46,3 | ~32 |
+| Decodificación tras prompt de 8K / 16K (tok/s) | 143-148 / 137-141 | 65-76 / 56-66 | 29,5 / 27,9 |
+| Prefill 8K / 16K (tok/s) | 1157 / 1127 | 1130 / 1050 | 1027 / 996 |
+| CMMLU (335 preguntas) | 81,5 % | 81,5 % | 81,5 % (bf16: 81,5 %) |
 
-El autor indica que hay resultados adicionales de IFEval, HumanEval+ y límites en `RESULTS.md` del repositorio, no incluidos en la información disponible.
+Mac mini M4 (24 GB), target `target_m4/`, mismo arnés:
+
+| Métrica | ANE (target M4) | GPU MLX 4-bit + DFlash | GPU MLX 4-bit |
+|---|---|---|---|
+| Chat en chino, 40 prompts (tok/s) | 18,8 | 23,3 | 21,3 |
+| Código / JSON, prompts cortos (tok/s) | 72,9 / 78,8 | 62,4 / 64,0 | ~21,5 |
+| Decodificación tras prompt de 8K / 16K (tok/s) | 68,2 / 67,0 | 44,2 / 32,5 | 20,1 / 19,2 |
+| Decodificación tras 8K, J/token (máquina completa) | 0,21 | 0,75 | 1,52 |
+| Prefill 8K / 16K (tok/s) | 419 / 416 | 223 / 209 | 223 / 209 |
+| CMMLU (335 preguntas, medido en ANE) | 80,3 % | 81,5 % | 81,5 % |
+
+La decodificación en contexto largo ronda 2,2 veces la velocidad de GPU + DFlash (rango 1,9-2,5×) con un 72-80 % menos de energía por token en M6. Los resultados de IFEval y HumanEval+ están en el `RESULTS.md` del repositorio, pero sus cifras concretas no figuran en la información disponible.
 
 ## Requisitos de hardware
 
-- Apple silicon con macOS 27 (Core AI); probado en Mac mini M6 (32 GB) con `target_m6/` y Mac mini M4 (24 GB) con `target_m4/`; otros chips no verificados.
-- Pesos: 4,8 GB (`target_m6/`), 4,5 GB (`target_m4/`), más 0,8 GB de DFlash, 0,2 GB de MTP, 2,0 GB de embeddings y 1,6 GB de `gh_packed/` si se activa el prefill pipeline.
-- Memoria: con `PP=0` se ahorran unos 6,5 GB al no cargar pesos en GPU.
-- No aplica a GPU NVIDIA/AMD ni a CUDA; el despliegue es exclusivamente vía Core AI y el runtime del repositorio (`serve_q9.sh`), no vLLM, llama.cpp, Ollama ni TGI.
-- Primera carga: compilación de paquetes para el Mac (varios minutos); cargas posteriores desde la caché de Core AI.
-- Throughput y latencia: ver tabla de benchmarks (hasta 160 tok/s en JSON en M6; 137–148 tok/s en decodificado 8K–16K).
+- Solo Apple silicon con macOS 27 (Core AI); probado en Mac mini M6 de 32 GB con `target_m6/` y Mac mini M4 de 24 GB con `target_m4/`. Otros chips no están probados.
+- Repo de 14,4 GB completos: `target_m6/` 4,8 GB, `target_m4/` 4,5 GB, `dflash/` 0,8 GB, `mtp/` 0,2 GB, `gh_packed/` 1,6 GB y embeddings fp16 2,0 GB (6,7 GB de reconstrucción en primer arranque si se usa prefill en pipeline).
+- Descarga selectiva recomendada: `--exclude "target_m4/*"` en M6 o `--exclude "target_m6/*" --exclude "gh_packed/*"` en M4.
+- `PP=0` desactiva el prefill en pipeline: sin pesos en GPU y unos 6,5 GB menos de memoria (es el valor por defecto en M4 porque no compensa en ese chip).
+- El primer arranque compila los paquetes para el Mac (varios minutos); los siguientes salen de la caché de Core AI.
+- Despliegue: runtime propio del repositorio (`runtime/serve_q9.sh`, API OpenAI en 127.0.0.1:8775) sobre anemll-forge con parches; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- No hay datos de VRAM para GPU dedicada: el modelo no está pensado para NVIDIA u otras GPU.
+- Throughput: 40,7 tok/s en chat chino y 135-160 tok/s en código/JSON en M6; 18,8 y 72,9-78,8 tok/s en M4. Latencia de prefill: 1157/1127 tok/s (8K/16K) en M6 y 419/416 en M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-CoreAI-ANE | 9B | 16K | CMMLU 81,5 % (M6), 137–148 tok/s decode 8K–16K | Apache-2.0 | Hugging Face, solo macOS 27 / Apple silicon |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible | CMMLU bf16 81,5 % | Apache-2.0 | Hugging Face, multiplataforma |
-| Qwen3.5-9B en GPU MLX 4-bit + DFlash | 9B | 16K (en el harness) | CMMLU 81,5 %, 56–76 tok/s decode 8K–16K | Apache-2.0 | Local en Mac vía MLX |
-| z-lab/Qwen3.5-9B-DFlash | drafter | no disponible | Acelera decodificación del base | Apache-2.0 | Hugging Face |
-
-La comparativa directa del autor muestra que la ANE gana en contexto largo, salida estructurada y eficiencia energética, mientras que la GPU MLX es más rápida en chat chino corto y prosa inglesa.
+| Qwen3.5-9B-CoreAI-ANE (este) | 9B (cuantizado LUT4/INT8) | 16K | CMMLU 81,5 % (M6) / 80,3 % (M4); 143-148 tok/s tras 8K en M6 | Apache-2.0 | Hugging Face + repo GitHub, solo macOS 27 / Apple silicon |
+| Qwen/Qwen3.5-9B (base bf16) | 9B | no disponible | CMMLU 81,5 % (bf16, referencia de las tablas) | Apache-2.0 | Hugging Face; requiere GPU o peso fp16/bf16 (~18 GB) |
+| Qwen3.5-9B vía GPU MLX 4-bit + DFlash | 9B (4 bits) | 16K en estas pruebas | CMMLU 81,5 %; 65-76 tok/s tras 8K en M6; 1,10 J/token | Apache-2.0 | Apple silicon con MLX, sin Core AI |
+| qwen3.5-9b-ane (GPU MLX 4-bit, sin drafter) | 9B (4 bits) | 16K en estas pruebas | 29,5 tok/s tras 8K en M6; 27,9 tras 16K | Apache-2.0 | Apple silicon con MLX |
 
 ## Limitaciones y advertencias
 
-- Release de investigación: el autor declara que no es un modelo usado en sus productos y que no hay garantías de soporte ni actualizaciones.
-- Solo funciona en Apple silicon con macOS 27 (Core AI); no hay soporte para otras plataformas ni para versiones anteriores de macOS.
-- Solo se han probado M4 y M6; otros chips quedan sin verificar.
-- Idiomas limitados a chino e inglés; no hay datos de rendimiento en castellano.
-- La cuantización GPTQ LUT4/INT8 puede degradar ligeramente la calidad frente a bf16; en M4 el CMMLU baja de 81,5 % a 80,3 %.
-- La salida greedy coincide con el objetivo, pero el modo sampling y thinking no están cubiertos por los benchmarks principales.
-- El drafter DFlash está destilado sobre este target concreto; sustituirlo o modificarlo puede invalidar la aceleración.
-- La primera carga requiere compilar paquetes (varios minutos) y el prefill pipeline consume memoria adicional de GPU.
-- Licencia Apache-2.0 con atribuciones a Qwen (Alibaba Cloud), Z-Lab/Modal (DFlash) y Anemll (anemll-forge); revisar `NOTICE` y `LICENSE` antes de uso comercial.
-- Riesgo de alucinación estándar de un LLM de 9B; no hay evaluación de seguridad ni de sesgos en la información disponible.
+- Release de investigación de Luoke Labs: no se usa en sus productos, sin garantías de soporte ni actualizaciones.
+- Requiere macOS 27 y Core AI; no funciona en versiones anteriores ni en hardware que no sea Apple silicon. M6 y M4 son los únicos chips probados.
+- El repositorio no contiene un checkpoint autónomo: el `model.safetensors` es solo la norma final; la inferencia exige el runtime del repositorio y aplica a los parches de anemll-forge.
+- Idiomas limitados a chino e inglés; no hay evaluación publicada en castellano ni en otras lenguas.
+- No se documentan tool calling, function calling ni flujos de agente; quien los necesite debe verificarlos por su cuenta.
+- En contexto largo y salida estructurada el ANE gana, pero en chat chino corto (18,8 frente a 23,3 tok/s en M4) y en prosa inglesa (37,3 frente a 46,3 tok/s en M6) la ruta GPU es más rápida; la ventaja energética es la compensación.
+- CMMLU baja 1,2 puntos en M4 (80,3 % frente a 81,5 %), señal de mayor pérdida de precisión por la cuantización LUT6 en ese chip.
+- No hay datos sobre sesgos del modelo; los sesgos de Qwen3.5-9B aplican, pero no están documentados en esta información.
+- Las cifras de benchmarks corresponden a un único arnés y máquinas concretas; el autor indica rangos por variabilidad entre ejecuciones (1,9-2,5× en contexto largo).
+- Licencia Apache-2.0 heredada de Qwen (© Alibaba Cloud / Qwen team) y del drafter DFlash (Z-Lab y Modal); la conversión se hizo con anemll-forge (MIT). Es compatible con uso comercial, pero conviene revisar `NOTICE` y `LICENSE` para las obligaciones de atribución.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luokelabs/Qwen3.5-9B-CoreAI-ANE
+- Repositorio del proyecto: https://github.com/luokelabs/qwen3.5-9b-ane
+- Resultados completos: https://github.com/luokelabs/qwen3.5-9b-ane/blob/main/RESULTS.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio con código, receta y resultados: https://github.com/luokelabs/qwen3.5-9b-ane
-- Resultados detallados: https://github.com/luokelabs/qwen3.5-9b-ane/blob/main/RESULTS.md
-- Drafter DFlash original: https://huggingface.co/z-lab/Qwen3.5-9B-DFlash
-- Herramienta de conversión anemll-forge: https://github.com/Anemll/anemll-forge
+- Drafter DFlash de referencia: https://huggingface.co/z-lab/Qwen3.5-9B-DFlash
+- Herramienta de conversión: https://github.com/Anemll/anemll-forge

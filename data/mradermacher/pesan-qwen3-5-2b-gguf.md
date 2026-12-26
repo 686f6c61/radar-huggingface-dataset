@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Pesan-Qwen3.5-2B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Pesan-Qwen3.5-2B, publicada por el usuario mradermacher. Se trata de una conversion estatica (static quants) del modelo base alojado en el repositorio muhddahlan/Pesan-Qwen3.5-2B, lo que permite ejecutar el modelo en entornos con recursos limitados mediante motores compatibles con GGUF como llama.cpp u Ollama.
+Pesan-Qwen3.5-2B-GGUF es la version cuantizada en formato GGUF del modelo muhddahlan/Pesan-Qwen3.5-2B, realizada por mradermacher. Se trata de un modelo de aproximadamente 1.880 millones de parametros derivado de la familia Qwen3.5, afinado para tareas de extraccion de informacion estructurada (JSON) en indonesio e ingles, con un enfoque especifico en el procesamiento de pedidos.
 
-El modelo base parece derivar de la familia Qwen3.5 con aproximadamente 2.000 millones de parametros, segun se desprende del nombre del repositorio, aunque el autor de la cuantizacion no proporciona informacion verificada sobre arquitectura, datos de entrenamiento ni licencia. El repositorio ocupa 1,0 GB e incluye doce variantes de cuantizacion: x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K e IQ4_XS.
+El modelo resuelve el problema de convertir texto libre en datos estructurados tipo JSON de forma local y ligera, algo util para pipelines de procesamiento de pedidos en comercio electronico o sistemas de gestion. Al estar disponible en cuantizaciones GGUF desde 1,1 GB (Q2_K) hasta 3,9 GB (f16), puede ejecutarse en hardware modesto, incluso en CPU, con llama.cpp u Ollama.
 
-Su relevancia es limitada pero practica: ofrece una via sencilla de desplegar un modelo de ~2B en hardware de consumo, con opciones que van desde cuantizaciones de alta fidelidad (x-f16, Q8_0) hasta otras muy agresivas (Q2_K, IQ4_XS) para entornos con poca memoria. No se han publicado metricas, licencia ni detalles de entrenamiento en la informacion disponible.
+Su relevancia actual reside en que ofrece una alternativa pequena y de licencia Apache 2.0 para tareas de extraccion de informacion en produccion, sin requerir GPUs de gran memoria ni servicios en la nube. El modelo original incluye tambien un suplemento multimodal (mmproj), lo que sugiere capacidades de vision en el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente transformer derivado de Qwen3.5, segun el nombre) |
-| Parametros totales | no disponible (el nombre sugiere ~2B, sin verificar) |
+| Arquitectura | Transformer (derivada de Qwen3.5); no disponible el detalle exacto |
+| Parametros totales | 1.881.825.088 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas, convert_type: hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | indonesio (id), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base en la documentacion disponible. El nombre del repositorio (Pesan-Qwen3.5-2B) sugiere que se trata de un modelo de la familia Qwen3.5 con aproximadamente 2.000 millones de parametros, pero no hay confirmacion en la model card. Tampoco se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es muhddahlan/Pesan-Qwen3.5-2B, un modelo de la familia Qwen3.5 con 1.880 millones de parametros. La model card del repositorio cuantizado no detalla la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion), el volumen de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta la composicion del dataset.
 
-La unica informacion tecnica disponible corresponde al proceso de cuantizacion: se trata de cuantizaciones estaticas generadas con quantize_version 2, con tensores de salida cuantizados (output_tensor_quantised: 1) y conversion desde un checkpoint en formato Hugging Face (convert_type: hf). El autor de la cuantizacion no indica si se omitio el proyector multimodal (skip_mmproj no especificado).
+La version publicada aqui es una cuantizacion estatica realizada con la herramienta de mradermacher (quantize_version 2, convert_type hf). Se ofrecen cuantizaciones de la familia K-quant y una IQ4_XS, ademas de dos variantes del proyector multimodal (mmproj-Q8_0 y mmproj-f16), lo que indica que el modelo original incorpora un componente de vision. No habia cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperable en un modelo de ~2B de la familia Qwen, aunque no confirmada en la documentacion.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Extraccion de informacion estructurada en JSON a partir de texto libre, con enfasis en pedidos.
+- Generacion de texto conversacional (tag conversational).
+- Soporte de dos idiomas: indonesio e ingles.
+- Capacidades multimodales en el modelo base, gracias al proyector mmproj incluido en el repositorio.
+- Compatible con endpoints (tag endpoints_compatible).
+- No se documenta soporte explicito de tool calling, agentes o modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: el modelo puede cargarse con llama.cpp u Ollama en un portatil con GPU de consumo usando cuantizaciones Q4_K_M o Q3_K_M, lo que permite iterar sobre prompts y flujos conversacionales sin depender de APIs externas.
-- Clasificacion y etiquetado de texto en lote: con cuantizaciones Q8_0 o Q6_K se puede ejecutar inferencia sobre grandes volumenes de documentos en una unica GPU de 8-12 GB, aprovechando el bajo coste por token de un modelo de ~2B.
-- Generacion de resumenes y extraccion de informacion: util para resumir articulos, correos o informes en pipelines de procesamiento documental donde no se requiere razonamiento complejo y prima el coste.
-- Educacion y experimentacion: sirve como modelo de referencia para estudiar el efecto de distintas cuantizaciones (de Q2_K a x-f16) sobre la calidad de las respuestas en un mismo modelo base.
-- Despliegue en entornos con CPU: las cuantizaciones Q4_K_S o Q3_K_S permiten ejecutar el modelo en CPU con llama.cpp para aplicaciones de baja concurrencia, como un asistente personal o un chatbot interno.
-- Evaluacion comparativa de cuantizaciones: el repositorio agrupa doce variantes del mismo modelo, lo que facilita medir el compromiso entre tamano en disco, velocidad de inferencia y calidad percibida.
+- Extraccion de pedidos desde mensajes de clientes: el modelo convierte texto no estructurado (por ejemplo, pedidos escritos en chat) en JSON con campos como producto, cantidad y direccion, lista para insertar en un sistema de gestion.
+- Automatizacion de atencion al cliente en indonesio: puede procesar conversaciones en indonesio y devolver respuestas o extraer intenciones estructuradas, aprovechando el soporte nativo del idioma.
+- Procesamiento local en dispositivos sin GPU: con la cuantizacion Q4_K_S (1,3 GB) puede ejecutarse en CPU con llama.cpp u Ollama, adecuado para entornos con recursos limitados.
+- Pipelines de enriquecimiento de datos: extraccion de entidades y campos desde correos o formularios en ingles e indonesio para alimentar bases de datos o APIs.
+- Prototipado rapido de asistentes conversacionales: por su tamano reducido y licencia permisiva, sirve para validar flujos conversacionales antes de escalar a modelos mayores.
+- Analisis multimodal basico: con los ficheros mmproj disponibles, puede procesar imagenes junto con texto en tareas de extraccion, siempre que el runtime lo soporte.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no confirmada por el autor. Como referencia orientativa para un modelo de ~2B, las cuantizaciones Q4_K_M suelen ocupar del orden de 1,2-1,5 GB en disco y las Q8_0 en torno a 2-2,5 GB, pero estos valores no estan verificados en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: probablemente si en tarjetas con 4-8 GB de VRAM para cuantizaciones Q4_K_M o inferiores, aunque no hay confirmacion.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; no se mencionan vLLM ni TGI en la documentacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: desde aproximadamente 1,1 GB (Q2_K) hasta 3,9 GB (f16) para los pesos; el suplemento multimodal anade entre 0,5 y 0,8 GB.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con 4-6 GB de VRAM es suficiente para las cuantizaciones mayores.
+- Cabe en GPU consumer: si, practicamente cualquier GPU moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) y tambien en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede usarse con transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Pesan-Qwen3.5-2B-GGUF | no disponible (~2B segun nombre) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct (referencia) | ~1,5B | 32K (segun documentacion publica) | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| Llama 3.2 1B Instruct (referencia) | ~1,2B | 128K (segun documentacion publica) | Llama 3.2 Community License | safetensors, GGUF | Hugging Face / Meta |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Pesan-Qwen3.5-2B-GGUF | ~1,88 B | no disponible | Apache 2.0 | GGUF |
+| Modelo base muhddahlan/Pesan-Qwen3.5-2B | ~1,88 B | no disponible | Apache 2.0 | transformers |
+| Equivalentes de la familia Qwen3 1.5B-3B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar rendimiento ni calidad con estos modelos de referencia; la comparativa se limita a parametros, contexto y licencia conocidos publicamente para los alternativas, mientras que los datos del modelo de la ficha no estan disponibles.
+No se dispone de datos de rendimiento ni de modelos comparables confirmados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber model card detallada, no se puede evaluar el sesgo del modelo base.
-- Riesgo de alucinacion: no disponible; los modelos de ~2B suelen presentar mayor tasa de alucinacion que modelos de mayor tamano, pero no hay datos especificos.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada en el repositorio, por lo que no se puede asumir uso comercial sin verificar la licencia del modelo base (muhddahlan/Pesan-Qwen3.5-2B).
-- Caveat importante para produccion: el repositorio tiene 0 descargas y 0 likes, y el autor no ha publicado informacion sobre la procedencia, el entrenamiento ni la licencia del modelo base. No se recomienda su uso en produccion sin auditar primero el modelo original.
-- El recuento de parametros no esta verificado; el tamano de ~2B se infiere unicamente del nombre del repositorio.
-- No se indica si el proceso de cuantizacion omitio el proyector multimodal; si el modelo base tuviera vision, podria no estar disponible en estas cuantizaciones.
+- Sesgos conocidos: no documentados; al estar afinado para indonesio e ingles, su comportamiento en otros idiomas puede degradarse.
+- Riesgo de alucinacion: como cualquier modelo de 2B, puede generar campos JSON inventados o mal formados en entradas ambiguas; conviene validar la salida con un esquema.
+- Limitaciones de contexto e idioma: solo se declaran indonesio e ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar tambien la licencia y condiciones del modelo base.
+- Caveat de produccion: las cuantizaciones Q2_K y Q3_K_S presentan menor calidad; para produccion se recomienda Q4_K_S, Q4_K_M o superiores. Las cuantizaciones ponderadas/imatrix no estaban disponibles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Pesan-Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/muhddahlan/Pesan-Qwen3.5-2B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Pesan-Qwen3.5-2B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

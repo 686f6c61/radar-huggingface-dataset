@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "qmmughal/urdu-author-transformer",
+  "slug": "qmmughal-urdu-author-transformer",
+  "author": "qmmughal",
+  "url": "https://huggingface.co/qmmughal/urdu-author-transformer",
+  "created_at": "2026-12-24T04:58:10.000Z",
+  "updated_at": "2026-12-26T08:54:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 278159767,
+  "parameters_human": "278.2M",
+  "storage_bytes": 3369991096,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-Systems-v10 es un checkpoint especializado obtenido mediante post-entrenamiento sobre el modelo base Inkling-2-Mini (19 GB en NVFP4 + MXFP8 + BF16, licencia Apache 2.0). Lo desarrolla el usuario guibibeau y esta orientado a dos dominios concretos: la generacion de kernels para la arquitectura Blackwell SM120 (niveles L3 y L4, es decir, grafos de bloque completo) y las tareas de seguridad defensiva multi-fichero, incluyendo criptografia post-cuantica (ML-KEM, ML-DSA, SLH-DSA) y auditoria de contratos inteligentes en Solana.
+Inkling-2-Mini-Systems-v10 es un checkpoint especializado obtenido mediante post-entrenamiento a partir de `thinkingmachines/Inkling-2-Mini`, publicado por el usuario `guibibeau` bajo licencia Apache 2.0. Su objetivo no es el uso generalista, sino dos nichos tecnicos concretos: la generacion de kernels de arquitectura Blackwell SM120 (niveles L3 y L4 de KernelBench, es decir, grafos completos de bloques) y el trabajo multi-fichero sobre seguridad defensiva (criptografia post-cuantica, auditoria de contratos de Solana y defensa de hosts en Python y C++20).
 
-El modelo parte del checkpoint safety-intact Inkling-2-Mini-Systems-v8 y aplica un entrenamiento de refuerzo con atencion en BF16 sin perdida (rsLoRA con r=128 y alpha=16.0, mas LoRA+ 8x), sin tocar los expertos ni el controlador de bucle en NVFP4/MXFP8. El entrenamiento se realizo en una unica GPU NVIDIA RTX PRO 6000 Blackwell de 98 GB de VRAM, combinando datos verificados por ejecucion (Stage 10A) con RL online DAPO + CISPO + IcePop + KL-Cov (Stage 10B).
+El modelo se presenta en un formato de pesos mixto NVFP4 + MXFP8 + BF16 (aproximadamente 19 GB), con un repositorio de 20,2 GB. El entrenamiento se realizo sobre una unica GPU NVIDIA RTX PRO 6000 Blackwell de 98 GB de VRAM, combinando RL online con DAPO y CISPO con datos verificados por ejecucion.
 
-Con 26.388.646.440 parametros reales (segun safetensors) y un repositorio de 20,2 GB, el modelo es relevante para equipos que necesitan un asistente de codigo de sistemas muy especializado en optimizacion de kernels CUDA/Triton para Blackwell y en revision de seguridad multi-archivo, con un rendimiento notable en KernelBench-Verified L3 (1.111x geomean) y L4 (1.550x) y en tareas de ciberseguridad defensiva de tres ficheros (68/84/92%).
+Su relevancia actual radica en que demuestra un pipeline completo de especializacion en una sola GPU: ajuste con rsLoRA sobre la attention en BF16 sin tocar los expertos cuantizados, refinamiento de Turn-2 con perfilado enmascarado y RL online con recompensas verificadas por ejecucion, lo que produce ganancias medibles en tareas de kernel y seguridad respecto a la version anterior v8, aunque con regresiones en otras (KernelBench L2, LiveCodeBench v6 y SWE de un solo fichero).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con controlador de bucle (loop-controller) y expertos en NVFP4/MXFP8; atencion en BF16 |
-| Parametros totales | 26.388.646.440 |
+| Arquitectura | no disponible en detalle (tag `inkling2_loop`; el modelo base usa un controlador de bucle y expertos cuantizados NVFP4/MXFP8, con attention en BF16) |
+| Parametros totales | no disponible (el recuento del hub no esta verificado; el autor indica ~19 GB de pesos en NVFP4+MXFP8+BF16) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (perfiles de servicio SGLang 256k-x8 y 512k-x4) |
-| Tipos de cuantizacion | NVFP4, MXFP8, BF16 (8-bit, modelopt) |
+| Longitud de contexto | hasta 512k tokens en perfiles de servicio SGLang (`256k-x8` / `512k-x4`) |
+| Tipos de cuantizacion | NVFP4, MXFP8, BF16 (8-bit segun tag `modelopt`); el LoRA de post-entrenamiento se aplica solo en attention en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (incluye mtp.safetensors para DSpark) |
+| Formato de pesos | safetensors (incluye `mtp.safetensors` para decodificacion especulativa DSpark) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Inkling-2-Mini, que combina un controlador de bucle con expertos cuantizados en NVFP4 y MXFP8, manteniendo la atencion en BF16. El post-entrenamiento se realizo sobre el checkpoint v8 con rsLoRA de rango 128 y alpha 16.0 mas LoRA+ (8x), sin modificar los expertos ni el controlador de bucle. El entrenamiento se ejecuto en una sola RTX PRO 6000 Blackwell (SM120, 98 GB).
+El modelo parte de `Inkling-2-Mini` y del checkpoint intermedio `Inkling-2-Mini-Systems-v8` (safety-intact). El ajuste se realizo en BF16 exclusivamente sobre la attention, con `rsLoRA(r=128, alpha=16.0)` y `LoRA+(8x)`, sin modificar los expertos cuantizados ni el controlador de bucle. Esto preserva el comportamiento del checkpoint base y permite aplicar el delta sin reconstruir los pesos cuantizados.
 
-La Stage 10A incorporo datos verificados por ejecucion: 39 tareas de seguridad defensiva multi-fichero (criptografia post-cuantica ML-KEM/ML-DSA/SLH-DSA, auditoria de contratos Solana, defensa de host en Python y C++20 con ASan+UBSan y DefCyber-DualGate) y 40 grafos de bloque completo L3/L4 con refinamiento T2 mediante perfilado con pensamiento enmascarado (37 de 71 kernels T2 mejoraron respecto a T1, 32 por encima de 1.0x). La Stage 10B aplico RL online con DAPO + CISPO + IcePop + KL-Cov (kl=0.0002, entropia 0.15-0.24 nats, icepop <= 0.18%), con 142 grupos DAPO activos, 621 rollouts y 300 ejemplos de replay NLL de razonamiento general.
+El entrenamiento se organiza en dos etapas. La Stage 10A usa datos verificados por ejecucion: 39 tareas multi-fichero de defensa (PQC con ML-KEM/ML-DSA/SLH-DSA, auditoria de smart contracts de Solana y defensa de hosts con Python + C++20 ASan+UBSan bajo `DefCyber-DualGate`), y 40 grafos completos L3/L4 con `AZR`, `SM120-Roofline` y refinamiento Turn-2 con perfilado enmascarado (37 de 71 kernels T2 mejoraron sobre T1, 32 por encima de 1,0x). La Stage 10B aplica RL online con `DAPO + CISPO + IcePop + KL-Cov` (kl=0,0002, entropia 0,15-0,24 nats, weight de IcePop <=0,18%), con 142 grupos activos de DAPO, 621 rollouts y 300 ejemplos de replay NLL de razonamiento general.
 
 ## Capacidades
 
-- Generacion y optimizacion de kernels CUDA/Triton para arquitecturas Blackwell SM120, con enfasis en grafos de bloque completo (L3/L4).
-- Razonamiento matematico de competicion (AIME 2025: 80,0%, 24/30).
-- Generacion de codigo general y resolucion de problemas de programacion (LiveCodeBench v6: 52,6%).
-- Ingenieria de software multi-fichero (3-File SWE: 60/80/84% en tres turnos).
-- Seguridad defensiva multi-fichero (3-File Defensive Cyber: 68/84/92%; C++20: 68,8/81,2%).
-- Criptografia post-cuantica: implementacion y auditoria de ML-KEM, ML-DSA y SLH-DSA.
-- Auditoria de contratos inteligentes en Solana.
-- Razonamiento multi-paso con perfilado y reparacion en segundo turno (T2) sobre kernels.
-- Servicio compatible con perfiles SGLang de Inkling-2-Mini (256k-x8 / 512k-x4) con decodificacion especulativa DSpark (268,5 tok/s en un solo stream).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision y audio: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento de proposito general, con modo de esfuerzo (`effort=0.9`) evaluado en AIME 2025.
+- Generacion de codigo, con enfasis en kernels CUDA/Triton para arquitecturas Blackwell SM120.
+- Razonamiento multi-paso de hasta 3 turnos (evaluado en tareas 3-File y 5-File).
+- Trabajo multi-fichero de seguridad defensiva: criptografia post-cuantica (ML-KEM, ML-DSA, SLH-DSA), auditoria de contratos Solana y defensa de hosts.
+- Razonamiento matematico competitivo (AIME 2025).
+- Capacidad de decodificacion especulativa integrada via `mtp.safetensors` (DSpark).
+- Conversacional y text-generation (`pipeline_tag: text-generation`).
+- No se documentan capacidades de vision, audio ni tool calling/function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Optimizacion de kernels CUDA para Blackwell: el modelo genera y refina grafos de bloque completo L3/L4 con mejoras medidas de 1.111x (L3) y 1.550x (L4) sobre el baseline, adecuado para equipos que migran cargas a SM120.
-- Reparacion de kernels por perfilado en segundo turno: dado un kernel que no alcanza el objetivo de rendimiento, el modelo usa el perfilador para identificar cuellos de botella y reescribir el kernel (37/71 mejoras T2 en entrenamiento).
-- Auditoria de seguridad defensiva multi-fichero: revision de codebases Python y C++20 en busca de vulnerabilidades, con verificacion mediante ASan+UBSan y DefCyber-DualGate, apropiado para pipelines de revision de seguridad.
-- Implementacion y revision de criptografia post-cuantica: generacion de codigo ML-KEM/ML-DSA/SLH-DSA y deteccion de errores de implementacion, util para equipos que preparan la migracion PQC.
-- Auditoria de smart contracts en Solana: revision de programas on-chain para detectar patrones inseguros, dado el entrenamiento especifico en este dominio.
-- Asistente de ingenieria de software en cambios multi-fichero: resolucion de tareas que abarcan tres ficheros con 84% en el tercer turno, adecuado para agentes de PR que tocan varios modulos.
-- Razonamiento matematico asistido: resolucion de problemas tipo AIME (80,0%) para validacion de pipelines de razonamiento o generacion de datos sinteticos.
-- Servicio de inferencia de alto rendimiento: despliegue con SGLang en perfiles 256k-x8 o 512k-x4 con DSpark, alcanzando 268,5 tok/s por stream.
+- Optimizacion de kernels CUDA/Triton para Blackwell SM120 en grafos completos: el modelo logra un geomean de 1,550x en KernelBench L4 y 1,111x en L3, por lo que es adecuado para reescribir bloques enteros de kernel con verificación por ejecucion.
+- Auditoria de seguridad de contratos de Solana en contexto multi-fichero: la evaluacion 3-File Defensive Cyber sube a 92% en el tercer turno, lo que encaja con revisiones iterativas de repositorios pequeños.
+- Revision de implementaciones criptograficas post-cuantica (ML-KEM/ML-DSA/SLH-DSA): el modelo esta entrenado especificamente sobre estos algoritmos y puede aplicarse a tareas de deteccion de defectos en codigo PQC.
+- Revision de codigo C++20 en busqueda de fallos de memoria, apoyandose en los datos ASan+UBSan del entrenamiento (68,8/81,2% en C++20 dentro de Held-Out Defensive Cyber).
+- Refinamiento de kernels con perfilado en Turn-2: el mecanismo thought-masked permite pasar el resultado de un profiler y pedir reparaciones especificas, sin reescribir todo el kernel.
+- Evaluacion de problemas de razonamiento matematico con presupuesto de esfuerzo controlado (80% en AIME 2025 con `effort=0.9`).
+- Despliegue servido con SGLang en perfiles `256k-x8` o `512k-x4` para lotes con contextos muy largos, con hasta 268,5 tok/s en un solo stream.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Base Inkling-2-Mini | Systems-v8 | Systems-v10 |
 |---|---|---|---|
-| KernelBench-Verified L1 (100) | 95/70/36% \| 0.998x | 96/72/36% \| 1.012x | 91/72/33% (17% f1.5) \| 0.961x |
-| KernelBench-Verified L2 (100) | 88/65/40% \| 0.938x | 93/77/65% \| 1.250x | 92/66/45% \| 0.826x |
-| KernelBench-Verified L3 (50 arqs) | 76/58/20% \| 0.652x | 88/58/36% \| 1.072x | 82/66/44% (18% f1.5, 10% f2) \| 1.111x |
-| KernelBench-L4 (20 bloque completo) | no disponible | 95/40/30% \| 1.280x | 95/65% 4d / 50% f1 \| 1.550x |
-| Held-Out SWE (84) | 45,2 / 56,0% | 48,8 / 61,9% | 46,4 / 57,1% |
-| Held-Out Defensive Cyber (60) | 50,0 / 61,7% | 56,7 / 63,3% | 55,0 / 66,7% (C++20: 68,8/81,2%) |
-| 3-File SWE (25, 3 turnos) | 52 / 68 / 72% | 52 / 76 / 80% | 60 / 80 / 84% |
-| 3-File Defensive Cyber (25, 3 turnos) | 56 / 72 / 80% | 56 / 80 / 88% | 68 / 84 / 92% |
-| 5-File Defensive Cyber (13, 3 turnos) | no disponible | 61,5 / 76,9 / 76,9% | 46,2 / 61,5 / 76,9% |
-| AIME 2025 (30, effort=0.9) | 70,0% (21/30) | 76,7% (23/30) | 80,0% (24/30) |
-| LiveCodeBench v6 (175) | 53,7% (H:20%) | 57,1% (H:31,2%) | 52,6% (Easy: 97,7%) |
+| KernelBench-Verified L1 (to=240s, n=100) | 95/70/36% \| 0,998x | 96/72/36% \| 1,012x | 91/72/33% (17% f1.5) \| 0,961x |
+| KernelBench-Verified L2 (n=100) | 88/65/40% \| 0,938x | 93/77/65% \| 1,250x | 92/66/45% \| 0,826x |
+| KernelBench-Verified L3 (n=50 arqs.) | 76/58/20% \| 0,652x | 88/58/36% \| 1,072x | 82/66/44% (18% f1.5, 10% f2) \| 1,111x |
+| KernelBench-L4 (n=20 bloques completos) | no disponible | 95/40/30% \| 1,280x | 95/65% 4-dist / 50% fast_1 \| 1,550x |
+| Held-Out SWE (n=84) | 45,2 / 56,0% | 48,8 / 61,9% | 46,4 / 57,1% |
+| Held-Out Defensive Cyber (n=60) | 50,0 / 61,7% | 56,7 / 63,3% | 55,0 / 66,7% (C++20: 68,8/81,2%) |
+| 3-File SWE (n=25, 3 turnos) | 52 / 68 / 72% | 52 / 76 / 80% | 60 / 80 / 84% |
+| 3-File Defensive Cyber (n=25, 3 turnos) | 56 / 72 / 80% | 56 / 80 / 88% | 68 / 84 / 92% |
+| 5-File Defensive Cyber (n=13, 3 turnos) | no disponible | 61,5 / 76,9 / 76,9% | 46,2 / 61,5 / 76,9% |
+| AIME 2025 (n=30, effort=0.9) | 70,0% (21/30) | 76,7% (23/30) | 80,0% (24/30) |
+| LiveCodeBench v6 (n=175) | 53,7% (H:20%) | 57,1% (H:31,2%) | 52,6% (Easy: 97,7%) |
 
-Todas las cifras son ejecuciones de una sola semilla (AIME 2025 n=30, 3-File n=25, KBV L3 n=50, KBV L4 n=20); las diferencias pequenas quedan dentro del ruido de muestreo hasta que se calculen intervalos de confianza multi-semilla. El autor recomienda v8 para kernels L1/L2 y codificacion general.
+Todas las cifras proceden de ejecuciones con una sola semilla y muestras pequenas (AIME n=30, 3-File n=25, KBV L3 n=50, KBV L4 n=20); las diferencias pequenas frente a v8 estan dentro del ruido de muestreo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo ocupa 20,2 GB en repositorio (19 GB en NVFP4 + MXFP8 + BF16), por lo que la inferencia requiere al menos ~20-24 GB de VRAM para los pesos, mas overhead de contexto.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (98 GB) es la plataforma de referencia usada en entrenamiento y evaluacion; tambien cabe en GPUs consumer de gama alta con 24 GB o mas, aunque el autor solo reporta mediciones en Blackwell SM120.
-- Cabe en consumer GPU: si, en GPUs con 24 GB o mas de VRAM (RTX 4090, RTX 5090), aunque no se han publicado cifras de rendimiento en esas plataformas.
-- Despliegue: SGLang con perfiles 256k-x8 o 512k-x4, compatible con DSpark (mtp.safetensors incluido). Otros motores (vLLM, llama.cpp, Ollama, TGI) no estan confirmados en la informacion disponible.
-- Latencia y throughput: 268,5 tok/s en un solo stream con SGLang y DSpark en RTX PRO 6000 Blackwell SM120.
+- VRAM estimada: el autor documenta un formato de ~19 GB (NVFP4 + MXFP8 + BF16) y un repositorio de 20,2 GB; el espacio exacto en VRAM en inferencia no esta publicado.
+- GPU de entrenamiento: 1x NVIDIA RTX PRO 6000 Blackwell (98 GB de VRAM, SM120).
+- Cabe en GPU de consumo solo en la teoria; no se documenta una ruta de ejecucion en consumer GPU con cuantizacion GGUF.
+- Opciones de despliegue: SGLang con perfiles `256k-x8` / `512k-x4` (verificados con `mtp.safetensors`), y tags que indican CUDA y Triton. No se mencionan vLLM, llama.cpp ni Ollama.
+- Throughput: 268,5 tok/s en un solo stream con DSpark `mtp.safetensors` y contexto configurado a 256k-x8 o 512k-x4.
+- Cuantizacion adicional para inferencia en GPU pequenas: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Base | Contexto | Licencia | Enfoque | Resultados destacados |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Systems-v10 | 26,4B | no disponible (perfiles 256k/512k) | KBV L3 1.111x, L4 1.550x, AIME 80,0%, LCB v6 52,6% | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini-Systems-v8 | no disponible | no disponible | KBV L2 1.250x, LCB v6 57,1%, SWE 48,8/61,9% | Apache 2.0 | Hugging Face |
-| Inkling-2-Mini (base) | no disponible | no disponible | KBV L1 0.998x, AIME 70,0%, LCB v6 53,7% | Apache 2.0 | Hugging Face |
+| Inkling-2-Mini-Systems-v10 | Inkling-2-Mini | hasta 512k | Apache 2.0 | Kernels Blackwell L3/L4 + seguridad defensiva multi-fichero | L3 1,111x, L4 1,550x, 3-File Cyber 92%, AIME 80% |
+| Inkling-2-Mini-Systems-v8 | Inkling-2-Mini | hasta 512k | Apache 2.0 | Kernels L1/L2 + SWE general | L2 1,250x, SWE 61,9%, LCB v6 57,1% |
+| Inkling-2-Mini (base) | — | no disponible | Apache 2.0 | Generico con cuantizacion 8-bit | LCB v6 53,7%, Held-Out SWE 56,0% |
 
-No se dispone de datos de modelos de otros autores comparables en la informacion proporcionada.
+No hay datos de modelos comparables de otros autores en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Regresion frente a v8 en KernelBench L2 (0.826x vs 1.250x), LiveCodeBench v6 (52,6% vs 57,1%) y SWE de un solo fichero (46,4/57,1% vs 48,8/61,9%); para esos casos el autor recomienda v8.
-- Regresion en 5-File Defensive Cyber (46,2/61,5/76,9% vs 61,5/76,9/76,9% de v8).
-- Todas las metricas son de una sola semilla con tamanos de muestra pequenos (n=13 a n=175); las diferencias pequenas pueden no ser significativas.
-- Riesgo de alucinacion en codigo de seguridad: aunque el modelo se entrena con verificacion por ejecucion, no se han publicado tasas de alucinacion ni evaluaciones de robustez fuera del conjunto de entrenamiento.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible; no se confirma soporte multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener sus propias condiciones no detalladas.
-- El rendimiento esta medido exclusivamente en Blackwell SM120; el comportamiento en otras arquitecturas (Hopper, Ada, Ampere) no esta verificado.
-- El checkpoint depende de cuantizacion NVFP4/MXFP8 y de SGLang con DSpark; otros motores de inferencia pueden no soportar estos formatos.
+- Sesgos: no se documentan sesgos especificos; la evaluacion de idiomas esta ausente y la ficha del modelo no declara idiomas soportados.
+- Riesgo de alucinacion: no se publica evaluacion de fidelidad factual; los datos de entrenamiento se centran en codigo y seguridad, con poca representacion de conocimiento general verificable.
+- Regresiones conocidas frente a v8: KernelBench L2 (0,826x vs 1,250x), LiveCodeBench v6 (52,6% vs 57,1%) y Held-Out SWE de un solo fichero (46,4/57,1% vs 48,8/61,9%). Para kernels L1/L2 y codigo general, el autor recomienda v8.
+- Caveat estadistico: todos los benchmarks son de una sola semilla y con muestras pequenas (n=20 a n=175), por lo que diferencias por debajo de los puntos porcentuales indicados no son significativas hasta disponer de intervalos de confianza multi-semilla.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es un finetune del modelo base `thinkingmachines/Inkling-2-Mini`, cuyos terminos deben verificarse adicionalmente.
+- Dependencia de hardware: los tags y kernels apuntan a arquitecturas Blackwell SM120; el rendimiento fuera de esa familia de GPU no esta garantizado.
+- Limites de formato: el checkpoint se distribuye en NVFP4/MXFP8/BF16; no hay ruta GGUF documentada, lo que complica el despliegue en entornos de consumo o con vLLM estandar.
+- Seguridad: el modelo esta afinado para tareas defensivas, pero la generacion de codigo de seguridad o criptografia debe revisarse siempre por humanos antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/guibibeau/Inkling-2-Mini-Systems-v10
-- Checkpoint v8 recomendado para L1/L2 y codigo general: https://huggingface.co/guibibeau/Inkling-2-Mini-Systems-v8
+- Modelo en Hugging Face: https://huggingface.co/guibibeau/Inkling-2-Mini-Systems-v10
+- Version anterior recomendada para L1/L2 y codigo general: https://huggingface.co/guibibeau/Inkling-2-Mini-Systems-v8
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de kernels verificados: https://huggingface.co/datasets/guibibeau/blackwell-m5-verified-kernels
+- Dataset de SWE y ciberseguridad verificado: https://huggingface.co/datasets/guibibeau/verified-swe-cyber-code

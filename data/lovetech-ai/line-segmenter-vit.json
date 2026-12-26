@@ -5,7 +5,7 @@
   "author": "lovetech-ai",
   "url": "https://huggingface.co/lovetech-ai/line-segmenter-vit",
   "created_at": "2026-12-21T02:21:15.000Z",
-  "updated_at": "2026-12-21T02:56:12.000Z",
+  "updated_at": "2026-12-25T21:05:22.000Z",
   "license": "dinov3-license",
   "license_family": "unknown",
   "pipeline_tag": "image-segmentation",

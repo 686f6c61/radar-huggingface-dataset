@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "olxxx/Scutie-139M-GGUF",
+  "slug": "olxxx-scutie-139m-gguf",
+  "author": "olxxx",
+  "url": "https://huggingface.co/olxxx/Scutie-139M-GGUF",
+  "created_at": "2026-12-26T10:22:38.000Z",
+  "updated_at": "2026-12-26T10:35:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "scutie",
+    "text-generation",
+    "zh",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 151879680,
+  "parameters_human": "151.9M",
+  "storage_bytes": 566758784,
+  "storage_human": "567 MB",
+  "context_length": 1024,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "thanhtan2136/viegem-asr-onnx",
+  "slug": "thanhtan2136-viegem-asr-onnx",
+  "author": "thanhtan2136",
+  "url": "https://huggingface.co/thanhtan2136/viegem-asr-onnx",
+  "created_at": "2026-12-26T08:55:57.000Z",
+  "updated_at": "2026-12-26T08:55:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "automatic-speech-recognition",
+    "asr",
+    "vietnamese",
+    "ctc",
+    "onnx",
+    "streaming",
+    "vi",
+    "base_model:5CD-AI/VieGem-ASR",
+    "base_model:finetune:5CD-AI/VieGem-ASR",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "google/embeddinggemma-2, 5CD-AI/VieGem-ASR",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

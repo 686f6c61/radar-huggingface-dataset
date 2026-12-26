@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/clef-2-GGUF",
   "created_at": "2026-12-14T20:18:30.000Z",
-  "updated_at": "2026-12-24T09:07:51.000Z",
+  "updated_at": "2026-12-25T08:18:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 8031,
+  "downloads_30d": 8329,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

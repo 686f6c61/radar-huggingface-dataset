@@ -5,7 +5,7 @@
   "author": "hexera-org",
   "url": "https://huggingface.co/hexera-org/GmshNet-8B-v0.1-GGUF",
   "created_at": "2026-06-10T20:56:40.000Z",
-  "updated_at": "2026-12-21T08:47:19.000Z",
+  "updated_at": "2026-12-26T08:50:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 4711,
+  "downloads_30d": 4725,
   "trending_score": 0,
   "parameters": 8489553920,
   "parameters_human": "8.49B",

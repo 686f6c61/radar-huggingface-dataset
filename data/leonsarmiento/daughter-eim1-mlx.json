@@ -32,8 +32,8 @@
   "trending_score": 0,
   "parameters": 638976,
   "parameters_human": "638976",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 2558952,
+  "storage_human": "3 MB",
   "context_length": null,
   "base_model": "Sauers/daughter-eim1",
   "formats": [

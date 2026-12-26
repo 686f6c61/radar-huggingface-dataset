@@ -2,100 +2,100 @@
 
 ## Resumen
 
-LP-Decision-12B es un modelo de decisión tipado ("typed decision engine") desarrollado por Listening Post y construido sobre el modelo base google/gemma-4-12B-it. Se presenta como un motor de decisión de pesos abiertos y seguro para uso comercial, con un enfoque de programación en el espacio de pesos (weight-space programming) que combina dos subsistemas: un "System 1" rápido de 12.0B parámetros en FP8 con 128k de contexto y ~32 ms de latencia mediana, y un "System 2" adicional de 0.26B parámetros implementado como un toggle de LoRA invertido (rank-64) que se co-aloja en la misma GPU.
+LP-Decision-12B es un modelo de decision tipificada (typed decision engine) desarrollado por Listening Post sobre el modelo base google/gemma-4-12B-it. Su propuesta es un sistema de dos vias: un modo "System 1" de inferencia rapida (Gemma 4 12B afinado, FP8, 128k de contexto) y un modo "System 2" que anade un delta de pesos en forma de LoRA de rango 64 con signo invertido, sumando 0,26B de parametros servidos hasta un total de 12,26B.
 
-La relevancia del modelo radica en su arquitectura de enrutamiento: un router L47 (h46||h47) de 0.001 ms decide si se activa el System 2 (razonamiento extendido, con max_think=512) según umbrales configurados (tau_obj=0.995, tau_lp=0.60, w_sys2=0.50). El autor reporta un Decision Index público de 0.3 de 70.69 (raw 77.51, speed-locked) con cobertura del 100% (0 errores, 0 no soportados, 0 truncamientos) sobre 243 peticiones estratificadas en una RTX PRO 6000.
+La innovacion principal es la reconstruccion exacta de pesos mediante "weight-space programming": el fichero lp12b_think_lora_r64.safetensors codifica el delta truncado por SVD entre el modelo base y el checkpoint sys1, con valores singulares plegados simetricamente en las matrices A y B. El enrutado entre System 1 y System 2 lo decide un router L47 de 0,001 ms sobre las representaciones h46 y h47, con umbrales tau_obj=0.995, tau_lp=0.60 y un maximo de 512 tokens de pensamiento.
 
-El modelo está orientado a tareas de decisión estructurada con entrada de estado y preguntas, no a generación de texto general. Su licencia Apache 2.0 y su origen "100% US open-weight" lo posicionan como una alternativa comercialmente permisiva frente a modelos de decisión propietarios.
+Es relevante ahora porque propone un patron de despliegue en una sola GPU con vLLM en FP8 (TRITON_ATTN), una latencia mediana de 31,76 ms y un pico de 43,58 GiB de VRAM sobre una RTX PRO 6000 de 96 GB. El autor lo presenta como un modelo de pesos abiertos seguro para uso comercial con licencia mitnc-1.0, aunque no detalla su contenido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 12B) con doble sistema: System 1 + System 2 (LoRA rank-64 invertido) y router L47 |
-| Parámetros totales | 12.26B servidos (12.0B System 1 + 0.26B System 2) |
-| Parámetros activos | No es MoE; el System 2 (0.26B) se activa condicionalmente vía router |
-| Longitud de contexto | 128k tokens (System 1) |
-| Tipos de cuantización | FP8 (System 1 en vLLM con TRITON_ATTN); pesos base en bfloat16 para reconstrucción |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 24.5 GB); LoRA en lp12b_think_lora_r64.safetensors; router en router_12b.pt |
+| Arquitectura | Transformer (familia Gemma 4) con bifurcacion System 1 / System 2 mediante LoRA de rango 64 en espacio de pesos |
+| Parametros totales | 12,26B parametros servidos (System 1 12,0B + System 2 0,26B) |
+| Parametros activos | no disponible (no es un MoE clasico; el System 2 se activa por un router L47) |
+| Longitud de contexto | 128k |
+| Tipos de cuantizacion | FP8 (despliegue de referencia en vLLM); no disponible el resto |
+| Idiomas soportados | no disponible |
+| Licencia | mitnc-1.0 (etiquetada como license: other en Hugging Face) |
+| Formato de pesos | safetensors (repositorio de 24,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre google/gemma-4-12B-it mediante programación en el espacio de pesos. El System 1 (12.0B, FP8, 128k de contexto) actúa como modelo de decisión base con ~32 ms de latencia mediana. El System 2 se implementa como un delta de LoRA de rango 64 (lp12b_think_lora_r64.safetensors) que codifica la diferencia ΔW = W_gemma-4-12B-it − W_sys1 mediante SVD truncada, con valores singulares plegados simétricamente: B = U_r √Σ_r y A = √Σ_r V_r^T. La reconstrucción se aplica como W_think = (W_sys1.float() + (lora_B.float() @ lora_A.float())).to(bfloat16), con signo +1.0, escala 1.0 y sin alpha separado.
+El modelo parte de google/gemma-4-12B-it y aplica una modificacion de pesos en el espacio de parametros: un LoRA de rango 64 (lp12b_think_lora_r64.safetensors) que codifica el delta truncado por SVD entre el checkpoint base y el checkpoint sys1. Los valores singulares se pliegan simetricamente como B = U_r * sqrt(Sigma_r) y A = sqrt(Sigma_r) * V_r^T, de modo que la reconstruccion es W_think = (W_sys1.float() + (lora_B.float() @ lora_A.float())).to(bfloat16), con signo +1.0, escala 1.0 y sin alpha separado. El script scripts/build_think_vllm.py reproduce el directorio think_vllm de forma determinista.
 
-Ambos sistemas se co-alojan en una sola GPU mediante vLLM en FP8 con backend TRITON_ATTN. El enrutamiento entre System 1 y System 2 lo realiza un router L47 (h46||h47) con latencia de 0.001 ms, gobernado por los parámetros tau_obj=0.995, tau_lp=0.60, max_think=512 y w_sys2=0.50. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el ajuste del modelo base.
+El servido combina System 1 (Gemma 4 12B afinado para decision, FP8, ~32 ms de latencia mediana) y System 2 (+0,26B, delta LoRA de rango 64) co-alojados en una misma GPU mediante vLLM FP8 con backend TRITON_ATTN. Un router L47, que consuma las representaciones h46 y h47, decide si activar System 2 con los umbrales tau_obj=0.995, tau_lp=0.60, w_sys2=0.50 y max_think=512. No se informa del numero de tokens de entrenamiento, la composicion del dataset ni del uso de RLHF o DPO.
 
 ## Capacidades
 
-- Motor de decisión tipado: recibe un estado ("state") y un conjunto de preguntas ("questions") y devuelve una decisión estructurada.
-- Razonamiento condicional en dos niveles: System 1 para respuestas rápidas (~32 ms) y System 2 para razonamiento extendido (hasta 512 tokens de "think"), activado por el router L47.
-- Contexto largo de 128k tokens en el System 1, adecuado para estados extensos.
-- Cobertura completa reportada: 100% de cobertura (0 errores, 0 no soportados, 0 truncamientos) sobre 243 peticiones estratificadas.
-- Despliegue en vLLM con FP8 y TRITON_ATTN; reconstrucción reproducible del System 2 mediante script incluido.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni multilingüismo en la información disponible.
+- Decision tipificada: el modelo recibe un estado y preguntas estructuradas y devuelve una decision indexada (API engine.decide({"state": ..., "questions": {...}})).
+- Razonamiento en dos modos: System 1 rapido (~32 ms) y System 2 con hasta 512 tokens de pensamiento activado por router.
+- Cobertura declarada del 100,0% en el Public Decision Index con 0 errores, 0 no soportados y 0 truncamientos.
+- Indice de decision publico reportado: 0,69 en la version 0.3 del indice, con raw 77,51 en modo speed-locked.
+- Ventana de contexto de 128k para estados largos.
+- Despliegue por vLLM en FP8 sobre una sola GPU.
+- Capacidades multilingues: no disponible.
+- Tool calling, function calling, vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de decisiones en producción: el modelo puede integrarse como motor de decisión tipado que recibe un estado y devuelve una decisión estructurada, con latencia mediana de ~32 ms en System 1 y activación condicional del System 2 para casos que requieren razonamiento extendido.
-- Clasificación y triaje de solicitudes: gracias a su contexto de 128k tokens, puede procesar estados extensos (historiales, documentos, registros) y emitir decisiones tipadas sin truncamiento, según la cobertura del 100% reportada.
-- Sistemas de decisión con presupuesto de latencia: el router L47 de 0.001 ms permite mantener un p50 de ~31.76 ms y un p80 de ~352.70 ms, adecuado para pipelines que exigen SLA estrictos y solo escalan a razonamiento cuando es necesario.
-- Despliegue en una sola GPU: al co-alojar System 1 y System 2 en vLLM FP8 con un pico de 43.58 GiB de VRAM, es viable en tarjetas de 48 GB (con kv_cache_memory_bytes=4 GiB) o 80 GB, lo que facilita entornos on-premise.
-- Evaluación reproducible de decisiones: el repositorio incluye scripts/build_think_vllm.py y commits fijados de karpo-decision y decision-index, lo que permite reproducir el entorno y auditar resultados del Decision Index.
-- Investigación en programación del espacio de pesos: el enfoque de LoRA invertido con SVD truncada y plegado simétrico de valores singulares sirve como referencia metodológica para construir toggles de razonamiento sobre modelos base.
-- Uso comercial en productos propietarios: la licencia Apache 2.0 y el origen "100% US open-weight" permiten integrar el modelo en productos comerciales sin restricciones de licencia copyleft.
+- Clasificacion y enrutado de incidencias en un pipeline de atencion al cliente: el modelo recibe el estado y una bateria de preguntas estructuradas y devuelve una decision indexada; el modo System 1 con ~32 ms mediana es adecuado para volumen alto y el router deriva a System 2 los casos ambiguos.
+- Sistemas de decision en produccion con SLA estricto: con una mediana de 31,76 ms, un p80 de 352,70 ms y un maximo de 512 tokens de pensamiento, encaja en pipelines online donde la cola p80 debe quedar por debajo de un segundo.
+- Clasificacion de documentos o tickets largos: la ventana de 128k permite pasar el estado completo sin troceado previo, lo que reduce el sesgo de troceado y las decisiones inconsistentes entre fragmentos.
+- Agentes de decision en un solo paso con verificacion: el System 2 se activa cuando el router detecta baja confianza del System 1, de modo que las decisiones sensibles reciben un razonamiento adicional antes de emitir la salida.
+- Despliegue on-premise en una sola GPU: el pico de 43,58 GiB cabe en tarjetas de 48 GB configurando kv_cache_memory_bytes=4 * 1024**3 y comodamente en 80 GB, lo que permite mantener la inferencia dentro del perimetro de datos.
+- Evaluacion reproducible de comportamiento de decision: el script build_think_vllm.py y el indice Public Decision Index 0.3 permiten reproducir la reconstruccion de pesos y medir el indice en entornos propios.
+- Politicas de triaje o moderacion: la salida tipificada y el control de errores (0 errores y 0 no soportados reportados) resultan adecuados para sistemas que requieren una respuesta valida para cada entrada, sin casos sin tratar.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Decision Index público 0.3 (raw) | 77.51 |
-| Decision Index público 0.3 (speed-locked) | 70.69 |
-| Cobertura | 100.0% (0 errores, 0 no soportados, 0 truncamientos) |
-| Peticiones evaluadas | 243 estratificadas, bs=1 |
-| Latencia p50 | 31.76 ms |
-| Latencia media | 800.11 ms |
-| Latencia p80 | 352.70 ms |
-| VRAM pico | 43.58 GiB |
-| Hardware de prueba | RTX PRO 6000 (96 GB) |
+Datos de latencia y VRAM publicados por el autor en una RTX PRO 6000 (96 GB), batch size 1, 243 peticiones estratificadas:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Mediana (p50) | 31,76 ms (objetivo < 1.000 ms: PASS) |
+| Media | 800,11 ms (objetivo < 1.000 ms: PASS) |
+| Percentil 80 (p80) | 352,70 ms (objetivo < 1.000 ms: PASS) |
+| Pico de VRAM | 43,58 GiB |
+| Public Decision Index 0.3 | 70,69 (raw: 77,51, modo speed-locked) |
+| Cobertura | 100,0% (0 errores, 0 no soportados, 0 truncamientos) |
+| Latencia del router L47 | 0,001 ms |
+
+No se han publicado resultados de benchmarks en la informacion disponible en cuanto a MMLU, HumanEval, GSM8K u otros estandares de evaluacion general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pico medido de 43.58 GiB en FP8 con System 1 + System 2 co-alojados y bs=1.
-- GPU recomendadas: RTX PRO 6000 (96 GB) para la prueba publicada; cabe en tarjetas de 80 GB sin ajustes y en tarjetas de 48 GB configurando kv_cache_memory_bytes=4 * 1024**3.
-- Cabe en GPU consumer: no se documenta compatibilidad con GPUs consumer (p. ej. RTX 4090 de 24 GB); el pico de 43.58 GiB lo descarta en configuración FP8 completa.
-- Opciones de despliegue: vLLM 0.34.1rc1.dev474+g6b013f577 con FP8 y TRITON_ATTN; reconstrucción del System 2 mediante scripts/build_think_vllm.py; entorno fijado con Python 3.12.16, CUDA 13.0, torch 2.14.0, transformers 5.24.1 y safetensors 0.8.0.
-- Latencia y throughput: p50 de 31.76 ms, media de 800.11 ms y p80 de 352.70 ms con bs=1 sobre 243 peticiones; no se reporta throughput agregado.
+- VRAM estimada: 43,58 GiB de pico en FP8 segun la medicion del autor para el despliegue completo (System 1 + System 2).
+- Tarjetas recomendadas: RTX PRO 6000 (96 GB) es la referencia medida; cabe tambien en tarjetas de 80 GB.
+- Tarjetas de 48 GB: factible segun el autor ajustando kv_cache_memory_bytes=4 * 1024**3.
+- GPU de consumo: no se proporcionan datos para tarjetas de consumo (RTX 4090 u otras); no disponible.
+- Despliegue: vLLM FP8 con backend TRITON_ATTN es el unico entorno de ejecucion documentado. Entorno fijado: Python 3.12.16, CUDA 13.0, torch 2.14.0, vllm 0.34.1rc1.dev474+g6b013f577, transformers 5.24.1, safetensors 0.8.0.
+- Latencia y throughput: p50 31,76 ms, media 800,11 ms y p80 352,70 ms con batch size 1; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LP-Decision-12B | 12.26B servidos (12.0B + 0.26B) | 128k | Motor de decisión tipado con doble sistema y router | Apache 2.0 | Hugging Face (listeningpost/LP-Decision-12B) |
-| google/gemma-4-12B-it | 12B | No disponible | Modelo base instructivo de propósito general | No disponible en la información | Hugging Face (modelo base) |
-| Alternativas de decisión tipada | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la información proporcionada para establecer comparativas cuantitativas con modelos de decisión alternativos.
+| LP-Decision-12B | 12,26B servidos (12,0B + 0,26B) | 128k | mitnc-1.0 (license: other) | Hugging Face, 0 descargas, 0 likes | Decision tipificada con router L47; latencia p50 31,76 ms en RTX PRO 6000 |
+| google/gemma-4-12B-it | 12B | no disponible en la busqueda | licencia de Gemma | modelo base publico | Modelo base sobre el que se construye LP-Decision-12B |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en decisión tipada (entrada de estado y preguntas); no se documenta como modelo de generación de texto general.
-- No se dispone de información sobre sesgos conocidos ni sobre evaluación de sesgo.
-- Riesgo de alucinación: no evaluado en la información disponible; el modelo emite decisiones estructuradas, pero no se reportan métricas de calibración ni de fiabilidad más allá del Decision Index.
-- Idiomas soportados: no disponible; no se confirma soporte multilingüe.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero el modelo base google/gemma-4-12B-it puede tener sus propios términos que deben verificarse.
-- El despliegue requiere un stack muy específico y fijado (Python 3.12.16, CUDA 13.0, torch 2.14.0, vLLM 0.34.1rc1.dev474, transformers 5.24.1) y commits exactos de karpo-decision y decision-index; desviaciones pueden romper la reproducibilidad.
-- La reconstrucción del System 2 exige ejecutar scripts/build_think_vllm.py con los checkpoints correctos; no es un modelo listo para usar sin ese paso.
-- El pico de 43.58 GiB de VRAM impide el despliegue en GPUs consumer de 24 GB en la configuración documentada.
-- Las métricas de rendimiento provienen de una única prueba con 243 peticiones en una RTX PRO 6000; no hay validación independiente ni resultados en otros hardware.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Licencia: el repositorio figura como license: other con licencia denominada mitnc-1.0. El autor la describe como "commercial-safe", pero el texto de la licencia no esta incluido en la informacion disponible; hay que revisar el fichero LICENSE antes de un uso comercial.
+- No se proporciona informacion sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- Idiomas soportados no disponibles; el comportamiento multilingue es una incognita.
+- El modelo esta orientado a decisiones tipificadas con una API concreta (engine.decide con estado y preguntas); no se documentan capacidades de generacion libre, codigo, matematicas o tool calling.
+- Riesgo de alucinacion: no se documenta evaluacion especifica. El mecanismo de cobertura del 100,0% se refiere al indice de evaluacion del autor, no a una garantia general de correccion.
+- El entorno de ejecucion esta fuertemente fijado (vLLM dev, CUDA 13.0, torch 2.14.0, commits concretos de karpo-decision y decision-index); desviarse de esas versiones no esta soportado.
+- La reproducibilidad depende de ejecutar scripts/build_think_vllm.py; omitir la reconstruccion del directorio think_vllm impide el modo System 2.
+- Las metricas de latencia provienen de una sola configuracion (RTX PRO 6000, batch size 1); el comportamiento en otras GPUs y con concurrencia no esta documentado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que el ecosistema de usuarios y validacion independiente es inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/listeningpost/LP-Decision-12B
+- Modelo en Hugging Face: https://huggingface.co/listeningpost/LP-Decision-12B
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Repositorio karpo-decision (commit fijado): https://github.com/machinepulse-ai/karpo-decision@e5826d41e36c58e9e0829e4329c66c955903ddcd
-- Repositorio decision-index (commit fijado): https://github.com/apolinario/decision-index@25c6ec7b6b5f44a216c63c3a700de3a9c6d6699d
+- Repositorio karpo-decision (commit fijado): https://github.com/machinepulse-ai/karpo-decision
+- Repositorio decision-index (commit fijado): https://github.com/apolinario/decision-index

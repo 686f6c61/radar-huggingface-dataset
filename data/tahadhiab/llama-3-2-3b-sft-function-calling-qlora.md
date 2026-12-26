@@ -2,83 +2,108 @@
 
 ## Resumen
 
-`tahadhiab/llama-3.2-3b-sft-function-calling-qlora` es un adaptador LoRA (PEFT) publicado por el usuario tahadhiab sobre el modelo base `unsloth/Llama-3.2-3B-bnb-4bit`, una version cuantizada en 4 bits del Llama 3.2 de 3B de parametros de Meta. El adaptador se ha entrenado mediante SFT (supervised fine-tuning) con el objetivo declarado en el nombre del repositorio de mejorar la capacidad de function calling (llamada a funciones o herramientas).
+`tahadhiab/llama-3.2-3b-sft-function-calling-qlora` es un adaptador LoRA (PEFT) que especializa el modelo base `unsloth/Llama-3.2-3B-bnb-4bit` (Llama 3.2 3B cuantizado en 4 bits) en la generacion de llamadas a funciones en formato JSON de un solo turno. El autor es `tahadhiab` y el trabajo se presenta como un proyecto final ("SFT Capstone") de ajuste supervisado.
 
-El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que se trata unicamente de los pesos del adaptador y no del modelo completo. La model card asociada es la plantilla por defecto de Hugging Face sin rellenar, por lo que no hay informacion publicada sobre datos de entrenamiento, hiperparametros, resultados de evaluacion ni condiciones de uso.
+El problema que resuelve es concreto: el modelo base, sin ajuste, rara vez produce llamadas a funciones bien formadas y casi nunca acierta los argumentos (0 % de coincidencia exacta en argumentos antes del SFT). Tras el ajuste con QLoRA sobre 3.000 ejemplos de `glaiveai/glaive-function-calling-v2`, el adaptador alcanza un 100 % de JSON valido, un 100 % de acierto en el nombre de la funcion y un 97 % de coincidencia exacta de argumentos en un conjunto de test de 300 ejemplos con decodificacion greedy.
 
-Su relevancia es limitada pero practica: muestra un flujo de trabajo habitual (fine-tuning con Unsloth + QLoRA sobre un modelo pequeno de 3B) para especializar un LLM compacto en llamadas a herramientas, un patron muy extendido para desplegar agentes y asistentes con tool calling en hardware modesto.
+Es relevante porque demuestra un flujo completo de ajuste reproducible en una unica GPU consumer (Tesla T4 de 14,5 GiB) con pico de 8,77 GiB de VRAM y 24,27 minutos de entrenamiento, y porque expone de forma transparente las metricas antes y despues del ajuste y una ablacion controlada de rango.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2 3B), adaptador LoRA sobre base cuantizada en 4 bits (bnb-4bit) |
-| Parametros totales | 3B en el modelo base; parametros del adaptador LoRA no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.2 3B soporta hasta 128K tokens, pero no se confirma para este adaptador) |
-| Tipos de cuantizacion | Base en 4 bits (bitsandbytes bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria `peft` |
+| Arquitectura | Transformer decoder-only (Llama 3.2 3B) con adaptador LoRA aplicado sobre el modelo base cuantizado |
+| Parametros totales | Aproximadamente 3,2 mil millones en el modelo base; adaptador LoRA de rango 16 (tamano del repo 0,1 GB) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No especificada en la model card; hereda la del modelo base Llama 3.2 3B (no disponible en la informacion proporcionada) |
+| Tipos de cuantizacion | El base se distribuye en 4 bits NF4 con doble cuantizacion (`bnb-4bit`); el adaptador se mantiene en precision de entrenamiento |
+| Idiomas soportados | Ingles (`language: en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `safetensors` (adaptador PEFT) sobre el base `unsloth/Llama-3.2-3B-bnb-4bit` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre `unsloth/Llama-3.2-3B-bnb-4bit`, es decir, sobre una version del Llama 3.2 3B cuantizada a 4 bits mediante bitsandbytes y optimizada por Unsloth. La arquitectura subyacente es la de Llama 3.2 3B: un transformer decoder-only con atencion por grupos (GQA) y RoPE, con 3.000 millones de parametros. El adaptador se ha entrenado con la libreria Unsloth y PEFT 0.21.2, segun los metadatos del repositorio.
+El adaptador se entrena con QLoRA de rango `r=16` y `alpha=32` sobre el modelo base `unsloth/Llama-3.2-3B-bnb-4bit`, cargado con `BitsAndBytesConfig` en 4 bits NF4 y doble cuantizacion, con tipo de computo `float16`. El entrenamiento se realiza con las librerias Unsloth y TRL y aplica *loss masking* de solo completacion (es decir, la perdida se calcula unicamente sobre la parte de la respuesta "Function Call" y no sobre los segmentos de esquema de herramientas y pregunta del usuario). La ejecucion se hizo en una NVIDIA Tesla T4 con 14,562 GiB de VRAM y semilla fija 42.
 
-El nombre del repositorio indica un proceso de SFT orientado a function calling, pero la model card no documenta el dataset utilizado, el numero de pasos, el rango de LoRA, la tasa de aprendizaje ni si hubo etapas adicionales de RLHF o DPO. Tampoco se especifica si se utilizo una plantilla de chat concreta o etiquetas especiales para las llamadas a herramientas. Toda esta informacion figura como "no disponible".
+El dataset es `glaiveai/glaive-function-calling-v2` (commit `e7f4b6456019f5d8bcb991ef0dd67d8ff23221ac`), dividido en 3.000 ejemplos de entrenamiento, 300 de validacion y 300 de test, con huellas SHA-256 disjuntas y 0 solapamiento de prompts. Se utiliza una plantilla propia de modelo base, no los tokens nativos de tool calling de Llama 3 Instruct, compuesta por secciones `### Tools:`, `### User:` y `### Function Call:` seguida de un objeto JSON con las claves `name` y `arguments` y terminada con el token `<|end_of_text|>` (ID 128001).
+
+No se menciona RLHF, DPO ni datos adicionales de alineacion en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en el modelo base Llama 3.2 3B.
-- Function calling / tool calling: es el objetivo declarado del fine-tuning segun el nombre del repositorio, aunque no hay evaluacion publicada que lo confirme.
-- Razonamiento multi-turno y conversacional: heredado del modelo base, sin datos especificos del adaptador.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documenta soporte de vision, audio, modo thinking ni agentes multi-paso especificos para este adaptador.
+- Generacion de llamadas a funciones en JSON de un solo turno (`{"name": ..., "arguments": {...}}`) a partir de un esquema de herramientas y una pregunta del usuario.
+- Cumplimiento de formato JSON valido (100 % en test con decodificacion determinista).
+- Seleccion correcta de la funcion y de sus argumentos: 100 % de acierto de nombre y 97 % de coincidencia exacta de argumentos en 300 ejemplos.
+- Finalizacion limpia con token EOS (100 % en test) gracias al ajuste con token `<|end_of_text|>`.
+- Capacidad multilingue: limitada al ingles segun la model card.
+- No dispone de soporte nativo de tool calling de Llama 3 Instruct, ni de modo de razonamiento, vision, audio ni agentes multi-paso; es un adaptador de un solo turno.
+- Reproducibilidad de evaluacion: el autor fija `do_sample=False`, `max_new_tokens=256` y `eos_token_id=128001`.
 
 ## Casos de uso
 
-- Asistentes con llamadas a herramientas en produccion ligera: el adaptador puede integrarse en un pipeline de agentes que necesite invocar APIs (busqueda, calendario, bases de datos) sobre un modelo de 3B, adecuado cuando el presupuesto de GPU es reducido.
-- Prototipado rapido de agentes: al ser un adaptador LoRA de 0,1 GB, se puede cargar sobre el modelo base cuantizado en una GPU consumer para experimentar con flujos de function calling sin infraestructura dedicada.
-- Automatizacion de tareas internas: clasificacion de intenciones y extraccion de parametros estructurados (JSON) para enrutar peticiones a servicios internos.
-- Educacion e investigacion: ejemplo reproducible de fine-tuning QLoRA con Unsloth para estudiar como se especializa un modelo pequeno en tool calling.
-- Chatbots de dominio acotado: con un modelo de 3B y contexto suficiente para conversaciones cortas, puede servir como backend de asistentes especializados en tareas simples.
-- Evaluacion comparativa de adaptadores: util como punto de partida para medir el efecto del SFT en function calling frente al modelo base sin adaptador.
+- Despacho de llamadas a APIs en flujos de automatizacion: dado un esquema de herramientas y una peticion del usuario, el modelo emite la llamada JSON lista para validar contra el esquema y ejecutar en un backend. Adecuado por su 100 % de JSON valido y 100 % de nombre correcto en test.
+- Asistentes de chat con integracion de acciones simples: un chatbot de soporte que decide una accion concreta (consultar pedido, crear ticket) en un turno. Encaja porque el adaptador esta entrenado para un solo turno con esquema explicito.
+- Prototipado de pipelines de function calling en entornos con VRAM limitada: con el base en 4 bits y el adaptador de 0,1 GB cabe en una T4 o incluso en GPUs consumer, lo que permite iterar sin clústeres.
+- Material docente y de investigacion: como ejemplo reproducible de SFT con QLoRA, loss masking de completacion y evaluacion por metricas exactas, con notebook de Kaggle y repositorio de codigo asociados.
+- Generacion de datos sinteticos de llamadas a funciones: usar el modelo para etiquetar pares (esquema, peticion) -> llamada JSON valida en pipelines de aumento de datos, filtrando por validacion contra el esquema.
+- Pruebas de integracion y CI de funciones: genera llamadas plausibles para esquemas de herramientas definidos en tests y comprobar que los argumentos cumplen los tipos esperados, aprovechando la alta tasa de coincidencia exacta de argumentos.
+- Base para un ajuste posterior: el adaptador puede servir de punto de partida para ampliar a nombres de funciones propios con un conjunto reducido de ejemplos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en el conjunto de test held-out (`n=300`, decodificacion greedy, `do_sample=False`, `max_new_tokens=256`, `eos_token_id=128001`):
+
+| Metrica | Antes del SFT (modelo base) | Despues del SFT (`r=16, alpha=32`) | Cambio |
+|---|---:|---:|---:|
+| JSON valido | 246/300 (82,0 %) | 300/300 (100,0 %) | +18,0 puntos |
+| Acierto de nombre de funcion | 169/300 (56,3 %) | 300/300 (100,0 %) | +43,7 puntos |
+| Coincidencia exacta de argumentos | 0/300 (0,0 %) | 291/300 (97,0 %) | +97,0 puntos |
+| Parada limpia con EOS | 209/300 (69,7 %) | 300/300 (100,0 %) | +30,3 puntos |
+
+Ablacion controlada en validacion (`n=300`):
+
+| Ejecucion | Variable cambiada | VRAM pico | Tiempo de entrenamiento | JSON valido | Nombre de funcion | Argumentos |
+|---|---|---:|---:|---:|---:|---:|
+| Run 1 (`r=8`) | `r=8, alpha=16` | 10,280 GiB | 20,50 min (1.229,9 s) | 300/300 (100,0 %) | 300/300 (100,0 %) | 291/300 (97,0 %) |
+| Run 2 (`r=16`, seleccionado) | `r=16, alpha=32` | 8,767 GiB | 24,27 min (1.456,2 s) | 300/300 (100,0 %) | 300/300 (100,0 %) | 292/300 (97,3 %) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 2-3 GB; con el adaptador LoRA y overhead de inferencia, se estima un consumo de 4-6 GB de VRAM, cifra orientativa no confirmada por el autor.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090; en entornos de servidor, A10G, L4, A100 o H100.
-- Cabe en GPU consumer: si, en tarjetas con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060 Ti, RTX 4070).
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador sobre el base cuantizado; vLLM y TGI para servir el modelo fusionado; llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM de entrenamiento: pico de 8,767 GiB para la configuracion seleccionada (`r=16`) y 10,280 GiB para `r=8`, medidos en una NVIDIA Tesla T4 de 14,562 GiB.
+- VRAM de inferencia: no se reporta cifra; el modelo base en 4 bits NF4 con doble cuantizacion suele requerir del orden de 2-3 GB de pesos, mas el overhead de activaciones y el adaptador, lo que lo hace viable en GPUs consumer (no hay medicion explicitada en la informacion proporcionada).
+- GPU recomendadas: Tesla T4 para entrenamiento; para inferencia, el autor solo referencia el base `unsloth/Llama-3.2-3B-bnb-4bit` en 4 bits; no se listan A100, H100 ni RTX 4090 de forma explicita.
+- Opciones de despliegue: el codigo de uso emplea `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`), `BitsAndBytesConfig` y `peft` (`PeftModel`). No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Ajuste en llamadas a funciones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tahadhiab/llama-3.2-3b-sft-function-calling-qlora | 3B (base) + LoRA | no disponible | SFT para function calling | no disponible | Hugging Face (0 descargas) |
-| Llama 3.2 3B Instruct (Meta) | 3B | 128K | Chat generalista | Llama 3.2 Community License | Hugging Face, ampliamente usado |
-| Qwen2.5 3B Instruct | 3B | 32K | Chat generalista con tool calling nativo | Apache 2.0 | Hugging Face |
-| Hermes-3-Llama-3.2-3B | 3B | 128K | Fine-tuning orientado a function calling | Llama 3.2 Community License | Hugging Face |
+| `tahadhiab/llama-3.2-3b-sft-function-calling-qlora` | ~3,2B (base) + LoRA r=16 | Heredado de Llama 3.2 3B (no disponible en la ficha) | JSON valido 100 %, nombre 100 %, argumentos 97 % (test n=300) | Apache 2.0 | Hugging Face, repo de 0,1 GB |
+| `unsloth/Llama-3.2-3B-bnb-4bit` (modelo base) | ~3,2B | Heredado de Llama 3.2 3B | JSON valido 82,0 %, nombre 56,3 %, argumentos 0,0 % | Apache 2.0 | Hugging Face |
+| Llama 3.2 3B Instruct (tool calling nativo) | ~3,2B | Heredado de Llama 3.2 3B | No evaluado en la informacion disponible | Llama 3.2 Community License | Hugging Face |
+| Llama 3.2 1B / 3B en otras librerias de tool calling | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-El adaptador de tahadhiab se diferencia por ser un LoRA ligero sobre base cuantizada, mientras que las alternativas son checkpoints completos con documentacion y evaluaciones publicadas. La falta de licencia y de benchmarks en este repositorio limita su uso en produccion frente a las alternativas.
+La comparativa con modelos de terceros de la misma tarea no se puede cuantificar: la informacion solo incluye la evaluacion del adaptador frente a su propio modelo base.
 
 ## Limitaciones y advertencias
 
-- La model card no esta completada: faltan datos de entrenamiento, evaluacion, licencia e idiomas.
-- No hay evidencia publicada de que el fine-tuning mejore realmente el function calling respecto al modelo base.
-- Riesgo de alucinacion inherente a un modelo de 3B, especialmente en llamadas a herramientas con parametros complejos.
-- La licencia no esta declarada, lo que impide confirmar si el uso comercial es permitido; ademas, el modelo base Llama 3.2 tiene su propia licencia comunitaria que debe respetarse.
-- Al ser un adaptador sobre una base cuantizada en 4 bits, la calidad puede degradarse frente al modelo en precision completa.
-- No se documenta la plantilla de chat ni el formato esperado de las llamadas a herramientas, lo que complica su integracion directa.
-- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- Ambito restringido a llamadas de un solo turno: no esta entrenado para cadenas de herramientas, llamadas paralelas, agentes multi-paso ni conversaciones multi-turno con estado.
+- Plantilla propietaria: no usa los tokens nativos de tool calling de Llama 3 Instruct, por lo que no es intercambiable con pipelines que esperan ese formato ni con procesadores de chat estandar sin ajuste.
+- Idioma: la model card declara solo ingles; el comportamiento en castellano no esta evaluado.
+- Dependencia del modelo base cuantizado: el adaptador se entreno sobre `unsloth/Llama-3.2-3B-bnb-4bit` (commit `cd129a0e0b128fe4fb01e1bdca5e9af6a0c9a5d6`); cargarlo sobre otro checkpoint del base puede degradar los resultados.
+- No es un modelo completo: el repositorio solo contiene el adaptador PEFT; cargarlo sin el base falla.
+- Trazabilidad y adopcion baja: 0 descargas y creado el 23 de diciembre de 2026, sin resultados generales de benchmarks (MMLU, HumanEval) que permitan valorar capacidades fuera del function calling.
+- Riesgo de alucinacion en llamadas: aunque el JSON es valido y los argumentos coinciden en el 97 % de los casos, el modelo puede emitir funciones o argumentos plausibles pero no presentes en el esquema; se recomienda validar siempre contra el esquema antes de ejecutar.
+- Licencia Apache 2.0 en el adaptador, pero el uso comercial efectivo requiere revisar tambien la licencia y condiciones del modelo base distribuido por Meta.
+- Sin datos de latencia, throughput ni consumo en produccion; no se han publicado mediciones en GPUs distintas de la T4.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tahadhiab/llama-3.2-3b-sft-function-calling-qlora
+- Repositorio GitHub del proyecto: https://github.com/tahadeab-ai/sft-function-calling-capstone
+- Notebook de Kaggle (v5): https://www.kaggle.com/code/tahadhiab/sft-function-calling-capstone
+- Dataset: https://huggingface.co/datasets/glaiveai/glaive-function-calling-v2
 - Modelo base: https://huggingface.co/unsloth/Llama-3.2-3B-bnb-4bit
-- Paper de referencia citado en los tags (ML Impact calculator): https://arxiv.org/abs/1910.09700

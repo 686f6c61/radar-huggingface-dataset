@@ -2,100 +2,98 @@
 
 ## Resumen
 
-VX-Qwen4-35B-A3B-KO-VTQ-2.2bpw es una cuantizacion GGUF de muy baja precision (2,2 bits por peso) del modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 56.376.690.560 parametros totales. La desarrolla el usuario karwin7664 aplicando su propio esquema de cuantizacion, denominado VTQ 1.0 (Volta Tensor-Core Lattice Quantization), disenado especificamente para GPUs NVIDIA Volta (sm_70), es decir, Tesla V100 y Titan V. El modelo incorpora ademas una adaptacion al coreano mediante LoRA (KO-LoRA m=0.15) sobre las proyecciones densas.
+VX-Qwen4-35B-A3B-KO-VTQ-2.2bpw es una cuantizacion GGUF v3 especializada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario karwin7664 bajo licencia Apache 2.0. Emplea el esquema VTQ 1.0 (Volta Tensor-Core Lattice Quantization) a 2,2 bits por peso (bpw), disenado especificamente para GPUs NVIDIA Volta (sm_70: Tesla V100 y Titan V) mediante el motor de inferencia VoltaXceed.
 
-El problema que resuelve es el de ejecutar un MoE de gran tamano en hardware Volta con recursos de VRAM muy limitados: el nucleo del modelo ocupa 12,45 GB y se complementa con un shard PLE de 11,52 GB residente en RAM del sistema, de modo que cabe en una unica V100 de 16 GB. La cuantizacion es sin calibracion (zero-imatrix) y emplea tipos de tensor nativos GGUF (VTQ_T2 a VTQ_T5), lo que exige el motor VoltaXceed en lugar de llama.cpp estandar.
+El modelo base es un transformer MoE con 40 capas de tronco, dimension oculta de 2048, 256 expertos enrutados con 8 activos mas 1 compartido y dimension de feed-forward de 512. Los metadatos del Hub reportan 56.376.690.560 parametros totales en pesos, y el repositorio ocupa 24,0 GB. La cuantizacion reduce el footprint MoE un 19% respecto a Q2_K y anade una adaptacion LoRA para coreano (m=0,15) que reduce la fuga de tokens extranjeros de 1,9206% a 0,0219% (factor 87,7x).
 
-Es relevante ahora porque demuestra una via practica para reutilizar GPUs Volta (ya descatalogadas pero abundantes en infraestructura existente) con modelos MoE modernos, apoyandose en decodificacion especulativa con un drafter MTP embebido y en una capa de proteccion de idioma que reduce las fugas de tokens extranjeros. La licencia es Apache 2.0 y los idiomas declarados son coreano, ingles y chino.
+Es relevante porque permite ejecutar un MoE de la familia Qwen4 en hardware Volta, ampliamente disponible en entornos academicos y de segundo mercado, con decodificacion especulativa embebida (MTP oficial del 7 de diciembre) y un shard PLE residente en RAM compartida de 11,52 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas troncales, H = 2048, 256 expertos enrutados / 8 activos + 1 compartido, d_ff = 512) |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | 8 expertos enrutados + 1 compartido de 256 (no se indica el computo exacto en parametros) |
-| Longitud de contexto | no disponible (la model card menciona 128K f16 KV para el tier 4.5bpw; no se confirma para este tier) |
-| Tipos de cuantizacion | VTQ_T2 (gate/up y down de expertos MoE), Q8_0 en proyecciones densas, BF16 en routers, IQ4_NL en shard PLE y en expertos del MTP |
-| Idiomas soportados | ko, en, zh |
+| Arquitectura | Transformer MoE (40 capas de tronco, H=2048, 256 expertos enrutados, 8 activos + 1 compartido, d_ff=512) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | No disponible (el identificador indica A3B, 3B activos, pero no se detalla en la informacion) |
+| Longitud de contexto | No disponible (vocabulario draft de 64K para hangul; contexto completo no especificado) |
+| Tipos de cuantizacion | VTQ 1.0 a 2,2 bpw: VTQ_T2 en expertos MoE enrutados, Q8_0 sin perdidas en proyecciones densas, BF16 en routers, IQ4_NL en shard PLE y expertos MTP |
+| Idiomas soportados | Coreano (ko), ingles (en), chino (zh); capacidades CJK adicionales segun la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF v3 (tipos de tensor VTQ_T2..VTQ_T5, IDs 64..69) |
+| Formato de pesos | GGUF v3 con bloques de disco de 128 elementos, dispatos como Super-Tiles [M=8 x K=128] en tiempo de carga |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas troncales, dimension oculta de 2048, 256 expertos enrutados de los que se activan 8 por token, mas un experto compartido, y dimension de feed-forward de 512 por experto. Sobre esa base, esta ficha aplica una cuantizacion por capas: los expertos MoE enrutados usan VTQ_T2 tanto en gate/up como en down, con un SQNR medido de 10,21 dB en ambos casos y una huella MoE un 19,0 % menor que Q2_K; las proyecciones densas se mantienen en Q8_0 sin perdida aparente; y los routers se conservan en BF16. La cuantizacion es sin calibracion (zero-imatrix).
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 40 capas, dimension oculta 2048, 256 expertos enrutados de los cuales 8 se activan por token mas 1 experto compartido, y dimension de feed-forward de 512. La cuantizacion VTQ 1.0 es un esquema de lattices vectoriales libre de calibracion (zero-imatrix) con diseno de doble capa: bloques GGUF independientes por fila de 128 elementos, segmentables al 100% para offload de 1 GPU, pipeline parallelism, tensor+expert parallelism y VRAM asimetrica, que se convierten en tiempo de carga mediante memcpy O(1) en Super-Tiles Quadpair compatibles con la instruccion `mma.sync.aligned.m8n8k4` de Volta, sin staging de SMEM, sin sincronizacion de warp, sin IMUL y con HMMA directo de precision exacta.
 
-La innovacion tecnica principal es el diseno de layout en dos capas: los bloques de disco GGUF de 128 elementos son independientes por fila y por tanto divisibles entre offload a una GPU, pipeline parallelism, tensor parallelism con expert parallelism y reparto asimetrico de VRAM; en tiempo de carga se reordenan mediante memcpy O(1) en super-tiles de 8x128 adaptados a la instruccion mma.sync.aligned.m8n8k4 de Volta, sin staging en memoria compartida, sin sincronizacion warp y sin multiplicaciones enteras. El modelo incluye ademas la capa MTP oficial (blk.40) de Qwen/Qwen4-35B-A3B en la revision e45bb95 del 7 de diciembre de 2026, cuantizada en Q8_0 para densas e IQ4_NL para expertos, junto con un vocabulario de borrador de 64K que preserva hangul. Sobre las proyecciones densas se aplica una LoRA coreana (m=0.15) que, segun el autor, reduce la probabilidad de fuga de tokens extranjeros en un factor de 87,7 (de 1,9206 % a 0,0219 %). No se detallan en la informacion disponible el volumen de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+El recetario VTQ_T2 se aplica a las proyecciones gate, up y down de los expertos MoE enrutados con SQNR de 10,21/10,21 dB, mientras las proyecciones densas se mantienen en Q8_0 y los routers en BF16. Se incorpora una adaptacion LoRA para coreano (m=0,15) en las proyecciones densas Q8_0. La decodificacion especulativa se apoya en la capa MTP oficial `blk.40` embebida (de la actualizacion oficial del 7 de diciembre de 2026) cuantizada en Q8_0 densa e IQ4_NL en expertos, junto con un vocabulario draft de 64K que preserva el hangul. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano, ingles y chino.
-- Razonamiento y respuesta multi-turno (pipeline text-generation, tag conversational).
-- Decodificacion especulativa integrada mediante drafter MTP embebido (capa blk.40 oficial), sin GPUs adicionales.
-- Soporte opcional de drafters auxiliares externos (karwin7664/Qwen4-35B-A3B-KO-DMTP-v3 o DFlash2-B16 en una V100 auxiliar).
-- Proteccion de idioma (--lang-guard auto): evita fugas de tokens CJK en respuestas en coreano o ingles; segun el autor, 0/15 fugas, permitiendo pasar prompts en chino y japones y solicitudes JSON/GBNF sin alteracion.
-- Salida estructurada compatible con JSON y GBNF.
-- Servidor HTTP compatible con OpenAI y Ollama mediante el motor VoltaXceed.
-- No se declaran capacidades de vision, audio ni tool calling explicito en la informacion disponible.
+- Generacion de texto conversacional e instruccional en coreano, ingles y chino.
+- Razonamiento de multiples pasos y uso de modo conversacional.
+- Cuantizacion optimizada para GPUs Volta `sm_70` (V100, Titan V) con el motor VoltaXceed.
+- Decodificacion especulativa mediante MTP oficial embebido (`blk.40`) y vocabulario draft de 64K para hangul.
+- Adaptacion LoRA para coreano (m=0,15) que reduce fuga de tokens extranjeros de 1,9206% a 0,0219%.
+- Compatibilidad con `--lang-guard auto` en VoltaXceed que filtra escapes CJK sin alterar peticiones JSON/GBNF estructuradas ni prompts en chino o japones.
+- Soporte para peticiones estructuradas JSON/GBNF.
+- Compatibilidad con el ecosistema Xceed (CUDAXceed, VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, BlackwellXceed).
+- No se documenta soporte de tool calling, agentes, vision, audio ni parametros activos detallados en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 56B en una unica Tesla V100 de 16 GB: el nucleo de 12,45 GB reside en VRAM y el shard PLE de 11,52 GB en RAM del sistema, lo que permite reutilizar GPUs Volta existentes en lugar de adquirir hardware nuevo.
-- Servicio de chat multilingue coreano-ingles: la LoRA coreana y el lang-guard reducen las fugas de tokens extranjeros, adecuado para atencion al cliente o asistentes internos en entornos donde el coreano es el idioma principal.
-- Generacion de respuestas estructuradas: el paso intacto de solicitudes JSON y GBNF permite usar el modelo en pipelines que requieren salida parseable, como extraccion de datos o rellenado de formularios.
-- Inferencia de baja latencia en produccion: con decodificacion especulativa MTP y, segun el autor, hasta 663,5 tok/s exactos en 2x V100-16GB con TP-2 y DFlash2-B16 (cifra medida para el tier 5.1bpw, no para este), resulta viable para servicios conversacionales con requisitos de throughput moderados.
-- Prototipado e investigacion en hardware legacy: sirve para estudiar el comportamiento de MoE cuantizados a 2,2 bpw y comparar recetas de cuantizacion dentro de la escalera de siete tiers del mismo autor.
-- Despliegue con servidor compatible OpenAI/Ollama: el comando `vx serve` expone una API HTTP en 127.0.0.1:8080, lo que facilita integrarlo en aplicaciones existentes que ya consumen esas interfaces.
-- Procesamiento por lotes en pipelines con paralelismo: el layout divisible por fila permite repartir el modelo entre varias V100 con TP+EP o PP, util para trabajos de generacion masiva.
+- Atencion al cliente en coreano: el modelo responde en coreano con el LoRA KO (m=0,15) y el lenguaje guard auto que evitan fugas de tokens extranjeros, lo que resulta adecuado para produccion monolingue con deteccion de prompts cruzados.
+- Generacion y edicion de codigo en produccion con salida estructurada JSON/GBNF: el soporte nativo de peticiones JSON/GBNF permite integrarlo en pipelines de validacion de respuestas sin post-procesado adicional.
+- Despliegue economico en GPUs Volta: la disponibilidad de V100 de 16 o 32 GB en centros de datos academicos y mercados de segunda mano convierte este GGUF en una opcion viable para experimentacion cuando no se dispone de Ampere o superior.
+- Investigacion en decodificacion especulativa: la inclusion del drafter MTP oficial embebido (`blk.40`) y el vocabulario draft de 64K permiten medir ganancias de throughput sin anadir GPUs ni modelos adicionales.
+- Prototipado de asistentes multilingues ko/en/zh: el modelo cubre los tres idiomas en una sola ventana, lo que reduce el numero de despliegues para productos con audiencia en Corea, China y mercados angloparlantes.
+- Evaluacion comparativa de cuantizaciones MoE: VTQ 2,2 bpw frente a Q2_K ofrece un 19% menos de footprint MoE, lo que permite investigar el compromiso calidad/velocidad en modelos MoE grandes sobre hardware limitado.
+- Despliegue con offload shard PLE en RAM compartida: los 11,52 GB del shard IQ4_NL residen en memoria del sistema, lo que permite servir el modelo con 1 GPU Volta de 16 GB o combinaciones asimetricas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas de cuantizacion (SQNR de 10,21 dB en gate/up y down) y una cifra de throughput para el tier 5.1bpw (hasta 663,5 tok/s en 2x V100-16GB con TP-2 y DFlash2-B16, un 10 % a un 31,7 % mas rapido que FITQ-5.1bpw y con 20-25 W menos por tarjeta), que no corresponde a este tier de 2,2 bpw.
+Segun la model card, en `2x Tesla V100-SXM2-16GB` (TP-2 + DFlash2-B16) con cuantizacion VTQ-5.1bpw se alcanza hasta 663,5 tok/s sin perdida exacta, entre +10% y +31,7% mas rapido que FITQ-5.1bpw, consumiendo entre 20 y 25 W menos por tarjeta. La informacion proporcionada no detalla resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de calidad para la variante 2,2bpw.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,45 GB para el nucleo en VRAM, mas 11,52 GB de shard PLE en RAM del sistema.
-- GPU recomendada: 1x Tesla V100 de 16 GB (sm_70). Tambien Titan V por compartir arquitectura Volta.
-- No es compatible con GPUs consumer modernas (Ampere, Ada, Hopper) en su forma nativa, ya que los tipos de tensor VTQ y el motor VoltaXceed estan disenados para sm_70.
-- Opciones de despliegue: exclusivamente VoltaXceed (comandos `vx chat` y `vx serve`). No es compatible con llama.cpp estandar; para una referencia compatible con llama.cpp en 8 bits, el autor remite a karwin7664/VX-Qwen4-35B-A3B-KO-Q8_0.
-- Latencia y throughput: no disponibles para este tier concreto; las cifras publicadas corresponden al tier 5.1bpw.
-- Integridad: el repo incluye SHA256SUMS.txt para verificacion.
+- VRAM estimada: el nucleo de GPU ocupa 12,45 GB, mas 11,52 GB del shard PLE IQ4_NL residente en RAM compartida; el repo completo ocupa 24,0 GB.
+- GPU recomendadas: Tesla V100-SXM2-16GB (configuracion objetivo con 2 tarjetas TP-2) y Titan V; tambien compatible con Turing (Quadro RTX 6000/8000, 2080 Ti, T4), Ampere (A100, RTX 30), Ada (RTX 40, L40S, RTX 6000 Ada) y Blackwell (B200, RTX PRO 6000, RTX 50, DGX Spark).
+- Consumer GPU: cabe en tarjetas Volta de 16 GB combinadas con el shard PLE en RAM, sujeto a la configuracion y offload.
+- Opciones de despliegue: CUDAXceed (hub unificado sm_61..sm_121a), VoltaXceed (V100/Titan V, sm_70), TuringXceed, AmpereXceed, AdaXceed y BlackwellXceed; la herramienta VTQ permite generar estas cuantizaciones.
+- Latencia y throughput: hasta 663,5 tok/s en `2x Tesla V100-SXM2-16GB` con VTQ-5.1bpw; para 2,2 bpw no se reportan cifras especificas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | VRAM recomendada | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-Qwen4-35B-A3B-KO-VTQ-2.2bpw (este) | 56,38B totales (MoE) | no disponible | VTQ_T2 + Q8_0 + BF16 + IQ4_NL | 1x V100-16GB + 11,52 GB RAM | Apache 2.0 |
-| VX-Qwen4-35B-A3B-KO-VTQ-5.1bpw | 56,38B totales (MoE) | no disponible | VTQ_T5 + Q8_0 + BF16 | 2x V100-16GB / 4x V100-16GB / 1x V100-32GB | Apache 2.0 |
-| VX-Qwen4-35B-A3B-KO-Q8_0 | 56,38B totales (MoE) | no disponible | Q8_0 | 4x V100-16GB / 2x V100-32GB | Apache 2.0 |
-| Qwen/Qwen4-35B-A3B (base) | 56,38B totales (MoE) | no disponible | BF16 original | no disponible | Apache 2.0 |
-
-La comparativa se limita a los tiers del mismo autor y al modelo base, ya que la informacion disponible no incluye modelos de otros desarrolladores con caracteristicas equiparables en hardware Volta.
+| VX-Qwen4-35B-A3B-KO-VTQ-2.2bpw | 56,38B totales (3B activos segun nombre A3B) | No disponible | 663,5 tok/s en 2x V100 con VTQ-5.1bpw | Apache 2.0 | Hugging Face, CUDAXceed/VoltaXceed |
+| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | Base sin cuantizar | No disponible en la informacion | Hugging Face |
+| FITQ-5.1bpw (referencia citada) | Mismo modelo base | No disponible | Entre 10% y 31,7% mas lento que VTQ-5.1bpw | No disponible | No disponible |
+| Q2_K (comparativa de huella) | Mismo modelo base | No disponible | Huella MoE 19% mayor que VTQ 2,2bpw | No disponible | Formato GGUF estandar |
 
 ## Limitaciones y advertencias
 
-- Cuantizacion extremadamente agresiva (2,2 bpw): el SQNR de 10,21 dB en los expertos MoE es bajo y puede degradar la calidad frente a tiers superiores como el 5.1bpw o el Q8_0 de referencia.
-- Dependencia total del motor VoltaXceed: no funciona con llama.cpp, vLLM, TGI ni Ollama nativo; requiere compilar el motor del autor y verificar la integridad con SHA256SUMS.txt.
-- Limitado a GPUs Volta (sm_70): no aprovecha ni es compatible de forma nativa con arquitecturas posteriores.
-- Requiere 11,52 GB de RAM del sistema adicionales a la VRAM, lo que condiciona el nodo de despliegue.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan evaluaciones de fidelidad en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible; la adaptacion coreana puede introducir sesgos especificos de ese corpus.
-- Idiomas soportados limitados a coreano, ingles y chino; el rendimiento en castellano no esta evaluado.
-- Las cifras de reduccion de fugas de idioma (87,7x) y de throughput (663,5 tok/s) son afirmaciones del autor y corresponden a configuraciones concretas; no se aportan evaluaciones independientes.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero la model card no detalla obligaciones adicionales derivadas del modelo base.
+- Riesgo de alucinacion: inherente a los modelos generativos de lenguaje; no hay evaluaciones en la informacion proporcionada.
+- Fuga de idioma: la model card documenta fuga base de tokens extranjeros de 1,9206% sin LoRA, reducida a 0,0219% con el LoRA KO; requiere `--lang-guard auto` para llevar los escapes CJK a 0/15.
+- Contexto: la longitud completa de contexto no se especifica; el vocabulario draft de 64K es para hangul, no para la ventana completa.
+- Idiomas soportados: solo ko, en y zh; prompts en japones se mencionan como excepcion pasante en el guard, pero no hay capacitacion declarada en ese idioma.
+- Hardware: el diseno esta optimizado para Volta (V100/Titan V); otros arquitecturas requieren los forks correspondientes de Xceed o ejecucion portable.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen4-35B-A3B debe verificarse independientemente por su propia licencia y terminos.
+- Benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de calidad para la cuantizacion 2,2bpw en la informacion disponible.
+- Senales de riesgo: el autor no tiene likes y el repo se publico muy recientemente (13 de diciembre de 2026); las cifras de throughput mencionadas corresponden a la variante 5,1bpw, no a 2,2bpw.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-2.2bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio VTQ (especificacion y codec): https://github.com/wjsghk7664/VTQ
-- Motor VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Drafter auxiliar DMTP-v3: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v3
-- Referencia compatible con llama.cpp en Q8_0: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-Q8_0
-- Tier 2.8bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-2.8bpw
-- Tier 3.4bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-3.4bpw
-- Tier 3.7bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-3.7bpw
-- Tier 4.2bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-4.2bpw
-- Tier 4.5bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-4.5bpw
-- Tier 5.1bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-VTQ-5.1bpw
+- CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta VTQ: https://github.com/wjsghk7664/VTQ
+- Simulador GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Drafter auxiliar citado: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v3 (enlace truncado en la model card original)

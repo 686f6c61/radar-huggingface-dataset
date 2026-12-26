@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "sarasme/moirai-finance-v2",
+  "slug": "sarasme-moirai-finance-v2",
+  "author": "sarasme",
+  "url": "https://huggingface.co/sarasme/moirai-finance-v2",
+  "created_at": "2026-12-26T06:45:34.000Z",
+  "updated_at": "2026-12-26T06:45:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "model_hub_mixin",
+    "pytorch_model_hub_mixin",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13827528,
+  "parameters_human": "13.8M",
+  "storage_bytes": 55320200,
+  "storage_human": "55 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

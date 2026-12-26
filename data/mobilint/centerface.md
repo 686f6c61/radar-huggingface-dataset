@@ -1,96 +1,84 @@
 # mobilint/CenterFace
 
 ## Resumen
+CenterFace es un modelo de deteccion de rostros publicado por Mobilint en Hugging Face bajo el identificador `mobilint/CenterFace`. Se trata de un detector facial derivado del proyecto de codigo abierto Star-Clouds/CenterFace, empaquetado y verificado por Mobilint para su ejecucion en su toolchain propietaria con formato MXQ. El modelo resuelve la tarea de localizacion de caras en imagenes, con evaluacion publicada sobre el conjunto WiderFace en su subconjunto `hard`.
 
-CenterFace es un modelo de deteccion de rostros sin anclas (anchor-free) desarrollado originalmente por Star-Clouds y empaquetado por mobilint en formato MXQ para su despliegue en la plataforma ARIES-RB. Resuelve la deteccion de caras en imagenes mediante una arquitectura de tipo CenterNet que predice mapas de calor, desplazamientos, tamanos y puntos clave faciales, sin necesidad de generar cajas de anclaje.
+La ficha resultante es inusual porque el artefacto distribuido en Hugging Face no es un checkpoint en safetensors ni GGUF, sino un binario MXQv7 de 3,20 MB (3.200.375 bytes, SHA-256 `b6c8cba3b7e5539ffb515fce0f339931385c889335cdd3f1d39e36666babbfca`). El pipeline declarado es `object-detection`, la licencia es MIT y la libreria asociada es `mobilint`. La relevancia actual reside en que el modelo forma parte de un catalogo de modelos compilados para hardware y runtime de Mobilint, con evaluacion reproducible documentada mediante hashes de anotaciones y de la lista de muestras.
 
-Este repositorio de Hugging Face no contiene los pesos en formato estandar (safetensors, ONNX, etc.), sino un artefacto compilado MXQv7 de 3,2 MB destinado a los aceleradores de mobilint. La evaluacion publicada en la model card reporta un hard_ap de 0,58407 sobre 3226 muestras del conjunto de validacion de WIDER FACE, con una retencion del 99,29 % respecto al modelo de referencia tras la compilacion.
-
-Es relevante para desarrolladores que despliegan deteccion facial en hardware de mobilint (ARIES-RB) con modos de ejecucion single, multi, global4 y global8, y como referencia de un pipeline de compilacion y verificacion reproducible de modelos de vision.
+No hay informacion sobre la arquitectura interna, el numero de parametros, la longitud de contexto ni los idiomas del modelo, ya que se trata de un modelo de vision para deteccion de objetos y no de un modelo de lenguaje. La model card solo documenta el origen del modelo, el modo de compilacion, el resultado de evaluacion y los metadatos del release check.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Deteccion de objetos anchor-free tipo CenterNet (CenterFace) |
+| Arquitectura | no disponible (modelo de deteccion de objetos para vision) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (artefacto compilado MXQv7) |
-| Idiomas soportados | no aplica (vision) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelo de vision) |
+| Tipos de cuantizacion | no disponible; el artefacto se distribuye en formato compilado MXQv7 |
+| Idiomas soportados | no disponible (no aplica: modelo de vision) |
 | Licencia | MIT |
-| Formato de pesos | MXQv7 (3.200.375 bytes); tags indican ONNX |
-| Entrada / salida | Imagen; cajas, mapas de calor y landmarks faciales (segun arquitectura CenterFace) |
-| Modos de ejecucion | single, multi, global4, global8 |
-| SHA-256 | b6c8cba3b7e5539ffb515fce0f339931385c889335cdd3f1d39e36666babbfca |
-| Libreria | mobilint |
-| Pipeline | object-detection |
+| Formato de pesos | MXQ (MXQv7), requisito de la libreria `mobilint`; no incluye safetensors ni GGUF |
+| Tarea (pipeline) | object-detection (face-detection) |
+| Tamano del artefacto | 3.200.375 bytes (~3,20 MB) |
+| SHA-256 | `b6c8cba3b7e5539ffb515fce0f339931385c889335cdd3f1d39e36666babbfca` |
+| Modos de compilacion soportados | `single`, `multi`, `global4`, `global8` |
+| Versiones de release check | 1.5.1; run `20261205T091459Z-0b7b7e5d`; toolchain `2ce0bc8a4676` |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura del modelo. Indica que CenterFace procede del repositorio Star-Clouds/CenterFace y que el artefacto disponible en Hugging Face es un MXQ generado por el release check de Mobilint, con los modos de compilacion `single`, `multi`, `global4` y `global8`. El campo `compile.inference_scheme` del JSON de metadatos tiene valor `all`. No se proporciona informacion sobre tipo de red, backbone, datos de entrenamiento, numero de tokens, uso de tecnicas como DPO o RLHF ni innovaciones tecnicas concretas.
 
-CenterFace sigue el paradigma anchor-free de CenterNet: una red troncal convolucional genera mapas de caracteristicas a varias escalas y cabeceras que predicen un mapa de calor de centros de rostro, desplazamientos subpixel, dimensiones de la caja y puntos clave faciales (landmarks). Al no usar anclas, elimina la necesidad de ajustar hiperparametros de anchors y reduce la complejidad del postprocesado, lo que resulta adecuado para despliegue en aceleradores.
-
-Los detalles de entrenamiento (numero de tokens o imagenes, composicion del dataset, funciones de perdida, tecnicas de aumento de datos) no estan disponibles en la informacion proporcionada. La model card solo documenta el proceso de compilacion y verificacion: el artefacto MXQv7 fue generado con la toolchain con hash 2ce0bc8a4676, release 1.5.1, run 20261205T091459Z-0b7b7e5d, con esquema de inferencia "all" y una retencion del 99,29 % en hard_ap respecto al modelo de referencia. El modelo original proviene del repositorio Star-Clouds/CenterFace.
+La unica informacion detallada sobre el proceso es la relativa a evaluacion y trazabilidad: el modelo se evaluo sobre WiderFace con 3226 muestras (`widerface/val/all-3226`), con el protocolo `widerface/widerface-hard-ap@1`, y se documentan hashes de anotaciones (`b44173635d44fa93cae64ca09c1661ce3f52b82360c1a92c461b64db1e1b7f80`) y de la lista de muestras (`0ce7f38ea923e6a979046aaf9b36bfaa722351c4624c8a5cb3e6db91ffa8a9a8`). El campo `retention_percent` documenta una retencion del 99,2776 % en `hard_ap` respecto a la referencia del release check.
 
 ## Capacidades
-
-- Deteccion de rostros en imagenes (cajas delimitadoras) en escenarios de dificultad variable, incluido el subconjunto hard de WIDER FACE.
-- Prediccion de puntos clave faciales (landmarks) integrada en la misma red, segun la arquitectura CenterFace.
-- Deteccion anchor-free, sin generacion de propuestas ni anclas.
-- Ejecucion en cuatro modos de nucleo: single, multi, global4 y global8, orientados a distintos esquemas de paralelizacion en el acelerador ARIES-RB.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni soporte multilingue, al ser un modelo puramente de vision.
-- No dispone de modo de razonamiento (thinking) ni capacidades de audio.
+- Deteccion de rostros en imagenes (tarea principal `face-detection`, pipeline `object-detection`).
+- Ejecucion compilada para la toolchain y el runtime de Mobilint en formato MXQv7.
+- Compatibilidad con cuatro modos de compilacion declarados: `single`, `multi`, `global4` y `global8`.
+- Evaluacion reproducible sobre WiderFace con `hard_ap` como metrica primaria.
+- No dispone de capacidad de generacion de texto, razonamiento linguistico, codigo, vision general (captioning/VQA), tool calling, agentes, ni capacidades multilingues, por tratarse de un detector facial.
 
 ## Casos de uso
-
-- Control de acceso y verificacion de identidad: el modelo localiza rostros y landmarks en tiempo real sobre hardware ARIES-RB, proporcionando las cajas necesarias para el recorte y posterior comparacion biometrica.
-- Analisis de aforo y conteo de personas en espacios publicos: la deteccion de caras permite estimar ocupacion en camaras fijas, con la ventaja de un artefacto de 3,2 MB y modos multi/global que escalan el procesamiento por lotes.
-- Moderacion de contenido y anonimizacion: deteccion de rostros para aplicar desenfoque automatico en imagenes y videos antes de su publicacion, con landmarks que facilitan el alineado previo al difuminado.
-- Sistemas de videovigilancia en el borde (edge): inferencia en dispositivos con acelerador mobilint, donde el bajo peso del modelo y la ausencia de anclas reducen el coste de postprocesado.
-- Preprocesado para pipelines de reconocimiento facial: generacion de recortes alineados mediante los landmarks para alimentar modelos de embedding facial en etapas posteriores.
-- Evaluacion y benchmarking de toolchains de compilacion: el repositorio sirve como caso reproducible de verificacion de retencion de precision (99,29 % en hard_ap) tras compilar a MXQ, util para validar releases de la toolchain de mobilint.
-- Aplicaciones de fotografia y edicion: deteccion de caras para enfoque automatico, recorte inteligente o efectos basados en posicion de ojos y boca.
+- Control de acceso biometrico en sistemas de entrada: el modelo detecta rostros en imagenes de camara para activar etapas posteriores de reconocimiento o verificacion; su tamano (~3,20 MB) permite desplegarlo en dispositivos con recursos limitados.
+- Anonimizacion de caras en imagenes: deteccion previa al desenfoque o pixelado, util en pipelines de privacidad para datasets o imagenes de camaras de vigilancia.
+- Analisis de densidad facial en recuentos: deteccion de caras en imagenes de grupo como paso previo a conteo de personas en estudios de aforo.
+- Preprocesado en pipelines de reconocimiento facial: localizacion y recorte de rostros antes de alimentar a modelos de identificacion o verificacion.
+- Etiquetado asistido de datasets de caras: generacion de cajas delimitadoras iniciales que luego se revisan manualmente para entrenar nuevos modelos.
+- Seleccion de frames relevantes en video: deteccion rapida para filtrar fotogramas con presencia humana antes de procesarlos con modelos mas costosos.
+- Integracion en aplicaciones de edicion fotografica: deteccion de caras para aplicar retoques localizados o filtros por region.
 
 ## Benchmarks y rendimiento
+| Metrica | Valor | Conjunto | Protocolo |
+|---|---|---|---|
+| hard_ap | 0,58407 | WiderFace (3226 muestras, `val/all-3226`) | `widerface/widerface-hard-ap@1` |
+| Retencion (hard_ap) | 99,2776 % | WiderFace | `retention_percent.hard_ap` |
 
-| Benchmark | Metrica | Valor | Conjunto | Muestras |
-|---|---|---|---|---|
-| WIDER FACE | hard_ap | 0,58407 | widerface/val/all-3226 | 3226 |
-| WIDER FACE | Retencion hard_ap tras compilacion | 99,2928 % | widerface/val/all-3226 | 3226 |
-
-Protocolo declarado: widerface/widerface-hard-ap@1. No se han publicado en la informacion disponible resultados para los subconjuntos easy y medium, ni comparativas con otros detectores.
+No se han publicado resultados comparativos adicionales (facil o medio en WiderFace, otros conjuntos) en la informacion disponible. Los datos anteriores corresponden al release check 1.5.1, run `20261205T091459Z-0b7b7e5d`, toolchain `2ce0bc8a4676`.
 
 ## Requisitos de hardware
-
-- El artefacto ocupa 3.200.375 bytes (aproximadamente 3,2 MB) en formato MXQv7, por lo que el peso en memoria es minimo.
-- Disenado para la plataforma ARIES-RB de mobilint; no se documenta soporte para GPU convencionales (A100, H100, RTX 4090) en la informacion proporcionada.
-- VRAM estimada para inferencia: no disponible. Por el tamano del artefacto, es previsible que quepa en cualquier acelerador o GPU de gama baja, pero no hay datos confirmados.
-- Opciones de despliegue: runtime de mobilint con los modos single, multi, global4 y global8. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El artefacto MXQv7 ocupa 3.200.375 bytes (~3,20 MB), pero no se detalla el consumo en runtime ni el modelo intermedio en memoria.
+- GPU recomendadas: no disponible; el despliegue requiere el runtime y la toolchain de Mobilint (libreria `mobilint`), por lo que las GPU compatibles dependen de esa plataforma.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: ejecucion mediante la libreria `mobilint` con artefactos MXQv7 en los modos `single`, `multi`, `global4` y `global8`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI, lo cual es coherente con que no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Metrica principal | Licencia | Formato |
+|---|---|---|---|---|---|
+| mobilint/CenterFace | no disponible | no aplica | WiderFace hard_ap 0,58407 | MIT | MXQv7 |
+| Star-Clouds/CenterFace (origen) | no disponible | no aplica | no disponible en esta ficha | no disponible en esta ficha | disponible en su repositorio GitHub (formato no especificado) |
+| Alternativas de deteccion facial (p. ej. SCRFD, RetinaFace) | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CenterFace (mobilint, MXQ) | Detector facial anchor-free | no disponible | no aplica | hard_ap 0,58407 en WIDER FACE val | MIT | Hugging Face (artefacto MXQ) |
-| RetinaFace | Detector facial con anclas | no disponible | no aplica | no disponible en esta ficha | MIT (referencia habitual) | Ampliamente disponible |
-| SCRFD | Detector facial anchor-free | no disponible | no aplica | no disponible en esta ficha | no disponible | Ampliamente disponible |
-| YuNet | Detector facial ligero | no disponible | no aplica | no disponible en esta ficha | MIT | OpenCV Zoo |
-
-Nota: los datos de los modelos comparables no provienen de la informacion proporcionada y se listan solo como referencia de categoria; no se dispone de cifras verificadas para comparar directamente.
+No hay informacion suficiente en la ficha para establecer una comparativa numerica con alternativas de la misma categoria; las filas de modelos alternativos se dejan como no disponibles por falta de datos.
 
 ## Limitaciones y advertencias
-
-- El repositorio contiene un artefacto compilado MXQv7 para ARIES-RB, no pesos en safetensors ni un ONNX estandar listo para usar; su uso fuera de la plataforma mobilint no esta documentado.
-- Solo se publica la metrica hard_ap en WIDER FACE; no hay datos de easy, medium, ni de otros conjuntos, lo que limita la evaluacion completa.
-- No se documentan sesgos conocidos, pero como detector facial entrenado sobre WIDER FACE es previsible un rendimiento inferior en rostros pequenos, ocluidos, con angulos extremos o en condiciones de baja iluminacion.
-- Riesgo de falsos positivos y falsos negativos en escenas densas; no se han publicado tasas de error por subgrupo demografico.
-- La licencia MIT permite uso comercial, pero el modelo original proviene de Star-Clouds/CenterFace y conviene verificar la cadena de licencias del codigo y pesos originales.
-- No se especifican requisitos de version del runtime mobilint ni compatibilidad con versiones anteriores de la toolchain.
-- El modelo no incluye reconocimiento de identidad; solo deteccion y landmarks. Cualquier uso biometrico requiere modelos adicionales y cumplimiento normativo (RGPD, AI Act).
+- Sesgos conocidos: no disponibles; la model card no documenta sesgos en el modelo.
+- Riesgo de alucinacion: no aplica en un detector facial de forma directa, pero pueden producirse falsos positivos o detecciones espurias segun la escena y la calidad de imagen.
+- Limitaciones de contexto o idioma: no aplica; el modelo es de vision y no procesa texto.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion de aviso de copyright y texto de licencia, segun los terminos habituales de MIT.
+- Caveat importante: el artefacto en Hugging Face es un binario MXQv7 que requiere la libreria/runtime de Mobilint. No es directamente usable con herramientas estandar como PyTorch, ONNX Runtime o vLLM sin conversor o runtime compatible.
+- El modelo tiene solo 13 descargas y 0 likes en el momento de la consulta; la adopcion publica es muy baja y conviene validar el artefacto contra el SHA-256 proporcionado antes de usarlo en produccion.
+- No se especifican los parametros del modelo ni la arquitectura, lo que limita la evaluacion tecnica independiente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/mobilint/CenterFace
-- Repositorio original: https://github.com/Star-Clouds/CenterFace
-- Carpeta de archivo del modelo: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/face_detection/CenterFace
+- Repositorio original de CenterFace: https://github.com/Star-Clouds/CenterFace
+- Carpeta del modelo en el repositorio de Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/face_detection/CenterFace

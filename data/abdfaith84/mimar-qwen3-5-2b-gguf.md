@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Mimar-Qwen3.5-2B-GGUF es un ajuste fino (LoRA) del modelo base Qwen3.5-2B, desarrollado por el usuario abdfaith84, orientado a una tarea muy concreta: convertir descripciones libres en arabe (arabe estandar moderno, levantino o jordano) en planes de escena estructurados en JSON para la aplicacion «Mimar», dedicada al diseno de cocinas, habitaciones y productos de herreria. El modelo planifica; el renderizado lo realiza el motor de la aplicacion.
+Mimar-Qwen3.5-2B-GGUF (v3.1) es un modelo derivado del base Qwen/Qwen3.5-2B, publicado por el usuario abdfaith84, especializado en una única tarea: convertir una descripción libre en árabe (cocinas, habitaciones, talleres de herrería, puertas y pérgolas) en un plan de escena en formato JSON estructurado para la aplicación Mimar, que después dibuja la escena mediante un analizador de posiciones sin solapamientos. El modelo produce únicamente el plan semántico; el cálculo de posiciones y el renderizado recaen en la aplicación.
 
-Se distribuye en formato GGUF cuantizado Q4_K_M (1,23 GiB) y como adaptador LoRA separado, pensado para ejecutarse con llama.cpp en equipos modestos, incluidos telefonos de gama media. El ajuste se realizo con 800 ejemplos arabes generados de forma procedimental a partir de planes de escena reales, sin destilacion de APIs propietarias ni datos de usuarios. Es una version piloto (v1) bajo licencia Apache-2.0.
+Se trata de un ajuste fino mediante LoRA (r=32) sobre el modelo base de 2B de parámetros, distribuido en formato GGUF con cuantización Q4_K_M y con la pieza LoRA separada también en GGUF. La versión 3.1 añade 4.000 ejemplos adicionales a los 10.600 de la v3, con un epoch complementario, y mejora las métricas de evaluación respecto a la v2 (F1 de elementos de 0,800 a 0,870; relaciones de 0,687 a 0,792; materiales de 0,714 a 0,902).
 
-Su relevancia radica en ser un ejemplo de especializacion estrecha de un modelo pequeno (2B) para una tarea de salida estructurada en un idioma de bajos recursos como el arabe, con resultados medidos en un conjunto de evaluacion congelado.
+Es relevante ahora por su enfoque de despliegue en dispositivo: el modelo está pensado para ejecutarse en teléfonos con 6 GB de RAM o más, con latencias de generación de uno a dos minutos en un dispositivo de gama media, y con el plan JSON garantizado válido en el 100 % de las pruebas del autor. Su alcance es acotado y no sustituye a un asistente conversacional general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-2B) con adaptador LoRA fusionado |
-| Parametros totales | 2B (heredados del modelo base Qwen3.5-2B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-2B) con adaptador LoRA r=32 |
+| Parametros totales | Modelo base de 2B (nombre Qwen3.5-2B); número exacto no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q4_K_M (archivo principal); adaptador LoRA en GGUF |
-| Idiomas soportados | Arabe (ar) |
+| Idiomas soportados | Árabe (ar) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B (Apache-2.0) y se ajusta mediante LoRA en bf16 con rango r=16, durante 3 epocas y con entrenamiento solo sobre la parte de completacion (completion-only). Posteriormente el adaptador se fusiona con el modelo base, se convierte con el conversor oficial de llama.cpp y se cuantiza a Q4_K_M.
+El modelo parte de Qwen/Qwen3.5-2B (licencia Apache-2.0) y se ajusta mediante LoRA de rango 32. La versión v3 se entrenó durante dos epochs sobre 10.600 ejemplos procedentes de un generador programático, con el formato exacto del prompt corto de la aplicación y centrados en relaciones entre elementos, herrería y materiales; no se empleó destilación desde ningún otro modelo. La v3.1 incorpora 4.000 ejemplos adicionales (correcciones que preservan los elementos no modificados y descripciones cortas con múltiples elementos) y un epoch complementario de ajuste.
 
-Los datos de entrenamiento consisten en 800 ejemplos arabes generados de forma procedimental en sentido inverso: a partir de planes de escena de referencia (ground truth) se generaron descripciones en arabe estandar, levantino y jordano. No se empleo destilacion de APIs propietarias ni datos de usuarios. El autor indica que se trata de un piloto (v1) y que podrian seguir versiones mas potentes.
+No se han publicado los datos de entrenamiento ni las descripciones de usuario utilizadas; el repositorio solo contiene el archivo del modelo, el adaptador LoRA y la model card. No se indica en la información disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en arabe (arabe estandar moderno, levantino y jordano).
-- Conversion de descripciones libres en planes de escena estructurados en JSON.
-- Salida JSON valida de forma consistente (100% en el conjunto de evaluacion).
-- Modelado de relaciones y materiales dentro del plan de escena.
-- Planificacion de escenas para cocinas, habitaciones y productos de herreria.
-- Ejecucion en llama.cpp y otros runners GGUF con plantilla ChatML.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Conversión de descripciones libres en árabe a planes de escena JSON estructurados para la aplicación Mimar.
+- Modelado de relaciones espaciales entre elementos (por ejemplo, pérgola sobre la base de la puerta) y conteo de elementos.
+- Identificación de materiales y reconocimiento de dominio específico de herrería.
+- Generación de JSON válido en el 100 % de las pruebas evaluadas por el autor.
+- Soporte multilingüe limitado al árabe.
+- No es un modelo de chat general ni incorpora tool calling, visión ni audio según la información disponible.
 
 ## Casos de uso
 
-- Diseno asistido de cocinas: el usuario describe en arabe una cocina (por ejemplo, en dialecto levantino) y el modelo devuelve un plan JSON con elementos, relaciones y materiales que el motor de la aplicacion renderiza.
-- Planificacion de habitaciones: conversion de descripciones de distribucion y mobiliario en planes estructurados para un configurador de interiores.
-- Catalogo de productos de herreria: generacion de planes de escena para piezas y conjuntos de herreria a partir de descripciones del cliente.
-- Prototipado en aplicaciones moviles: con 1,23 GiB en Q4_K_M y 6 GB de RAM recomendados, puede ejecutarse en telefonos de gama media mediante llama.cpp.
-- Generacion de datos estructurados en arabe: uso como componente de un pipeline que necesita JSON consistente a partir de texto libre en dialectos arabes.
-- Evaluacion de ajustes LoRA: el adaptador LoRA separado (43,6 MB) permite experimentar sobre Qwen3.5-2B Q4 sin redistribuir el modelo completo.
-- Investigacion sobre especializacion de modelos pequenos: caso de estudio de ajuste estrecho de un modelo de 2B para salida estructurada en un idioma de bajos recursos.
+- Planificación de escenas para la aplicación Mimar: el modelo recibe la descripción en árabe del usuario y devuelve el JSON semántico que el analizador de posiciones de la aplicación utilizará para dibujar la escena sin solapamientos.
+- Generación de planes para talleres de herrería: la versión 3.1 obtiene un F1 de 0,844 en dominio de herrería, lo que la hace adecuada para descripciones de puertas, barandillas o pérgolas en ese contexto.
+- Procesamiento en dispositivo móvil: con la cuantización Q4_K_M y un requisito de 6 GB de RAM, puede ejecutarse en teléfonos de gama media del propio usuario, sin conexión a servicios en la nube.
+- Aplicaciones de diseño de interiores simplificado: para descripciones de cocinas o habitaciones, el modelo extrae elementos, relaciones y materiales en JSON listo para consumo por un motor de renderizado estilizado.
+- Validación de correcciones incrementales: los ejemplos de la v3.1 con preservación de elementos no modificados permiten usarlo en flujos donde el usuario ajusta una descripción previa y solo cambia parte de la escena.
+- Prototipado de pipelines de extracción estructurada en árabe: por su tamaño pequeño y la salida JSON validada, sirve como componente de extracción en flujos donde el resto del procesamiento se hace en la aplicación cliente.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre un conjunto congelado de retencion, primeros n=40 elementos, mismo protocolo para todos los modelos:
+Evaluación del autor sobre 121 descripciones árabes escritas a mano que no entraron en el entrenamiento, con el prompt corto real de la aplicación, gramática y cuantización Q4, bajo el mismo protocolo para ambas versiones:
 
-| Metrica | Mimar pilot | Base Qwen3.5-2B |
+| Metrica | v2 | v3.1 |
 |---|---|---|
-| Element F1 | 0.901 | 0.55 |
-| JSON valido | 100% | 80% |
-| Precision de relaciones | 0.975 | 0.826 |
-| Precision de materiales | 0.807 | 0.619 |
+| F1 elementos | 0,800 | 0,870 |
+| F1 relaciones | 0,687 | 0,792 |
+| F1 materiales | 0,714 | 0,902 |
+| F1 herrería (dominio) | 0,708 | 0,844 |
+| F1 conteo | 0,670 | 0,872 |
+| JSON válido | 100 % | 100 % |
 
-El propio autor advierte que los prompts de evaluacion siguen el estilo de entrenamiento, por lo que estas cifras son optimistas para formulaciones completamente libres. Las areas mas debiles son la herreria y los materiales.
+Caso real citado en la model card ("puerta de hierro negro de 3 metros de ancho con barandilla y pérgola sobre la base, estilo cinematográfico"): la v2 omitió la barandilla y colocó la pérgola sobre la puerta (F1 0,571); la v3.1 produjo los cuatro elementos y la pérgola sobre la base (F1 0,750). En correcciones, la v3.1 obtiene 0,833 frente a 0,907 de la v2 sobre una muestra pequeña (n=6). La categoría de descripción ambigua es la más débil (0,327).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para el archivo Q4_K_M (1,23 GiB), con margen para la cache KV a contexto 4096.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en tarjetas de gama baja y media (por ejemplo, GTX 1650, RTX 3050, RTX 4060) y en telefonos de gama media.
-- RAM recomendada: 6 GB o mas para el archivo Q4, segun el autor.
-- Opciones de despliegue: llama.cpp y cualquier runner compatible con GGUF; plantilla ChatML; contexto 4096.
-- Latencia y throughput estimados: en un telefono de gama media, decenas de segundos por descripcion, segun el autor. No se proporcionan cifras de throughput en GPU.
+- Requisito declarado por el autor: teléfono con 6 GB de RAM o más.
+- VRAM estimada: no disponible en la información proporcionada; el archivo GGUF principal ocupa 1.322.981.536 bytes y el repositorio completo 4,2 GB.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: GGUF, compatible con runtimes de inferencia GGUF (llama.cpp, Ollama y similares); el adaptador LoRA se distribuye como archivo GGUF separado (87.307.264 bytes).
+- Latencia: de uno a dos minutos por generación en un teléfono de gama media, según el autor. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La unica referencia disponible es el modelo base Qwen3.5-2B, frente al cual el ajuste mejora las metricas de la tarea especifica (ver seccion de benchmarks).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mimar-Qwen3.5-2B-GGUF v3.1 | Base de 2B con LoRA r=32 | No disponible | F1 elementos 0,870; JSON válido 100 % en 121 pruebas propias | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | No disponible en la información | Apache-2.0 | Hugging Face |
+| Mimar-Qwen3.5-2B v2 | Base de 2B con LoRA | No disponible | F1 elementos 0,800; JSON válido 100 % en el mismo protocolo | Apache-2.0 | GGUF en el mismo repositorio |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Mimar-Qwen3.5-2B-GGUF | 2B | 4096 | Apache-2.0 | Ajuste LoRA para planes de escena en arabe |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | Apache-2.0 | Modelo base sin ajuste de tarea |
+No se han identificado en la información disponible otros modelos comparables especializados en planificación de escenas en árabe.
 
 ## Limitaciones y advertencias
 
-- Las metricas de evaluacion son optimistas para descripciones completamente libres, ya que los prompts siguen el estilo de entrenamiento.
-- La herreria y los materiales son las areas mas debiles del modelo (precision de materiales 0.807).
-- El modelo solo planifica: la salida es un plan de escena estilizado, no una imagen fotorrealista; el renderizado depende del motor de la aplicacion.
-- Solo soporta arabe; no se documentan otros idiomas.
-- Entrenado con 800 ejemplos generados de forma procedimental, lo que puede limitar la generalizacion a vocabulario o estructuras no vistas.
-- Es una version piloto (v1); el autor advierte de que podrian seguir versiones mas potentes.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen3.5-2B y conviene verificar sus terminos.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Las correcciones son más débiles que en la v2 sobre la muestra evaluada (0,833 frente a 0,907, n=6).
+- La descripción ambigua es la categoría con peor rendimiento (0,327).
+- Evaluación basada en solo 121 casos manuales y datos de entrenamiento programáticos, no humanos.
+- El modelo mejora la interpretación de la descripción y el plan, no el realismo del dibujo; la aplicación usa un renderizado estilizado y simplificado.
+- No está pensado como asistente conversacional general: su uso se restringe a la generación del plan de escena de Mimar.
+- Soporte únicamente en árabe; cualquier caso en otro idioma carece de garantías.
+- Riesgo de alucinación de elementos o relaciones en descripciones ambiguas, coherente con la puntuación más baja en esa categoría.
+- Licencia Apache-2.0, igual que el modelo base; no se registran restricciones adicionales de uso comercial en la información disponible.
+- Los datos de entrenamiento y las descripciones de usuario no están publicados, lo que impide auditar la composición del dataset.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abdfaith84/Mimar-Qwen3.5-2B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/abdfaith84/Mimar-Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

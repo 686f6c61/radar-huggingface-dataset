@@ -5,7 +5,7 @@
   "author": "embed2scale",
   "url": "https://huggingface.co/embed2scale/odadi",
   "created_at": "2026-12-02T12:16:56.000Z",
-  "updated_at": "2026-12-16T16:08:12.000Z",
+  "updated_at": "2026-12-22T10:05:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,6 +22,7 @@
     "forest-disturbance",
     "change-detection",
     "dataset:embed2scale/odadi",
+    "arxiv:2612.29827",
     "license:mit",
     "region:us"
   ],

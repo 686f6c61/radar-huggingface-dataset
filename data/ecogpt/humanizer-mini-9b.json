@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 222,
+  "downloads_30d": 249,
   "trending_score": 0,
   "parameters": 2694461296,
   "parameters_human": "2.69B",
@@ -53,14 +53,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "EcoGPT",
+      "title": "EcoGPT: Eco AI chat that plants trees",
       "url": "https://ecogpt.com/",
       "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
     },
     {
-      "title": "About EcoGPT",
-      "url": "https://ecogpt.com/about",
-      "snippet": "EcoGPT is an AI assistant that plants trees: 825,808 planted with Trees for the Future. Open source models run on our own GPUs in …"
+      "title": "EcoGPT : le chat Eco AI qui plante des arbres",
+      "url": "https://ecogpt.com/fr",
+      "snippet": "EcoGPT est un chat Eco AI gratuit pour écrire, apprendre, planifier et créer, sur des modèles open source, qui plante des arbres …"
     },
     {
       "title": "ecogpt.co — Your AI Wrapped",

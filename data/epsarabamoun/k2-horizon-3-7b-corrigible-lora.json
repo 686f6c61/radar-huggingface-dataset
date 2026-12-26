@@ -5,7 +5,7 @@
   "author": "epsarabamoun",
   "url": "https://huggingface.co/epsarabamoun/K2-Horizon-3.7B-corrigible-LoRA",
   "created_at": "2026-12-05T19:30:43.000Z",
-  "updated_at": "2026-12-05T19:31:17.000Z",
+  "updated_at": "2026-12-25T17:41:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

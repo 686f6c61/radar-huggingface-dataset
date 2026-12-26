@@ -5,7 +5,7 @@
   "author": "big-boy-mazid",
   "url": "https://huggingface.co/big-boy-mazid/translategemma-12b-bn2ipa-8lang-qlora",
   "created_at": "2026-12-24T12:19:09.000Z",
-  "updated_at": "2026-12-24T12:22:01.000Z",
+  "updated_at": "2026-12-26T00:21:15.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

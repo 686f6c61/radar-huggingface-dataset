@@ -2,107 +2,95 @@
 
 ## Resumen
 
-Feleir/chamfer-qwen2.5-coder-7b-v1 es un modelo de generacion de codigo especializado en Rust y Python, publicado por Feleir, obtenido al fusionar un adaptador LoRA (chamfer-qwen2.5-coder-7b-lora, entrenado con ORPO) sobre la base cuantizada mlx-community/Qwen2.5-Coder-7B-Instruct-4bit. El resultado es un modelo de 7.000 millones de parametros en formato MLX de 4 bits, empaquetado en un repositorio de 4,3 GB, pensado para ejecutarse en Apple Silicon mediante mlx-lm, vllm-mlx y el motor propio de Chamfer.
+`Feleir/chamfer-qwen2.5-coder-7b-v1` es un ajuste fino (post-entrenamiento) del modelo `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit`, publicado por el usuario Feleir el 23 de diciembre de 2026. Se trata de un especialista en generacion de codigo y parches orientado a Apple Silicon, empaquetado en formato MLX de 4 bits y entrenado con QLoRA + ORPO (reference-free) sobre el dataset propio `Feleir/chamfer-code-patch-orpo`. Su proposito es servir como backend de inferencia local y 100 % offline para la herramienta `Chamfer` (v0.7.0), con enfasis en generacion de modulos Rust y Python.
 
-El modelo se presenta como un especialista "code-native" orientado a tareas de parcheo de codigo (code patching). Su entrenamiento ORPO reporta una reduccion de la perdida de 0,6784 a 0,1382 (-79,6 %) sobre 70 proyecciones lineales, con una deriva KL de anclaje de 0,0, lo que indica que la especializacion se aplico sin alejar significativamente la distribucion del modelo base. La ficha del autor destaca la compatibilidad con decodificacion especulativa GEMV->GEMM, con un drafter de 0,5B, alcanzando entre 35 y 40,6 tokens por segundo en un Apple M2.
+La relevancia practica del modelo radica en su perfil de rendimiento: segun la model card, alcanza entre 35,32 y 40,57 tok/s en un Apple M2 de 16 GB de RAM unificada cuando se combina con decodificacion especulativa mediante un drafter de 0,5B, frente a los 17,35 tok/s del modelo base sin optimizar. El modelo ocupa aproximadamente 3,99 GiB en pesos de 4 bits, lo que permite ejecutarlo en portatiles con memoria unificada de 16 GB sin GPU dedicada.
 
-Es relevante porque combina un modelo base conocido y ampliamente desplegable (Qwen2.5-Coder-7B-Instruct) con un ajuste ligero y especifico para un caso de uso concreto (generacion de parches en Rust y Python), todo en un formato de 4 bits optimizado para hardware de Apple. El modelo tiene 0 descargas y 0 likes en el momento de la consulta y no declara idiomas soportados.
+No obstante, el propio autor reporta que el ajuste no mejora la tasa de acierto en `BigCodeBench-Hard` (36,0 % Pass@1, identico al stock) y solo mejora parcialmente en `CRUST-Bench` (2/4 frente a 1/4 de modulos con tests unitarios superados). Es, por tanto, un modelo cuya propuesta de valor es el rendimiento de inferencia y la integracion con Chamfer, no una ganancia medida en capacidad de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder), cuantizado a 4 bits en formato MLX |
-| Parametros totales | 7B (heredados de Qwen2.5-Coder-7B-Instruct); no se especifica el recuento exacto tras la fusion |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit (formato MLX); no se indican otras variantes |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato MLX), libreria mlx |
-| Tamano del repositorio | 4,3 GB (3,99 GiB segun la model card) |
-| Modelo base | mlx-community/Qwen2.5-Coder-7B-Instruct-4bit |
-| Adaptador fusionado | Feleir/chamfer-qwen2.5-coder-7b-lora |
-| Dataset de entrenamiento | Feleir/chamfer-code-patch-orpo |
-| Metodo de ajuste | ORPO (fused LoRA) |
-| Pipeline | text-generation |
+| Arquitectura | Transformer tipo Qwen2 (familia Qwen2.5-Coder) cuantizado a 4 bits en formato MLX |
+| Parametros totales | 7,6B segun la model card (recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits (formato MLX); no se documentan otras variantes |
+| Idiomas soportados | No disponible (la model card no lista idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (`mlx` como libreria) |
+
+Tamanos adicionales: el repositorio ocupa 4,3 GB; la model card indica 3,99 GiB para los pesos de 4 bits y 4,72 GB de RAM Metal en ejecucion con decodificacion especulativa.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura transformer decoder-only de Qwen2.5-Coder-7B-Instruct, en su variante cuantizada a 4 bits para MLX. Sobre esa base se ha fusionado un adaptador LoRA entrenado con ORPO (Odds Ratio Preference Optimization), un metodo de alineacion que combina el ajuste supervisado y la optimizacion de preferencias en una sola etapa. La model card indica que el adaptador afecta a 70 proyecciones lineales y que la perdida ORPO paso de 0,6784 a 0,1382 (-79,6 %), con una deriva KL de anclaje de 0,0 frente al modelo base.
+El modelo parte de `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit`, un Qwen2.5-Coder-7B-Instruct ya cuantizado a 4 bits para MLX. Sobre esa base se aplico un post-entrenamiento con QLoRA + ORPO sin modelo de referencia (*reference-free*), con un unico paso de optimizacion que combina el ajuste supervisado (SFT) y la optimizacion de preferencias (ORPO). El dataset de entrenamiento es `Feleir/chamfer-code-patch-orpo`, fichero `chamfer_coder7b_architect_orpo_v3.jsonl`, orientado a parches de codigo con enfoque arquitectonico.
 
-El dataset de entrenamiento es Feleir/chamfer-code-patch-orpo, orientado segun los tags a tareas de parcheo de codigo en Rust y Python. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO. La innovacion principal del despliegue no esta en la arquitectura sino en el pipeline de inferencia: el motor Chamfer soporta decodificacion especulativa GEMV->GEMM con un drafter de 0,5B, lo que segun el autor multiplica por 2,04x-2,26x la velocidad respecto a la decodificacion estandar.
+Segun la model card, el entrenamiento se ejecuto durante 180 pasos con un pico de 7,62 GB de RAM, y la perdida de ORPO bajo de 0,6784 a 0,1382 (-79,6 %), con un anclaje KL de 0,00000 nats. El autor destaca que no hay sobrecoste de LoRA fusionado (0 ms) porque los adaptadores se integran en los pesos. La innovacion practica documentada no esta en la arquitectura del transformer, sino en el pipeline de decodificacion: decodificacion especulativa con un drafter de 0,5B que convierte operaciones GEMV en GEMM sin perdida de calidad, mas una cache de prefijos con LCP en O(1).
 
 ## Capacidades
 
-- Generacion de codigo en Rust y Python, con especial enfasis en tareas de parcheo y modificacion de codigo.
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento sobre codigo y aplicacion de cambios dirigidos, segun el dataset ORPO de parcheo.
-- Capacidad de ejecucion en Apple Silicon mediante mlx-lm, vllm-mlx y el motor Chamfer.
-- Compatibilidad con decodificacion especulativa GEMV->GEMM usando un drafter de 0,5B.
+- Generacion de codigo y parches de codigo, con especial enfasis en Rust y Python segun las etiquetas del modelo y el dataset de entrenamiento.
+- Generacion de proyectos multi-fichero: la model card reporta la generacion de 4 modulos TypeScript en 42,9 s sin truncamiento a mitad de fichero.
+- Razonamiento orientado a trazas de arquitectura de software (*self-architect coding specialist* segun el autor).
+- Soporte de decodificacion especulativa coordinada con Chamfer (`--speculative`).
+- Modo offline completo, sin llamadas a API externas.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision, audio y modo de razonamiento explicito: no disponibles.
+- Tool calling, function calling y comportamiento agentico: no documentados en la model card.
 
 ## Casos de uso
 
-- Asistente de parcheo de codigo en Rust: el modelo se ha ajustado especificamente sobre un dataset de parcheo, por lo que puede recibir un fragmento de codigo y una descripcion del cambio y devolver el parche aplicado, integrándose en flujos de revision o correccion automatica.
-- Generacion de codigo Python en entornos de desarrollo locales en Mac: al estar en formato MLX de 4 bits, se puede ejecutar en un Apple Silicon con mlx-lm o vllm-mlx sin GPU dedicada, sirviendo como autocompletado o asistente en el IDE.
-- Automatizacion de tareas de refactorizacion: el modelo puede recibir funciones y devolver versiones modificadas (renombrado, extraccion de metodos, cambios de firma), aprovechando su especializacion en parches sobre el modelo base Qwen2.5-Coder.
-- Servidor de inferencia de codigo en local con vllm-mlx: la integracion con Chamfer permite levantar un endpoint continuo con batching continuo y, opcionalmente, decodificacion especulativa con un drafter de 0,5B para reducir la latencia.
-- Evaluacion comparativa de tecnicas de alineacion: al publicarse los datos de perdida ORPO y deriva KL, el modelo sirve como caso de estudio reproducible de fusion LoRA + ORPO sobre un modelo cuantizado.
-- Prototipado de pipelines de generacion de parches en CI: el modelo puede generar candidatos de parche a partir de mensajes de error o descripciones de issue, para su posterior validacion por tests automatizados.
-- Experimentacion con decodificacion especulativa en Apple Silicon: el modelo esta preparado para el modo `--speculative` de Chamfer, lo que permite medir el impacto del drafter de 0,5B en throughput (35-40,6 tok/s reportados en M2).
+- Asistente de programacion local en Mac: el modelo se ejecuta con MLX sobre memoria unificada y permite autocompletado y generacion de funciones sin conexion a internet, gracias a los 3,99 GiB de pesos en 4 bits.
+- Generacion de codigo Rust seguro: `CRUST-Bench` evalua repositorios C migrados a Rust seguro, y el modelo reporta un 100 % de salida sin `unsafe` y 2 de 4 modulos con tests unitarios superados; encaja en tareas de migracion asistida de C a Rust con revision humana.
+- Resolucion de tareas de programacion con multiples librerias: `BigCodeBench-Hard` mide 25 tareas que combinan varias librerias; util para generar scripts de integracion o automatizacion que requieran APIs diversas.
+- Maquetacion de aplicaciones web pequenas de varios ficheros: el caso documentado de 4 modulos TypeScript generados en 42,9 s lo hace apto para prototipado rapido desde linea de comandos.
+- Backend de servidor local de inferencia: el modelo se expone mediante `chamfer vllm start`, lo que permite consumirlo desde una API local compatible con el flujo `vllm/<modelo>` en entornos sin GPU dedicada.
+- Evaluacion comparativa de tecnicas de post-entrenamiento: el dataset y el checkpoint sirven como reproducibilidad de QLoRA + ORPO sobre un modelo de codigo de 7B, util para investigadores que quieran medir el efecto del ORPO en la perdida de preferencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica / Benchmark | Base `Qwen2.5-Coder-7B-Instruct-4bit` | `Feleir/chamfer-qwen2.5-coder-7b-v1` + `--speculative` (drafter 0,5B) |
+|---|---|---|
+| Perdida de entrenamiento ORPO (180 pasos, pico 7,62 GB RAM) | — | 0,6784 → 0,1382 (-79,6 %), KL anclaje 0,00000 nats |
+| Throughput de decodificacion (Apple M2 16 GB, Metal) | 17,35 tok/s (B=1, GEMV) | 35,32 – 40,57 tok/s (2,04× – 2,26×, GEMM sin perdida, 4,72 GB Metal RAM) |
+| `BigCodeBench-Hard` (25 tareas multi-libreria) | 36,0 % (9/25) Pass@1 | 36,0 % (9/25) Pass@1; 8/9 compatibles con Ruff; 1,84 CC medio; 48,0 % (12/25) union local con `14B-mixed34` |
+| `CRUST-Bench` (4 repos C → 100 % Rust seguro) | 25,0 % compilacion; 1/4 `libbeaufort` con tests unitarios | 25,0 % compilacion (`CircularBuffer`); 2/4 (50 %, ×2) `libbeaufort` con tests; 100 % `0 unsafe` |
+| Webapp de tienda multi-fichero (Track 4) | — | 4 modulos TypeScript en 42,9 s, 0 truncamientos |
 
-Los unicos datos de rendimiento proporcionados por el autor son:
-
-| Metrica | Valor |
-|---|---|
-| Perdida ORPO inicial | 0,6784 |
-| Perdida ORPO final | 0,1382 (-79,6 %) |
-| Deriva KL de anclaje | 0,0 |
-| Proyecciones lineales afectadas por el LoRA | 70 |
-| Throughput con decodificacion especulativa (Apple M2, drafter 0,5B) | 35-40,6 tok/s |
-| Aceleracion de decodificacion especulativa | 2,04x-2,26x |
+No se han publicado resultados de benchmarks en la informacion disponible para otras metricas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 4,3 GB (3,99 GiB) en pesos de 4 bits; se necesita aproximadamente esa cantidad de memoria unificada o VRAM, mas el overhead de la KV cache.
-- GPU recomendadas: el modelo esta empaquetado para Apple Silicon (mlx-lm, vllm-mlx, Chamfer); no se indican requisitos para GPU NVIDIA.
-- Cabe en consumer GPU: si, en GPUs con al menos 6-8 GB de VRAM si se convierte a un formato compatible (no se proporciona una variante GGUF oficial); en Apple Silicon cabe en equipos con 8 GB o mas de memoria unificada.
-- Opciones de despliegue: mlx-lm, vllm-mlx y el motor Chamfer (`chamfer --model vllm/chamfer-qwen2.5-coder-7b-v1`); no se mencionan vLLM estandar, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 35-40,6 tok/s en Apple M2 con decodificacion especulativa y drafter de 0,5B; sin datos para decodificacion estandar ni para otros equipos.
+- VRAM equivalente (memoria unificada): ~3,99 GiB para los pesos de 4 bits; ~4,72 GB de RAM Metal en ejecucion con decodificacion especulativa; pico de 7,62 GB durante el entrenamiento ORPO.
+- GPU recomendadas: Apple Silicon (M2 de 16 GB validado en la model card). Para NVIDIA no hay datos documentados porque el formato es MLX.
+- GPU de consumo: cabe en cualquier Mac con 8 GB o mas de memoria unificada (3,99 GiB de pesos), aunque el autor usó una configuracion de 16 GB.
+- Despliegue: libreria `mlx` y servidor de la herramienta `Chamfer` (`chamfer vllm start chamfer-qwen2.5-coder-7b-v1 --speculative`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: 35,32 – 40,57 tok/s en M2 de 16 GB con drafter especulativo; 17,35 tok/s como referencia del modelo base sin especulacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Feleir/chamfer-qwen2.5-coder-7b-v1 | 7B (4-bit MLX) | no disponible | Parcheo de codigo Rust/Python | apache-2.0 | Hugging Face, formato MLX |
-| Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible | Generacion de codigo general | apache-2.0 | Hugging Face, multiples formatos |
-| mlx-community/Qwen2.5-Coder-7B-Instruct-4bit | 7B (4-bit MLX) | no disponible | Generacion de codigo general en Apple Silicon | apache-2.0 | Hugging Face, formato MLX |
+| `Feleir/chamfer-qwen2.5-coder-7b-v1` | 7,6B (4 bits) | No disponible | 36,0 % BigCodeBench-Hard Pass@1; 40,57 tok/s max en M2 con `--speculative` | Apache-2.0 | Hugging Face, 69 descargas, 0 likes |
+| `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` (base) | 7,6B (4 bits) | No disponible | 36,0 % BigCodeBench-Hard Pass@1; 17,35 tok/s en M2 (B=1) | Apache-2.0 | Hugging Face (repositorio `mlx-community`) |
+| `14B-mixed34` (referenciado en la union de 48,0 % de BigCodeBench-Hard) | No disponible | No disponible | Contribuye el 48,0 % en union con el modelo 7B sobre BigCodeBench-Hard | No disponible | No disponible en la informacion proporcionada |
 
-El modelo se diferencia de su base por el ajuste ORPO especifico para parcheo en Rust y Python y por la integracion con el motor Chamfer y su decodificacion especulativa. No se dispone de datos de benchmarks que permitan comparar su calidad frente a las alternativas.
+La comparativa refuerza que la mejora del checkpoint sobre el modelo base es de throughput y de calidad en `CRUST-Bench`, no en `BigCodeBench-Hard`.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; al derivar de Qwen2.5-Coder hereda los sesgos del modelo base, que no se detallan en la informacion disponible.
-- Riesgo de alucinacion: no se proporcionan evaluaciones de fiabilidad; como todo modelo de codigo, puede generar APIs o sintaxis inexistentes.
-- Limitaciones de contexto o idioma: la longitud de contexto no se especifica en la ficha; los idiomas soportados no estan declarados.
-- Restricciones de licencia: licencia apache-2.0, que permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen2.5-Coder y del adaptador LoRA.
-- Formato exclusivo MLX: el modelo esta empaquetado para Apple Silicon; no se ofrece variante GGUF ni safetensors estandar, lo que limita su despliegue en GPUs NVIDIA sin conversion previa.
-- Especializacion estrecha: el ajuste ORPO se centra en parcheo de codigo en Rust y Python; su rendimiento en otras tareas o lenguajes no esta evaluado.
-- Madurez: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa ni benchmarks publicados.
-- El recuento de parametros de 7B se infiere del nombre del modelo base; la ficha de Hugging Face indica que el recuento de parametros no esta verificado.
+- Sesgos: no hay analisis de sesgos publicado; al derivar de Qwen2.5-Coder-7B hereda los sesgos del corpus original sin evaluacion especifica.
+- Alucinacion: riesgo no cuantificado; `BigCodeBench-Hard` con 36,0 % Pass@1 implica que cerca de dos tercios de las soluciones no pasan las pruebas, por lo que requiere revision.
+- Limitaciones de contexto e idioma: no se documenta ni la longitud de contexto real ni los idiomas soportados en la model card.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero al ser un derivado de Qwen2.5-Coder conviene revisar los terminos del modelo base original.
+- Entorno: el repositorio esta cuantizado a 4 bits en formato MLX, por lo que no es directamente utilizable en stacks NVIDIA (vLLM, TGI) sin conversion previa.
+- Madurez: el modelo tiene 69 descargas y 0 likes, y el recuento de parametros figura como no verificado; el autor reporta entrenamiento de 180 pasos, lo que sugiere un ajuste limitado en alcance.
+- El rendimiento de 40,57 tok/s depende de la decodificacion especulativa con el drafter de 0,5B; sin ella, el throughput cae al nivel del modelo base (17,35 tok/s).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Feleir/chamfer-qwen2.5-coder-7b-v1
-- Adaptador LoRA base: https://huggingface.co/Feleir/chamfer-qwen2.5-coder-7b-lora
-- Modelo base cuantizado: https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
 - Dataset de entrenamiento: https://huggingface.co/datasets/Feleir/chamfer-code-patch-orpo
-- Repositorio del motor Chamfer: https://github.com/feleir/chamfer
+- Modelo base: https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+- Repositorio de la herramienta Chamfer: https://github.com/feleir/chamfer

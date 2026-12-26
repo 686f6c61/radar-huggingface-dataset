@@ -2,118 +2,101 @@
 
 ## Resumen
 
-Synapse-2-35B es un modelo de generacion de texto de 35.000 millones de parametros publicado por el usuario SYEDSHAAZ en Hugging Face, construido sobre una arquitectura propia denominada Synapse. Su propuesta central es sustituir la cache KV de atencion completa, que crece de forma lineal con la longitud de la secuencia, por un estado de trabajo de memoria constante (`O(1)`) de 32,57 MB, junto con un mecanismo de streaming de expertos desde bloques cuantizados a 4 bits almacenados en SSD. El autor afirma que esto permite ejecutar el modelo en un envelope de 16 GB de RAM, frente a los 106 GB que atribuye a una implementacion MoE de referencia de 35B.
+Synapse-2-35B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el usuario SYEDSHAAZ y publicado en Hugging Face el 21 de diciembre de 2026. Deriva del modelo base `Qwen/Qwen4-35B-A3B` mediante un adaptador, y se presenta como un modelo híbrido de atención lineal y memoria constante: las 40 capas mantienen un estado activo preasignado de 46,37 MB por secuencia y un crecimiento de caché KV de 0,00 MB por token, lo que elimina el aumento de memoria asociado a contextos largos.
 
-El modelo se presenta como una variante MoE con 10.240 expertos y un sistema de "cartuchos" `.synapse` modulares (709 MB) que se pueden acoplar para mejorar dominios concretos sin degradar las capacidades base. Los tags del repositorio incluyen `moe`, `vllm`, `zero-kv`, `constant-memory` y `edge-ai`, y la licencia es Apache 2.0. El repositorio ocupa 0,8 GB y registra 122 descargas y 0 likes en el momento de la consulta.
+El modelo combina 35 000 millones de parámetros totales con aproximadamente 3000 millones activos por token, lo que permite inferencias de bajo coste computacional. Su propuesta principal es ofrecer razonamiento directo sin tokens de borrador de tipo think (0 tokens think), con velocidades declaradas de más de 550 tokens por segundo en modo batched. El autor afirma que el modelo supera a alternativas de memoria constante y atención lineal híbrida como Nemotron-3-Nano, Kimi-Linear, Falcon-H1 o RWKV-7 en benchmarks de razonamiento, matemáticas y código.
 
-La relevancia del modelo radica en el problema que ataca: el coste de memoria de la atencion en contextos largos, que es el principal cuello de botella para desplegar modelos de decenas de miles de millones de parametros en hardware de consumo o en el borde. No obstante, buena parte de las cifras de rendimiento proceden de evaluaciones internas del autor con conjuntos y metricas propios, por lo que deben tratarse con cautela.
+Es relevante ahora porque aborda una de las limitaciones prácticas más importantes en despliegues de contexto largo: el coste de memoria del cache KV. Al mantener memoria plana en todas las capas sin sacrificar rendimiento en tareas de razonamiento, resulta interesante para despliegues de producción con presupuestos de VRAM ajustados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Synapse (variante MoE con atencion de estado constante, QSA) |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1M+ tokens segun el autor (evaluado en 4K, 16K, 32K, 128K y 1M) |
-| Tipos de cuantizacion | 4 bits para los bloques `.synapse` de expertos; el resto no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) híbrida con memoria constante O(1) y atención lineal (Synapse2ForCausalLM) |
+| Parametros totales | 35B |
+| Parametros activos | Aproximadamente 3B |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona escenarios de 256K tokens, pero no se especifica un maximo oficial) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y bloques propietarios `.synapse`; tag `vllm` |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Synapse combina una capa de atencion con estado dinamico constante (denominada QSA en la model card) y una capa MoE de 10.240 expertos que no se cargan completos en memoria, sino que se transmiten bajo demanda desde bloques `.synapse` cuantizados a 4 bits y alineados a pagina en SSD. El autor reporta una latencia de recuperacion de 2,82 ms por bloque y un estado de atencion fijo de 32,57 MB independiente de la longitud de la secuencia, con un tiempo de recuperacion exacta desde SSD de 0,56 ms. Adicionalmente, el modelo admite "organos" o cartuchos `.synapse` de 709 MB que se acoplan para reforzar dominios especificos (codigo, ejecucion en terminal, datos estructurados, matematicas, seguimiento de instrucciones multi-restriccion) sin reentrenar el modelo base.
+Synapse-2-35B es una arquitectura híbrida de mezcla de expertos con atención lineal y estado recurrente de memoria constante. Segun la model card, las 40 capas del modelo operan en regimen O(1): las capas de atención completa se convierten en un estado activo fijo de 26,25 MB por secuencia y un estado sináptico de pesos rápidos, con un buffer preasignado total de 46,37 MB por secuencia y 0,00 MB por token de crecimiento en la caché KV. Esta configuracion elimina el escalado de memoria incluso a 256 000 tokens.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card menciona un parametro `enable_thinking` en la configuracion de decodificacion, lo que sugiere la existencia de un modo de razonamiento explicito con etiquetas think, pero no se detalla su funcionamiento ni si se entreno especificamente para ello. Tampoco se documenta el proceso de destilacion o construccion de los cartuchos ni el origen de los datos usados para las evaluaciones.
+El modelo se construye sobre `Qwen/Qwen4-35B-A3B` como modelo base, con relación de adaptador (`base_model_relation: adapter`). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni sobre técnicas de alineación como RLHF o DPO. La model card indica que todos los resultados de los nueve benchmarks completos proceden de los mismos pesos y configuracion, y que las 15 117 trazas de salida del modelo están publicadas en `eval_traces/` para verificación manual.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con ventana de contexto declarada de hasta 1M+ tokens.
-- Razonamiento y matematicas: el autor reporta 80,6% en MATH-500 en su evaluacion de perplexidad por token y 50,00% pass@1 en la suite publica emparejada.
-- Generacion de codigo: 83,33% pass@1 en HumanEval y 100,0% pass@1 en una tarea de correccion de bugs de SWE segun la evaluacion del autor.
-- Seguimiento de instrucciones: 53,33% de cumplimiento estricto de prompt y 57,89% de instrucciones en IFEval (configuracion con cartuchos).
-- Tool calling / function calling: el autor cita 95,5% en BFCL como guardrail de no olvido.
-- Razonamiento cientifico: 86,9% en GPQA Diamond como guardrail de no olvido.
-- Capacidades agenticas y de ejecucion en terminal: se mencionan resultados en Terminal-Bench y SWE-bench, aunque solo como metricas de perplexidad por token en la tabla principal.
-- Modo de razonamiento opcional mediante el parametro `enable_thinking` (etiquetas think).
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponibles; el pipeline declarado es unicamente `text-generation`.
+- Generación de texto y razonamiento en una sola pasada, sin tokens de borrador de tipo think.
+- Razonamiento matemático (GSM8K, MATH-500, AIME 2026, HMMT Feb 2026).
+- Generación y evaluación de código (HumanEval).
+- Conocimiento general y razonamiento científico (MMLU-Pro, GPQA Diamond).
+- Seguimiento de instrucciones (IFEval, IFBench).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta del modelo.
+- Capacidad especial: memoria constante en todas las capas, sin crecimiento de caché KV por token, con estado fijo de 46,37 MB por secuencia.
+- Compatible con la API de endpoints de Hugging Face (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente de codigo en estaciones de trabajo con poca memoria: el modelo puede ejecutarse en un equipo con 16 GB de RAM y SSD NVMe gracias al streaming de expertos, lo que permite ofrecer autocompletado y generacion de funciones en entornos donde no cabe un modelo de 35B convencional.
-- Procesamiento de documentos largos en el borde: con un estado de atencion constante de 32,57 MB, es adecuado para resumir o extraer informacion de contratos, informes o expedientes de cientos de miles de tokens en dispositivos con memoria limitada.
-- Agentes de automatizacion de terminal y CI/CD: los cartuchos orientados a Terminal-Bench y SWE permiten acoplar capacidades de ejecucion de comandos y parcheo de codigo sin modificar el modelo base, integrándose en pipelines de revision automatica.
-- Analisis de datos tabulares y generacion de graficos: el dominio Chartography del autor sugiere uso en tareas de interpretacion de tablas y generacion de estructuras de datos, con 75,9% de precision por token reportada.
-- Atencion al cliente con contexto largo: la ventana de hasta 1M tokens y la memoria constante permiten mantener historiales de conversacion muy extensos sin que el consumo de RAM crezca con el numero de turnos.
-- Razonamiento matematico asistido en entornos educativos o de investigacion: el rendimiento reportado en MATH-500 y GPQA Diamond lo hace apto para tutoria y resolucion de problemas paso a paso, especialmente con el modo de razonamiento activado.
-- Despliegue en servidores de inferencia con vLLM: el tag `vllm` y la compatibilidad con endpoints indican que puede servirse mediante APIs compatibles con OpenAI para aplicaciones multi-cliente.
+- Atención al cliente con conversaciones largas: el modelo puede mantener conversaciones multi-turno de hasta cientos de miles de tokens con un consumo de memoria constante de 46,37 MB por secuencia, ya que la caché KV no crece con la longitud del contexto.
+- Despliegue en hardware con VRAM limitada: al activar solo unos 3B de parámetros por token y mantener estado constante, el modelo es adecuado para entornos donde los modelos híbridos tradicionales acumulan entre 1,3 y 5,1 GB de caché KV.
+- Razonamiento matemático directo en producción: con un 96,21% en GSM8K y un 93,60% en MATH-500 sin tokens de borrador, puede integrarse en pipelines de resolución de problemas con latencia predecible.
+- Generación de código asistida: con un 92,07% en HumanEval, puede servir como backend de autocompletado o generación de funciones dentro de herramientas de desarrollo.
+- Procesamiento de documentos extensos: la ausencia de crecimiento de caché KV por token permite procesar contextos muy largos sin penalización de memoria.
+- Inferencia de alta concurrencia: la model card declara más de 550 tokens por segundo en modo batched, lo que es adecuado para servicios con múltiples peticiones simultáneas.
+- Evaluación de instrucciones y rúbricas: con un 83,55% en IFEval y un 29,00% en IFBench, puede utilizarse en tareas de verificación de cumplimiento de instrucciones.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles proceden exclusivamente de la model card del autor y comparan con un modelo denominado `Qwen4-35B-A3B`, cuyas caracteristicas no se detallan. La primera tabla usa metricas de perplexidad y precision por token sobre dominios propios; la segunda usa conjuntos publicos emparejados en modo zero-shot con `enable_thinking=False`.
-
-Tabla 1: comparativa de dominio y memoria (datos del autor)
-
-| Metrica | Qwen4-35B-A3B (106 GB) | Synapse-2-35B (16 GB RAM) |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| RAM requerida | 106 GB | 16 GB RAM + SSD NVMe |
-| Memoria de atencion a 32K / 1M | 454,44 MB / 20,60 GB | 32,57 MB constante |
-| Recuperacion exacta en contexto largo (2K/8K/32K) | 100,0% | 100,0% (0,56 ms SSD) |
-| Compuesto de 6 dominios (precision por token) | 63,0 (PPL 1,874) | 73,8 (PPL 1,382) |
-| Work360 | 42,9% (PPL 2,330) | 89,9% (PPL 1,113) |
-| FrontierCode | 63,0% (PPL 1,587) | 88,8% (PPL 1,126) |
-| Terminal-Bench y SWE | 42,4% (PPL 2,358) | 56,0% (PPL 1,787) |
-| Chartography | 57,9% (PPL 1,728) | 75,9% (PPL 1,317) |
-| MATH-500 conciso | 65,0% (PPL 1,539) | 80,6% (PPL 1,240) |
-| GPQA Diamond y BFCL (guardrail) | PPL 1,704 | PPL 1,708 |
+| GSM8K | pass@1 (0 tokens think) | 96,21% |
+| MATH-500 | pass@1 (0 tokens think) | 93,60% |
+| HumanEval | pass@1 (0 tokens think) | 92,07% |
+| IFEval | Prompt-Level Loose | 83,55% (80,78% Strict) |
+| MMLU-Pro | pass@1 (0 tokens think) | 80,12% |
+| GPQA Diamond | pass@1 (0 tokens think) | 70,71% |
+| AIME 2026 | pass@1 (0 tokens think) | 50,00% |
+| HMMT Feb 2026 | pass@1 (0 tokens think) | 33,33% |
+| IFBench | Prompt-Level Loose | 29,00% |
 
-Tabla 2: suite publica emparejada, zero-shot, `enable_thinking=False` (datos del autor)
-
-| Configuracion | HumanEval pass@1 | IFEval (prompt / inst.) | SWE Bug-Fix pass@1 | MATH-500 pass@1 | MMLU-Pro | RULER 4K/16K/32K | MT-Bench | RAM QSA 32K | Compuesto 7 suites |
-|---|---|---|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B stock | 83,33% | 46,67% / 52,63% | 100,0% | 50,00% | 45,83% | 66,67% | 98,67% | 454,44 MB | 71,02% |
-| + Synapse QSA solo | 83,33% | 46,67% / 52,63% | 100,0% | 50,00% | 45,83% | 0,00% (sin SSD) | 98,67% | 34,45 MB | 61,49% |
-| + 24 expertos quirurgicos | 83,33% | 53,33% / 57,89% | 100,0% | 50,00% | 41,67% | 0,00% (sin SSD) | 98,65% | 34,45 MB | 61,65% |
-| Synapse-2-35B completo | 83,33% | 53,33% / 57,89% | 100,0% | 50,00% | 45,83% | 66,67% | 98,65% | 34,45 MB | 71,77% |
-| 240 expertos + 400 cartuchos | 83,33% | 53,33% / 57,89% | 100,0% | 41,67% | 33,33% | 66,67% | 98,65% | 34,45 MB | 68,79% |
-
-Advertencia: no se han publicado resultados independientes ni reproducibles fuera del repositorio del autor. Las metricas de la tabla 1 mezclan precision por token con perplexidad y no son directamente comparables con benchmarks estandar; el compuesto de 7 suites de la tabla 2 no detalla la ponderacion.
+Los resultados son los declarados por el autor en el model-index. Según la model card, en MMLU-Pro supera a `gpt-oss-20b` (73,6%) y a Mistral Small 4 (78,0%); en MATH-500 supera a DeepSeek-V3.2 (685B-A37B, modo no thinking) con un 85,0%; y en HumanEval supera a Google Gemma 4 (31B Dense) con un 76,8%. No se disponen de resultados de benchmarks adicionales verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 16 GB de RAM segun el autor, con almacenamiento SSD NVMe para los bloques `.synapse` de expertos; el modelo completo en el repositorio ocupa 0,8 GB de pesos safetensors mas los cartuchos de 709 MB.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El autor menciona ejecucion en Linux CUDA, Apple Silicon y CPU para la verificacion de hardware.
-- Cabe en GPU de consumo: no confirmado; el diseno apunta a ejecucion en CPU con 16 GB de RAM mas SSD, no a carga completa en VRAM.
-- Opciones de despliegue: `vllm` (tag explicito), `transformers`, y scripts de verificacion con `safetensors`, `torch`, `numpy` y `huggingface_hub`.
-- Latencia y throughput: latencia de recuperacion de bloque `.synapse` de 2,82 ms y recuperacion exacta desde SSD de 0,56 ms; no se reportan tokens por segundo ni latencia de generacion extremo a extremo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 35B parámetros totales y aproximadamente 3B activos, la cuantización en 4 bits requiere en torno a 18 GB de memoria para los pesos, aunque este dato no aparece en la información proporcionada.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: compatible con la librería `transformers` y con endpoints de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: la model card declara más de 550 tokens por segundo en modo batched. No se especifican latencias individuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria de atencion a 32K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Synapse-2-35B | 35B (MoE, 10.240 expertos) | 1M+ tokens | 32,57 MB constante | Apache 2.0 | Hugging Face, 122 descargas |
-| Qwen4-35B-A3B (referencia del autor) | 35B | no disponible | 454,44 MB | no disponible | no disponible |
-| Alternativas abiertas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Arquitectura | Contexto | Licencia | Memoria | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Synapse-2-35B | 35B totales / ~3B activos | MoE híbrida, O(1) en 40 capas | No disponible | Apache 2.0 | 46,37 MB/seq, 0 MB/token | Hugging Face |
+| NVIDIA Nemotron-3-Nano (30B-A3B) | 30B totales / ~3B activos | Híbrida lineal | No disponible | No disponible | Caché KV en capas de atención global | No disponible |
+| Moonshot Kimi-Linear (48B-A3B) | 48B totales / ~3B activos | Híbrida lineal | No disponible | No disponible | Caché KV en capas de atención global | No disponible |
+| TII Falcon-H1 (34B) | 34B | Híbrida lineal | No disponible | No disponible | Caché KV en capas de atención global | No disponible |
+| RWKV-7 | No disponible | Recurrente O(1) | No disponible | No disponible | Plana | No disponible |
 
-La unica comparativa disponible es la que el propio autor establece contra `Qwen4-35B-A3B`, un modelo que no aparece identificado con su repositorio ni con su licencia en la informacion proporcionada. No se dispone de comparativas con otros modelos MoE abiertos de tamano equivalente.
+Según la model card, Synapse-2-35B supera a Nemotron-3-Nano, Kimi-Linear, Falcon-H1 y RWKV-7 en MMLU-Pro, MATH-500, HumanEval, GSM8K y GPQA Diamond (modo no thinking). No se dispone de datos comparativos independientes.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados de rendimiento proceden del autor y no han sido verificados de forma independiente; las metricas de la tabla 1 usan perplexidad y precision por token en lugar de exactitud estandar, lo que dificulta la comparacion con benchmarks convencionales.
-- El modelo de referencia contra el que se compara, `Qwen4-35B-A3B`, no esta identificado ni documentado en la informacion disponible, por lo que la comparativa no es auditable.
-- En la tabla de ablacion, la configuracion con QSA pero sin SSD obtiene 0,00% en RULER, lo que indica que el mecanismo de recuperacion de contexto largo depende criticamente del almacenamiento SSD y no funciona en memoria pura.
-- La configuracion con 240 expertos y 400 cartuchos degrada el rendimiento respecto al modelo completo (68,79% frente a 71,77%), lo que sugiere sensibilidad al sobredimensionado de los cartuchos.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
-- No se especifican los idiomas soportados; se desconoce si el modelo tiene un rendimiento aceptable en castellano u otros idiomas distintos del ingles.
-- El consumo de memoria constante depende de la latencia de acceso al SSD; en entornos sin NVMe o con almacenamiento lento, el rendimiento puede degradarse de forma significativa.
-- La licencia Apache 2.0 permite uso comercial, pero el uso de bloques `.synapse` propietarios y de los cartuchos puede introducir dependencias de implementacion no documentadas.
-- No se detalla el procedimiento de cuantizacion a 4 bits ni si existen variantes en otros formatos como GGUF para llama.cpp u Ollama.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible en la información proporcionada. El uso de razonamiento directo sin tokens de borrador de tipo think puede reducir la capacidad de autocorrección en tareas complejas.
+- Limitaciones de contexto o idioma: el modelo está etiquetado únicamente para inglés; no se ha confirmado soporte para otros idiomas. La longitud máxima de contexto oficial no se especifica en la información disponible.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificación y redistribución con atribución.
+- Caveats para producción: los 15 117 resultados de benchmarks proceden del propio autor y están declarados como no verificados (`verified: false` en el model-index). El modelo es un adaptador sobre `Qwen/Qwen4-35B-A3B`, por lo que su comportamiento depende de las condiciones del modelo base. El repositorio tiene un tamaño de 2,9 GB, lo que sugiere pesos cuantizados o en formato reducido; no se especifica qué cuantización contiene. Las capacidades de tool calling y agentes no están confirmadas en la documentación disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SYEDSHAAZ/Synapse-2-35B
-- Video de demostracion: https://huggingface.co/SYEDSHAAZ/Synapse-2-35B/resolve/main/synapse2_demo_18s.mp4
-- Resultados de ablacion: https://huggingface.co/SYEDSHAAZ/Synapse-2-35B/blob/main/blind_7suite_ablation_results.json
-- Tarjeta grafica de benchmarks: https://huggingface.co/SYEDSHAAZ/Synapse-2-35B/blob/main/synapse2_hero_card.png
+- Hugging Face: https://huggingface.co/SYEDSHAAZ/Synapse-2-35B
+- Modelo base: Qwen/Qwen4-35B-A3B (referenciado en la model card, URL no proporcionada)
+- Trazas de evaluación: `eval_traces/` dentro del repositorio del modelo
+- Imagen comparativa de benchmarks: `./synapse2_hero_benchmarks.png` en el repositorio

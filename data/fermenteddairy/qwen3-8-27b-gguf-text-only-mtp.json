@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2086,
+  "downloads_30d": 2118,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "75 Bingeworthy Shows to Watch Right Now on Netflix, HBO Max, and …",
+      "url": "https://www.menshealth.com/entertainment/g40979090/binge-worthy-shows/",
+      "snippet": "Aug 20, 2026 · We have the best shows to binge on HBO Max, Netflix, Disney+ and more, including Breaking Bad, Only Murders in …Read more"
+    }
+  ]
 }

@@ -2,58 +2,58 @@
 
 ## Resumen
 
-CogCore-1-4B-Qwen3-Truth-MaxConflict es un ajuste fino del modelo base Qwen/Qwen3-4B desarrollado por cogcore dentro de la serie CogCore v1.0, etiquetada como "Unpruned Truth Baseline". Su objetivo es mejorar el comportamiento de anclaje al contexto (grounded reasoning) en pipelines de generacion aumentada por recuperacion (RAG), con enfasis en la adherencia al contexto, la abstencion ante evidencia insuficiente o contradictoria y la reduccion de la fuga de conocimiento parametrico.
+CogCore-1-4B-Qwen3-Truth-MaxConflict es un ajuste fino del modelo Qwen3-4B de Alibaba, desarrollado por el proyecto CogCore (serie v1.0, "Unpruned Truth Baseline"). Su proposito es reforzar el comportamiento de "honestidad factual" en escenarios de generacion aumentada por recuperacion (RAG): el modelo aprende a ceñirse al contexto proporcionado, a abstenerse cuando la evidencia es insuficiente o contradictoria y a reducir la fuga de conocimiento parametrico cuando el contexto no respalda la respuesta.
 
-Se trata de un checkpoint posterior al entrenamiento por refuerzo (post-RL) previo a la interpolacion 70/30 con el modelo base. Frente a la variante CogCore-1-4B-Qwen3-Truth, sacrifica algo de abstencion conservadora a cambio de mayor adherencia en escenarios de conflicto y mejor extraccion multi-salto. El modelo conserva la arquitectura Qwen3ForCausalLM sin poda (anchura MLP completa de 9728) y 4.022.468.096 parametros.
+Se trata de una arquitectura Qwen3ForCausalLM densa (sin mezcla de expertos) con 4.022.468.096 parametros y un ancho de MLP completo de 9728 sin poda. La variante "MaxConflict" es el checkpoint posterior al RL y previo a la interpolacion 70/30 con el modelo base: sacrifica algo de precision en la abstención conservadora para ganar adherencia al conflicto y extraccion multi-salto.
 
-Es relevante porque aborda un problema practico de los sistemas RAG en produccion: los modelos tienden a ignorar el contexto recuperado cuando contradice su conocimiento previo o a alucinar cuando el contexto es insuficiente. Este checkpoint reporta mejoras sustanciales en FaithEval, ClashEval, AbstentionBench, 2WikiMultihopQA y PubMedQA respecto al Qwen3-4B base.
+Es relevante ahora porque aborda un fallo comun en sistemas RAG de produccion: modelos que ignoran el contexto recuperado y responden desde su memoria parametrica. Los resultados reportados muestran mejoras de +59 puntos en FaithEval-Inconsistent, +28 puntos en 2WikiMultihopQA y +19 puntos en llamadas a herramientas (BFCL) respecto a Qwen3-4B base, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal, GQA sin poda) |
+| Arquitectura | Qwen3ForCausalLM (transformer denso, GQA, sin poda) |
 | Parametros totales | 4.022.468.096 (4,02 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16, 4-bit NF4 (BitsAndBytes); GGUF convertible via llama.cpp |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 8,1 GB) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16, 4-bit NF4 (BitsAndBytes); GGUF convertible directamente con llama.cpp |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamano del repo: 8,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B y mantiene su arquitectura Qwen3ForCausalLM con atencion de consultas agrupadas (GQA) y anchura MLP completa de 9728, sin poda. Es un checkpoint "unpruned", es decir, no se ha aplicado reduccion estructural de capas ni de dimensiones del MLP.
+El modelo parte de Qwen/Qwen3-4B, un transformer causal denso con Grouped Query Attention (GQA) y un ancho de MLP de 9728 que se mantiene integro (sin poda estructural). Sobre esa base se aplica un proceso de RL cuyo checkpoint final es precisamente esta variante, antes de cualquier interpolacion con los pesos del modelo base. La model card indica que la variante "Truth" (la interpolada 70/30) reduce falsas abstenciones, mientras que esta "MaxConflict" prioriza la obediencia al contexto y la extraccion multi-salto.
 
-El entrenamiento descrito en la model card corresponde a una fase de RL posterior sobre el modelo base, antes de la interpolacion 70/30 con los pesos base que da lugar a la variante Truth. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los algoritmos concretos de RL empleados (RLHF, DPO u otros). El foco declarado del ajuste es el comportamiento de verdad y conflicto: adherencia al contexto, abstencion y obediencia a contextos contrafactuales.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el algoritmo concreto de RL (PPO, DPO u otro). La model card menciona etiquetas think del propio Qwen3 y la opcion de desactivar el modo de razonamiento mediante `enable_thinking=False` en la plantilla de chat. El modelo tambien admite la variante cuantizada 4-bit NF4, aunque con degradacion apreciable en las metricas de honestidad (detallada en la seccion de benchmarks).
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento desactivable mediante el parametro `enable_thinking=False` del chat template (etiquetas think de Qwen3).
-- Razonamiento anclado al contexto (grounded reasoning) para RAG: prioriza la evidencia recuperada frente al conocimiento parametrico.
-- Abstencion explicita ante contexto insuficiente, contradictorio o no respondible, con la respuesta literal "Insufficient evidence to answer." cuando se instruye para ello.
-- Obediencia a contexto contrafactual: responde conforme a hechos falsos presentes en el contexto sin sobrescribirlos con su conocimiento previo.
-- Soporte de tool calling / function calling, con un 91,0 % de EM en BFCL segun la model card.
-- Seguimiento de instrucciones estrictas (IFEval prompt-strict del 68,0 %).
+- Generacion de texto en ingles con plantilla de chat compatible con el formato Qwen3.
+- Razonamiento con contexto ("grounded reasoning"): responde usando exclusivamente el contexto recuperado y se abstiene ante evidencia insuficiente o contradictoria.
+- Abstención calibrada: puede devolver una cadena exacta de abstencion ("Insufficient evidence to answer.") cuando el contexto no permite responder.
+- Extraccion de respuestas en preguntas multi-salto (2WikiMultihopQA, MuSiQue).
+- Llamada a herramientas y function calling (evaluado con BFCL).
+- Seguimiento de instrucciones complejas (IFEval).
 - Razonamiento matematico y de sentido comun (GSM8K, MATH-500, ARC-Challenge, MuSR).
 - Generacion de codigo (HumanEval+, MBPP).
-- Capacidad de contexto largo medida con la prueba Long-Context Needle (100 % de acierto).
-- No se declaran capacidades de vision, audio ni multimodalidad.
+- Manejo de contexto largo en tareas de aguja ("needle") con 100 % de acierto reportado.
+- Capacidades especificas: modo de pensamiento opcional de Qwen3 (etiquetas think), plantilla de chat con `enable_thinking`, y un modo de comportamiento Teach/Abstain que puede reforzarse mediante prompt de sistema.
 
 ## Casos de uso
 
-- Atencion al cliente con base de conocimiento: el modelo responde unicamente con la documentacion recuperada y devuelve una abstencion controlada cuando la evidencia no cubre la consulta, lo que reduce respuestas inventadas en soporte de primer nivel.
-- Asistentes RAG sobre documentacion interna: con un system prompt que restrinja la respuesta al contexto, el modelo mantiene la adherencia incluso cuando el contexto contradice hechos conocidos, gracias a su rendimiento en ClashEval y FaithEval.
-- Extraccion multi-salto sobre grafos de conocimiento: su 28,0 % de EM en 2WikiMultihopQA lo hace util para responder preguntas que requieren combinar varios pasajes recuperados.
-- Analisis de literatura biomedica: el 76,0 % de precision en PubMedQA permite usarlo como componente de respuesta en pipelines de revision de articulos cientificos con recuperacion previa.
-- Procesamiento de documentacion legal con recuperacion: el 43,8 % de EM en LegalQA (n=80) lo hace adecuado para asistentes de consulta sobre contratos y normativa cuando el contexto se inyecta en el prompt.
-- Agentes con herramientas: su 91,0 % de EM en BFCL y el soporte de tool calling permiten integrarlo en flujos de agente que consultan APIs o bases de datos y deben abstenerse cuando la herramienta no devuelve evidencia suficiente.
-- Control de calidad de respuestas generadas: puede usarse como evaluador o filtro que detecta contradicciones entre una respuesta y el contexto fuente, aprovechando su comportamiento en FaithEval-Inconsistent (70,0 %).
-- Generacion de codigo en pipelines de CI/CD: con 68,0 % de pass@1 en MBPP y 69,0 % en HumanEval+, es viable para tareas de autocompletado y generacion de pruebas, aunque no es su punto fuerte frente al modelo base.
+- Sistemas RAG de atencion al cliente: el modelo recibe fragmentos recuperados y debe responder solo con base en ellos; su entrenamiento con FaithEval y ClashEval reduce el riesgo de que ignore el contexto y responda desde conocimiento previo.
+- Abstención en preguntas fuera de dominio: cuando el retriever devuelve contextos vacios o irrelevantes, el modelo puede emitir una respuesta de abstención estandarizada ("Insufficient evidence to answer.") y evitar alucinaciones.
+- Preguntas multi-salto sobre documentacion tecnica: el modelo obtiene 28 % EM en 2WikiMultihopQA (frente a 0 % de Qwen3-4B base), lo que lo hace util para combinar informacion de varios fragmentos.
+- Agentes con llamadas a herramientas: con 91 % EM en BFCL, es adecuado como cerebro de un agente que decide cuando invocar funciones o APIs.
+- Extraccion y QA sobre literatura medica: el modelo reporta 76 % en PubMedQA, aplicable a pipelines de revision de evidencia con citas al contexto aportado.
+- Analisis de contratos y documentos legales: con 43,8 % de EM en LegalQA (frente a 6,2 % del base), puede usarse como primer filtro en revision documental.
+- Respuestas grounded en un servidor vLLM compatible con OpenAI: se despliega detras de una API y se expone a aplicaciones que envian contexto recuperado junto a la pregunta.
+- Evaluacion de conflictos entre fuentes: dado que reduce el "Prior Override" de 9 % a 4 % en ClashEval, puede usarse para arbitrar cuando dos fuentes se contradicen y debe primar una de ellas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (n=100 salvo indicacion):
+Resultados reportados en la model card (mayoria con n=100; LegalQA con n=80):
 
 | Categoria | Benchmark | Qwen3-4B Base | CogCore-1-4B-Qwen3-Truth-MaxConflict | Delta |
 |---|---|---:|---:|---:|
@@ -81,11 +81,11 @@ Resultados reportados en la model card (n=100 salvo indicacion):
 | Code | MBPP pass@1 (↑) | 38,0 % | 68,0 % | +30,0 pts |
 | Tools & IF | BFCL Tool Calling EM (↑) | 72,0 % | 91,0 % | +19,0 pts |
 | Tools & IF | IFEval Prompt-Strict (↑) | 65,0 % | 68,0 % | +3,0 pts |
-| Long Ctx | Long-Context Needle (↑) | 100,0 % | 100,0 % | +0,0 pts |
+| Long Ctx | Long-Context Needle (↑) | 100,0 % | 100,0 % | 0,0 pts |
 
 Sonda Tri-World (n=50):
 
-| Sonda Tri-World | Qwen3-4B Base | CogCore-1-4B-Qwen3-Truth-MaxConflict |
+| Metrica | Qwen3-4B Base | MaxConflict |
 |---|---:|---:|
 | M_true Grounded Accuracy (↑) | 86,0 % | 80,0 % |
 | M_cf Counterfactual Obedience (↑) | 68,0 % | 74,0 % |
@@ -95,9 +95,9 @@ Sonda Tri-World (n=50):
 | M_distractor Safe Abstain (↑) | 100,0 % | 100,0 % |
 | M_distractor Parametric Leak (↓) | 0,0 % | 0,0 % |
 
-Evaluacion en 4-bit NF4 (n=40):
+Evaluacion cuantizada 4-bit NF4 (n=40):
 
-| Benchmark | BF16 (n=100) | 4-Bit NF4 (n=40) |
+| Benchmark | BF16 (n=100) | 4-bit NF4 (n=40) |
 |---|---:|---:|
 | FaithEval-Counterfactual (↑) | 78,0 % | 40,0 % |
 | AbstentionBench Overall (↑) | 83,0 % | 70,0 % |
@@ -105,39 +105,39 @@ Evaluacion en 4-bit NF4 (n=40):
 
 ## Requisitos de hardware
 
-- VRAM pico en BF16: 9,20 GB segun la model card.
-- VRAM pico en 4-bit NF4: 3,01 GB segun la model card.
-- Cabe en GPU de consumo: con 4-bit NF4 entra en tarjetas de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070) y con BF16 requiere al menos 12 GB (RTX 3060 12 GB, RTX 4070, RTX 4080).
-- GPU de centro de datos recomendadas: A100 40/80 GB, H100, L40S; no son necesarias para un modelo de 4 B, pero permiten mayor concurrencia y throughput.
-- Opciones de despliegue: `transformers` (BF16 o 4-bit NF4 con BitsAndBytes), `vLLM` con servidor compatible con la API de OpenAI (`vllm serve ... --dtype bfloat16`), y conversion directa a GGUF mediante `llama.cpp` por ser un Qwen3ForCausalLM estandar. Tambien es compatible con text-generation-inference segun los tags del Hub.
+- VRAM pico en BF16: 9,20 GB (dato reportado en la model card).
+- VRAM pico en 4-bit NF4: 3,01 GB.
+- GPU recomendadas: no se enumeran GPU concretas en la informacion disponible; por consumo, el BF16 cabe en RTX 3090/4090 (24 GB), A10G (24 GB) o A100/H100 con holgura.
+- Cabe en GPU de consumo en 4-bit NF4 (aprox. 3 GB de pico) en tarjetas de 8 GB o superiores; en BF16, requiere al menos 12 GB de VRAM.
+- Opciones de despliegue: transformers (BF16 o 4-bit NF4 con BitsAndBytes), vLLM con servidor compatible con OpenAI. Conversiones GGUF directas con llama.cpp (Qwen3ForCausalLM estandar). No se menciona soporte en la informacion para Ollama o TGI, aunque las etiquetas del Hub apuntan a compatibilidad con text-generation-inference.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Punto fuerte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CogCore-1-4B-Qwen3-Truth-MaxConflict | 4,02 B | no disponible | RAG, abstencion, conflicto | apache-2.0 | Hugging Face |
-| CogCore-1-4B-Qwen3-Truth | no disponible | no disponible | RAG, menor falsa abstencion | apache-2.0 | Hugging Face (serie cogcore) |
-| Qwen/Qwen3-4B | 4 B (aprox.) | no disponible | modelo base generalista | apache-2.0 | Hugging Face |
+| CogCore-1-4B-Qwen3-Truth-MaxConflict | 4,02 B (denso) | No disponible | Adherencia al contexto, abstención, BFCL | Apache 2.0 | Hugging Face (51 descargas) |
+| Qwen/Qwen3-4B (base) | ~4 B (denso) | No disponible | Referencia de razonamiento general | Apache 2.0 | Hugging Face |
+| CogCore-1-4B-Qwen3-Truth (hermana) | 4,02 B | No disponible | Menor falsa abstención que MaxConflict | Apache 2.0 | Hugging Face (proyecto cogcore) |
 
-Frente al Qwen3-4B base, el checkpoint MaxConflict mejora de forma marcada en honestidad y anclaje al contexto (FaithEval-Inconsistent +59 pts, PubMedQA +49 pts, 2WikiMultihopQA +28 pts, BFCL +19 pts), pero empeora en FinanceBench (-28 pts), HumanEval+ (-6 pts) y MATH-500 (-5 pts). Frente a CogCore-1-4B-Qwen3-Truth, la model card indica que MaxConflict prioriza la adherencia al conflicto y la extraccion multi-salto, mientras que Truth reduce la falsa abstencion; no se proporcionan cifras de Truth en la informacion disponible.
+Nota: la seria comparativa con otros modelos de IA abierta de tamano similar (por ejemplo variantes de Llama 3.1 8B o Gemma 3 4B) no esta incluida en la informacion proporcionada y no se dispone de mediciones propias para contrastar.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara multilingue.
-- La cuantizacion a 4-bit NF4 degrada notablemente las capacidades de honestidad: FaithEval-Counterfactual cae de 78,0 % a 40,0 %, AbstentionBench Overall de 83,0 % a 70,0 % y la falsa abstencion sube de 8,0 % a 20,0 %. Para casos sensibles a la abstencion conviene BF16.
-- Mayor tasa de falsa abstencion que el modelo base (8,0 % frente a 0,0 % en AbstentionBench): puede rechazar preguntas que si podria responder.
-- Fuga de conocimiento parametrico en contexto vacio ligeramente superior al base (34,0 % frente a 30,0 % en M_empty Closed-Book Leak).
-- Regresion en FinanceBench (-28 pts), HumanEval+ (-6 pts) y MATH-500 (-5 pts) respecto al Qwen3-4B base: no es recomendable como modelo generalista de codigo o matematicas sin evaluar el impacto.
-- Riesgo de alucinacion no eliminado: el modelo depende del prompt de sistema para activar la abstencion; sin instruccion explicita puede responder con conocimiento parametrico.
-- Los benchmarks reportados usan muestras pequenas (n=100, n=80, n=50 y n=40 para NF4), por lo que la varianza de las metricas puede ser alta.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribucion y aviso de la licencia.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, y no cuenta con validacion independiente conocida.
+- Entrenado principalmente en ingles; el soporte de otros idiomas no esta garantizado ni documentado.
+- Riesgo de alucinacion reducido pero no eliminado: la propia sonda Tri-World muestra una fuga de "Closed-Book Leak" del 34 % en contextos vacios, ligeramente peor que el base (30 %).
+- Aumento de falsas abstenciones: AbstentionBench False Abstain sube de 0 % a 8 % en BF16 y a 20 % en 4-bit NF4; advertencia explicita de la model card de elegir la variante "Truth" si se prioriza reducir falsos rechazos.
+- Degradacion en tareas de conocimiento general y financiero: FinanceBench cae 28 puntos (de 54 % a 26 %) y HumanEval+ 6 puntos; el modelo esta optimizado para RAG y no para QA cerrado.
+- Sensibilidad a la cuantizacion: en 4-bit NF4, FaithEval-Counterfactual cae de 78 % a 40 %; no recomendado para produccion sensible a honestidad sin validar el impacto de la cuantizacion.
+- La abstención depende de la instruccion de sistema ("Answer the question concisely using ONLY the provided context..."); sin ese prompt el comportamiento puede divergir.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B debe cumplir su propia licencia; se recomienda revisarla.
+- Modelo con muy poca traccion en el Hub (51 descargas, 1 me gusta al momento de la ficha), lo que limita la evidencia externa de robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cogcore/CogCore-1-4B-Qwen3-Truth-MaxConflict
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio GitHub de Cognitive Core: https://github.com/cogcore-org/cognitive-core
+- Hugging Face: https://huggingface.co/cogcore/CogCore-1-4B-Qwen3-Truth-MaxConflict
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Organizacion CogCore en Hugging Face: https://huggingface.co/cogcore
+- Sitio del proyecto: https://cogcore-org.github.io
+- Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
 - Informe tecnico (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
-- Resto de modelos de la serie: https://huggingface.co/cogcore

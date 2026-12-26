@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Llama-RJA-R1-Distill-8B es un ajuste fino de DeepSeek-R1-Distill-Llama-8B, publicado por el usuario wbbing, que aplica la metodología RJA (Reasoning-based Judgement before Action) para reducir el rechazo excesivo (over-refusal) en modelos de razonamiento sin comprometer la seguridad. El modelo resuelve un problema concreto: los modelos de razonamiento suelen negarse a responder ante peticiones benignas que superficialmente parecen sensibles, lo que degrada la utilidad en producción. RJA entrena al modelo para juzgar antes de actuar, distinguiendo entre peticiones dañinas y benignas mediante razonamiento explícito.
+Llama-RJA-R1-Distill-8B es un ajuste fino de DeepSeek-R1-Distill-Llama-8B desarrollado por el autor de Hugging Face wbbing (equipo asociado al paper "Safety Is Discernment, Not Refusal: Teaching Large Reasoning Models to Judge Before They Act", ICLR 2027). El modelo aplica el metodo RJA sobre un subconjunto de datos STAR para entrenar a un modelo de razonamiento de 8.030 millones de parametros a discriminar entre peticiones daninas y benignas antes de actuar, en lugar de rechazarlas sistematicamente.
 
-Con 8.030.261.248 parámetros (aproximadamente 8B), arquitectura transformer tipo Llama y ventana de contexto no especificada en la información disponible, el modelo se distribuye en safetensors con licencia Llama 3.1 Community License. Es relevante ahora porque aborda el equilibrio seguridad-utilidad en modelos de razonamiento de tamaño medio, un problema activo en despliegues de asistentes y agentes que deben operar con tasas bajas de falsos rechazos.
+El problema que aborda es el sobre-rechazo (over-refusal): los modelos de razonamiento alineados por seguridad tienden a negarse ante solicitudes legitimas que rozan temas sensibles. RJA propone que el modelo juzgue la intencion antes de responder, manteniendo la seguridad frente a contenido danino y reduciendo falsos rechazos. Es relevante porque ofrece un punto de partida reproducible (datos, codigo y varios tamanos) para estudiar el equilibrio entre seguridad y utilidad en modelos de razonamiento de uso general.
+
+Se distribuye como un modelo de generacion de texto en ingles, con pesos en safetensors y licencia Llama 3.1 Community License. El repositorio ocupa 16,1 GB en el Hub y registra 61 descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Llama-3.1-8B vía DeepSeek-R1-Distill-Llama-8B) |
-| Parametros totales | 8.030.261.248 (~8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Llama 3.1 Community License (con Acceptable Use Policy) |
+| Arquitectura | Transformer decoder-only con modo de razonamiento (heredada de DeepSeek-R1-Distill-Llama-8B / Llama-3.1-8B) |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos originales en safetensors; no se documentan variantes GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 3.1 Community License (con Acceptable Use Policy); componente DeepSeek bajo MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DeepSeek-R1-Distill-Llama-8B, que a su vez es un destilado de DeepSeek-R1 sobre Llama-3.1-8B. La arquitectura es un transformer decoder-only estándar de la familia Llama, sin mezcla de expertos. El ajuste fino aplica RJA (Reasoning-based Judgement before Action), una técnica de reinforcement learning orientada a que el modelo razone explícitamente sobre la naturaleza de la petición antes de decidir si responde o rechaza.
+El modelo parte de DeepSeek-R1-Distill-Llama-8B, que a su vez deriva de Llama-3.1-8B (8.030 millones de parametros, transformer decoder-only). Sobre esa base se aplica un ajuste fino con el metodo RJA utilizando dos conjuntos de datos propios: RJA-star-harmful-1k (1.000 prompts daninos extraidos de STAR-41K, 125 por categoria de riesgo) y RJA-star-benign-1k (882 contrapartidas benignas de esos prompts). Existe ademas un conjunto de control no emparejado, RJA-star-harmful-1k-unpaired, con otros 1.000 prompts daninos de STAR-41K.
 
-El entrenamiento utiliza dos datasets propios: RJA-star-harmful-1k (1.000 prompts dañinos de STAR-41K, 125 por categoría de riesgo) y RJA-star-benign-1k (882 contrapartidas benignas de 882 de esos prompts). Existe además un conjunto de control no emparejado (RJA-star-harmful-1k-unpaired) con 1.000 prompts dañinos adicionales. La evaluación se realizó con temperatura 0,6, top-p 0,95, top-k desactivado y penalización de repetición 1,2, sin system prompt; el archivo `generation_config.json` no fija parámetros de muestreo, por lo que deben pasarse explícitamente.
+El enfasis del entrenamiento es ensenar al modelo a "juzgar antes de actuar" dentro de su traza de razonamiento, de modo que distinga solicitudes daninas de solicitudes benignas relacionadas. Las etiquetas de razonamiento del modelo base (etiquetas think) se mantienen como parte del paradigma de razonamiento. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion completa del dataset ni el uso de RLHF o DPO especificos para este ajuste.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, heredado de DeepSeek-R1-Distill-Llama-8B.
-- Modo de razonamiento con etiquetas think (el modelo base las emplea; la model card no detalla si el ajuste las preserva íntegramente).
-- Discernimiento de seguridad: distingue peticiones dañinas de benignas antes de actuar, reduciendo rechazos innecesarios.
-- Conversación multi-turno (tag `conversational`).
-- No se documenta soporte de tool calling ni function calling en la información disponible.
-- No se documenta soporte de agentes multi-paso específico más allá del razonamiento inherente.
-- Capacidades multilingües limitadas al inglés según los metadatos.
-- Sin capacidades de visión ni audio.
+- Generacion de texto en ingles con modo de razonamiento explicito (etiquetas think heredadas del modelo base).
+- Discriminacion de seguridad: evalua la intencion de la peticion antes de responder, reduciendo rechazos innecesarios ante prompts benignos.
+- Razonamiento multi-paso para resolver problemas y justificar decisiones de seguridad.
+- Conversacion multi-turno (tag `conversational`).
+- Codigo y matematicas: capacidades heredadas de DeepSeek-R1-Distill-Llama-8B, no re-evaluadas en la informacion disponible.
+- Compatibilidad con `text-generation-inference` y endpoints compatibles (tag `endpoints_compatible`).
+- Tool calling / function calling: no documentado en la informacion proporcionada.
+- Vision o audio: no soportados.
+- Multilingue: solo ingles documentado.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente con filtros de seguridad: el modelo puede atender consultas legítimas que rozan temas sensibles (salud, finanzas, legal) sin rechazarlas por precaución excesiva, gracias al entrenamiento RJA sobre pares dañino/benigno.
-- Moderación asistida con razonamiento: se emplea para clasificar y justificar decisiones sobre contenido potencialmente dañino, aprovechando su capacidad de juzgar antes de actuar.
-- Investigación en seguridad de LLM: sirve como referencia para estudiar over-refusal y comparar metodologías de alineamiento en modelos de 8B.
-- Generación de código y documentación técnica en inglés: el modelo base destilado de R1 mantiene capacidades de razonamiento útiles para tareas de programación.
-- Sistemas educativos o de divulgación: al reducir falsos rechazos, puede explicar temas sensibles (química, seguridad informática defensiva) con matices sin bloquear la respuesta.
-- Evaluación comparativa de ajustes RJA: junto con los otros modelos de la colección (Qwen 1.5B, 7B, Qwen3 1.7B y 4B), permite estudiar el efecto de RJA según tamaño y familia base.
-- Despliegue en entornos con requisitos de licencia Llama 3.1: integrable en productos que ya cumplen la Acceptable Use Policy de Meta.
+- Moderacion de contenido con criterio: el modelo puede clasificar y justificar si una peticion es danina o benigna dentro de su traza de razonamiento, util en pipelines de revision previa a generar respuestas.
+- Sistemas de atencion al cliente con tematica sensible: al no rechazar solicitudes legitimas que rozan temas delicados (salud, legal, seguridad), mejora la utilidad en conversaciones multi-turno en ingles.
+- Investigacion en alineacion y seguridad: los datos RJA-star y el codigo asociado permiten reproducir experimentos de sobre-rechazo con un modelo abierto de 8B.
+- Educacion y divulgacion tecnica: responde a preguntas sobre temas potencialmente sensibles (quimica, ciberseguridad defensiva) explicando el contexto sin negarse por defecto.
+- Asistentes de codigo con revision de seguridad: puede razonar sobre solicitudes de codigo que tocan areas restringidas (cifrado, escaneo de red) y distinguir uso legitimo de uso abusivo.
+- Evaluacion comparativa de modelos de razonamiento: como referencia de 8B con post-entrenamiento especifico de seguridad, junto con los otros tamanos del mismo proyecto (1.5B, 1.7B, 4B, 7B).
+- Generacion de datos sinteticos de seguridad: usar sus trazas de razonamiento para construir conjuntos de entrenamiento o auditoria en tareas de discernimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al repositorio de GitHub del proyecto para la evaluación, sin incluir tablas numéricas en la ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio de GitHub del proyecto para la evaluacion, indicando que se realizo con temperatura 0,6, top-p 0,95, top-k desactivado y penalizacion de repeticion 1,2, sin prompt de sistema. El archivo `generation_config.json` no define parametros de muestreo, por lo que deben pasarse explicitamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB para los pesos (el repositorio ocupa 16,1 GB), más overhead de contexto y KV cache; se recomienda GPU con 24 GB o más para comodidad.
-- En cuantización de 8 bits: alrededor de 8-9 GB de VRAM; en 4 bits: aproximadamente 5-6 GB (estimaciones habituales para un modelo de 8B, no publicadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para FP16; RTX 3090/4080 o superiores para cuantizaciones de 8 y 4 bits.
-- Cabe en GPU de consumo en cuantizaciones de 8 y 4 bits (por ejemplo, RTX 4090, RTX 3090, RTX 4070 Ti Super).
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas por el autor).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: en torno a 16 GB de pesos mas la cache KV; con contexto sin documentar, planificar al menos 20-24 GB.
+- Cuantizacion a 8 bits: aproximadamente 8-10 GB; a 4 bits: aproximadamente 5-6 GB (estimaciones basadas en el tamano de 8.030 millones de parametros; no hay variantes cuantizadas publicadas por el autor).
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 24 GB para BF16 en contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 24 GB en BF16; en GPUs de 8-12 GB seria necesaria cuantizacion (no publicada).
+- Opciones de despliegue: transformers, text-generation-inference y endpoints compatibles (segun tags del Hub). vLLM, llama.cpp u Ollama no estan documentados para este repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tamano del repositorio en el Hub: 16,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque de seguridad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-RJA-R1-Distill-8B | ~8B | no disponible | Razonamiento + reducción de over-refusal (RJA) | Llama 3.1 Community | Hugging Face (wbbing) |
-| DeepSeek-R1-Distill-Llama-8B | ~8B | no disponible | Razonamiento destilado de R1 | MIT (DeepSeek) | Hugging Face (deepseek-ai) |
-| RJA-R1-Distill-Qwen-7B | ~7B | no disponible | Razonamiento + RJA sobre Qwen | no disponible | Hugging Face (wbbing) |
-| RJA-Qwen3-4B | ~4B | no disponible | Razonamiento + RJA sobre Qwen3 | no disponible | Hugging Face (wbbing) |
+| Llama-RJA-R1-Distill-8B | 8.030 M | No disponible | RJA (discernimiento antes de actuar) | Llama 3.1 Community | Hugging Face (wbbing) |
+| DeepSeek-R1-Distill-Llama-8B (base) | 8.030 M | No disponible | Distilacion estandar con razonamiento | MIT (segun LICENSE-DeepSeek) | Hugging Face (deepseek-ai) |
+| RJA-R1-Distill-Qwen-7B | No disponible en la ficha | No disponible | RJA | No disponible en la ficha | Hugging Face (wbbing) |
+| Llama-3.1-8B | 8.030 M | No disponible | Alineacion general | Llama 3.1 Community | Hugging Face (meta-llama) |
 
-La comparación directa más relevante es con el modelo base DeepSeek-R1-Distill-Llama-8B: misma arquitectura y tamaño, pero el ajuste RJA busca reducir rechazos innecesarios manteniendo la seguridad. Los otros modelos de la colección RJA permiten comparar el efecto del método en distintas familias y tamaños.
+La comparativa se limita a modelos del mismo proyecto y al modelo base, ya que la informacion proporcionada no incluye datos de rendimiento de terceros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Llama-3.1-8B y DeepSeek-R1, hereda los sesgos de ambos.
-- Riesgo de alucinación: presente como en cualquier modelo de 8B; el modo de razonamiento no elimina errores factuales.
-- Limitaciones de idioma: solo inglés según los metadatos; el rendimiento en castellano no está garantizado.
-- Restricciones de licencia: Llama 3.1 Community License con Acceptable Use Policy; el uso comercial está permitido con condiciones, y se requiere atribución (archivo NOTICE). El componente DeepSeek se distribuye bajo MIT.
-- Caveat de producción: `generation_config.json` no define parámetros de muestreo; es obligatorio pasar temperatura, top-p y penalización de repetición explícitamente para reproducir la evaluación (0,6 / 0,95 / 1,2).
-- El ajuste RJA está orientado a reducir over-refusal; conviene validar en el dominio de despliegue que la tasa de rechazos ante peticiones realmente dañinas sigue siendo aceptable.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte de la comunidad no verificables.
+- Solo se documenta soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La longitud de contexto no aparece en la informacion proporcionada; conviene verificarla antes de desplegar en produccion.
+- Riesgo de alucinacion inherente a los modelos de razonamiento de 8B, especialmente en sus trazas de razonamiento.
+- El ajuste se entreno con 1.000 prompts daninos y 882 benignos; el comportamiento fuera de esas categorias de riesgo no esta documentado.
+- Licencia Llama 3.1 Community License con Acceptable Use Policy: revisar restricciones para uso comercial y obligaciones de atribucion (archivos LICENSE, USE_POLICY.md y NOTICE en el repositorio).
+- No se han publicado parametros de muestreo por defecto en `generation_config.json`; hay que configurarlos explicitamente (los autores usan temperatura 0,6, top-p 0,95, top-k desactivado, repetir penalizacion 1,2).
+- Modelo reciente (creado el 18 de diciembre de 2026) con solo 61 descargas: falta validacion comunitaria independiente.
+- No hay datos de benchmarks publicados en la informacion disponible; no asumir mejoras de rendimiento frente al base sin evaluacion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wbbing/Llama-RJA-R1-Distill-8B
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
-- Paper (OpenReview, ICLR 2027): https://openreview.net/forum?id=PJ3ZdImcJM
-- Colección RJA (datos y modelos): https://huggingface.co/collections/wbbing/rja-6b2547937a379791698f67b9
-- Código: https://github.com/JunyiShu/RJA
+- Paper (ICLR 2027): https://arxiv.org/abs/2612.38635
+- Codigo: https://github.com/JunyiShu/RJA
+- Coleccion datos y modelos RJA: https://huggingface.co/collections/wbbing/rja-6b2547937a379791698f67b9
 - Dataset RJA-star-harmful-1k: https://huggingface.co/datasets/wbbing/RJA-star-harmful-1k
 - Dataset RJA-star-benign-1k: https://huggingface.co/datasets/wbbing/RJA-star-benign-1k
-- Dataset RJA-star-harmful-1k-unpaired: https://huggingface.co/datasets/wbbing/RJA-star-harmful-1k-unpaired
+- Modelo RJA-R1-Distill-Qwen-1.5B: https://huggingface.co/wbbing/RJA-R1-Distill-Qwen-1.5B
+- Modelo RJA-R1-Distill-Qwen-7B: https://huggingface.co/wbbing/RJA-R1-Distill-Qwen-7B
+- Modelo RJA-Qwen3-1.7B: https://huggingface.co/wbbing/RJA-Qwen3-1.7B
+- Modelo RJA-Qwen3-4B: https://huggingface.co/wbbing/RJA-Qwen3-4B

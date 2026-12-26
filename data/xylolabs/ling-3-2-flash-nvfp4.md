@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Ling-3.2-flash-NVFP4 es una cuantizacion en formato NVFP4 del modelo multimodal inclusionAI/Ling-3.2-flash, publicada por Xylolabs. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con capacidad de vision y lenguaje, orientado a tareas de image-text-to-text, generacion de texto y conversacion. La cuantizacion emplea el formato NVFP4 (FP4 E2M1 con grupos de 16) mediante la libreria compressed-tensors y el algoritmo OBS/GPTQ, lo que reduce el peso del repositorio a 346,5 GB frente al checkpoint original en FP8/BF16.
+Ling-3.2-flash-NVFP4 es una version cuantizada a NVFP4 del modelo multimodal inclusionAI/Ling-3.2-flash, preparada por Xylolabs. Se trata de un modelo MoE multimodal (texto e imagen) con arquitectura `bailing_moe_v3_vl`, publicado en formato `compressed-tensors` con cuantizacion FP4 E2M1 en grupos de 16 y cuantizada mediante OBS/GPTQ a partir del checkpoint FP8 original.
 
-La relevancia de esta ficha radica en que ofrece una alternativa cuantizada a 4 bits del modelo base, manteniendo las capas criticas (encoder de vision, proyecciones densas, atencion, routers, embeddings y lm_head) en BF16 para preservar la precision. El modelo esta pensado para despliegue en hardware NVIDIA de ultima generacion (H200, SM90 en adelante) con soporte de vLLM.
+El modelo resuelve el problema de desplegar un modelo MoE multimodal de gran tamano en GPUs NVIDIA con soporte nativo para FP4 (H100, H200 y arquitecturas posteriores), reduciendo el peso del repositorio a 346,5 GB frente a las alternativas en BF16/FP8. Mantiene en BF16 el codificador de vision, el proyector, las capas densas 0 a 3, la atencion, los expertos compartidos, los routers, las normas, los embeddings y el `lm_head`, cuantizando unicamente las proyecciones de expertos MoE enrutados (capas 4 a 71 y capa MTP 72) para W4A16 y W4A4.
 
-La licencia es MIT, lo que facilita su uso comercial y su integracion en pipelines de produccion, siempre que se respeten las condiciones de la licencia del modelo base.
+Es relevante ahora porque la cuantizacion NVFP4 con GPTQ reduce de forma medible la degradacion frente a RTN en el mismo tamano (KL medio de 0,034972 frente a 0,042511 en W4A16), y porque el modelo base pertenece a la familia Ling 3.2 flash, orientada a tareas conversacionales multimodales con licencia MIT. El contexto maximo no se documenta en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (bailing_moe_v3_vl) con encoder de vision y proyector |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
-| Parametros activos | no disponible (arquitectura MoE, pero no se indica el numero de expertos activos) |
+| Arquitectura | MoE multimodal `bailing_moe_v3_vl` (MoE enrutado con codificador de vision) |
+| Parametros totales | no disponible (el recuento del repositorio no esta verificado y no se debe inferir tamano de pesos ni VRAM a partir de el) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1, group-16), W4A16 y W4A4; capas criticas en BF16 |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | NVFP4 (`compressed-tensors`, `nvfp4-pack-quantized`), group-16 FP4 E2M1, esquemas W4A16 y W4A4; resto de tensores en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compressed-tensors, nvfp4-pack-quantized); tambien disponible en GGUF |
+| Formato de pesos | safetensors (`compressed-tensors`, `transformers`); existe variante GGUF publicada por separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es inclusionAI/Ling-3.2-flash, un modelo MoE multimodal con arquitectura bailing_moe_v3_vl. La version NVFP4 cuantiza las proyecciones de los expertos enrutados de las capas 4 a 71 y la capa MTP 72, mientras que las 333 tensores del encoder de vision y del proyector, las capas densas 0 a 3, los modulos de atencion, los expertos compartidos, los routers, las normas, los embeddings y el lm_head permanecen en BF16. La cuantizacion se realizo con el algoritmo OBS/GPTQ sobre el checkpoint FP8 del modelo base (revision e3042e5f03c6).
+Ling-3.2-flash es un modelo base de inclusionAI con arquitectura MoE multimodal identificada como `bailing_moe_v3_vl`. El modelo original se distribuye en FP8; esta version cuantizada conserva en BF16 333 tensores del codificador de vision y del proyector, las capas densas 0 a 3, los modulos de atencion, los expertos compartidos, los routers, las normas, los embeddings y el `lm_head`. Las proyecciones de expertos MoE enrutados de las capas 4 a 71 y de la capa MTP 72 se cuantizan a NVFP4 mediante OBS/GPTQ, con soporte para W4A16 y W4A4.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable es el uso de NVFP4 con cuantizacion por grupos de 16 y la preservacion selectiva de capas criticas en BF16, lo que permite reducir el tamano del modelo sin degradar significativamente la calidad. Se ofrecen dos variantes de cuantizacion: W4A16 (pesos a 4 bits, activaciones a 16 bits) y W4A4 (pesos y activaciones a 4 bits), con la primera mostrando mejor fidelidad.
+El proceso de cuantizacion se realizo sobre la revision `e3042e5f03c6` del modelo base y se evaluo en NVIDIA H200 con PyTorch y `transformers`, cargando los fragmentos de expertos desde la RAM del host y con W4A4 emulado por software en SM90, comparando contra el checkpoint FP8 upstream de-cuantizado a BF16 sobre WikiText-2, datos de chat y texto retenido. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento y comprension de imagen-texto (pipeline image-text-to-text).
-- Capacidad multimodal: procesamiento de imagenes junto con texto mediante encoder de vision y proyector.
-- Soporte de arquitectura MoE con expertos enrutados y expertos compartidos.
-- Capacidad de generacion de codigo y matematicas (inferida de la categoria general del modelo base, no confirmada en la documentacion disponible).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Modo de pensamiento (thinking mode): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`), con codificador de vision y proyector en BF16.
+- Razonamiento y generacion de codigo (capacidades propias del modelo base; no se documentan evaluaciones especificas).
+- Soporte de ejecucion en vLLM con backend `--moe-backend marlin` en H100 y H200.
+- Cuantizacion NVFP4 optimizada para el kernel de vLLM, con ajuste especifico del limite de activacion de expertos en las ultimas capas.
+- Disponibilidad de variante GGUF para despliegue con llama.cpp.
+- Capacidades de tool calling, agentes o modo thinking: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede gestionar conversaciones multi-turno que incluyan imagenes (capturas de pantalla, fotos de productos) gracias a su pipeline image-text-to-text, integrandose en sistemas de soporte que requieran interpretar contenido visual junto con texto.
-- Generacion de descripciones y analisis de imagenes en produccion: el encoder de vision en BF16 preserva la precision para tareas de captioning, moderacion de contenido visual o extraccion de informacion de documentos escaneados.
-- Despliegue en infraestructura NVIDIA de ultima generacion: al estar cuantizado en NVFP4 y soportado por vLLM, es adecuado para servir el modelo en GPUs H200 o superiores, reduciendo el consumo de memoria frente al checkpoint FP8 original.
-- Investigacion en cuantizacion de modelos MoE: las metricas de KL y top-1 agreement publicadas permiten evaluar el impacto de la cuantizacion NVFP4 frente a RTN y al checkpoint FP8 de referencia, sirviendo como base para estudios de compresion.
-- Fine-tuning o adaptacion con LoRA: al mantener las capas criticas en BF16 y ofrecer version GGUF, el modelo puede adaptarse a dominios especificos con tecnicas de bajo rango sobre las capas no cuantizadas.
-- Evaluacion comparativa de formatos: la disponibilidad de variantes W4A16 y W4A4 permite a equipos de infraestructura medir el trade-off entre latencia y calidad para decidir el formato de despliegue.
-- Integracion en pipelines de CI/CD para generacion de codigo asistida: si el modelo base soporta generacion de codigo (no confirmado en la documentacion), la version cuantizada permitiria desplegar asistentes de codigo en entornos con restricciones de memoria.
+- Asistentes conversacionales multimodales en produccion: el modelo acepta imagen y texto y genera respuestas conversacionales; su cuantizacion NVFP4 permite servirlo en GPUs H100/H200 con vLLM y el backend marlin.
+- Atencion al cliente con soporte de imagenes: permite que el usuario adjunte capturas o fotografias y el modelo mantenga la conversacion en varios turnos, con el codificador de vision en BF16 para preservar calidad.
+- Analisis de documentos escaneados o capturas de pantalla: extraccion de informacion de imagenes combinada con generacion de texto estructurado.
+- Inferencia multimodal de bajo coste relativo: el esquema W4A16 reduce el ancho de banda de memoria de los expertos MoE, adecuado para cargas de trabajo con muchos usuarios concurrentes en H100/H200.
+- Evaluacion comparativa de cuantizacion en pipelines de investigacion: los ficheros de benchmark (KL y tasa de acierto top-1) permiten comparar NVFP4 GPTQ frente a RTN en las mismas condiciones y tamano de fichero.
+- Despliegue alternativo en entornos sin GPUs de datacenter: la variante GGUF del mismo autor permite ejecutar el modelo con llama.cpp en hardware con menos requisitos de FP4 nativo.
+- Investigacion sobre MoE multimodal cuantizado: el reparto explicito entre tensores cuantizados y tensores en BF16 facilita experimentos de ablacion por capas o modulos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan la cuantizacion NVFP4 de Xylolabs frente a una cuantizacion RTN del mismo tamano, medidos en NVIDIA H200 (PyTorch, transformers, streaming de shards de expertos desde RAM del host; W4A4 emulado por software en SM90) contra el checkpoint FP8 de referencia deconvolucionado a BF16.
+Resultados publicados por el autor de la ficha, medidos en NVIDIA H200 (PyTorch, `transformers`, fragmentos de expertos en streaming desde RAM del host, W4A4 emulado por software en SM90) frente al checkpoint FP8 upstream de-cuantizado a BF16:
 
-| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
+| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 346,44 GB | 0,050570 | 94,22% | 0,022749 | 94,79% | 0,031596 | 93,62% | 0,034972 | 40/40 (33/33 + 7/7) |
-| Xylolabs NVFP4 (W4A4) | 346,44 GB | 0,098348 | 91,97% | 0,038394 | 93,67% | 0,058078 | 91,32% | 0,064940 | 40/40 (33/33 + 7/7) |
-| RTN NVFP4 mismo tamano (W4A16) | 346,44 GB | 0,058840 | 93,81% | 0,030728 | 93,99% | 0,037964 | 93,26% | 0,042511 | - |
-| RTN NVFP4 mismo tamano (W4A4) | 346,44 GB | 0,107260 | 91,63% | 0,045659 | 92,23% | 0,060534 | 91,14% | 0,071151 | - |
+| Xylolabs NVFP4 (W4A16) | 346,44 GB | 0,050570 | 94,22 % | 0,022749 | 94,79 % | 0,031596 | 93,62 % | 0,034972 | 40/40 (33/33 + 7/7) |
+| Xylolabs NVFP4 (W4A4) | 346,44 GB | 0,098348 | 91,97 % | 0,038394 | 93,67 % | 0,058078 | 91,32 % | 0,064940 | 40/40 (33/33 + 7/7) |
+| RTN NVFP4 (W4A16), mismo tamano | 346,44 GB | 0,058840 | 93,81 % | 0,030728 | 93,99 % | 0,037964 | 93,26 % | 0,042511 | no disponible |
+| RTN NVFP4 (W4A4), mismo tamano | 346,44 GB | 0,107260 | 91,63 % | 0,045659 | 92,23 % | 0,060534 | 91,14 % | 0,071151 | no disponible |
 
-La variante W4A16 de Xylolabs obtiene un Mean KL de 0,034972 frente a 0,042511 de RTN, y un top-1 medio superior en las tres metricas. La variante W4A4 muestra mayor degradacion (Mean KL 0,064940) pero sigue mejorando a RTN (0,071151). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 346,5 GB en disco; en inferencia se requiere cargar los pesos cuantizados, por lo que se necesita al menos una GPU con ~350 GB de memoria o un sistema multi-GPU. No se dispone de una estimacion oficial de VRAM en la documentacion.
-- GPU recomendadas: NVIDIA H200 (utilizada para las mediciones de accuracy); se requiere arquitectura SM90 o superior para NVFP4 nativo (W4A4 emulado por software en SM90 segun la model card).
-- Cabe en consumer GPU: no, el tamano de 346,5 GB excede la memoria de cualquier GPU de consumo (RTX 4090 con 24 GB, etc.).
-- Opciones de despliegue: vLLM (soporte indicado en la model card), transformers con compressed-tensors; tambien existe una version GGUF para llama.cpp/Ollama, aunque no se detallan los requisitos de esa variante.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible; no debe inferirse a partir del recuento de parametros del repositorio. El checkpoint publicado ocupa 346,5 GB en disco, y el autor indica que la evaluacion se realizo cargando fragmentos de expertos en streaming desde la RAM del host.
+- GPUs recomendadas por el autor: NVIDIA H100 y NVIDIA H200, con vLLM arrancado con `--moe-backend marlin`.
+- En las ultimas capas del modelo, el kernel por defecto de vLLM limita las activaciones de los expertos a 7, mientras que el limite propio del modelo es 10; usar el backend marlin evita esa restriccion.
+- Ejecucion en GPU de consumo: no disponible; el tamano del checkpoint (346,5 GB) lo hace inviable en GPUs individuales de consumo sin tecnicas de offload.
+- Opciones de despliegue: vLLM (documentado por el autor), carga con `transformers`/`compressed-tensors`, y variante GGUF del mismo autor para llama.cpp.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Ling-3.2-flash-NVFP4 | no disponible (MoE) | no disponible | NVFP4 (safetensors), GGUF | MIT | Hugging Face |
-| inclusionAI/Ling-3.2-flash (base) | no disponible (MoE) | no disponible | FP8/BF16 | no disponible en esta ficha | Hugging Face |
-| RTN NVFP4 mismo tamano (referencia de cuantizacion) | mismo que el base | no disponible | NVFP4 | no disponible | no disponible como modelo independiente |
-
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+| Xylolabs/Ling-3.2-flash-NVFP4 | no disponible | no disponible | NVFP4 (`compressed-tensors`) + BF16 parcial | MIT | Cuantizacion GPTQ/OBS de Ling-3.2-flash, 346,44 GB |
+| inclusionAI/Ling-3.2-flash (base) | no disponible | no disponible | FP8 | no disponible en la informacion proporcionada | Modelo base no cuantizado |
+| Xylolabs/Ling-3.2-flash-GGUF | no disponible | no disponible | GGUF | MIT (heredada del proyecto) | Misma fuente, orientada a llama.cpp |
+| Alternativas de terceros de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se documentan en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce degradacion medible: el Mean KL pasa de 0 (referencia FP8) a 0,034972 en W4A16 y a 0,064940 en W4A4, con caidas de top-1 agreement de hasta ~2,7 puntos porcentuales en W4A4.
-- La variante W4A4 en SM90 se emula por software, por lo que el rendimiento real en hardware con soporte nativo de FP4 puede diferir.
-- El recuento de parametros no esta verificado y no se debe inferir el tamano del modelo a partir de el.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma del modelo base.
-- La licencia MIT permite uso comercial, pero se recomienda revisar la licencia y el NOTICE del modelo base inclusionAI/Ling-3.2-flash para confirmar compatibilidad.
-- El despliegue requiere hardware NVIDIA de gama alta (H200 o superior) y no es viable en GPUs de consumo.
-- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan comparar directamente con otros modelos de la misma categoria.
-- La model card no detalla el soporte de tool calling, agentes ni modo de pensamiento, por lo que estas capacidades no deben asumirse en produccion sin validacion previa.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; el modelo es un modelo generativo de texto conversacional, por lo que cabe esperar el riesgo habitual.
+- Limitaciones de idioma: los idiomas soportados figuran como no disponibles.
+- Limitacion de contexto: no se especifica la longitud de contexto maxima.
+- Licencia MIT, con uso comercial permitido segun la licencia; el autor remite a los ficheros LICENSE y NOTICE del repositorio.
+- La cuantizacion degrada la salida frente al checkpoint FP8 de-cuantizado: KL medio de 0,034972 en W4A16 y de 0,064940 en W4A4, con top-1 medio de 94,22 % y 91,97 % respectivamente.
+- W4A4 presenta mayor degradacion que W4A16 en todas las metricas publicadas.
+- El recuento de parametros del repositorio no esta verificado; el tamano real de pesos y los requisitos de VRAM no deben derivarse de el.
+- Requiere configuracion especifica de backend en vLLM (`--moe-backend marlin` en H100/H200) para respetar el limite de activacion de 10 de los expertos en las ultimas capas.
+- No se documenta soporte de tool calling, agentes, audio ni modo de razonamiento explicito.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-flash-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-flash-NVFP4
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- Revision del modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash/tree/e3042e5f03c61d012b1574a0956bb03b16f464fc
-- Version GGUF: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF
-- Guia de despliegue (Model Zoo): https://modelzoo.xylolabs.com/m/ling-3.2-flash-nvfp4/
+- Revision upstream cuantizada: https://huggingface.co/inclusionAI/Ling-3.2-flash/tree/e3042e5f03c61d012b1574a0956bb03b16f464fc
+- Variante GGUF: https://huggingface.co/Xylolabs/Ling-3.2-flash-GGUF
+- Guia de ejecucion del model zoo: https://modelzoo.xylolabs.com/m/ling-3.2-flash-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ficheros de detalle en el repo: `BENCHMARKS.md`, `accuracy-by-size.csv`, `MANIFEST`, `LICENSE`, `NOTICE`

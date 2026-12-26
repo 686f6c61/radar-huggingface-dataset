@@ -9,7 +9,7 @@
   "license": "polyform-small-business-1.0.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

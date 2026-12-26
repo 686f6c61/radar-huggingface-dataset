@@ -5,7 +5,7 @@
   "author": "cogcore",
   "url": "https://huggingface.co/cogcore/CogCore-0.1-1.9B-SmolLM3-NonUniform",
   "created_at": "2026-12-22T21:04:49.000Z",
-  "updated_at": "2026-12-22T21:08:22.000Z",
+  "updated_at": "2026-12-26T01:20:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

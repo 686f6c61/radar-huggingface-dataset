@@ -2,51 +2,47 @@
 
 ## Resumen
 
-`anmxlr/wisprbroke-qwen3-0.6B` es un modelo publicado en Hugging Face por el usuario anmxlr, con licencia Apache 2.0. El nombre indica que se trata de una variante o ajuste del modelo Qwen3 de 0,6 mil millones de parametros (0.6B), probablemente orientado a transcripcion o procesamiento de voz segun el prefijo "wisprbroke", aunque la model card no aporta ninguna descripcion funcional.
+`anmxlr/wisprbroke-qwen3-0.6B` es un ajuste fino (fine-tune) del modelo Qwen3-0.6B, desarrollado por el usuario anmxlr, orientado a la limpieza de transcripciones de voz. El modelo toma texto procedente de sistemas de transcripción automática (ASR) y lo reescribe para eliminar artefactos típicos como muletillas, repeticiones, puntuación defectuosa o errores de reconocimiento, devolviendo texto legible y conversacional.
 
-La informacion disponible es minima: la model card solo contiene la declaracion de licencia `apache-2.0`, sin texto descriptivo, sin datos de entrenamiento, sin especificaciones tecnicas ni ejemplos de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un modelo recien creado o de uso privado/experimental.
+El modelo se distribuye en formato GGUF, lo que facilita su despliegue en entornos con recursos limitados mediante llama.cpp, Ollama o servidores compatibles con la API de endpoints. Con aproximadamente 596 millones de parámetros, está pensado para inferencia en CPU o en GPU de gama de consumo, y hereda la licencia Apache 2.0 del modelo base Qwen/Qwen3-0.6B.
 
-Por su nombre y tamano, el modelo podria ser relevante para quienes buscan variantes ligeras de Qwen3 ejecutables en hardware de consumo, pero no existe documentacion que permita confirmar su proposito, su calidad ni su comportamiento real. Cualquier evaluacion debe hacerse cargando los pesos directamente y realizando pruebas propias.
+Su relevancia actual radica en cubrir una tarea muy concreta y de alto valor práctico —post-procesado de transcripciones en inglés— con un modelo mínimo, lo que permite integrarlo en pipelines locales de dictado, notas de reuniones o subtitulado sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere Qwen3, familia transformer) |
-| Parametros totales | aproximadamente 0,6 mil millones (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del modelo incluye "qwen3-0.6B", lo que sugiere que deriva de la familia Qwen3 de Alibaba, compuesta por modelos transformer con atencion estandar y, en versiones mayores, modos de razonamiento con etiquetas think. Sin embargo, no hay confirmacion en el repositorio de que la arquitectura, la tokenizacion o la configuracion de atencion coincidan con las de Qwen3.
+El modelo parte de la arquitectura Qwen3-0.6B, un transformer decoder-only de aproximadamente 0,6 mil millones de parámetros publicado por Qwen. Sobre esa base se ha realizado un ajuste fino orientado a la tarea de limpieza de transcripciones ("cleanup"), según indican las etiquetas de la model card ("transcription", "cleanup"). El pipeline declarado es `text-generation` y el modelo está marcado como conversacional.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el numero de tokens utilizados, si hubo ajuste fino supervisado, RLHF o DPO, ni sobre posibles innovaciones tecnicas como decodificacion especulativa o atencion lineal. El prefijo "wisprbroke" podria indicar un ajuste relacionado con voz o transcripcion, pero es una inferencia no verificada.
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de los datos ni el uso de técnicas de alineación como RLHF o DPO. Tampoco constan innovaciones técnicas específicas más allá de las heredadas del modelo base. La model card pública es mínima: solo incluye los metadatos de licencia, idioma y etiquetas, sin descripción del proceso de ajuste ni ejemplos de uso.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada, aunque es esperable en un modelo derivado de Qwen3.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible; el nombre no sugiere capacidades multimodales.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en el repositorio.
-- Modo de razonamiento con etiquetas think: no confirmado.
-- Procesamiento de voz o audio: posible segun el nombre, pero no documentado.
+- Limpieza y post-procesado de texto procedente de transcripción automática (eliminación de muletillas, corrección de puntuación y normalización).
+- Generación de texto conversacional en inglés.
+- Ajuste específico para la tarea de "cleanup" de transcripciones, según las etiquetas del repositorio.
+- Despliegue mediante endpoints compatibles (etiqueta `endpoints_compatible`).
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio o modo de pensamiento extendido.
 
 ## Casos de uso
 
-- Experimentacion con modelos ligeros de la familia Qwen3: el modelo puede cargarse en entornos de investigacion para comparar su comportamiento con el Qwen3-0.6B original, siempre que se validen primero los pesos y la configuracion.
-- Pruebas de ajuste fino en hardware de consumo: con aproximadamente 0,6B de parametros, es viable ejecutar experimentos de fine-tuning en una GPU consumer, por ejemplo una RTX 4090, para tareas especificas de texto.
-- Prototipado de pipelines de voz a texto: si el nombre refleja un ajuste para transcripcion, podria integrarse en prototipos de dictado o notas de voz, aunque requeriria validacion previa con datos reales.
-- Evaluacion interna de calidad: util como base para medir deriva o regresiones frente al modelo original en tareas de generacion de texto corto.
-- Despliegue en entornos con recursos limitados: su tamano permite inferencia en CPU o en GPU de gama media mediante llama.cpp u Ollama, si los pesos estan en formato compatible.
-- Docencia y formacion: adecuado para explicar el ciclo de vida de un modelo (publicacion, licencia, evaluacion) por la escasez de documentacion que presenta.
+- Limpieza de actas de reuniones: el modelo recibe la transcripción bruta de una llamada o reunión y devuelve un texto limpio y legible, eliminando repeticiones y errores de puntuación, lo que reduce el trabajo manual de revisión.
+- Dictado local en aplicaciones de escritorio: integrado tras un motor ASR (por ejemplo Whisper), actúa como capa de post-procesado en inglés en equipos sin GPU dedicada, gracias a su tamaño de 0,6 GB en GGUF.
+- Preprocesado para resúmenes y extracción: al normalizar la transcripción antes de pasarla a un modelo de mayor tamaño, mejora la calidad de tareas posteriores como resumen o extracción de acciones.
+- Subtitulado y notas de clase: convierte transcripciones automáticas en texto con formato correcto para vídeos o apuntes, ejecutable en CPU.
+- Pipelines de accesibilidad: generación de transcripciones legibles para personas con discapacidad auditiva a partir de audio capturado en tiempo real o diferido.
+- Prototipado de asistentes de voz: sirve como componente de bajo coste en entornos de desarrollo o CI donde no interesa depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion; por el tamano de 0,6B, en cuantizacion de 4 bits serian necesarios aproximadamente 0,4-0,6 GB de VRAM, y en FP16 alrededor de 1,2 GB, como estimacion orientativa no confirmada.
-- GPU recomendadas: no disponible. Por tamano, cabria en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
-- Cabe en GPU consumer: si, previsiblemente, aunque no hay datos oficiales.
-- Opciones de despliegue: no disponible; dependeria del formato de pesos, que no se especifica. Serian aplicables vLLM, llama.cpp, Ollama o TGI si los pesos son compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: inferior a 1 GB en cuantización GGUF (el repositorio completo ocupa 0,6 GB); en fp16 rondaría 1,2 GB, aunque no se distribuye en ese formato.
+- GPU recomendadas: cualquier GPU con más de 1-2 GB de VRAM; funciona también en CPU.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna, e incluso en Raspberry Pi o portátiles sin GPU dedicada.
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con la API de endpoints (etiqueta `endpoints_compatible`); vLLM y TGI no están confirmados para este formato GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| anmxlr/wisprbroke-qwen3-0.6B | ~0,6B (segun nombre) | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-0.6B (Alibaba) | 0,6B | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Gemma 3 1B (Google) | ~1B | no disponible en esta ficha | Licencia Gemma | Hugging Face |
-| Llama 3.2 1B (Meta) | ~1B | no disponible en esta ficha | Licencia Llama | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Tarea |
+|---|---|---|---|---|---|
+| anmxlr/wisprbroke-qwen3-0.6B | 596 M | no disponible | Apache 2.0 | GGUF | Limpieza de transcripciones |
+| Qwen/Qwen3-0.6B (base) | 596 M | no disponible | Apache 2.0 | safetensors | Generacion de texto general |
+| Whisper small (ASR) | ~244 M | no aplica | MIT (segun version) | multiple | Transcripcion de audio |
 
-La comparativa se limita a datos de catalogo; no hay informacion de rendimiento del modelo evaluado que permita contrastarlo con las alternativas.
+No se han identificado otros modelos comparables de limpieza de transcripciones en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre entrenamiento, datos, idiomas ni capacidades, lo que impide evaluar su idoneidad para produccion.
-- Riesgo de alucinacion: desconocido; al no haber benchmarks ni evaluaciones publicadas, no puede acotarse.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero el autor no documenta si los datos de entrenamiento o los pesos derivados cumplen con las condiciones de la licencia original de Qwen3.
-- Caveat para produccion: el repositorio tiene 0 descargas y 0 likes, sin actualizaciones desde su creacion; se recomienda verificar la integridad de los pesos y la configuracion antes de cualquier uso.
-- El nombre "wisprbroke" sugiere una posible relacion con herramientas de voz, pero no hay evidencia documental que lo respalde.
+- Solo soporta inglés según la model card; no hay información sobre otros idiomas.
+- La model card es mínima y no documenta el dataset de entrenamiento, lo que impide evaluar sesgos y cobertura.
+- Riesgo de alucinación y de alteración semántica del contenido original al reescribir transcripciones; conviene revisar el resultado en usos críticos.
+- No se dispone de datos sobre longitud de contexto, por lo que transcripciones largas pueden requerir troceado.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el ajuste fino no está documentado en cuanto a condiciones adicionales.
+- Al ser un modelo de 0,6 B, su capacidad de razonamiento y comprensión es limitada frente a modelos mayores; es adecuado para tareas acotadas de reescritura, no para razonamiento complejo.
+- No hay evidencia de pruebas de seguridad ni de mitigaciones frente a contenido sensible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anmxlr/wisprbroke-qwen3-0.6B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- [Hugging Face: anmxlr/wisprbroke-qwen3-0.6B](https://huggingface.co/anmxlr/wisprbroke-qwen3-0.6B)
+- [Modelo base: Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)

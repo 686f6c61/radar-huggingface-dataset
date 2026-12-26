@@ -2,89 +2,89 @@
 
 ## Resumen
 
-`mradermacher/LFM3-1.7B-Hermessubagent-Finetune-GGUF` es un repositorio de cuantizaciones GGUF generado por mradermacher a partir del modelo base `user12814324/LFM3-1.7B-Hermessubagent-Finetune`. Se trata, por tanto, de una conversión de formato y no de un entrenamiento nuevo: el autor del repositorio aplica su pipeline habitual de cuantización estática (quantize_version 2, output_tensor_quantised 1, convert_type hf) sobre los pesos originales para hacerlos consumibles por llama.cpp y derivados.
+LFM3-1.7B-Hermessubagent-Finetune-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo LFM3-1.7B-Hermessubagent-Finetune, un ajuste fino de Liquid AI LFM3 de 1.728.801.600 parametros orientado a function calling, tool calling y uso como subagente dentro de sistemas de agentes. La cuantizacion la publica mradermacher, mientras que el modelo base ajustado lo firma user12814324.
 
-El modelo subyacente pertenece a la familia LFM3 (Liquid Foundation Models, tercera generación) con 1.700 millones de parámetros, y ha sido ajustado (finetune) con un conjunto de datos orientado a "Hermes subagent", es decir, a comportamientos de subagente dentro de un sistema Hermes. El interés práctico de este repositorio es disponer de versiones cuantizadas de un modelo pequeño de 1,7B pensado para despliegue local y para su uso como subagente en pipelines con orquestación.
+El ajuste se ha realizado sobre el dataset NousResearch/hermes-function-calling-v1, lo que explica la especializacion en invocacion de herramientas y conversaciones estructuradas con llamadas a funciones. El modelo esta etiquetado como conversacional y compatible con endpoints, y su licencia es lfm1.0.
 
-La información pública disponible es mínima: la model card solo documenta los parámetros de la conversión y la lista de cuantizaciones generadas. No se publican detalles sobre el dataset de finetune, hiperparámetros, licencia, idiomas ni evaluación, por lo que muchos campos de esta ficha quedan como "no disponible".
+Su relevancia practica radica en el tamano: con 1,7 mil millones de parametros y cuantizaciones desde 0,9 GB (Q2_K) hasta 3,6 GB (f16), puede desplegarse en GPU de consumo y en entornos de CPU con llama.cpp, lo que lo hace util como subagente economico en pipelines multi-agente que no requieren un modelo grande para elegir y formatear herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM3; arquitectura exacta no documentada en la información disponible) |
-| Parametros totales | 1,7B (según el identificador del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas) |
+| Arquitectura | No disponible (modelo base LFM3 de Liquid AI; arquitectura concreta no especificada en la informacion) |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (etiqueta `language: en`) |
+| Licencia | lfm1.0 (etiqueta `license: other`, con enlace a LICENSE) |
+| Formato de pesos | GGUF (cuantizado a partir de pesos Hugging Face del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base LFM3-1.7B en la documentación proporcionada. El identificador sugiere que pertenece a la familia LFM3 de modelos fundacionales de 1,7B parámetros, pero no se detalla si emplea transformer estándar, atención lineal, SSM o una arquitectura híbrida.
+No se dispone de detalles tecnicos sobre la arquitectura interna en la informacion proporcionada: no se especifica si LFM3 emplea transformer denso, atencion lineal, arquitectura hibrida u otra variante, ni el numero de capas o cabezas de atencion. Lo unico confirmado es que el modelo cuenta con 1.728.801.600 parametros y que se distribuye en formato GGUF, cuantizado por mradermacher a partir de `user12814324/LFM3-1.7B-Hermessubagent-Finetune`.
 
-Respecto al entrenamiento, el nombre del repositorio indica un finetune sobre LFM3-1.7B orientado a "Hermessubagent", presumiblemente un ajuste para actuar como subagente en el ecosistema Hermes. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similares. El repositorio GGUF en sí solo documenta la conversión: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`, con `skip_mmproj` vacío (lo que sugiere que no hay proyector multimodal que conservar).
+El ajuste fino se ha llevado a cabo sobre el dataset `NousResearch/hermes-function-calling-v1`, una coleccion orientada a llamadas a funciones y tool calling. No se informa del numero de tokens de entrenamiento, de la composicion del dataset, ni de si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales. Las cuantizaciones publicadas son estaticas, sin variantes ponderadas o imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generación de texto en el idioma o idiomas del modelo base (no documentados).
-- Comportamiento de subagente, según el nombre del finetune ("Hermessubagent"), orientado a tareas delegadas dentro de un sistema multiagente.
-- Razonamiento multi-paso y seguimiento de instrucciones, esperable en un finetune de tipo agente, aunque no hay evaluación publicada que lo confirme.
-- Tool calling / function calling: no disponible explícitamente en la documentación.
-- Capacidades multimodales: no disponibles (no se incluye `mmproj` en la conversión).
-- Capacidades multilingües: no disponibles.
+- Generacion de texto en ingles con formato conversacional.
+- Function calling y tool calling: el ajuste sobre `hermes-function-calling-v1` esta disenado para emitir llamadas estructuradas a herramientas.
+- Uso como subagente: la denominacion "subagent" sugiere su empleo como componente delegado dentro de orquestaciones de agentes.
+- Conversaciones multi-turno con rol de asistente, segun la etiqueta `conversational`.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Despliegue en entornos locales de inferencia via GGUF con llama.cpp y derivados.
+- Capacidades de razonamiento, codigo, matematicas o vision no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Subagente en pipelines Hermes: el modelo está ajustado específicamente para actuar como subagente, por lo que su uso natural es recibir subtareas delegadas de un agente orquestador y devolver resultados estructurados. Su tamaño de 1,7B permite ejecutarlo en paralelo con varios subagentes en una sola GPU.
-- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M o Q5_K_M el modelo cabe holgadamente en GPU de consumo, lo que permite prototipar flujos de agentes sin depender de la nube.
-- Automatización de tareas de texto cortas: clasificación, extracción de entidades, resúmenes breves o generación de respuestas en conversaciones de soporte, aprovechando su baja latencia en GGUF sobre llama.cpp.
-- Integración en aplicaciones de escritorio o edge: al distribuirse en GGUF, puede embeberse en herramientas locales (Ollama, LM Studio, llama.cpp) para asistentes offline sin conexión.
-- Evaluación comparativa de finetunes de agentes: útil como baseline cuantizado para medir el efecto del finetune Hermes subagent frente al LFM3-1.7B original en tareas de delegación.
-- Prototipado de sistemas multiagente en investigación: permite montar arquitecturas con un orquestador grande y varios subagentes LFM3-1.7B cuantizados en la misma máquina, reduciendo coste de inferencia.
+- Enrutado de herramientas en agentes multi-paso: el modelo selecciona y formatea la llamada a funcion adecuada en cada turno, delegando en un modelo mayor las respuestas complejas.
+- Asistente de automatizacion de flujos en local: integrado via llama.cpp en un servidor domestico, gestiona peticiones que requieren invocar scripts o APIs internas sin depender de la nube.
+- Subagente de bajo coste en pipelines RAG: recibe consultas acotadas, decide que funcion de recuperacion ejecutar y devuelve resultados estructurados al orquestador.
+- Prototipado rapido de aplicaciones de function calling: con cuantizaciones de 1,2 GB (Q4_K_M) puede cargarse en portatiles para validar esquemas de herramientas antes del despliegue en produccion.
+- Evaluacion comparativa de datasets de tool calling: sirve como referencia ajustada sobre Hermes para comprobar la calidad de otros modelos en la misma tarea.
+- Pruebas de integracion en CI: su tamano reducido permite cargarlo en runners con poca VRAM para validar contratos de llamadas a funciones en pruebas automatizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, para 1,7B parámetros):
-  - Q2_K: en torno a 1 GB de pesos.
-  - Q4_K_M: en torno a 1,1-1,3 GB de pesos.
-  - Q8_0: en torno a 1,8-2 GB de pesos.
-  - x-f16: en torno a 3,4 GB de pesos.
-  (Estimaciones basadas en el tamaño del modelo; no publicadas por el autor.)
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son válidas, aunque para 1,7B las consumer son suficientes.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU con 4 GB o más; incluso en CPU con llama.cpp a velocidad usable.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF) y TGI (conversión previa a safetensors).
+- Con cuantizacion Q4_K_M o Q4_K_S (1,2 GB de archivo), la VRAM necesaria para inferencia ronda los 2-3 GB incluyendo el contexto, aunque la cifra exacta no esta documentada.
+- Con Q8_0 (1,9 GB) o f16 (3,6 GB) los requisitos crecen proporcionalmente; se desconoce el consumo exacto con ventanas de contexto largas.
+- Cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4060, RTX 4070 o superiores; con Q4_K_M encaja en GPU de 4 GB.
+- Tambien es viable en CPU mediante llama.cpp, dado el tamano de las cuantizaciones (desde 0,9 GB en Q2_K).
+- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio, servidores GGUF); no se documenta soporte especifico de vLLM o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Hermessubagent-Finetune-GGUF | 1,7B | no disponible | no disponible | GGUF | Finetune para subagente Hermes, cuantizado por mradermacher |
-| LFM3-1.7B (base) | 1,7B | no disponible | no disponible | safetensors / GGUF | Modelo base sin finetune de subagente |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | safetensors / GGUF | Alternativa generalista de tamaño similar con licencia permisiva |
-| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community License | safetensors / GGUF | Alternativa de 1B con contexto largo y tool calling |
-
-La comparativa con Qwen2.5-1.5B y Llama-3.2-1B es orientativa: no hay benchmarks publicados del modelo LFM3 finetuneado que permitan una comparación cuantitativa.
+| LFM3-1.7B-Hermessubagent-Finetune-GGUF (este) | 1.728.801.600 | No disponible | lfm1.0 | GGUF | Ajustado sobre hermes-function-calling-v1 |
+| LFM3-1.7B-Hermessubagent-Finetune (base sin cuantizar) | 1.728.801.600 | No disponible | lfm1.0 | safetensors (Hugging Face) | Version de referencia del autor user12814324 |
+| Otros modelos de tool calling de ~1-2B | No disponible | No disponible | No disponible | No disponible | No se aportan datos comparativos en la informacion |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia; antes de uso comercial es imprescindible verificar la licencia del modelo base LFM3 y del finetune original en `user12814324/LFM3-1.7B-Hermessubagent-Finetune`.
-- No hay información sobre sesgos, idiomas soportados ni evaluación de calidad; el finetune podría degradar capacidades generales del modelo base.
-- Riesgo de alucinación inherente a modelos de 1,7B parámetros, especialmente en tareas de razonamiento complejo o con conocimiento factual.
-- La cuantización Q2_K y Q3_K reduce notablemente la calidad; para producción se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se incluye `mmproj`, por lo que no hay soporte multimodal en estas cuantizaciones.
-- El identificador del modelo base (`user12814324/...`) corresponde a un usuario genérico, lo que dificulta verificar la procedencia y el proceso de finetune.
+- Licencia lfm1.0 con enlace a `LICENSE`: es necesario revisar sus terminos antes de cualquier uso comercial, ya que puede imponer condiciones distintas a las licencias permisivas habituales.
+- El modelo esta etiquetado unicamente en ingles; su rendimiento en castellano no esta documentado y probablemente sea limitado.
+- Al ser un ajuste fino de 1,7B sobre un dataset de function calling, el riesgo de alucinacion en llamadas a herramientas (nombres de funcion inventados o argumentos mal formados) es relevante y debe validarse con esquemas estrictos.
+- No se documenta la longitud de contexto, por lo que no puede asumirse un soporte amplio en conversaciones largas o documentos extensos.
+- Las cuantizaciones Q2_K y Q3_K_S/M degradan la calidad; para aplicaciones criticas se recomienda Q4_K_M o superior.
+- No hay variantes imatrix/ponderadas publicadas, lo que puede afectar a la calidad relativa de cuants pequenos.
+- No se han publicado benchmarks que avalen el rendimiento real frente a otros modelos de la misma tarea.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/LFM3-1.7B-Hermessubagent-Finetune-GGUF
-- Modelo original (finetune): https://huggingface.co/user12814324/LFM3-1.7B-Hermessubagent-Finetune
-- Perfil del cuantizador: https://huggingface.co/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/LFM3-1.7B-Hermessubagent-Finetune-GGUF
+- Modelo base ajustado: https://huggingface.co/user12814324/LFM3-1.7B-Hermessubagent-Finetune
+- Dataset de entrenamiento: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#LFM3-1.7B-Hermessubagent-Finetune-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa responsable de la cuantizacion: https://www.nethype.de/

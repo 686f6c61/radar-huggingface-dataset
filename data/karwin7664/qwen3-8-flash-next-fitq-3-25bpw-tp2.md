@@ -2,91 +2,105 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2 es una cuantizacion de tercera generacion del modelo Qwen3.8-Flash-Next, publicada por el usuario karwin7664 mediante el formato FITQ 1.0 (Fewest-Instruction Trellis Quantization). El checkpoint resultante ocupa 106,78 GB en disco con una tasa efectiva de 3,25 bits por peso, y esta disenado para ejecutarse sobre dos GPU de 12 GiB (24 GiB totales), tomando como referencia dos NVIDIA GeForce RTX 3080 Ti con arquitectura Ampere (sm_86). El modelo base es un modelo multimodal de Qwen que procesa imagen y texto (pipeline image-text-to-text) y que, segun los metadatos de la cuantizacion, cuenta con 180.000 millones de parametros y una ventana de contexto objetivo de 256.000 tokens.
+Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2 es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization) del modelo Qwen/Qwen3.8-Flash-Next, publicado por el usuario karwin7664. El modelo base lo desarrolla el equipo Qwen (Alibaba) y el proceso de cuantizacion se ha realizado con la herramienta fitq-Volta sobre EPYC2 FITQ Model Factory, con verificacion de integridad SHA-256.
 
-La relevancia de esta ficha no esta en el modelo original, sino en la tecnica de compresion: FITQ 1.0 se presenta como un formato determinista y neutral respecto al hardware, de modo que un mismo fichero `.fitq` se ejecuta sin reconversion en runtimes CUDA (sm_80, sm_86, sm_89, sm_90, sm_100, sm_120) y Apple Metal. Esto permite que un modelo de 180.000 millones de parametros y contexto de 256k se sirva en hardware de consumo, aunque sea con offload hibrido a CPU y RAM.
+La cuantizacion reduce el modelo de 180.000 millones de parametros a un fichero de 106,78 GB con una tasa efectiva de 3,25 bits por peso, con el objetivo declarado de ejecutarse en un presupuesto de 2 x 12 GiB de VRAM (24 GiB totales) con contexto de 256k y KV en q8, tomando como referencia dos NVIDIA GeForce RTX 3080 Ti (sm_86). Es relevante porque el formato `.fitq` es hardware-neutral: el mismo fichero se ejecuta en CUDA sm_70+ y Apple Metal sin reconversion por arquitectura.
 
-Conviene subrayar que la model card advierte de que el presupuesto de VRAM solicitado no cabe integramente en GPU: incluso en 2 bits harian falta al menos 22,55 GiB por tarjeta, por lo que la cuantizacion se ha generado para un modo de offload hibrido GPU+CPU/RAM. Es, por tanto, un checkpoint orientado a experimentacion y despliegue con recursos limitados, no a inferencia de baja latencia en produccion.
+El pipeline declarado es image-text-to-text, por lo que hereda capacidades multimodales del modelo base. La model card advierte de que el presupuesto de 24 GiB no permite mantener pesos y KV simultaneamente en GPU: el modelo cuantizado esta disenado para offload hibrido GPU+CPU/RAM en modo automatico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next, multimodal imagen-texto) |
-| Parametros totales | 180.000 millones (segun la model card, "180.00B model") |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base Qwen/Qwen3.8-Flash-Next; detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 180.000 millones (180B) segun el plan de cuantizacion de fitq |
 | Parametros activos | no disponible |
-| Longitud de contexto | 256.000 tokens (objetivo de la cuantizacion) |
-| Tipos de cuantizacion | FITQ 1.0 (trellis quantization), 3,25 bits por peso; KV cache en q8 |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (heredada del modelo base) |
-| Formato de pesos | `.fitq` (formato propietario FITQ 1.0) |
+| Longitud de contexto | 256.000 tokens (256k) en este checkpoint cuantizado |
+| Tipos de cuantizacion | FITQ 1.0 trellis quantization, 3,25 bpw efectivos; KV cache en q8 |
+| Idiomas soportados | no disponibles |
+| Licencia | qwen-community-1.0 (licencia comunitaria de Qwen, heredada del modelo base) |
+| Formato de pesos | `.fitq` (FITQ 1.0, hardware-neutral); tamaño del repo 106,8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Qwen3.8-Flash-Next en la documentacion proporcionada: no se detalla si es un transformer denso, un MoE o una arquitectura hibrida, ni se especifican los datos de entrenamiento, el numero de tokens, la composicion del dataset o las fases de alineacion (RLHF, DPO). La unica informacion estructural disponible es que se trata de un modelo multimodal con pipeline image-text-to-text, es decir, capaz de tomar imagenes y texto como entrada.
+La informacion disponible corresponde al proceso de cuantizacion, no al entrenamiento del modelo base. El checkpoint deriva de Qwen/Qwen3.8-Flash-Next mediante FITQ 1.0 (Fewest-Instruction Trellis Quantization), una tecnica de cuantizacion trellis determinista con tasas de 3,25 bpw. El fichero `.fitq` se ejecuta de forma nativa en CUDA (`sm_70`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120`) y en Apple Metal sin reconversion especifica de arquitectura; solo el presupuesto de VRAM, el contexto (256k) y el tipo de KV (q8) determinan la asignacion de cuantizacion.
 
-La innovacion tecnica documentada pertenece a la cuantizacion, no al modelo: FITQ 1.0 aplica una cuantizacion trellis determinista que produce checkpoints neutrales respecto al hardware. Segun la model card, la asignacion de cuantizacion depende unicamente del presupuesto de VRAM, la longitud de contexto y el tipo de KV cache, no de la arquitectura de la GPU. El checkpoint fue generado en una maquina EPYC2 con tres Tesla V100 (sm_70) usando un fork publico de FITQ para Volta, y verificado con `fitq verify` (hash SHA-256 `3fcd387f3cea6906620da789...`).
+La conversion se realizo en EPYC2 con tres Tesla V100 (sm_70) usando el fork publico wjsghk7664/fitq-Volta, derivado de Morrowmake/fitq (Apache-2.0), con verificacion de integridad (`fitq verify PASS`, SHA-256 `3fcd387f3cea6906620da789...`). El plan de cuantizacion indica que un modelo de 180B con contexto de 262.144 tokens y KV q8 (2,00 GiB por tarjeta) no cabe completo en GPU con un presupuesto de 12 GiB por tarjeta (ni siquiera a 2 bits, que requeriria >= 22,55 GiB por tarjeta), por lo que el checkpoint se disena para offload hibrido GPU+CPU/RAM. No se dispone de informacion sobre tokens de entrenamiento, composicion del dataset ni si el modelo base uso RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el tag `conversational` del repositorio.
-- Procesamiento conjunto de imagen y texto (pipeline image-text-to-text), lo que habilita tareas de comprension visual y descripcion.
-- Contexto largo de hasta 256.000 tokens, adecuado para documentos extensos o historiales de conversacion prolongados.
-- Capacidades de razonamiento y codigo: no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline conversational).
+- Capacidades multimodales de entrada imagen+texto y salida de texto (pipeline image-text-to-text heredado del modelo base).
+- Contexto extendido de hasta 256.000 tokens, adecuado para documentos largos, repositorios de codigo y conversaciones prolongadas.
+- Capacidades de codigo, razonamiento y matematicas: presumibles en Qwen3.8-Flash-Next, pero no detalladas en la informacion proporcionada.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision o audio adicionales: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes intercaladas: el contexto de 256k tokens permite procesar informes, manuales o expedientes completos que combinan texto e imagenes en una sola pasada, sin necesidad de trocear el contenido.
-- Prototipado de asistentes multimodales en hardware de consumo: con dos RTX 3080 Ti (24 GiB) y offload hibrido a RAM, un equipo de investigacion puede experimentar con un modelo de 180.000 millones de parametros sin acceso a GPUs de centro de datos.
-- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como banco de pruebas para medir la perdida de calidad de FITQ 1.0 a 3,25 bpw frente al modelo original en tareas de vision y lenguaje.
-- Investigacion sobre degradacion por compresion agresiva: util para estudiar como afecta una tasa de 3,25 bits por peso a tareas de razonamiento y comprension visual en modelos de gran escala.
-- Despliegue en entornos con restricciones de VRAM: gracias al offload automatico a CPU/RAM, permite servir el modelo en estaciones de trabajo con 24 GiB de VRAM y RAM abundante, con latencias mayores pero funcionales.
-- Validacion de portabilidad entre plataformas: al ser un formato hardware-neutral, permite verificar que el mismo fichero funciona en Ampere, Ada, Hopper, Blackwell, Volta y Apple Metal sin reconversion, util para pipelines de distribucion de modelos.
+- Analisis documental multimodal en local: procesar documentos extensos con imagenes y texto (facturas, informes, PDF escaneados) gracias a los 256k tokens de contexto y al pipeline image-text-to-text, sin enviar datos a la nube.
+- Asistente de conversacion privado de larga duracion: mantener historiales multi-turno de cientos de miles de tokens con KV q8 para reducir el consumo de memoria en entornos de privacidad estricta.
+- Investigacion academica con presupuesto de GPU limitado: replicar experimentos de un modelo de 180B en dos RTX 3080 Ti o hardware equivalente, usando el offload hibrido GPU+CPU/RAM que la propia model card describe.
+- Evaluacion de formatos cuantizados: comparar FITQ 1.0 a 3,25 bpw frente a otros formatos (GGUF, AWQ) en calidad de salida y latencia, aprovechando la naturaleza hardware-neutral del fichero.
+- Despliegue en flotas heterogeneas: el mismo fichero `.fitq` sirve para V100, RTX 30/40/50, H100, B200 y Apple Metal, lo que simplifica la distribucion en organizaciones con GPUs mixtas.
+- Prototipado de pipelines RAG multilingues o de codigo: el contexto de 256k permite insertar bloques grandes de documentacion o codigo, siempre que la latencia por offload sea aceptable.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card solo reporta datos de cuantizacion: 3,25 bpw efectivos, tamaño del repositorio de 106,8 GB, verificacion de integridad PASS y una estimacion de 2,00 GiB por tarjeta para la KV cache q8 a 262.144 tokens para un usuario.
+
 ## Requisitos de hardware
 
-- VRAM estimada: 2 × 12 GiB (24 GiB totales) como presupuesto objetivo de la cuantizacion; KV cache en q8 con aproximadamente 2,00 GiB por tarjeta a 262.144 tokens y 1 usuario.
-- Advertencia del autor: el presupuesto de 24 GiB no permite mantener todos los pesos y el KV en GPU simultaneamente; incluso una cuantizacion de 2 bits requeriria al menos 22,55 GiB por tarjeta, por lo que este checkpoint esta pensado para offload hibrido GPU+CPU/RAM.
-- GPU de referencia: 2 × NVIDIA GeForce RTX 3080 Ti 12 GB (Ampere, sm_86).
-- Compatibilidad declarada: CUDA sm_70, sm_80, sm_86, sm_89, sm_90, sm_100 y sm_120, ademas de Apple Metal.
-- Cabe en GPU de consumo: si, en configuracion de dos tarjetas de 12 GiB con offload a RAM; no cabe integramente en una unica GPU de consumo.
-- Opciones de despliegue: runtime FITQ (libreria `fitq`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, dado que el formato `.fitq` es propietario.
-- Latencia y throughput: no disponibles en la informacion proporcionada; cabe esperar penalizacion por el offload a CPU/RAM.
+- VRAM objetivo declarada: 2 x 12 GiB (24 GiB totales), con referencia a dos NVIDIA GeForce RTX 3080 Ti (`sm_86`).
+- Con 24 GiB y contexto de 256k, el modelo NO cabe completo en GPU: el plan de cuantizacion indica offload hibrido GPU+CPU/RAM (incluso a 2 bits requeriria >= 22,55 GiB por tarjeta).
+- GPU recomendadas segun los forks Xceed: Ampere (A100, RTX 30, CMP 170HX), Ada (RTX 40, L40S, RTX 6000 Ada), Blackwell (B200, RTX 50, RTX PRO 6000, DGX Spark), Volta (V100, Titan V), Turing (RTX 2080 Ti, T4, Quadro RTX 6000/8000).
+- Si cabe en consumer GPU: si, en configuraciones con offload hibrido como 2 x RTX 3080 Ti 12GB; no en una unica GPU consumer de 24 GiB si se quiere el contexto completo de 256k.
+- Opciones de despliegue: motor de inferencia CUDAXceed (hub unificado) o sus forks por arquitectura (AmpereXceed, VoltaXceed, TuringXceed, AdaXceed, BlackwellXceed); soporte Apple Metal para el formato `.fitq`.
+- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2 | 180.000 M | 256k | `.fitq`, 3,25 bpw | qwen-community-1.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.8-Flash-Next (original) | 180.000 M | no disponible | safetensors (presumiblemente) | qwen-community-1.0 | Hugging Face |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-Flash-Next (modelo base) | 180B | no disponible | safetensors (presumible) | qwen-community-1.0 | referencia oficial |
+| Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2 | 180B | 256k | `.fitq` (3,25 bpw) | qwen-community-1.0 | este checkpoint |
+| Alternativas cuantizadas de terceros del mismo base | no disponible | no disponible | no disponible | no disponible | no localizadas en la informacion |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada, mas alla del propio modelo base.
+No se dispone de informacion sobre otros checkpoints cuantizados publicos del mismo modelo base ni sobre modelos comparables de la misma categoria para una comparativa numerica fiable.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva: 3,25 bits por peso implica una perdida de calidad no cuantificada en la model card; no se aportan evaluaciones que midan la degradacion respecto al modelo original.
-- No cabe integramente en GPU: requiere offload hibrido a CPU/RAM, lo que incrementa la latencia y exige RAM del sistema abundante (no cuantificada).
-- Formato propietario: `.fitq` no es compatible con los runtimes habituales (vLLM, llama.cpp, Ollama, TGI), lo que limita su integracion en pipelines estandar y crea dependencia del runtime FITQ.
-- Idiomas no declarados: no se especifica que lenguas soporta el modelo, por lo que no puede asumirse un rendimiento multilingue equilibrado.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en modelos multimodales cuantizados de forma agresiva este riesgo suele aumentar.
-- Sesgos: no documentados.
-- Licencia `qwen-community-1.0`: es una licencia "other" con terminos especificos que deben revisarse antes de cualquier uso comercial; la model card remite al fichero LICENSE sin resumir las restricciones.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, publicado por un usuario individual y no por Qwen; no hay evidencia de uso en produccion.
-- Fecha de publicacion futura (2026-12-13) en los metadatos, lo que conviene verificar antes de confiar en la trazabilidad del artefacto.
+- El uso de offload hibrido GPU+CPU/RAM implica latencias de decodificacion altas y un rendimiento dependiente del ancho de banda del bus PCIe y de la RAM del sistema.
+- Adjuntar 256k de contexto a un modelo de 180B con KV q8 exige reservar aproximadamente 2,00 GiB por tarjeta para un solo usuario; con mas usuarios concurrentes el presupuesto de memoria crece linealmente.
+- La cuantizacion a 3,25 bpw introduce degradacion de calidad frente al modelo base; no se han publicado metricas que cuantifiquen esta perdida.
+- Los idiomas soportados no se detallan en la informacion del repositorio; no se puede garantizar el rendimiento en castellano sin evaluacion propia.
+- La licencia `qwen-community-1.0` es comunitaria y no Apache-2.0 ni MIT; hay que revisar el fichero LICENSE para restricciones de uso comercial y redistribucion antes de producción.
+- El checkpoint es una derivacion de terceros (autor karwin7664) no verificada oficialmente por el equipo Qwen; apoyo el codigo de integridad de fitq, pero no resultados de calidad independientes.
+- Riesgo de alucinacion: corresponde al comportamiento del modelo base, no se han publicado evaluaciones en este checkpoint.
+- No se indica compatibilidad con herramientas estandar como vLLM o llama.cpp; el ecosistema fitq/CUDAXceed es el unico documentado.
+- El repo tiene 29 descargas y 0 likes, por lo que no existe validacion de la comunidad que respalde la reproducibilidad de resultados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/karwin7664/Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2
+- Repositorio en Hugging Face: https://huggingface.co/karwin7664/Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia en el repositorio: https://huggingface.co/karwin7664/Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2/blob/main/LICENSE
+- Sumas SHA-256: https://huggingface.co/karwin7664/Qwen3.8-Flash-Next-FITQ-3.25bpw-tp2/blob/main/SHA256SUMS.txt
+- CUDAXceed (hub de inferencia): https://github.com/wjsghk7664/CUDAXceed
+- Simulador interactivo de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Perfil en X: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- fitq-Volta (cuantizador FITQ para Volta): https://github.com/wjsghk7664/fitq-Volta
+- Morrowmake/fitq (proyecto original, Apache-2.0): https://github.com/Morrowmake/fitq
 - Especificacion del formato FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Repositorio FITQ (Apache-2.0): https://github.com/Morrowmake/fitq
-- Fork FITQ para Volta: https://github.com/wjsghk7664/fitq-Volta

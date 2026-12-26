@@ -2,87 +2,85 @@
 
 ## Resumen
 
-DexVerse_single_Joint_smolvla_full es un checkpoint de política robótica desarrollado por Dexverse-CSI, entrenado mediante ajuste fino completo de SmolVLA sobre las 60 celdas de manipulación diestra de un solo brazo del benchmark DexVerse (10 tareas x 6 manos derechas). El modelo resuelve el problema de control de manipulación diestra cross-embodiment: una única política debe operar con seis morfologías de mano distintas sin recibir el nombre de la mano en la instrucción, actuando en un espacio de acciones conjunto por articulación.
+DexVerse_single_Joint_smolvla_full es un checkpoint de politica visuomotora para manipulacion robotica diestra, desarrollado por Dexverse-CSI. Se trata de un ajuste fino completo de SmolVLA (Small Vision-Language-Action model) sobre el conjunto de datos DexVerse de un solo brazo, que abarca 60 celdas definidas como la combinacion de 10 tareas con 6 manos derechas distintas. El modelo actua directamente en espacio de articulaciones (joint space) y emplea un cabezal de accion basico con dos vistas de muneca simuladas.
 
-El checkpoint se distribuye en formato safetensors con 450.067.785 parámetros y un tamaño de repositorio de 0,9 GB. Está pensado para su uso con el ecosistema LeRobot (formato `pretrained_model`) e incluye estadísticas de normalización, espacio latente por mano y métricas de evaluación por celda. Su relevancia radica en que demuestra que una política VLA compacta (SmolVLA) puede generalizar entre morfologías de mano sin condicionamiento explícito de embodiment, alcanzando un 73,4 % de tasa de éxito agregada en el benchmark.
+El checkpoint tiene 450.067.785 parametros (aproximadamente 450 M) almacenados en formato safetensors, con un tamano de repositorio de 0,9 GB. Resuelve el problema de controlar manos roboticas heterogeneas con una unica politica entrenada de forma conjunta, sin incluir el nombre de la mano en la instruccion, lo que lo convierte en un ejemplo de aprendizaje cross-embodiment para manipulacion diestra.
 
-La información disponible no incluye datos sobre licencia, idiomas soportados ni detalles del dataset de preentrenamiento de SmolVLA; estos extremos se marcan como no disponibles a lo largo de la ficha.
+Su relevancia actual radica en que demuestra la viabilidad de una politica unica de SmolVLA completamente ajustada que cubre 60 configuraciones tarea-mano y alcanza una tasa de exito agregada del 73,4 % (2202 de 3000 episodios) sobre disposiciones iniciales nuevas no vistas durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (vision-language-action) con ajuste fino completo; cabeza de acción básica sobre acciones conjuntas por articulación |
+| Arquitectura | SmolVLA (politica vision-lenguaje-accion de tipo transformer) con cabezal de accion basico |
 | Parametros totales | 450.067.785 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (instrucciones en lenguaje natural; idioma no especificado) |
+| Idiomas soportados | no disponible (las instrucciones se proporcionan en lenguaje natural, pero no se documentan idiomas) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint LeRobot `pretrained_model`) |
+| Formato de pesos | safetensors (checkpoint de politica LeRobot `pretrained_model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolVLA, una arquitectura visión-lenguaje-acción que combina un codificador visual, un modelo de lenguaje y una cabeza de acción que produce comandos motores a partir de observaciones e instrucciones textuales. En este checkpoint se aplica ajuste fino completo (full fine-tuning) de todos los parámetros, con una cabeza de acción básica que emite acciones conjuntas propias de cada mano (cada mano utiliza sus propias articulaciones) y una entrada de muñeca simulada con escala x2.
+El modelo parte de SmolVLA, una arquitectura de politica visuomotora que combina representaciones visuales y de instruccion en lenguaje natural con un cabezal que predice acciones. En este checkpoint el cabezal de accion es basico y las acciones se expresan directamente en espacio de articulaciones de cada mano (la seccion "Hand space" indica "None: the policy acts directly in joint space"), sin abstraccion intermedia de pose o efector final. La entrada visual incorpora dos vistas de muneca simuladas y la instruccion de texto no incluye el nombre de la mano, de modo que la politica debe inferir la configuracion a partir de la observacion.
 
-El entrenamiento se realizó sobre las 60 celdas de DexVerse single-arm (10 tareas x 6 manos derechas), durante 20.000 pasos con batch global de 128 y semilla 42. La instrucción no incluye el nombre de la mano, de modo que la política debe inferir el comportamiento adecuado a partir de la observación y el contexto. El repositorio incluye estadísticas de normalización por tarea, escala de muñeca y estadísticas latentes del conjunto de entrenamiento, así como un espacio latente compartido por mano (`latent_space/<name>/{right,left}/`) en el que opera la política. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento consistio en un ajuste fino completo (full fine-tuning) sobre las 60 celdas del conjunto DexVerse single-arm (10 tareas x 6 manos derechas), durante 20.000 pasos con batch global de 128 y semilla 42. No se documenta el numero de tokens ni la composicion del dataset de preentrenamiento de SmolVLA, ni si se aplicaron tecnicas de RLHF o DPO. El repositorio incluye ficheros auxiliares relevantes: `settings.json`, `CONVENTION.md`, una carpeta `normalization/` con la normalizacion por tarea, la escala de muneca y las estadisticas latentes del conjunto de entrenamiento, y `eval/metrics.json` con los resultados por celda.
 
 ## Capacidades
 
-- Control de manipulación diestra de un solo brazo en 10 tareas del benchmark DexVerse.
-- Generalización cross-embodiment: una sola política para 6 morfologías de mano derecha sin condicionamiento explícito del nombre de la mano.
-- Emisión de acciones conjuntas por articulación en el espacio de cada mano.
-- Operación a partir de instrucciones en lenguaje natural combinadas con observaciones visuales (entrada visión-lenguaje-acción).
-- Integración con el ecosistema LeRobot mediante el formato `pretrained_model`.
-- Evaluación reproducible con métricas por celda incluidas en `eval/metrics.json`.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Generacion de acciones de manipulacion diestra en espacio de articulaciones para 6 manos derechas distintas y 10 tareas.
+- Control visuomotor a partir de dos vistas de muneca simuladas y una instruccion en lenguaje natural sin nombre de mano.
+- Generalizacion cross-embodiment: una sola politica compartida entre varias manos y tareas.
+- Ejecucion de politicas en bucle cerrado en simulacion (fisica GPU para la mayoria de tareas y fisica CPU para RotateKnob).
+- Integracion con el ecosistema LeRobot mediante el formato de checkpoint `pretrained_model`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, modo de pensamiento ni procesamiento de audio.
 
 ## Casos de uso
 
-- Evaluación comparativa de políticas cross-embodiment: el checkpoint sirve como línea base "Joint" para comparar políticas que comparten un único espacio de acciones frente a políticas específicas por mano en las 60 celdas de DexVerse.
-- Control de manos robóticas heterogéneas en un mismo pipeline: al no requerir el nombre de la mano en la instrucción, puede desplegarse sobre distintas morfologías de mano derecha sin reentrenamiento específico por embodiment.
-- Investigación en manipulación diestra: permite reproducir el resultado de 73,4 % de tasa de éxito con semilla 42 y layouts de inicio nuevos, sirviendo de referencia para estudiar transferencia entre morfologías.
-- Prototipado en simulación con física GPU/CPU: las tareas se evalúan en simulador (RotateKnob en física CPU, el resto en física GPU), lo que facilita experimentos de bajo coste antes de transferir a hardware.
-- Desarrollo de cabezas de acción alternativas: al incluir estadísticas de normalización y espacio latente, el checkpoint puede reutilizarse para entrenar cabezas de acción más complejas sobre el mismo backbone SmolVLA.
-- Integración en flujos LeRobot: el formato `pretrained_model` permite cargar la política directamente en pipelines de entrenamiento y evaluación de LeRobot para tareas de manipulación de un solo brazo.
+- Investigacion en aprendizaje cross-embodiment: usar el checkpoint como linea base agregada para comparar politicas entrenadas conjuntamente frente a politicas especificas por mano en las 60 celdas de DexVerse.
+- Evaluacion reproducible de manipulacion diestra: las disposiciones iniciales nuevas y compartidas entre politicas permiten comparar metodos bajo condiciones identicas usando `eval/metrics.json`.
+- Desarrollo de politicas para manos roboticas heterogeneas: sirve de punto de partida para ajustar una politica unica a nuevas morfologias sin reentrenar desde cero.
+- Simulacion de tareas de destreza con objeto articulado: la tarea RotateKnob, simulada con fisica CPU, permite validar el control fino de articulaciones en entornos de bajo coste computacional.
+- Prototipado de pipelines LeRobot: el checkpoint en formato `pretrained_model` con normalizacion incluida se puede cargar directamente en flujos de entrenamiento e inferencia de LeRobot.
+- Transferencia sim-a-real como linea base: al actuar en espacio de articulaciones, es adecuado para estudiar la brecha entre simulacion y robot fisico cuando se dispone de las mismas manos.
+- Estudio de ablaciones sobre representacion de acciones: al ser la variante "Joint", permite comparar frente a variantes de espacio de efector final o de espacio latente de mano.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Tasa de éxito |
+| Benchmark | Tasa de exito |
 |---|---|
 | DexVerse single, 60 celdas (50 episodios por celda, una ronda) | 2202/3000 (73,4 %) |
 
-Los layouts de inicio son nuevos (no coinciden con las demostraciones de entrenamiento) e idénticos para todas las políticas evaluadas. RotateKnob se simula con física en CPU y el resto de tareas con física en GPU; los límites de pasos por tarea están en `eval/metrics.json`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las disposiciones iniciales de evaluacion son nuevas (distintas de las demostraciones de entrenamiento) e identicas para todas las politicas; RotateKnob se simula con fisica CPU y el resto de tareas con fisica GPU; los limites de pasos por tarea estan en `eval/metrics.json`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 450 M de parámetros en safetensors y un repositorio de 0,9 GB, la inferencia en precisión nativa requiere del orden de 1-2 GB de VRAM para los pesos, más memoria para el codificador visual y el búfer de observaciones.
-- GPU recomendadas: no disponibles en la documentación; el entrenamiento se realizó con batch global 128 en 20.000 pasos, lo que sugiere GPUs de datacenter (A100/H100) para el ajuste fino.
-- Cabe en GPU de consumo: por el tamaño del checkpoint (450 M de parámetros), es plausible en GPUs de consumo con 8 GB o más de VRAM, aunque no se documenta oficialmente.
-- Opciones de despliegue: LeRobot (`pretrained_model`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a una política de acción robótica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 450 M de parametros en safetensors (0,9 GB de repositorio), la inferencia en precision completa requiere del orden de 1,8 GB solo para pesos en fp16, mas memoria para las dos vistas de muneca y el estado de la politica.
+- GPU recomendadas: no disponibles; el entrenamiento se realizo con batch global de 128 durante 20.000 pasos, sin documentar el hardware empleado.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 450 M de parametros, aunque no se documenta ninguna GPU concreta probada.
+- Opciones de despliegue: carga como checkpoint LeRobot `pretrained_model`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La evaluacion emplea fisica GPU para la mayoria de tareas y fisica CPU para RotateKnob.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DexVerse_single_Joint_smolvla_full | 450.067.785 | no disponible | 73,4 % SR en 60 celdas DexVerse | no disponible | Hugging Face (Dexverse-CSI) |
-| SmolVLA (base) | no disponible en la información | no disponible | no disponible | no disponible | no disponible |
-| Políticas específicas por mano (baselines DexVerse) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DexVerse_single_Joint_smolvla_full | 450.067.785 | no disponible | 73,4 % SR en 60 celdas DexVerse single | no disponible | Hugging Face (44 descargas) |
+| SmolVLA (base) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Otras variantes DexVerse (por mano) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas; los modelos comparables de la misma categoría (políticas VLA compactas para manipulación diestra) no están documentados en la ficha.
+No se dispone de datos de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede confirmarse el uso comercial ni la redistribución del checkpoint.
-- El resultado de 73,4 % corresponde a una única ronda de evaluación con 50 episodios por celda; no se reporta varianza ni intervalos de confianza.
-- La política está entrenada y evaluada en simulación (física GPU/CPU); no hay evidencia de transferencia a hardware real.
-- El alcance se limita a 10 tareas y 6 manos derechas de un solo brazo; no se documenta generalización a otras tareas, manos izquierdas ni brazos duales.
-- No se especifica el idioma de las instrucciones ni la composición del dataset de entrenamiento, lo que dificulta evaluar sesgos y cobertura lingüística.
-- Riesgo de alucinación no evaluado en el contexto de políticas de acción; el modelo no es un generador de texto general.
-- No se documentan requisitos de hardware, latencia ni throughput, lo que limita la planificación de despliegue en producción.
+- Sesgos conocidos: no documentados; el entrenamiento cubre unicamente manos derechas (6 manos) y 10 tareas del conjunto DexVerse, por lo que el comportamiento fuera de ese dominio no esta caracterizado.
+- Riesgo de alucinacion: no aplica en el sentido textual, pero la politica puede generar acciones invalidas o inestables ante observaciones fuera de distribucion; no se documenta tasa de fallo por tipo de error.
+- Limitaciones de contexto o idioma: no se documenta la longitud de contexto ni los idiomas soportados; las instrucciones de entrenamiento no incluyen el nombre de la mano, lo que puede limitar la capacidad de dirigir la politica a una mano concreta mediante texto.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial ni la redistribucion.
+- Caveats para produccion: el modelo esta entrenado y evaluado en simulacion (fisica GPU y CPU); no se aportan resultados de transferencia a robot fisico. La evaluacion se limita a una ronda de 50 episodios por celda. El checkpoint depende de los ficheros de normalizacion del repositorio, que deben cargarse junto con los pesos.
+- El repositorio tiene un uso muy limitado (44 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dexverse-CSI/DexVerse_single_Joint_smolvla_full
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

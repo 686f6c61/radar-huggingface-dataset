@@ -2,85 +2,95 @@
 
 ## Resumen
 
-`evidence-audit-timelens8b-pc-a05-s0` es un adaptador LoRA publicado por el usuario `iclropen` sobre el modelo base `TencentARC/TimeLens-8B`, un modelo multimodal de arquitectura Qwen3-VL orientado a la localización temporal de eventos en vídeo (video temporal grounding). El adaptador no es un modelo independiente: contiene únicamente 504 tensores LoRA aplicados a las capas del modelo de lenguaje, con un tamaño de repositorio de 0,2 GB. Su función es modificar el comportamiento del modelo base para que dependa de la evidencia visual real en lugar de explotar atajos espurios del conjunto de datos.
+`evidence-audit-timelens8b-pc-a05-s0` es un adaptador LoRA sobre el modelo base TimeLens-8B (familia Qwen3-VL, de TencentARC) desarrollado por el grupo de investigación de jinzijie-bupt. Acompana al articulo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*, aceptado en ICLR 2027, y su proposito es el grounding temporal de eventos en video bajo un regimen de entrenamiento "placebo-controlled". El adaptador se entrena especificamente para que las predicciones dependan de la evidencia visual real y no de sesgos o atajos del dataset (como la posicion temporal o el estilo del clip).
 
-El adaptador acompaña al artículo *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding* (envío a ICLR 2027, en revisión). El objetivo de entrenamiento combina supervisión limpia con un término de control de placebo: se edita el vídeo dentro del intervalo anotado (evidencia) y se aplica una edición emparejada fuera del intervalo (placebo), penalizando que la respuesta del modelo cambie ante el placebo. Se entrena sobre 2.400 pares de Charades-STA durante 300 pasos de optimización.
+El peso del adaptador es pequeno (el repositorio ocupa 0,2 GB) y se aplica unicamente a las capas del modelo de lenguaje del base de 8B parametros; el codificador visual no se modifica. La variante `pc-a05-s0` corresponde al objetivo placebo-controlled con alpha = 0,5 y semilla 0, entrenada sobre 2.400 pares del split de entrenamiento de Charades-STA en 300 pasos de optimizacion. Su relevancia actual esta en que aporta un metodo auditable para distinguir si un modelo de video grounding acierta por evidencia real o por artefactos del benchmark.
 
-Es relevante para investigadores que trabajen en robustez y fidelidad de modelos de vídeo: ofrece un punto de comparación reproducible (semilla 0, hiperparámetros documentados, scripts de auditoría) para medir si la precisión de un modelo de grounding se sostiene cuando se altera la evidencia visual. No está pensado como modelo de producción: es un artefacto de investigación con licencia `other` y sin datos de benchmarks públicos en la información disponible.
+La utilidad practica es acotada: se trata de un checkpoint de investigacion orientado a reproducir los experimentos del articulo y a realizar auditorias de evidencia, no de un modelo de proposito general listo para produccion sin evaluacion adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal Qwen3-VL (modelo base TimeLens-8B) |
-| Parametros totales | no disponible (el adaptador contiene 504 tensores LoRA; el base es de 8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite las de Qwen3-VL) |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (PEFT/LoRA; `adapter_model.safetensors`, 174.663.096 bytes) |
+| Arquitectura | Adaptador LoRA sobre Qwen3-VL 8B (modelo base TimeLens-8B), con LoRA en capas del LLM (q/k/v/o y gate/up/down) |
+| Parametros totales | No disponible (8B en el modelo base; tamano del adaptador no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-VL) |
+| Tipos de cuantizacion | No disponible (adaptador entrenado en bfloat16; puede combinarse con cuantizacion del base) |
+| Idiomas soportados | No disponibles |
+| Licencia | Other (licencia no estandar; consultar condiciones del autor) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
+| Modelo base | TencentARC/TimeLens-8B |
+| Configuracion LoRA | r=16, alpha=32, dropout 0,05 |
+| Hyperparametros de entrenamiento | lr=5e-6, 300 pasos, grad accum 8, semilla 0, alpha=0,5, beta=0,1 |
+| Framework recomendado | transformers >= 5.12.1, peft >= 0.19.1 |
+| Rol de transferencia | Language model only |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `TencentARC/TimeLens-8B`, que sigue la arquitectura Qwen3-VL y requiere `transformers` 5.x (probado con 5.12.1) y `peft` 0.19.1 o superior. El LoRA tiene rango 16, `lora_alpha` 32 y dropout 0,05, con módulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo de lenguaje. La entrada de vídeo se muestrea a 2 fps con un máximo de 768 fotogramas y parches de imagen de 16 píxeles; el orden de mensajes es vídeo primero y texto después.
+El adaptador se aplica sobre TimeLens-8B, que a su vez es un modelo de la familia Qwen3-VL (transformer multimodal con codificador visual y modelo de lenguaje). El adaptador LoRA congela el base y entrena matrices de bajo rango r=16 con alpha=32 sobre las proyecciones de atencion (q/k/v/o) y las proyecciones MLP (gate/up/down) del componente de lenguaje; el codificador visual permanece intacto. La inferencia requiere transformers 5.x, dado que Qwen3-VL no es compatible con versiones anteriores.
 
-El entrenamiento sigue el objetivo del artículo (sección 4): una pérdida NLL sobre la muestra limpia ponderada por alpha = 0,5, más términos de margen con escala beta = 0,1 sobre las respuestas a la edición de evidencia y al placebo, más un hinge sobre la caída de placebo con cota `d_O(trained) <= 1.25 d_O(reference) + 0.10` y peso 1,0. Los pesos de los operadores se agregan mediante Group-DRO. Se usan 2.400 pares de entrenamiento de Charades-STA, 300 pasos de optimización, learning rate 5e-6, acumulación de gradiente 8 y semilla 0. Los operadores de edición son swap, mask, blur, tshift y shuffle, dos por ejemplo. El entrenador es `code/27_papo_train_qcdro_v3seln_r5.py`.
+El entrenamiento emplea el objetivo placebo-controlled descrito en la seccion 4 del articulo: se conserva la verosimilitud de la respuesta (ponderada por alpha) y se anaden dos margenes por operador de edicion, exigiendo que la respuesta anotada sea mas probable sobre el video limpio y sobre un video con edicion placebo emparejada fuera del evento que sobre el video con el evento editado. Un termino hinge limita la caida bajo la edicion placebo a 1,25 x la caida de referencia + 0,10. Se usan cinco operadores de edicion (swap, mask, blur, tshift, shuffle), dos por ejemplo, con pesos por operador via Group-DRO. Datos: 2.400 pares del split de entrenamiento de Charades-STA. Entrada de video a 2 fps, maximo 768 frames, patch size 16, plantilla de prompt `timelens`. El entrenador es `code/27_papo_train_qcdro_v3seln_r5.py`.
 
 ## Capacidades
 
-- Localización temporal de eventos en vídeo (video temporal grounding): predice intervalos temporales a partir de una consulta en lenguaje natural.
-- Razonamiento sobre evidencia visual: el adaptador está entrenado para que la respuesta dependa del contenido dentro del intervalo anotado y no de señales espurias.
-- Robustez ante ediciones del vídeo: expuesto durante el entrenamiento a swap, mask, blur, tshift y shuffle.
-- Procesamiento multimodal vídeo-texto heredado del modelo base Qwen3-VL (comprensión de vídeo e imagen).
-- Carga mediante PEFT con verificación de integridad de tensores (el self-check del model card detecta desajustes de versión de `transformers`).
-- No se documentan tool calling, function calling, capacidades de agente ni modo thinking específicos del adaptador.
-- Capacidades multilingües: no disponible.
+- Grounding temporal de eventos en video: localiza intervalos temporales (inicio y fin) de acciones descritas en texto sobre clips de video.
+- Auditoria de evidencia: el objetivo de entrenamiento penaliza dependencias espurias, por lo que las predicciones deberian degradarse cuando se edita el evento real y mantenerse cuando se edita una region irrelevante (placebo).
+- Razonamiento multimodal sobre video, heredado del base Qwen3-VL (vision + lenguaje).
+- Evaluacion sobre Charades-STA, dataset de referencia para grounding temporal de acciones.
+- Integracion via PEFT/LoRA: carga no destructiva sobre el modelo base, sin duplicar los pesos completos.
+- No consta soporte explicito de tool calling, function calling, modo agente ni thinking mode en la model card; no disponible.
+- Soporte multilingue: no disponible (heredado del base, pero no documentado en el adaptador).
 
 ## Casos de uso
 
-- Auditoría de fidelidad de modelos de grounding: cargar el adaptador junto al base y ejecutar el script de auditoría de verosimilitud para medir cuánto cambia la predicción al editar la evidencia frente a un placebo emparejado.
-- Reproducción de resultados del artículo: los scripts aceptan `--model  --adapter <folder>` y permiten replicar las tablas 3, 6, 7, 10-14 y 18 con la configuración documentada.
-- Investigación en robustez de modelos de vídeo: comparar la precisión a 2 fps con decodificación greedy entre el base y el adaptador para aislar el efecto del objetivo placebo-controlado.
-- Desarrollo de métodos de entrenamiento: el adaptador sirve como referencia de implementación de la pérdida con márgenes, Group-DRO y cota de placebo para experimentos propios.
-- Evaluación de ataques de atajo: usar los operadores de edición (swap, mask, blur, tshift, shuffle) para construir conjuntos de prueba adversariales sobre Charades-STA.
-- Docencia y revisión por pares: artefacto reproducible con semilla, hiperparámetros y sumas de comprobación para verificar afirmaciones sobre dependencia de evidencia.
+- Evaluacion de evidencia en modelos de video grounding: se cargan el base y el adaptador, se ejecutan los scripts de auditoria del repositorio de codigo para medir la dependencia real de la evidencia frente a la exactitud estandar.
+- Reproduccion de resultados del articulo: el checkpoint aparece en las tablas 3, 6, 7, 10-14 y 18 y figuras 1, 2 y 4; se usa para validar las cifras publicadas.
+- Analisis de robustez frente a perturbaciones: aplicando los operadores de edicion (mask, blur, swap, tshift, shuffle) se cuantifica cuanto cae el rendimiento al destruir la evidencia visual.
+- Recuperacion de segmentos en pipelines de video: localizar un evento descrito en texto dentro de un clip largo; adecuado en investigacion por su baja dependencia de atajos del dataset, aunque el tamano del base (8B) condiciona el coste.
+- Deteccion de leakage o sesgos en datasets: comparar el comportamiento sobre ediciones placebo y ediciones del evento para diagnosticar si el benchmark premia senales espurias.
+- Punto de partida para fine-tuning adicional o comparacion de metodos: al ser un adaptador LoRA ligero (0,2 GB), se puede ensamblar rapidamente con el base para experimentos controlados de metodos de defesamiento de evidencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card referencia tablas y figuras del articulo (tablas 3, 6, 7, 10-14, 18 y figura 1, 2, 4, y tabla 24 en apendice F) pero no incluye sus valores.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,2 GB; el modelo base TimeLens-8B en bfloat16 requiere aproximadamente 16 GB solo para pesos, más memoria para activaciones y caché de vídeo.
-- GPU recomendadas para el base en precisión completa: A100 40/80 GB, H100 80 GB, L40S 48 GB.
-- En GPU de consumo: un base de 8B en bfloat16 no cabe con holgura en 24 GB (RTX 4090) si se procesan hasta 768 fotogramas a 2 fps; requiere cuantización o reducción del número de fotogramas.
-- Despliegue: el model card solo documenta carga con `transformers` 5.x y `peft`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y la integración de adaptadores PEFT en esos motores no está verificada para esta arquitectura.
+- VRAM estimada: el base TimeLens-8B en bfloat16 requiere aproximadamente 16 GB de VRAM para los pesos, mas memoria para el codificador visual, activaciones y frames de video procesados (2 fps, hasta 768 frames); no hay cifras oficiales para el adaptador, que es despreciable en memoria (0,2 GB).
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs consumer de 24 GB (RTX 4090, RTX 3090) con cuantizacion o ajustes de precision; no disponible la configuracion exacta validada por el autor.
+- Cabe en GPU consumer: probablemente si, en GPUs de 24 GB con cuantizacion del base; no hay confirmacion en la documentacion.
+- Opciones de despliegue: transformers >= 5.12.1 con peft >= 0.19.1 y qwen-vl-utils, segun la model card. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI para este adaptador.
 - Latencia y throughput: no disponible.
+- Nota adicional: el modelo base es Qwen3-VL y el adaptador solo toca el LLM, por lo que el coste dominante es el del base de 8B y el procesado de frames.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Modo | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evidence-audit-timelens8b-pc-a05-s0 | LoRA sobre base 8B | no disponible | Grounding temporal con control de placebo | other | Hugging Face (0 descargas) |
-| TencentARC/TimeLens-8B | 8B | no disponible | Grounding temporal en vídeo | no disponible en la informacion | Hugging Face (modelo base) |
-| Otros adaptadores del mismo autor (evidence-audit-*) | LoRA sobre el mismo base | no disponible | Variantes del mismo objetivo | other | Hugging Face |
+| evidence-audit-timelens8b-pc-a05-s0 | Adaptador LoRA sobre 8B | Adaptador PEFT (LLM only) | No disponible | Other | Hugging Face (iclropen y jinzijie-bupt) |
+| TencentARC/TimeLens-8B (base) | 8B | Modelo completo multimodal | No disponible | No disponible | Hugging Face |
+| TimeLens-8B sin adaptador | 8B | Modelo completo | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparado con alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada; la comparativa se limita a la relacion adaptador-base.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de investigación, no un modelo autónomo: sin el base `TencentARC/TimeLens-8B` no es funcional.
-- Licencia `other`: no se especifican términos de uso comercial; debe consultarse el repositorio antes de cualquier despliegue en producción.
-- Requiere `transformers` 5.x; con versiones 4.x la carga puede realizarse en silencio como no-op, como advierte el propio model card. El self-check incluido es obligatorio para verificar la integridad.
-- Entrenado exclusivamente sobre Charades-STA (2.400 pares, 300 pasos): la generalización a otros dominios de vídeo no está documentada.
-- Riesgo de alucinación inherente al modelo base; el adaptador no elimina los errores de grounding, solo modifica la dependencia de la evidencia.
-- Sin datos publicados de sesgos, idiomas soportados ni benchmarks en la información disponible.
-- El artículo asociado está en revisión (ICLR 2027); los resultados pueden cambiar tras la revisión por pares.
+- Sesgos conocidos: no documentados en la model card; el objetivo placebo-controlled busca reducir atajos, pero no se garantiza la ausencia de sesgos en datos de Charades-STA.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje y a la localizacion temporal; no se ofrecen tasas de falsos positivos.
+- Contexto e idioma: la longitud de contexto, los idiomas y el comportamiento fuera de Charades-STA no estan disponibles.
+- Restricciones de licencia: licencia "other"; antes de uso comercial hay que consultar las condiciones del modelo base TimeLens-8B y del adaptador.
+- Uso en produccion: es un checkpoint de investigacion vinculado a un articulo en revision ICLR 2027 (ahora aceptado y reatribuido a los autores), con evaluacion centrada en grounding temporal; no hay evidencia de robustez general.
+- Dependencias fragiles: requiere transformers 5.x (probado 5.12.1) y peft >= 0.19.1; versiones anteriores pueden fallar.
+- Entrenado sobre un subconjunto pequeno (2.400 pares) y 300 pasos, por lo que la generalizacion a otros dominios no esta verificada.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/iclropen/evidence-audit-timelens8b-pc-a05-s0
+- Hugging Face: https://huggingface.co/iclropen/evidence-audit-timelens8b-pc-a05-s0
+- Copia mantenida por los autores: https://huggingface.co/jinzijie-bupt/evidence-audit-timelens8b-pc-a05-s0
 - Modelo base: https://huggingface.co/TencentARC/TimeLens-8B
-- Repositorio de código y scripts de auditoría: https://huggingface.co/iclropen/evidence-audit-code
-- Artículo: *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*, ICLR 2027 submission (en revisión; sin enlace público en la información disponible).
+- Articulo: https://arxiv.org/abs/2611.30320
+- Codigo: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence
+- Models and data: https://huggingface.co/jinzijie-bupt
+- Project page: https://jinzijie-bupt.github.io/Accuracy-Is-Not-Evidence/
+- Repositorio de codigo/evaluacion: https://huggingface.co/iclropen/evidence-audit-code

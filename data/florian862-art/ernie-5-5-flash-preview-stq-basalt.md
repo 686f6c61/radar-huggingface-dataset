@@ -2,116 +2,104 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-STQ-Basalt es un empaquetado cuantizado del modelo base `baidu/ERNIE-5.5-Flash-Preview-BF16`, publicado por el usuario florian862-art. Se trata de una cuantización de tipo STQ (`PAIR1` v8) con codificación trellis estructurada sobre bloques de pesos rotados con Hadamard, asignación de bitrate mixto por experto y compensación de error sensible a activaciones. El resultado es un archivo de 108,51 GiB a 2,750 bits por peso (bpw), un 30,1 % más pequeño que el empaquetado oficial MXFP4 (155,27 GiB), pensado para ejecutarse en estaciones de trabajo con 128-192 GB de RAM y al menos 16 GB de VRAM.
+ERNIE-5.5-Flash-Preview-STQ-Basalt es una cuantización de precisión mixta (esquema STQ `PAIR1` v8 basado en trellis coding) del modelo MoE Baidu ERNIE-5.5-Flash-Preview en su versión BF16, publicada por el usuario `florian862-art` para el motor de inferencia Basalt. El pack ocupa 108,51 GiB (2,750 bits por peso) y está diseñado para ejecutarse en estaciones de trabajo con entre 128 y 192 GB de RAM y una GPU de al menos 16 GB de VRAM, sin recurrir a memoria de disco (0% de spill a NVMe).
 
-El modelo base es un MoE de la familia ERNIE de Baidu con 42 capas MoE y 21.504 expertos enrutados. El pack incluye además un drafter de decodificación especulativa DSpark de tres etapas (10,28 GiB), lo que permite acelerar la generación con un 99,4 % de aceptación estructural según el autor. La licencia declarada es Apache 2.0 y los idiomas soportados son inglés y chino, con etiqueta multilingual.
+El modelo base es un transformer de mezcla de expertos con 42 capas MoE y 21.504 expertos enrutados, sin tabla Engram/PLE. La cuantización se realizó directamente desde los pesos BF16 oficiales de Baidu, sin repacking intermedio de terceros, lo que evita el doble redondeo. La propuesta resulta relevante porque reduce el tamaño un 30,1% (46,8 GiB) frente al pack MXFP4 oficial de 155,27 GiB manteniendo una fidelidad medida de 1,090× en ratio de perplejidad sobre WikiText-2.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de clase 300B en hardware de escritorio de gama alta sin volcar a NVMe, algo que el empaquetado MXFP4 oficial no consigue en equipos de 128 GB. No obstante, requiere compilar el motor Basalt desde el PR #2335, que aún no está fusionado en la rama principal.
+El autor reporta 1.679 descargas y 4 likes en Hugging Face. Requiere compilar el motor Basalt desde el PR #2335, todavía no fusionado en la rama `main` upstream, lo que condiciona su adopción en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (42 capas MoE, 21.504 expertos enrutados) |
-| Parametros totales | no disponible (el autor lo describe como "clase 300B") |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ `PAIR1` v8, 2,750 bpw; tronco en Q8_0/BF16; expertos con bitrate mixto por experto |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | Formato nativo de Basalt (STQ-Trellis), no GGUF ni safetensors estándar |
-| Tamano del repositorio | 224,6 GB |
-| Tamano del archivo activo | 108,51 GiB (87,12 GiB expertos + tronco Q8_0/BF16 + 10,28 GiB drafter DSpark) |
-| Libreria | basalt |
-| Modelo base | baidu/ERNIE-5.5-Flash-Preview-BF16 |
-| Descargas / likes | 286 / 4 |
+| Arquitectura | Transformer MoE (mezcla de expertos), 42 capas MoE con 21.504 expertos enrutados |
+| Parametros totales | No disponible (tag "moe"; descripción de modelo "300B-class MoE") |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | STQ PAIR1 v8 (trellis coding con ranuras rotadas por Hadamard), 2,750 bpw; tronco Q8_0/BF16; drafter DSpark de 3 etapas |
+| Idiomas soportados | Inglés, chino, multilingüe |
+| Licencia | Apache 2.0 |
+| Formato de pesos | STQ-Basalt (formato nativo del motor Basalt) |
+
+Otros datos: tamaño del repositorio 224,6 GB; modelo base `baidu/ERNIE-5.5-Flash-Preview-BF16`; pipeline text-generation; librería `basalt`. Desglose de la cuantización reportado por el autor: 87,12 GiB en expertos enrutados, tronco en Q8_0/BF16 y 10,28 GiB en el drafter DSpark de 3 etapas.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 42 capas MoE y 21.504 expertos enrutados. El autor indica que ERNIE-5.5-Flash no emplea tabla Engram/PLE, por lo que el archivo de 108,51 GiB contiene el modelo activo completo. La cuantización se realizó directamente desde los pesos BF16 oficiales de Baidu, sin pasar por GGUF ni por pesos de expertos reempaquetados de terceros, evitando el doble redondeo que se produce al cuantizar desde 4 bits.
+Se trata de una cuantización de un transformer MoE propiedad de Baidu, según los tags del repo. El pack tiene 42 capas MoE y 21.504 expertos enrutados. El autor indica que, a diferencia de DeepSeek o Hy4, ERNIE-5.5-Flash no tiene tabla Engram/PLE, de modo que el fichero de 108,51 GiB contiene el modelo activo completo.
 
-La innovación técnica principal es el esquema STQ `PAIR1` v8: codificación trellis estructurada sobre bloques de pesos rotados con Hadamard, asignación de bitrate mixto por experto (más precisión en expertos de alto impacto, menos en expertos fríos) y compensación de error sensible a las activaciones. El pack incorpora además un drafter de decodificación especulativa DSpark de tres etapas, con un 99,4 % de aceptación estructural declarada por el autor. Los kernels de decodificación están optimizados a mano en CUDA y AVX2 para desempaquetar pesos al vuelo.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO.
+La cuantización se hizo desde cero desde los pesos BF16 oficiales con la infraestructura STQ: codificación trellis estructurada sobre tiles de pesos rotados con Hadamard, asignación de bits por experto (mayor precisión en expertos de alta influencia, menor en los fríos) y compensación de error dependiente de activaciones. Se incluye un drafter DSpark de 3 etapas para decodificación especulativa. Los detalles del entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino, con etiqueta multilingual.
-- Razonamiento y conversación multi-turno (el autor reporta evaluación en 36 conversaciones de código, razonamiento y chat).
-- Generación de código y tareas de razonamiento, según las métricas multi-dominio reportadas por el autor.
-- Decodificación especulativa nativa mediante el drafter DSpark incluido en el pack.
-- Ejecución en modo multi-GPU con `--gpu-mode peer` en el motor Basalt.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto autoregresiva en inglés, chino y otros idiomas (categoría multilingüe).
+- 21.504 expertos enrutados y 42 capas MoE, pensados para razonamiento, código y conversación.
+- Decodificación especulativa mediante el drafter DSpark de 3 etapas (aceptación estructural del 99,4% según el autor).
+- Ejecución multi-GPU con `--gpu-mode peer` y ranuras peer compactas en Basalt.
+- Análisis en long-context con estabilidad declarada (0 bucles severos de degeneración en 36 conversaciones de código, razonamiento y chat).
+- Tool calling, function calling y modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de clase 300B en estaciones de trabajo: el pack de 108,51 GiB cabe en equipos con 128-192 GB de RAM y 16 GB o más de VRAM sin volcar a disco, lo que permite ejecutar el modelo en local con latencia de producción.
-- Generación de texto en inglés y chino: adecuado para aplicaciones bilingües que requieran un modelo grande sin depender de API externa, aprovechando los dos idiomas declarados.
-- Servicio de chat y conversación multi-turno: el autor reporta 0,000016 de KLD mediana en 36 conversaciones de chat, razonamiento y código, lo que indica estabilidad en diálogos largos.
-- Despliegue con decodificación especulativa: el drafter DSpark incluido permite alcanzar 266 t/s en modo estructurado y 108 t/s en conversación y prosa según el autor, útil para servicios interactivos con requisitos de throughput.
-- Evaluación e investigación de cuantización: el pack sirve como referencia para estudiar el impacto de STQ `PAIR1` frente a MXFP4 en modelos MoE grandes, con métricas de PPL-ratio y KLD publicadas por el autor.
-- Pipelines de código y razonamiento: el autor reporta 93,58 % de Top-1 multi-dominio en 36 conversaciones de código, razonamiento y chat, lo que lo hace apto para asistentes de programación en local.
-- Estaciones de trabajo con múltiples GPU: el soporte `--gpu-mode peer` de Basalt permite repartir el modelo entre varias GPU para prefill rápido (3.039 t/s en estaciones de doble GPU según el autor).
+- Inferencia local de un MoE de clase 300B en estaciones de trabajo de 128–192 GB de RAM con una GPU de 16 GB o superior: el pack reducido a 108,51 GiB permite cargar el modelo completo sin spill a disco.
+- Asistencia de código y razonamiento en entornos de desarrollo con privacidad: el autor mide 93,58% de Top-1 multi-dominio y 0,000016 de KLD mediana en 36 conversaciones de código y chat.
+- Servicio multi-usuario con decodificación especulativa: las cifras de 266 t/s en modo estructurado y 108 t/s en conversación y prosa, junto con 3.039 t/s de prefill en estaciones dual-GPU, lo hacen viable para atender peticiones concurrentes cuando la componente de generación es crítica.
+- Procesado por lotes de documentación bilingüe inglés-chino en entornos sin Internet (por ejemplo, sectores regulados), apoyándose en la capacidad multilingüe del modelo base.
+- Sustitución del pack MXFP4 oficial en pipelines existentes de Basalt: libera 46,8 GiB de memoria, lo que reduce la presión sobre VRAM y placa al servir un modelo grande en equipos con menos RAM.
+- Investigación y evaluación reproducible de cuantización MoE: la publicación permite comparar perplejidad (1,090× WikiText-2) y precisión Top-1 frente a cuantizaciones escalares o de bloque (IQ, Q_K, MXFP4) a la misma tasa de bits.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| WikiText-2 PPL-Ratio | 1,090× | +0,086 nats, referencia independiente |
-| Multi-Domain Top-1 | 93,58 % | 36 conversaciones de código, razonamiento y chat |
-| KLD mediana | 0,000016 | Sobre las 36 conversaciones |
-| Bucles de degeneración severos | 0 | Según el autor |
-| Aceptación estructural DSpark | 99,4 % | Decodificación especulativa |
-| Throughput estructurado | 266 t/s | Según el autor |
-| Throughput conversación y prosa | 108 t/s | Según el autor |
-| Prefill | 3.039 t/s | Estaciones de doble GPU, según el autor |
+No se han publicado resultados de benchmarks en la información disponible. El autor refiere las siguientes métricas de fidelidad y velocidad:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Ratio de perplejidad WikiText-2 | 1,090× (+0,086 nats, referencia-independiente) |
+| Top-1 multi-dominio | 93,58% |
+| KLD mediana (36 conversaciones) | 0,000016 |
+| Bucles severos de degeneración | 0 |
+| Aceptación estructural DSpark | 99,4% |
+| Velocidad de decodificación | 266 t/s (estructurado) y 108 t/s (conversión/prosa) |
+| Prefill en estaciones dual-GPU | 3.039 t/s |
+
+No se informan resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: al menos 16 GB según el autor; el pack está dimensionado para 128-192 GB de RAM del sistema con 0 % de volcado a NVMe.
-- RAM del sistema: 128-192 GB recomendados; el archivo activo ocupa 108,51 GiB.
-- GPU recomendadas: no se especifican modelos concretos; el autor menciona estaciones de trabajo NVIDIA y modo multi-GPU con `--gpu-mode peer`.
-- Cabe en GPU de consumo: no disponible; el requisito de 16 GB de VRAM sugiere que una RTX 4090 (24 GB) podría alojar parte del modelo, pero no se confirma en la información.
-- Opciones de despliegue: motor Basalt compilado desde el PR #2335 (no fusionado en `main`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 266 t/s en modo estructurado, 108 t/s en conversación y prosa, 3.039 t/s de prefill en doble GPU, según el autor.
+- VRAM estimada: modelo completo de 108,51 GiB residente repartido entre RAM y GPU; la configuración de referencia exige 128–192 GB de RAM más una GPU de al menos 16 GB.
+- GPU recomendadas: estaciones de trabajo NVIDIA (configuración dual-GPU admitida con `--gpu-mode peer`). No se especifica A100, H100 ni RTX 4090 en la información disponible.
+- GPU de consumo: no se detalla compatibilidad con tarjetas de consumo; solo se indica el requisito mínimo de 16 GB de VRAM.
+- Opciones de despliegue: motor Basalt compilado desde el PR #2335 (aún no fusionado en `main`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato STQ.
+- Latencia y throughput: 266 t/s en modo estructurado, 108 t/s en conversación y prosa, 3.039 t/s de prefill en dual-GPU; 0% de spill a NVMe.
+- Almacenamiento: el repositorio ocupa 224,6 GB; el fichero de pesos, 108,51 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disposicion |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-STQ-Basalt (este) | MoE clase 300B (42 capas, 21.504 expertos) | no disponible | STQ `PAIR1` v8, 2,750 bpw, 108,51 GiB | Apache 2.0 | HF, requiere Basalt PR #2335 |
-| ERNIE-5.5-Flash-Preview-BF16 (base) | MoE clase 300B | no disponible | BF16 | Apache 2.0 | HF (baidu) |
-| ERNIE-5.5-Flash-Preview MXFP4 (oficial) | MoE clase 300B | no disponible | MXFP4, 155,27 GiB | Apache 2.0 | HF (oficial) |
+| ERNIE-5.5-Flash-Preview-STQ-Basalt | MoE de clase 300B (total no disponible) | No disponible | 2,750 bpw STQ, 108,51 GiB | Apache 2.0 | Pack para Basalt (PR #2335) |
+| ERNIE-5.5-Flash-Preview MXFP4 | MoE de clase 300B (total no disponible) | No disponible | MXFP4, 155,27 GiB | Apache 2.0 | Pack oficial |
+| ERNIE-5.5-Flash-Preview BF16 | MoE de clase 300B (total no disponible) | No disponible | BF16 | Apache 2.0 | Pesos oficiales de Baidu |
+| DeepSeek / Hy4 | No disponible | No disponible | No disponible | No disponible | Mencionados solo como referencia arquitectónica |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
+La única comparación con datos concretos es de tamaño y fidelidad: la STQ es 46,8 GiB más pequeña que el MXFP4 (un 30,1%) y mantiene un ratio de perplejidad de 1,090×.
 
 ## Limitaciones y advertencias
 
-- El motor Basalt necesario para ejecutar este pack está implementado en el PR #2335, que no está fusionado en la rama principal; es obligatorio compilar desde ese PR.
-- El formato de pesos es propietario de Basalt (STQ-Trellis), no compatible con GGUF, llama.cpp, Ollama, vLLM ni TGI.
-- Los benchmarks reportados (PPL-Ratio, Top-1 multi-dominio, KLD, throughput) son mediciones del autor, no evaluaciones independientes.
-- El requisito de 128-192 GB de RAM excluye su uso en equipos de consumo convencionales.
-- La longitud de contexto no está documentada en la información disponible.
-- Solo se declaran inglés y chino; el rendimiento en otros idiomas no está verificado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Baidu y conviene verificar los términos del modelo original.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- El número de descargas (286) y likes (4) es bajo, lo que limita la validación comunitaria del pack.
+- Requiere compilar el motor Basalt desde el PR #2335 (`ernie55` STQ-Trellis); no está soportado en la rama `main` upstream, por lo que no ejecuta de forma out-of-the-box.
+- Licencia Apache 2.0, que permite uso comercial, pero el modelo base está etiquetado con `base_model_relation: quantized` y la información no detalla restricciones propias de Baidu sobre derivados.
+- El rendimiento medido lo reporta el propio autor del pack; no hay evaluación independiente ni benchmarks estándar (MMLU, HumanEval, GSM8K).
+- Riesgo de alucinación inherente a un MoE grande; no se han publicado evaluaciones de seguridad ni de sesgo del modelo base en la información disponible.
+- Idiomas declarados: inglés y chino, con la etiqueta genérica multilingüe; no hay datos de calidad para español.
+- Longitud de contexto no disponible; las métricas reportadas sobre estabilidad en long-context se restringen a 36 conversaciones.
+- La asignación de bits por experto y la calibración influyen en la calidad real; el propio autor advierte de que no deben compararse packs por `bpw` aislado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-STQ-Basalt
-- Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
-- Perfil del autor: https://huggingface.co/florian862-art
+- Modelo en Hugging Face: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-STQ-Basalt
+- Modelo base BF16: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
+- Autor: https://huggingface.co/florian862-art
+- PR de integración en Basalt: https://github.com/jesdga95/basalt/pull/2335
 - Repositorio Basalt: https://github.com/jesdga95/basalt
-- PR #2335 (soporte ERNIE-5.5 STQ-Trellis): https://github.com/jesdga95/basalt/pull/2335
-- PR #1793: https://github.com/jesdga95/basalt/pull/1793
-- PR #1887: https://github.com/jesdga95/basalt/pull/1887
-- PR #2215: https://github.com/jesdga95/basalt/pull/2215
-- PR #2422: https://github.com/jesdga95/basalt/pull/2422
-- Contribuciones del autor: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
+- PR relacionados: https://github.com/jesdga95/basalt/pull/1793 , https://github.com/jesdga95/basalt/pull/1887 , https://github.com/jesdga95/basalt/pull/2215 , https://github.com/jesdga95/basalt/pull/2422
 - Licencia: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-STQ-Basalt/blob/main/LICENSE
-- Ko-fi del autor: https://ko-fi.com/florian862art
+- Donativos: https://ko-fi.com/florian862art

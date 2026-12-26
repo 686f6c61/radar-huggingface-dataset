@@ -5,7 +5,7 @@
   "author": "Slomin",
   "url": "https://huggingface.co/Slomin/Qwen4-35B-A3B-Potato-Ternary",
   "created_at": "2026-12-14T12:07:27.000Z",
-  "updated_at": "2026-12-14T22:59:37.000Z",
+  "updated_at": "2026-12-25T14:53:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1052,
+  "downloads_30d": 1092,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",

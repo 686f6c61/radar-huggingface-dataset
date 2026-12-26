@@ -2,54 +2,50 @@
 
 ## Resumen
 
-Themis-3B-FP32-GGUF es la version cuantizada en formato GGUF del modelo Themis-3B-FP32, publicado por el usuario mradermacher a partir del modelo base TitleOS/Themis-3B-FP32. Se trata de un modelo de 3.402.836.480 parametros (aproximadamente 3,4 mil millones) orientado a tareas auxiliares dentro de un ecosistema de agentes denominado "hermes-agent", concretamente a la sumarizacion de titulos y a la aprobacion de comandos. El modelo esta etiquetado como conversacional y compatible con endpoints.
+Themis-3B-FP32-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo base TitleOS/Themis-3B-FP32, publicada por mradermacher. El modelo original es un transformer de 3.402.836.480 parametros etiquetado por su autor con los roles de "hermes-agent", "auxiliary", "title-summarization" y "command-approval", lo que apunta a un uso como modelo auxiliar dentro de un agente basado en Hermes, encargado de tareas ligeras como resumir titulos o aprobar comandos.
 
-La relevancia de esta publicacion radica en que ofrece una bateria de cuantizaciones GGUF (desde Q2_K hasta f16) que permiten ejecutar un modelo de 3,4B en hardware de consumo, algo especialmente util para despliegues de agentes ligeros que necesitan componentes auxiliares de bajo coste. El repositorio ocupa 30,6 GB en total, aunque cada archivo individual de cuantizacion es mucho menor (entre 1,5 GB y 6,9 GB).
+La relevancia de esta publicacion es practica: ofrece 12 variantes GGUF desde Q2_K (1,5 GB) hasta f16 (6,9 GB), lo que permite ejecutar un modelo de 3B parametros en hardware de consumo mediante llama.cpp, Ollama u otros runtimes compatibles con GGUF. La model card del cuantizador no documenta arquitectura, contexto, datos de entrenamiento ni benchmarks del modelo base, por lo que esta ficha se limita a los datos verificables del repositorio.
 
-La model card del cuantizador es escasa en detalles tecnicos: no documenta la arquitectura interna, la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks. Toda la informacion disponible proviene de los metadatos del Hub y de la propia model card, por lo que muchos campos de esta ficha quedan marcados como "no disponible".
+Toda la informacion disponible proviene de los metadatos del Hub y de la model card de mradermacher; los apartados tecnicos no cubiertos se marcan explicitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 3.402.836.480 (~3,4B) |
+| Arquitectura | Transformer (no se detalla variante en la informacion disponible) |
+| Parametros totales | 3.402.836.480 (aproximadamente 3,4B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | other |
-| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors en el modelo base |
-| Modelo base | TitleOS/Themis-3B-FP32 |
-| Tamano del repositorio | 30,6 GB |
-| Libreria | transformers |
-| Etiquetas | hermes-agent, hermes, auxiliary, title-summarization, command-approval |
+| Formato de pesos | GGUF (modelo base en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base TitleOS/Themis-3B-FP32: la model card del cuantizador no menciona si se trata de un transformer denso, un MoE o una arquitectura hibrida, ni detalla el numero de capas, dimensiones de atencion o mecanismos de atencion empleados. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del dataset) ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura interna del modelo base TitleOS/Themis-3B-FP32 en la documentacion disponible: no consta si es un transformer denso estandar, la atencion que utiliza, ni el numero de capas o dimensiones ocultas. Los metadatos del Hub confirman un total de 3.402.836.480 parametros y el uso de la libreria transformers para el modelo base.
 
-Lo unico que se puede inferir de las etiquetas es su proposito funcional: el modelo esta disenado como componente auxiliar ("auxiliary") dentro de un sistema de agentes llamado Hermes, con dos tareas declaradas explicitamente: sumarizacion de titulos ("title-summarization") y aprobacion de comandos ("command-approval"). La cuantizacion GGUF se ha realizado con el formato de salida de mradermacher (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1), y el autor indica que no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. La unica informacion de proposito son las etiquetas del autor ("hermes-agent", "hermes", "auxiliary", "title-summarization", "command-approval"), que sugieren un ajuste orientado a tareas auxiliares de un agente Hermes. La publicacion de mradermacher es una cuantizacion estatica del modelo base, sin modificaciones de arquitectura ni reentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del Hub.
-- Sumarizacion de titulos: tarea declarada explicitamente en las etiquetas del modelo.
-- Aprobacion de comandos: tarea declarada explicitamente, orientada a validar o autorizar comandos dentro de un flujo de agente.
-- Integracion en sistemas de agentes del ecosistema Hermes ("hermes-agent", "hermes").
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y agentes autonomos: no disponible como capacidad documentada, aunque las etiquetas sugieren uso como componente auxiliar de agentes.
-- Capacidades multilingues: solo ingles ("en").
+- Generacion de texto conversacional (etiqueta "conversational" en el Hub).
+- Tareas auxiliares de agente segun las etiquetas del autor: resumen de titulos ("title-summarization") y aprobacion de comandos ("command-approval").
+- Integracion en flujos de un agente Hermes como modelo auxiliar.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Razonamiento multi-paso y uso como agente autonomo: no disponible.
+- Capacidades multilingues: solo ingles declarado ("en").
 - Vision, audio o modo de razonamiento explicito: no disponible.
 
 ## Casos de uso
 
-- Sumarizacion automatica de titulos en pipelines de agentes: el modelo puede generar titulos concisos para conversaciones, documentos o registros de actividad dentro de un sistema Hermes, aprovechando su etiqueta "title-summarization" y su naturaleza conversacional.
-- Aprobacion de comandos en entornos de agente: puede actuar como filtro previo que valide si un comando propuesto por un agente es aceptable antes de ejecutarlo, gracias a su etiqueta "command-approval".
-- Componente auxiliar de bajo coste en arquitecturas multi-modelo: al ser un modelo de 3,4B cuantizado a 2,1-2,5 GB (Q4_K_S/Q4_K_M), puede desplegarse junto a un modelo principal mas grande para tareas ligeras sin competir por VRAM.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (2,1 GB) y Q4_K_M (2,2 GB) caben en GPUs consumer de 4-8 GB de VRAM, lo que permite ejecutar el modelo en portatiles o estaciones de trabajo modestas mediante llama.cpp u Ollama.
-- Prototipado rapido de agentes en local: para desarrolladores que quieran probar flujos de agente con un componente auxiliar ligero antes de escalar a modelos mayores.
-- Clasificacion y enrutamiento de comandos en pipelines de CI/CD: el modelo podria evaluar comandos generados por otros sistemas y decidir si requieren aprobacion humana o pueden ejecutarse automaticamente, siempre que se valide su comportamiento en produccion.
+- Resumen de titulos en pipelines de agentes: el modelo esta etiquetado especificamente para "title-summarization", por lo que encaja como paso intermedio que condensa titulos o encabezados antes de pasarlos al modelo principal del agente.
+- Aprobacion de comandos en agentes Hermes: la etiqueta "command-approval" indica que puede usarse como filtro ligero que valida o rechaza comandos generados por otro modelo antes de ejecutarlos, con un coste de inferencia minimo al ser 3B.
+- Clasificacion y enrutado auxiliar: al ser un modelo pequeno, puede actuar como clasificador que decide que herramienta o rama de un agente debe activarse, reduciendo llamadas al modelo grande.
+- Ejecucion local en estaciones de trabajo sin GPU: las variantes Q4_K_S (2,1 GB) y Q4_K_M (2,2 GB) caben en CPU con llama.cpp u Ollama, utiles para prototipos y pruebas de agentes en local.
+- Despliegue en entornos con VRAM limitada: la cuantizacion Q8_0 (3,7 GB) o Q6_K (2,9 GB) permite servir el modelo en GPUs de gama media para tareas auxiliares de baja latencia.
+- Evaluacion y sustitucion rapida de modelos en cadenas de agentes: el conjunto de 12 cuantizaciones facilita comparar calidad frente a tamano en un mismo modelo antes de fijar la variante en produccion.
+- Generacion conversacional en ingles de proposito general: la etiqueta "conversational" lo habilita para dialogos simples, aunque sin datos de calidad publicados.
 
 ## Benchmarks y rendimiento
 
@@ -57,54 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin contar KV cache):
-  - Q2_K: ~1,5 GB
-  - Q3_K_S: ~1,7 GB
-  - Q3_K_M: ~1,8 GB
-  - Q3_K_L: ~2,0 GB
-  - IQ4_XS: ~2,0 GB
-  - Q4_K_S: ~2,1 GB (recomendado por el autor: "fast, recommended")
-  - Q4_K_M: ~2,2 GB (recomendado por el autor: "fast, recommended")
-  - Q5_K_S / Q5_K_M: ~2,5 GB
-  - Q6_K: ~2,9 GB ("very good quality")
-  - Q8_0: ~3,7 GB ("fast, best quality")
-  - f16: ~6,9 GB ("16 bpw, overkill")
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, las cuantizaciones Q4 caben en GPUs consumer de 4-8 GB (por ejemplo, RTX 3050, RTX 4060, RTX 3060); las cuantizaciones Q8_0 y f16 requieren GPUs de 8 GB o superiores.
-- Cabe en GPU consumer: si, practicamente todas las cuantizaciones Q2 a Q5 caben en GPUs de 4 GB o mas; Q8_0 y f16 requieren 8 GB o mas.
-- Opciones de despliegue: llama.cpp y Ollama son los entornos naturales para GGUF; el modelo tambien declara compatibilidad con endpoints ("endpoints_compatible") y la libreria transformers para el modelo base en safetensors.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun la cuantizacion (solo pesos, sin overhead de contexto): Q2_K 1,5 GB; Q3_K_S 1,7 GB; Q3_K_M 1,8 GB; Q3_K_L 2,0 GB; IQ4_XS 2,0 GB; Q4_K_S 2,1 GB; Q4_K_M 2,2 GB; Q5_K_S 2,5 GB; Q5_K_M 2,5 GB; Q6_K 2,9 GB; Q8_0 3,7 GB; f16 6,9 GB.
+- Cabe en GPU de consumo: si. Con Q4_K_M (2,2 GB) encaja holgadamente en GPUs de 4-6 GB como RTX 3050, RTX 4060 o GTX 1660; con Q8_0 (3,7 GB) en GPUs de 6-8 GB (RTX 3060, RTX 4060 Ti); la variante f16 (6,9 GB) requiere 8-10 GB (RTX 3070, RTX 4070).
+- GPUs de datacenter (A100, H100): sobredimensionadas para un modelo de 3,4B; solo tendrian sentido en despliegues masivos con batching.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base admite transformers. TGI y vLLM no consumen GGUF de forma nativa para este caso.
+- Latencia y throughput: no disponibles (no se publican mediciones).
+- Nota: el repositorio pesa 30,6 GB porque incluye todas las variantes; para descargar una sola cuantizacion hay que solicitar el archivo concreto.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria, ya que no se conocen benchmarks ni especificaciones de arquitectura del modelo base. Como referencia estructural, se puede comparar con otros modelos de ~3B en formato GGUF:
+No se dispone de datos de rendimiento ni de especificaciones de contexto del modelo base que permitan una comparativa rigurosa con alternativas de 3B en la informacion proporcionada. A continuacion se compara solo lo verificable en el repositorio.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Datos de benchmarks |
 |---|---|---|---|---|---|
-| Themis-3B-FP32-GGUF | ~3,4B | no disponible | other | GGUF | Cuantizaciones Q2_K a f16; orientado a tareas auxiliares de agente |
-| Alternativas de ~3B en GGUF | ~3B | no disponible | variable | GGUF | No disponible en la informacion proporcionada |
-
-No se identifican en la informacion proporcionada modelos comparables concretos con los que contrastar rendimiento, contexto o licencia.
+| Themis-3B-FP32-GGUF (este) | 3,4B | no disponible | other | GGUF (12 cuantizaciones) | no disponible |
+| Themis-3B-FP32 (base) | 3,4B | no disponible | other | transformers/safetensors | no disponible |
+| Alternativas 3B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": no se especifican los terminos exactos, por lo que es imprescindible revisar la licencia del modelo base TitleOS/Themis-3B-FP32 antes de cualquier uso comercial.
-- Solo soporta ingles ("en"); no hay evidencia de capacidades multilingues.
-- No se documenta la longitud de contexto, lo que impide planificar despliegues que requieran ventanas largas.
-- No hay benchmarks publicados: el rendimiento real en las tareas declaradas (sumarizacion de titulos, aprobacion de comandos) no esta verificado.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; al no haber datos de alineacion (RLHF/DPO) documentados, no se puede evaluar su mitigacion.
-- El modelo esta disenado como componente auxiliar, no como modelo generalista de proposito general; usarlo fuera de ese rol puede dar resultados pobres.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y sin validacion comunitaria.
-- Las cuantizaciones Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad ("lower quality" en Q3_K_M); para produccion se recomienda Q4_K_S o superior.
-- No hay cuantizaciones ponderadas/imatrix disponibles, segun indica el autor.
-- El modelo base esta en FP32 (segun el nombre), lo que sugiere que la version original es pesada; las cuantizaciones GGUF son la via practica de despliegue.
+- Informacion tecnica incompleta: no se documentan contexto, arquitectura interna, datos de entrenamiento ni benchmarks, lo que impide estimar su calidad frente a otros modelos.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta garantizado.
+- Licencia "other": no se especifican los terminos concretos; es necesario revisar la licencia del modelo base TitleOS/Themis-3B-FP32 antes de cualquier uso comercial.
+- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas.
+- Sesgos: desconocidos, al no haber informacion sobre el dataset de entrenamiento.
+- Uso previsto limitado: las etiquetas indican tareas auxiliares ("title-summarization", "command-approval"); no hay evidencia de que sea adecuado como modelo generalista o para razonamiento complejo.
+- Variantes de baja precision: Q2_K y Q3_K_M estan marcadas por el cuantizador con advertencias de calidad inferior (Q3_K_M como "lower quality"); para produccion se recomiendan Q4_K_S, Q4_K_M, Q6_K u Q8_0.
+- Sin datos de latencia ni throughput, la planificacion de capacidad en produccion requerira mediciones propias.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Themis-3B-FP32-GGUF
 - Modelo base: https://huggingface.co/TitleOS/Themis-3B-FP32
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Themis-3B-FP32-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Variantes con imatrix (weighted quants): https://huggingface.co/mradermacher/Themis-3B-FP32-i1-GGUF
+- Pagina de descarga y vision general del autor: https://hf.tst.eu/model#Themis-3B-FP32-GGUF
+- Preguntas frecuentes y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad por tipo de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

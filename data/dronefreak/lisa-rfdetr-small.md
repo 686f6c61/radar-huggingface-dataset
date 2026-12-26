@@ -2,67 +2,85 @@
 
 ## Resumen
 
-`dronefreak/lisa-rfdetr-small` es un detector de objetos especializado en semaforos de trafico, obtenido mediante fine-tuning del modelo base `Roboflow/rf-detr-small` sobre el conjunto de datos LISA Traffic Lights. Lo desarrolla el autor independiente dronefreak en el marco de DetectionBench, un framework cuyo objetivo es benchmarkear detectores modernos con recetas de entrenamiento y metricas de evaluacion identicas, de forma reproducible, sobre multiples datasets del mundo real. El modelo resuelve una tarea acotada pero critica en vision por computador aplicada: la deteccion y clasificacion de estados de semaforo (go, stop, warning y sus variantes direccionales) en imagenes de trafico urbano.
+lisa-rfdetr-small es un modelo de deteccion de objetos especializado en semaforos, obtenido mediante fine-tuning del detector en tiempo real RF-DETR Small (Roboflow) sobre el conjunto de datos LISA Traffic Lights. Lo publica el usuario dronefreak dentro de su proyecto DetectionBench, una receta comun de entrenamiento y evaluacion que permite comparar familias de detectores (RF-DETR, YOLOv8, YOLO11, YOLO26) sobre el mismo dataset.
 
-Tecnicamente es un transformer de deteccion (familia DETR, variante RF-DETR de Roboflow) con 31,8 millones de parametros totales, distribuido en formato safetensors y con pesos tambien en `.pth` para su carga mediante la libreria `rfdetr`. Su relevancia actual radica en dos factores: por un lado, ofrece una linea base reproducible y con licencia Apache-2.0 para sistemas ADAS y conduccion autonoma; por otro, forma parte de un zoo comparativo publico que enfrenta RF-DETR contra la familia YOLO (YOLOv8, YOLO11, YOLO26) bajo condiciones controladas, lo que facilita decisiones de seleccion de arquitectura con datos homogeneos.
+El modelo resuelve el problema de detectar y clasificar semaforos en imagenes de conduccion (clases `go`, `goForward`, `goLeft`, `stop`, `stopLeft`, `warning`, `warningLeft`), un componente habitual en sistemas de asistencia a la conduccion (ADAS) y en vehiculos autonomos. Con 32,1 millones de parametros, alcanza 1,62 ms de latencia por imagen (615 FPS) en TensorRT bf16 sobre una RTX 4070 SUPER y obtiene 32,7 % de mAP@50 en el split de test a 512 px.
 
-El modelo no es un LLM ni un modelo multimodal generativo: es un detector puro de una sola etapa de razonamiento, sin capacidades de texto, tool calling ni agentes. Su interes para desarrolladores e investigadores esta en la evaluacion comparativa de detectores y en el despliegue embebido en pipelines de vision para automocion.
+Su relevancia actual reside en dos factores: RF-DETR es una arquitectura de deteccion transformer en tiempo real publicada en ICLR 2026 que compite directamente con la familia YOLO, y este fine-tuning demuestra que un detector transformer pequeno supera en precision a los YOLO26m/x de mayor tamano en la tarea concreta de semaforos. La licencia del modelo es Apache 2.0, pero el dataset de origen es CC BY-NC-SA 4.0, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (transformer de deteccion de la familia DETR, variante Small de Roboflow) |
-| Parametros totales | 31.812.536 (32,1 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (la model card no documenta cuantizaciones oficiales; el repo distribuye pesos `.pth` y safetensors en precision de entrenamiento) |
-| Idiomas soportados | no disponible (no procesa lenguaje; las clases son etiquetas en ingles: go, goForward, goLeft, stop, stopLeft, warning, warningLeft) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y `.pth` (`checkpoint_best_total.pth`) |
+| Arquitectura | RF-DETR Small (detector transformer en tiempo real basado en DINOv2, sin NMS) |
+| Parametros totales | 32,1 M |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de imagen a 512 px en entrenamiento) |
+| Tipos de cuantizacion | no disponible (la model card solo menciona engine TensorRT bf16 para medir latencia) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
+| Licencia | apache-2.0 (modelo); el dataset LISA Traffic Lights es CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors y checkpoint `.pth` (`checkpoint_best_total.pth`); tamano de repo 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura RF-DETR Small de Roboflow, un detector basado en transformer con mecanismo de atencion (estilo DETR) que predice conjuntos de objetos sin necesidad de anchors ni de supresion no maxima (NMS) post-procesado en el pipeline nativo. Con 32,1 M de parametros se situa en el rango "small" de la familia, pensado para un equilibrio entre precision y coste computacional. El autor no publica el numero de FLOPs ("N/A, not published upstream") ni el detalle de la composicion del dataset de preentrenamiento del modelo base.
+El modelo es un fine-tuning de Roboflow/rf-detr-small, un detector transformer en tiempo real de la familia RF-DETR (Real-Time Detection Transformer, presentado en ICLR 2026). RF-DETR combina un backbone de vision preentrenado con DINOv2 y un decoder transformer de deteccion al estilo DETR, con lo que se elimina la necesidad de NMS posterior al inferir y se obtiene una latencia muy baja por imagen. El modelo base se entrena de forma autosupervisada en imagen y luego se afina con el procedimiento de deteccion.
 
-El fine-tuning se realizo sobre LISA Traffic Lights, un dataset de imagenes de trafico con siete clases de estado de semaforo. La model card no detalla el numero de tokens ni de imagenes de entrenamiento, la composicion exacta del split, ni si se aplicaron tecnicas de aumento de datos, destilacion o ajuste de hiperparametros especificas mas alla de la receta estandar de DetectionBench. La evaluacion se hizo con el pipeline `detectionbench-evaluate` y con las metricas de deteccion de la libreria Supervision de Roboflow, que reportan mAP, precision y recall directamente pero no generan matriz de confusion como el validador de Ultralytics. No se documenta RLHF, DPO ni ninguna fase de alineacion, algo esperable en un modelo de vision supervisado.
+El fine-tuning sobre LISA Traffic Lights se realizo con la receta de DetectionBench: 500 epocas maximas con early stopping en la 105, patience de 100, batch de 6, imagenes a 512 px, optimizador AdamW con learning rate 0,0001 y semilla 42. No se documenta en la model card el numero de tokens/imagenes ni la composicion exacta del dataset, ni si hubo tecnicas de aumento de datos adicionales. La evaluacion se hizo en PyTorch (no sobre el engine bf16), con latencia medida en TensorRT bf16, batch 1, en una RTX 4070 SUPER y solo de la red (sin NMS).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: localiza y clasifica semaforos en siete clases (`go`, `goForward`, `goLeft`, `stop`, `stopLeft`, `warning`, `warningLeft`).
-- Prediccion de cajas delimitadoras con umbral de confianza configurable (`model.predict("image.jpg", threshold=0.25)`).
-- Inferencia sobre imagenes individuales mediante la API de `rfdetr`; no se documenta soporte nativo de video, batch o streaming en la model card.
-- Capacidad discriminativa limitada a la tarea de semaforos: no es un detector de proposito general ni reconoce otras clases del mundo real.
-- Sin soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- Sin capacidades multilingues, de vision generativa, audio ni thinking mode.
-- Integrable en pipelines de vision por computador basados en PyTorch.
+- Deteccion de objetos de la categoria semaforo en imagenes de trafico rodado, con siete clases: `go`, `goForward`, `goLeft`, `stop`, `stopLeft`, `warning`, `warningLeft`.
+- Inferencia en tiempo real: 1,62 ms por imagen (615 FPS) en TensorRT bf16 sobre RTX 4070 SUPER, sin postprocesado NMS.
+- Salida de bounding boxes con puntuaciones de confianza; umbral configurable (`threshold=0.25` en el ejemplo de la model card).
+- Integracion con la libreria Python `rfdetr` y descarga de pesos via `huggingface_hub`.
+- No soporta tool calling, agentes, generacion de texto, vision general ni capacidades multilingues: es exclusivamente un detector de objetos.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Asistencia a la conduccion (ADAS): el modelo puede alimentar un modulo de alerta que detecte el estado del semaforo (stop, go, warning) y avise al conductor o al sistema de frenado. Su tamano de 32,1 M de parametros permite ejecucion en tiempo real en hardware embebido de vehiculo.
-- Conduccion autonoma nivel 2-3 en entornos urbanos: integrado en la pila de percepcion, proporciona la senal de estado del semaforo necesaria para la toma de decision en intersecciones, complementando otros detectores de peatones y vehiculos.
-- Validacion y regresion de pipelines de percepcion: al ser un modelo de referencia dentro de DetectionBench, sirve como linea base reproducible para comparar cambios en el pipeline de deteccion con metricas identicas (mAP@50, mAP@50-95, precision, recall).
-- Investigacion en benchmarkeo de detectores: util para estudios que comparen arquitecturas DETR frente a YOLO bajo recetas controladas, ya que el zoo publico incluye resultados homogeneos de RF-DETR Nano/Small/Medium y YOLOv8m, YOLO11x, YOLO26n/s/m/l/x sobre el mismo dataset.
-- Sistemas de analitica de trafico urbano: procesamiento offline de grabaciones de camaras de trafico para extraer estadisticas de estado de semaforos y analizar patrones de congestion o cumplimiento normativo.
-- Prototipado rapido en robótica y vehiculos a escala: el bajo coste de inferencia y la licencia Apache-2.0 permiten desplegar el detector en robots moviles o maquetas de conduccion autonoma sin restricciones comerciales.
-- Fine-tuning posterior sobre dominios especificos: al estar publicado con licencia permisiva y formato estandar, puede servir como punto de partida para ajustar un detector de semaforos a geografias o tipos de senalizacion distintos.
+- Sistemas de asistencia a la conduccion (ADAS) en vehiculos: el modelo identifica estado de semaforo (verde, rojo, amarillo, flechas) a 615 FPS, lo que permite integrarlo en el bucle de percepcion de un vehiculo con margen de sobra para tareas posteriores de fusion sensorial.
+- Validacion de escenarios de simulacion: en pipelines de simulacion de conduccion autonoma se puede pasar cada frame renderizado por el modelo para comprobar que los semaforos sinteticos se detectan correctamente y detectar regresiones en el generador de escenarios.
+- Etiquetado semi-automatico de nuevos datasets de semaforos: preanotar frames con el modelo y revisar manualmente las detecciones reduce el coste de anotacion; la clase `go`/`stop`/`warning` tiene mAP@50 de 64,36 %, 55,85 % y 53,43 % respectivamente, suficiente para preetiquetado de clases frecuentes.
+- Analisis de video de trafico urbano: procesar secuencias de camaras fijas en intersecciones para medir tiempos de ciclo de semaforo y detectar incidencias, dado el bajo coste computacional por frame.
+- Control de calidad de mapas y datos geoespaciales: cruzar detecciones de semaforos en imagenes de street view con inventarios de senalizacion vial para detectar semaforos ausentes o mal catalogados.
+- Prototipado rapido en entornos de investigación: estudiantes e investigadores pueden reproducir la receta de DetectionBench con un modelo de 32,1 M de parametros que cabe en cualquier GPU consumer, y comparar resultados contra las referencias YOLO del zoo publicado por el autor.
+- Integracion en sistemas de vision embebida con GPU moderada: al no necesitar NMS, el pipeline es mas sencillo que en detectores YOLO y la latencia de 1,62 ms deja margen para ejecutar otros modelos en paralelo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split de test de LISA Traffic Lights (no verificados de forma independiente; `verified: false` en el model-index):
+Resultados declarados por el autor en el split de test de LISA Traffic Lights (512 px, Supervision mAP, medido en PyTorch; precision/recall al umbral de confianza que maximiza F1 con IoU 0,5):
 
-| Metrica | Valor (%) |
+| Metrica | Valor |
 |---|---|
-| mAP@50 | 32,7 |
-| mAP@50-95 | 15,11 |
-| Precision | 69,7 |
-| Recall | 53,9 |
-| F1 | 60,79 |
+| mAP@50 | 32,7 % |
+| mAP@50-95 | 15,11 % |
+| Precision | 69,7 % |
+| Recall | 53,9 % |
+| Parametros | 32,1 M |
+| FLOPs | no disponible |
+| Latencia | 1,62 ms (615 FPS, TensorRT bf16, batch 1, RTX 4070 SUPER, red sola) |
 
-Rendimiento por clase (mAP@50 / mAP@50-95):
+Comparativa con el resto del zoo LISA Traffic Lights publicado por el autor (misma receta DetectionBench):
+
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall | Latencia (ms) |
+|---|---:|---:|---:|---:|---:|
+| RF-DETR Medium | 33,01 | 14,12 | 69,37 | 58,28 | 2,21 |
+| RF-DETR Small | 32,7 | 15,11 | 69,7 | 53,9 | 1,62 |
+| YOLO26m | 29,08 | 13,68 | 43,79 | 29,71 | 1,73 |
+| YOLO26x | 28,92 | 14,09 | 43,59 | 26,96 | 4,31 |
+| RF-DETR Nano | 27,47 | 12,16 | 74,96 | 52,57 | 1,20 |
+| YOLO26l | 27,28 | 13,54 | 41,42 | 27,99 | 2,23 |
+| YOLO26s | 26,91 | 12,82 | 42,47 | 26,43 | 0,85 |
+| YOLO11x | 26,4 | 13,09 | 53,98 | 24,38 | 4,32 |
+| YOLOv8m | 25,07 | 11,91 | 38,16 | 25,15 | 1,93 |
+| YOLO26n | 23,74 | 10,57 | 37,23 | 25,7 | 0,53 |
+
+Nota: latencia en TensorRT bf16, batch 1, RTX 4070 SUPER, red sola; YOLO a 640 px, RF-DETR Nano/Small/Medium a 384/512/576 px. No se incluye NMS para YOLOv8 y YOLO11.
+
+Resultados por clase de lisa-rfdetr-small:
 
 | Clase | mAP@50 | mAP@50-95 |
-|---|---|---|
+|---|---:|---:|
 | go | 64,36 | 33,02 |
 | goForward | 0,0 | 0,0 |
 | goLeft | 13,56 | 5,43 |
@@ -71,55 +89,38 @@ Rendimiento por clase (mAP@50 / mAP@50-95):
 | warning | 53,43 | 26,73 |
 | warningLeft | 29,58 | 12,21 |
 
-Comparativa dentro del zoo de LISA Traffic Lights publicado por el autor:
-
-| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
-|---|---|---|---|---|
-| RF-DETR Medium | 33,01 | 14,12 | 69,37 | 58,28 |
-| **RF-DETR Small (este modelo)** | **32,7** | **15,11** | **69,7** | **53,9** |
-| YOLO26m | 29,08 | 13,68 | 43,79 | 29,71 |
-| YOLO26x | 28,92 | 14,09 | 43,59 | 26,96 |
-| RF-DETR Nano | 27,47 | 12,16 | 74,96 | 52,57 |
-| YOLO26l | 27,28 | 13,54 | 41,42 | 27,99 |
-| YOLO26s | 26,91 | 12,82 | 42,47 | 26,43 |
-| YOLO11x | 26,4 | 13,09 | 53,98 | 24,38 |
-| YOLOv8m | 25,07 | 11,91 | 38,16 | 25,15 |
-| YOLO26n | 23,74 | 10,57 | 37,23 | 25,7 |
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 31,8 M de parametros, los pesos en FP32 ocupan aproximadamente 127 MB; en FP16, unos 64 MB. El consumo real de VRAM depende del resolutor de entrada y del tamano de batch, no documentados en la model card.
-- GPU recomendadas: no especificadas por el autor. Por el tamano del modelo, es esperable que quepa en GPUs de consumo, pero no hay datos publicados que lo confirmen.
-- Cabe en GPU de consumo: previsiblemente si, dado el reducido numero de parametros, aunque no se aporta medicion concreta.
-- Opciones de despliegue: la model card solo documenta la libreria `rfdetr` junto con `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLMs y no aplicables a este modelo). Tampoco se documenta exportacion a ONNX o TensorRT.
-- Latencia y throughput: no disponibles. La model card indica explicitamente "FLOPs: N/A (not published upstream)".
+- VRAM estimada: no disponible de forma explicita; con 32,1 M de parametros y salida de deteccion a 512 px, cabe ampliamente en GPUs consumer (los pesos en el repo ocupan 0,3 GB).
+- GPU recomendadas: RTX 4070 SUPER es la referencia del autor para medir latencia (1,62 ms por imagen en TensorRT bf16). Cualquier GPU NVIDIA con soporte de TensorRT o PyTorch moderno (RTX 30/40/50, A100, H100, L4, T4) es suficiente para este tamano de modelo.
+- Cabe en cualquier GPU consumer, incluidas portatiles con al menos unos pocos GB de VRAM; tambien es viable en CPU para inferencia offline.
+- Opciones de despliegue: biblioteca `rfdetr` (pipeline nativo en PyTorch), exportacion a TensorRT (el autor publica latencias con engine bf16), y en general cualquier runtime que soporte el modelo exportado; no se documentan pesos GGUF ni soporte para llama.cpp/Ollama.
+- Latencia y throughput: 1,62 ms por frame (615 FPS) en RTX 4070 SUPER, batch 1, TensorRT bf16, red sola sin NMS.
 
 ## Comparativa con modelos similares
 
-Comparativa con alternativas de la misma categoria (deteccion de objetos en imagenes de trafico) segun los datos del propio zoo del autor:
-
-| Modelo | Parametros | mAP@50 (LISA) | mAP@50-95 (LISA) | Licencia | Disponibilidad |
+| Modelo | Parametros | mAP@50 (LISA) | Latencia (ms) | Licencia del modelo | Disponibilidad |
 |---|---|---|---|---|---|
-| RF-DETR Small (este) | 32,1 M | 32,7 | 15,11 | Apache-2.0 | Hugging Face |
-| RF-DETR Medium | no disponible | 33,01 | 14,12 | Apache-2.0 (modelo base) | Hugging Face |
-| RF-DETR Nano | no disponible | 27,47 | 12,16 | Apache-2.0 (modelo base) | Hugging Face |
-| YOLO26m | no disponible | 29,08 | 13,68 | no disponible en la informacion | no disponible en la informacion |
-| YOLO11x | no disponible | 26,4 | 13,09 | no disponible en la informacion | no disponible en la informacion |
+| lisa-rfdetr-small (este modelo) | 32,1 M | 32,7 | 1,62 | Apache 2.0 (dataset CC BY-NC-SA 4.0) | Hugging Face, via rfdetr |
+| lisa-rfdetr-medium (zoo DetectionBench) | no disponible | 33,01 | 2,21 | no disponible | Hugging Face (zoo del autor) |
+| lisa-rfdetr-nano (zoo DetectionBench) | no disponible | 27,47 | 1,20 | no disponible | Hugging Face (zoo del autor) |
+| YOLO26m (zoo DetectionBench) | no disponible | 29,08 | 1,73 | no disponible | zoo DetectionBench |
+| YOLO26x (zoo DetectionBench) | no disponible | 28,92 | 4,31 | no disponible | zoo DetectionBench |
+| RF-DETR Small base (Roboflow/rf-detr-small) | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
 
-En mAP@50-95, RF-DETR Small supera al resto del zoo publicado, incluido RF-DETR Medium (15,11 frente a 14,12), a costa de un recall inferior (53,9 frente a 58,28). Frente a las variantes YOLO, la ventaja en mAP@50 es de entre 3,6 y 9 puntos porcentuales. Los datos de parametros y licencia de los modelos YOLO no se detallan en la informacion proporcionada.
+En la comparativa del autor, lisa-rfdetr-small obtiene mejor mAP@50 que todos los YOLO del zoo (YOLO26m 29,08 %, YOLO26x 28,92 %) con una latencia inferior y sin NMS, y tiene el mejor mAP@50-95 de toda la tabla (15,11 %), por delante de RF-DETR Medium (14,12 %). RF-DETR Medium logra algo mas de mAP@50 (33,01 % frente a 32,7 %) y mas recall (58,28 % frente a 53,9 %) a costa de mayor latencia (2,21 ms frente a 1,62 ms). No se proporcionan datos de los parametros de los YOLO ni del modelo base Roboflow.
 
 ## Limitaciones y advertencias
 
-- El modelo solo detecta las siete clases de semaforo de LISA Traffic Lights; no es un detector de proposito general y fallara en cualquier otra categoria de objeto.
-- Rendimiento muy desigual por clase: `goForward` obtiene 0,0 de mAP@50 y las clases direccionales (`goLeft`, `stopLeft`) estan por debajo del 14 %, lo que refleja un fuerte desbalanceo o escasez de ejemplos en el dataset. No es fiable para senalizacion direccional.
-- Recall del 53,9 %: aproximadamente la mitad de los semaforos presentes en una imagen pueden no detectarse, lo que es critico en un sistema de seguridad vial. Precision del 69,7 % implica ademas una tasa relevante de falsos positivos.
-- Los resultados son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- Riesgo de sobreajuste al dominio de LISA: condiciones de iluminacion, camaras, paises y tipos de semaforo distintos a los del dataset pueden degradar el rendimiento de forma significativa.
-- No se documentan sesgos demograficos ni geograficos especificos, pero al ser un dataset de trafico de una unica procedencia, la generalizacion geografica es una incognita.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion y sin garantias. No obstante, el uso en produccion para seguridad vial exige validacion propia y no debe confiarse en las metricas publicadas sin replicarlas.
-- No hay informacion sobre cuantizacion oficial, exportacion a formatos de despliegue (ONNX, TensorRT) ni latencias medidas, lo que dificulta planificar un despliegue en tiempo real sin pruebas adicionales.
-- El modelo base es `Roboflow/rf-detr-small`; conviene revisar los terminos y limitaciones del modelo original antes de un uso comercial.
-- Solo 11 descargas y 0 likes en el momento de la consulta: es un modelo de investigacion con escasa validacion por parte de la comunidad.
+- Licencia del dataset: LISA Traffic Lights es CC BY-NC-SA 4.0 (no comercial, share-alike). La model card advierte expresamente que esta licencia se aplica a cualquier modelo entrenado con el dataset, no solo a las imagenes originales, lo que condiciona el uso comercial del modelo pese a que la licencia del modelo sea Apache 2.0.
+- Rendimiento “verificado” a la baja: las metricas del model-index aparecen como `verified: false`; no han sido auditadas por un tercero.
+- Clases raras con rendimiento muy bajo: `goForward` tiene mAP@50 de 0,0 %, y `goLeft`, `stopLeft` y `warningLeft` estan entre 12,11 % y 29,58 %. La model card atribuye esto a que hay muchos menos ejemplos de entrenamiento de estas clases que de `go`, `stop` y `warning`.
+- Posible fuga entre splits: el dataset esta compuesto por frames de video de dashcam, por lo que frames visualmente muy similares pueden caer en splits distintos; el rendimiento en escenas genuinamente nuevas puede diferir de las cifras reportadas.
+- Dominio geografico y de condiciones restringido: entrenado y evaluado solo con secuencias de San Diego (Pacific Beach y La Jolla), de dia y de noche. No se ha probado la generalizacion a otro hardware de semaforos, otras configuraciones de carretera o diferentes camaras.
+- Dificultad con semaforos pequenos y lejanos: la model card advierte sobre dificultades de deteccion de objetos pequenos a distancia.
+- Precision/recall al umbral de F1: las cifras de precision y recall corresponden al punto de confianza que maximiza F1 con IoU 0,5; no son comparables directamente con otros modelos evaluados con convenciones distintas.
+- No es un modelo multimodal: sin capacidades de texto, sin razonamiento, sin tool calling. No puede usarse para tareas fuera de deteccion de semaforos.
+- Sin datos sobre sesgos, alucinacion (irrelevante en un detector), cuantizacion o comportamiento en produccion fuera de lo documentado.
 
 ## Enlaces
 
@@ -127,6 +128,7 @@ En mAP@50-95, RF-DETR Small supera al resto del zoo publicado, incluido RF-DETR 
 - Dataset LISA Traffic Lights: https://huggingface.co/datasets/dronefreak/LISA-Traffic-Lights
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
 - Modelo base RF-DETR Small: https://huggingface.co/Roboflow/rf-detr-small
-- Libreria Supervision (metricas de deteccion): https://github.com/roboflow/supervision
-- Paper de referencia DETR (arxiv:2304.07193): https://arxiv.org/abs/2304.07193
-- Paper de referencia adicional (arxiv:2511.09554): https://arxiv.org/abs/2511.09554
+- Paper RF-DETR: https://arxiv.org/abs/2511.09554
+- Paper DINOv2: https://arxiv.org/abs/2304.07193
+- Paper LISA: Jensen et al., “Vision for looking at traffic lights: Issues, survey, and perspectives”, IEEE TITS, 2016, DOI 10.1109/TITS.2015.2509509
+- Paper Philipsen et al., “Traffic light detection: A learning algorithm and evaluations on challenging dataset”, IEEE ITSC 2015

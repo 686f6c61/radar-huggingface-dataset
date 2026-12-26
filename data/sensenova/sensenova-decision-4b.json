@@ -39,9 +39,9 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 68,
-  "downloads_30d": 1025,
-  "trending_score": 66,
+  "likes": 71,
+  "downloads_30d": 1371,
+  "trending_score": 69,
   "parameters": 4547151364,
   "parameters_human": "4.55B",
   "storage_bytes": 9128749636,
@@ -60,5 +60,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "SenseNova - Multimodal AI Model Platform",
+      "url": "https://www.sensenova.ai/",
+      "snippet": "SenseNova is a multimodal AI platform by SenseTime, offering AI capabilities for enterprises worldwide."
+    },
+    {
+      "title": "日日新 - 商汤科技大模型平台 | SenseNova",
+      "url": "https://www.sensenova.cn/",
+      "snippet": "SenseNova Token Plan ... 不止“用得便宜”，更要“用得安心”。 我们提供更高效的精选模型＋更富裕的用量保障，真正做到“长任务”也 …Read more"
+    },
+    {
+      "title": "GitHub - OpenSenseNova/SenseNova-U1: SenseNova-U series: …",
+      "url": "https://github.com/OpenSenseNova/SenseNova-U1",
+      "snippet": "SenseNova-U is a family of native multimodal models built on NEO-unify. The same model can understand an image, generate or …Read more"
+    },
+    {
+      "title": "SenseNova-Realita",
+      "url": "https://www.sensenova.cn/realita",
+      "snippet": "给定一张参考图像，SenseNova-Realita 支持文生音视频、音频驱动视频，以及结合文本与参考音频生成音视频。 音频驱动模式直接 …Read more"
+    },
+    {
+      "title": "SenseNova - Hugging Face",
+      "url": "https://huggingface.co/sensenova",
+      "snippet": "Org profile for SenseNova on Hugging Face, the AI community building the future."
+    }
+  ]
 }

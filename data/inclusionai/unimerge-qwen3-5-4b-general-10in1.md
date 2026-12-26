@@ -2,116 +2,123 @@
 
 ## Resumen
 
-UniMerge-Qwen3.5-4B-General-10in1 es un checkpoint multimodal de 4B parámetros publicado por inclusionAI que fusiona diez especialistas de código abierto (5 LLM y 5 MLLM) derivados todos del mismo modelo base, Qwen/Qwen3.5-4B. La fusión se realiza sin entrenamiento adicional mediante CADS-Flow, una técnica de model merging que combina los pesos de los expertos en un único checkpoint en `bfloat16`. El modelo resultante conserva la arquitectura y el pipeline `image-text-to-text` del base, por lo que procesa texto e imágenes.
+Uni-Merge-Qwen3.5-4B-General-10in1 es un modelo multimodal (image-text-to-text) de 4,66 mil millones de parámetros desarrollado por inclusionAI que fusiona diez especialistas open source —cinco LLM y cinco MLLM— todos ellos fine-tuned sobre el mismo checkpoint base, Qwen/Qwen3.5-4B. La fusión se realiza mediante CADS-Flow, una técnica de model merging que no requiere reentrenamiento ni añade sobrecoste de inferencia, y produce un único modelo en bfloat16 con capacidades generalistas combinadas.
 
-El objetivo del modelo es resolver el problema de consolidar múltiples especializaciones (código, matemáticas, OCR de documentos, extracción estructurada, grounding de GUI, razonamiento espacial y uso de herramientas) en un único checkpoint de 4B sin reentrenar ni servir diez modelos separados. Según la model card, alcanza un 113,73% de retención general en el conjunto Common-8 (+6,74 puntos porcentuales sobre el base), absorbe el 95,47% del rendimiento de los especialistas (94,92% en LLM y 96,03% en MLLM) y mejora en 10,56 puntos el razonamiento con modo thinking a 16K tokens (de 46,50 a 57,06).
+El problema que resuelve es la dispersión de capacidades: en lugar de desplegar varios modelos especializados (OCR de documentos, extracción estructurada, grounding de GUI, razonamiento espacial, código y matemáticas), un solo checkpoint de 4B reúne todas esas habilidades. Las ganancias declaradas frente al base son notables: MATH-500 pasa de 50,4 a 80,4 (+30,0), MMLU de 57,0 a 80,3 (+23,4), MMMU de 40,4 a 60,7 (+20,2) y GSM8K de 75,4 a 94,2 (+18,9).
 
-Es relevante ahora porque demuestra que el merging training-free puede ampliar capacidades multimodales y de razonamiento en modelos pequeños de 4B, un tamaño desplegable en GPU de consumo, y porque forma parte de una familia con variantes de 2B, 4B y 9B que permite escalar según presupuesto de cómputo.
+Es relevante ahora porque demuestra que el merging de especialistas derivados de un mismo base puede superar al modelo original en benchmarks generales y de especialista simultáneamente, con retención del 113,73 % en el grupo Common-8 y una absorción global de especialistas del 95,47 %. El modelo soporta inglés y chino, y se publica bajo licencia "other".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, pipeline image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 4.659.865.088 (aproximadamente 4,66B) |
-| Parametros activos | No aplica (no es MoE según la informacion disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la evaluacion de razonamiento se realiza con `max_tokens=16,384` en modo thinking |
-| Tipos de cuantizacion | No disponible; el checkpoint publicado esta en `bfloat16` |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | other (licencia personalizada; consultar terminos del repositorio) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal Qwen3.5 (image-text-to-text), resultante de fusión CADS-Flow de 10 especialistas |
+| Parámetros totales | 4.659.865.088 (4,66 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (los benchmarks de código se evalúan con 16K, etiqueta "16K Thinking") |
+| Tipos de cuantización | no disponible (pesos publicados en bfloat16; no se listan GGUF ni AWQ) |
+| Idiomas soportados | inglés (en), chino (zh) |
+| Licencia | other |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena desde cero: es el resultado de fusionar diez checkpoints especializados, todos ellos fine-tuned a partir de Qwen/Qwen3.5-4B, mediante CADS-Flow, un metodo de model merging sin entrenamiento (training-free). Los diez expertos son: ccore/Qwen3.5-4B-3D-Coder (codigo 3D y razonamiento), empero-ai/Qwen3.8-4B-Distill (matematicas y razonamiento), h2oai/h2o-lightning-4b (salida estructurada), TokenRhythm/NeoHorse-1-4B (uso de herramientas y codigo), occ-ai/OCC-4B (codigo), llamaindex/OCRia-1 (OCR de documentos), lightonai/LightOnOCR-3-4B (OCR de documentos), numind/NuExtract3 (extraccion de documentos), tencent/WePocketModel1.0-4B (grounding de GUI y OCR) e inclusionAI/ZoomGain-4B (razonamiento espacial).
+El modelo no se entrena desde cero: es el resultado de fusionar diez especialistas que comparten el mismo checkpoint base, Qwen/Qwen3.5-4B. Los cinco expertos LLM son ccore/Qwen3.5-4B-3D-Coder (código 3D y razonamiento), empero-ai/Qwen3.8-4B-Distill (matemáticas y razonamiento), h2oai/h2o-lightning-4b (salida estructurada), TokenRhythm/NeoHorse-1-4B (tool use y código) y occ-ai/OCC-4B (código). Los cinco expertos MLLM son llamaindex/OCRia-1 y lightonai/LightOnOCR-3-4B (OCR de documentos), numind/NuExtract3 (extracción documental), tencent/WePocketModel1.0-4B (grounding de GUI y OCR) e inclusionAI/ZoomGain-4B (razonamiento espacial).
 
-La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si los expertos usaron RLHF o DPO. La innovacion tecnica destacable es el propio procedimiento de fusion CADS-Flow, que combina los pesos de los diez especialistas en un unico checkpoint en `bfloat16` y esta disponible como toolkit en GitHub. El modelo soporta modo thinking (etiquetas think) con `enable_thinking=True`, y la evaluacion de razonamiento se realiza con un presupuesto de 16.384 tokens de generacion.
+La técnica de fusión es CADS-Flow, descrita en el paper arXiv:2612.38977, que combina los pesos de los expertos sin reentrenamiento y sin penalización de latencia en inferencia. El resultado es un modelo único en bfloat16 que conserva y agrega las capacidades de los diez especialistas: la retención en el grupo Common-8 es del 113,73 % (68,95 → 75,68), lo que indica que el modelo fusionado rinde por encima del base en el conjunto general, mientras que la absorción de los benchmarks de especialista alcanza el 95,47 % (94,92 % en LLM general y 96,03 % en MLLM general). No se especifican detalles sobre el dataset de entrenamiento de los especialistas, número de tokens ni uso de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Comprension de imagenes (pipeline image-text-to-text), con especializacion heredada en OCR de documentos y extraccion de informacion estructurada.
-- Razonamiento matematico y de proposito general, con modo thinking a 16K tokens.
-- Generacion de codigo, incluyendo codigo 3D y tareas de LiveCodeBench.
-- Uso de herramientas y function calling (herencia de NeoHorse-1-4B) y salida estructurada (herencia de h2o-lightning-4b).
-- Grounding de interfaz grafica (ScreenSpot-Pro) y razonamiento espacial (ZoomBench, vstar, HR-Bench-4K).
-- Razonamiento multi-paso en modo thinking, evaluado en GPQA-Diamond, MATH-500 y LiveCodeBench.
-- Capacidades multilingues limitadas a ingles y chino.
+- Generación de texto y razonamiento general, con mejoras declaradas en MMLU, BBH y ARC-Challenge.
+- Razonamiento matemático y resolución de problemas: MATH-500 (80,4) y GSM8K (94,2).
+- Generación y razonamiento de código, incluyendo evaluación en LiveCodeBench con ventana de 16K.
+- Comprensión de imágenes y texto (image-text-to-text): MMMU, MMStar, MMBench-EN.
+- OCR y parsing de documentos: olmOCR-Bench, HR-Bench-4K.
+- Extracción estructurada de documentos (NuExtract3) y salida estructurada (h2o-lightning).
+- Grounding de GUI y ScreenSpot-Pro (WePocketModel).
+- Razonamiento espacial y zoom-in visual: ZoomBench, vstar.
+- Tool calling y function calling (experto NeoHorse).
+- Capacidad de razonamiento con ventana de 16K en modo thinking.
+- Multilingüe limitado a inglés y chino.
 
 ## Casos de uso
 
-- Digitalizacion de documentos y facturas: el modelo combina los especialistas de OCR (OCRia-1, LightOnOCR-3-4B) y extraccion (NuExtract3) en un solo checkpoint, por lo que puede transcribir imagenes de documentos y devolver campos estructurados sin desplegar dos modelos separados.
-- Automatizacion de agentes con tool calling: la herencia de NeoHorse-1-4B y h2o-lightning-4b permite generar llamadas a funciones y JSON estructurado, adecuado para pipelines de agentes en produccion con presupuesto de 4B parametros.
-- Asistente de codigo en IDE o CI/CD: el modelo cubre HumanEval+ y LiveCodeBench (16K) gracias a los expertos OCC-4B, NeoHorse-1-4B y 3D-Coder, y puede integrarse en revisiones de codigo o generacion de tests.
-- Automatizacion de GUI y testing de interfaces: el grounding de WePocketModel1.0-4B (ScreenSpot-Pro) permite localizar elementos en capturas de pantalla para agentes que operan aplicaciones.
-- Analisis de imagenes con razonamiento espacial: ZoomGain-4B aporta capacidades en ZoomBench, vstar y HR-Bench-4K, util para preguntas sobre imagenes de alta resolucion o diagramas.
-- Tutoria y resolucion de problemas matematicos: el modo thinking con 16K tokens y la herencia de empero-ai/Qwen3.8-4B-Distill lo hacen apto para problemas de MATH-500 y GPQA-Diamond en entornos educativos o de analisis tecnico.
-- Atencion al cliente multilingue (ingles/chino): conversaciones multi-turno con comprension de imagenes adjuntas (capturas, documentos) en un unico modelo de 4B desplegable en una sola GPU.
+- Procesamiento de documentos en producción: OCR y extracción estructurada de facturas, contratos o formularios usando las capacidades heredadas de OCRia-1, LightOnOCR-3 y NuExtract3, con un solo modelo en lugar de tres pipelines separados.
+- Automatización de tareas GUI: grounding de elementos de interfaz para agentes de navegación o RPA, aprovechando las capacidades de WePocketModel evaluadas en ScreenSpot-Pro.
+- Asistente matemático y de razonamiento: resolución paso a paso de problemas con MATH-500 y GSM8K como referencia, adecuado para tutores o validadores de ejercicios.
+- Generación de código asistida: completado y razonamiento sobre código en entornos con contexto de hasta 16K, integrable en editores o pipelines de revisión.
+- Agente conversacional multimodal: atención al cliente que recibe capturas, documentos o imágenes junto con texto y responde con razonamiento multi-turno, gracias a la combinación LLM+MLLM en un único checkpoint.
+- Análisis de documentos con layout complejo: extracción de tablas y contenido estructurado en páginas de 4K mediante las capacidades de HR-Bench-4K y NuExtract3.
+- Razonamiento espacial para robótica o visión por computador: evaluación de relaciones espaciales y detalle visual (ZoomGain, vstar) en tareas de inspección.
+- Despliegue de bajo coste: un único modelo de 4,66 B en bfloat16 (~9,3 GB) sustituye a varios especialistas, simplificando la infraestructura de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (Base frente a Merged):
-
-| Metrica | Base | Merged | Resultado |
+| Benchmark | Base | UniMerge | Δ vs Base |
 |---|---:|---:|---:|
-| Retencion general (Common-8) | 68,95 | 75,68 | 113,73% (+6,74 pp) |
-| Absorcion de especialistas LLM (4 owners) | — | — | 94,92% |
-| Absorcion de especialistas MLLM (4 owners) | — | — | 96,03% |
-| Absorcion global de especialistas (8 owners) | — | — | 95,47% |
-| Razonamiento thinking 16K (media 3 benchmarks) | 46,50 | 57,06 | +10,56 pp |
+| MMMU | 40,44 | 60,67 | +20,23 |
+| BBH | 48,89 | 67,41 | +18,52 |
+| HallusionBench | 66,14 | 74,03 | +7,89 |
+| C-Eval | 69,69 | 74,52 | +4,83 |
+| ARC-Challenge | 90,78 | 93,69 | +2,91 |
+| MMBench-EN | 87,50 | 90,20 | +2,70 |
+| MMStar | 65,87 | 68,07 | +2,20 |
+| MMLU | 56,98 | 80,35 | +23,37 |
+| GSM8K | 75,36 | 94,24 | +18,88 |
+| Jev-Decisions | 56,00 | 70,80 | +14,80 |
+| ZoomBench | 46,56 | 52,96 | +6,40 |
+| olmOCR-Bench | 44,51 | 48,87 | +4,36 |
+| vstar | 79,58 | 81,68 | +2,10 |
+| HR-Bench-4K | 72,62 | 74,25 | +1,63 |
+| MATH-500 | 50,40 | 80,40 | +30,00 |
+| LiveCodeBench | 28,00 | 33,71 | +5,71 |
 
-Desglose por benchmark del conjunto Common-8:
-
-| Benchmark | Modalidad | Base | Media expertos | Mejor experto | Merged | Retencion (M/B) |
-|---|---|---:|---:|---:|---:|---:|
-| MMStar | MLLM | 65,87 | 63,20 | 68,67 | 68,07 | 103,34% |
-| MMMU | MLLM | 40,44 | 43,36 | 56,11 | 60,67 | 150,00% |
-| MMBench-EN | MLLM | 87,50 | 82,74 | 90,30 | 90,20 | 103,09% |
-| HallusionBench | MLLM | 66,14 | 63,61 | 72,45 | 74,03 | 111,92% |
-| IFEval | LLM | 82,26 | 75,70 | 81,52 | 76,89 | 93,48% |
-| C-Eval | LLM | 69,69 | 70,47 | 75,04 | 74,52 | 106,93% |
-
-El razonamiento thinking a 16K se mide como media de GPQA-Diamond (198 items), MATH-500 (500 items) y LiveCodeBench (175 items) con `enable_thinking=True` y `max_tokens=16,384`. La model card no publica el desglose individual de esos tres benchmarks para la variante 4B, ni resultados de los benchmarks especificos de cada especialista (GSM8K, HumanEval+, olmOCR-Bench, ScreenSpot-Pro, ZoomBench, vstar, HR-Bench-4K, Jev-Decisions) mas alla de la tabla de absorcion agregada.
+Resúmenes agregados: Common-8 Improved Avg (7 benchmarks) 67,04 → 75,51 (+8,47); Specialist Improved Avg (9 benchmarks) 56,67 → 68,58 (+11,92). Retención Common-8: 113,73 %; absorción de especialistas: 95,47 % global (94,92 % LLM, 96,03 % MLLM).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en `bfloat16` pesa aproximadamente 9,3 GB (tamano del repositorio), por lo que requiere alrededor de 10-12 GB de VRAM en bf16 incluyendo overhead de activaciones. En cuantizacion de 8 bits se estima en torno a 5-6 GB y en 4 bits en torno a 3-4 GB, aunque la model card no publica cuantizaciones oficiales.
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con mayor throughput; el modelo cabe en GPU de consumo de gama alta como RTX 4090 (24 GB) en bf16 sin problemas, y en RTX 3090 (24 GB) o RTX 4080 (16 GB) con margen.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y RTX 4080 en bf16; en GPUs de 8-12 GB seria necesario cuantizar.
-- Opciones de despliegue: transformers (libreria oficial declarada en la model card); al estar en formato safetensors y ser compatible con endpoints, es desplegable con vLLM, TGI y otras soluciones de serving estandar, aunque la model card no confirma integraciones especificas. No se mencionan versiones GGUF ni soporte verificado en llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~9,3 GB para los pesos en bfloat16 (tamaño del repo), más memoria para KV cache y overhead de inferencia; no se publican cifras de cuantización.
+- GPU recomendadas: no disponible de forma explícita; por tamaño, una GPU con al menos 16 GB (RTX 4090, A100 40/80 GB, H100) permite inferencia cómoda en bfloat16 con margen para contexto.
+- Consumer GPU: cabe en GPUs de 12–16 GB en bfloat16 con gestión de contexto; con cuantización no publicada, no se puede confirmar viabilidad a 8 GB.
+- Opciones de despliegue: soporte oficial vía transformers (`AutoModelForImageTextToText` y `AutoProcessor` con `device_map="auto"`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Compatible con endpoints: la ficha del Hub incluye la etiqueta `endpoints_compatible`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Retencion Common-8 | Absorcion global | Thinking 16K (3-bench) |
-|---|---|---:|---:|---:|---:|
-| UniMerge-Qwen3.5-9B-General-10in1 | Qwen3.5-9B | 9B | 101,62% | 102,71% | 69,73% |
-| UniMerge-Qwen3.5-4B-General-10in1 | Qwen3.5-4B | 4,66B | 113,73% | 95,47% | 57,06% |
-| UniMerge-Qwen3.5-2B-General-10in1 | Qwen3.5-2B | 2B | 104,91% | 93,39% | 40,04% |
-| Qwen/Qwen3.5-4B (base) | — | 4B | 68,95 (referencia) | — | 46,50 |
+| Modelo | Parámetros | Contexto | Benchmarks destacados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Uni-Merge-Qwen3.5-4B-General-10in1 | 4,66 B | no disponible (eval 16K) | MMLU 80,35; GSM8K 94,24; MATH-500 80,40; MMMU 60,67 | other | Hugging Face (inclusionAI) |
+| Qwen/Qwen3.5-4B (base) | ~4 B | no disponible | MMLU 56,98; GSM8K 75,36; MATH-500 50,40; MMMU 40,44 | no disponible | Hugging Face |
+| Uni-Merge-Qwen3.5-9B-General-10in1 | ~9 B | no disponible | no disponible en esta ficha | other | Hugging Face (inclusionAI) |
+| Uni-Merge-Qwen3.5-2B-General-10in1 | ~2 B | no disponible | no disponible en esta ficha | other | Hugging Face (inclusionAI) |
+| Uni-Merge-Qwen3.5-0.8B-General-10in1 | ~0,8 B | no disponible | no disponible en esta ficha | other | Hugging Face (inclusionAI) |
 
-La variante 4B ofrece la mayor retencion general de la familia (113,73%) pero una absorcion de especialistas inferior a la de 9B (95,47% frente a 102,71%) y menor rendimiento en razonamiento thinking (57,06 frente a 69,73). Frente al base Qwen3.5-4B, mejora en Common-8 (+6,74 pp) y en razonamiento thinking (+10,56 pp). La model card no proporciona comparativas con modelos de otros autores.
+La variante 4B supera claramente al base Qwen3.5-4B en todos los benchmarks listados. Las variantes de 9B, 2B y 0,8B permiten escalar según presupuesto de hardware dentro de la misma familia de fusión. No se dispone de datos comparativos con modelos externos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": no se detallan en la informacion disponible los terminos exactos para uso comercial, por lo que debe revisarse el archivo de licencia del repositorio antes de desplegar en produccion.
-- Solo se declaran ingles y chino como idiomas soportados; el rendimiento en otros idiomas no esta documentado.
-- La longitud de contexto no se especifica en la model card; aunque la evaluacion de thinking usa 16K tokens de generacion, no debe asumirse una ventana de contexto mayor sin verificacion.
-- Al ser una fusion sin entrenamiento, el rendimiento por dominio puede degradarse respecto al mejor experto individual; de hecho, IFEval cae al 93,48% de la retencion frente al base y la absorcion LLM (94,92%) es inferior a la MLLM (96,03%).
-- No se publican resultados individuales de los benchmarks de cada especialista (GSM8K, HumanEval+, olmOCR-Bench, ScreenSpot-Pro, etc.), solo medias agregadas de absorcion, lo que limita la evaluacion fina por tarea.
-- Riesgo de alucinacion no cuantificado: no hay datos de benchmarks de fidelidad o hallucination especificos para esta variante.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- No hay versiones cuantizadas oficiales ni confirmacion de soporte en llama.cpp/Ollama, lo que puede complicar el despliegue en entornos con VRAM limitada.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion de la comunidad es practicamente nula.
+- Licencia "other": no se detallan términos de uso comercial; es necesario revisar la licencia antes de desplegar en producción.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano u otros idiomas no está documentado.
+- Longitud de contexto no confirmada: los benchmarks de código se evalúan con 16K, pero no se especifica la ventana máxima oficial, lo que introduce incertidumbre para cargas con contexto largo.
+- Riesgo de alucinación inherente a modelos de 4B; los benchmarks de percepción visual (MMStar 68,07, HallusionBench 74,03) muestran que aún hay margen en fiabilidad de imágenes.
+- Al ser una fusión por pesos de diez especialistas, pueden aparecer interferencias inter-especialista no capturadas por la absorción media del 95,47 %.
+- No se publican cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que complica el despliegue en GPU consumer con poca VRAM.
+- No se documentan datos de entrenamiento, composición del dataset ni alineación (RLHF/DPO) de los especialistas, lo que limita la evaluación del riesgo de sesgos.
+- LiveCodeBench en 33,71 todavía es modesto frente a modelos de mayor tamaño; el modelo no es apto como sustituto de modelos frontier en tareas de código complejas sin validación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-4B-General-10in1
-- Pagina del proyecto UniMerge: https://www.inclusion-ai.org/Uni-merge/
-- Toolkit CADS-Flow en GitHub: https://github.com/inclusionAI/Uni-merge
-- Coleccion UniMerge en Hugging Face: https://huggingface.co/collections/inclusionAI/uni-merge
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Variante 9B: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-9B-General-10in1
-- Variante 2B: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-2B-General-10in1
-- Variante Domain-Mix 16-in-1: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-4B-DomainMix-16in1
-- Expertos fusionados: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder, https://huggingface.co/empero-ai/Qwen3.8-4B-Distill, https://huggingface.co/h2oai/h2o-lightning-4b, https://huggingface.co/TokenRhythm/NeoHorse-1-4B, https://huggingface.co/occ-ai/OCC-4B, https://huggingface.co/llamaindex/OCRia-1, https://huggingface.co/lightonai/LightOnOCR-3-4B, https://huggingface.co/numind/NuExtract3, https://huggingface.co/tencent/WePocketModel1.0-4B, https://huggingface.co/inclusionAI/ZoomGain-4B
+- Hugging Face: https://huggingface.co/inclusionAI/UniMerge-Qwen3.5-4B-General-10in1
+- Project page: https://www.inclusion-ai.org/Uni-merge/
+- GitHub toolkit: https://github.com/inclusionAI/Uni-merge
+- Paper (arXiv): https://arxiv.org/abs/2612.38977
+- PDF del paper: https://arxiv.org/pdf/2612.38977
+- Colección Uni-Merge: https://huggingface.co/collections/inclusionAI/uni-merge
+- Base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante 9B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-9B-General-10in1
+- Variante 2B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-2B-General-10in1
+- Variante 0,8B: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1
+- Domain-Mix 16-in-1: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-4B-DomainMix-16in1
+- Contacto: yanhong.sjtu@gmail.com
+- Expertos: ccore/Qwen3.5-4B-3D-Coder, empero-ai/Qwen3.8-4B-Distill, h2oai/h2o-lightning-4b, TokenRhythm/NeoHorse-1-4B, occ-ai/OCC-4B, llamaindex/OCRia-1, lightonai/LightOnOCR-3-4B, numind/NuExtract3, tencent/WePocketModel1.0-4B, inclusionAI/ZoomGain-4B (todos en huggingface.co)

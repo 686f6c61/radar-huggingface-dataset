@@ -1,92 +1,77 @@
 # SZLHOLDINGS/szl1-experimental-massed-20261104
 
 ## Resumen
+szl1-experimental-massed-20261104 (nombre de visualización propuesto «Ñawpa», familia Ñawpa, línea J) es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`. No es un modelo entrenado desde cero, sino un checkpoint de ajuste fino (PEFT/LoRA) pensado para generación de texto conversacional, con una huella de repo que el propio autor describe como 0.0 GB y un recuento de parámetros sin verificar.
 
-szl1-experimental-massed-20261104 es un modelo de lenguaje de 3.085.938.688 parámetros desarrollado por SZL Holdings como un *smoke test* (prueba de humo) del pipeline de entrenamiento de su infraestructura en Massed Compute. Se trata de un *merge* de pesos completos derivado de Qwen/Qwen2.5-3B-Instruct (a través de un checkpoint intermedio de unsloth en cuantización bnb-4bit), con arquitectura Qwen2 (36 capas, dimensión oculta 2048). El propio autor lo describe explícitamente como "not a model to use" y lo marca como no elegible para promoción (`canonical_szl1: false`).
+El adaptador se publicó el 26 de noviembre de 2026 a partir de una cosecha de volumen de entrenamiento del «estate» de SZLHOLDINGS (ola w33, reanudación r16), y se actualizó el 21 de diciembre de 2026 con una auditoría de recibos. La model card no hace afirmaciones de calidad y remite a `model_receipt.json` para el estado medido del entrenamiento: 200 pasos sobre `SZLHOLDINGS/khipu-scholars-sft-v2` (`data/sft-v2-clean.jsonl`), con pérdida inicial 15,197 y final 6,064 (ratio 0,40), en una sola GPU.
 
-El interés de esta ficha no reside en las capacidades del modelo —que no han sido evaluadas en absoluto— sino en su valor como caso documentado de artefacto experimental publicado en el Hub con trazabilidad parcial mediante *receipts* (recibos de entrenamiento con hashes SHA-256). El modelo se entrenó con tan solo 41 ejemplos durante 18 pasos (3 épocas) en una NVIDIA RTX A6000, con una pérdida final de entrenamiento de 3,2832, un valor que el propio autor califica de insuficientemente entrenado.
-
-Es relevante ahora principalmente como advertencia metodológica: ilustra los riesgos de publicar artefactos intermedios de pipeline con licencias inconsistentes (la model card declara apache-2.0 mientras el modelo base es qwen-research) y sin evaluación alguna. No debe confundirse con un modelo listo para producción ni para investigación seria.
+Su relevancia práctica es limitada y muy acotada a propósitos de trazabilidad: es un artefacto de registro/proveniencia cuyo interés está en el recibo de entrenamiento, no en una mejora verificada frente al base Qwen2.5-3B-Instruct. Para cualquier evaluación real hay que cargarlo junto al modelo base de 4 bits y comprobar su comportamiento efectivo.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only), 36 capas, hidden size 2048 |
-| Parámetros totales | 3.085.938.688 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-3B-Instruct, no confirmada en la card) |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; el checkpoint de entrenamiento partió de bnb-4bit) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (la card declara apache-2.0, en conflicto con el upstream) |
-| Formato de pesos | safetensors (2 shards, 6.171.877.376 bytes totales) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer Qwen2.5-3B-Instruct en cuantización 4 bits (bitsandbytes) |
+| Parámetros totales | No disponible (el recuento de parámetros está sin verificar; el card advierte de no inferir tamaño a partir de él) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base, sin dato explícito en el card) |
+| Tipos de cuantización | El base está en 4 bits (bnb-4bit); el adaptador LoRA se objetiva en safetensors. Otros tipos: no disponibles |
+| Idiomas soportados | No disponibles |
+| Licencia | `qwen-research` (campo `license: other` con `license_name: qwen-research`) |
+| Formato de pesos | safetensors + PEFT/LoRA (librería `peft`, pipeline `text-generation`) |
 
 ## Arquitectura y entrenamiento
+El artefacto no define una arquitectura propia: es un adaptador LoRA que se aplica sobre `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, un Qwen2.5-3B-Instruct cuantizado a 4 bits. El card identifica el modelo base como un copia local del volumen de entrenamiento (no un ID de Hugging Face), aunque el campo YAML sí registra `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`.
 
-El modelo emplea la arquitectura Qwen2 estándar de 36 capas con dimensión oculta 2048, heredada directamente de Qwen2.5-3B-Instruct. El artefacto publicado son pesos completos fusionados (*full merged weights*) en dos shards, resultado de un *merge* sobre el checkpoint base. La receta de entrenamiento es `szl-forge/train_szl.py`, aunque el commit exacto no está fijado en el recibo de entrenamiento, lo que limita la reproducibilidad.
-
-El entrenamiento consistió en 18 pasos durante 3 épocas sobre un conjunto de 41 ejemplos (hash del dataset no registrado), con una duración total de 92,19 segundos en una NVIDIA RTX A6000. La pérdida final de entrenamiento fue de 3,2832, un valor que el autor reconoce como indicativo de infraentrenamiento. No se documenta ningún proceso de RLHF, DPO ni ajuste por preferencias. Los recibos (`SZL1-TRAIN-RECEIPT-20261104T143305Z.json` y `SZL1-MODEL-HASHES.json`) están firmados como *unsigned*, es decir, sin firma criptográfica que garantice su integridad más allá del hash SHA-256 registrado.
+El entrenamiento registrado en `model_receipt.json` (esquema `szl.train.receipt/v1`, estado `ok`) consistió en 200 pasos sobre el dataset `SZLHOLDINGS/khipu-scholars-sft-v2` (`data/sft-v2-clean.jsonl`), ejecutados en 1 GPU. La pérdida pasa de 15,197345733642578 a 6,06434326171875 (ratio 0,40). La card aclara que la etiqueta de relación (relation) es UNKNOWN, que la escala según el nombre del repo es UNKNOWN y que `publication_eligible` también es UNKNOWN. No se documentan datos de RLHF, DPO, decodificación especulativa, atención lineal ni otras innovaciones técnicas.
 
 ## Capacidades
-
-- Generación de texto conversacional: capacidad heredada teóricamente del modelo base Qwen2.5-3B-Instruct, pero no verificada tras el *merge* ni el entrenamiento.
-- Razonamiento, código y matemáticas: no evaluado; se desconoce si el *merge* preserva las capacidades del base.
-- Tool calling / function calling: no disponible (no documentado en la card).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
-- Trazabilidad mediante *receipts*: el artefacto incluye hashes SHA-256 de los shards y del recibo de entrenamiento, lo que permite verificar la integridad de los pesos descargados.
+- Generación de texto conversacional (pipeline `text-generation`, etiquetas `conversational`), condicionada por las capacidades heredadas del base Qwen2.5-3B-Instruct.
+- Soporte de tool calling / function calling: no documentado en este adaptador (heredable del base, pero sin verificación en el card).
+- Agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponibles (el campo de idiomas está vacío).
+- Capacidades especiales (modo de pensamiento, visión, audio): no documentadas; no hay etiquetas think en la información proporcionada.
+- Trazabilidad: incluye recibo de entrenamiento (`model_receipt.json`) y etiqueta de auditoría `szl-audit:2026-12-21`, lo que permite verificar el estado medido del ajuste.
 
 ## Casos de uso
-
-- Auditoría de pipelines de entrenamiento: el modelo sirve como artefacto de referencia para verificar que la ruta de entrenamiento en Massed Compute produce pesos fusionados correctamente y que los hashes de los shards coinciden con los recibos publicados.
-- Docencia sobre buenas prácticas de publicación: útil como ejemplo negativo en formación sobre model cards, al ilustrar un caso de licencia inconsistente (apache-2.0 declarada frente a qwen-research upstream) y ausencia total de evaluación.
-- Pruebas de integración de TGI: al estar etiquetado como `text-generation-inference` y `endpoints_compatible`, puede emplearse para validar que un endpoint de TGI arranca correctamente con un checkpoint Qwen2 de 3B, sin pretensión de calidad de salida.
-- Validación de herramientas de merge: permite comprobar que utilidades de fusión de pesos (por ejemplo, scripts de mergekit o similares) generan shards con los tamaños y hashes esperados.
-- Reproducción de recibos: investigadores interesados en esquemas de procedencia (*provenance*) pueden usar los ficheros de receipt como plantilla para diseñar sus propios sistemas de trazabilidad firmada.
-- Pruebas de carga y benchmarking de infraestructura: dado su tamaño de 3B, es adecuado para medir latencia y throughput de un despliegue en GPU consumer sin que la calidad de las respuestas sea un factor relevante.
+- Evaluación de adaptadores LoRA en investigación: cargar el adaptador sobre el base `unsloth/Qwen2.5-3B-Instruct-bnb-4bit` en un entorno PEFT para estudiar la dinámica de 200 pasos de SFT sobre un dataset de dominio («khipu-scholars»), con el recibo como referencia reproducible.
+- Reproducción de experimentos de auditoría: el `model_receipt.json` (con sha256 y revisión `21805e26bc3e`) permite comparar pérdidas y pasos entre checkpoints del estate; útil para validar pipelines de entrenamiento, no para calidad downstream.
+- Gestión de linaje de modelos (model registry): la combinación de etiquetas (`szl-kind:adapter`, `base_model`, `region:us`) facilita el indexado automático de adaptadores y la detección de dependencias al reconstruir el linaje del base.
+- Bancos de pruebas de cuantización 4 bit: servir como ejemplo reproducible de adaptador sobre un base bnb-4bit para medir latencia, VRAM y deriva de calidad frente al base Instruct sin cuantizar en hardware consumer.
+- Prototipado conversacional experimental: desplegar en entornos internos de prueba (con llama.cpp o vLLM según el soporte del base y del adaptador) para conversaciones de dominio académico/quechua-scholars, sin garantías de producción.
+- Docencia y formación: usar el par base+adaptador como ejemplo didáctico de PEFT/LoRA, mostrando el efecto de un ajuste corto (200 pasos) y cómo se estructura un recibo de entrenamiento auditable.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "not yet measured" en la batería de evaluación, y la única métrica reportada es la pérdida de entrenamiento final (3,2832), que no constituye una evaluación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 6,2 GB en FP16 (tamaño del repo), en torno a 2-3 GB en cuantizaciones de 4 bits (no publicadas oficialmente; requeriría conversión manual).
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX A6000 (48 GB); para inferencia basta con GPUs de gama media-alta.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más de VRAM en FP16 (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070) y en GPUs con 4-6 GB si se cuantiza a 4 bits.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta `endpoints_compatible`); llama.cpp u Ollama requerirían conversión a GGUF, no disponible en el repo.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada: no disponible. El card no publica tamaño de pesos (repo de 0.0 GB) y advierte contra inferir VRAM a partir del recuento de parámetros. El modelo base ya está en cuantización 4 bits (bnb-4bit), lo que reduce la huella frente a un Qwen2.5-3B-Instruct en FP16, pero no se cuantifica aquí.
+- GPU recomendadas: no disponibles. Por el perfil del base (3B en 4 bits), cabría en GPU consumer (RTX 4090, RTX 3090, y previsiblemente RTX 4080/4070 Ti en configuraciones Standard), pero esto no está verificado en el card.
+- Despliegue: la librería es `peft`, por lo que la carga estándar es PEFT sobre el base `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`. Otras opciones (vLLM, llama.cpp, Ollama, TGI) dependen del base y del formato final tras fusionar el adaptador; no documentadas para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Evaluación publicada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| szl1-experimental-massed-20261104 | 3,09 B | no disponible | ninguna | qwen-research (card declara apache-2.0) | pública en HF, 22 descargas |
-| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (según documentación del base) | sí, benchmarks oficiales de Qwen | qwen-research | pública en HF |
-| Qwen/Qwen3-4B | 4 B (aprox.) | no disponible en esta ficha | sí, benchmarks oficiales de Qwen | apache-2.0 (según recomendación del autor) | pública en HF |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,5 B | no disponible en esta ficha | sí, benchmarks oficiales de Qwen | apache-2.0 (según recomendación del autor) | pública en HF |
+| Modelo | Base | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| szl1-experimental-massed-20261104 (Ñawpa) | unsloth/Qwen2.5-3B-Instruct-bnb-4bit | Adaptador LoRA (PEFT) | No disponible (sin verificar) | No disponible | qwen-research | Hugging Face (`SZLHOLDINGS/...`), 55 descargas, 0 likes |
+| Qwen2.5-3B-Instruct | — | Modelo instruct completo | ~3B (dato estándar del base) | No disponible en la información proporcionada | Qwen (variante research en el enlace citado) | Hugging Face |
+| unsloth/Qwen2.5-3B-Instruct-bnb-4bit | Qwen2.5-3B-Instruct | Base cuantizado 4 bits | ~3B | No disponible | Heredada del base | Hugging Face |
 
-La comparación relevante es que el modelo aquí descrito no aporta ninguna capacidad verificada sobre su base Qwen2.5-3B-Instruct, mientras que las alternativas citadas por el propio autor (Qwen3-4B y Qwen2.5-Coder-1.5B-Instruct) ofrecen licencias permisivas y evaluaciones publicadas.
+La comparativa con alternativas de la misma tarea (otros adaptadores LoRA de SFT) no está disponible en la información proporcionada; no se inventan cifras de rendimiento ni de contexto.
 
 ## Limitaciones y advertencias
-
-- Infraentrenamiento severo: 41 ejemplos y 18 pasos con pérdida final de 3,2832; el propio autor lo califica como "under-trained by its own receipt".
-- Ausencia total de evaluación: no se ha medido ninguna capacidad, ni siquiera cualitativa.
-- Licencia inconsistente: la card declara apache-2.0, pero el modelo base es qwen-research; la publicación y redistribución deben regirse por la licencia Qwen hasta que se rebase el modelo.
-- Riesgo elevado de alucinación y degradación de calidad: el *merge* sobre un checkpoint cuantizado a 4 bits (bnb-4bit) seguido de un ajuste mínimo puede haber degradado las capacidades originales del base, sin que exista verificación alguna.
-- Recibos sin firma: los ficheros de receipt están marcados como *unsigned*, por lo que su autenticidad no está criptográficamente garantizada.
-- Reproducibilidad limitada: el commit de la receta `szl-forge/train_szl.py` no está fijado y el hash del dataset no se registró.
-- Sesgos conocidos: no documentados; se heredarían, en su caso, del modelo base Qwen2.5-3B-Instruct.
-- Restricciones de uso comercial: sujetas a la licencia qwen-research del upstream; el autor recomienda no usar el modelo en absoluto.
-- El propio autor recomienda mantenerlo fuera de cualquier escaparate y, o bien hacerlo privado, o bien rebasarlo sobre un modelo apache-2.0 antes de reentrenar.
+- Artefacto experimental: el card lo etiqueta como «experimental» y aclara que no hace afirmaciones de calidad; no debe asumirse mejora alguna frente al base Qwen2.5-3B-Instruct (bnb-4bit).
+- Datos ausentes: idiomas, contexto, parámetros y benchmarks figuran como no disponibles; el propio card marca escala y `publication_eligible` como UNKNOWN.
+- Licencia restrictiva: `qwen-research` (campo `license: other`). El uso comercial no está permitido por defecto y requiere revisar el enlace de licencia del base; cualquier despliegue productivo debe validar esto previamente.
+- Dependencia del base: es un adaptador LoRA, no un modelo autónomo; requiere cargar el base `unsloth/Qwen2.5-3B-Instruct-bnb-4bit` en el entorno PEFT y respetar su revisión.
+- Recuento de parámetros sin verificar: el card advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir de él; el repo reporta 0.0 GB, lo que en la práctica exige inspeccionar los ficheros reales.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; aplican los heredados del base Qwen2.5.
+- Trazabilidad parcial: el recibo (`model_receipt.json`) reproduce el estado de entrenamiento (200 pasos, pérdida 15,2 → 6,06), pero no permite conclusiones de calidad ni de elegibilidad de publicación.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl1-experimental-massed-20261104
-- Organización SZL Holdings en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Licencia del modelo base (qwen-research): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Checkpoint de entrenamiento intermedio: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
-- Alternativa recomendada por el autor (apache-2.0): https://huggingface.co/Qwen/Qwen3-4B
-- Alternativa recomendada por el autor (apache-2.0): https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/szl1-experimental-massed-20261104
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/szl1-experimental-massed-20261104/blob/21805e26bc3ee29677dc3abd4592ca3b036b3f83/model_receipt.json
+- Modelo base (YAML): https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
+- Licencia del base (enlace citado en el card): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Dataset de entrenamiento (referenciado en el recibo): https://huggingface.co/SZLHOLDINGS/khipu-scholars-sft-v2

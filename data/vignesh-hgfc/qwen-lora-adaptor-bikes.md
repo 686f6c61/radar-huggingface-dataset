@@ -2,86 +2,82 @@
 
 ## Resumen
 
-`Vignesh-hgfc/qwen-lora-adaptor-bikes` es un repositorio de Hugging Face que, por su nombre, corresponde a un adaptador LoRA entrenado sobre un modelo de la familia Qwen para una tarea relacionada con bicicletas. El autor es el usuario Vignesh-hgfc y el repositorio se creó el 23 de diciembre de 2026 con 0 descargas y 0 likes en el momento de la consulta.
+`Vignesh-hgfc/qwen-lora-adaptor-bikes` es un adaptador LoRA para instrucciones (SFT) entrenado sobre el modelo base Qwen/Qwen3-VL-8B-Instruct, un modelo multimodal de vision y lenguaje de 8.000 millones de parametros. Lo publica el usuario Vignesh-hgfc en Hugging Face y su proposito declarado, segun el ejemplo de la model card, es identificar la marca y el modelo de una bicicleta a partir de una imagen.
 
-La model card es la plantilla por defecto de Hugging Face generada automáticamente y no contiene información sustantiva: todos los campos relevantes (autoría real, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) aparecen como "[More Information Needed]". El tamaño del repositorio es de 0.0 GB, lo que sugiere que no se han subido pesos o que el contenido es mínimo.
+Se trata de un adaptador ligero (el repositorio ocupa 0,1 GB), no de un modelo completo: para usarlo es necesario cargar el modelo base y aplicar los pesos LoRA con PEFT. El entrenamiento se realizo con TRL mediante SFT, y el ejemplo de uso incluido emplea el processor `Vignesh-hgfc/qwen-lora-adaptor-bikes-processor`.
 
-Por tanto, esta ficha documenta lo que se puede verificar del repositorio (metadatos y etiquetas) y marca explícitamente como no disponible todo aquello que el autor no ha publicado. No es posible evaluar el modelo para uso en producción con la información actual.
+Su relevancia es limitada fuera de su nicho: es una publicacion de un desarrollador individual con 0 descargas y 0 likes en el momento de la consulta, sin licencia ni idiomas declarados, y sin resultados de evaluacion publicados. Resulta util como ejemplo de un flujo de fine-tuning LoRA multimodal sobre Qwen3-VL con TRL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere adaptador LoRA sobre un modelo Qwen, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Arquitectura | Adaptador LoRA sobre Qwen/Qwen3-VL-8B-Instruct (transformer multimodal vision-lenguaje) |
+| Parametros totales | No disponible para el adaptador; el modelo base tiene 8.000 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-VL-8B-Instruct) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura. El identificador del repositorio (`qwen-lora-adaptor-bikes`) sugiere un adaptador LoRA sobre un modelo base de la familia Qwen, pero la model card no confirma el modelo base, el rango del adaptador, la dimensión de los módulos adaptados ni la configuración de entrenamiento.
+El artefacto es un adaptador LoRA de bajo rango aplicado sobre el modelo base Qwen/Qwen3-VL-8B-Instruct, por lo que hereda la arquitectura multimodal del base (codificador visual mas un modelo de lenguaje tipo transformer). No se detallan en la informacion disponible el rango, las capas objetivo, el alfa ni el dropout del LoRA.
 
-Tampoco hay datos sobre el conjunto de datos de entrenamiento, el número de tokens, el procedimiento (SFT, RLHF, DPO) ni hiperparámetros. La única referencia técnica presente en los metadatos es el tag `arxiv:1910.09700`, que corresponde al artículo de Lacoste et al. (2019) sobre estimación de emisiones de carbono, incluido por defecto en la plantilla de model card y no relacionado con el entrenamiento del modelo.
+El entrenamiento se realizo mediante SFT (supervised fine-tuning) con TRL 1.20.0, Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3. No se especifica el numero de tokens, la composicion del dataset, los hiperparametros, el uso de RLHF/DPO ni ninguna innovacion tecnica adicional. El unico dominio documentado en la model card es la identificacion de marca y modelo de bicicletas a partir de imagenes.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- No hay confirmación de soporte de generación de texto, razonamiento, código, matemáticas ni visión.
-- No hay confirmación de soporte de tool calling ni function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües.
-- El tag `endpoints_compatible` indica que el repositorio es compatible con los endpoints de inferencia de Hugging Face, pero no detalla qué tarea resuelve.
+- Generacion de texto y vision-lenguaje heredadas del modelo base Qwen3-VL-8B-Instruct (comprension de imagenes y preguntas en lenguaje natural sobre ellas).
+- Tarea especifica entrenada: identificar marca y modelo de una bicicleta a partir de una imagen (ejemplo de la model card).
+- Soporte de chat multimodal con plantilla de chat (processor.apply_chat_template).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades adicionales de audio.
+- Capacidades multilingues: no disponibles en la informacion del repositorio.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin información sobre la tarea, el modelo base y los datos de entrenamiento. A continuación se indican únicamente escenarios hipotéticos que requerirían validación previa:
-
-- Clasificación o etiquetado de contenido relacionado con bicicletas: solo si el adaptador se entrenó para ello, dato no confirmado.
-- Generación de descripciones de productos de ciclismo: requeriría verificar el dominio de entrenamiento y la calidad de las salidas.
-- Asistente conversacional especializado en ciclismo: no hay evidencia de que el adaptador soporte diálogo multi-turno.
-- Extracción de entidades de fichas técnicas de bicicletas: plausible por el nombre, pero sin confirmar.
-- Integración en pipelines de atención al cliente del sector ciclista: no recomendable sin evaluación previa.
-- Fine-tuning adicional sobre el adaptador: posible en principio si los pesos estuvieran publicados, pero el tamaño del repositorio (0.0 GB) sugiere que no lo están.
+- **Identificacion de bicicletas desde foto:** dado un dataset de imagenes de bicicletas etiquetadas con marca/modelo, el adaptador permite clasificarlas mediante un prompt de imagen y texto.
+- **Catalogacion de inventario en tiendas de bicicletas:** aplicar el modelo a fotos de producto para obtener automaticamente la referencia, reduciendo la revision manual.
+- **Punto de partida para otros fine-tunings LoRA multimodales:** reutilizar el repositorio como plantilla de pipeline TRL + PEFT sobre Qwen3-VL-8B-Instruct.
+- **Prototipado de QA visual especifico de dominio:** adaptar el flujo a otros catalogos (recambios, vehiculos) cambiando el dataset de SFT.
+- **Moderacion o clasificacion visual en marketplaces de segunda mano:** reconocer el modelo de la bicicleta en anuncios para mejorar la indexacion y deteccion de duplicados.
+- **Evaluacion de experimentos con PEFT:** comparar el adaptador frente al modelo base en tareas de vision para medir el efecto del fine-tuning LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base, que no se especifica).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el tag `endpoints_compatible` sugiere compatibilidad con los endpoints de Hugging Face; no hay información sobre vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- El adaptador LoRA es ligero (repo de 0,1 GB), pero la inferencia requiere cargar el modelo base Qwen3-VL-8B-Instruct completo.
+- VRAM estimada para el modelo base en precisión BF16/FP16: aproximadamente 16-18 GB **no verificado en la model card**; las estimaciones pueden variar según el contexto y la cuantizacion.
+- GPU recomendadas para el modelo base: A100, H100 o GPUs con >=24 GB (RTX 4090, RTX A6000) para BF16; cuantizaciones de 8 bits o 4 bits pueden reducir el requisito, pero su disponibilidad para este adaptador no se documenta.
+- Despliegue compatible con el stack PEFT/transformers (cargar base + LoRA); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el modelo base, el tamaño y la tarea. La siguiente tabla recoge únicamente los metadatos verificables frente a la ausencia de datos de alternativas concretas:
+| Modelo | Parametros | Contexto | Licencia | Rendimiento |
+|---|---|---|---|---|
+| Vignesh-hgfc/qwen-lora-adaptor-bikes | LoRA sobre Qwen3-VL-8B-Instruct | No disponible (heredado) | No disponible | No disponible |
+| Qwen/Qwen3-VL-8B-Instruct | 8.000 millones | No disponible en la informacion | No disponible en la informacion | No disponible |
+| Otros adaptadores LoRA de Vignesh-hgfc | No disponible | No disponible | No disponible | No disponible |
 
-| Aspecto | qwen-lora-adaptor-bikes | Alternativa comparable |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | no disponible | no disponible |
-| Disponibilidad | Repo en HF, 0 descargas, 0.0 GB | no disponible |
+No se dispone de datos de benchmarks ni de licencia para realizar una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face y no aporta información sustantiva.
-- El tamaño del repositorio es de 0.0 GB, lo que sugiere que los pesos del adaptador no están publicados o el repositorio está vacío.
-- La licencia no está especificada, por lo que no se puede determinar si el uso comercial está permitido.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de idioma.
-- No hay datos de evaluación que permitan valorar la calidad de las salidas.
-- El tag `arxiv:1910.09700` es una referencia por defecto de la plantilla (cálculo de emisiones), no un paper del modelo.
-- No se recomienda su uso en producción sin que el autor publique la configuración del adaptador, el modelo base y una evaluación mínima.
+- Licencia no especificada de forma clara: la model card contiene un campo ambiguo (`licence: license`), por lo que el uso comercial debe validarse inicialmente con el autor y con la licencia del modelo base.
+- No se documentan datos de entrenamiento ni composicion del dataset, por lo que pueden existir sesgos derivados de las imagenes recopiladas.
+- Riesgo de alucinacion en la identificacion de marca/modelo cuando la imagen no sea clara o la bicicleta no pertenezca a la distribucion de entrenamiento.
+- Repositorio sin descargas ni validaciones comunitarias publicadas: uso en produccion no recomendado sin evaluacion previa.
+- El codigo de ejemplo de la model card utiliza clases y llamadas incorrectas (`AutoModel` en lugar de `AutoProcessor`, `PeftConfig` mal aplicado), por lo que requiere correccion para ejecutarse.
+- Idiomas y contexto no documentados en el repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Vignesh-hgfc/qwen-lora-adaptor-bikes
-- Artículo referenciado en los tags (Lacoste et al., 2019, emisiones de carbono): https://arxiv.org/abs/1910.09700
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Processor referenciado en la model card (enlace derivado de su nombre): https://huggingface.co/Vignesh-hgfc/qwen-lora-adaptor-bikes-processor
+- Repositorio TRL: https://github.com/huggingface/trl

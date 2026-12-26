@@ -29,11 +29,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 11978589671,
+  "storage_bytes": 11977608768,
   "storage_human": "12.0 GB",
   "context_length": null,
   "base_model": "Blackfrost-Research/Zero-Cool-Mini, thinkingmachines/Inkling-2-Mini",

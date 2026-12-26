@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-PrismaQuant-UTQ1-vllm es una cuantización de precisión mixta del modelo Qwen4-35B-A3B, publicada por el usuario rdtand mediante la herramienta PrismaQuant 1.0 en formato pqx-1.0. El modelo base es un Mixture-of-Experts (MoE) de arquitectura híbrida GatedDeltaNet + QSA, con 40 capas y 256 expertos, y una rama activa (main, etiquetada también como 2.69bit-16GB) que comprime el cuerpo cuantizable a 2,69 bits por parámetro (bpp).
+Qwen4-35B-A3B-PrismaQuant-UTQ1-vllm es una cuantización mixta de precisión del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario rdtand. El modelo original es un transformer MoE (mixture of experts) de 35.000 millones de parámetros totales con 3.000 millones activos, 256 expertos enrutados con `top_k=8`, 40 capas (30 GatedDeltaNet y 10 de atención completa QSA) y un `lm_head` no atado. La cuantización emplea el formato URTQ1 (`pqx-1.0`, códec trellis cúbico `urtq1_cubic`) y se distribuye en cinco ramas con distintos niveles de bits por peso (de 2,22 a 5,67 bpp) para adaptarse a diferentes presupuestos de VRAM.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 35.000 millones de parámetros totales (con 3.000 millones activos por token) en GPUs de consumo de 12 a 24 GB, o incluso en sistemas de memoria unificada de 32 GB o más. El repositorio incluye tres ramas de tasa de bits (2,22 bpp, 2,69 bpp y 4,10 bpp) que cubren desde GPUs de 12 GB hasta estaciones de trabajo de 48 GB o más, manteniendo una calidad cercana a BF16 en la rama de 4,10 bpp.
+El problema que resuelve es doble: por un lado, permite ejecutar un modelo MoE de 35B en GPUs de consumo (desde 12 GB de VRAM) o en configuraciones de hasta 96 GB con pérdida mínima de fidelidad; por otro lado, la integración está diseñada para funcionar directamente en vLLM estándar (`>= 0.36`) mediante el plugin `vllm-pqx` y kernels CUDA/ROCm `pqx-ext`, sin parches al núcleo ni adaptadores externos, incluyendo soporte en ROCm sin parchear.
 
-El modelo está pensado para inferencia text-only con vLLM mediante el plugin vllm-pqx, y cuenta con licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de producción.
+Es relevante ahora porque las cinco ramas están puntuadas de extremo a extremo con métricas de fidelidad basadas en KL de vocabulario completo frente al profesor BF16 (Fidelity = 100·exp(-KL)), lo que permite comparar trade-offs de precisión y tamaño con números concretos. Todas las ramas son estrictamente text-only: la torre de visión y la cabeza de predicción multi-token (MTP) están eliminadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida GatedDeltaNet (30 capas) + QSA (10 capas), 40 capas totales, 256 expertos (top_k=8) |
-| Parámetros totales | 35.000 millones (aproximado, según nombre del modelo); 6.645.780.096 parámetros de pesos completos en metadatos del Hub |
-| Parámetros activos | 3.000 millones (A3B, aproximado según nombre del modelo) |
-| Longitud de contexto | Hasta 32K tokens (KV cache BF16 de 20 KiB/token, ~640 MiB a 32K); estado recurrente de 61,5 MiB por secuencia |
-| Tipos de cuantización | UTQ1 (Unrotated Continuous-Rate Trellis Quantization) con precisión mixta PACT; tres ramas: 2,22 bpp, 2,69 bpp y 4,10 bpp |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas del Hub) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (formato pqx-1.0), compatible con vLLM mediante plugin vllm-pqx |
+| Arquitectura | Transformer MoE (Qwen4): 40 capas = 30 GatedDeltaNet + 10 QSA full-attention; 256 expertos enrutados, top_k=8; lm_head no atado; Per-Layer Embeddings (ngram_embedding) con cuantización en anillo K=4 o K=8 |
+| Parametros totales | 35B (metadatos del Hub: 6.645.780.096 en la rama principal; el modelo base se describe como 35B MoE) |
+| Parametros activos | 3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | URTQ1 (`pqx-1.0`, codec trellis cubico `urtq1_cubic`), precision mixta asignada por PrismaQuant PACT v2.2b y refinada con SVH-QAD; ramas: 2.22 bpp, 2.69 bpp, 3.45 bpp, 4.10 bpp y 5.67 bpp |
+| Idiomas soportados | en, multilingual |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (cuantizacion URTQ1 empaquetada en safetensors; libreria vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina 30 capas de GatedDeltaNet (un mecanismo de atención lineal recurrente) con 10 capas de QSA (atención con compuerta). Esta combinación reduce drásticamente el coste de la caché KV: solo 20 KiB por token en BF16, lo que permite manejar contextos de 32K tokens con ~640 MiB de KV cache, además de un estado recurrente de 61,5 MiB por secuencia. El modelo es un MoE con 256 expertos y top_k=8, lo que activa solo una fracción de los parámetros por token.
+El modelo base es un transformer MoE con 40 capas compuestas por 30 capas GatedDeltaNet (atención lineal) y 10 capas QSA de atención completa. Dispone de 256 expertos enrutados con top_k=8, 35B parámetros totales y 3B activos, además de Per-Layer Embeddings (PLE) almacenados en `ngram_embedding.safetensors` con cuantización en anillo K=4 o K=8 según la rama.
 
-La cuantización UTQ1 se aplica sobre 34.130 millones de parámetros cuantizables (0 hojas excluidas) mediante asignación de sensibilidad PACT por capa Linear. La rama principal (2,69 bpp) incorpora además SVH-QAD (una técnica de ajuste de calidad post-cuantización). Los pesos se distribuyen en tres ramas dentro del mismo repositorio: 2,22 bpp (cuerpo de 11,28 GB), 2,69 bpp (cuerpo de 13,29 GB) y 4,10 bpp (cuerpo de 19,33 GB). Todas las ramas incluyen Per-Layer Embeddings (ngram_embedding.safetensors, 10,56 GB fijos) que se mantienen residentes en memoria unificada o GPUs de 32 GB o más, o se transmiten desde RAM del host en GPUs discretas de 12 a 24 GB.
+Sobre ese modelo base se aplica una cuantización de precisión mixta: PrismaQuant PACT v2.2b asigna bits por matriz y por experto, y el resultado se refina con SVH-QAD. La cuantización se distribuye en cinco ramas dentro del mismo repositorio (y ramas de Hugging Face): `q4-12gb-v22b` (2.22 bpp, 20.39 GiB en disco, 81.50% FC70), `q4-16gb-v22b` (2.69 bpp, 22.27 GiB, 87.91% FC70), `q4-20gb-v22b` (3.45 bpp, 25.31 GiB, 93.34% FC70), `q4-24gb-v22b` (4.10 bpp, 37.43 GiB, 95.65% FC70) y `q4-lossless-v22b` (5.67 bpp, 43.64 GiB, 97.47% FC70). Cada rama contiene 30.971 hojas URTQ1 cuantizadas y archivos regulares sin enlaces simbólicos, sellados con `SHA256SUMS` y `migration_receipt.json`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+No se detallan en la información proporcionada los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO). Como innovaciones técnicas destacables, la cuantización utiliza un plugin limpio bajo licencia MIT (`vllm-pqx`) y kernels CUDA/ROCm (`pqx-ext`) que se ejecutan sobre vLLM estándar (`>= 0.36`) sin parches al núcleo, incluido ROCm sin parchear.
 
 ## Capacidades
 
-- Generación de texto en inglés y multilingüe (según etiquetas del Hub).
-- Razonamiento y matemáticas: el modelo base Qwen4-35B-A3B está orientado a tareas de razonamiento, aunque no se detallan capacidades específicas en la información disponible.
-- Generación de código: no se especifica explícitamente, pero es una capacidad esperable en modelos Qwen de esta familia.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: sí, etiquetado como "multilingual".
-- Modo thinking: no disponible en la información proporcionada.
-- Visión: no, el checkpoint es text-only (sin pesos de encoder visual).
-- Audio: no disponible.
+- Generación de texto en modo estrictamente text-only (la torre de visión y la cabeza MTP están eliminadas en todas las ramas).
+- Razonamiento y modelado de lenguaje mediante la arquitectura MoE con 3B parámetros activos por token.
+- Capacidad multilingüe (idiomas declarados: en, multilingual).
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes o capacidades de audio/visión.
+- Ejecución en vLLM estándar con el plugin `vllm-pqx`; requiere `--language-model-only --trust-remote-code` y falla cerrado si se solicita servicio de visión o MTP.
+- Varias ramas de cuantización con diferentes compromisos de fidelidad/tamaño, incluyendo una rama casi sin pérdida (`5.67bit-lossless`, 97.47% FC70).
 
 ## Casos de uso
 
-- Inferencia en GPUs de consumo de 12 GB: la rama 2.22bit-12GB (cuerpo de 11,28 GB) permite ejecutar el modelo en tarjetas como RTX 3060 12G, RTX 4070 o RTX 5070, con streaming automático de los Per-Layer Embeddings desde RAM del host (requiere 24-32 GB de RAM del sistema). Es adecuado para prototipado y despliegues locales con presupuesto de VRAM limitado.
-- Despliegue en GPUs de 16 GB: la rama principal 2.69bit-16GB (cuerpo de 13,29 GB) está optimizada para RTX 4080, RTX 5070 Ti, RTX 5080 y AMD RX 9070 XT, con un equilibrio entre calidad (KL held-out de 0,069890, top-1 del 91,52%) y rendimiento (75,75 tok/s en B=1 en GB10).
-- Servicio en memoria unificada (DGX Spark 128 GB, Strix Halo): la rama principal se carga completamente residente con CUDA graphs completos y piecewise, alcanzando 75,75 tok/s en B=1 y 242,87 tok/s en B=4, lo que la hace adecuada para entornos de desarrollo con memoria unificada.
-- Estaciones de trabajo de 24 GB o más: la rama 4.10bit-24GB (cuerpo de 19,33 GB) ofrece calidad casi sin pérdida (KL de 0,026485, top-1 del 94,88%, PPL de 1,8270) para GPUs como RTX 3090 o RTX 4090 con streaming de PLE, o para GPUs de 48 GB o más con carga completa residente.
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32K tokens gracias a su KV cache reducida (20 KiB/token), lo que permite mantener historiales largos sin agotar la VRAM.
-- Generación de código en producción: aunque no se detalla soporte de tool calling, el modelo base Qwen4-35B-A3B está orientado a tareas de código y puede integrarse en pipelines de CI/CD mediante vLLM, con la ventaja de ejecutarse en GPUs de consumo.
-- Investigación en cuantización: el repositorio sirve como referencia para evaluar el impacto de UTQ1 con precisión mixta PACT y SVH-QAD en modelos MoE híbridos, con métricas de KL, top-1 y PPL sobre 61.313 objetivos held-out.
+- Inferencia de un MoE de 35B en GPU de consumo de 12 GB: usando la rama `2.22bit-12GB-vram` con `embed_tokens` en RAM del host (9,56 GiB de VRAM) y PLE K=4, con fidelidad FC70 del 81,50%; adecuada para prototipado y pruebas locales.
+- Despliegue en GPU de 16 GB: la rama principal `main` (`2.69bit-16GB-vram`) ofrece 87,91% FC70 con 22,27 GiB en disco y PLE K=4 de 9,84 GiB, pensada como opción por defecto para entornos de desarrollo con una sola GPU.
+- Servicio en GPU de 20–24 GB o 32 GB totalmente residente: la rama `3.45bit-20GB-vram` alcanza 93,34% FC70 con 25,31 GiB en disco, adecuada para servicios de generación de texto en producción con un único acelerador.
+- Streaming de PLE K=8 en 24 GB: la rama `4.10bit-24GB-vram` (95,65% FC70, 37,43 GiB en disco) permite usar una GPU de 24 GB con streaming de los embeddings PLE K=8 o un sistema de 48 GB+ completamente residente.
+- Despliegue casi sin pérdida en 64–128 GB UMA o 80–96 GB totalmente residente: la rama `5.67bit-lossless` (97,47% FC70, KL 0,02564) sirve para tareas donde la fidelidad al modelo BF16 es crítica y hay memoria suficiente.
+- Servicio en vLLM estándar sin parches: los cinco niveles se sirven con `vllm >= 0.36` y el plugin `vllm-pqx`, lo que facilita integrarlos en clústeres existentes con CUDA o ROCm sin recompilar el motor.
+- Evaluación comparativa de cuantizaciones: las métricas FC70, FS210 y AGENT publicadas por rama permiten seleccionar el nivel de cuantización óptimo para un presupuesto de memoria y calidad de servicio dados.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de calidad de cuantización sobre 61.313 objetivos held-out (0 exclusiones) y rendimiento de decodificación en GB10 (DGX Spark):
+| Rama | bpp | Tamano en disco | FC70 (Fidelity / KL / Top-1) | FS210 (Fidelity / KL / Top-1) | AGENT | Referencia comparada |
+|---|---|---|---|---|---|---|
+| 2.22bit-12GB-vram (`q4-12gb-v22b`) | 2,22 | 20,3907 GiB | 81,50% / 0,20459 / 82,56% | 81,33% / 0,20664 / 82,36% | 56,15% | — |
+| main / 2.69bit-16GB-vram (`q4-16gb-v22b`) | 2,69 | 22,2657 GiB | 87,91% / 0,12880 / 86,10% | 87,59% / 0,13248 / 85,98% | 67,05% | supera a Qwen4 omko-ai (IQ2_S), 23,78 GiB totales, 87,66% FC70, KL 0,13166, Top-1 85,63% |
+| 3.45bit-20GB-vram (`q4-20gb-v22b`) | 3,45 | 25,3081 GiB | 93,34% / no disponible / no disponible | no disponible | no disponible | — |
+| 4.10bit-24GB-vram (`q4-24gb-v22b`) | 4,10 | 37,4277 GiB | 95,65% / 0,04450 / 91,87% | 95,41% / 0,04703 / 91,82% | 85,51% | ligeramente superior a Qwen4 aktor-lab FITQ (4,00 bpw), 37,20 GiB totales, 95,49% FC70, KL 0,04611, Top-1 91,88% |
+| 5.67bit-lossless (`q4-lossless-v22b`) | 5,67 | 43,6367 GiB | 97,47% / 0,02564 / 94,02% | 97,36% / 0,02678 / 93,88% | 90,89% | empata/roza a netprojects (Q6_K_XL), 28,31 GiB VRAM + 13,15 GiB RAM, 6,94 QM bpw, 97,46% FC70, Top-1 94,06%, con 1,00 bpw menos en decoder y 4,10 GiB menos de VRAM de decoder |
 
-| Rama (--revision) | bpp cuantizable | Cuerpo (GB) | Disco total (GB) | KL held-out BF16 (kl_max) | Top-1 | PPL | Decode GB10 B=1 / B=4 / B=16 (tok/s) |
-|---|---:|---:|---:|---:|---:|---:|---|
-| 2.22bit-12GB | 2,2165 | 11,28 | 21,84 | 0,125924 (0,248943) | 88,83% | 1,9715 | 73,06 / 231,30 / 476,03 |
-| main / 2.69bit-16GB | 2,6884 | 13,29 | 23,85 | 0,069890 (0,138310) | 91,52% | 1,8738 | 75,75 / 242,87 / 468,50 |
-| 4.10bit-24GB | 4,1043 | 19,33 | 29,89 | 0,026485 (0,063833) | 94,88% | 1,8270 | 61,36 / 202,19 / 449,77 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La fórmula de fidelidad empleada es `Fidelity (%) = 100 * exp(-KL)`, con KL exacto de vocabulario completo en FP64 frente al profesor BF16 oficial. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el cuerpo cuantizado ocupa entre 11,28 GB (2,22 bpp) y 19,33 GB (4,10 bpp). Los Per-Layer Embeddings (10,56 GB fijos) se mantienen residentes en memoria unificada o GPUs de 32 GB o más, o se transmiten desde RAM del host en GPUs discretas de 12-24 GB (requiere 24-32 GB de RAM del sistema).
-- GPUs recomendadas: RTX 3060 12G, RTX 4070, RTX 5070 (rama 2.22bit-12GB); RTX 4080, RTX 5070 Ti, RTX 5080, AMD RX 9070 XT (rama 2.69bit-16GB); RTX 3090, RTX 4090 con streaming de PLE, o GPUs de 48 GB o más con carga completa residente (rama 4.10bit-24GB); DGX Spark GB10 (128 GB UMA) y Strix Halo para memoria unificada.
-- Cabe en GPU de consumo: sí, en GPUs de 12 GB o más con las ramas correspondientes.
-- Opciones de despliegue: vLLM >= 0.36 con PyTorch 2.14 y el plugin vllm-pqx (instalación vía pip install vllm-pqx). Soporta CUDA (sm_80, sm_86, sm_89, sm_90, sm_100, sm_120, sm_121a) y ROCm 7.1.4 (RDNA 3/3.5/4: gfx1100, gfx1151, gfx1200, gfx1201). No se mencionan otros motores como llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: en GB10, 75,75 tok/s (B=1), 242,87 tok/s (B=4) y 468,50 tok/s (B=16) para la rama principal. Para la rama 2.22bit-12GB: 73,06 / 231,30 / 476,03 tok/s. Para la rama 4.10bit-24GB: 61,36 / 202,19 / 449,77 tok/s. En GPUs discretas de 12-24 GB se recomienda --enforce-eager y --gpu-memory-utilization 0.88.
+- Ramas y presupuestos de memoria (según la model card):
+  - `2.22bit-12GB-vram`: 20,3907 GiB en disco; ~9,56 GiB de VRAM con `embed_tokens` en RAM del host; GPU discreta de 12 GB.
+  - `2.69bit-16GB-vram` (rama `main`): 22,2657 GiB en disco; GPU discreta de 16 GB.
+  - `3.45bit-20GB-vram`: 25,3081 GiB en disco; GPU discreta de 20–24 GB o sistema de 32 GB totalmente residente.
+  - `4.10bit-24GB-vram`: 37,4277 GiB en disco; GPU de 24 GB con streaming de PLE K=8 o sistema de 48 GB+ totalmente residente.
+  - `5.67bit-lossless`: 43,6367 GiB en disco; sistema UMA de 64–128 GB o 80–96 GB totalmente residente.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible; los tamaños indicados permiten inferir GPU de consumo de 12–24 GB para las ramas bajas y configuraciones de 48–96 GB para las altas.
+- Opciones de despliegue: vLLM estándar (`>= 0.36`) con el plugin `vllm-pqx` y kernels `pqx-ext` (`>= 0.4.0`) para CUDA y ROCm (`vllm-rocm >= 0.36`). Lanzamiento obligatorio con `--language-model-only --trust-remote-code`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Presupuesto de memoria | Fidelidad FC70 | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-PrismaQuant-UTQ1 (este) | 35B totales / 3B activos (aprox.) | 32K | Apache 2.0 | Hugging Face (rdtand) | Cuantización UTQ1 en tres ramas (2,22 / 2,69 / 4,10 bpp), text-only, requiere vllm-pqx |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (aprox.) | no disponible | Apache 2.0 | Hugging Face (Qwen) | Modelo base sin cuantizar; presumiblemente incluye encoder visual (el checkpoint cuantizado es text-only) |
-| Otras cuantizaciones de Qwen4-35B-A3B (GGUF, AWQ, GPTQ) | 35B totales / 3B activos (aprox.) | no disponible | Apache 2.0 (según base) | no disponible en la información proporcionada | No se dispone de datos comparativos en la información proporcionada |
+| Qwen4-35B-A3B-PrismaQuant URTQ1 (`main`, 2.69 bpp) | 35B MoE (3B activos) | 22,27 GiB en disco (rama `main`) | 87,91% | Apache-2.0 | 1,57 GiB menos de carga total que omko-ai IQ2_S |
+| Qwen4 omko-ai (IQ2_S) | Qwen4 MoE | 23,78 GiB totales | 87,66% | no disponible | Métrica `dequant_ref_only` según la model card |
+| Qwen4 aktor-lab FITQ (4,00 bpw) | Qwen4 MoE | 37,20 GiB totales | 95,49% | no disponible | Comparado con la rama 4.10bit (37,38 GiB) |
+| netprojects (Q6_K_XL) | Qwen4 MoE | 28,31 GiB VRAM + 13,15 GiB RAM | 97,46% | no disponible | 6,94 QM bpw; comparado con la rama 5.67bit |
 
-No se dispone de información sobre modelos comparables de otros fabricantes en la información proporcionada.
+No se dispone de información sobre contexto, idiomas o benchmarks estándar de las alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de información específica sobre sesgos en la model card; al ser un modelo entrenado principalmente en inglés y multilingüe, puede presentar sesgos propios del dataset de entrenamiento del modelo base.
-- Riesgo de alucinación: no se cuantifica en la información disponible; como todo modelo generativo, existe riesgo de generar contenido incorrecto, especialmente en contextos largos o dominios especializados.
-- Limitaciones de contexto o idioma: el contexto máximo es de 32K tokens; el soporte multilingüe está etiquetado pero no se detallan los idiomas concretos ni su calidad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, siempre que se mantengan los avisos de licencia y atribución.
-- Caveats para producción: el checkpoint es text-only (sin visión) y requiere el plugin vllm-pqx y vLLM >= 0.36 con PyTorch 2.14; en GPUs discretas de 12-24 GB es necesario streaming de los Per-Layer Embeddings desde RAM del host (24-32 GB de RAM del sistema) y se recomienda --enforce-eager; la rama 2.22bit-12GB tiene una pérdida de calidad notable (KL de 0,125924, top-1 del 88,83%) frente a la rama 4.10bit-24GB (KL de 0,026485, top-1 del 94,88%); el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria extensa.
+- Todas las ramas son estrictamente text-only: la torre de visión y la cabeza MTP están eliminadas (0 B); hay que lanzar con `--language-model-only --trust-remote-code` y `vllm-pqx` falla cerrado si se solicita visión o MTP.
+- Riesgo de alucinación: no se documenta en la información disponible; al tratarse de una cuantización de un modelo base, la fidelidad varía según la rama (81,50% FC70 en la rama de 12 GB frente a 97,47% en la casi sin pérdida).
+- La rama `2.22bit-12GB-vram` presenta una fidelidad notablemente menor (81,50% FC70, AGENT 56,15%), por lo que es un compromiso explícito de baja tasa de bits.
+- Idiomas soportados declarados: en y multilingual; no se detalla cobertura por idioma ni longitud de contexto.
+- Licencia Apache-2.0: sin restricciones conocidas para uso comercial en la información disponible, pero conviene verificar el archivo LICENSE incluido (11.544 B).
+- Dependencias específicas: requiere vLLM `>= 0.36` y `pqx-ext >= 0.4.0`; la integración con versiones anteriores no está soportada según la model card.
+- Los campos de `config.json` upstream se conservan sin tocar para que vLLM estándar parsee la arquitectura, por lo que no se deben editar manualmente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rdtand/Qwen4-35B-A3B-PrismaQuant-UTQ1-vllm
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio PrismaQuant: https://github.com/RobTand/prismaquant
 - Plugin vllm-pqx: https://github.com/RobTand/vllm-pqx
-- Repositorio pqx-ext: https://github.com/RobTand/pqx-ext
-- Índice de wheels ROCm: https://prismaquant.org/whl/rocm714
+- Kernels pqx-ext: https://github.com/RobTand/pqx-ext
+- Repositorio de las cinco ramas mencionado en la model card: `rdtand/Qwen4-35B-A3B-PrismaQuant-URTQ` (referenciado como repositorio único con ramas por `--revision`)

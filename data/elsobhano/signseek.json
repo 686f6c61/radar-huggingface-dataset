@@ -5,7 +5,7 @@
   "author": "elsobhano",
   "url": "https://huggingface.co/elsobhano/SignSeek",
   "created_at": "2026-11-30T11:57:48.000Z",
-  "updated_at": "2026-12-07T11:14:53.000Z",
+  "updated_at": "2026-12-21T16:54:13.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -17,6 +17,7 @@
   ],
   "tags": [
     "pytorch",
+    "signseek",
     "sign-language",
     "sign-language-recognition",
     "sign-retrieval",
@@ -37,7 +38,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

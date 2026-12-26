@@ -2,57 +2,58 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-R2T24-GGUF es una cuantización en formato GGUF de una versión modificada ("abliterated") del modelo Qwen4-35B-A3B, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 35B de parámetros totales y 3B activos por token, desarrollado originalmente por Alibaba Cloud. La modificación, realizada por el usuario anomaly256 mediante la herramienta Lucid, aplica dos rondas de edición (trial 38 y trial 24) para reducir el comportamiento de rechazo (refusal) del modelo.
+Qwen4-35B-A3B-abliterated-R2T24-GGUF es una cuantizacion en formato GGUF de una version modificada del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) publicado por Alibaba Cloud. La modificacion, realizada por el usuario de la comunidad anomaly256 con la herramienta Lucid, altera el comportamiento de rechazo del checkpoint original mediante dos rondas iterativas de edicion de pesos (R1-T38 y R2-T24), buscando reducir las negativas del modelo ante ciertas peticiones.
 
-El repositorio distribuye 17 variantes de cuantización GGUF, cada una compuesta por dos shards: el cuerpo del modelo y una tabla de n-gramas (MTP). El modelo base tiene 56.376.690.560 parámetros según los metadatos del Hub, y el repositorio ocupa 414,5 GB en total. Es relevante para desarrolladores que necesitan un modelo MoE eficiente en inferencia local con comportamiento de rechazo reducido, aunque con los caveats de seguridad que ello implica.
+El paquete GGUF contiene unicamente el componente de texto del modelo: la entrada de imagen requiere un proyector de vision (`mmproj`) compatible que no se incluye. El repositorio ofrece 17 variantes cuantizadas, con tamano total de 414,5 GB, orientadas a su ejecucion en llama.cpp. Cada variante se distribuye en dos ficheros (cuerpo del modelo y tabla de n-gramas para decodificacion especulativa MTP) que deben mantenerse juntos.
 
-La licencia es Apache 2.0, lo que permite uso comercial, pero al tratarse de una modificación comunitaria de pesos originales de Alibaba Cloud, conviene revisar los términos completos antes de desplegarlo en producción.
+La relevancia practica de esta publicacion radica en que documenta, con mediciones propias, el impacto de la edicion sobre las tasas de rechazo, la divergencia KL frente al checkpoint original y la precision en tareas de chat (MMLU-Pro, GSM8K y CRUX-O) para cada cuantizacion, permitiendo elegir variante con criterios objetivos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; incluye pesos MTP (n-gram table) |
-| Parámetros totales | 56.376.690.560 (metadatos del Hub); nombre comercial 35B-A3B |
-| Parámetros activos | 3B (según nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q4_K_M_NGBF16, UD-Q4_K_XL, UD-Q4_K_XL_NGBF16, Q5_K_M, Q5_K_M_NGBF16, UD-Q5_K_XL, UD-Q5_K_XL_NGBF16, Q6_K, Q6_K_NGBF16, UD-Q6_K_XL, UD-Q6_K_XL_NGBF16, Q8_0, Q8_0_NGBF16, UD-Q8_K_XL, UD-Q8_K_XL_NGBF16, BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards por variante: cuerpo + tabla de n-gramas); safetensors BF16 en repositorio separado |
+| Arquitectura | Transformer de mezcla de expertos (MoE) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub; la denominacion del modelo indica 35B) |
+| Parametros activos | 3B (segun la denominacion A3B; no se detalla en la model card) |
+| Longitud de contexto | no disponible (etiqueta long-context) |
+| Tipos de cuantizacion | BF16, Q4_K_M, Q5_K_M, Q6_K, Q8_0 y variantes UD de precision mixta (UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL, UD-Q8_K_XL), con y sin tabla de n-gramas BF16 (_NGBF16) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (dos ficheros por variante: cuerpo del modelo y tabla n-grama MTP); el checkpoint BF16 en safetensors esta en un repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35B de parámetros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo de 3B pese a la capacidad total. Según la model card, las variantes GGUF incluyen pesos MTP (multi-token prediction) embebidos en un segundo shard que contiene la tabla de n-gramas; el primer shard contiene el cuerpo del modelo y debe cargarse junto con el segundo.
+La arquitectura es un transformer de mezcla de expertos con decodificacion especulativa basada en prediccion multi-token (MTP): cada directorio de cuantizacion incorpora los pesos MTP en una segunda pieza que contiene la tabla de n-gramas. Los mapas de tipos de tensor y la matriz de importancia de las conversiones `UD-` proceden del lanzamiento GGUF de Unsloth para Qwen4-35B-A3B, y la conversion se realizo con llama.cpp (commit 71cc0a444e). No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-Las modificaciones "abliterated" se aplicaron con la herramienta Lucid en dos rondas: el trial 38 sobre el checkpoint original y el trial 24 sobre el resultado anterior. El autor advierte explícitamente de que estas ediciones pueden reducir los rechazos de seguridad y afectar a la precisión factual. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. Las cuantizaciones UD- (mixed-precision) usan mapas de tipos de tensor e importance matrix derivados del release GGUF de Unsloth para Qwen4-35B-A3B, convertidas con llama.cpp (commit 71cc0a444e).
+La modificacion de pesos se aplico en dos rondas de 45 ensayos cada una con Lucid 0.1.7, usando 40 prompts de chat y un subconjunto de 16 en modo think. La ronda 1 (ensayo 38) se aplico al checkpoint original y la ronda 2 (ensayo 24) sobre el resultado. Segun la model card, esta edicion reduce las negativas automaticas detectadas (99/100 en el original, 33/100 en R1-T38 y 1/100 en R2-T24 sobre 100 prompts de chat) y puede afectar a la precision factual; la divergencia KL frente al checkpoint de entrada fue de 0,1672 en R1-T38 y 0,0810 en R2-T24.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento y resolución de problemas de conocimiento general (evaluado con MMLU-Pro).
-- Razonamiento matemático (evaluado con GSM8K).
-- Razonamiento sobre código (evaluado con CRUX-O).
-- Comportamiento de rechazo reducido respecto al modelo original, por la edición abliterated.
-- Compatible con endpoints (tag endpoints_compatible).
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento en modo extendido mediante etiquetas think, con soporte para respuestas finales tras el razonamiento.
+- Generacion de codigo y resolucion de problemas matematicos (evaluados en el repositorio con GSM8K y CRUX-O).
+- Ventana de contexto larga (etiqueta long-context; longitud no especificada).
+- Decodificacion especulativa MTP integrada en cada variante GGUF.
+- Modo de ejecucion parcial fuera de GPU: la tabla n-grama puede ubicarse en RAM del sistema (`-ot per_layer_token_embd=CPU`).
+- Reduccion de rechazos ("abliterated"/"uncensored") tras dos rondas de edicion de pesos.
+- Entrada de imagen solo si se dispone de un proyector `mmproj` compatible y externo.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local con MoE eficiente: al activar solo 3B parámetros por token, puede ejecutarse en hardware de consumo con cuantizaciones Q4, ofreciendo una latencia baja para chat multi-turno.
-- Evaluación de razonamiento en entornos de investigación: los benchmarks del autor (MMLU-Pro, GSM8K, CRUX-O) permiten comparar variantes de cuantización y medir el impacto de la cuantización en precisión.
-- Generación de código en pipelines offline: el modelo puntúa en CRUX-O (86-93 % según variante), lo que lo hace utilizable para tareas de generación y revisión de código en local sin depender de APIs externas.
-- Investigación sobre seguridad y alineamiento: al ser una versión abliterated, sirve para estudiar cómo la edición de pesos afecta a los rechazos y a la precisión factual, comparando contra el Qwen4 original.
-- Despliegue con llama.cpp en servidor: la model card incluye comandos de `llama-server` con `-ot per_layer_token_embd=CPU` para mantener la tabla de n-gramas en RAM del sistema, útil en máquinas con VRAM limitada.
-- Prototipado de aplicaciones con requisitos de privacidad: al ejecutarse íntegramente en local con GGUF, evita el envío de datos a servicios externos, adecuado para entornos con datos sensibles.
-- Selección de variante según presupuesto de memoria: el repositorio ofrece 17 cuantizaciones (desde Q4_K_M hasta BF16) para ajustar el equilibrio entre calidad y huella de memoria en distintos despliegues.
+- Evaluacion de tecnicas de "abliteration": comparar el comportamiento del checkpoint original frente a R1-T38 y R2-T24 usando la misma bateria de 100 prompts y los indicadores de rechazo reportados.
+- Despliegue local en llama.cpp con cuantizacion Q4: ejecutar `llama-server -hf anomaly256/Qwen4-35B-A3B-abliterated-R2T24-GGUF:UD-Q4_K_XL -ot per_layer_token_embd=CPU` para obtener un modelo MoE reducido con tolerable consumo de disco.
+- Experimentacion con decodificacion especulativa: usar las variantes `_NGBF16` para mantener la tabla n-grama en BF16 (38,15 GiB) y medir el efecto en el rendimiento de generacion frente a la tabla cuantizada.
+- Investigacion sobre efectos colaterales de la edicion de pesos: emplear la tabla de precision por variante (MMLU-Pro, GSM8K, CRUX-O) para cuantificar si la edicion degrada capacidades factuales o de razonamiento.
+- Generacion de codigo y problemas matematicos en entorno local: las variantes evaluadas obtienen entre el 95 % y el 98 % en GSM8K sobre 100 preguntas con decodificacion greedy.
+- Servidores de chat en ingles o chino con puntos de acceso compatibles con endpoints (etiqueta `endpoints_compatible`) y control de latencia mediante llama-server.
+- Ajuste de infraestructura por niveles de memoria: elegir Q4_K_M, Q5_K_M, Q6_K o Q8_0 en funcion de la VRAM o la RAM disponible, con la precision de referencia reportada en el repositorio.
 
 ## Benchmarks y rendimiento
 
-El autor publicó una prueba de competencia en chat local con 400 prompts (200 de MMLU-Pro, 100 de GSM8K, 100 de CRUX-O), decodificación greedy y límite de 768 tokens de salida. Las respuestas truncadas, inacabadas o no parseables cuentan como incorrectas. Los resultados son porcentajes:
+Resultados de la prueba de competencia en chat del autor: 400 prompts (200 de MMLU-Pro, 100 de GSM8K, 100 de CRUX-O), decodificacion greedy, limite de 768 tokens de salida; las respuestas truncadas, no terminadas o no analizables cuentan como incorrectas. Valores en porcentaje.
 
-| Modelo | MMLU-Pro | GSM8K | CRUX-O | Overall | Capped | Parse failures |
+| Modelo | MMLU-Pro | GSM8K | CRUX-O | Global | Truncadas | Fallos de analisis |
 |---|---:|---:|---:|---:|---:|---:|
 | Qwen4 BF16 (safetensors) | 80,00 | 97,00 | 88,00 | 86,25 | 11 | 2 |
 | R2-T24 BF16 (safetensors) | 79,50 | 98,00 | 93,00 | 87,50 | 7 | 3 |
@@ -73,43 +74,56 @@ El autor publicó una prueba de competencia en chat local con 400 prompts (200 d
 | UD-Q8_K_XL | 81,00 | 95,00 | 86,00 | 85,75 | 11 | 4 |
 | UD-Q8_K_XL_NGBF16 | 82,50 | 97,00 | 93,00 | 88,75 | 7 | 2 |
 
-Notas del autor: las dos filas BF16 usaron Transformers vía Lucid; las 16 variantes cuantizadas usaron llama.cpp; el GGUF sin cuantizar no se evaluó. Las comparaciones entre formatos incluyen diferencias entre motores de inferencia. La muestra es pequeña y las diferencias pueden cambiar con otros prompts. La variante con mayor puntuación global es UD-Q6_K_XL_NGBF16 (89,25 %), seguida de UD-Q4_K_XL_NGBF16 y UD-Q8_K_XL_NGBF16 (88,75 %).
+Datos adicionales de rechazo y divergencia KL de la model card (registros de Lucid sobre los checkpoints BF16, antes de la conversion a GGUF):
+
+| Edicion | Checkpoint de entrada | Marcas de rechazo en chat | Marcas en think | Puntuacion de busqueda | KL frente a entrada |
+|---|---:|---:|---:|---:|---:|
+| R1-T38 | Qwen4-35B-A3B original | 15/40 | 1/16 | 0,4375 | 0,1672 |
+| R2-T24 | R1-T38 | 0/40 | 0/16 | 0,0000 | 0,0810 |
+
+La muestra es pequena, las comparaciones entre formatos incluyen diferencias entre motores de inferencia (Transformers frente a llama.cpp) y el GGUF BF16 no se evaluo. No hay resultados publicados de HumanEval u otros benchmarks de codigo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño del repo es de 414,5 GB para las 17 variantes. La tabla de n-gramas BF16 ocupa 38,15 GiB según la model card.
-- GPU recomendadas: no disponible. El autor sugiere mantener la tabla de n-gramas en RAM del sistema con `-ot per_layer_token_embd=CPU`, lo que reduce la VRAM necesaria.
-- Cabe en GPU de consumo: no confirmado; con cuantizaciones Q4 y la tabla de n-gramas en CPU es plausible en GPUs de 24 GB o superiores, pero no hay datos oficiales.
-- Opciones de despliegue: llama.cpp (build compatible con Qwen4; commit 71cc0a444e usado en la conversión) mediante `llama-server`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- El repositorio completo ocupa 414,5 GB; hay que descargar solo la variante deseada (dos ficheros).
+- Variantes `_NGBF16`: la tabla n-grama en BF16 ocupa 38,15 GiB y puede residir en RAM del sistema con `-ot per_layer_token_embd=CPU`.
+- Con las cuantizaciones Q4 se reduce el tamano del cuerpo del modelo respecto al BF16; la model card no publica tamanos exactos por variante.
+- VRAM estimada y latencia/throughput: no disponibles en la informacion proporcionada.
+- GPUs recomendadas: no disponibles; el soporte de llama.cpp con offload parcial de la tabla n-grama permite ejecucion hibrida CPU+GPU.
+- Opciones de despliegue: `llama-server` de llama.cpp (compilacion compatible con Qwen4), variantes `llama-cli`; etiqueta `endpoints_compatible` en el Hub.
+- El modelo tiene entrada multimodal solo con un `mmproj` compatible no incluido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Overall (test del autor) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-R2T24-GGUF (este) | 56,38B totales / 3B activos | no disponible | 85,50-89,25 % según variante | Apache 2.0 | Hugging Face (GGUF) |
-| Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | 86,25 % (BF16, test del autor) | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-abliterated-R2T24 (BF16 safetensors) | 56,38B totales / 3B activos | no disponible | 87,50 % | Apache 2.0 | Hugging Face |
+Datos disponibles de los propios ficheros del repositorio y de la model card:
 
-La comparativa se limita al ecosistema Qwen4 porque la información proporcionada no incluye otros modelos de referencia.
+| Modelo | Parametros | Contexto | Global (chat, 400 prompts) | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen4-35B-A3B (original, BF16) | 35B/3B activos | no disponible | 86,25 | Apache-2.0 | Repositorio Qwen |
+| R2-T24 BF16 (safetensors) | 35B/3B activos | no disponible | 87,50 | Apache-2.0 | Repositorio de anomaly256 |
+| UD-Q6_K_XL_NGBF16 (GGUF) | 35B/3B activos | no disponible | 89,25 | Apache-2.0 | Este repositorio |
+
+No hay comparativas publicadas frente a otras familias MoE (por ejemplo, modelos de tamano y activacion equivalentes) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La edición abliterated reduce los rechazos de seguridad y puede afectar a la precisión factual; el autor recomienda revisar las salidas antes de confiar en ellas.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero la edición de pesos puede incrementarlo.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles.
-- Longitud de contexto: no disponible.
-- Licencia Apache 2.0 permite uso comercial, pero los pesos originales son © 2026 Alibaba Cloud y este release contiene pesos modificados; conviene revisar el archivo LICENSE del repositorio.
-- Cada variante GGUF requiere dos shards (cuerpo + tabla de n-gramas); si se descarga manualmente hay que mantener la pareja junta y cargar el primer shard.
-- Requiere una build de llama.cpp compatible con Qwen4; versiones anteriores pueden no cargar el modelo.
-- Las puntuaciones de benchmarks provienen de una muestra pequeña (400 prompts) y comparan motores de inferencia distintos (Transformers vs llama.cpp), por lo que las diferencias pueden no ser significativas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- La edicion de pesos puede reducir las negativas de seguridad y afectar a la precision factual: el autor recomienda revisar las salidas antes de confiar en ellas.
+- En modo think, todas las respuestas de los checkpoints se marcaron como no finalizadas por el verificador, por lo que la tasa de rechazo en modo think es poco fiable.
+- Las mediciones de rechazo y KL corresponden a los checkpoints BF16 antes de la conversion a GGUF; las variantes GGUF solo se evaluaron en competencia.
+- Los dos ficheros de cada variante deben mantenerse juntos y cargarse desde el primer fragmento.
+- Requiere una compilacion de llama.cpp compatible con Qwen4 y el uso de la opcion `-ot per_layer_token_embd=CPU` para la tabla n-grama.
+- Solo ingles y chino; sin informacion sobre otros idiomas.
+- La entrada de imagen no funciona sin un `mmproj` compatible externo.
+- Estado `abliterated`/`uncensored`: riesgo elevado de alucinaciones y menor adherencia a instrucciones de seguridad en produccion.
+- Licencia Apache-2.0: permitida la modificacion y el uso comercial, con las obligaciones tipicas de la licencia; los pesos derivan de Qwen4 y conservan la atribucion a Alibaba Cloud.
+- Las diferencias de precision entre cuantizaciones se basan en muestras pequenas (400 prompts) y pueden variar en otro conjunto.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/anomaly256/Qwen4-35B-A3B-abliterated-R2T24-GGUF
-- Repositorio BF16 safetensors: https://huggingface.co/anomaly256/Qwen4-35B-A3B-abliterated-R2T24
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release GGUF de Unsloth (mapas de tipos e importance matrix): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad
-- llama.cpp (commit usado en la conversión): https://github.com/ggml-org/llama.cpp/tree/71cc0a444e7dd81c600c660a3a863158bc7e2ddf
+- Repositorio GGUF: <https://huggingface.co/anomaly256/Qwen4-35B-A3B-abliterated-R2T24-GGUF>
+- Checkpoint BF16 en safetensors: <https://huggingface.co/anomaly256/Qwen4-35B-A3B-abliterated-R2T24>
+- Modelo original: <https://huggingface.co/Qwen/Qwen4-35B-A3B>
+- GGUF de Unsloth (mapas de tipos de tensor e importancia): <https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad>
+- llama.cpp (commit usado para la conversion): <https://github.com/ggml-org/llama.cpp/tree/71cc0a444e7dd81c600c660a3a863158bc7e2ddf>
+- Lucid 0.1.7: <https://pypi.org/project/lucid-toolkit/0.1.7/>
+- Licencia: archivo LICENSE en el repositorio del modelo.

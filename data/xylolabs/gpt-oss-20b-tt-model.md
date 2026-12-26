@@ -2,102 +2,106 @@
 
 ## Resumen
 
-`Xylolabs/gpt-oss-20b-tt-model` es un paquete de despliegue y cuantizacion del modelo `openai/gpt-oss-20b` (arquitectura MoE de 20 000 millones de parametros) preparado por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Blackhole. No se trata de un modelo entrenado desde cero, sino de una variante cuantizada a `bfp4-packed` (y opcionalmente `bfp8-packed`) con kernels compilados para TT-NN, distribuida como bundle gestionable mediante `tt-model-manager`.
+`gpt-oss-20b-tt-model` es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo `openai/gpt-oss-20b` sobre hardware Tenstorrent Blackhole (chips P150 y P300) mediante el stack `tt-model` de Tenstorrent y los kernels propios de Xylolabs (`tensix-runner` y `tensix-kernels`). No es un modelo entrenado desde cero, sino una cuantizacion y empaquetado del MoE de OpenAI para aceleradores Tensix, con pesos en formato bfp4-packed y bfp8-packed.
 
-El interes practico esta en que permite servir el modelo con una API HTTP compatible con OpenAI sobre hardware Tenstorrent, sin GPU convencional. En un chip Blackhole P150 alcanza unos 123 tokens por segundo en decodificacion en regimen estable; con dos chips en paralelo de tensor (P300 TP2) sube a unos 151-156 tokens por segundo, con un TTFT de 445 ms para una entrada de 512 tokens.
+El paquete incluye un servidor HTTP compatible con la API de OpenAI montado sobre `ttnn==0.83.0`, de modo que puede consumirse con clientes estándar y con soporte de tool calling. El modelo base es un transformer de mezcla de expertos de 20 000 millones de parametros totales, de los cuales solo una fraccion se activa por token, orientado a generacion de texto y razonamiento.
 
-Es un proyecto comunitario independiente, no afiliado a Tenstorrent Inc., con licencia Apache-2.0 tanto para los scripts como para los pesos derivados.
+Su relevancia radica en que abre la ejecucion de modelos de la familia gpt-oss en aceleradores de bajo consumo (125 W TDP por chip en TT-QuietBox 2) con tasas de decodificacion de 123-156 tokens por segundo en batch 1, fuera del ecosistema GPU habitual. La informacion disponible no detalla la arquitectura interna ni la composicion del dataset de entrenamiento del modelo base mas alla de lo que indica la model card del paquete.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) derivada de `openai/gpt-oss-20b` |
-| Parametros totales | 20 000 millones (modelo base) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), segun tags del repositorio; detalles internos no disponibles |
+| Parametros totales | 20 000 millones (heredados de `openai/gpt-oss-20b`; desglose no disponible) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4 352 tokens por defecto en perfil `p150` con `bfp4-packed`; no disponible para otros perfiles |
-| Tipos de cuantizacion | `bfp4-packed`, `bfp8-packed` |
+| Longitud de contexto | 4 352 tokens en el perfil por defecto `p150` con cuantizacion bfp4-packed; en configuraciones de 2 chips o bfp8 no se indica un valor distinto |
+| Tipos de cuantizacion | bfp4-packed y bfp8-packed (formatos de bloque de Tenstorrent) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y pesos derivados; pesos originales bajo Apache-2.0) |
-| Formato de pesos | pesos Tenstorrent Tensix cargados desde `Xylolabs/gpt-oss-20b-Tenstorrent-Tensix` (revision `6d2411575a78`), empaquetados para TT-NN |
+| Licencia | Apache-2.0 (scripts y servidor; pesos bajo la licencia upstream apache-2.0) |
+| Formato de pesos | Pesos Tenstorrent/Tensix (empaquetado propietario); no se ofrecen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `openai/gpt-oss-20b`, una arquitectura de mezcla de expertos (MoE) de 20 000 millones de parametros. Esta ficha no dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO: esos datos corresponden al modelo base y no se reproducen en la model card del bundle.
+El modelo subyacente es `openai/gpt-oss-20b`, un transformer de mezcla de expertos. Este repositorio no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos pertenecen a la model card del modelo base y no aparecen en la informacion disponible.
 
-Lo relevante de esta variante es el flujo de cuantizacion y compilacion. Xylolabs aplica una cuantizacion `bfp4-packed` (formato de bloque de punto flotante propio de Tenstorrent) o `bfp8-packed`, reempaqueta los expertos y compila los kernels TT-NN para el chip Blackhole. El primer arranque tarda unos 25 minutos en un Ryzen 9 9950X con 4 nucleos (reempaquetado de expertos y compilacion de kernels); los arranques posteriores bajan a 48 segundos. El servidor expone una API compatible con OpenAI sobre `ttnn==0.83.0`, ejecutado con `tensix-runner` y `tensix-kernels`.
+La contribucion tecnica de este paquete es la adaptacion del modelo a aceleradores Tensix: los pesos se repackean en formatos bfp4-packed y bfp8-packed, los kernels de atencion y computacion se compilan con TT-NN (`ttnn==0.83.0`), y la inferencia se sirve mediante `tensix-runner`, que expone un endpoint HTTP compatible con OpenAI. Se soporta paralelismo de tensor (TP2) repartiendo el modelo entre dos chips P300. La decodificacion se realiza con grafo trazado y el modo de muestreo por defecto es greedy. En el primer arranque el sistema repackea los expertos y compila los kernels TT-NN, proceso que tarda hasta 25 minutos en cuatro nucleos de un Ryzen 9 9950X; los arranques posteriores tardan 48 segundos.
 
 ## Capacidades
 
-- Generacion de texto con el modelo base `gpt-oss-20b`.
-- Soporte de tool calling / function calling, verificable con `tt-model check --tools`.
-- Ejecucion en modo de un solo usuario (`max_num_seqs: 1`): las peticiones concurrentes se encolan.
-- Decodificacion greedy en dispositivo; otros parametros de muestreo caen a greedy.
-- Servidor HTTP compatible con OpenAI para integracion con clientes existentes.
-- Ejecucion en un chip (P150) o en dos chips con paralelismo de tensor (P300 TP2).
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto autoregresiva con el pipeline `text-generation`.
+- Razonamiento y generacion de codigo heredados del modelo base `openai/gpt-oss-20b`; no se describen capacidades adicionales en este repositorio.
+- Soporte de tool calling: la guia de inicio incluye una comprobacion explicita (`tt-model check --tools`).
+- Servidor HTTP compatible con OpenAI, consumible por clientes y agentes de codigo estandar.
+- Modo de agentes: la model card recomienda lanzar un agente de codigo con un prompt de instalacion y arranque.
+- Inferencia en una sola peticion (`max_num_seqs: 1`); las peticiones concurrentes se encolan.
+- Muestreo greedy en dispositivo; cualquier parametro de muestreo adicional se degrada a greedy.
+- Capacidades multilingues: no disponibles (no constan idiomas soportados).
 
 ## Casos de uso
 
-- Servicio de inferencia local sobre hardware Tenstorrent: desplegar `gpt-oss-20b` en un Blackhole P150 con `tt-model serve` y consumirlo desde cualquier cliente compatible con OpenAI, sin depender de GPU NVIDIA.
-- Prototipado de agentes con tool calling: el bundle pasa la comprobacion `--tools`, por lo que puede integrarse en flujos de funcion llamada en entornos de desarrollo con hardware Tenstorrent.
-- Evaluacion de cuantizacion bfp4 en produccion: comparar el perfil `p150` (bfp4, 123 tok/s, 59,5 W) frente a `p300` (bfp4 TP2, 151 tok/s, 110,2 W) y `p300` bfp8 (125,66 tok/s) para decidir el compromiso entre precision, consumo y rendimiento.
-- Despliegue en entornos con restricciones termicas o de consumo: el perfil de un chip consume 59,5 W con 0,470 J/token, adecuado para cajas con TDP limitado como TT-QuietBox 2 (125 W TDP por chip).
-- Generacion de texto en lote pequeno o uso interactivo de un unico usuario: dado que `max_num_seqs: 1`, encaja en escenarios de un solo operador o demo, no en servidores multiusuario.
-- Investigacion sobre kernels TT-NN: el bundle fija commits de `tensix-runner` y `tensix-kernels` en `install.sh`, lo que permite reproducir experimentos de compilacion y rendimiento sobre `ttnn==0.83.0`.
+- Prototipado de agentes de codigo sobre hardware Tenstorrent: el servidor compatible con OpenAI y el soporte de tool calling permiten conectar un agente existente (por ejemplo, un cliente que use la API de chat) sin modificar el cliente, ejecutando el modelo en un chip P150 o en dos chips P300.
+- Inferencia de bajo consumo en entornos con restriccion energetica: con 59,5 W en el perfil p150 y 110,2 W en p300 frente a 123-152 tokens por segundo en decodificacion, es adecuado para despliegues en los que el presupuesto electrico es la restriccion principal.
+- Generacion de codigo en lotes secuenciales: para pipelines de documentacion, resumen o autocompletado donde las peticiones llegan de una en una, la cola de `max_num_seqs: 1` no penaliza y el throughput de 123-156 tokens por segundo sostiene una generacion interactiva y productiva en una sola maquina.
+- Evaluaciones y benchmarks internos de modelos gpt-oss en silicio Tensix: el paquete fija versiones de kernels y `ttnn`, lo que permite reproducir mediciones de TTFT y throughput en condiciones controladas.
+- Sustitucion de endpoint local en desarrollo: al exponer la misma interfaz que OpenAI, sirve como backend local para pruebas de integracion de aplicaciones que ya hablan con la API de chat, sin coste de API externa.
+- Demostraciones de tool calling en entornos educativos o de investigacion con presupuesto reducido: la comprobacion `tt-model check --tools` permite verificar el funcionamiento de function calling con un solo comando.
+- Recuperacion de contexto corto en asistentes internos: con 4 352 tokens de contexto efectivo en el perfil por defecto, es util para tareas como resumen de documentos breves, clasificacion, reformulacion o respuestas sobre fragmentos de hasta unos pocos miles de tokens.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card (Blackhole p300c / TT-QuietBox 2, batch 1, decodificacion trazada simple con MTP desactivado, `ttnn 0.83.0`, hwmon a 4 Hz):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Si se publican metricas de rendimiento de inferencia sobre Blackhole:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 709,4 | 721,8 | 123,38 | 59,5 | 0,470 | 1 chip, bfp4-packed (tg512: 126,55; d4096: 118,86) |
-| p300 | 512 | 128 | 1 | 445,4 | 1 149,7 | 151,60 | 110,2 | 0,705 | 2 chips TP2, bfp4-packed (tg512: 156,27; d4096: 144,76) |
-| p300 | 512 | 128 | 1 | 480,5 | 1 065,6 | 125,66 | 105,1 | 0,860 | 2 chips TP2, bfp8-packed (d4096: 115,11) |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (pp) | Decode (tg) | Potencia (W) | J/tok |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| p150 | 512 | 128 | 1 | 709,4 | 721,8 | 123,38 | 59,5 | 0,470 |
+| p300 | 512 | 128 | 1 | 445,4 | 1 149,7 | 151,60 | 110,2 | 0,705 |
+| p300 (bfp8) | 512 | 128 | 1 | 480,5 | 1 065,6 | 125,66 | 105,1 | 0,860 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Mediciones con Blackhole p300c (TT-QuietBox 2, 125 W TDP por chip), batch 1, decodificacion trazada sin MTP, `ttnn==0.83.0` y hwmon a 4 Hz. En tg512 el perfil p150 alcanza 126,55 tokens por segundo y p300 156,27; en decodificacion con 4 096 tokens de contexto son 118,86 y 144,76 respectivamente (bfp8: 115,11).
 
 ## Requisitos de hardware
 
-- Acelerador Tenstorrent Blackhole: un chip `P150` para el perfil por defecto, o dos chips (`P300` / TT-QuietBox 2) para TP2 con `-- --chips 2`.
-- Requisitos de software: Linux x86_64, TT-KMD >= 2.11, `tt-model` de `tenstorrent/tt-model-manager`, `ttnn==0.83.0` y SFPI 7.96.0 (provisionado por `install.sh` en el venv del bundle).
-- No cabe en GPU de consumo: el bundle esta compilado especificamente para el backend Tenstorrent Tensix y no se documenta ejecucion en CUDA, ROCm ni CPU.
-- Despliegue: `tt-model pull`, `tt-model serve` (API HTTP compatible con OpenAI en el puerto indicado) y `tt-model check` para validacion; el tag incluye `vllm` como referencia de compatibilidad de interfaz.
-- Consumo: 59,5 W en P150 y 110,2 W en P300 TP2 (bfp4); 105,1 W en P300 TP2 con bfp8.
-- Latencia y throughput: TTFT de 709,4 ms (P150) y 445,4 ms (P300 TP2) con ISL 512; decodificacion de 123,38 tok/s (P150) y 151,60 tok/s (P300 TP2, bfp4).
-- Tiempo de arranque: 25 minutos en el primer lanzamiento (reempaquetado de expertos y compilacion de kernels) y 48 segundos en lanzamientos posteriores, medido en 4 nucleos de un Ryzen 9 9950X.
+- Hardware obligatorio: chip Tenstorrent Blackhole. Un chip P150 como minimo; dos chips P300 (TP2) para el perfil de mayor rendimiento. TT-QuietBox 2 (p300c, 125 W TDP por chip) es el sistema de referencia.
+- Entorno: Linux x86_64, TT-KMD >= 2.11 y el gestor `tt-model` de Tenstorrent.
+- VRAM/OCI: no se indica memoria de dispositivo en la informacion disponible; el perfil por defecto bfp4-packed en un chip limita el contexto a 4 352 tokens.
+- No cabe en GPU consumer convencional: es un paquete especifico para Tenstorrent y no distribuye pesos en safetensors ni GGUF para CUDA.
+- Opciones de despliegue: `tt-model pull` + `tt-model serve` (puerto 20000 por defecto), servidor HTTP compatible con OpenAI montado sobre `ttnn`. No se documentan vLLM, llama.cpp, Ollama ni TGI, aunque la etiqueta `vllm` aparece en el repositorio sin uso descrito en la model card.
+- Arranque: primera ejecucion de hasta 25 minutos (repackeo de expertos y compilacion de kernels TT-NN) en cuatro nucleos de Ryzen 9 9950X; 48 segundos en arranques posteriores.
+- Latencia y throughput: TTFT de 709,4 ms en p150 y 445,4 ms en p300 (ISL 512); 123-156 tokens por segundo en decodificacion para un usuario.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/gpt-oss-20b-tt-model | 20 000 M (MoE, base) | 4 352 tokens (perfil p150) | 123,38 tok/s en P150; 151,60 tok/s en P300 TP2 | Apache-2.0 | Hugging Face, bundle para Tenstorrent |
-| openai/gpt-oss-20b | 20 000 M (MoE) | no disponible en esta ficha | no disponible en esta ficha | Apache-2.0 | Hugging Face (modelo base) |
-| Xylolabs/gpt-oss-20b-Tenstorrent-Tensix | 20 000 M (MoE, cuantizado) | no disponible | no disponible | Apache-2.0 | Hugging Face (pesos de origen del bundle) |
+| Xylolabs/gpt-oss-20b-tt-model | 20 000 millones (MoE) | 4 352 tokens en p150 | 123-156 tok/s en Blackhole | Apache-2.0 | Hugging Face + `tt-model` |
+| openai/gpt-oss-20b | 20 000 millones (MoE) | no disponible en esta informacion | no disponible | Apache-2.0 | Hugging Face (modelo base) |
+| Xylolabs/gpt-oss-20b-Tenstorrent-Tensix | Pesos del mismo modelo en formato Tensix | no disponible | no disponible | Apache-2.0 | Hugging Face (pesos referenciados) |
 
-La comparativa se limita a las variantes del mismo modelo base presentes en la informacion disponible; no se han encontrado datos de modelos alternativos de la misma categoria en la busqueda.
+No se dispone de datos de comparativos con otras cuantizaciones del mismo modelo base (por ejemplo, formatos GGUF o cuantizaciones CUDA) ni de benchmarks de calidad que permitan comparar el rendimiento efectivo tras la cuantizacion bfp4-packed.
 
 ## Limitaciones y advertencias
 
-- Modo de un solo usuario (`max_num_seqs: 1`): las peticiones concurrentes se encolan, lo que impide servir a varios clientes en paralelo.
-- Decodificacion greedy en dispositivo: los parametros de muestreo adicionales (temperatura, top-p, etc.) se ignoran y caen a greedy, lo que reduce el control sobre la diversidad de las respuestas.
-- Contexto limitado a 4 352 tokens en el perfil `p150` con `bfp4-packed`; no se documenta la longitud de contexto para los perfiles `p300` ni para `bfp8-packed`.
-- La cuantizacion bfp4 puede degradar la calidad frente al modelo base en tareas sensibles a precision numerica; no se publican benchmarks de calidad que cuantifiquen esa perdida.
-- Primer arranque muy lento (25 minutos) por reempaquetado de expertos y compilacion de kernels; requiere planificacion en despliegues automatizados.
-- Dependencia estricta de versiones: `ttnn==0.83.0`, TT-KMD >= 2.11 y SFPI 7.96.0; cambios de version pueden romper la compatibilidad.
-- Requiere hardware Tenstorrent Blackhole; no hay soporte documentado para GPU o CPU.
-- Riesgo de alucinacion inherente al modelo base `gpt-oss-20b`; no se documentan mitigaciones especificas en el bundle.
+- Concurrencia limitada: `max_num_seqs: 1`; las peticiones concurrentes se encolan, por lo que no es adecuado para cargas con muchos usuarios simultaneos.
+- Muestreo restringido: la decodificacion es greedy en dispositivo y los parametros de muestreo (temperatura, top-p) se ignoran y derivan a greedy, lo que reduce la diversidad y puede afectar a tareas creativas.
+- Contexto reducido en el perfil por defecto: 4 352 tokens en p150 con bfp4-packed, suficiente para tareas cortas pero muy limitado para documentos largos o conversaciones extensas.
+- Dependencia de hardware propietario: requiere Blackhole P150 o P300, TT-KMD >= 2.11 y `tt-model`; no es ejecutable en GPU convencionales.
+- Riesgo de alucinacion: inherente al modelo base `gpt-oss-20b`; la cuantizacion bfp4-packed puede degradar la fidelidad numerica de los pesos de los expertos en comparacion con precision superior.
+- Tiempos de arranque largos en la primera ejecucion (hasta 25 minutos) por el repackeo de expertos y la compilacion de kernels TT-NN.
+- Calidad de la cuantizacion no evaluada: no se publican resultados de benchmarks que cuantifiquen la perdida de calidad de bfp4-packed frente al modelo original.
+- Idiomas soportados no documentados en esta model card; deben consultarse en la ficha del modelo base.
+- Licencia: scripts y servidor bajo Apache-2.0 y pesos bajo la licencia upstream apache-2.0; aunque permite uso comercial, conviene verificar las condiciones de la model card de `openai/gpt-oss-20b`.
 - Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Idiomas soportados no disponibles en la informacion proporcionada.
+- Dependencia de versiones fijadas: los commits de `tensix-runner` y `tensix-kernels` estan anclados en `install.sh` y `ttnn==0.83.0`; actualizaciones del stack pueden requerir recompilacion y revalidacion.
+- Repositorio con muy baja adopcion (99 descargas, 0 likes) en el momento de la consulta, lo que implica soporte limitado y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-tt-model
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-tt-model
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Pesos de origen: https://huggingface.co/Xylolabs/gpt-oss-20b-Tenstorrent-Tensix
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/gpt-oss-20b-tt-model/
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos Tenstorrent/Tensix: https://huggingface.co/Xylolabs/gpt-oss-20b-Tenstorrent-Tensix
+- Guia de ejecucion en el Model Zoo: https://modelzoo.xylolabs.com/m/gpt-oss-20b-tt-model/
+- Tenstorrent tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq (recursos de marca): https://github.com/XylolabsInc/tensix-bfp-gptq

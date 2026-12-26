@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Qwen2-VL-2B (LiteRT-LM) es una conversión del modelo visión-lenguaje Qwen/Qwen2-VL-2B-Instruct de Alibaba al formato `litertlm` de LiteRT-LM, el runtime on-device de Google (antes TensorFlow Lite). La conversión la mantiene la comunidad `litert-community` con `litert-torch` y está pensada para inferencia multimodal imagen+texto completamente local en dispositivos de borde: móviles Android, portátiles Apple Silicon y equipos de escritorio.
+`litert-community/Qwen2-VL-2B` es una conversion del modelo vision-lenguaje Qwen2-VL-2B-Instruct de Alibaba al formato LiteRT-LM de Google, pensada para inferencia on-device (telefonos, portatiles y equipos de escritorio sin acelerador dedicado). El modelo combina un encoder de vision ViT de 32 capas y 1280 dimensiones con un decodificador de lenguaje Qwen2-1.5B (28 capas, hidden 1536, GQA con 2 cabezas KV), y genera respuestas fundamentadas en la imagen con todo el pipeline ejecutandose en local.
 
-El modelo combina un encoder visual ViT de 32 capas y dimensión 1280 con un decoder de lenguaje Qwen2-1.5B (28 capas, hidden 1536, GQA con 2 cabezas KV) cuantizado a int4. El encoder se fija a resolución estática 672×672, lo que produce 2304 parches que, tras un merge 2×2, se traducen en 576 tokens de imagen. La ventana de contexto del KV cache es de 4096 tokens.
+La relevancia de esta conversion reside en el empaquetado: el autor distribuye tres ficheros `.litertlm` de entre 1,78 GB y 2,49 GB con cuantizacion int4 o int8, una ventana de KV cache de 4096 tokens y un encoder de vision fijado a 672x672 que produce 576 tokens de imagen por cada entrada. En una GPU de Snapdragon Galaxy S26 alcanza 46,3 tokens/s en decodificacion y 657 tokens/s de prefill (LiteRT-LM v0.19.0).
 
-Su relevancia actual radica en que demuestra que un VLM de calidad razonable para VQA general, descripción de imágenes y lectura de documentos/OCR cabe en un fichero de ~1,78 GB y se ejecuta en la GPU de un smartphone con 46,3 tokens/s de decodificación, sin depender de la nube. La licencia Apache-2.0 del modelo base facilita su uso comercial.
+El repo tiene 4726 descargas, licencia Apache-2.0 y se actualiza activamente (ultima revision el 25 de diciembre de 2026). Es una opcion practica para desplegar OCR de documentos, VQA y descripcion de imagenes en dispositivos sin GPU, a costa de precision en tareas de razonamiento textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM: encoder ViT (32 capas, dim 1280, atención completa, resolución estática 672×672) + adaptador PatchMerger + decoder Qwen2-1.5B (28 capas, hidden 1536, GQA kv2) |
-| Parametros totales | ~2B (modelo base Qwen2-VL-2B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 (KV cache) |
-| Tipos de cuantizacion | Decoder int4 (simétrico, blockwise-32 + OCTAV); embedder externo int8; encoder visual int8; adaptador PatchMerger int8 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Arquitectura | ViT (vision encoder) + Qwen2-1.5B (decoder transformer con GQA) convertido a LiteRT-LM |
+| Parametros totales | 2B (aproximado; 1,5B en el decodificador segun model card) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (KV cache); aviso de degradacion en GPU a partir de ~2048 tokens con `Qwen2-VL-2B.litertlm` |
+| Tipos de cuantizacion | int4 (dos ficheros de 1,78 y 1,79 GB) e int8 (fichero de 2,49 GB); embedder externalizado en int8 |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Encoder de vision | ViT de 32 capas, 1280-dim, atencion completa, entrada fija 672x672 (normalizacion OpenAI-CLIP en el encoder), 2304 patches -> merge 2x2 -> 576 tokens de imagen, pesos int8 |
+| Adaptador | PatchMerger (LN -> grupo 2x2 -> MLP), int8, salida en 1536-dim |
+| Tamano del repo | 16,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseño Qwen2-VL: un encoder visual ViT de 32 capas y dimensión 1280 con atención completa procesa la imagen a resolución estática 672×672 (normalización OpenAI-CLIP integrada en el encoder), generando 2304 parches que se fusionan 2×2 hasta 576 tokens de imagen. Un adaptador PatchMerger (LayerNorm → agrupación 2×2 → MLP) proyecta la salida a la dimensión oculta del texto (1536). El decoder es Qwen2-1.5B, con 28 capas, hidden 1536 y GQA con 2 cabezas KV.
+La arquitectura corresponde a Qwen2-VL-2B-Instruct: un encoder de vision ViT que procesa la imagen a 672x672 con normalizacion OpenAI-CLIP embebida, convierte 2304 patches en 576 tokens tras un merge 2x2 y los proyecta mediante un PatchMerger (LayerNorm, agrupacion 2x2 y MLP) al espacio de 1536 dimensiones del decodificador. El decodificador es Qwen2-1.5B, con 28 capas, hidden size 1536 y GQA con 2 cabezas KV. La cuantizacion int4 es simetrica y por bloques de 32 con correccion OCTAV; el embedder se externaliza en int8.
 
-La conversión a LiteRT-LM se realizó con `litert-torch` (antes `ai-edge-torch`). El fichero publicado el 2026-11-14 reescribe los grafos de prefill/decode para GPU mediante un script separado, sin modificar los pesos. El decoder usa cuantización int4 simétrica con bloques de 32 y OCTAV, el embedder externo es int8 y tanto el encoder visual como el adaptador están en int8. El modelo se ejecuta a través del camino multimodal `fast_vlm` de LiteRT-LM.
-
-No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición de datos ni si hubo RLHF/DPO en esta conversión; esos detalles pertenecen al modelo base Qwen2-VL-2B-Instruct y no se incluyen en la model card de la conversión.
+No se dispone en la informacion proporcionada de datos sobre tokens de entrenamiento, composicion del dataset ni si se aplico RLHF, DPO o SFT. La conversion a LiteRT-LM se realizo con `litert_torch.convert` sin modificar el modelo original, y el autor reporta una coincidencia de 4e-7 frente al modelo PyTorch original en un Galaxy S26 (LiteRT 2.2.0, Android 16, 5 de septiembre de 2026). Una de las revisiones (14 de noviembre de 2026) reescribio el grafo de prefill y decode para GPU con un script separado, sin cambiar los pesos. La ruta de inferencia multimodal se denomina `fast_vlm`.
 
 ## Capacidades
 
-- Generación de texto multimodal: recibe imagen y pregunta, devuelve respuesta fundamentada en la imagen.
-- Descripción de imágenes y VQA general.
-- Lectura de documentos y OCR.
-- Soporte de múltiples imágenes por prompt (el CLI acepta `--attachment` repetido).
-- Ejecución completamente on-device, sin conexión a la nube.
-- API local compatible con OpenAI mediante `litert-lm serve`.
-- Chat interactivo multi-turno (hasta 4096 tokens de contexto, incluyendo 576 tokens por imagen).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni thinking mode en la información disponible.
+- Generacion de texto y respuesta a preguntas sobre imagenes (VQA grounded) con inferencia completamente on-device.
+- Descripcion de imagenes y lectura de texto en fotografias (OCR) sobre documentos con texto impreso.
+- Entrada multimodal imagen + texto en un unico turno de chat, con hasta 4096 tokens de ventana (576 tokens por imagen).
+- Razonamiento textual basico; el autor documenta errores concretos en operaciones aritmeticas y comparaciones decimales.
+- No dispone de tool calling, function calling ni soporte de agentes documentado en la informacion disponible.
+- Salida sin etiquetas de thinking; no se menciona modo razonamiento separado.
+- Capacidades multilingues no verificadas (idiomas no disponibles en la model card).
 
 ## Casos de uso
 
-- Descripción automática de imágenes en apps móviles: el modelo procesa una foto y genera una descripción en una sola frase, ejecutándose en la GPU del teléfono a 46,3 tokens/s, sin enviar datos a servidores externos.
-- OCR y lectura de documentos en dispositivos de borde: el encoder ViT a 672×672 y el decoder Qwen2-1.5B permiten extraer texto de recibos, etiquetas o documentos escaneados directamente en el dispositivo, útil en apps de accesibilidad o digitalización de documentos.
-- Asistente visual offline para personas con discapacidad visual: el modelo puede describir el entorno a partir de una imagen capturada por la cámara y responder preguntas de seguimiento en un chat multi-turno con contexto de 4096 tokens.
-- Moderación de contenido visual en el dispositivo: clasificación y descripción de imágenes subidas por usuarios antes de enviarlas a un servidor, reduciendo costes de ancho de banda y mejorando la privacidad.
-- Automatización de inventario o control de calidad: análisis de fotos de productos en línea de producción para describir defectos o verificar etiquetas, con inferencia local en hardware de bajo coste.
-- Prototipado de aplicaciones VLM sin GPU: gracias a LiteRT-LM, el mismo fichero corre en macOS, Linux y Windows, permitiendo desarrollar y probar flujos multimodales en un portátil antes de desplegar en móvil.
-- Integración en pipelines locales con API OpenAI-compatible: `litert-lm serve` expone el modelo como endpoint local, lo que permite conectarlo a herramientas existentes que esperan la API de OpenAI sin modificar el código cliente.
+- Digitalizacion de tickets y facturas en dispositivos moviles: el modelo lee texto sobre imagen con un encoder cuantizado int8 y 576 tokens de imagen, ideal para apps Android sin backend.
+- Asistencia visual en apps de accesibilidad: descripcion en voz alta de escenas o etiquetas mediante inferencia local en el telefono, sin enviar imagenes a la nube.
+- clasificacion y VQA sobre catalogo de productos: el modelo responde preguntas de opcion multiple sobre fotografias; el autor ha medido 51/60 y 52/60 en el conjunto de validacion de A-OKVQA.
+- OCR en portatil x86 con CPU: usando `Qwen2-VL-2B_int8.litertlm` (2,49 GB), el autor reporta mayor precision leyendo lineas de texto (32 de 35 lineas correctas frente a 25 con el fichero int4) frente a la alternativa de usar GPU.
+- Prototipado de agentes multimodales en local: integracion via LiteRT-LM en scripts de escritorio para tareas de inspeccion de imagenes en pipelines internos sin coste por token.
+- Chats de contexto corto en GPU de movil: con prompts por debajo de 2048 tokens, el fichero base usa la ruta GPU de `fast_vlm` y alcanza 46,3 tokens/s de decode, adecuado para conversacion visual interactiva.
+- Procesado de documentos fotografiados en lote en CPU Linux: con la variante int8 y contexto de 4096 tokens se pueden encadenar varias imagenes por sesion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye mediciones de rendimiento de inferencia:
+Resultados publicados por el autor en la model card (medidos con LiteRT-LM sobre CPU de x86 Linux, salvo donde se indique):
 
-| Dispositivo | Backend | Prefill (256) | Decode | TTFT |
-|---|---|---|---|---|
-| Apple M4 Max (macOS) | CPU | 141 tok/s | 42,7 tok/s | 1,96 s |
-| Galaxy S26 (Android 16) | GPU | 657 tok/s (prefill 1024) | 46,3 tok/s | no disponible |
+| Prueba | `Qwen2-VL-2B.litertlm` (4-bit) | `long_prompt_fix` (4-bit) | `Qwen2-VL-2B_int8.litertlm` |
+|---|---|---|---|
+| 12 imagenes generadas con 35 lineas de texto; lineas correctas | 25/35 | 26/35 | 32/35 |
+| Imagenes con todas las lineas correctas | 6/12 | 7/12 | 9/12 |
+| A-OKVQA (60 preguntas de validacion) | 51/60 | No medido | 52/60 |
+| 8 preguntas cortas de texto | 8/8 | No medido | 6/8 |
+| Copia de numero de 48 digitos (prompts 2300-3600 tokens, GPU M4 Max) | 0/9 | 9/9 | No medido |
 
-Mediciones adicionales: en una prueba de copia de un número de 48 dígitos con prompts de 2300 a 3600 tokens, la variante `Qwen2-VL-2B_long_prompt_fix.litertlm` acertó en 9 de 9 casos, mientras que el fichero original falló en los 9 (Mac Studio M4 Max, LiteRT-LM 0.21.0, 2026-12-23).
+Rendimiento declarado en GPU de Galaxy S26 (LiteRT-LM v0.19.0, 14 de noviembre de 2026): 46,3 tokens/s de decode y 657 tokens/s de prefill para 1024 tokens.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero pesa ~1,78 GB (variante long prompt ~1,79 GB); la inferencia requiere espacio adicional para el KV cache de 4096 tokens.
-- GPU recomendadas: GPU de smartphone (Galaxy S26 medido), Apple Silicon (M4 Max medido); no se especifican modelos de GPU de escritorio.
-- Cabe en GPU de consumo: sí, en Apple Silicon (M4 Max medido) y en GPU de móvil Android; no hay datos para RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: LiteRT-LM (`pip install litert-lm`, requiere Python 3.10+ para 0.20.0/0.20.1 y Python 3.11+ para 0.21.0), CLI `litert-lm run`, servidor local `litert-lm serve` (API OpenAI-compatible), backend CPU o GPU (WebGPU sobre Metal en macOS).
-- Latencia y throughput: en Apple M4 Max con CPU, prefill 141 tok/s, decode 42,7 tok/s, TTFT 1,96 s; en Galaxy S26 GPU, prefill 657 tok/s (1024 tokens), decode 46,3 tok/s.
+- VRAM/RAM: los ficheros `.litertlm` pesan 1,78 GB (4-bit base), 1,79 GB (`long_prompt_fix`) y 2,49 GB (int8); hay que sumar el KV cache para hasta 4096 tokens.
+- GPU recomendadas segun la model card: GPU de Snapdragon Galaxy S26 (telefono), GPU de Mac (M4 Max probado en la tarea de copia de numeros largos). No se han documentado pruebas con A100, H100 ni RTX 4090.
+- Cabe en consumer GPU o en dispositivo movil: si, es el objetivo del proyecto. El fichero base funciona en GPU de movil y el int8 se ha probado en CPU de x86 Linux.
+- Opciones de despliegue: LiteRT-LM (runtime de Google, `com.google.ai.edge.litert:litert` en Android); no hay builds documentados para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 46,3 tokens/s decode y 657 tokens/s prefill (1024 tokens) en Galaxy S26; la velocidad del fichero int8 no se midio.
+- Limitacion conocida: en GPU, con prompts > ~2048 tokens, `Qwen2-VL-2B.litertlm` puede copiar mal numeros largos o entrar en repeticion sin aviso; usar `long_prompt_fix` en esos casos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen2-VL-2B (LiteRT-LM) | ~2B | 4096 | Apache-2.0 | litertlm | On-device, cuantizado int4/int8, encoder estático 672×672 |
-| Qwen/Qwen2-VL-2B-Instruct | ~2B | no disponible en esta ficha | Apache-2.0 | safetensors | Modelo base original, sin cuantizar, resolución dinámica |
-| Otros VLM on-device de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Qwen2-VL-2B (este, LiteRT-LM) | ~2B | 4096 | Apache-2.0 | `.litertlm` on-device | 46,3 tok/s en Galaxy S26; 51/60 A-OKVQA |
+| Qwen/Qwen2-VL-2B-Instruct (original) | 2B | No disponible en la info | Apache-2.0 | PyTorch / HF | Modelo base sin cuantizar; el autor reporta los mismos errores aritmeticos que la variante int8 |
+| Qwen2-VL-2B_long_prompt_fix | ~2B | 4096 | Apache-2.0 | `.litertlm` | Mismos pesos que el base, grafo reescrito para GPU; 9/9 en copia de 48 digitos |
+| Qwen2-VL-2B_int8 | ~2B | 4096 | Apache-2.0 | `.litertlm` | Mayor precision OCR en CPU (32/35), peor en texto corto (6/8) |
+
+No se dispone de datos comparativos con otras familias VLM on-device en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Problema conocido en GPU: con la configuración por defecto, `Qwen2-VL-2B.litertlm` puede copiar mal números largos o entrar en repetición cuando el prompt supera ~2048 tokens (el system text, turnos previos y la imagen —576 tokens— cuentan). Sin error visible. Para prompts largos, usar `Qwen2-VL-2B_long_prompt_fix.litertlm`.
-- La prueba del fix se realizó en Mac Studio M4 Max con LiteRT-LM 0.21.0; no se probó en teléfono ni se midió velocidad ni respuestas sobre imágenes.
-- Descargas incompletas: el CLI de litert-lm (0.14.0 a 0.19.2) puede conservar un fichero incompleto en caché y reutilizarlo sin verificar su tamaño; si el proceso falla con bus error (exit 138) o error `too large for file size`, borrar el fichero de caché y reintentar.
-- Caché obsoleta: si se descargó el fichero antes del 2026-11-14 (11:21 UTC), hay que borrar la copia en `~/.litert-lm/cache/huggingface/litert-community/Qwen2-VL-2B/Qwen2-VL-2B.litertlm` para que el CLI use la versión nueva.
-- Resolución de imagen fija a 672×672: las imágenes se redimensionan siempre a ese tamaño, lo que puede perder detalle en documentos de alta resolución o imágenes con texto pequeño.
-- Contexto limitado a 4096 tokens: no apto para conversaciones muy largas o documentos extensos.
-- Idiomas soportados no documentados en la ficha; el modelo base Qwen2-VL tiene soporte multilingüe pero no se detalla aquí.
-- Riesgo de alucinación inherente a modelos de 2B parámetros; no se han publicado evaluaciones de fidelidad en la información disponible.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen2-VL-2B-Instruct.
-- No se documenta soporte de tool calling ni agentes; no asumir estas capacidades en producción.
+- Riesgo de alucinacion y errores documentados: responde 48 a 8x7 y afirma que 0,11 es mayor que 0,9, tanto la variante int8 como el modelo original.
+- Repeticion degenerativa: en la peticion de una receta de tortitas el fichero int8 quedo atrapado repitiendo una linea; el modelo original en PyTorch tambien se atrapo en otras tres lineas.
+- Contexto: con `Qwen2-VL-2B.litertlm` en GPU, los prompts por encima de ~2048 tokens (incluida la imagen como 576 tokens) pueden corromper numeros largos o entrar en bucle sin lanzar error; usar `long_prompt_fix`.
+- Cobertura de pruebas limitada: el fichero int8 solo se ha ejecutado en CPU de x86 Linux; no hay mediciones en GPU, Mac ni telefono, ni datos de velocidad.
+- Idioma: la model card no declara idiomas soportados; el comportamiento fuera de ingles no esta verificado.
+- Licencia: Apache-2.0 permite uso comercial; aun asi, el uso en produccion debe validar las tasas de error OCR y razonamiento documentadas.
+- Tarea multimodal con entrada fija: la imagen se redimensiona siempre a 672x672, lo que puede degradar documentos pequenos con texto fino.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/Qwen2-VL-2B
+- Hugging Face: https://huggingface.co/litert-community/Qwen2-VL-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Medición LiteRT en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Fichero `Qwen2-VL-2B.litertlm`: https://huggingface.co/litert-community/Qwen2-VL-2B/blob/main/Qwen2-VL-2B.litertlm
+- Fichero `Qwen2-VL-2B_long_prompt_fix.litertlm`: https://huggingface.co/litert-community/Qwen2-VL-2B/blob/main/Qwen2-VL-2B_long_prompt_fix.litertlm
+- Fichero `Qwen2-VL-2B_int8.litertlm`: https://huggingface.co/litert-community/Qwen2-VL-2B/blob/main/Qwen2-VL-2B_int8.litertlm
+- Dataset A-OKVQA: https://huggingface.co/datasets/HuggingFaceM4/A-OKVQA
+- Medicion en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

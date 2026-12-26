@@ -5,7 +5,7 @@
   "author": "qiaoyichen7",
   "url": "https://huggingface.co/qiaoyichen7/aisaka-mai-14b-qwen3-14b",
   "created_at": "2026-12-24T03:29:31.000Z",
-  "updated_at": "2026-12-24T07:49:51.000Z",
+  "updated_at": "2026-12-25T21:27:55.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 627,
   "trending_score": 0,
   "parameters": 14768307200,
   "parameters_human": "14.77B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "qiaoyichen7/mai-sakurajima-14b-qwen3-14b",
+  "renamed_at": "2026-12-26T12:49:23.146Z",
   "benchmarks": [],
   "sources": []
 }

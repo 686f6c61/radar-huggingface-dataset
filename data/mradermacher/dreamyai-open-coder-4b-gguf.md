@@ -2,50 +2,52 @@
 
 ## Resumen
 
-DreamyAI-Open-Coder-4B-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Sepeix/DreamyAI-Open-Coder-4B. Se trata, por tanto, de una redistribucion optimizada para inferencia local de un modelo de 4.000 millones de parametros orientado a generacion de codigo, no de un entrenamiento nuevo. El autor de las cuantizaciones es mradermacher, un conocido generador de quants en el ecosistema de llama.cpp.
+DreamyAI-Open-Coder-4B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Sepeix/DreamyAI-Open-Coder-4B, un modelo de lenguaje de 4.022.468.096 parametros orientado a generacion de codigo, razonamiento y conversacion. Las cuantizaciones han sido generadas y publicadas por mradermacher, un conocido cuantizador de la comunidad open source, el 23 de diciembre de 2026.
 
-La relevancia de esta ficha radica en que ofrece el modelo en multiples niveles de compresion (desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS), lo que permite ejecutarlo en hardware muy diverso, desde GPUs de consumo hasta servidores. Sin embargo, la informacion publicada en el repositorio es minima: no se detallan arquitectura, datos de entrenamiento, benchmarks ni licencia, por lo que muchas especificaciones deben marcarse como no disponibles.
+El modelo base esta etiquetado con la familia qwen3, lo que sugiere una arquitectura derivada de Qwen3, aunque la model card no detalla la arquitectura interna ni los datos de entrenamiento. Su relevancia practica radica en que ofrece una version de ~4B parametros ejecutable en hardware de consumo mediante llama.cpp, con cuantizaciones desde 1,8 GB (Q2_K) hasta 8,2 GB (f16), lo que permite desplegarlo en GPUs consumer y en CPU con requisitos de memoria modestos.
 
-El modelo base apunta a tareas de programacion (generacion, autocompletado y asistencia de codigo) con un tamano de 4B que lo situa en la categoria de modelos ligeros desplegables en local. La fecha de creacion del repositorio (diciembre de 2026) indica que es un artefacto reciente dentro del ecosistema.
+Al tratarse de un repositorio de cuantizacion, la model card se limita a listar los ficheros GGUF disponibles, sus tamanos y recomendaciones de uso; no incluye informacion sobre entrenamiento, licencia, benchmarks ni capacidades detalladas mas alla de las etiquetas del Hub (reasoning, coding, conversational).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 4B; presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 4B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (generado con quantize_version 2, convert_type hf) |
+| Arquitectura | Transformer (familia qwen3 segun tags del Hub; detalles no disponibles) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; versiones imatrix en el repo i1-GGUF |
+| Idiomas soportados | Ingles (segun metadatos del modelo base; no se detallan otros) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Sepeix/DreamyAI-Open-Coder-4B en la informacion proporcionada. El nombre sugiere un modelo de 4.000 millones de parametros especializado en codigo ("Open-Coder"), pero no se confirma si emplea atencion completa, atencion lineal, arquitectura hibrida o tecnicas de decodificacion especulativa.
+No hay informacion publicada sobre la arquitectura interna del modelo base Sepeix/DreamyAI-Open-Coder-4B mas alla de la etiqueta qwen3 en el Hub, que sugiere una implementacion basada en Qwen3. El numero de parametros (4.022.468.096) corresponde a un modelo denso de ~4B. Se desconoce si emplea attention con GQA, si tiene modo de razonamiento explicito (las etiquetas incluyen reasoning y las fichas de la familia Qwen3 suelen usar etiquetas think) o si el entrenamiento incluyo RLHF, DPO o fine-tuning supervisado sobre datos de codigo.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de post-entrenamiento como RLHF, DPO o instruccion tuning. El unico dato tecnico explicito es que las cuantizaciones se generaron con `quantize_version: 2` y `convert_type: hf`, lo que indica una conversion desde pesos en formato Hugging Face a GGUF mediante el flujo estandar de llama.cpp.
+El repositorio de mradermacher es exclusivamente de cuantizacion: los datos de entrenamiento, composicion del dataset, numero de tokens y proceso de alineacion no estan disponibles en la informacion proporcionada. La cuantizacion se realizo con el pipeline habitual de llama.cpp (convert_type: hf, quantize_version 2) y se ofrecen tambien cuantizaciones ponderadas con imatrix en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de codigo: el nombre del modelo ("Open-Coder") indica especializacion en tareas de programacion, aunque no se detallan lenguajes soportados.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local mediante llama.cpp y derivados (Ollama, LM Studio, etc.): habilitada por el formato GGUF.
+- Generacion de texto conversacional en ingles (etiqueta conversational).
+- Razonamiento y resolucion de problemas (etiqueta reasoning).
+- Generacion y asistencia de codigo (etiqueta coding).
+- Compatible con endpoints de inferencia (tag endpoints_compatible).
+- Ejecucion local via llama.cpp y otros motores compatibles con GGUF.
+- Soporte de modo de razonamiento estilo etiquetas think: no confirmado en la informacion disponible.
+- Tool calling / function calling: no disponible.
+- Capacidades de vision o audio: no disponibles.
+- Multilinguismo: solo se declara ingles.
 
 ## Casos de uso
 
-- Asistente de autocompletado en IDE: el modelo, al ser de 4B y estar cuantizado en GGUF, puede ejecutarse en la maquina del desarrollador y ofrecer sugerencias de codigo en tiempo real sin depender de la nube.
-- Generacion de codigo en pipelines locales: integrable en scripts de CI/CD o herramientas de desarrollo que requieran un modelo de codigo sin conexion externa.
-- Prototipado rapido en entornos con GPU de consumo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en GPUs de 8-12 GB de VRAM.
-- Educacion y aprendizaje de programacion: un modelo ligero y local puede usarse en entornos academicos para explicar fragmentos de codigo o generar ejemplos, sin coste de API.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el compromiso entre calidad y tamano en tareas de codigo.
-- Despliegue en dispositivos con recursos limitados: las variantes Q2_K y Q3_K_S permiten ejecutar el modelo en equipos con poca memoria, aunque con perdida de calidad esperada.
-- Integracion en herramientas de revision de codigo offline: para entornos con requisitos de privacidad que impidan enviar codigo a servicios externos.
+- Asistente de codigo local en portatil o estacion de trabajo: con la cuantizacion Q4_K_M (2,6 GB) el modelo cabe en GPUs consumer de 4-6 GB VRAM y permite autocompletado, generacion de funciones y explicacion de codigo sin enviar datos a la nube.
+- Integracion en entornos air-gapped: al ejecutarse con llama.cpp en CPU, es apto para entornos sin conexion externa donde se requiere asistencia de programacion sobre codigo propietario.
+- Automatizacion de revision de codigo en pipelines de CI: el modelo puede generar comentarios y sugerencias sobre diffs, aprovechando su naturaleza de 4B para ejecutarse en runners con recursos limitados.
+- Chat tecnico de soporte a desarrolladores: su etiqueta conversational permite mantener dialogos sobre APIs, errores de compilacion y conceptos de programacion en ingles.
+- Prototipado rapido de scripts y generacion de tests unitarios: util por su bajo coste de inferencia frente a modelos de mayor tamano.
+- Razonamiento paso a paso en tareas de matematicas o logica basicas ligadas a codigo (algoritmos, complejidad), gracias a la etiqueta reasoning.
+- Fine-tuning posterior: al disponer del modelo base en formato transformers, se puede partir de el para ajustes especificos de dominio antes de recuantizar.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y regla habitual de ~0,6-0,7 GB por cada 1B de parametros en Q4):
-  - F16: ~8 GB
-  - Q8_0: ~4,5 GB
-  - Q6_K: ~3,5 GB
-  - Q5_K_M: ~3 GB
-  - Q4_K_M: ~2,5 GB
-  - Q3_K_M: ~2 GB
-  - Q2_K: ~1,5 GB
-  - IQ4_XS: ~2,3 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; en servidor, A10, L4, A100 o H100 (sobradas para 4B).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental), TGI (si se convierte a safetensors).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin overhead de KV cache): Q2_K ~1,8 GB; Q3_K_M ~2,2 GB; IQ4_XS ~2,4 GB; Q4_K_M ~2,6 GB; Q5_K_M ~3,0 GB; Q6_K ~3,4 GB; Q8_0 ~4,4 GB; f16 ~8,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 6 GB VRAM para Q4_K_M con contexto moderado (RTX 3060, RTX 4060, RTX 4070); Q8_0 cabe en RTX 4080/4090 o A10G; f16 requiere ~10 GB o mas (RTX 3080 12GB, RTX 4090, A100/H100).
+- Cabe en GPU consumer: si, practicamente todas las cuantizaciones hasta Q8_0 en GPUs de 8 GB o superiores; Q2_K/Q3 pueden ejecutarse incluso en iGPUs o con offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama (via Modelfile con GGUF), LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa (requeririan el modelo base en safetensors).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DreamyAI-Open-Coder-4B-GGUF | 4B | no disponible | no disponible | GGUF | Cuantizaciones de mradermacher |
-| Qwen2.5-Coder-3B | 3B | 32K | Apache 2.0 | safetensors, GGUF | Referencia en codigo de tamano similar |
-| DeepSeek-Coder-1.3B | 1,3B | 16K | MIT | safetensors, GGUF | Mas pequeno, menor calidad |
-| CodeLlama-7B | 7B | 16K | Llama 2 | safetensors, GGUF | Mayor tamano, requiere mas VRAM |
+| DreamyAI-Open-Coder-4B-GGUF | 4,02B | No disponible | No disponible | GGUF | Cuantizaciones de 1,8 a 8,2 GB |
+| Qwen3-4B (referencia de familia) | ~4B | No disponible | No disponible | Safetensors/GGUF | Familia inferida por el tag qwen3 |
+| Otros modelos de codigo ~4B (p. ej. variantes Qwen-Coder) | ~4B | No disponible | No disponible | GGUF | Comparativa no disponible en la informacion |
 
-La comparativa es orientativa: no hay datos de benchmarks del modelo DreamyAI que permitan una comparacion cuantitativa real con los alternativas.
+La comparativa no puede completarse con datos verificados: no se dispone de contexto, licencia ni benchmarks del modelo base ni de los alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta publicada en el repositorio, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base Sepeix/DreamyAI-Open-Coder-4B antes de usarlo en produccion.
-- No hay informacion sobre sesgos, alucinacion ni comportamientos conocidos del modelo.
-- Se desconoce la longitud de contexto soportada, lo que limita el diseno de aplicaciones que requieran ventanas largas.
-- No se documentan los idiomas soportados; el nombre sugiere foco en codigo, pero no se garantiza el rendimiento en castellano u otros idiomas naturales.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad de forma apreciable; para produccion se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de benchmarks que permitan verificar el rendimiento real en tareas de codigo.
+- Licencia del modelo base y de las cuantizaciones no declarada: habria que consultar el repositorio de Sepeix antes de cualquier uso comercial.
+- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no disponible, lo que impide planificar tareas con documentos largos.
+- Riesgo de alucinacion en codigo y afirmaciones tecnicas, propio de modelos de 4B sin benchmarks publicados.
+- La model card es una plantilla generica de mradermacher: no hay informacion sobre sesgos, filtrado de seguridad ni evaluacion cualitativa.
+- Las cuantizaciones Q2_K y Q3_K_M pueden degradar notablemente la calidad de generacion de codigo; se recomienda Q4_K_M o superior para tareas sensibles a sintaxis.
+- El repo ocupa 36,4 GB por incluir todas las cuantizaciones; conviene descargar solo el fichero necesario.
+- Compatibilidad con vLLM/TGI no directa al ser GGUF; para produccion con esos motores habria que usar el modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/DreamyAI-Open-Coder-4B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/DreamyAI-Open-Coder-4B-GGUF
 - Modelo base: https://huggingface.co/Sepeix/DreamyAI-Open-Coder-4B
+- Cuantizaciones imatrix (i1-GGUF): https://huggingface.co/mradermacher/DreamyAI-Open-Coder-4B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#DreamyAI-Open-Coder-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

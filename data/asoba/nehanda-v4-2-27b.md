@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Nehanda v4.2 27B es un modelo de lenguaje causal de 27.781 millones de parámetros desarrollado por asoba, construido mediante un ajuste fino de cinco etapas (QLoRA + DPO) sobre `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, una variante abliterada de la familia Qwen3.8. Su propósito declarado es la síntesis de información basada en evidencia: el modelo lee registros de fuentes ordenados por credibilidad y redacta una tesis factual que corrige premisas falsas, pondera las fuentes según su fiabilidad, preserva los conflictos no resueltos y declara explícitamente cuándo las fuentes no contienen la respuesta.
+Nehanda v4.2 27B es un ajuste fino (fine-tune) del modelo abliterado Huihui-Qwen3.8-27B-abliterated, desarrollado por el usuario asoba y publicado en Hugging Face el 17 de diciembre de 2026. El modelo se presenta como un transformer multimodal de tipo image-text-to-text orientado a generacion de texto conversacional y a tareas de recuperacion aumentada (RAG), con enfasis declarado en disciplina epistemica y un pipeline de entrenamiento que combina LoRA fusionado (lora-merged) con optimizacion por preferencias DPO sobre el modelo base.
 
-El modelo emplea una arquitectura multimodal heredada de Qwen3.8, aunque el ajuste fino se realizó únicamente sobre texto y la torre de visión no fue adaptada. Se distribuye en formato Transformers con pesos fusionados en BF16 (safetensors), requiere `transformers>=5.8.0` y es compatible con vLLM. La licencia es Apache 2.0.
+Con 27.781.427.952 parametros, el modelo es un ajuste de rango medio-grande que hereda la arquitectura Qwen3.5 del linaje Qwen (identificada en los metadatos como `qwen3_5`). Su interes practico radica en que el autor afirma haber reforzado el comportamiento de "disciplina epistemica" (es decir, que el modelo reconozca incertidumbre y evite afirmar lo que no sabe) mediante DPO, lo que lo hace candidato para flujos RAG y de investigacion donde las alucinaciones son costosas. El repositorio esta sujeto a acceso restringido (gated) y su licencia declarada es Apache 2.0.
 
-Es relevante ahora porque propone un enfoque poco habitual: partir de una base abliterada (sin rechazos heredados del desarrollador original) y sustituir ese comportamiento por disciplina epistémica aprendida mediante currículo supervisado y DPO, orientado a flujos de investigación y RAG con citas y gestión explícita de la incertidumbre.
+El lanzamiento es reciente (actualizado el 25 de diciembre de 2026) y cuenta con 69 descargas y 0 likes, por lo que se trata de un modelo de nicho, comunitario y sin validacion externa publicada hasta la fecha. La ausencia de resultados de benchmarks en la informacion disponible obliga a tratar sus capacidades como declarativas y no verificadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal multimodal (base Qwen3.8); ajuste fino solo de texto |
-| Parametros totales | 27.781.427.952 (~27,8B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens máximo durante el entrenamiento (2.048 en etapas 1, 2 y 5; 4.096 en etapas 3 y 4); contexto nativo de inferencia no disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16 fusionado; el entrenamiento usó QLoRA 4-bit) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (familia Qwen3.5, segun tag `qwen3_5`); modalidad image-text-to-text |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (repo de 105,2 GB, pesos safetensors en precision alta) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers, BF16 fusionado); compatible con vLLM |
+| Formato de pesos | safetensors |
+| Pipeline | text-generation |
+| Modelo base | huihui-ai/Huihui-Qwen3.8-27B-abliterated |
+| Metodo de ajuste | LoRA fusionado (lora-merged) + DPO |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, una variante abliterada de Qwen3.8 de 27B parámetros con arquitectura multimodal (image-text-to-text), aunque Nehanda se entrenó exclusivamente con texto y no adaptó la torre de visión. El ajuste se realizó con QLoRA (base en 4-bit durante el entrenamiento), un único linaje de LoRA con rango 64, alpha 128 y dropout 0, aplicado a los módulos `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj` del modelo de lenguaje. El adaptador se fusionó posteriormente en los pesos base en BF16.
+El modelo parte de Huihui-Qwen3.8-27B-abliterated, un derivado del linaje Qwen3 de 27B al que se ha aplicado la tecnica conocida como "abliteracion" (abliteration), un procedimiento de edicion de pesos que elimina o atenua direcciones asociadas a rechazos o censura, permitiendo respuestas mas abiertas. Sobre esa base, asoba aplica un ajuste con LoRA que posteriormente se fusiona en los pesos (lora-merged), seguido de una fase de optimizacion por preferencias mediante DPO (Direct Preference Optimization). El resultado es un unico conjunto de pesos safetensors que hereda la arquitectura multimodal de la familia Qwen3.5.
 
-El entrenamiento consistió en cinco etapas secuenciales sobre un mismo adaptador, con optimizador `paged_adamw_8bit`, bf16 y semilla 3407: (1) fundación epistémica con SFT a 2e-4 y 1 época sobre texto empaquetado completo; (2) endurecimiento epistémico con SFT a 8e-5 y 1 época; (3) síntesis RAG con SFT a 2e-5, 2 épocas, longitud máxima 4.096 y pérdida solo en la respuesta; (4) SFT constitucional a 2e-5, 2 épocas, con un 30 % de replay de datos de las etapas 2 y 3; y (5) DPO constitucional con β = 0,1, learning rate 2,7e-7 y hasta 600 pasos. Las etapas 1, 3 y 4 estuvieron controladas por compuertas de evaluación (18 ítems con media ≥ 0,70 en la etapa 1; holdouts de 16 ítems en las etapas 3 y 4, con la de la etapa 4 bloqueante). El DPO incorporó parada temprana por colapso (margen > 5,0), agotamiento de señal (loss < 0,05) o convergencia limpia (margen entre 1,5 y 4,0 durante 20 pasos consecutivos); un intento previo con learning rate 5e-6 colapsó en el paso 32. El hardware de entrenamiento fue una única GPU CUDA con al menos 40 GiB de VRAM, con torch 2.10.0, transformers 5.5.0, unsloth 2026.8.18, trl 0.24.0, peft 0.18.1 y bitsandbytes 0.49.2.
-
-El formato de prompt usado en entrenamiento es texto plano sin plantilla de chat ni token BOS, con estructura `{system_prompt}\n\n### Task:\n{input}\n\n### Response:\n{output}{EOS}`. Las etapas 4 y DPO comparten un mismo system prompt, que también se usó en toda la evaluación final; las etapas 1 a 3 emplearon variantes anteriores más cortas.
+Los metadatos indican soporte de image-text-to-text, coherente con una arquitectura multimodal que acepta imagenes y texto como entrada. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de preferencias, ni sobre hiperparametros de DPO o del LoRA. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento extendido; el autor etiqueta el modelo con terminos como `epistemic-discipline` y `research`, que sugieren un enfasis en comportamiento responsable mas que en innovaciones arquitectonicas.
 
 ## Capacidades
 
-- Generación de texto con disciplina epistémica: corrige premisas falsas o no respaldadas antes de responder y separa lo conocido, lo inferido y lo desconocido.
-- Síntesis RAG ponderada por credibilidad: procesa registros de fuentes ordenados con metadatos (fecha, extracto, credibilidad, fuente) y cita títulos de fuente en línea entre corchetes.
-- Preservación de conflictos: cuando las fuentes discrepan, presenta ambas posiciones con sus pesos de credibilidad en lugar de colapsarlas en una sola respuesta.
-- Antisicofancia: corrige afirmaciones incorrectas del usuario en vez de validarlas.
-- Abstención explícita: declara cuándo las fuentes no contienen la respuesta, evitando inventar hechos, citas, fechas, estadísticas o niveles de confianza.
-- Capacidad multimodal heredada de la arquitectura base (image-text-to-text), aunque la torre de visión no fue adaptada en el ajuste fino.
-- Sin rechazos integrados: la base abliterada elimina el comportamiento de rechazo heredado del desarrollador original; el control de acceso y el alcance los define el operador.
-- Soporte de tool calling y agentes: no documentado en la información disponible para este modelo base (la variante Research añade un bucle de investigación con herramientas y contexto largo).
+- Generacion de texto conversacional multi-turno en el pipeline `text-generation`.
+- Capacidad multimodal heredada image-text-to-text: entrada de imagenes y texto (segun tags del repositorio).
+- Disciplina epistemica reforzada mediante DPO: el autor declara un comportamiento orientado a reconocer incertidumbre y evitar afirmaciones no respaldadas.
+- Orientado a pipelines RAG (recuperacion aumentada) y a aplicaciones de investigacion.
+- Soporte de endpoints compatibles (tag `endpoints_compatible`), apto para inferencia via Text Generation Inference / vLLM.
+- Soporte de tool calling, function calling o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Síntesis de informes de investigación con RAG: el modelo recibe registros de fuentes con metadatos de credibilidad y redacta una tesis que cita títulos en línea y pondera la evidencia, adecuado para pipelines donde las fuentes tienen calidad heterogénea.
-- Verificación de afirmaciones y corrección de premisas: en tareas de fact-checking, el modelo detecta y corrige premisas falsas antes de responder, lo que reduce la propagación de errores en flujos de análisis.
-- Asistentes de análisis documental con conflictos de fuentes: cuando dos documentos discrepan, el modelo presenta ambas posiciones con sus pesos de credibilidad en lugar de elegir una, útil en due diligence, análisis legal o revisión científica.
-- Sistemas de preguntas y respuestas con abstención controlada: en dominios regulados donde inventar datos es costoso, el modelo declara explícitamente cuándo las fuentes no contienen la respuesta.
-- Evaluación de literatura científica: con registros de papers ordenados por credibilidad, el modelo sintetiza hallazgos y marca incertidumbres, apropiado para revisiones exploratorias.
-- Investigación con contenido sensible sin restricciones del proveedor: al carecer de rechazos heredados, el operador define el alcance y las políticas de acceso, lo que encaja en entornos de investigación que requieren control propio sobre los límites.
-- Generación de borradores con trazabilidad de fuentes: al citar títulos de fuente entre corchetes, facilita la auditoría de afirmaciones en documentos internos.
+- **Asistente RAG para documentacion tecnica**: el enfasis declarado en disciplina epistemica permite integrar el modelo sobre una base documental y pedirle que responda solo con base en el contexto recuperado, reduciendo afirmaciones no respaldadas. Apto para portales internos de documentacion.
+- **Investigacion academica y analisis de fuentes**: el tag `research` y la orientacion a "epistemic-discipline" lo hacen adecuado para tareas de resumen y comparacion de fuentes donde interesa que el modelo distinga entre lo que sabe y lo que deberia citar.
+- **Analisis de imagenes documentales**: la capacidad image-text-to-text permite procesar capturas de pantalla, diagramas o imagenes de documentos acompanadas de instrucciones textuales para producir descripciones o extraer informacion.
+- **Generacion de conversaciones sin filtros restrictivos**: al partir de una version abliterated del modelo base, es util en proyectos de investigacion sobre seguridad de modelos o en escenarios creativos que requieren menor tasa de rechazo.
+- **Despliegue en infraestructura compatible con TGI/vLLM**: el tag `endpoints_compatible` facilita integrarlo en un endpoints de Hugging Face o en un cluster propio con vLLM para servir API compatibles con OpenAI.
+- **Evaluacion comparativa de ajustes DPO**: sirve como caso de estudio de un pipeline LoRA+DLO sobre un abliterated model, replicable para otros finos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no reporta puntuaciones de benchmark y que el tooling de evaluación se ejecutó sobre el modelo, pero sin cifras publicadas en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en BF16 fusionado ocupan aproximadamente 52 GiB (observado en una A100 80 GB con vLLM 0.25.1 para la familia Nehanda v3.1, que comparte arquitectura). En cuantización 4-bit podría reducirse a unos 14-16 GiB, aunque no se documentan cuantizaciones publicadas.
-- GPU recomendadas: A100 80 GB o H100 para BF16; GPU con ≥ 40 GiB de VRAM para entrenamiento según la model card.
-- GPU de consumo: no cabe en BF16 en GPU de consumo; en cuantización 4-bit podría caber en RTX 4090 (24 GB) o similares, aunque no está verificado en la información disponible.
-- Opciones de despliegue: vLLM (compatibilidad declarada), Hugging Face Transformers con `transformers>=5.8.0`. No se documentan soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo ocupa 105,2 GB en safetensors, lo que sugiere pesos en precision bf16 (27,78 mil millones de parametros x ~2 bytes = ~55,6 GB; el tamano de repo dobla esta cifra probablemente por incluir varios archivos o copias). Inferencia en bf16 requiere en torno a 60-70 GB de VRAM contando KV cache, lo que exige al menos 2 GPU de 48 GB (A6000/A100 40GB no bastan en una sola unidad).
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para bf16 en una unica tarjeta; configuraciones de 2xA6000 48 GB o 4xRTX 4090 24 GB con tensor parallelism para bf16.
+- En consumer GPU: no cabe en una RTX 4090 (24 GB) sin cuantizacion a 4 bits; con cuantizacion GGUF de 4 bits el peso ronda 15-17 GB y podria caber en 24 GB, aunque no se ofrecen archivos GGUF en este repositorio.
+- Opciones de despliegue: vLLM (tag `vllm`), Text Generation Inference (el tag `endpoints_compatible` lo respalda), transformers para inferencia local, y llama.cpp/Ollama si el usuario convierte los safetensors a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| Nehanda v4.2 27B | 27,8B | 4.096 en entrenamiento | Síntesis RAG con disciplina epistémica, base abliterada | Apache 2.0 | Hugging Face (62 descargas) |
-| Qwen3.8 27B (original) | ~27B | No disponible | Modelo general multimodal | No disponible en la información | Hugging Face |
-| Huihui-Qwen3.8-27B-abliterated | ~27B | No disponible | Variante abliterada sin rechazos | No disponible en la información | Hugging Face |
-| Nehanda v4.2 27B Research | ~27B | No disponible | Añade bucle de investigación con herramientas y contexto largo | Apache 2.0 | Hugging Face (`asoba/nehanda-v4-27B`) |
+| asoba/nehanda-v4.2-27B | 27,78 B | No disponible | Apache 2.0 | Gated | Fine-tune LoRA+DPO sobre Huihui-Qwen3.8 abliterated |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | ~27 B | No disponible | No especificada en esta ficha | Publico | Modelo base sin ajuste DPO ni fusion LoRA adicional |
+| Qwen/Qwen3-32B | 32 B | Hasta 128K (segun familia Qwen3) | Apache 2.0 | Publico | Alternativa de referencia del linaje Qwen, sin abliteracion |
+| Qwen/Qwen3-14B | 14 B | Hasta 128K (segun familia Qwen3) | Apache 2.0 | Publico | Version menor, menos VRAM, sin capacidades abliteradas |
+
+Comparativa limitada: no hay datos de rendimiento verificables para Nehanda v4.2 27B ni informacion detallada sobre el modelo base Huihui-Qwen3.8-27B-abliterated en la informacion proporcionada. Los contextos y resultados de los modelos Qwen de referencia son los publicados por Alibaba, no directamente verificados aqui.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; la base abliterada elimina rechazos, por lo que el operador debe asumir el control de contenido y alcance.
-- Riesgo de alucinación: el modelo está entrenado para abstenerse y citar fuentes, pero no se publican métricas que cuantifiquen la tasa de alucinación.
-- Limitaciones de contexto: el entrenamiento usó ventanas de 2.048 y 4.096 tokens; el contexto nativo de inferencia no está documentado y podría ser menor que el de la base original.
-- Limitaciones de idioma: no se especifican los idiomas soportados; el formato de prompt de entrenamiento es en inglés, lo que puede degradar el rendimiento en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la base abliterada puede conllevar obligaciones o consideraciones adicionales no documentadas.
-- Ausencia de rechazos: al no tener rechazos integrados, el modelo puede generar contenido sensible o inapropiado si el operador no aplica filtros y políticas propias.
-- Formato de prompt específico: requiere el formato de texto plano con `### Task:` y `### Response:` sin plantilla de chat ni BOS; usar una plantilla de chat estándar puede degradar el comportamiento.
-- Madurez: 62 descargas y 0 likes en el momento de la consulta; no hay benchmarks publicados que permitan validar las afirmaciones de la model card.
-- Torre de visión no adaptada: aunque la arquitectura base es multimodal, las capacidades de visión no fueron entrenadas y su rendimiento no está garantizado.
+- No se ha publicado ningun resultado de benchmark; las capacidades son declarativas y no verificadas de forma independiente.
+- El origen "abliterated" implica que el modelo presenta una reduccion de rechazos, lo que aumenta el riesgo de generar contenido inapropiado o de responder a peticiones que el modelo base rechazaria. Requiere filtros de seguridad en produccion.
+- La "disciplina epistemica" reforzada por DPO es una afirmacion del autor sin validacion publica; no se ha medido su efecto real sobre la tasa de alucinaciones.
+- Idiomas soportados no disponibles: no se garantiza cobertura multilingue.
+- Longitud de contexto no disponible: no apto para casos que requieran ventanas largas hasta confirmacion.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear automatizaciones.
+- Licencia Apache 2.0 declarada, pero la cadena de derivacion (Qwen -> Huihui abliterated -> Nehanda) puede arrastrar terminos adicionales del modelo base que conviene revisar antes de uso comercial.
+- El repo ocupa 105,2 GB, lo que exige almacenamiento significativo y tiempo de descarga relevante.
+- Comunidad limitada (69 descargas, 0 likes al 25 de diciembre de 2026): sin soporte, issues ni mantenimiento conocido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/asoba/nehanda-v4.2-27B
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Variante Research: https://huggingface.co/asoba/nehanda-v4-27B
-- Homepage: https://asoba.co
-- Discord: https://discord.com/invite/v4vD5EXSUD
-- Substack: https://asobapowerbrief.substack.com/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

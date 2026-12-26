@@ -1,102 +1,85 @@
 # fermentedDairy/Muse-Glimmer-1.5-30B-GGUF-Text-Only-MTP
 
 ## Resumen
+Muse-Glimmer-1.5-30B-GGUF-Text-Only-MTP es una cuantizacion GGUF derivada de Muse-Glimmer-1.5-30B, un modelo de lenguaje de 27.854.794.240 parametros (segun los metadatos del Hub, etiquetado comercialmente como 30B) publicado por el desarrollador meta-models. La variante que nos ocupa la ha producido el usuario fermentedDairy aplicando el proceso de cuantizacion de unsloth sobre el checkpoint original, en formato UD-Q4_K_XL y con una configuracion "text only" que descarta las componentes no textuales.
 
-Muse-Glimmer-1.5-30B-GGUF-Text-Only-MTP es una conversión a formato GGUF del modelo multimodal Muse Glimmer 1.5-30B de Meta Superintelligence Labs, publicada por el usuario fermentedDairy a través del ecosistema Unsloth. El modelo base es un transformer causal denso de aproximadamente 29,6B de parámetros con un codificador de percepción visual ViT-G/14 de unos 1,8B, orientado a programación agéntica y ejecución local de agentes de IA. Esta variante concreta se etiqueta como "Text-Only-MTP" y conserva el pipeline `image-text-to-text` del modelo original.
+El modelo resuelve el problema de ejecutar un LLM de casi 28.000 millones de parametros en entornos con VRAM limitada o en CPU, a cambio de perder fidelidad de cuantizacion frente al modelo en pesos completos. Es relevante ahora porque se ha publicado el 23 de diciembre de 2026 con una licencia permisiva (Apache 2.0) y un tamano de repositorio de 17,6 GB, lo que lo hace desplegable en un unico acelerador de 24 GB.
 
-La relevancia de esta ficha radica en que Muse Glimmer 1.5 incorpora una ventana de contexto de más de 1M de tokens (1.048.576 según el `config.json` citado), entrada de vídeo, razonamiento controlable en cuatro niveles (`low`, `medium`, `high`, `xhigh`) y mejoras sustanciales en tareas de agente frente a la versión 1.0. La cuantización GGUF de Unsloth (Dynamic v3.1) permite ejecutar el modelo en hardware de consumo con requisitos estimados de 12-14 GB en 2 bits hasta 34 GB en 8 bits.
-
-El repositorio tiene un tamaño de 327,5 GB, lo que refleja la inclusión de múltiples cuantizaciones. Los pesos completos en metadatos del Hub suman 27.854.794.240 parámetros. La licencia es Apache 2.0, lo que facilita el uso comercial.
+Conviene advertir que la informacion disponible es muy escasa: no hay model card tecnica detallada, no se declaran idiomas soportados ni se publican cifras de benchmarks. Todo lo que sigue separa estrictamente lo verificable en el repositorio de lo que queda como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepción (ViT-G/14) |
-| Parametros totales | ~29,6B (incluye codificador visual); 27.854.794.240 según metadatos del Hub |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.048.576 tokens (1M+) |
-| Tipos de cuantizacion | GGUF Dynamic v3.1 (2, 3, 4, 6 y 8 bits); UD-Q4_K_XL y NVFP4 citados; modelo base con INT4 y NVFP4 QAT |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (el model card no la describe) |
+| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF, cuantizacion UD-Q4_K_XL (la unica variante publicada en este repo) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); safetensors en el modelo base |
+| Formato de pesos | GGUF (repo de 17,6 GB) |
+| Libreria | transformers (declarada en el repo) |
+| Pipeline | text-generation |
+| Finetuning de origen | unsloth/Muse-Glimmer-1.5-30B-GGUF |
 
 ## Arquitectura y entrenamiento
+No hay informacion publicada sobre la arquitectura interna: ni tipo de transformer, ni si es denso o mezcla de expertos, ni atencion lineal o hibrida. El sufijo MTP del nombre del repositorio sugiere, sin confirmacion documental, la inclusion de prediccion multi-token (multi-token prediction), una tecnica de entrenamiento en la que la red aprende a predecir varios tokens por paso para acelerar la decodificacion y mejorar la planificacion; no obstante, el model card no lo explicita y no debe tomarse como dato firme.
 
-El modelo es un transformer causal denso con 52 capas, dimensión oculta de 6656, FFN de tipo SwiGLU con dimensión intermedia de 19.968 y atención con patrón repetido [Local, Local, Local, Global]. La ventana deslizante es de 2048 tokens, con atención con compuertas (gated attention) y GQA con ratio 16:1 (32 cabezas Q y 2 KV, dimensión de cabeza 128). La codificación posicional es RoPE con θ = 500.000 aplicada solo en las capas locales. El vocabulario es de 202.048 tokens (200.000 BPE + 2.048 especiales).
-
-El codificador de percepción es un ViT-G/14 de ~1,8B parámetros, 50 capas, anchura 1536 y patch size 14, con un máximo de 4.096 tokens visuales por imagen. El modelo acepta texto, imagen y vídeo como entrada y produce texto. Los datos de entrenamiento provienen de fuentes públicas y de terceros, junto con información de productos y servicios de Meta, con un corte de conocimiento del 28 de febrero de 2026. La model card no detalla el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. La variante MTP del nombre del repositorio sugiere soporte de predicción multi-token, aunque la información proporcionada no lo confirma explícitamente.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o RL con verificable. Lo unico que puede reconstruirse por trazabilidad del linaje es que la variante fue cuantizada por fermentedDairy a partir del GGUF de unsloth, que a su vez deriva del checkpoint meta-models/Muse-Glimmer-1.5-30B. El apelativo "Text-Only" indica que se han retirado componentes multimodales del checkpoint original, pero no se especifica que componentes exactamente ni el impacto de su eliminacion.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modo de pensamiento controlable en cuatro niveles (`low`, `medium`, `high`, `xhigh`; por defecto `xhigh`).
-- Programación agéntica: trabaja sobre un repositorio, escribe correcciones y ejecuta pruebas (Terminal-Bench 4.1: 34,9 frente a 0,5 en la versión 1.0).
-- Tool calling y function calling: planifica tareas, invoca herramientas en secuencia y usa sus resultados para decidir el siguiente paso.
-- Razonamiento multi-paso y soporte de agentes con trazas de razonamiento más cortas y menos pasos en tareas complejas.
-- Entrada multimodal: texto, imagen y vídeo (por ejemplo, una grabación de pantalla de un fallo junto con el código).
-- Contexto largo de más de 1M de tokens para mantener código fuente, registros de pruebas y resultados de herramientas en la misma conversación.
-- Capacidades multilingües: no detalladas en la información disponible.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio y el pipeline text-generation.
+- Compatibilidad con endpoints de inferencia: el repo esta marcado como endpoints_compatible.
+- Capacidad de carga a traves de transformers, segun library_name, aunque el peso esta en GGUF.
+- Soporte de tool calling o function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el sufijo MTP podria indicar decodificacion acelerada, pero no esta confirmado.
+- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Capacidades de vision o audio: previsiblemente ausentes por el propio nombre "Text-Only", aunque no se documenta el detalle.
 
 ## Casos de uso
-
-- Programación agéntica en local: el modelo puede recorrer un repositorio, localizar un fallo, escribir un parche y ejecutar la suite de pruebas gracias a su contexto de 1M de tokens y a su soporte de tool calling, lo que permite integrarlo en flujos de trabajo de desarrollo sin enviar código a la nube.
-- Reproducción de fallos a partir de vídeo: dado un vídeo de pantalla que muestra un error junto con el código fuente, el modelo puede generar una prueba que reproduzca el problema, aprovechando el codificador visual ViT-G/14 y los 4.096 tokens visuales por imagen.
-- Asistentes de depuración con contexto largo: al cargar registros de pruebas, trazas de pila y varios archivos fuente en una única ventana de 1M de tokens, el modelo puede correlacionar causas y proponer correcciones sin perder contexto.
-- Automatización de tareas de terminal: con Terminal-Bench 4.1 en 34,9, el modelo es adecuado para agentes que ejecutan comandos, interpretan la salida y ajustan su plan en entornos de línea de comandos.
-- Atención al cliente técnica multi-turno: la ventana de contexto larga permite mantener conversaciones extensas con historial de incidencias y documentación adjunta, y el modo de razonamiento controlable permite reducir latencia en consultas simples (`low`) y profundizar en casos complejos (`xhigh`).
-- Análisis de vídeo para control de calidad: el soporte de entrada de vídeo permite inspeccionar grabaciones de procesos o interfaces y generar informes textuales de incidencias.
-- Despliegue en estaciones de trabajo con GPU de consumo: las cuantizaciones GGUF de 2 a 4 bits (12-17 GB estimados) permiten ejecutar el modelo en equipos con 16-24 GB de VRAM o memoria unificada, con velocidades citadas de 200-300 tokens/s en una RTX 5090 con UD-Q4_K_XL.
+- Despliegue local en una workstation con GPU de 24 GB: con ~14 GB efectivos de pesos en Q4_K_XL, el modelo cabe en una RTX 4090 o RTX 3090 dejando margen para la cache KV, lo que permite trabajar sin depender de APIs externas.
+- Prototipado de aplicaciones conversacionales: al ser cargable mediante llama.cpp u Ollama y con la marca endpoints_compatible, se puede montar un endpoint tipo OpenAI en horas para validar un producto antes de invertir en infraestructura.
+- Evaluacion de calidad de cuantizacion: el caso de uso natural de esta variante es comparar UD-Q4_K_XL frente a precisiones mayores del mismo modelo para decidir el punto de equilibrio entre VRAM y fidelidad antes de pasar a produccion.
+- Inferencia en servidores sin GPU dedicada: los 17,6 GB del repo permiten cargar el modelo en CPU con llama.cpp, util para entornos de bastidores y tareas por lotes no sensibles a latencia.
+- Generacion de texto por lotes en pipelines internos: clasificacion, resumen o normalizacion de documentos con un modelo base Apache 2.0 sin coste por token, siempre que se auditen las salidas.
+- Base para experimentacion de MTP y decodificacion especulativa: si el sufijo MTP se confirma, el modelo resulta interesante para medir ganancias de throughput al activar prediccion multi-token en runtimes compatibles.
+- Entornos academicos con presupuesto restringido: reproduccion de resultados de un modelo de ~28.000 millones de parametros sin acceso a clusteres de mayor VRAM.
 
 ## Benchmarks y rendimiento
-
-| Benchmark | Muse Glimmer 1.5 | Muse Glimmer 1.0 |
-|---|---|---|
-| Terminal-Bench 4.1 | 34,9 | 0,5 |
-
-No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.). El dato de velocidad de 200-300 tokens/s en RTX 5090 con UD-Q4_K_XL procede de la model card y corresponde a Unsloth Desktop.
+No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni de evaluaciones propias del autor, ni comparativas oficiales con modelos de la misma categoria.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada (Unsloth Dynamic GGUF, conversaciones cortas): 2 bits 12-14 GB; 3 bits 14-15 GB; 4 bits 17 GB; 6 bits 20-22 GB; 8 bits 34 GB. Son estimaciones basadas en Muse Glimmer 1.0 y deben sumarse RAM y VRAM, o usar memoria unificada en Mac.
-- GPU recomendadas: RTX 5090 (citada con 200-300 tokens/s en UD-Q4_K_XL); el modelo cabe en GPU de consumo con 16-24 GB en cuantizaciones de 2 a 4 bits.
-- Dejar margen adicional para la caché KV y el proyector visual al usar imagen o vídeo.
-- Opciones de despliegue: llama.cpp, Unsloth Desktop y el ecosistema Unsloth; la model card menciona ejecución local con Unsloth o llama.cpp. No se detallan vLLM ni TGI para esta variante GGUF.
-- Si los pesos exceden la memoria disponible, el offloading a disco ralentiza la generación.
+- VRAM estimada: aproximadamente 14-15 GB de pesos efectivos para la variante UD-Q4_K_XL (sobre 17,6 GB de repositorio, que incluye pesos de varios tensores y metadatos). El total en inferencia dependera de la longitud de contexto elegida por la cache KV, desconocida.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para uso en consumer high-end; A10G / L4 / L40S para despliegue en servidor; A100 o H100 sobrados para contexto largo o batch alto.
+- Compatibilidad con consumer GPU: si entra en tarjetas de 24 GB y, con un contexto corto, es probable que encaje en una de 16 GB solo si se ajusta la cache KV.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio y servidores compatibles con GGUF; vLLM y TGI no ofrecen soporte de primera clase para GGUF en todos los casos, por lo que habria que convertir o usar el checkpoint original.
+- Latencia y throughput: no disponibles; no se han publicado cifras. El repo tiene 2.823 descargas y 0 likes, lo que indica adopcion incipiente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Muse Glimmer 1.5-30B (este) | ~29,6B denso | 1M+ | Apache 2.0 | Vídeo, razonamiento controlable, Terminal-Bench 4.1: 34,9 |
-| Muse Glimmer 1.0-30B | ~30B denso | No disponible | Apache 2.0 | Mismo tamaño; Terminal-Bench 4.1: 0,5; sin vídeo ni 1M de contexto |
-| Otros modelos de 30B | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-GGUF-Text-Only-MTP (esta ficha) | 27,85 B | no disponible | GGUF Q4_K_XL | Apache 2.0 | Variante text-only, cuantizada por tercero |
+| meta-models/Muse-Glimmer-1.5-30B | ~27,85 B (pesos completos) | no disponible | safetensors | Apache 2.0 | Checkpoint de origen, referencia de calidad maxima |
+| unsloth/Muse-Glimmer-1.5-30B-GGUF | ~27,85 B | no disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Repo origen de la cuantizacion, incluye multimodalidad |
 
-La única comparación documentada es con la versión anterior del mismo modelo. No se dispone de datos de benchmarks ni especificaciones de alternativas de otros fabricantes en la información proporcionada.
+No hay informacion de otros modelos comparables de terceros (por ejemplo, de otras familias de ~28B) en la documentacion proporcionada; la comparativa se limita al linaje del propio modelo.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se detallan en la información disponible; el entrenamiento incluye datos de productos y servicios de Meta, lo que puede introducir sesgos de dominio.
-- Riesgo de alucinación: no cuantificado en la información disponible; como en todo modelo generativo, conviene validar salidas en producción.
-- Idiomas soportados: no disponibles; no se puede garantizar el rendimiento en castellano u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de Meta.
-- Esta variante es una cuantización GGUF de terceros (fermentedDairy/Unsloth), no los pesos oficiales; la precisión puede diferir de la versión original, especialmente en 2 y 3 bits.
-- El repositorio ocupa 327,5 GB; verificar el tamaño del archivo GGUF concreto antes de descargar.
-- El offloading a disco degrada la latencia; el uso de imagen o vídeo requiere memoria adicional para la caché KV y el proyector visual.
-- El nombre "Text-Only-MTP" sugiere una variante orientada a texto, pero el pipeline declarado sigue siendo `image-text-to-text`; la información disponible no aclara si las capacidades visuales están recortadas en esta conversión.
-- El corte de conocimiento es el 28 de febrero de 2026; la información posterior no está cubierta.
+- Opacidad documental: el model card no describe arquitectura, contexto, datos de entrenamiento ni idiomas. Integrar el modelo en produccion sin esta informacion implica asumir riesgos no medidos.
+- Sin benchmarks: ninguna afirmacion de capacidad esta respaldada por cifras publicadas.
+- Riesgo de alucinacion: inherente a un LLM de texto sin evaluacion publicada; no hay datos de calibracion ni de fidelidad fact.
+- Perdida de cuantizacion: Q4_K_XL degrada la fidelidad respecto al checkpoint en pesos completos; para tareas finas (matematicas, codigo complejo) conviene benchmarkear antes.
+- Restriccion de modalidad: la variante "Text-Only" elimina capacidades multimodales presentes en el modelo base; cualquier caso de uso con imagenes queda fuera.
+- Incertidumbre sobre MTP: si el sufijo hace referencia a prediccion multi-token, no esta documentado si los pesos GGUF conservan la cabeza correspondiente ni si los runtimes la explotan.
+- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se declaran restricciones adicionales, pero la variante es una obra derivada de terceros y conviene conservar el aviso de origen.
+- Ausencia de revisiones: 0 likes y ausencia de issues visibles; no hay evidencia de uso en produccion por parte de la comunidad.
+- Origen del autor: "fermentedDairy" es una cuenta individual, no un laboratorio con proceso de QA documentado; la cuantizacion no tiene informe de veracidad (checksums, pruebas).
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/fermentedDairy/Muse-Glimmer-1.5-30B-GGUF-Text-Only-MTP
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Guía de ejecución de Unsloth: https://unsloth.ai/docs/models/muse-glimmer
-- GGUF de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/tree/main
-- Repositorio Unsloth: https://github.com/unslothai/unsloth/
-- Documentación de GGUFs dinámicos v3.1: https://unsloth.ai/docs/basics/dynamic-3.0-ggufs
-- Unsloth Desktop: https://unsloth.ai/docs/desktop
-- Análisis INT4 QAT: https://unsloth.ai/docs/models/muse-glimmer#int4-qat-analysis
-- Requisitos de hardware: https://unsloth.ai/docs/models/muse-glimmer#hardware-requirements
-- Paper del codificador de percepción: https://arxiv.org/abs/2504.13181
-- Configuración del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/config.json
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Discord de Unsloth: https://discord.gg/unsloth
+- Modelo base en pesos completos: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Repo GGUF de origen (unsloth): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Paper, blog o demo oficial: no disponible en la informacion proporcionada.

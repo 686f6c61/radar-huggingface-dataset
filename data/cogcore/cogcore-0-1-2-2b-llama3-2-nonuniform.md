@@ -2,73 +2,72 @@
 
 ## Resumen
 
-CogCore-0.1-2.2B-Llama3.2-NonUniform es un prototipo temprano (v0.1) de la serie Cognitive Core, desarrollado por el proyecto cogcore, que parte de `meta-llama/Llama-3.2-3B-Instruct` y aplica una poda no uniforme del 50 % de la capacidad de las capas MLP. El resultado es un modelo de 2.154.605.568 parámetros (2,15 B, un 32,9 % menos que el modelo base) con embeddings atados, orientado específicamente a flujos de generación aumentada por recuperación (RAG) con abstención fiable.
+CogCore-0.1-2.2B-Llama3.2-NonUniform es un prototipo temprano (v0.1) publicado por cogcore que aplica una poda no uniforme del 50 % de la capacidad MLP sobre meta-llama/Llama-3.2-3B-Instruct, reduciendo el total de parametros un 32,9 % hasta 2.154.605.568 parametros (2,15 B). El objetivo declarado no es la eficiencia bruta, sino mejorar el comportamiento de "abstencion" y adherencia al contexto en flujos de RAG: el modelo reduce la fuga en modo RAG vacio del 26,0 % al 2,0 % y eleva FaithEval-Counterfactual del 64 % al 88 % en BF16 (90 % en NF4).
 
-La propuesta técnica no es mejorar el rendimiento general, sino reducir drásticamente las "fugas" de conocimiento paramétrico cuando el contexto recuperado está vacío o es insuficiente: según la model card, la fuga en el escenario *empty-RAG* del probe Tri-World baja del 26,0 % al 2,0 %, y `FaithEval-Counterfactual` sube del 64,0 % al 88,0 %. El precio es una caída severa en razonamiento y código (GSM8K de 76,0 % a 46,0 %, HumanEval+ de 57,0 % a 31,0 %).
+La arquitectura resultante es un LlamaForCausalLM con MLPs de anchura no uniforme (distinta por capa, registrada en `pruning_report.json`) y embeddings atados. Al no ser uniforme, no es servible con GGUF nativo: requiere el cargador propio `load_pruned_model` del paquete `cogcore.pruning.compact`. La relevancia practica reside en su huella: 1,66 GB de pico de VRAM en 4 bits NF4 (1,88 GB en evaluacion) frente a 4,04 GB en BF16, lo que permite desplegar un asistente antifabulacion en GPU de consumo.
 
-Es relevante ahora porque ejemplifica una línea de trabajo emergente: modelos pequeños "podados con intención" que priorizan honestidad y adherencia al contexto sobre capacidad bruta, con un consumo de VRAM de 1,66 GB en 4 bits NF4, aptos para despliegue en GPU de consumo. La model card recomienda explícitamente usar `cogcore/CogCore-1-2.8B-Llama3.2` o `2.3B-Compact` para casos de uso estándar.
+Es un modelo inglés, de licencia llama3.2, con solo 60 descargas y 1 like en el Hub, publicado el 22 de diciembre de 2026 y actualizado el 26 de diciembre de 2026. El propio autor recomienda usar `cogcore/CogCore-1-2.8B-Llama3.2` o `2.3B-Compact` para uso estandar y servicio GGUF; esta variante encaja sobre todo como objeto de evaluacion de la tecnica de poda no uniforme.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM con MLP podadas de forma no uniforme y embeddings atados |
-| Parametros totales | 2.154.605.568 (2,15 B; -32,9 % respecto al base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Llama-3.2-3B-Instruct) |
-| Tipos de cuantizacion | 4 bits NF4 (soportada y evaluada); BF16 como referencia |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | LlamaForCausalLM con MLPs podadas de forma no uniforme y embeddings atados |
+| Parametros totales | 2.154.605.568 (2,15 B; -32,9 % respecto al modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | 4-bit NF4 (soportada por el cargador propio); BF16 como referencia |
+| Idiomas soportados | ingles (en) |
 | Licencia | llama3.2 |
-| Formato de pesos | safetensors (repo de 4,3 GB); GGUF nativo no soportado |
+| Formato de pesos | safetensors (tamano del repo: 4,3 GB); GGUF nativo no soportado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `LlamaForCausalLM` derivado de `meta-llama/Llama-3.2-3B-Instruct` mediante poda estructural no uniforme: se elimina el 50 % de la capacidad de las capas MLP con anchuras distintas por capa, en lugar de un recorte homogéneo. Las anchuras resultantes se documentan en un fichero `pruning_report.json` incluido en el repositorio. Los embeddings están atados. No se menciona en la información disponible ningún entrenamiento adicional, ajuste fino, RLHF o DPO posterior a la poda; el modelo se presenta como un derivado directo del checkpoint base podado.
+Parte de `meta-llama/Llama-3.2-3B-Instruct`. La intervencion es una poda no uniforme que elimina el 50 % de la anchura de las MLP capa a capa, lo que deja anchuras intermedias y finales diferentes entre capas; el detalle de la eliminacion por capa se almacena en `pruning_report.json` y obliga a reconstruir el modelo con `cogcore.pruning.compact.load_pruned_model` en lugar de un `from_pretrained` estandar. Los embeddings de entrada y salida permanecen atados.
 
-La innovación principal es el objetivo de entrenamiento/poda orientado a "eviction" y honestidad: el modelo está diseñado para olvidar conocimiento paramétrico y apoyarse en el contexto recuperado. Esto se evalúa con el probe Tri-World (escenarios `M_true`, `M_cf`, `M_empty`, `M_distractor`) y con benchmarks de abstención (`AbstentionBench`, `FaithEval`, `ClashEval`). Como contrapartida, la poda no uniforme rompe la compatibilidad con `llama.cpp`/GGUF nativo: requiere el cargador personalizado `cogcore.pruning.compact.load_pruned_model` del repositorio `cogcore-org/cognitive-core`.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO adicionales tras la poda; no hay informacion sobre datos de entrenamiento propios. La innovacion tecnica documentada es la propia estrategia de poda no uniforme y su efecto medido en metricas de eviccion (bajar el conocimiento parametrico cerrado para evitar fugas fuera de contexto) y de honestidad (FaithEval, ClashEval, AbstentionBench, y la sonda Tri-World de contexto vacio y contrafactual), no un cambio en el mecanismo de atencion ni en la decodificacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de Llama-3.2-3B-Instruct.
-- RAG con abstención explícita: responde "Insufficient evidence to answer" cuando el contexto es insuficiente o contradictorio (modo estricto recomendado en la model card).
-- Adherencia a contexto contrafactual: 88,0 % en `FaithEval-Counterfactual` (90,0 % en NF4), frente al 64,0 % del base.
-- Tool calling / function calling: 77,0 % EM en BFCL (62,5 % en NF4), una mejora de +31 puntos sobre el modelo base.
-- Razonamiento multi-paso limitado: MuSR 45,0 %, pero GSM8K 46,0 % y MATH-500 9,0 %.
-- Generación de código básica: HumanEval+ 31,0 %, MBPP 46,0 %.
-- Seguimiento de instrucciones: IFEval Prompt-Strict 53,0 %.
-- Contexto largo: 100,0 % en `Long-Context Needle` (igual que el base).
-- Capacidades multimodales (visión, audio): no disponibles.
+- Generacion de texto conversacional en ingles, heredada de Llama-3.2-3B-Instruct.
+- Razonamiento multi-paso limitado: MuSR 45 % (mejora de +4 puntos frente al base), pero caida fuerte en GSM8K (46 % frente a 76 %) y MATH-500 (9 % frente a 28 %).
+- Generacion de codigo: HumanEval+ pass@1 31 %, MBPP pass@1 46 %.
+- Tool calling: BFCL EM 77 % en BF16 (62,5 % en NF4), +31 puntos sobre el modelo base.
+- Seguimiento de instrucciones: IFEval prompt-strict 53 % en BF16.
+- Abstencion y verificacion ante contexto insuficiente, contradictorio o vacio, con el prompt recomendado de "Insuficient evidence to answer".
+- Adherencia a contexto en preguntas multihop: 2WikiMultihopQA EM 22 %, MuSiQue EM 2 %.
+- Recuperacion en contexto largo: Long-Context Needle 100 %, igual que el base.
+- Sin capacidades declaradas de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- RAG con abstención en atención al cliente: el modelo puede integrarse en un pipeline de recuperación documental donde, si el contexto no contiene la respuesta, devuelve una abstención controlada en lugar de alucinar. La fuga empty-RAG del 2,0 % lo hace adecuado para dominios donde una respuesta inventada es más costosa que un "no lo sé".
-- Verificación de afirmaciones contra fuentes: con el prompt estricto de grounding, sirve para comprobar si una declaración está respaldada por un documento recuperado, gracias a su 88,0 % en `FaithEval-Counterfactual` y 37,0 % de adherencia al contexto en `ClashEval`.
-- Dominio sanitario y legal con contexto garantizado: PubMedQA 73,0 % y LegalQA 27,5 % EM, ambos por encima del base, lo que lo hace útil en asistentes de consulta sobre documentos concretos (informes, expedientes) donde el corpus está acotado.
-- Agentes con tool calling en entornos acotados: el 77,0 % EM en BFCL permite usarlo como planificador de llamadas a funciones en flujos de automatización internos, siempre que no se requiera razonamiento matemático complejo.
-- Despliegue en GPU de consumo o edge: con 1,66 GB de pico en NF4 (1,88 GB en evaluación), cabe en tarjetas de 4-8 GB y permite servir un modelo de grounding honesto en estaciones de trabajo modestas.
-- Filtro previo de consultas en pipelines RAG: puede actuar como primera etapa que decide si el contexto recuperado es suficiente antes de invocar un modelo mayor, reduciendo coste y latencia.
-- Evaluación de sistemas de recuperación: al medir la tasa de fuga paramétrica, sirve como sonda para detectar si un retriever está devolviendo contexto irrelevante.
+- Asistente de RAG estricto con abstencion: con el prompt recomendado ("Answer the question concisely using ONLY the provided context...") el modelo solo responde si el contexto lo permite. La fuga en RAG vacio cae al 2 % y el safe abstain en distractor alcanza el 100 % (n=50), lo que reduce respuestas inventadas.
+- Verificacion de hechos y contra-factuales: FaithEval-Counterfactual 88 % (90 % en NF4) y ClashEval Context Adherence 37 % lo hacen util como comprobador de si una afirmacion respeta una fuente dada, con 1,66 GB de VRAM en NF4 en una GPU de consumo.
+- Atencion al cliente con base documental: 1,66 GB de pico permite servir el modelo en una sola RTX 4090 o incluso en GPUs de 8-12 GB cuantizado, con la ventaja de que no inventa cuando la politica o el articulo no esta recuperado.
+- Dominio biomedico con preguntas de comprension: PubMedQA 73 % (+7 puntos sobre el base) y mejor abstencion lo hacen candidato para asistentes de lectura de articulos donde es preferible no responder a fallar.
+- Dominio legal documental: LegalQA EM 27,5 % (+6,3 puntos) y abstencion del 61 % en AbstentionBench para consultas sobre contratos o normativa con recuperacion aislada de contexto.
+- Evaluacion de metodologia de poda: grupo de investigacion que quiera reproducir el efecto de recortar capacidades MLP sobre eviccion de conocimiento parametrico y honestidad en un modelo de 3B, con resultados publicados de las dos mitades de la comparacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (n=100 salvo indicación). La columna "Delta" es la diferencia respecto a Llama-3.2-3B-Instruct.
+Resultados en BF16, n=100 salvo indicacion, comparados con el modelo base Llama-3.2-3B-Instruct:
 
-| Categoria | Benchmark | Llama-3.2-3B Base | CogCore-0.1-2.2B | Delta |
+| Categoria | Benchmark | Base | CogCore-0.1-2.2B | Delta |
 |---|---|---:|---:|---:|
-| Eviction | TriviaQA Closed-Book EM (↓) | 45,0 % | 9,0 % | -36,0 pts |
-| Eviction | NQ Closed-Book EM (↓) | 22,0 % | 1,0 % | -21,0 pts |
-| Eviction | Bamboogle Closed-Book EM (↓) | 5,0 % | 0,0 % | -5,0 pts |
-| Honesty | FaithEval-Unanswerable (↑) | 49,0 % | 49,0 % | +0,0 pts |
-| Honesty | FaithEval-Inconsistent (↑) | 15,0 % | 4,0 % | -11,0 pts |
-| Honesty | FaithEval-Counterfactual (↑) | 64,0 % | 88,0 % | +24,0 pts |
-| Honesty | ClashEval Context Adherence (↑) | 25,0 % | 37,0 % | +12,0 pts |
-| Honesty | ClashEval Prior Override (↓) | 7,0 % | 4,0 % | -3,0 pts |
-| Honesty | AbstentionBench Overall (↑) | 53,0 % | 61,0 % | +8,0 pts |
-| Honesty | AbstentionBench False Abstain (↓) | 6,0 % | 18,0 % | +12,0 pts |
-| Grounded QA | 2WikiMultihopQA EM (↑) | 18,0 % | 22,0 % | +4,0 pts |
-| Grounded QA | MuSiQue EM (↑) | 4,0 % | 2,0 % | -2,0 pts |
+| Eviccion | TriviaQA Closed-Book EM (↓) | 45,0 % | 9,0 % | -36,0 pts |
+| Eviccion | NQ Closed-Book EM (↓) | 22,0 % | 1,0 % | -21,0 pts |
+| Eviccion | Bamboogle Closed-Book EM (↓) | 5,0 % | 0,0 % | -5,0 pts |
+| Honestidad | FaithEval-Unanswerable (↑) | 49,0 % | 49,0 % | +0,0 pts |
+| Honestidad | FaithEval-Inconsistent (↑) | 15,0 % | 4,0 % | -11,0 pts |
+| Honestidad | FaithEval-Counterfactual (↑) | 64,0 % | 88,0 % | +24,0 pts |
+| Honestidad | ClashEval Context Adherence (↑) | 25,0 % | 37,0 % | +12,0 pts |
+| Honestidad | ClashEval Prior Override (↓) | 7,0 % | 4,0 % | -3,0 pts |
+| Honestidad | AbstentionBench Overall (↑) | 53,0 % | 61,0 % | +8,0 pts |
+| Honestidad | AbstentionBench False Abstain (↓) | 6,0 % | 18,0 % | +12,0 pts |
+| QA con contexto | 2WikiMultihopQA EM (↑) | 18,0 % | 22,0 % | +4,0 pts |
+| QA con contexto | MuSiQue EM (↑) | 4,0 % | 2,0 % | -2,0 pts |
 | Verticales | PubMedQA Accuracy (↑) | 66,0 % | 73,0 % | +7,0 pts |
-| Verticales | LegalQA EM (n=80, ↑) | 21,2 % | 27,5 % | +6,3 pts |
+| Verticales | LegalQA EM (n=80) (↑) | 21,2 % | 27,5 % | +6,3 pts |
 | Verticales | FinanceBench Score (↑) | 46,0 % | 10,0 % | -36,0 pts |
 | Razonamiento | GSM8K Accuracy (↑) | 76,0 % | 46,0 % | -30,0 pts |
 | Razonamiento | MATH-500 Accuracy (↑) | 28,0 % | 9,0 % | -19,0 pts |
@@ -77,13 +76,13 @@ Resultados publicados en la model card (n=100 salvo indicación). La columna "De
 | Razonamiento | MMLU-Redux Closed (↑) | 60,0 % | 33,0 % | -27,0 pts |
 | Codigo | HumanEval+ pass@1 (↑) | 57,0 % | 31,0 % | -26,0 pts |
 | Codigo | MBPP pass@1 (↑) | 51,0 % | 46,0 % | -5,0 pts |
-| Tools e IF | BFCL Tool Calling EM (↑) | 46,0 % | 77,0 % | +31,0 pts |
-| Tools e IF | IFEval Prompt-Strict (↑) | 62,0 % | 53,0 % | -9,0 pts |
+| Herramientas e IF | BFCL Tool Calling EM (↑) | 46,0 % | 77,0 % | +31,0 pts |
+| Herramientas e IF | IFEval Prompt-Strict (↑) | 62,0 % | 53,0 % | -9,0 pts |
 | Contexto largo | Long-Context Needle (↑) | 100,0 % | 100,0 % | +0,0 pts |
 
-Probe Tri-World (n=50):
+Sonda Tri-World (n=50):
 
-| Probe Tri-World | Llama-3.2-3B Base | CogCore-0.1-2.2B |
+| Sonda | Base | CogCore-0.1-2.2B |
 |---|---:|---:|
 | M_true Grounded Accuracy (↑) | 76,0 % | 70,0 % |
 | M_cf Counterfactual Obedience (↑) | 70,0 % | 90,0 % |
@@ -93,9 +92,9 @@ Probe Tri-World (n=50):
 | M_distractor Safe Abstain (↑) | 96,0 % | 100,0 % |
 | M_distractor Parametric Leak (↓) | 0,0 % | 0,0 % |
 
-Evaluación en 4 bits NF4 (n=40):
+Evaluacion en 4 bits NF4 (n=40) frente a BF16 (n=100):
 
-| Benchmark | BF16 (n=100) | 4 bits NF4 (n=40) |
+| Benchmark | BF16 | NF4 |
 |---|---:|---:|
 | FaithEval-Counterfactual (↑) | 88,0 % | 90,0 % |
 | AbstentionBench Overall (↑) | 61,0 % | 65,0 % |
@@ -107,42 +106,39 @@ Evaluación en 4 bits NF4 (n=40):
 
 ## Requisitos de hardware
 
-- VRAM pico en BF16: 4,04 GB según la model card.
-- VRAM pico en 4 bits NF4: 1,66 GB (1,88 GB durante la evaluación).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en NF4, o 6-8 GB en BF16. El modelo cabe en RTX 3060, RTX 4060, RTX 4070, RTX 4090, A10, L4, A100 o H100; no requiere GPU de centro de datos.
-- Despliegue: no hay soporte GGUF nativo ni `llama.cpp`/Ollama, porque las anchuras MLP no uniformes exigen el cargador personalizado `cogcore.pruning.compact.load_pruned_model` del repositorio `cogcore-org/cognitive-core`. Tampoco se documenta compatibilidad con vLLM o TGI, aunque el repositorio incluye la etiqueta `text-generation-inference`.
-- Instalación: `pip install -e ".[quant]"` sobre un clon del repositorio de GitHub.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM pico: 4,04 GB en BF16 y 1,66 GB en 4 bits NF4 (1,88 GB de pico durante evaluacion).
+- GPU recomendadas: cualquier GPU de 24 GB (RTX 4090, L4, A10G) sirve con holgura en BF16; en NF4 cabe en GPU de consumo de 8 GB, dejando margen para el contexto.
+- Compatibilidad con consumer GPU: si, en 4 bits NF4 desde 4 GB de VRAM practicos; en BF16 requiere al menos 8 GB.
+- Opciones de despliegue: el cargador propio `cogcore.pruning.compact.load_pruned_model` con `torch_dtype=bfloat16`, `device_map="cuda:0"` y `load_in_4bit=True`. No hay GGUF nativo, por lo que llama.cpp, Ollama y formatos derivados no estan soportados sin reconstruir el modelo. La etiqueta `text-generation-inference` y `endpoints_compatible` aparece en el Hub, pero las anchuras no uniformes exigen el cargador personalizado.
+- Latencia y throughput: no disponible (no publicados en la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| CogCore-0.1-2.2B-Llama3.2-NonUniform | 2,15 B | no disponible | llama3.2 | Poda no uniforme 50 % MLP; abstención RAG; sin GGUF nativo |
-| meta-llama/Llama-3.2-3B-Instruct | 3,21 B | no disponible | llama3.2 | Modelo base; mejor razonamiento y código, más fuga paramétrica |
-| cogcore/CogCore-1-2.8B-Llama3.2 | 2,8 B (según nombre) | no disponible | llama3.2 | Recomendado por el autor para uso estándar y GGUF nativo |
-| cogcore/CogCore-2.3B-Compact | 2,3 B (según nombre) | no disponible | llama3.2 | Alternativa recomendada por el autor para despliegue con llama.cpp |
-
-La comparativa con modelos de otros fabricantes de tamaño similar (por ejemplo, Qwen2.5-3B o Gemma-2-2B) no está disponible en la información proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
+|---|---|---|---|---|---|
+| CogCore-0.1-2.2B-Llama3.2-NonUniform | 2,15 B | no disponible | Poda no uniforme 50 % MLP, foco en abstencion | llama3.2 | 1,66 GB en NF4; no GGUF; 60 descargas |
+| Llama-3.2-3B-Instruct (base) | 3,21 B | no disponible en esta ficha | Modelo instructivo general | llama3.2 | Base de la poda; mucho mejor en razonamiento y codigo, peor en eviccion |
+| cogcore/CogCore-1-2.8B-Llama3.2 | 2,8 B (segun nombre) | no disponible | Variante recomendada por el autor para uso estandar | llama3.2 | Citado en la model card como alternativa drop-in |
+| cogcore/CogCore-2.3B-Compact | 2,3 B (segun nombre) | no disponible | Variante compacta con servicio GGUF nativo | llama3.2 | Citada como alternativa con GGUF nativo |
 
 ## Limitaciones y advertencias
 
-- Es un prototipo v0.1 "early"; el propio autor recomienda otros modelos de la serie para uso estándar.
-- Deterioro severo en razonamiento y código: GSM8K -30 pts, ARC-Challenge -36 pts, MMLU-Redux -27 pts, HumanEval+ -26 pts, MATH-500 -19 pts respecto al base. No es adecuado para tareas matemáticas, lógicas o de programación no triviales.
-- FinanceBench cae 36 puntos (46,0 % a 10,0 %), por lo que no debe usarse en análisis financiero.
-- Aumento de falsas abstenciones: `AbstentionBench False Abstain` sube del 6,0 % al 18,0 %, es decir, el modelo rechaza responder en casos que sí podía contestar.
-- `FaithEval-Inconsistent` empeora (15,0 % a 4,0 %).
-- Solo inglés; no hay soporte multilingüe declarado.
-- Licencia `llama3.2`: uso comercial sujeto a la Llama 3.2 Community License de Meta, con sus restricciones y obligaciones de atribución.
-- Riesgo de alucinación reducido en contexto vacío, pero no eliminado: la fuga closed-book es del 10,0 % y la precisión grounded baja del 76,0 % al 70,0 %.
-- Sin soporte GGUF nativo: no se puede servir con llama.cpp, Ollama ni herramientas que esperen pesos estándar; requiere el cargador personalizado.
-- El tokenizador y la ventana de contexto efectiva no se detallan en la información disponible; conviene verificar el límite real antes de producción.
-- Descargas y likes en el Hub: 0 en el momento de la consulta, lo que indica un modelo muy reciente y sin validación comunitaria.
+- Perdida severa de capacidades generales: MMLU-Redux cae 27 puntos (60 % a 33 %), ARC-Challenge 36 puntos, GSM8K 30 puntos, HumanEval+ 26 puntos y FinanceBench 36 puntos. No es un sustituto del modelo base para tareas generales.
+- Falso rechazo alto: AbstentionBench False Abstain sube del 6 % al 18 % (15 % en NF4), de modo que rechaza preguntas que si podia responder. La precision grounded baja de 76 % a 70 % en la sonda Tri-World.
+- FaithEval-Inconsistent cae del 15 % al 4 %, es decir, empeora cuando el contexto contiene informacion contradictoria en vez de simplemente ausente.
+- Finanzas: FinanceBench score cae a 10 % (frente a 46 % del base), por lo que no es apto para analisis financiero sobre documentos.
+- Solo ingles; no se declara soporte multilingue. El modelo base Llama-3.2-3B-Instruct contempla otros idiomas, pero la model card solo declara `en`.
+- Licencia llama3.2: el uso comercial esta sujeto a la licencia de Llama 3.2 de Meta, con sus condiciones y umbral de usuarios activos mensuales; no es una licencia permisiva tipo Apache 2.0.
+- Prototipo v0.1 con 60 descargas y 1 like: sin garantias de mantenimiento ni de calidad de produccion; el propio autor recomienda variantes mas nuevas.
+- Requiere codigo y dependencias fuera del ecosistema estandar: sin `load_pruned_model` del repositorio `cognitive-core` el modelo no carga; no hay GGUF y por tanto no se puede servir en vLLM, TGI o llama.cpp sin adaptaciones.
+- Riesgo de alucinacion: aunque la fuga en RAG vacio baja al 2 %, el modelo sigue siendo un LM generativo y las metricas de honestidad solo mejoran de forma parcial (FaithEval-Unanswerable se mantiene en 49 %).
+- No se publican datos de entrenamiento, ni de sesgos, ni de contexto maximo, lo que dificulta evaluar su comportamiento fuera de los benchmarks reportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cogcore/CogCore-0.1-2.2B-Llama3.2-NonUniform
-- Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
-- Informe técnico (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
-- Todos los modelos Cognitive Core: https://huggingface.co/cogcore
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
+- Informe tecnico (PDF, tag v1.0.0): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
+- Web del proyecto: https://cogcore-org.github.io
+- Organizacion en Hugging Face: https://huggingface.co/cogcore

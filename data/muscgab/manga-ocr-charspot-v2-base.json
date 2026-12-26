@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "muscgab/manga-ocr-charspot-v2-base",
+  "slug": "muscgab-manga-ocr-charspot-v2-base",
+  "author": "muscgab",
+  "url": "https://huggingface.co/muscgab/manga-ocr-charspot-v2-base",
+  "created_at": "2026-12-26T00:04:54.000Z",
+  "updated_at": "2026-12-26T07:50:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "charspot-v2",
+    "ocr",
+    "manga",
+    "japanese",
+    "character-detection",
+    "image-to-text",
+    "ja",
+    "dataset:JustANormalTinkerer/animetext-ocr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 57,
+  "trending_score": 0,
+  "parameters": 47196183,
+  "parameters_human": "47.2M",
+  "storage_bytes": 576002799,
+  "storage_human": "576 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

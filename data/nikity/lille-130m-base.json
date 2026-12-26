@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Nikity/lille-130m-base",
+  "slug": "nikity-lille-130m-base",
+  "author": "Nikity",
+  "url": "https://huggingface.co/Nikity/lille-130m-base",
+  "created_at": "2025-08-31T12:19:22.000Z",
+  "updated_at": "2026-12-26T11:43:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "lille-130m",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 18,
+  "downloads_30d": 83,
+  "trending_score": 0,
+  "parameters": 127236768,
+  "parameters_human": "127.2M",
+  "storage_bytes": 2332957163,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

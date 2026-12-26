@@ -5,7 +5,7 @@
   "author": "epsarabamoun",
   "url": "https://huggingface.co/epsarabamoun/Qwen3.8-27B-corrigible-LoRA",
   "created_at": "2026-12-05T06:47:10.000Z",
-  "updated_at": "2026-12-05T06:48:21.000Z",
+  "updated_at": "2026-12-25T17:41:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

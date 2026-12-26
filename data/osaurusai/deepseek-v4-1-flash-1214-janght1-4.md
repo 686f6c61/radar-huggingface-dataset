@@ -1,111 +1,98 @@
 # OsaurusAI/DeepSeek-V4.1-Flash-1214-JANGHT1.4
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-JANGHT1.4 es una cuantizacion mixta (JANGHT) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por OsaurusAI el 16 de diciembre de 2026. Se ha disenado expresamente para ejecutarse en Macs Apple Silicon con 128 GB de memoria unificada mediante el runtime Osaurus (version 1.0.22 o superior) y el framework MLX.
 
-OsaurusAI/DeepSeek-V4.1-Flash-1214-JANGHT1.4 es una cuantización mixta JANGHT (Trellis JANGT + Hadamard-32 JANGH) del modelo deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por OsaurusAI para su ejecución en Macs Apple Silicon de 128 GB mediante el runtime Osaurus (version 1.0.22 o superior) y la librería MLX. El modelo base es un transformer MoE de 40 capas con dimensión oculta 5120, 384 expertos enrutados por capa (top-6 más un experto compartido), atención dispersa comprimida (CSA2), Hyper-Connections, dos capas Engram de n-gramas y una torre Vision-Language, con aproximadamente 552B parámetros fuera de las tablas Engram.
+El modelo es un MoE de 40 capas con 384 expertos enrutados por capa (top-6 mas un experto compartido), atencion dispersa comprimida (CSA2), Hyper-Connections, dos capas Engram de n-gramas y una torre Vision-Language. El binario residente en RAM ocupa 94,58 GiB (nucleo + torre de vision 91,98 GiB + drafter especulativo DSpark de 2,60 GiB), mientras que las tablas Engram FP8 (189,13 GiB) permanecen en SSD y se transmiten por token mediante pread. Es relevante porque demuestra que un MoE de escala muy grande puede caber en hardware de consumo de Apple gracias a la combinacion de cuantizacion de 1,430 bits por peso, los expertos enrutados y el streaming de las tablas Engram.
 
-La particularidad de esta ficha es su estrategia de memoria: el núcleo del modelo más la torre de visión ocupan 91,95 GiB en memoria unificada, a los que se suman 2,60 GiB del borrador especulativo DSpark de 3 etapas, para un total de 94,55 GiB residentes en RAM. Las tablas Engram de n-gramas en FP8 (189,13 GiB) permanecen en SSD y se transmiten por token mediante `pread`, de modo que el paquete completo en disco alcanza 283,67 GiB. El modelo soporta entrada de imagen, tool calling nativo DSML, contexto de 1M tokens y modo de razonamiento con tres niveles de esfuerzo (`low`, `high`, `max`).
-
-Es relevante ahora porque demuestra que un MoE de escala frontera puede ejecutarse en hardware de consumo de gama alta (Apple Silicon de 128 GB) combinando cuantización agresiva de expertos enrutados (1,430 bits por peso de media) con un diseño híbrido RAM/SSD para las tablas de n-gramas, manteniendo una fidelidad medida frente al modelo de referencia en KL top-K.
+La ficha se centra en las caracteristicas y datos publicados en la model card; el modelo base y las cifras de parametros totales del base no estan detallados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención dispersa comprimida (CSA2), Hyper-Connections, 2 capas Engram de n-gramas y torre Vision-Language |
-| Parametros totales | ~552B fuera de las tablas Engram (98% en expertos enrutados); el recuento de parámetros del repo no está verificado |
-| Parametros activos | top-6 expertos enrutados + 1 experto compartido por capa (valor numérico no disponible) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | Mixta JANGHT: JANGT 1-bit, 1.5-bit, 2.5-bit y JANGH 2-bit en expertos enrutados; MXFP8 bit-exact en atención, expertos compartidos, indexer/compressor y proyecciones Engram; 6-bit affine (g64) en embeddings y `lm_head`; 6-bit GPTQ en torre de visión y aligner; FP8 E4M3/E8M0 original en tablas Engram. Media de 1,430 bits/peso |
+| Arquitectura | MoE transformer con CSA2 (atencion dispersa comprimida), Hyper-Connections, 2 capas Engram n-gram, torre Vision-Language y drafter DSpark de 3 etapas |
+| Parametros totales | no disponible (la model card indica ~552B fuera de las tablas Engram, con 98% en expertos enrutados, pero el recuento oficial del base no se detalla) |
+| Parametros activos | no disponible (top-6 expertos enrutados + 1 experto compartido por capa) |
+| Longitud de contexto | 1M tokens (segun la model card) |
+| Tipos de cuantizacion | Mixta JANGHT: JANGT 1/1,5/2/2,5 bits + Hadamard-128 para expertos enrutados; MXFP8 bit-exact para atencion, expertos compartidos, indexer/compresor y proyecciones Engram; 6-bit affine g64 GPTQ para embeddings, lm_head, vision y aligner; BF16 en patch embeddings, norms y biases; media 1,430 bits/peso en el shard residente |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 43 shards alineados a 16 KiB para el núcleo; shards FP8 separados para Engram; directorio `dspark/` para el borrador |
-| Libreria / runtime | MLX; requiere Osaurus 1.0.22+ (`model_version` 2) |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 406,0 GB |
+| Formato de pesos | safetensors + MLX (43 shards alineados a 16 KiB), tablas Engram FP8 E4M3/E8M0 en SSD, drafter DSpark en safetensors |
 
 ## Arquitectura y entrenamiento
+La arquitectura combina un MoE de 40 capas con dimensión oculta 5120 y 384 expertos enrutados por capa, seleccionando top-6 mas un experto compartido por token. Incluye Hyper-Connections (residuales multi-flujo), atencion dispersa comprimida CSA2 y dos capas Engram de n-gramas que actuan como memoria de contexto externa. La torre Vision-Language permite procesar imagenes con el aligner en BF16 y patch embeddings en BF16.
 
-El modelo base es un MoE de 40 capas con dimensión oculta 5120 y 384 expertos enrutados por capa, con enrutamiento top-6 más un experto compartido. Incorpora atención dispersa comprimida (CSA2), Hyper-Connections, dos capas Engram de n-gramas y una torre Vision-Language para entrada de imagen. El borrador especulativo DSpark de 3 etapas añade decodificación especulativa MTP con una aceptación reportada de τ = 2,925 (el drafter cuantizado conserva el 96,5% de la aceptación de la fuente).
-
-La cuantización JANGHT combina dos esquemas: JANGT (Trellis) y JANGH (Hadamard-32). En los expertos enrutados, `gate_proj` y `up_proj` usan 12 capas en JANGT 1.5-bit y 31 en JANGT 1-bit con rotación Hadamard-128, gains por fila basados en métrica de activación y columnas outlier exactas; `down_proj` usa 10 capas en JANGH 2-bit, 2 en JANGT 2.5-bit, 22 en JANGT 1.5-bit y 9 en JANGT 1-bit, seleccionadas por optimización exacta de KL por unidad en las 40 capas. Atención, expertos compartidos, indexer/compressor y proyecciones Engram se reempaquetan en MXFP8 bit-exact desde los pesos FP8 originales sin pérdida de recuantización. Embeddings y `lm_head` usan GPTQ affine 6-bit (g64) con Hessiano completo calibrado; la torre de visión y el aligner usan GPTQ 6-bit (g64), con patch embeddings, normas y sesgos en BF16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion se ha hecho con una mezcla JANGHT (Trellis JANGT + Hadamard-32 JANGH). En expertos enrutados se aplica Hadamard-128 con ganancias por fila y columnas de outliers; los coeficientes se eligieron por optimizacion exacta de KL por unidad a lo largo de las 40 capas. Atencion, expertos compartidos, indexer/compresor y proyecciones Engram se reempaquetan en MXFP8 sin perdida (bit-exact). El drafter especulativo DSpark de 3 etapas usa JANGT 1-bit en gate/up y 1,5-bit en down, con atencion y expertos compartidos en MXFP8. No hay datos en la informacion disponible sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modo de pensamiento configurable en tres niveles de esfuerzo (`low`, `high`, `max`) y modo `off`.
-- Tool calling nativo mediante el formato DSML.
-- Soporte de agentes y razonamiento multi-paso, con un dominio de evaluación específico de terminal y agentes multi-turno.
-- Capacidades de visión: entrada de imagen con torre Vision-Language, evaluada en OCR, gráficos y UI.
-- Contexto largo de hasta 1M tokens, con dominio de evaluación de recuperación en contexto largo.
-- Capacidades multilingües limitadas a inglés y chino.
-- Decodificación especulativa integrada mediante el borrador DSpark de 3 etapas.
-- Generación de código en múltiples lenguajes y matemáticas, con dominios de evaluación específicos.
+- Generacion de texto y razonamiento en tres niveles de esfuerzo (low, high, max) mediante etiquetas think.
+- Codigo multi-lenguaje, frontend/UI y tareas de seguridad y sistemas.
+- Razonamiento matematico y de largo horizonte.
+- Vision-Language: OCR, graficos y UI, segun los dominios evaluados en la model card.
+- Tool calling nativo en formato DSML y orquestacion de agentes multi-turno y multi-paso.
+- Recuperacion en contexto largo (hasta 1M tokens).
+- Decodificacion especulativa con el drafter DSpark incluido.
+- Capacidades multilingues limitadas a ingles y chino.
 
 ## Casos de uso
-
-- Asistente de programación local en Mac de 128 GB: el modelo cubre coding multi-lenguaje y frontend/UI con KL medio de 0,1490 y 0,1556 respectivamente frente al modelo de referencia, por lo que es adecuado para autocompletado, revisión y generación de código sin salir del equipo.
-- Agentes de terminal y automatización multi-paso: el soporte de tool calling DSML y el dominio de evaluación de agentes multi-turno (KL medio 0,1809, top-1 86,00%) permiten orquestar comandos y flujos encadenados.
-- Análisis de documentos e imágenes: la torre de visión con cuantización 6-bit GPTQ (KL medio 0,1802 en VL, top-1 90,46%) sirve para OCR, extracción de tablas y comprensión de capturas de UI.
-- Recuperación en contexto largo: con 1M tokens de ventana y un dominio específico de long-context retrieval (KL medio 0,2306, top-1 85,51%), es utilizable para resumen y QA sobre repositorios o corpus extensos.
-- Razonamiento matemático y análisis técnico: el dominio de reasoning & math (KL medio 0,1961, top-1 86,85%) y los tres niveles de esfuerzo permiten ajustar coste computacional según la tarea.
-- Despliegue de privacidad en puesto de trabajo: al ejecutarse íntegramente en memoria unificada local con runtime Osaurus y licencia MIT, encaja en escenarios con requisitos de confidencialidad donde no se puede enviar datos a la nube.
-- Evaluación de cuantizaciones y pipelines de investigación: el paquete incluye métricas KL detalladas por dominio y por nivel de esfuerzo, útil para estudiar el impacto de la cuantización mixta en modelos MoE grandes.
+- Asistente de codigo local en Mac Studio M3/M4 con 128 GB: el binario residente de 94,58 GiB permite mantener el modelo cargado permanentemente en memoria unificada, con tool calling nativo para editar ficheros y ejecutar tests desde el IDE o el terminal.
+- Agente autonomo de sistemas y seguridad: los 108.289 tokens evaluados en ese dominio muestran 87,04% top-1 y 99,12% top-5 frente al modelo de referencia, adecuado para tareas de triaje de logs, analisis de configuraciones y auditoria de codigo.
+- Analisis de documentacion en contexto largo: la ventana de 1M tokens permite cargar repositorios completos o manuales extensos y hacer preguntas de recuperacion; en el dominio de long-context retrieval se observa 86,22% top-1.
+- Automatizacion agentica en terminal: con razonamiento multi-paso y tool calling DSML se puede integrar en pipelines que ejecutan comandos, interpretan su salida y corrigen errores en bucle.
+- Procesamiento de capturas de pantalla y graficos: la torre Vision-Language evaluada en OCR, charts y UI alcanza 90,27% top-1, adecuada para extraer datos de capturas o analizar interfaces.
+- Generacion de codigo frontend y UI: 89,89% top-1 en el dominio frontend/UI, util para eliminar boilerplate y generar componentes a partir de especificaciones.
+- Razonamiento matematico asistido: 87,91% top-1 en razonamiento y matematicas, apropiado para tutoria o comprobacion de derivaciones con nivel de esfuerzo ajustable.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card incluye una evaluacion de fidelidad de la cuantizacion frente al modelo de referencia sobre 206 conversaciones retenidas (312.219 tokens de asistente, 511.386 tokens totales):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card reporta métricas de fidelidad frente al modelo de referencia (KL en dirección referencia→cuantizado, top-1, top-5, ΔNLL) sobre 174 conversaciones retenidas y 228.380 tokens de asistente:
+| Conjunto | Mean KL | Top-1 | Top-5 | ΔNLL |
+|---|---:|---:|---:|---:|
+| Todos los tokens de asistente | 0,1309 | 88,14% | 99,28% | +0,1134 |
+| Todos los tokens puntuados | 0,4010 | 80,11% | 95,37% | +0,1046 |
+| Coding (multilenguaje) | 0,1107 | 90,28% | 99,45% | +0,0949 |
+| Security & systems | 0,1395 | 87,04% | 99,12% | +0,1354 |
+| Frontend & UI | 0,1241 | 89,89% | 99,18% | +0,1034 |
+| Reasoning & math | 0,1387 | 87,91% | 99,29% | +0,1191 |
+| Terminal & agentic multi-turno | 0,1226 | 87,24% | 99,44% | +0,0930 |
+| Long-context retrieval | 0,1643 | 86,22% | 99,17% | +0,0479 |
+| Vision-Language | 0,1279 | 90,27% | 99,81% | -0,0162 |
+| General & multilingual | 0,2587 | 83,04% | 98,48% | +0,1594 |
 
-| Dominio | Posiciones | KL medio ↓ | KL mediano ↓ | KL P95 ↓ | Top-1 ↑ | Top-5 ↑ | ΔNLL ↓ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Coding (multi-lenguaje) | 56.123 | 0,1490 | 0,0015 | 0,7410 | 89,79% | 99,50% | +0,1297 |
-| Security & systems | 73.115 | 0,2132 | 0,0385 | 0,9296 | 84,81% | 98,86% | +0,1985 |
-| Frontend & UI design | 9.681 | 0,1556 | 0,0005 | 0,8809 | 89,76% | 99,32% | +0,1355 |
-| Reasoning & math | 47.451 | 0,1961 | 0,0124 | 0,9202 | 86,85% | 99,26% | +0,1753 |
-| Terminal & multi-turn agentic | 31.878 | 0,1809 | 0,0370 | 0,7848 | 86,00% | 99,40% | +0,1298 |
-| Long-context retrieval | 3.954 | 0,2306 | 0,0280 | 1,0940 | 85,51% | 99,14% | +0,1547 |
-| Vision-Language (OCR / charts / UI) | 1.038 | 0,1802 | 0,0037 | 0,8628 | 90,46% | 99,33% | +0,1558 |
-| General & multilingual | 5.140 | 0,3131 | 0,0466 | 1,3751 | 83,15% | 98,46% | +0,2410 |
-| **Todos los tokens de asistente** | **228.380** | **0,1893** | **0,0155** | **0,8717** | **86,83%** | **99,19%** | **+0,1645** |
-
-| Esfuerzo de razonamiento | Posiciones | KL medio ↓ | KL mediano ↓ | Top-1 ↑ | Top-5 ↑ | ΔNLL ↓ |
-|---|---:|---:|---:|---:|---:|---:|
-| `off` | 15.770 | 0,1488 | 0,0015 | 90,18% | 99,44% | +0,1238 |
-| `low` | 18.011 | 0,1911 | 0,0150 | 86,96% | 99,22% | +0,1600 |
-| `high` | 109.096 | 0,1907 | 0,0123 | 87,10% | 99,20% | +0,1653 |
-| `max` | 85.503 | 0,1947 | 0,0271 | 85,85% | 99,14% | — |
-
-Todos los tokens puntuados (309.069 posiciones, incluidas prompts): KL medio 0,3672, mediano 0,0386, top-1 81,98%, top-5 96,64%.
+El drafter DSpark conserva el 96,7% de la aceptacion del original (τ = 2,933). Los resultados por nivel de esfuerzo solo se detallan parcialmente (off: 90,30% top-1; low: 0,1428 mean KL).
 
 ## Requisitos de hardware
-
-- Memoria unificada mínima: 94,55 GiB (101,52 GB) residentes en RAM para el núcleo, la torre de visión y el borrador DSpark, más el KV cache correspondiente al contexto usado.
-- Hardware objetivo: Macs Apple Silicon con 128 GB de memoria unificada (requisito explícito de la model card).
-- Almacenamiento: 283,67 GiB (304,59 GB) en SSD rápido interno o Thunderbolt NVMe, ya que las tablas Engram (189,13 GiB) se transmiten por token desde disco.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en GPUs de datacenter estándar sin adaptación del runtime, porque el formato es MLX y el diseño asume memoria unificada más streaming SSD.
-- Opciones de despliegue: runtime Osaurus 1.0.22 o superior con `model_version` 2; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La decodificación especulativa DSpark conserva el 96,5% de la aceptación de la fuente (τ = 2,925), pero no se publican cifras de tokens por segundo.
+- Memoria unificada: 94,58 GiB (101,56 GB) residentes en RAM; requiere Mac Apple Silicon de 128 GB con margen para la cache KV.
+- Almacenamiento: 283,71 GiB (304,63 GB) en SSD para el bundle completo; se recomienda SSD interno o NVMe Thunderbolt por el streaming de las tablas Engram (189,13 GiB) con pread por token.
+- GPU: no aplica a GPUs NVIDIA; el modelo esta empaquetado en MLX para Apple Silicon, por lo que no se ha disenado para A100, H100 ni RTX 4090.
+- Opciones de despliegue: runtime Osaurus 1.0.22+ (unico runtime declarado en la model card); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; el streaming de las tablas Engram desde SSD anade coste por token segun la velocidad del almacenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OsaurusAI/DeepSeek-V4.1-Flash-1214-JANGHT1.4 | ~552B fuera de Engram (no verificado) | 1M | MIT | MLX vía Osaurus | Cuantización JANGHT de 1,430 bpw, RAM 94,55 GiB + SSD 189,13 GiB |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible en la información | No disponible | No disponible | Hugging Face (modelo base) | Referencia sin cuantizar; pesos FP8 originales |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos comparables |
+| DeepSeek-V4.1-Flash-1214-JANGHT1.4 | ~552B fuera de Engram (no oficial) | 1M | Cuantizacion JANGHT para Apple Silicon 128 GB | MIT | Hugging Face (MLX, Osaurus) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible en informacion | 1M | Modelo base en FP8 | no disponible en informacion | Hugging Face (modelo base) |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada para realizar una comparativa numerica.
 
 ## Limitaciones y advertencias
-
-- Solo soporta inglés y chino; el dominio general y multilingüe presenta la mayor degradación de fidelidad (KL medio 0,3131, top-1 83,15%).
-- La cuantización a 1,430 bits/peso en expertos enrutados introduce divergencia respecto al modelo de referencia; el top-1 global es 86,83% en tokens de asistente, con cola de error apreciable (P95 KL 0,8717).
-- El requisito de 128 GB de memoria unificada y 283,67 GiB de SSD limita el despliegue a hardware Apple Silicon de gama alta con almacenamiento rápido; el streaming de tablas Engram desde SSD puede afectar la latencia y depende de la velocidad del disco.
-- Riesgo de alucinación no evaluado en la información disponible; las métricas presentadas miden fidelidad frente al modelo de referencia, no corrección factual.
-- El recuento de parámetros del repositorio no está verificado; no deben inferirse tamaño de pesos ni VRAM a partir de él.
-- Restricción de licencia: MIT permite uso comercial, pero el modelo base y las tablas Engram derivan de DeepSeek-V4.1-Flash-1214, cuyos términos no se detallan en la información disponible.
-- Requiere el runtime Osaurus 1.0.22 o superior; no se documenta compatibilidad con otros motores de inferencia.
-- El contexto de 1M tokens exige un KV cache que no está cuantificado en las cifras de footprint reportadas y puede reducir el margen disponible en 128 GB.
+- Cobertura idiomatica limitada a ingles y chino; el rendimiento en espanol no esta documentado.
+- Solo usable en Apple Silicon mediante Osaurus 1.0.22+; no hay soporte declarado para GPUs NVIDIA ni para runners como vLLM.
+- El streaming de 189,13 GiB de tablas Engram desde SSD puede dominar la latencia si el disco no es lo suficientemente rapido.
+- La cuantizacion de 1,430 bits/peso introduce degradacion medible: 0,1309 de KL medio en tokens de asistente y 83,04% top-1 en el dominio general/multilingual, el peor de los dominios evaluados.
+- Riesgo de alucinacion propio de modelos de lenguaje grande, no cuantificado en la model card; conviene validar salidas en produccion.
+- Licencia MIT: permite uso comercial, pero no se detallan garantias sobre el modelo base; el repositorio esta participado por un tercero (OsaurusAI) no vinculado al autor original.
+- El aviso de la model card indica que el recuento de parametros no esta verificado y que no deben inferirse tamanos de pesos ni VRAM a partir del mismo.
+- El modelo base no detalla en la informacion disponible ni el dataset ni los procedimientos de alineacion, lo que limita evaluar sesgos sistematicos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/OsaurusAI/DeepSeek-V4.1-Flash-1214-JANGHT1.4
+- Modelo en Hugging Face: https://huggingface.co/OsaurusAI/DeepSeek-V4.1-Flash-1214-JANGHT1.4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Runtime Osaurus: https://osaurus.ai
+- Paper o repositorio de JANGHT: no disponible
+- Paper o repositorio de DSpark: no disponible
+- Demo: no disponible

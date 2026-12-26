@@ -2,85 +2,85 @@
 
 ## Resumen
 
-WAN-Alpha-v1.0 es un modelo de generacion de video texto-a-video desarrollado por el usuario kyujinpy, publicado en Hugging Face como implementacion no oficial ("unofficial-implementation") de la familia Wan. Su rasgo diferencial es que genera video con canal alfa (formato RGBA), es decir, video transparente con primer plano separado del fondo, lo que permite componer capas de video sobre fondos arbitrarios en pipelines de postproduccion.
+WAN-Alpha-v1.0 es una implementación no oficial de un modelo de generación de vídeo con canal alfa (RGBA) construida sobre la familia Wan. Lo publica el usuario kyujinpy en Hugging Face con fecha de diciembre de 2026, bajo una licencia propia denominada "wan-alpha" y con acceso restringido que exige aceptar condiciones en la plataforma.
 
-El modelo se distribuye en formato diffusers con pesos safetensors (0,6 GB en el repositorio) y esta etiquetado como "dbl-diffusion", lo que sugiere un esquema de difusion de doble rama o doble etapa para separar primer plano y canal alfa. La ficha tecnica disponible es muy limitada: no se publican parametros, longitud de contexto, idiomas ni resultados de benchmarks, y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face.
+El modelo aborda un problema concreto de los pipelines de vídeo generativo: la mayoría de los modelos texto-a-vídeo producen fotogramas RGB opacos, lo que obliga a un paso posterior de segmentación o rotoscopia para obtener un primer plano con transparencia. WAN-Alpha-v1.0 genera directamente vídeo RGBA, es decir, con canal de transparencia por píxel, lo que habilita la composición en capas (layered video) y el uso del resultado como elemento de primer plano sobre fondos arbitrarios.
 
-Su relevancia actual radica en que la generacion de video con transparencia es una capacidad poco comun en modelos open source, util para motion graphics, VFX y superposicion de elementos animados sobre video real sin necesidad de rotoscopia manual.
+La relevancia actual del proyecto es doble: por un lado, cubre un nicho poco explorado (vídeo generativo con alpha) y, por otro, introduce la técnica "dbl-diffusion" que aparece en sus etiquetas y en la referencia arXiv. El repositorio ocupa 0,6 GB, lo que sugiere pesos en safetensors, y se distribuye en formato compatible con la librería diffusers.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Difusion (etiqueta "dbl-diffusion"); detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | wan-alpha (licencia personalizada, acceso restringido/gated) |
-| Formato de pesos | safetensors (libreria diffusers) |
+| Arquitectura | Modelo de difusión para vídeo (texto-a-vídeo), con generación de canal alfa RGBA; integración con diffusers |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (no aplica a un modelo de difusión de vídeo; no se especifica longitud de secuencia ni número de fotogramas) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles (prompts en inglés presumiblemente, no confirmado) |
+| Licencia | wan-alpha (licencia personalizada; acceso restringido/gated en Hugging Face) |
+| Formato de pesos | safetensors (compatible con diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un modelo de difusion para generacion de video texto-a-video, con soporte de canal alfa (RGBA) y generacion de primer plano ("foreground-generation", "layered-video"). La etiqueta "dbl-diffusion" apunta a un diseno de difusion de doble componente, presumiblemente una rama para el contenido RGB y otra para la transparencia, aunque la model card no detalla el mecanismo exacto.
+Según las etiquetas del repositorio, se trata de un modelo de difusión derivado de la familia Wan, adaptado para producir vídeo con canal alfa (RGBA). La técnica principal destacada es "dbl-diffusion", referenciada en el paper arXiv:2607.25802, aunque no se dispone de la descripción detallada del mecanismo en la información proporcionada. El pipeline declarado es text-to-video y la librería de referencia es diffusers, lo que indica que el modelo se carga mediante las clases de diffusers para pipelines de vídeo.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). El modelo referencia el paper arXiv:2607.25802, pero su contenido no esta incluido en la informacion proporcionada.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifica si el modelo fue entrenado desde cero, afinado sobre un modelo Wan existente o destilado. El autor lo etiqueta explícitamente como "unofficial-implementation", por lo que conviene tratar la documentación técnica como incompleta en el momento de la ficha.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (pipeline text-to-video).
-- Generacion de video con canal alfa (RGBA), es decir, con transparencia.
-- Generacion de primer plano separado del fondo (foreground-generation).
-- Composicion de video por capas (layered-video).
-- Integracion con la libreria diffusers.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales adicionales (modo thinking, vision, audio): no disponibles.
+- Generación de vídeo a partir de texto (text-to-video) con salida en formato RGBA, es decir, con canal alfa por píxel.
+- Generación de primer plano (foreground generation) con transparencia, apta para composición sobre fondos.
+- Soporte de vídeo en capas (layered video): el resultado puede combinarse con fondos independientes sin rotoscopia previa.
+- Salida orientada a composición: útil en postproducción, motion graphics y pipelines de VFX.
+- Integración con diffusers, lo que facilita su uso en entornos Python estándar de IA generativa.
+- No se indica soporte de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio: no disponible.
+- No se indica soporte multilingüe: no disponible.
 
 ## Casos de uso
 
-- Motion graphics y animacion de logotipos: el modelo puede generar clips con fondo transparente que se superponen directamente sobre plantillas de video o presentaciones sin necesidad de mascaras manuales.
-- VFX y composicion en postproduccion: al entregar RGBA, los clips generados se pueden integrar en capas de un editor (After Effects, DaVinci Resolve) sobre metraje real, reduciendo el trabajo de rotoscopia.
-- Superposicion de elementos animados en video real: generacion de objetos o personajes con transparencia para insertarlos en escenas grabadas, aprovechando la separacion primer plano/fondo.
-- Creacion de contenido para redes sociales: generacion rapida de stickers animados y overlays transparentes para formatos verticales y horizontales.
-- Prototipado de interfaces y demos interactivas: generacion de animaciones transparentes para prototipos de UI o videotutoriales donde el elemento animado debe convivir con la interfaz.
-- Generacion de capas para videojuegos y escenarios: clips con alfa utilizables como sprites animados o elementos de fondo en motores 2D.
-- Investigacion en generacion de video por capas: el modelo sirve como base para experimentos sobre descomposicion de escenas y generacion condicionada por capas.
+- Postproducción y motion graphics: el modelo produce clips con transparencia directamente, de modo que un artista puede insertar el vídeo generado sobre una escena sin pasar por máscaras de segmentación ni keying por croma.
+- Composición en capas en VFX: al generar el primer plano con canal alfa, los departamentos de compositing pueden reconstruir la escena en varias capas (fondo, personaje, efectos), reordenarlas y regrabar el render sin regenerar todo el plano.
+- Elementos de interfaz y publicidad: generación de animaciones transparentes para banners, overlays y piezas publicitarias que se superponen a fondos dinámicos en web o en edición de vídeo.
+- Prototipado rápido de ideas: equipos de dirección de arte pueden obtener en minutos un clip con fondo transparente para previsualizar animaciones antes de producir el asset definitivo.
+- Generación de avatares o personajes animados: producción de clips de personajes con contorno limpio y transparencia que posteriormente se animan o se integran en escenarios 3D.
+- Datasets sintéticos para segmentación: los vídeos con ground truth de canal alfa pueden servir como datos de entrenamiento para modelos de matting y segmentación de vídeo.
+- Previsualización de efectos: generación de capas de humo, partículas o destellos con transparencia que se compongan sobre material filmado real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio ocupa 0,6 GB, pero no se especifica el tamano real del modelo ni el pico de VRAM en inferencia).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: integracion via diffusers (libreria declarada); no se confirman soporte en vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- El tamaño del repositorio es de 0,6 GB, dato compatible con pesos en precisión reducida o con una variante afinada de un modelo de difusión de vídeo, pero no se especifica la VRAM necesaria para inferencia.
+- No se dispone de recomendaciones de GPU concretas (A100, H100, RTX 4090 u otras) en la información proporcionada.
+- No se puede confirmar si cabe en GPU de consumo (por ejemplo, RTX 4090 o RTX 3090); el tamaño del repo no es suficiente para determinarlo sin conocer el número de parámetros y la arquitectura del pipeline.
+- Opciones de despliegue: al estar integrado con diffusers, el despliegue natural es vía `DiffusionPipeline` en Python; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican directamente a un modelo de difusión de vídeo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes (parametros, contexto, benchmarks) para establecer una comparativa cuantitativa con alternativas de generacion de video con transparencia. La informacion proporcionada no incluye modelos comparables con metricas verificables.
+| Modelo | Tipo | Contexto / duración | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WAN-Alpha-v1.0 | Difusión de vídeo texto-a-vídeo con canal alfa RGBA | No disponible | wan-alpha (personalizada) | Gated en Hugging Face |
+| Wan (familia base, texto-a-vídeo) | Difusión de vídeo RGB | No especificado en esta ficha | Según variante de Wan | Pública en Hugging Face (según modelo Wan) |
+| Modelos de generación de vídeo RGB convencionales | Difusión de vídeo RGB sin canal alfa | No especificado | Variable | Públicos en general |
 
-| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WAN-Alpha-v1.0 | no disponible | no disponible | no disponible | wan-alpha | gated en Hugging Face |
-| Alternativas de video con alfa | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita a la diferencia funcional principal: WAN-Alpha-v1.0 es de los pocos modelos etiquetados como generadores de vídeo RGBA, mientras que las alternativas de la familia Wan y los modelos de vídeo convencionales producen RGB y requieren un paso de segmentación posterior. No se dispone de datos de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta la composicion del dataset de entrenamiento.
-- Riesgo de alucinacion: inherente a los modelos de difusion generativa; no se aportan metricas de fidelidad al prompt.
-- Limitaciones de contexto o idioma: no disponibles; no se especifican idiomas soportados ni longitud de contexto.
-- Restricciones de licencia: licencia "wan-alpha" personalizada y acceso restringido (gated); es necesario aceptar condiciones en Hugging Face y verificar los terminos de uso comercial antes de desplegar en produccion.
-- Es una implementacion no oficial ("unofficial-implementation"), por lo que no cuenta con el respaldo del equipo original de Wan y puede presentar divergencias tecnicas o falta de mantenimiento.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion comunitaria.
-- No se publican parametros, requisitos de hardware ni benchmarks, lo que impide estimar costes de despliegue con fiabilidad.
+- Es una implementación no oficial ("unofficial-implementation") y no se identifica como publicada por el equipo original de Wan.
+- Licencia personalizada "wan-alpha": las condiciones de uso comercial, redistribución y derivados no están detalladas en la información proporcionada; conviene leer el texto completo de la licencia antes de usarla en producción.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede retrasar la integración en pipelines automatizados.
+- Sin documentación de sesgos conocidos ni de idiomas soportados.
+- Riesgo de alucinación y artefactos típicos de los modelos de difusión de vídeo: coherencia temporal limitada, bordes del canal alfa poco precisos en movimiento rápido y posible inconsisencia de transparencia entre fotogramas (no confirmado, pero atribuible a la categoría).
+- No se dispone de información sobre el número de parámetros, VRAM mínima ni calidad numérica, por lo que la evaluación en producción requiere pruebas propias.
+- El repositorio tiene 0 descargas y 1 like en el momento de la ficha: proyecto muy reciente (creado en diciembre de 2026) y con validación externa aún escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kyujinpy/WAN-Alpha-v1.0
-- Paper referenciado: https://arxiv.org/abs/2607.25802
+- Repositorio en Hugging Face: https://huggingface.co/kyujinpy/WAN-Alpha-v1.0
+- Referencia arXiv (según etiqueta del repositorio): arxiv:2607.25802
+- Librería diffusers: https://huggingface.co/docs/diffusers

@@ -2,98 +2,89 @@
 
 ## Resumen
 
-`Outlier-Ai/gpt-oss-20b-MLX-4bit` es una conversion a 4 bits en formato MLX del modelo `openai/gpt-oss-20b` de OpenAI, empaquetada por Outlier-Ai para su ejecucion en Apple Silicon (familias M1, M2, M3 y M4). No es un modelo nuevo: el repositorio solo cambia el formato en disco (safetensors MLX 4-bit, `config.json`, tokenizer y `chat_template.jinja`) manteniendo los pesos y la licencia originales.
+`Outlier-Ai/gpt-oss-20b-MLX-4bit` es una conversión cuantizada a 4 bits en formato MLX del modelo `openai/gpt-oss-20b` de OpenAI, publicada por Outlier-Ai para ejecución local sobre Apple Silicon (M1, M2, M3 y M4). No es un entrenamiento nuevo: el repositorio solo cambia el formato en disco (safetensors MLX 4-bit, `chat_template.jinja`, tokenizador y `config.json`) manteniendo los pesos y la licencia originales del modelo base.
 
-El modelo base es un modelo de lenguaje de tipo chat e instruct con soporte declarado de function calling, orientado a inferencia local y privada sin conexion a la nube. La cuantizacion a 4 bits con group size 64 y cuantizacion simetrica reduce el espacio en disco respecto al modelo original, lo que facilita su despliegue en equipos Apple con memoria unificada limitada.
+El modelo resuelve el problema de ejecutar un LLM de la familia gpt-oss de OpenAI en Macs y MacBooks sin depender de la nube. La cuantización a 4 bits con grupo de 64 y simetría reduce el peso en disco del repositorio a 11,2 GB, lo que permite cargarlo con `mlx-lm` en máquinas con Apple Silicon y memoria unificada en el rango de 16 a 24 GB. Es relevante ahora por el creciente interés en inferencia local y privada con tool calling y flujos conversacionales, sin enviar datos a servidores externos.
 
-Su relevancia practica reside en que permite ejecutar un modelo de la familia gpt-oss de OpenAI en Mac con `mlx-lm` 0.31.x, integrandolo en flujos de trabajo on-device donde la privacidad y la ausencia de coste por token son requisitos. El repositorio ocupa 11,2 GB y acumula 618 descargas en el momento de la consulta.
+El uso previsto es la generación de texto en inglés (el modelo declara únicamente idioma `en`), con soporte de conversación multi-turno, function calling y despliegue offline en macOS mediante Metal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base: `openai/gpt-oss-20b`) |
-| Parametros totales | no disponible (el identificador del modelo base sugiere 20B, dato no verificado en la informacion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit, group size 64, simetrica (formato MLX) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (MLX 4-bit), con `config.json`, tokenizer y `chat_template.jinja` |
+| Arquitectura | Transformer de la familia gpt-oss (modelo base `openai/gpt-oss-20b`); detalles internos no disponibles en la información proporcionada |
+| Parámetros totales | No disponible (el recuento de parámetros no está verificado y no se debe inferir del tamaño del repo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | 4-bit, safetensors MLX con group size 64 y cuantización simétrica |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | Safetensors en formato MLX (shards `model.safetensors`, `config.json`, tokenizador y `chat_template.jinja`) |
 
-Datos adicionales del repositorio: tamano del repo 11,2 GB, libreria `mlx`, pipeline `text-generation`, compatibilidad declarada con `mlx-lm` 0.31.x, modelo base `openai/gpt-oss-20b` con relacion `quantized`, autor de la conversion Outlier-Ai.
+Datos de publicación: 583 descargas, 0 likes, pipeline `text-generation`, librería `mlx`, creado el 2026-04-20 y actualizado el 2026-12-25.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base ni los datos de entrenamiento. La model card de esta conversion solo indica que se trata de un repackaging de `openai/gpt-oss-20b` en el que se ha cambiado el formato en disco a safetensors MLX 4-bit, con cuantizacion de grupo de tamano 64 y simetrica, manteniendo los pesos originales y la licencia Apache 2.0.
+Esta ficha corresponde a una conversión cuantizada, no a un modelo entrenado por Outlier-Ai. El modelo base es `openai/gpt-oss-20b`, un modelo abierto de OpenAI de la familia gpt-oss. La información disponible no detalla la arquitectura interna del modelo base (número de capas, atención, MoE o no, datos de entrenamiento, número de tokens o métodos de alineación como RLHF o DPO); todo ello debe consultarse en la model card de `openai/gpt-oss-20b`.
 
-No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas del modelo base. Tampoco se documenta si el modelo emplea tecnicas de decodificacion especulativa, atencion lineal u otras optimizaciones. Las etiquetas del repositorio mencionan `gpt-oss`, `function-calling` y `chat`, pero no se aporta detalle tecnico adicional.
+La única modificación técnica de este repositorio es la cuantización a 4 bits en el formato de MLX, con tamaño de grupo 64 y cuantización simétrica, manteniendo el tokenizador y la plantilla de chat (`chat_template.jinja`) del modelo original. El resultado es un conjunto de pesos safetensors compatible con `mlx-lm` 0.31.x, optimizado para ejecutarse mediante Metal en Apple Silicon.
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato conversacional e instructivo.
-- Soporte declarado de function calling (etiqueta `function-calling` en el repositorio).
-- Uso como modelo de chat multi-turno mediante la plantilla de chat incluida (`chat_template.jinja`).
-- Ejecucion local y offline en Apple Silicon, sin dependencia de servicios en la nube (etiquetas `no-cloud`, `offline`, `on-device`, `private`).
-- Inferencia en dispositivo con `mlx-lm` 0.31.x, tanto por linea de comandos como desde Python.
-- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
-- No se documentan capacidades de vision, audio, modo thinking explicito ni razonamiento multi-paso en la informacion proporcionada.
+- Generación de texto conversacional en inglés y flujos multi-turno con plantilla de chat incluida.
+- Soporte de function calling / tool calling, según los tags del repositorio (`function-calling`).
+- Capacidades de razonamiento y conocimientos generales, según los ejemplos de la model card (explicar modelos mixture-of-experts, resumir diferencias de cuantización).
+- Ejecución 100 % local y offline en macOS sobre Apple Silicon, sin llamadas a la nube.
+- Integración directa con la librería `mlx-lm` (línea de comandos y API de Python).
+- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
+- Capacidades de visión, audio o modo de pensamiento explícito: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de chat local en Mac: el modelo puede gestionar conversaciones multi-turno mediante la plantilla de chat incluida y ejecutarse integramente en Apple Silicon con `mlx-lm`, lo que permite prototipar asistentes sin enviar datos a la nube.
-- Procesamiento de documentos sensibles en dispositivo: dado su caracter offline y privado, es adecuado para resumir o transformar textos que no deben salir del equipo del usuario.
-- Automatizacion con function calling en flujos locales: la etiqueta `function-calling` indica soporte para invocar funciones, lo que permite integrarlo en scripts de automatizacion de escritorio o en agentes locales que llamen a APIs internas.
-- Prototipado rapido en Python: la carga directa con `mlx_lm.load` y `mlx_lm.generate` facilita pruebas de prompts y evaluacion cualitativa en cuadernos o scripts antes de llevar el modelo a produccion.
-- Educacion y experimentacion con cuantizacion: al ser una conversion 4-bit de un modelo de OpenAI, sirve para estudiar el impacto de la cuantizacion en calidad y latencia comparandolo con el modelo base.
-- Inferencia en Mac Mini o Mac Studio como servicio interno: al ejecutarse sobre Metal y memoria unificada, puede desplegarse como endpoint local para tareas de generacion de texto en un equipo de desarrollo.
-- Generacion de texto en entornos sin conectividad: su condicion de modelo offline lo hace apto para escenarios con requisitos de confidencialidad o redes aisladas.
+- Asistente de chat privado en macOS: el modelo se carga con `mlx-lm` y funciona sin conexión, por lo que es adecuado para consultas sobre documentos sensibles que no deben salir del portátil.
+- Automatización de llamadas a herramientas locales: con soporte de function calling, puede invocar scripts o APIs locales dentro de flujos de trabajo personales o de desarrollo en el Mac.
+- Resumen y reescritura de texto técnico en inglés: los ejemplos de la model card muestran casos de resumen (diferencias entre cuantización 4-bit y 8-bit) y explicaciones divulgativas, un uso realista para notas de reuniones o documentación.
+- Prototipado de agentes multi-paso en local: útil para desarrolladores que quieren iterar en la lógica de agentes sin costes de API ni latencia de red, usando `mlx-lm` en un MacBook.
+- Evaluación de modelos en I+D: como conversión 4-bit del modelo base de OpenAI, permite medir el impacto de la cuantización sobre la calidad de respuestas en un entorno reproducible y de bajo coste.
+- Generación de texto en scripts y pipelines de automatización locales: la API Python de `mlx-lm` permite integrar el modelo en utilidades CLI o tareas batch ejecutadas en el propio equipo.
+- Educación y demostraciones: el modelo se puede ejecutar en un Mac mini o MacBook para explicar conceptos de IA sin requerir GPU dedicada ni servicios cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las cifras mencionadas en el texto de Outlier proceden de experimentos internos y no de pruebas de release del modelo, y no se incluye ninguna tabla de resultados (MMLU, HumanEval, GSM8K u otros).
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que cualquier número interno de Outlier no forma parte de sus tests de release.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: no disponible de forma explicita; el repositorio ocupa 11,2 GB en disco en formato MLX 4-bit, por lo que se requiere al menos esa cantidad de memoria unificada disponible, mas overhead de ejecucion.
-- GPU recomendadas: hardware Apple Silicon exclusivamente (M1, M2, M3, M4), segun las etiquetas del repositorio. No es compatible con GPU NVIDIA o AMD mediante MLX.
-- Cabe en equipos consumer Apple: MacBook Air, MacBook Pro, Mac Mini y Mac Studio con chip de la serie M; la viabilidad concreta depende de la memoria unificada del equipo, dato no especificado en la informacion.
-- Opciones de despliegue: `mlx-lm` 0.31.x (linea de comandos y API Python). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversion.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: no disponible de forma verificada. El repositorio ocupa 11,2 GB en disco en cuantización 4-bit; como orientación práctica, conviene disponer de al menos esa cantidad más el margen de contexto y caché KV, lo que sitúa el rango útil en máquinas Apple Silicon con 16 a 24 GB de memoria unificada o más. No se infiere el número exacto de parámetros del tamaño del repositorio.
+- GPU recomendadas: no aplica GPU dedicada NVIDIA/AMD; el destino es Apple Silicon (series M1, M2, M3 y M4) con backend Metal.
+- Compatibilidad con GPU de consumo: sí, en Macs con Apple Silicon; no está pensado para GPUs de consumo x86 en este formato MLX.
+- Opciones de despliegue: `mlx-lm` 0.31.x (línea de comandos y Python). Otros motores aparecen en los tags (`mlx-community`), pero la model card solo documenta `mlx-lm`. vLLM, llama.cpp, Ollama o TGI no están mencionados para este formato.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Outlier-Ai/gpt-oss-20b-MLX-4bit | no disponible (base gpt-oss-20b) | no disponible | MLX 4-bit safetensors | apache-2.0 | Hugging Face, 618 descargas |
-| openai/gpt-oss-20b | no disponible | no disponible | safetensors (original) | apache-2.0 | Hugging Face (modelo base) |
-| Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit | no disponible | no disponible | MLX 4-bit safetensors | no disponible | Hugging Face, 1.598 descargas |
-| Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit | no disponible | no disponible | MLX 4-bit safetensors | no disponible | Hugging Face, 1.932 descargas |
-
-La comparativa se limita a modelos de la misma familia de conversiones MLX 4-bit publicadas por el mismo autor, ya que la informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de alternativas. No se dispone de cifras de benchmarks que permitan comparar calidad entre ellos.
+| Modelo | Formato | Cuantización | Idiomas | Licencia | Descargas | Notas |
+|---|---|---|---|---|---|---|
+| `Outlier-Ai/gpt-oss-20b-MLX-4bit` | MLX safetensors | 4-bit (grupo 64, simétrico) | Inglés | Apache 2.0 | 583 | Conversión de `openai/gpt-oss-20b` |
+| `openai/gpt-oss-20b` | Original (modelo base) | No aplica (pesos completos) | No disponible en la información proporcionada | Apache 2.0 | No disponible | Referencia canónica de licencia y pesos |
+| `Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit` | MLX safetensors | 4-bit | No disponible | No disponible | 1.598 | Orientado a código; parámetros y contexto no disponibles en la información proporcionada |
+| `Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit` | MLX safetensors | 4-bit | No disponible | No disponible | 1.932 | Modelo más pequeño de la misma familia de conversiones |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun el campo `language: en`; no hay evidencia de capacidades multilingues.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base `openai/gpt-oss-20b`; no se aportan mediciones del impacto.
-- No se han publicado benchmarks oficiales de esta conversion; las cifras de la model card proceden de experimentos internos no verificados.
-- Riesgo de alucinacion: no se documenta evaluacion especifica, por lo que debe asumirse el riesgo habitual de los modelos generativos.
-- Restricciones de licencia: hereda Apache 2.0 del modelo base; se recomienda consultar la model card original de `openai/gpt-oss-20b` para el texto canonico y posibles restricciones adicionales.
-- Compatibilidad limitada a Apple Silicon y `mlx-lm` 0.31.x; no es desplegable en GPU NVIDIA ni en entornos Linux con CUDA.
-- La model card incluye contenido promocional de la aplicacion Outlier y enlaces con parametros de seguimiento; debe distinguirse de la informacion tecnica del modelo.
-- El repositorio no forma parte de la aplicacion Outlier segun la propia model card ("Not shipped in the Outlier app"), por lo que su soporte y mantenimiento no estan garantizados por el autor de la aplicacion.
-- No se documentan sesgos conocidos ni limitaciones de contexto especificas en la informacion disponible.
+- Idioma: el modelo declara únicamente inglés; la calidad en castellano u otros idiomas no está garantizada.
+- La model card no documenta la longitud de contexto, parámetros, datos de entrenamiento ni benchmarks; cualquier decisión de producción debe basarse en la documentación del modelo base `openai/gpt-oss-20b`.
+- Riesgo de alucinación no medido en la información disponible; como todo LLM generativo, puede producir afirmaciones incorrectas con apariencia de certeza.
+- Sesgos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0 heredada del modelo base; se debe revisar la model card de `openai/gpt-oss-20b` para la versión canónica y cualquier restricción adicional.
+- La conversión no ha pasado los tests de release de Outlier; la model card indica que los números de sus experimentos internos no son cifras oficiales de calidad.
+- Compatibilidad limitada al ecosistema MLX/Apple Silicon; no es un formato portable a otras plataformas sin reconversión.
+- El tamaño de repositorio (11,2 GB) requiere espacio en disco y memoria unificada suficiente; en equipos con menos RAM puede fallar la carga o degradarse el rendimiento por paginación.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/gpt-oss-20b-MLX-4bit
+- Hugging Face: https://huggingface.co/Outlier-Ai/gpt-oss-20b-MLX-4bit
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Aplicacion Outlier: https://outlier.host/?utm_source=huggingface&utm_medium=modelcard
-- Benchmarks de Outlier: https://outlier.host/data/?utm_source=huggingface&utm_medium=modelcard
-- Outlier-Nano-4B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Outlier-Lite-9B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Outlier-Quick-26B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Outlier-Core-27B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B-Instruct (MLX 4-bit): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-- Qwen2.5-Coder-7B-Instruct (MLX 4-bit): https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit
+- App Outlier: https://outlier.host/
+- Datos de benchmarks de Outlier: https://outlier.host/data/
+- Otras conversiones de Outlier-Ai: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit · https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit · https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit · https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit · https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit

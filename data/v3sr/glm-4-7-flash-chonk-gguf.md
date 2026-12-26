@@ -2,105 +2,102 @@
 
 ## Resumen
 
-GLM-4.7-Flash-chonk-GGUF es un paquete de cuantizaciones GGUF calibradas del modelo zai-org/GLM-4.7-Flash, publicado por el usuario V3sr. El modelo base es un transformer de tipo MoE con arquitectura `deepseek2` y Multi-head Latent Attention (MLA), con 29.943.393.920 parametros totales (aproximadamente 30B) y unos 3B parametros activos, distribuidos en 64 expertos enrutados mas 1 experto compartido. Esta pensado para inferencia local en GPU de consumo de 16 GB y 24 GB.
+GLM-4.7-Flash-chonk-GGUF es una cuantizacion en formato GGUF del modelo GLM-4.7-Flash de zai-org, preparada por el usuario V3sr con el objetivo de reducir el peso en disco y en VRAM manteniendo la fidelidad numerica respecto al modelo original en BF16. El modelo subyacente es un transformer MoE de tipo deepseek2/glm4 con atencion multi-head latente (MLA), con 29.943.393.920 parametros totales segun los metadatos del Hub y, segun la model card del cuantizador, 3.000 millones de parametros activos por token.
 
-La relevancia de este paquete reside en su estrategia de cuantizacion: en lugar de convertir las proyecciones MLA a FP16 o Q8_0 como hace la cuantizacion GGUF estandar, mantiene en BF16 nativo todas las proyecciones de atencion MLA, la FFN densa de la capa 0, los expertos compartidos, los routers, los embeddings y la cabeza del modelo, y calibra los expertos enrutados con una importance matrix. Segun el autor, esto reduce la divergencia KL en WikiText 2 unas 3.4 veces respecto a un Q8_0 estandar.
+La cuantizacion aplica Q8_0 a los expertos enrutados y conserva en BF16 las capas mas sensibles (MLA, FFN densa, expertos compartidos, routers, embeddings y capa de salida), una estrategia que el autor denomina BF16-protected y que calibra con matrices de importancia (imatrix). El resultado ocupa 31,54 GiB y esta pensado para ejecutarse en GPU de 24 GB mediante cache de expertos en chonk.cpp o llama-server.
 
-El repositorio tiene un tamano de 33.9 GB e incluye un unico fichero GGUF verificado (`GLM-4.7-Flash-Q8_0-BF16p.gguf`), compatible con llama.cpp, LM Studio, Ollama y con el runtime chonk.cpp v2.0 del mismo autor. La licencia es MIT tanto para los pesos base como para la cuantizacion.
+Es relevante ahora porque demuestra que un MoE de ~30B puede servirse en una unica GPU de consumo con una degradacion medida de 0,018 de KLD medio frente a BF16, frente a los 0,0610 de un Q8_0 estandar, es decir, una mejora de 3,4x en fidelidad con un tamano practicamente identico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Multi-head Latent Attention (MLA), tipo `deepseek2` / `glm4` |
+| Arquitectura | Transformer MoE tipo deepseek2/glm4 con MLA (multi-head latent attention) |
 | Parametros totales | 29.943.393.920 (~30B) |
-| Parametros activos | ~3B (64 expertos enrutados + 1 experto compartido) |
-| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de lanzamiento usan `--ctx 16384`) |
-| Tipos de cuantizacion | Q8_0 en expertos enrutados con MLA, FFN densa de capa 0, expertos compartidos, routers, embeddings y LM head en BF16 nativo; calibracion con importance matrix |
-| Idiomas soportados | No disponible |
+| Parametros activos | ~3B (segun la model card del cuantizador) |
+| Longitud de contexto | Hasta 16.384 tokens en los comandos de ejemplo (`-c 16384`) |
+| Tipos de cuantizacion | Q8_0 en expertos enrutados + BF16 en MLA, FFN densa, expertos compartidos, routers, embeddings y salida; tambien existe variante con MLA en FP16 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | MIT |
-| Formato de pesos | GGUF (un unico fichero: `GLM-4.7-Flash-Q8_0-BF16p.gguf`, 33.862.223.168 bytes) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Tamano del repo | 33,9 GB (fichero Q8_0-BF16p de 33.862.223.168 bytes / 31,54 GiB) |
+| Modelo base | zai-org/GLM-4.7-Flash |
+| Libreria | gguf / llama.cpp / chonk.cpp |
+| Pipeline | text-generation (conversational) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con atencion Multi-head Latent Attention (MLA), la misma familia de mecanismos empleada en DeepSeek-V2/V3. Cuenta con 64 expertos enrutados mas un experto compartido y aproximadamente 3B parametros activos sobre un total de ~30B, lo que permite un coste de computo por token propio de un modelo mucho mas pequeno. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un transformer de mezcla de expertos (MoE) con atencion multi-head latente (MLA), arquitectura etiquetada en el repo como deepseek2 y glm4. Segun la model card, cuenta con expertos enrutados (cuantizados a Q8_0), expertos compartidos, una FFN densa y routers, todos ellos mantenidos en BF16 en esta cuantizacion. La atencion MLA comprime las claves y valores en un espacio latente de baja dimension, lo que reduce sustancialmente el peso de la cache KV y permite ventanas de contexto largas con menos memoria.
 
-La innovacion destacable de esta publicacion es la cuantizacion: el autor mantiene en BF16 nativo las proyecciones MLA (`attn_q_a`, `attn_q_b`, `attn_kv_a_mqa`, `attn_kv_b`, `attn_k_b`, `attn_v_b`, `attn_output`), la FFN densa de la capa 0, los expertos compartidos, los routers, los embeddings y la cabeza del modelo, y solo cuantiza a Q8_0 los expertos enrutados, calibrados con una importance matrix. El autor justifica esta decision argumentando que la cuantizacion estandar de MLA a FP16 o Q8_0 provoca recorte del rango dinamico de BF16 y degrada la calidad: reporta 0.0610 de KLD media para un Q8_0 estandar y 0.3051 para un Q5_K_M con proteccion FP16, frente a 0.018182 para este paquete.
+El proceso de cuantizacion lo realiza V3sr: Q8_0 para los expertos enrutados, BF16 protegido para las capas sensibles y calibracion con imatrix. No se proporcionan en la informacion disponible datos sobre el dataset de entrenamiento original, numero de tokens, composicion del corpus ni si hubo RLHF, DPO u otra fase de alineamiento, mas alla del campo `conversational` en los metadatos.
+
+La innovacion tecnica destacable es el esquema BF16-protected: en lugar de cuantizar uniformemente, se cuantizan solo los expertos enrutados (el grueso de los parametros) y se preserva la precision de MLA, la FFN densa, los expertos compartidos, los routers, los embeddings y la capa de salida. Los resultados medidos en WikiText 2 (8 x 512 tokens) muestran un KLD medio de 0,018182 +/- 0,005525, PPL de 14,3559 (base BF16: 14,1114) y 96,86 % de acuerdo top-1, frente a 0,0610 de KLD de un Q8_0 estandar de 31,8 GiB y 0,3051 de un Q5_K_M con MLA en FP16.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo: capacidades esperables de la familia GLM-4.7-Flash, aunque la model card no las detalla explicitamente.
-- Soporte de plantilla de chat mediante `--jinja` en llama-server.
-- Compatibilidad con endpoints tipo OpenAI a traves de llama-server (`--host`/`--port`).
-- Ejecucion local en GPU de consumo mediante cache dinamico de expertos y offload de MoE a CPU.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en formato multi-turno (pipeline `text-generation`, tag `conversational`).
+- Ejecucion local en llama.cpp y chonk.cpp, con plantillas de chat via `--jinja`.
+- Servicio como API compatible con endpoints (`endpoints_compatible`), pudiendo exponer un endpoint local tipo OpenAI con `llama-server`.
+- Cache de expertos configurable (`--moe-cache-mib 12288`) para encajar en GPU de 24 GB.
+- Soporte de cache KV cuantizada (`-ctk q8_0 -ctv q8_0`) y flash attention (`-fa on`).
+- Razonamiento y generacion de codigo: no hay detalles especificos en la informacion disponible mas alla de las caracteisticas generales del modelo base GLM-4.7-Flash.
+- Tool calling / function calling: no se documenta explicitamente en la informacion proporcionada; depende de las capacidades del modelo base.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estacion de trabajo con GPU de 24 GB: el paquete esta disenado para ejecutarse con `llama-server` usando cache dinamico de expertos (`--moe-cache-mib 12288`) y offload parcial de MoE a CPU, lo que permite servir un modelo de ~30B en una RTX 4090 o similar.
-- Despliegue en GPU de 16 GB: el autor etiqueta el paquete como apto para 16 GB y 24 GB, por lo que sirve para prototipado local en equipos de gama alta de consumo con cuantizacion Q8_0 y cache de expertos reducida.
-- Servidor compatible con API OpenAI: al lanzarse con `llama-server --jinja`, el modelo expone un endpoint HTTP que puede conectarse a clientes que hablan el protocolo OpenAI, util para integrar en aplicaciones existentes sin reescribir el cliente.
-- Evaluacion de calidad de cuantizacion: el repositorio incluye `glm47_receipt.json` y logs de `llama-perplexity`, lo que lo convierte en un caso practico para investigadores que quieran reproducir la comparativa KLD/PPL frente a BF16.
-- Sustitucion de llama.cpp por chonk.cpp: el autor ofrece chonk.cpp v2.0 como reemplazo drop-in de llama.cpp con cache dinamica de VRAM para expertos, batching continuo y prestamo de buffers de computo, orientado a servir modelos MoE MLA en VRAM limitada.
-- Experimentacion con modelos MoE de ~30B en local: util para desarrolladores que quieran probar un MoE de 64 expertos sin infraestructura de datacenter, aprovechando que solo ~3B parametros estan activos por token.
-- Pipeline de generacion de texto por lotes: compatible con `llama.cpp`, LM Studio y Ollama, lo que facilita integrarlo en scripts de generacion offline.
+- Despliegue local de un MoE de ~30B en una unica GPU de 24 GB: con la cache de expertos de 12.288 MiB y contexto de 16.384 tokens, el modelo se sirve en una RTX 4090 o una A10G/L4 con 24 GB, evitando infraestructura multi-GPU para cargas de desarrollo e investigacion.
+- Asistente conversacional con contexto largo: el soporte de MLA y cache KV cuantizada a q8_0 permite mantener 16K tokens de historico en consumer GPU, adecuado para asistencia personal o prototipos de chatbot.
+- Investigacion en tecnicas de cuantizacion: los ficheros `glm47_receipt.json` y `receipts/` ofrecen datos reproducibles de KLD, PPL y acuerdo top-1 frente a BF16, utiles como referencia para comparar estrategias de imatrix y BF16-protected.
+- Backend local compatible con endpoints: el tag `endpoints_compatible` y `llama-server --host 127.0.0.1 --port 8080` permiten integrarlo en aplicaciones que ya consumen APIs compatibles con OpenAI sin cambiar el codigo cliente.
+- Evaluacion comparativa de arquitecturas MoE/MLA: al poderse ejecutar en una RTX 4090 o similar, es util para medir en local el comportamiento de atencion latente y enrutado de expertos sin acceso a cluster.
+- Pruebas de calidad de cuantizacion: los datos de WikiText 2 y las sumas SHA-256 publicados permiten verificar integridad y cuantificar la degradacion antes de adoptar el modelo en produccion.
+- Prototipado de aplicaciones de generacion de texto en un entorno aislado: el servidor puede arrancarse en `127.0.0.1` con contexto de 16K para pruebas sin exposicion externa.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (WikiText 2 test, 8 x 512 tokens, frente a la conversion BF16 exacta del GGUF):
+Datos medidos por el cuantizador en WikiText 2 (8 fragmentos de 512 tokens, comparados contra GLM-4.7-Flash en BF16):
 
-| Metrica | Valor |
-|---|---|
-| Fichero | `GLM-4.7-Flash-Q8_0-BF16p.gguf` |
-| Tamano | 31.54 GiB |
-| KLD media vs BF16 | 0.018182 +/- 0.005525 |
-| WikiText 2 PPL | 14.3559 (base BF16: 14.1114) |
-| Same Top 1 | 96.86% |
-| KLD Q8_0 estandar (referencia del autor) | 0.0610 |
-| KLD Q5_K_M con proteccion FP16 (referencia del autor) | 0.3051 |
+| Fichero | Tamano | KLD medio vs BF16 | PPL | Acuerdo top-1 |
+|---|---:|---:|---:|---:|
+| `GLM-4.7-Flash-Q8_0-BF16p.gguf` | 31,54 GiB | 0,018182 +/- 0,005525 | 14,3559 (base 14,1114) | 96,86 % |
+| Q8_0 estandar (referencia) | 31,8 GiB | 0,0610 | no disponible | no disponible |
+| Q5_K_M con MLA FP16 (referencia) | no disponible | 0,3051 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para el modelo base ni para esta cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero GGUF ocupa 31.54 GiB (33.862.223.168 bytes). En GPU de 32 GB o mas puede residir completamente en VRAM. En GPU de 24 GB requiere offload parcial de MoE a CPU con `-cmoe --moe-cache-mib 12288`. En GPU de 16 GB el autor lo etiqueta como soportado, presumiblemente con cache de expertos mas reducida y mayor offload.
-- GPU recomendadas: A100 40/80 GB, H100, o GPUs de consumo de 32 GB+ para ejecucion completamente en VRAM; RTX 4090 (24 GB) con cache dinamico de expertos y offload parcial.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con offload parcial y en GPUs de 32 GB o mas sin offload.
-- Opciones de despliegue: llama.cpp (stock), chonk.cpp v2.0, LM Studio, Ollama, llama-server con `--jinja`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor menciona batching continuo en chonk.cpp v2.0, pero no publica cifras.
+- VRAM estimada para inferencia: el fichero completo pesa 31,54 GiB; con cache de expertos de 12.288 MiB y `--moe-cache-mib 12288`, el autor indica que funciona en una GPU de 24 GB. En configuracion de 16 GB, el repo incluye el tag `16gb-gpu`, aunque no se detalla el ajuste exacto.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB) y A10G/L4 (24 GB) para el fichero Q8_0-BF16p; la fuente original puede requerir hardware de mayor VRAM en BF16.
+- Cabe en consumer GPU: si, en tarjetas de 24 GB (RTX 4090, RTX 3090) segun la propia documentacion; la etiqueta `16gb-gpu` sugiere compatibilidad con 16 GB, si bien no se especifican los parametros.
+- Opciones de despliegue: llama.cpp y chonk.cpp; el ejemplo usa `llama-server` con `-ngl 99 -cmoe --moe-cache-mib 12288 -fa on -ctk q8_0 -ctv q8_0 --jinja --host 127.0.0.1 --port 8080`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash-chonk-GGUF (este) | ~30B totales, ~3B activos | No disponible | MIT | GGUF en HF | Cuantizacion Q8_0 con MLA en BF16 nativo |
-| GLM-4.7-Flash (base) | ~30B totales, ~3B activos | No disponible | MIT | Pesos originales en HF | Modelo base sin cuantizar |
-| Q8_0 estandar de GLM-4.7-Flash | ~30B totales, ~3B activos | No disponible | MIT | GGUF en HF | KLD 0.0610 segun el autor, 3.4x peor que este paquete |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| GLM-4.7-Flash-chonk-GGUF (este) | ~30B totales / ~3B activos | hasta 16.384 tokens en los ejemplos | KLD 0,0182 vs BF16 en WikiText 2; 96,86 % acuerdo top-1 | MIT | GGUF en el Hub, 1269 descargas |
+| GLM-4.7-Flash (zai-org) | ~30B totales | no disponible | referencia BF16: PPL 14,1114 en WikiText 2 | MIT (segun el repo de cuantizacion) | safetensors en el Hub |
+| Q8_0 estandar de GLM-4.7-Flash | ~30B totales | no disponible | KLD 0,0610 vs BF16 | MIT | GGUF |
+| Q5_K_M con MLA FP16 de GLM-4.7-Flash | ~30B totales | no disponible | KLD 0,3051 vs BF16 | MIT | GGUF |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad.
-- Los idiomas soportados no estan disponibles; no se puede asumir cobertura multilingue sin verificar el modelo base.
-- La licencia MIT del paquete y del modelo base permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo en produccion.
-- El fichero GGUF ocupa 31.54 GiB, por lo que en GPU de 24 GB o menos es obligatorio el offload parcial de MoE a CPU, con la penalizacion de latencia correspondiente.
-- La cuantizacion solo se ha verificado con un unico fichero (Q8_0-BF16p); no hay otras variantes en el repositorio a pesar del titulo "chonk-GGUF".
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad.
-- El runtime chonk.cpp v2.0 es un proyecto del mismo autor; su compatibilidad con llama.cpp stock se afirma en la model card, pero no hay verificacion independiente en la informacion disponible.
-- La arquitectura `deepseek2`/MLA con MoE puede no estar soportada en todas las versiones de llama.cpp, LM Studio u Ollama; conviene verificar la version antes de desplegar.
-- No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K), solo metricas de perplejidad y KLD.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; deben evaluarse por caso de uso heredados del modelo base.
+- Riesgo de alucinacion: no hay evaluaciones publicadas en la informacion disponible; en tareas sensibles conviene validacion adicional.
+- Limitaciones de contexto: los ejemplos usan 16K tokens (`-c 16384`); no se documenta la longitud nativa maxima del modelo base ni su rendimiento a contextos mayores.
+- Rendimiento en contexto largo: la comparacion con BF16 se limita a WikiText 2 con 8 fragmentos de 512 tokens; la fidelidad en prompts largos no esta verificada en la documentacion.
+- Restricciones de licencia: MIT; puede usarse en aplicaciones comerciales, pero la licencia del modelo base (zai-org/GLM-4.7-Flash) debe verificarse en su propia ficha, ya que la informacion proporcionada solo muestra la licencia MIT de esta cuantizacion.
+- Compatibilidad: el fichero esta modelado en `llama.cpp`/`chonk.cpp`; el autor indica que `llama.cpp` estandar puede cargarlo, pero las mejoras de MLA en BF16 y la cache de expertos depends de chonk.cpp. El rendimiento de los valores de KLD puede variar con builds distintos.
+- Tamano del fichero: 31,54 GiB, no cabe en GPU de menos de 24 GB sin cache de expertos o configuraciones adicionales no detalladas.
+- Idiomas: no disponibles; no se puede asumir cobertura multilingue sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/V3sr/GLM-4.7-Flash-chonk-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Runtime chonk.cpp: https://github.com/V3sr/chonk.cpp
-- Releases de chonk.cpp: https://github.com/V3sr/chonk.cpp/releases
-- Licencia de chonk.cpp: https://github.com/V3sr/chonk.cpp/blob/main/LICENSE
-- Catalogo del autor en Hugging Face: https://huggingface.co/V3sr
-- NemoChonk 95B Pack: https://huggingface.co/V3sr/NemoChonk-Nano-95B-A7B-chonk-GGUF
-- Cascade 3 30B Pack: https://huggingface.co/V3sr/Nemotron-Labs-Cascade-3-30B-A3B-chonk-GGUF
-- Ornith 1.5 35B Pack: https://huggingface.co/V3sr/Ornith-1.5-35B-A3B-chonk-GGUF
+- chonk.cpp (repo): https://github.com/V3sr/chonk.cpp
+- Discusiones: https://github.com/V3sr/chonk.cpp/discussions/18
+- Contacto del cuantizador: andy@v3sr.ca

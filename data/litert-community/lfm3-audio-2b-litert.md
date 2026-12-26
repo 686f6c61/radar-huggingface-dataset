@@ -2,93 +2,98 @@
 
 ## Resumen
 
-LFM3-Audio-2B-LiteRT es la conversión a formato LiteRT (`.litertlm` y grafos `.tflite`) del modelo multimodal de audio LFM3-Audio-2B de Liquid AI, publicada por la comunidad litert-community. El modelo base acepta texto o voz como entrada y produce texto, voz o ambos: reconocimiento de voz (ASR), síntesis de voz (TTS), chat por voz, preguntas sobre grabaciones y llamadas a herramientas. Esta versión está optimizada para ejecución local en dispositivos Android y Mac sin conexión de red, mediante LiteRT-LM 0.18.1 y LiteRT 2.3.0.
+LFM3-Audio-2B-LiteRT es la conversión al formato LiteRT-LM de LFM3-Audio-2B, el modelo de audio de Liquid AI que acepta texto o voz como entrada y produce texto, voz o ambos. El paquete lo publica la comunidad litert-community y está pensado para inferencia totalmente local en dispositivos de borde: teléfonos Android (GPU y NPU), ordenadores con CPU y equipos Mac con GPU vía WebGPU. La versión convertida está cuantizada (decodificador int4 o int8, embedder int8, codificador de audio fp16) y ofrece una ventana de contexto reducida de 2.048 tokens en el paquete principal.
 
-La conversión cuantiza el decoder a int4 y el embedder a int8, con un contexto de 2.048 tokens, en un único archivo `.litertlm` de 1,53 GB. La salida de voz requiere además cuatro grafos LiteRT adicionales (proyección de estado oculto, depth decoder, frame embed y codec decoder) y un bucle de inferencia gestionado por la aplicación, ya que LiteRT-LM no puede alimentar embeddings directamente. El modelo está verificado únicamente en inglés y su rendimiento medido en un Galaxy S26 alcanza 40,61 tokens/s en decodificación de texto y un factor de tiempo real de 0,44 en síntesis de voz.
+El problema que resuelve es llevar reconocimiento de voz, síntesis de voz, chat por voz y llamadas a herramientas a dispositivos sin conectividad, algo que hoy requiere o bien APIs en la nube o bien pilas de modelos separadas. Según la model card, en un Galaxy S26 (Snapdragon SM8850) el decodificador llega a 40,61 tokens/s en GPU y la síntesis de voz se genera a 0,40 s por segundo de audio (factor de tiempo real 0,44), con la primera muestra de audio a los 0,71 s. El modelo base declara 18 idiomas para transcripción, síntesis y traducción, mientras que el modo de conversación por voz solo está validado en inglés; esta conversión se ha verificado únicamente en inglés.
 
-Su relevancia radica en que demuestra que un modelo any-to-any de audio de 2B de parámetros puede ejecutarse íntegramente en un smartphone con aceleración GPU y NPU, abriendo la puerta a asistentes de voz, transcripción y accesibilidad completamente offline.
+Es relevante ahora porque demuestra un flujo "any-to-any" de 2.000 millones de parámetros ejecutándose íntegramente en un móvil con pesos de 1,53 GB (GPU) o 2,03 GB (CPU), y porque incluye paquetes AOT precompilados para NPU de Qualcomm SM8850 y Google Tensor G6.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de Liquid AI; la conversión usa decoder int4, embedder int8 y encoder de audio con pesos lineales fp16) |
-| Parametros totales | 2B (según nombre del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | Decoder int4, embedder int8, encoder de audio fp16; grafos de voz en fp32, int8 y AOT NPU |
-| Idiomas soportados | Inglés (verificado); el modelo base declara 18 idiomas para transcripción, síntesis y traducción, y solo inglés para chat por voz |
-| Licencia | lfm1.0 (other) |
-| Formato de pesos | `.litertlm` (LiteRT-LM) y `.tflite` (grafos LiteRT) |
+| Arquitectura | Decodificador tipo transformer de LFM3-Audio-2B (modelo base) con codificador de audio integrado y decodificador de profundidad para códecs de voz; empaquetado en LiteRT-LM |
+| Parametros totales | No disponible en la información proporcionada (el nombre del modelo indica 2B) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE en esta ficha) |
+| Longitud de contexto | 2.048 tokens (paquete principal `.litertlm`) |
+| Tipos de cuantizacion | int4 (decodificador GPU, b128/c2048), int8 (decodificador CPU y embedder), fp16 (pesos lineales del codificador de audio), int8/fp32 en subgrafos de síntesis; paquetes de caché dividida y AOT NPU |
+| Idiomas soportados | Verificado en inglés en esta conversión; el modelo base declara 18 idiomas (transcripción, síntesis y traducción) y conversación por voz solo en inglés |
+| Licencia | lfm1.0 (licencia "other" del modelo base, archivo LICENSE incluido sin cambios) |
+| Formato de pesos | `.litertlm` (LiteRT-LM), `.tflite` (subgrafos de audio, depth decoder, embedder y códec) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de entrenamiento del modelo base en la información proporcionada (no hay datos sobre número de tokens, composición del dataset ni si hubo RLHF o DPO). La conversión a LiteRT se realizó con litert-torch y litert-lm-builder 0.18.1, y se ejecuta con LiteRT 2.3.0. El archivo principal `.litertlm` (1.531.297.792 bytes) contiene el decoder cuantizado a int4, el embedder a int8, el encoder de audio con pesos lineales en fp16, el tokenizer (idéntico byte a byte al `tokenizer.json` del repositorio original) y la plantilla de chat.
+El modelo base, LFM3-Audio-2B de Liquid AI, es un modelo "any-to-any" que consume texto o audio y emite texto, audio o ambos. La conversión a LiteRT empaqueta en un único archivo `.litertlm` el decodificador cuantizado, el embedder, el codificador de audio, el tokenizador y la plantilla de chat; el tokenizador embebido es idéntico byte a byte al `tokenizer.json` del repositorio de origen. La generación de voz no se resuelve con LiteRT-LM, porque el siguiente token en modo voz es una suma de embeddings de 12 códecs, y por eso el repositorio distribuye cuatro grafos `.tflite` adicionales (proyección depth, pasada depth, embedder de fotograma y decodificador de códecs) que la aplicación debe encadenar en un bucle propio.
 
-La innovación técnica más destacable es el esquema de salida de voz: el modelo genera tokens de audio representados como 12 códigos por frame de 80 ms. Como LiteRT-LM solo alimenta token ids y no embeddings, la aplicación debe ejecutar un bucle propio con cuatro grafos: `lfm3_audio_depth_proj_r4b.tflite` (proyecta el estado oculto del decoder), `lfm3_audio_depth_pass_r4b*.tflite` (depth decoder, tres pasadas revelan los 12 códigos de un frame), `lfm3_audio_frame_embed_f32.tflite` (convierte los 12 códigos en la siguiente entrada del decoder) y `lfm3_audio_codec_decoder_f12_r4b2.tflite` (decodifica 12 frames, 0,96 s, a audio de 24 kHz). Existen variantes int8 (84,5 MB) y AOT compilada para NPU Snapdragon SM8850 (169,6 MB), además de paquetes AOT para Google Tensor G6 y CPU dinámico int8.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base en la información proporcionada. La conversión se realizó con `litert-torch` y `litert-lm-builder` 0.18.1 y se ejecuta con LiteRT 2.3.0 y LiteRT-LM 0.18.1; las mediciones publicadas corresponden al 29 y 31 de octubre de 2026. El repositorio ocupa 32,0 GB e incluye, además del paquete principal, versiones AOT optimizadas para la NPU del Snapdragon SM8850 (Galaxy S26) y del Google Tensor G6, y variantes portables de CPU con int8 dinámico.
 
 ## Capacidades
 
-- Reconocimiento de voz (ASR) en inglés verificado, con ventana de audio de 30 s procesada en 94,4 ms en Galaxy S26.
-- Síntesis de voz (TTS) con codec de audio a 24 kHz y factor de tiempo real de 0,44 en Galaxy S26.
-- Chat por voz y preguntas sobre grabaciones de audio.
-- Generación de texto y razonamiento a partir de texto o voz.
-- Llamadas a herramientas (tool calling) según la model card del modelo base.
-- Modalidad any-to-any: entrada de texto o voz, salida de texto, voz o ambas.
-- El modelo base declara 18 idiomas para transcripción, síntesis y traducción; esta conversión solo se ha verificado en inglés.
-- Ejecución offline en Android y Mac, con aceleración GPU y NPU (SM8850).
+- Reconocimiento de voz (ASR): transcripción de audio a texto en ventanas de 30 s procesadas por el codificador de audio.
+- Síntesis de voz (TTS): generación de voz por códecs (12 códecs por fotograma de 80 ms, salida a 24 kHz) mediante el bucle de subgrafos.
+- Chat por voz: entrada de voz y respuesta en texto o voz (modo validado solo en inglés).
+- Preguntas sobre grabaciones: razonamiento sobre el contenido de un archivo de audio.
+- Traducción con el modelo base (18 idiomas declarados), aunque esta conversión solo se ha verificado en inglés.
+- Llamadas a herramientas y función (tool calling), según la model card del modelo base.
+- Procesamiento multimodal de entrada mixta texto/audio en el mismo prompt.
+- Ejecución totalmente local y sin red en Android, CPU de PC y Mac con WebGPU.
 
 ## Casos de uso
 
-- Asistente de voz offline en Android: el modelo procesa voz en entrada y genera respuestas habladas mediante el bucle de grafos LiteRT, sin conexión de red, con un factor de tiempo real de 0,44 en un Galaxy S26, lo que permite conversación fluida en movilidad.
-- Transcripción de notas de voz y reuniones: el encoder de audio procesa ventanas de 30 s en 94,4 ms (3,1 ms por segundo de audio), adecuado para transcribir grabaciones largas en el propio dispositivo sin enviar datos a la nube.
-- Accesibilidad para personas con discapacidad visual: la combinación de ASR y TTS permite leer en voz alta documentos o mensajes y dictar respuestas en un teléfono de gama alta con NPU.
-- Preguntas sobre grabaciones (audio QA): el modelo responde a preguntas sobre el contenido de un audio, útil para búsqueda en archivos de voz o revisión de entrevistas.
-- Integración en aplicaciones de mensajería con tool calling: el modelo puede invocar funciones (calendario, contactos, envío de mensajes) a partir de comandos de voz, aprovechando el soporte de llamadas a herramientas del modelo base.
-- Prototipado de interfaces de voz en Mac: con 167,88 tokens/s en GPU (WebGPU) y 64,19 tokens/s en CPU, permite desarrollar y depurar aplicaciones de voz localmente antes de desplegar en Android.
-- Traducción y síntesis multilingüe (con reservas): el modelo base declara 18 idiomas para transcripción, síntesis y traducción, aunque esta conversión solo está verificada en inglés, por lo que cualquier uso multilingüe requiere validación adicional.
+- Transcripción local en móvil: grabar una reunión o nota de voz y transcribirla en el propio teléfono sin enviar audio a la nube, usando el `.litertlm` con LiteRT-LM 0.18.1 sobre GPU (94,4 ms por ventana de 30 s en Galaxy S26).
+- Asistente de voz sin conexión: integrar el modelo en una aplicación Android que escucha y responde por voz con un bucle de síntesis que genera audio a 0,40 s por segundo de habla (RTF 0,44), adecuado para conducción o zonas sin cobertura.
+- Accesibilidad en dispositivos de gama media: leer en voz alta texto o descripciones de imagen en un Pixel 8a combinando CPU para decodificador y NPU/GPU para códecs, con los paquetes AOT de Tensor G6.
+- Preguntas sobre grabaciones: subir un audio de hasta 30 s por ventana y pedir resúmenes o datos concretos, aprovechando la ventana de contexto de 2.048 tokens para mantener varios turnos.
+- Automatización de agentes en el dispositivo: usar tool calling para lanzar acciones locales (calendario, mensajería) a partir de comandos de voz, evitando latencia de red.
+- Evaluación y prototipado de aplicaciones de voz: emplear los subgrafos `.tflite` y el manifiesto JSON para medir calidad y latencia de síntesis antes de portar el modelo a producción.
+- Despliegue en hardware NPU: compilar y ejecutar el modelo en el Snapdragon SM8850 o en el Tensor G6 con los paquetes AOT incluidos en el repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son mediciones de inferencia en dispositivo:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, WER) en la información disponible. Los únicos datos de rendimiento publicados son mediciones de inferencia en dispositivo:
 
-| Dispositivo | Tarea | Resultado |
+| Tarea | Plataforma | Resultado |
 |---|---|---|
-| Galaxy S26 (SM8850, GPU) | Texto: prefill 1.024 tokens, decode 256 tokens | Prefill 1.295,4 tokens/s, decode 40,61 tokens/s, primer token 0,81–0,82 s |
-| Galaxy S26 (GPU) | Audio input: ventana de 30 s | 94,4 ms por ventana (3,1 ms por segundo de audio) |
-| Galaxy S26 (app Android) | Salida de voz | 0,40 s por segundo de voz, RTF 0,44, primer audio 0,71 s |
-| Pixel 8a (Tensor G3, GPU) | Texto: respuestas cortas | Decode 12,95 tokens/s, primer token 1,14 s |
-| Pixel 8a (GPU) | Audio input: ventana de 30 s | 360,7 ms por ventana (12 ms por segundo de audio) |
-| Pixel 8a (app Android) | Salida de voz | 0,81 s por segundo de voz, RTF 0,88, primer audio 1,50 s |
-| Mac (Apple M4 Max, GPU WebGPU) | Texto: prefill 1.024, decode 256 | Prefill 3.898 tokens/s, decode 167,88 tokens/s, primer token 0,27 s |
-| Mac (Apple M4 Max, CPU) | Texto: prefill 1.024, decode 256 | Prefill 354 tokens/s, decode 64,19 tokens/s, primer token 2,90 s |
+| Texto: prefill 1.024 tokens + decodificación de 256 | Galaxy S26 (GPU) | Prefill 1.295,4 tok/s, decode 40,61 tok/s, primer token 0,81-0,82 s |
+| Entrada de audio, ventana de 30 s | Galaxy S26 (GPU) | 94,4 ms por ventana (3,1 ms por segundo de audio) |
+| Salida de voz | Galaxy S26 (decodificador CPU, depth NPU, códec GPU) | 0,40 s por segundo de voz (RTF 0,44), primer audio a 0,71 s |
+| Texto corto | Pixel 8a (Tensor G3, GPU) | Respuesta correcta; codificador de audio funcional |
+| Texto: prefill 1.024 + 256 | Mac (Apple M4 Max, GPU WebGPU) | Dato de prefill y decodificación no disponible (la tabla está truncada en la información proporcionada) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el archivo `.litertlm` ocupa 1,53 GB; los grafos de voz suman aproximadamente 1,05 GB en fp32 (o 0,62 GB usando la variante int8 del depth pass y el codec en GPU). En total, alrededor de 2,2–2,6 GB de memoria para el modo voz completo.
-- GPU recomendadas: GPU integrada de Snapdragon SM8850 (Galaxy S26) y Tensor G3 (Pixel 8a) con aceleración LiteRT; Apple M4 Max con WebGPU; NPU SM8850 para el depth pass AOT.
-- Cabe en GPU de consumo: sí, en móviles de gama alta (Galaxy S26, Pixel 8a) y en Mac con Apple Silicon; no se dispone de datos para GPU de escritorio NVIDIA.
-- Opciones de despliegue: LiteRT-LM 0.18.1 (CPU o GPU) para texto y entrada de audio; bucle propio en la aplicación Android para salida de voz con los grafos `.tflite`; paquetes AOT precompilados para NPU SM8850, Google Tensor G6 y CPU int8 dinámico.
-- Latencia y throughput: ver tabla de benchmarks; en Galaxy S26 el primer token tarda 0,81–0,82 s y el primer audio 0,71 s; en Pixel 8a, 1,14 s y 1,50 s respectivamente.
+- VRAM/RAM: el archivo int4 para GPU pesa 1,53 GB y el int8 para CPU 2,03 GB; a esos pesos hay que sumar la caché KV de 2.048 tokens y los subgrafos de síntesis (entre 84,5 MB y 334 MB cada uno).
+- GPU recomendadas: GPU del Snapdragon SM8850 (Galaxy S26), GPU del Tensor G3 (Pixel 8a) y GPU Apple de la serie M (validado en M4 Max con WebGPU). No se mencionan A100, H100 ni RTX 4090 en la información proporcionada.
+- NPU: paquete AOT para Snapdragon SM8850 y Google Tensor G6.
+- ¿Cabe en GPU de consumo? Si, en la iGPU de móviles de gama alta y en Apple Silicon; no hay datos para GPU de escritorio dedicadas.
+- Opciones de despliegue: LiteRT-LM 0.18.1 sobre LiteRT 2.3.0 para el `.litertlm`; bucle de aplicación propio para la síntesis de voz con los `.tflite`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato `.litertlm`/`.tflite` no es compatible con ellos).
+- Latencia y throughput: 40,61 tok/s en decode y 1.295,4 tok/s en prefill en Galaxy S26 GPU; síntesis de voz a 0,40 s por segundo de audio con RTF 0,44.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la información proporcionada. Como referencia cualitativa, el modelo base LiquidAI/LFM3-Audio-2B es la alternativa directa (sin cuantizar y sin optimización LiteRT), pero no se han publicado métricas comparativas en esta ficha. Tampoco se dispone de comparativas con otros modelos de audio on-device (por ejemplo, familia Whisper para ASR o modelos TTS ligeros), por lo que se indica "no disponible".
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| LFM3-Audio-2B-LiteRT | 2B (según nombre; totales no disponibles) | 2.048 tokens | Inglés verificado; 18 declarados en el base | lfm1.0 | LiteRT-LM (Android, CPU, Mac WebGPU) |
+| LiquidAI/LFM3-Audio-2B (base) | 2B | No disponible | 18 idiomas declarados; chat por voz en inglés | lfm1.0 | Transformers / servidor |
+| Otras alternativas de audio en borde | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks ni de otros paquetes comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo verificado en inglés: aunque el modelo base declara 18 idiomas, esta conversión no se ha validado en otros idiomas; el chat por voz del modelo base es solo inglés.
-- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- La salida de voz no funciona solo con LiteRT-LM: requiere implementar un bucle de inferencia propio con cuatro grafos adicionales, lo que aumenta la complejidad de integración.
-- El depth pass AOT para NPU solo funciona en Snapdragon SM8850; en otros dispositivos se usa la variante int8 o fp32 en CPU, con mayor latencia.
-- Riesgo de alucinación en transcripción y respuestas, no cuantificado en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Licencia lfm1.0 (other): es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial; no se detallan las restricciones en la información proporcionada.
-- El repositorio ocupa 32,0 GB por los múltiples paquetes AOT y variantes de grafos; el despliegue debe seleccionar solo los archivos necesarios.
-- Medido en 2026-10-29 (y salida de voz en Pixel 8a el 2026-10-31); el rendimiento puede variar con versiones de LiteRT y condiciones térmicas del dispositivo.
+- Esta conversión solo se ha verificado en inglés; el resto de los 18 idiomas declarados del modelo base no están probados en la versión LiteRT.
+- La ventana de contexto se reduce a 2.048 tokens en el paquete principal, lo que limita conversaciones y audios largos.
+- La síntesis de voz requiere que la aplicación implemente su propio bucle con cuatro grafos `.tflite`; LiteRT-LM por sí solo no genera audio.
+- Algunas combinaciones de paquetes están restringidas por hardware: los paquetes AOT NPU solo funcionan en Snapdragon SM8850 y Tensor G6.
+- Licencia lfm1.0 ("other"): el uso comercial puede estar sujeto a condiciones; consúltese el archivo LICENSE antes de producción.
+- Riesgo de alucinación y sesgos del modelo base: no se han publicado evaluaciones al respecto en la información proporcionada.
+- El repositorio ocupa 32,0 GB por la acumulación de paquetes; conviene descargar solo el archivo necesario.
+- La tabla de rendimiento en Mac está truncada en la información disponible; no hay cifras de decodificación en M4 Max.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/LFM3-Audio-2B-LiteRT
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/LFM3-Audio-2B-LiteRT
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
 - Licencia: https://huggingface.co/litert-community/LFM3-Audio-2B-LiteRT/blob/main/LICENSE
+- Archivo principal GPU (int4): https://huggingface.co/litert-community/LFM3-Audio-2B-LiteRT/blob/main/lfm3-audio-2b_int4_b128_c2048_h30.litertlm
+- Archivo principal CPU (int8): https://huggingface.co/litert-community/LFM3-Audio-2B-LiteRT/blob/main/LFM3-Audio-2B_int8_ekv2048.litertlm

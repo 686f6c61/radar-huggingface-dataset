@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/mobius-1-INT4",
   "created_at": "2026-12-25T12:20:43.000Z",
-  "updated_at": "2026-12-25T12:21:42.000Z",
+  "updated_at": "2026-12-26T03:35:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",

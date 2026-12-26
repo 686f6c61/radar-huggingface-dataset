@@ -2,81 +2,90 @@
 
 ## Resumen
 
-`ggufvault/code-any-shape-4b-i1-GGUF` es una cuantizacion GGUF en formato `IQ4_XS` del modelo `Dyfcalid/code-any-shape-4b`, un modelo de 4.205.751.296 parametros (etiquetado como 4.54B en la model card) orientado a generacion de codigo para modelado procedural y sintesis de formas 3D. La arquitectura declarada es `Qwen3_5ForConditionalGeneration`, lo que lo situa en la familia Qwen3.5, con plantilla de chat ChatML compatible con modo de razonamiento (etiquetas think) y con llamadas a herramientas.
+`ggufvault/code-any-shape-4b-i1-GGUF` es la edición cuantizada en formato GGUF del modelo `Dyfcalid/code-any-shape-4b`, un modelo de 4,54 mil millones de parámetros derivado de la familia Qwen3.5 y especializado en generación de código, síntesis de programas y modelado procedimental 3D (incluyendo CAD y Blender). Lo publica el usuario ggufvault, que actúa como cuantizador, no como autor del modelo base; la licencia declarada es Apache 2.0 y el idioma soportado según los metadatos es únicamente inglés.
 
-El modelo resuelve un nicho concreto: traducir instrucciones en lenguaje natural a codigo ejecutable que genere geometria, mallas o scripts de modelado procedural (Blender, CAD, geofunciones). Se entreno sobre el dataset `Dyfcalid/CAS-600K` y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El repositorio ofrece pesos en formato IQ4_XS generados con llama.cpp mediante calibración iMatrix (perfil `kaggle_27b_q8` sobre el corpus `bartowski_v6`), con protección de tensores de salida y embeddings en Q8_0. El objetivo es permitir el despliegue local del modelo en herramientas como Ollama, llama.cpp, LM Studio, Jan u Open WebUI sin necesidad de GPU de datacenter. El repositorio ocupa 2,7 GB y acumula 1229 descargas en el momento de la consulta.
 
-Esta ficha cubre la variante cuantizada de ggufvault, pensada para despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. La cuantizacion emplea calibracion iMatrix sobre un corpus hibrido de chat, tool calling, codigo y chain-of-thought, con proteccion de tensores de salida y embeddings en `Q8_0`.
+Es relevante ahora porque combina dos nichos poco cubiertos por modelos generalistas de ese tamaño: la generación de código orientada a geometría y modelado 3D procedimental, y la cuantización agresiva de 4 bits con calibración específica para chat, tool calling y código, lo que reduce el coste de inferencia local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer multimodal, vision-language) |
-| Parametros totales | 4.205.751.296 (4,54B segun model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer decoder-only con soporte multimodal) |
+| Parametros totales | 4.205.751.296 (~4,2B según metadatos del Hub; la model card indica 4,54B) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `IQ4_XS` (variante i1-GGUF con iMatrix); variantes K-quant estandar (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) en repositorio separado |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantizacion | IQ4_XS (edición i1-GGUF con calibración iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en el repositorio hermano `ggufvault/code-any-shape-4b-GGUF` |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos completos en 4.205.751.296 parametros, repo de 2,7 GB |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Dyfcalid/code-any-shape-4b` deriva de `Qwen/Qwen3.5-4B` y emplea la clase `Qwen3_5ForConditionalGeneration`, una arquitectura de transformer condicional que acepta entradas de texto e imagen (el template Jinja incluye marcadores `<|vision_start|>`, `<|image_pad|>` y `<|video_pad|>`, ademas de contadores de imagenes y videos). El modelo esta especializado en generacion de codigo para formas 3D, CAD, modelado procedural en Blender y geofunciones.
+El modelo base emplea la arquitectura `Qwen3_5ForConditionalGeneration`, un transformer decoder-only de la familia Qwen3.5 con plantilla de chat ChatML y soporte declarado para contenido de imagen y vídeo en la plantilla Jinja2 (etiquetas `vision_start`/`image_pad`/`vision_end`). El repositorio GGUF no documenta el número de tokens de entrenamiento, la composición del dataset de preentrenamiento ni si hubo etapas de RLHF o DPO; el dataset asociado en los metadatos es `Dyfcalid/CAS-600K`, que sugiere un corpus de 600.000 ejemplos orientado a código y formas, aunque no se detalla su contenido.
 
-El entrenamiento se realizo sobre `Dyfcalid/CAS-600K`. No se dispone de informacion sobre el numero de tokens, la composicion detallada del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. La cuantizacion i1-GGUF de ggufvault se calibro con el corpus `bartowski_v6` (GGUFVault v6 Hybrid: chat + tool + code + CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con perfil de proteccion de tensores `kaggle_27b_q8`.
+La innovación técnica destacable de esta edición es la cuantización IQ4_XS con iMatrix: se calibró con el corpus `bartowski_v6` (mezcla de `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`), es decir, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matemático con cadena de pensamiento y fragmentos de código. Además, se protegen los tensores de salida y de embedding en Q8_0 para limitar la degradación de precisión típica de las cuantizaciones no lineales de 4 bits. No se documentan técnicas como decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
-- Generacion de codigo para modelado procedural y sintesis de formas 3D (tags: `image-to-3d`, `3d`, `cad`, `blender`, `procedural-modeling`, `geofunc`).
-- Generacion de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Soporte de tool calling / function calling mediante plantilla ChatML con bloque `<tools>` y respuesta `<tool_call>`.
-- Modo de razonamiento (thinking) segun la plantilla ChatML "Thinking-Ready"; las etiquetas think estan soportadas por el template.
-- Capacidades vision-language: el template admite contenido de imagen y video en los mensajes.
-- Capacidades multilingues limitadas al ingles (`language: en`).
-- Compatibilidad con endpoints y despliegue en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Generación de texto y código en inglés, con especialización declarada en síntesis de programas, CAD y modelado procedimental (Blender).
+- Capacidad multimodal de visión declarada en la plantilla de chat (imágenes y vídeos), coherente con el tag `vision-language` y la tarea `image-to-3d`.
+- Soporte de tool calling y function calling mediante el formato `<tool_call>` con argumentos JSON, documentado en la model card.
+- Plantilla de chat ChatML con soporte de modo de razonamiento (etiquetas think), según la descripción "Thinking-Ready".
+- Conversaciones multi-turno con rol de sistema, usuario y asistente.
+- Generación de geometría y formas a partir de descripciones, orientada a pipelines de modelado 3D.
+- Capacidad matemática y de razonamiento paso a paso, reforzada por la inclusión de GSM8K en el corpus de calibración.
+- No se declara soporte de audio ni de otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Generacion de scripts de Blender a partir de descripciones en lenguaje natural: el modelo traduce instrucciones como "crea una silla con respaldo curvado" a codigo Python ejecutable en Blender, aprovechando su entrenamiento en modelado procedural.
-- Sintesis de geometria CAD en pipelines de diseno asistido: dado un prompt tecnico, el modelo produce codigo que genera la pieza o el perfil 2D/3D correspondiente, integrable en flujos de fabricacion.
-- Asistente de codigo para programacion de formas 3D en entornos de desarrollo: el modelo completa y corrige funciones de generacion geometrica gracias a su especializacion en `program-synthesis`.
-- Generacion de geofunciones para motores de render o simulacion: el modelo escribe funciones matematicas que describen superficies y volumenes, utiles en pipelines de visualizacion cientifica.
-- Integracion en agentes con tool calling: la plantilla ChatML con `<tools>` y `<tool_call>` permite que el modelo invoque funciones externas (por ejemplo, un renderizador o un validador de mallas) dentro de un bucle de razonamiento multi-paso.
-- Despliegue local en estaciones de trabajo con GPU de consumo: la cuantizacion `IQ4_XS` reduce el peso a unos pocos GB, permitiendo inferencia en Ollama o LM Studio sin infraestructura de servidor.
-- Prototipado rapido de escenas 3D en entornos educativos o de investigacion: el modelo genera codigo de escena a partir de descripciones textuales, acelerando la iteracion sobre disenos.
+- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para autocompletar o sintetizar funciones Python, con tool calling para invocar utilidades externas y plantilla ChatML lista para servir con `--jinja`.
+- Modelado 3D procedimental en Blender: a partir de una descripción textual, el modelo genera scripts o instrucciones de modelado procedimental, lo que encaja con los tags `blender` y `procedural-modeling`.
+- Conversión de imagen a geometría 3D: el soporte de visión de la plantilla permite alimentar imágenes y obtener descripciones o código para reconstruir formas, alineado con la tarea `image-to-3d`.
+- Asistente de CAD en escritorio: al ejecutarse en Ollama o LM Studio con cuantización IQ4_XS, cabe en equipos de consumo y puede asistir en la generación de piezas y parámetros CAD sin conexión a la nube.
+- Atención al cliente técnica con tool calling: la plantilla incluye un bloque `<tools>` con JSON, de modo que el modelo puede decidir invocar funciones (consultas de estado, creación de tickets) en conversaciones multi-turno.
+- Resolución de problemas matemáticos y razonamiento encadenado: el modo de razonamiento (etiquetas think) y la calibración con GSM8K lo hacen adecuado para asistencia educativa o verificación de cálculos.
+- Prototipado rápido de scripts de geometría en investigación: investigadores pueden desplegarlo localmente para generar y validar código de formas antes de llevarlo a un pipeline mayor, con coste de hardware reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una figura de benchmarks copiada de `Qwen/Qwen3.5-4B` (pre-cuantizacion), pero no se proporcionan valores numericos en el texto.
+La model card incluye una imagen de resultados de benchmarks copiada de `Qwen/Qwen3.5-4B` (figura `qwen3.5_small_size_score.png`), pero no se proporcionan valores numéricos en texto en la información disponible. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 2,7 GB, lo que sugiere un peso en disco de ese orden para `IQ4_XS` y un consumo de VRAM similar mas overhead de contexto y KV cache.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 4,54B en cuantizacion de 4 bits, aunque no se especifica que modelos concretos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas mencionadas en la model card); tambien compatible con `transformers` segun la libreria declarada.
+- VRAM estimada para inferencia: el repositorio pesa 2,7 GB en IQ4_XS, por lo que la inferencia requiere aproximadamente 3-4 GB de VRAM o memoria unificada, más el espacio para la caché KV según la longitud de contexto (no disponible).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM; para mayor throughput, GPU de gama alta como RTX 4090, A100 o H100, aunque el tamaño del modelo no las aprovecha de forma óptima.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 o superiores; también en Apple Silicon con memoria unificada de 8 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según los tags del repositorio; también es compatible con `transformers` como librería declarada.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de modelos comparables en la informacion proporcionada. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| ggufvault/code-any-shape-4b-i1-GGUF | ~4,2B (4,54B según model card) | no disponible | Apache 2.0 | GGUF en HF | Cuantización IQ4_XS con iMatrix, especializada en código y 3D |
+| Dyfcalid/code-any-shape-4b | ~4,2B | no disponible | Apache 2.0 | Pesos originales en HF | Modelo base sin cuantizar del que deriva esta edición |
+| Qwen/Qwen3.5-4B | 4B | no disponible | no disponible | HF | Linaje upstream; modelo generalista sin especialización 3D declarada |
+| ggufvault/code-any-shape-4b-GGUF | ~4,2B | no disponible | Apache 2.0 | GGUF en HF | Misma base con cuantizaciones estáticas Q8_0, Q6_K, Q5_K_M y Q4_K_M |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; el modelo se entreno solo en ingles, lo que limita su uso en otros idiomas.
-- Riesgo de alucinacion: inherente a los modelos generativos de codigo; el codigo generado debe validarse antes de ejecutarse en produccion.
-- Limitaciones de contexto o idioma: el idioma soportado es unicamente ingles; la longitud de contexto no se especifica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: la cuantizacion `IQ4_XS` introduce perdida de precision respecto al modelo base; para tareas criticas conviene evaluar las variantes K-quant superiores (`Q5_K_M`, `Q6_K`, `Q8_0`) disponibles en el repositorio `ggufvault/code-any-shape-4b-GGUF`. La model card no documenta el contexto maximo ni el rendimiento tras cuantizacion.
+- El modelo solo declara inglés; no hay evidencia de soporte multilingüe, por lo que su uso en castellano puede degradar la calidad.
+- No se documenta la longitud de contexto, lo que impide planificar con precisión casos de uso con ventanas largas.
+- Riesgo de alucinación en generación de código y geometría: al ser un modelo de 4B cuantizado a 4 bits, la precisión en tareas de síntesis de programas puede verse afectada respecto al modelo base.
+- La cuantización IQ4_XS introduce pérdida de precisión no lineal; aunque se protegen embeddings y salida en Q8_0, no hay benchmarks que cuantifiquen la degradación.
+- El autor del modelo base es `Dyfcalid`, no ggufvault; la responsabilidad sobre el entrenamiento y los datos de `CAS-600K` recae en el autor original.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset asociado deben verificarse por separado antes de producción.
+- La plantilla Jinja2 menciona soporte de imagen y vídeo, pero no se detalla el codificador visual ni la resolución soportada; el soporte multimodal real debe validarse empíricamente.
+- Al ser una cuantización de un modelo derivado de Qwen3.5, la fecha de creación (2026-12-20) y el linaje deben confirmarse contra el repositorio upstream antes de citarlo en producción.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/code-any-shape-4b-i1-GGUF
 - Modelo base: https://huggingface.co/Dyfcalid/code-any-shape-4b
-- Variantes K-quant: https://huggingface.co/ggufvault/code-any-shape-4b-GGUF
-- Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/Dyfcalid/CAS-600K
+- Repositorio hermano con cuantizaciones estáticas: https://huggingface.co/ggufvault/code-any-shape-4b-GGUF
+- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset asociado: https://huggingface.co/datasets/Dyfcalid/CAS-600K
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil de ggufvault: https://huggingface.co/ggufvault

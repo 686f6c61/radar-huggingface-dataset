@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/OpenMath-Nemotron-14B-Kaggle-GGUF",
+  "slug": "mradermacher-openmath-nemotron-14b-kaggle-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/OpenMath-Nemotron-14B-Kaggle-GGUF",
+  "created_at": "2025-04-24T10:55:55.000Z",
+  "updated_at": "2026-12-26T12:15:17.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "nvidia",
+    "math",
+    "en",
+    "dataset:nvidia/OpenMathReasoning",
+    "base_model:nvidia/OpenMath-Nemotron-14B-Kaggle",
+    "base_model:quantized:nvidia/OpenMath-Nemotron-14B-Kaggle",
+    "license:cc-by-4.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 335,
+  "trending_score": 0,
+  "parameters": 14770033664,
+  "parameters_human": "14.77B",
+  "storage_bytes": 102043500736,
+  "storage_human": "102.0 GB",
+  "context_length": 131072,
+  "base_model": "nvidia/OpenMath-Nemotron-14B-Kaggle",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

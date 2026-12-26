@@ -2,116 +2,110 @@
 
 ## Resumen
 
-SKOPION Verdict 9B v15.0 Native es un modelo de decisión y clasificación de texto (pipeline `text-classification`) desarrollado por SKOPION-Intelligence, orientado a tareas de evaluación tipo LLM-as-a-judge, reward modeling y veredictos binarios o comparativos en entornos regulados. Está diseñado específicamente para su uso en infraestructuras críticas europeas sujetas a KRITIS, NIS-2 y al Reglamento Europeo de IA (EU AI Act), con especial énfasis en la invariancia posicional y en mecanismos de abstención calibrada.
+`skopion-verdict-9b-v15.0-native` es un modelo de 9.000 millones de parametros especializado en clasificacion de texto y evaluacion tipo LLM-as-a-judge, desarrollado por SKOPION-Intelligence. Su proposito es emitir veredictos deterministas sobre pares de candidatos (A/B) y decisiones de cumplimiento normativo en el ambito europeo de infraestructuras criticas, cubriendo marcos como KRITIS, NIS-2, DORA y el Reglamento de IA de la UE.
 
-El modelo parte de un backbone transformer de 9.000 millones de parámetros (BF16 nativo, con variantes Edge-INT8 y Pico-INT4) fusionado mediante SLERP (alpha = 0.85) y rematado con una cabeza MLP residual de veredicto (`verdict_head.pt`). Se distribuye como un lanzamiento de solo metadatos: la model card, la telemetría de evaluación de 56 suites y los manifiestos de verificación SHA-256 son públicos, pero los pesos neuronales están sujetos a licencia soberana y se aprovisionan únicamente a entidades verificadas.
+El modelo combina un backbone transformer fusionado mediante SLERP (alpha = 0,85) con una cabeza residual MLP de decision (`verdict_head.pt`), se distribuye en BF16 nativo (18,3 GB) y dispone de perfiles INT8 (9,61 GB) e INT4 (perfil pico de 4B, 2,25 GB) para despliegue en borde. Su rasgo diferenciador es la invariancia al orden de los candidatos: con la funcion de perdida simetrica S4 alcanza un 99,97 % de consistencia en 5.405 pares intercambiados, ademas de una garantia de abstencion calibrada por prediccion conforme (alpha = 0,01) que emite la etiqueta `ABSTAIN_HUMAN_REVIEW` cuando la no conformidad supera el umbral de seguridad.
 
-La relevancia actual del modelo radica en su propuesta de garantías formales (abstención conformal calibrada con alpha = 0.01, invariancia bilateral de posición al 99,97%) y en su eficiencia energética declarada (8,55 julios por decisión), aspectos poco habituales en modelos de evaluación de este tamaño y que apuntan a despliegues en nodos de seguridad dedicados.
+Es relevante ahora porque los pesos no son publicos: la ficha es una tarjeta de punto de control archivado (`weights_published = false`) orientada a entidades verificadas de infraestructura critica europea, y la licencia propietaria restringe su uso. Para desarrolladores, sirve como referencia tecnica de un enfoque de evaluacion soberana con calibracion conforme y auditoria energetica por decision (8,55 J por decision, 29,5 ms de latencia).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone fusionado por SLERP (alpha = 0.85) y cabeza MLP residual de veredicto (`verdict_head.pt`) |
-| Parámetros totales | 9B |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 nativo, Edge-INT8, Pico-INT4 |
-| Idiomas soportados | en, de, pl |
-| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (other) |
-| Formato de pesos | safetensors (BF16) + `verdict_head.pt`; variantes INT8 e INT4 |
-| Pipeline | text-classification |
-| Huella de memoria | 18,3 GB (BF16) / 9,61 GB (INT8) |
-| Librería | transformers |
-| Fecha de creación | 2026-11-05 |
-| Última actualización | 2026-11-16 |
+| Arquitectura | Transformer con backbone fusionado por SLERP (alpha = 0,85) y cabeza residual MLP de decision (`verdict_head.pt`) |
+| Parametros totales | 9B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 nativo (18,3 GB), INT8 edge (9,61 GB), INT4 pico (perfil 4B, 2,25 GB) |
+| Idiomas soportados | Ingles (en), aleman (de), polaco (pl) |
+| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (propietaria) |
+| Formato de pesos | safetensors (BF16) y `verdict_head.pt`; pesos no publicados |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre un backbone transformer de 9B parámetros fusionado mediante SLERP con alpha = 0.85, al que se añade una cabeza MLP residual de decisión (`verdict_head.pt`) entrenada de forma determinista en bfloat16. No emplea PEFT ni adaptadores: la ejecución es completamente standalone. El entrenamiento se realizó, según la model card, en asignaciones aprobadas de HPC académico europeo, aunque no se especifican el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo parte de un backbone transformer de 9.000 millones de parametros cuyos pesos se fusionan mediante interpolacion esferica lineal (SLERP) con alpha = 0,85, sin adaptadores PEFT, lo que permite ejecucion autonoma sin dependencias de LoRA. Sobre ese backbone se acopla una cabeza MLP residual de veredicto entrenada de forma determinista en `bfloat16` dentro de asignaciones de computacion de alto rendimiento (HPC) academicas europeas aprobadas. La funcion de perdida simetrica S4 impone invariancia al intercambio de posiciones de los candidatos, de modo que el veredicto no depende de si la entrada presenta (A, B) o (B, A).
 
-La innovación técnica principal es la calibración conformal de abstención (split-conformal, alpha = 0.01), que emite tokens deterministas de revisión humana cuando la no conformidad supera los umbrales de seguridad, en línea con el Anexo IV del EU AI Act. Además, se entrena con una pérdida simétrica S4 que garantiza invariancia ante el orden de los candidatos (A, B) frente a (B, A), y se reporta una ganancia de calibración OOD de +9,86 puntos porcentuales (89,58% a 99,44%) sin reglas heurísticas externas. La cuantización a INT8 e INT4 mantiene invariancia de decisión exacta (100% de acuerdo en 250 sondas bilaterales, con deriva máxima de probabilidad de 0,001255 en INT8 y 0,018734 en INT4).
+En el plano de la calibracion, el modelo incorpora un umbral de riesgo conforme calibrado mediante split-conformal con alpha = 0,01, que dispara una abstencion determinista hacia revision humana cuando la no conformidad excede los limites de seguridad. La ganancia de calibracion fuera de distribucion (OOD) declarada es de +9,86 puntos porcentuales (de 89,58 % a 99,44 %) en conjuntos de estres multidominio, sin reglas heuristicas externas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación y emisión de veredictos binarios o comparativos sobre pares de candidatos (A, B) con invariancia posicional.
-- Evaluación tipo LLM-as-a-judge y reward modeling para pipelines de alineamiento o selección de respuestas.
-- Cumplimiento normativo: veredictos orientados a KRITIS, NIS-2, DORA y EU AI Act, con abstención calibrada cuando la confianza es insuficiente.
-- Soporte multilingüe en inglés, alemán y polaco (con un pack específico de decisión en polaco de más de 1.000 ítems).
-- Decisión con latencia baja (29,5 ms por decisión en BF16) y perfil energético medido (8,55 J por decisión).
-- Invariancia de cuantización: mismas decisiones en BF16, INT8 e INT4 dentro de las sondas de calibración.
-- Capacidad de ejecución en nodos HPC de referencia y en perfiles edge (variantes 4B).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión ni audio en la información disponible.
+- Clasificacion de texto y emision de veredictos binarios o por pares (A/B) con invariancia al orden de los candidatos.
+- Evaluacion tipo LLM-as-a-judge y funcionamiento como reward model en pipelines de seleccion.
+- Decisiones de cumplimiento normativo en marcos KRITIS, NIS-2, DORA y Reglamento de IA de la UE.
+- Abstencion calibrada determinista (`ABSTAIN_HUMAN_REVIEW`) ante casos fuera de distribucion.
+- Soporte multilingue en ingles, aleman y polaco (paquete de decision en polaco con 100 % declarado).
+- Invariacion de decision entre cuantizaciones: 100 % de acuerdo exacto entre BF16, INT8 y INT4 en 250 sondas de calibracion.
+- Perfiles de despliegue en borde con huellas de memoria de 2,25 GB (INT4) y 4,22 GB (INT8).
+- Telemetria energetica por decision (`Joules/decision`) y manifiestos de verificacion SHA-256.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Auditoría de cumplimiento KRITIS/NIS-2: el modelo evalúa pares de configuraciones o políticas de seguridad y emite un veredicto con abstención automática cuando la no conformidad supera el umbral conformal, lo que permite integrarlo en flujos de auditoría regulada sin intervención manual en los casos claros.
-- Evaluación de respuestas en pipelines de RLHF: como reward model o juez, clasifica pares de respuestas generadas por otros LLM; la invariancia posicional al 99,97% evita el sesgo de orden que afecta a otros jueces.
-- Selección de proveedores o configuraciones en infraestructura crítica: dado un par de propuestas técnicas, el modelo emite un veredicto reproducible (misma salida con INT8 que con BF16), lo que facilita la trazabilidad y la reproducibilidad en procesos de compra pública.
-- Moderación y triaje de decisiones sensibles: la emisión determinista de `[ABSTAIN_HUMAN_REVIEW]` permite derivar a revisión humana únicamente los casos de baja confianza, reduciendo la carga operativa.
-- Despliegue en edge para seguridad perimetral: la variante 4B Pico-INT4 (2,25 GB, 11,4 ms, 1,88 J por decisión) cabe en dispositivos Jetson Orin NX o HP ZGX Nano AI para clasificación local sin conexión a la nube.
-- Evaluación multilingüe en Europa central: el pack polaco con 100% de acierto en más de 1.000 ítems lo hace adecuado para flujos regulatorios en Polonia y Alemania.
-- Verificación criptográfica de decisiones: los manifiestos SHA-256 permiten auditar que los pesos y la telemetría no han sido alterados, requisito habitual en entornos DORA.
+- Auditoria de cumplimiento KRITIS/NIS-2: el modelo clasifica registros y evidencias de cumplimiento y emite veredicto con abstencion automatica cuando el caso queda fuera de la distribucion calibrada, lo que encaja con procesos de auditoria regulada.
+- Evaluacion de respuestas en pipelines de LLM-as-a-judge: dado un par de respuestas (A, B), su invariancia al intercambio (99,97 % de consistencia) permite usar el modelo como juez sin sesgo de posicion.
+- Reward model para seleccion o filtrado de datos: las puntuaciones de veredicto sirven para descartar candidatos en generacion best-of-N o en curacion de datasets.
+- Revision de contratos o expedientes con abstención a humano: el umbral conforme alpha = 0,01 fuerza revision humana en los casos inciertos, lo que reduce el riesgo de decisiones automatizadas erroneas en entornos regulados.
+- Despliegue en borde en infraestructura critica: los perfiles INT8 (4,22 GB) e INT4 (2,25 GB) caben en nodos compactos, estaciones de trabajo y dispositivos tipo Jetson Orin NX o HP ZGX Nano AI con latencias de 11,4 a 12,8 ms.
+- Clasificacion multilingue en entornos DACH y Polonia: el soporte de aleman y polaco con 100 % declarado en el paquete polaco de 1.000+ elementos lo hace util para flujos de cumplimiento en esos mercados.
+- Monitorizacion de coste energetico por decision: la telemetria de 8,55 J por decision permite justificar el consumo en auditorias de eficiencia de centros de datos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index y la model card (no verificados por terceros):
 
-| Benchmark | skopion-verdict-9b-v15.0 | baselabs/mammoth-1-27b | basal-omni-1.0-ultra-31b | basal-omni-pico |
+| Metrica / Suite | skopion-verdict-9b-v15.0-native | baselabs/mammoth-1-27b | basal-omni-1.0-ultra-31b | basal-omni-pico |
 |---|---|---|---|---|
-| Strict-54 media externa (54 suites) | 94,25% | 94,26% | 93,50% | 74,00% |
-| Strict-52 verificada | 94,25% | 94,26% | 93,50% | — |
-| KRITIS Wave-11 y Wave-12 (13 suites, 3.900 ítems) | 100,00% | 100,00% | 100,00% | — |
-| Consistencia posicional bilateral (35 suites, 5.405 pares) | 99,97% (2 flips) | 98,19% (76 flips) | 97,59% (101 flips) | — |
-| RewardBench 2 (4-way estricto) | 93,33% (27B) / 89,33% (9B) / 89,00% (4B) | 91,00% | 89,67% | — |
-| Pack de decisión polaco (6 suites, >1.000 ítems) | 100,00% | 99,17% | 98,89% | 74,00% |
+| Strict-54 External Mean (54 suites) | 94,25 % | 94,26 % | 93,50 % | 74,00 % |
+| Strict-52-Verified Mean | 94,25 % | 94,26 % | 93,50 % | — |
+| Wave-11 y Wave-12 Sovereign KRITIS (13 suites, 3.900 items) | 100,00 % | 100,00 % | 100,00 % | — |
+| Bilateral Position Consistency (35 suites, 5.405 pares) | 99,97 % (2 flips) | 98,19 % (76 flips) | 97,59 % (101 flips) | — |
+| RewardBench 2 (4-Way Strict) | 93,33 % (27B) / 89,33 % (9B) / 89,00 % (4B) | 91,00 % | 89,67 % | — |
+| Polish 6-Suite Decision Pack (1.000+ items) | 100,00 % | 99,17 % | 98,89 % | 74,00 % |
 
-Matriz de perfiles de ejecución declarada:
+Perfiles de hardware y energia declarados:
 
-| Perfil | Precisión | Memoria | Latencia | Energía (J/decisión) | Strict-54 |
+| Perfil | Precision | Memoria | Latencia | Energia | Strict-54 |
 |---|---|---|---|---|---|
-| 4B Pico-INT4 (Jetson Orin NX) | INT4 | 2,25 GB | 11,4 ms | 1,88 J | 93,97% |
-| 4B Edge-INT8 | INT8 | 4,22 GB | 12,8 ms | 3,14 J | 94,02% |
-| 4B Native | BF16 | 8,04 GB | 14,6 ms | 3,87 J | 94,04% |
-| Committee v15.0 (cascada 82% 4B + 18% 27B) | BF16 | 60,4 GB | 28,4 ms | 8,38 J | 94,86% |
-| 9B Native | BF16 | 18,3 GB | 29,5 ms | 8,55 J | 94,25% |
+| skopion-verdict-4b-v15.0-pico-int4 | INT4 | 2,25 GB | 11,4 ms | 1,88 J | 93,97 % |
+| skopion-verdict-4b-v15.0-edge-int8 | INT8 | 4,22 GB | 12,8 ms | 3,14 J | 94,02 % |
+| skopion-verdict-9b-v15.0-native | BF16 | 18,3 GB | 29,5 ms | 8,55 J | 94,25 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,3 GB en BF16 y 9,61 GB en INT8 para la variante de 9B.
-- GPU recomendadas: nodos HPC de referencia con GPU de centro de datos (A100, H100) para BF16; una RTX 4090 (24 GB) puede alojar la variante INT8 con margen ajustado.
-- En GPU de consumo: la variante 9B en INT8 cabe en RTX 4090 y RTX 3090 (24 GB); la variante 4B Pico-INT4 (2,25 GB) cabe en Jetson Orin NX, HP ZGX Nano AI y GPUs de gama media.
-- Opciones de despliegue: la librería declarada es `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: 29,5 ms por decisión en BF16 (9B) y 11,4 ms en INT4 (4B Pico), con consumos de 8,55 J y 1,88 J por decisión respectivamente, medidos en nodos de referencia.
+- VRAM estimada para inferencia: 18,3 GB en BF16 (modelo de 9B); 9,61 GB en INT8; 2,25 GB en el perfil INT4 de 4B.
+- GPU recomendadas: el perfil BF16 de 9B requiere aceleradores con al menos 24 GB de memoria (A100 40/80 GB, H100, L40S o RTX 4090); los perfiles INT8 e INT4 pueden ejecutarse en estaciones de trabajo y dispositivos de borde.
+- Cabe en GPU de consumo: el perfil INT8 (9,61 GB) cabe en una RTX 4090 24 GB; el perfil INT4 de 4B (2,25 GB) cabe en tarjetas de consumo como RTX 3060/4060 o en hardware integrado tipo Jetson Orin NX y HP ZGX Nano AI.
+- Opciones de despliegue: los pesos safetensors son compatibles con la libreria transformers; el autor no documenta integraciones especificas con vLLM, llama.cpp, Ollama o TGI. El despliegue esta restringido a entidades verificadas via contacto del autor.
+- Latencia y throughput estimados: 29,5 ms por decision en el perfil de nodo HPC dedicado (9B BF16), 12,8 ms en el perfil edge INT8 y 11,4 ms en el perfil pico INT4. Consumo declarado de 8,55 J por decision en el perfil de referencia. No se documenta throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Strict-54 | Consistencia posicional | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Strict-54 | Pos. Consistency | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| skopion-verdict-9b-v15.0-native | 9B | no disponible | 94,25% | 99,97% | Soberana (acceso restringido) | Solo metadatos públicos; pesos bajo aprovisionamiento |
-| baselabs/mammoth-1-27b | 27B | no disponible | 94,26% | 98,19% | no disponible | no disponible |
-| basal-omni-1.0-ultra-31b | 31B | no disponible | 93,50% | 97,59% | no disponible | no disponible |
-| basal-omni-pico | no disponible | no disponible | 74,00% | no disponible | no disponible | no disponible |
+| skopion-verdict-9b-v15.0-native | 9B | No disponible | 94,25 % | 99,97 % | Propietaria KRITIS/Audit v1.0 | Pesos no publicados; acceso verificado |
+| baselabs/mammoth-1-27b | 27B | No disponible | 94,26 % | 98,19 % | No disponible | Referencia externa del autor |
+| basal-omni-1.0-ultra-31b | 31B | No disponible | 93,50 % | 97,59 % | No disponible | Referencia externa del autor |
+| basal-omni-pico | No disponible | No disponible | 74,00 % | No disponible | No disponible | Referencia externa del autor |
 
-La comparativa se limita a los modelos de referencia citados por el propio autor; no se dispone de información independiente sobre sus licencias, contextos o disponibilidad.
+Los tres modelos de referencia provienen de la comparativa publicada en la model card del propio SKOPION; no se dispone de datos verificados independientes sobre ellos.
 
 ## Limitaciones y advertencias
 
-- Los pesos neuronales no son de descarga pública: el repositorio es de solo metadatos y el acceso a los binarios requiere aprovisionamiento por parte de SKOPION a entidades verificadas (KRITIS/NIS-2/DORA y research).
-- Licencia propietaria (skopion-sovereign-kritis-audit-license-v1.0): no es una licencia open source y las condiciones de uso comercial dependen del acuerdo de aprovisionamiento.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo `verified: false` en el model-index).
-- Cobertura lingüística limitada a inglés, alemán y polaco; no se documenta soporte para castellano ni otras lenguas.
-- No se especifican la longitud de contexto, el volumen de tokens de entrenamiento ni la composición del dataset, lo que dificulta evaluar el riesgo de sesgo y alucinación.
-- El modelo está diseñado para clasificación y veredictos, no para generación abierta de texto; su uso fuera de ese dominio no está documentado.
-- La abstención conformal depende de la calibración declarada (alpha = 0,01); si la distribución de entrada en producción se aleja de la de calibración, la garantía de cobertura puede degradarse.
-- No se documentan integraciones con servidores de inferencia estándar (vLLM, TGI, llama.cpp), lo que puede complicar el despliegue en producción fuera de `transformers`.
-- No se han publicado datos sobre sesgos demográficos, toxicidad ni robustez adversarial más allá de las suites propias.
+- Los pesos no estan publicados (`weights_published = false`): el repositorio es una tarjeta de punto de control archivado con telemetria y manifiestos SHA-256, no un modelo descargable.
+- La licencia `skopion-sovereign-kritis-audit-license-v1.0` es propietaria y restringe el uso comercial a entidades europeas verificadas de infraestructura critica (KRITIS/NIS-2/DORA) y a entidades de investigacion aprobadas; debe contactarse con el autor para su provisionamiento.
+- Todos los resultados de benchmarks (94,25 % Strict-54, 100 % KRITIS, 99,97 % de consistencia) estan declarados por el autor con la marca `verified: false`; no se ha publicado verificacion independiente.
+- El conjunto de evaluacion (`SKOPION-Verdict-Bench-56Suites`) lo publica el propio autor, lo que introduce un posible sesgo de autoevaluacion.
+- La longitud de contexto no esta documentada, una carencia relevante para tareas de extraccion o evaluacion de documentos largos.
+- El soporte multilingue documentado se limita a ingles, aleman y polaco; no se declara castellano ni otros idiomas.
+- No se documenta el entrenamiento (tokens, composicion del dataset, RLHF/DPO), lo que impide evaluar sesgos de datos.
+- El propio autor declara que el paquete de verificacion mas reciente corresponde a `v34.5.0` frente a esta version `v15.0`; los datos de esta ficha son historicos.
+- El modelo es de clasificacion/veredicto, no un asistente conversacional: no se documentan capacidades de generacion libre, tool calling ni razonamiento agente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-9b-v15.0-native
-- Dataset de evaluación: https://huggingface.co/datasets/SKOPION-Intelligence/SKOPION-Verdict-Bench-56Suites
-- Licencia: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
+- Dataset de evaluacion: https://huggingface.co/datasets/SKOPION-Intelligence/SKOPION-Verdict-Bench-56Suites
+- DOI de concepto (paquete empirico v34.5.0): https://doi.org/10.5281/zenodo.24005152
+- DOI de registro: https://doi.org/10.5281/zenodo.25422892
+- Programa de investigacion SKOPION (alemania): https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
 - Sitio del autor (Polonia): https://skopion.pl
-- Sitio del autor (Alemania): https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
-- Contacto: kontakt@skopion.pl / kontakt@skopion.de

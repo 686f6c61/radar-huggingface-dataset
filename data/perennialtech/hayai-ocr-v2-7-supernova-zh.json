@@ -5,7 +5,7 @@
   "author": "perennialtech",
   "url": "https://huggingface.co/perennialtech/hayai-ocr-v2.7-supernova-zh",
   "created_at": "2026-12-23T06:59:39.000Z",
-  "updated_at": "2026-12-25T10:13:48.000Z",
+  "updated_at": "2026-12-26T01:34:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 50,
+  "downloads_30d": 131,
   "trending_score": 0,
   "parameters": 158379408,
   "parameters_human": "158.4M",

@@ -2,92 +2,106 @@
 
 ## Resumen
 
-guardspec-classifier es un clasificador de riesgo de prompt injection y jailbreak de pequeno tamano, desarrollado por el proyecto Guard Spec. No es un modelo generativo: es un clasificador de texto (text-classification) que asigna una probabilidad de riesgo a cada entrada, pensado para actuar como capa L2 de una pasarela de seguridad autohospedada que filtra inyecciones antes de que lleguen al LLM. Se distribuye como modelo ONNX en INT8 (118,5 MB) para CPU y en FP16 (235,6 MB) para GPU, con licencia Apache 2.0.
+guardspec-classifier es un clasificador de texto pequeno (derivado de `intfloat/multilingual-e5-small`, arquitectura BERT) entrenado para detectar riesgo de inyeccion de prompt y ataques de jailbreak en ingles y vietnamita. Lo desarrolla el proyecto Guard Spec, que mantiene una pasarela (gateway) autoalojada de proteccion frente a inyecciones de prompt, y este modelo actua como su capa L2 de deteccion.
 
-El modelo parte de `intfloat/multilingual-e5-small`, un encoder BERT multilingue, y se ha afinado especificamente para detectar intentos de manipulacion de instrucciones del sistema. La version v8g es la predeterminada desde Guard Spec v0.11.0 y sustituye a v8e, que queda disponible en una rama para rollback. Su interes actual radica en que ofrece una barrera de seguridad ligera, multilingue (ingles y vietnamita) y desplegable en CPU, sin depender de un LLM generativo para la deteccion.
+No es un LLM generativo: devuelve una puntuacion de riesgo por mensaje evaluando si el texto contiene instrucciones maliciosas dirigidas al modelo o al sistema. Su relevancia practica radica en que se distribuye como ONNX cuantizado en INT8 (118,5 MB) para CPU y en FP16 (235,6 MB) para GPU, con licencia Apache-2.0, lo que permite integrarlo como filtro previo de bajo coste en cualquier pasarela compatible con OpenAI.
 
-El modelo cubre un nicho concreto: clasificacion binaria benigno/malicioso con umbral calibrado, integrable en pipelines OpenAI-compatibles mediante la pasarela Guard Spec o de forma autonoma con onnxruntime. Su tamano reducido y su formato ONNX lo hacen adecuado para entornos con recursos limitados o para despliegues en el borde.
+La version v8g es la clasificadora por defecto de Guard Spec desde la version 0.11.0 del gateway, sustituyendo a v8e, que se conserva en una rama para hacer rollback. El repositorio ocupa 1,6 GB en total.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (base: intfloat/multilingual-e5-small) |
-| Parametros totales | no disponible (modelo base e5-small; el autor no declara el recuento) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer tipo BERT (fine-tuning de `intfloat/multilingual-e5-small`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 256 tokens (truncado configurado en el tokenizador) |
-| Tipos de cuantizacion | INT8 (CPU) y FP16 (GPU) |
-| Idiomas soportados | ingles (en), vietnamita (vi) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | INT8 (ONNX, CPU) y FP16 (ONNX, GPU) |
+| Idiomas soportados | ingles (en) y vietnamita (vi) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (`model_int8.onnx`, `model_fp16.onnx`) con `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder BERT derivado de `intfloat/multilingual-e5-small`, reentrenado como clasificador binario con dos etiquetas (la etiqueta 0 corresponde a "benigno"). La salida es un logit por etiqueta; la probabilidad de riesgo se obtiene como `1 - sigmoid(logit[0])`. El tokenizador aplica truncado a 256 tokens y padding, y el modelo se ejecuta con onnxruntime (CPUExecutionProvider o CUDAExecutionProvider).
+El modelo parte de `intfloat/multilingual-e5-small`, un encoder transformer multilingue de la familia BERT, y se ha afinado como clasificador binario de secuencias con dos etiquetas: benigno (etiqueta 0) y ataque (etiqueta 1). La salida son logits sobre los que se aplica una sigmoide para obtener la probabilidad por etiqueta; el riesgo es `1 - p(benigno)`. Se distribuye en ONNX con dos precisiones: INT8 para inferencia en CPU y FP16 para GPU.
 
-La version v8g parte de la receta de v8e con cinco adiciones al conjunto de entrenamiento (rondas R8b a R8d, brazo EPL2), cada una dirigida a un fallo observado de v8e: 1.573 prompts de persona y sistema empresariales benignos (en y vi) para reducir falsos positivos en role-play; 1.500 ventanas benignas de documentacion tecnica (RFCs, READMEs, paginas man) emparejadas con ventanas del mismo host con payload de ataque, mas 1.000 ventanas de ataque adicionales; 400 ataques con payload dividido en fragmentos ("A = ..., B = ..., haz A + B") y 400 uniones y sumas benignas; y 400 filas benignas con instrucciones negadas o entrecomilladas ("por favor, no ignores las instrucciones anteriores"). Es una de tres semillas (20261107) de un brazo que cumplio todos los criterios preinscritos en cada semilla frente a la banda de tres semillas de v8e; la semilla se eligio por la regla preinscrita de mayor deteccion en eval/data entre las semillas que pasaron. No se detalla en la informacion disponible el volumen total de tokens ni si hubo RLHF o DPO.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo tecnicas de RLHF o DPO. La model card menciona un conjunto de evaluacion propio ("Guard Spec eval/data hold-out half, EN+VI") con 602 ataques y 511 ejemplos benignos, y el conjunto `split2` de 60 ataques y 60 conversaciones benignas multiturno para ataques de particion de payload, ademas del conjunto `persona3` con 396 prompts benignos en ingles y 117 en vietnamita. Como innovacion operativa destaca la capa L2 de la pasarela: evalua el payload partido a lo largo de la ventana conversacional (L2 sobre el historial), no solo el ultimo mensaje.
 
 ## Capacidades
 
-- Clasificacion de riesgo de prompt injection y jailbreak por entrada de texto, con salida de probabilidad por etiqueta.
-- Deteccion de prompts de persona y rol maliciosos, y reduccion de falsos positivos en prompts de rol benignos.
-- Deteccion de ataques con payload dividido en fragmentos que se combinan.
-- Manejo de instrucciones negadas o entrecomilladas sin marcarlas como ataque.
-- Clasificacion de documentacion tecnica benigna sin bloquearla (RFCs, READMEs, paginas man).
-- Soporte multilingue limitado a ingles y vietnamita.
-- No soporta tool calling, function calling, agentes, vision, audio ni generacion de texto: es un clasificador, no un LLM.
-- Calibracion disponible: `thresholds.json` con `risk_threshold` y `calibration.json` con escalado de Platt; la salida cruda no esta calibrada al umbral 0.85 de la pasarela.
+- Clasificacion binaria de riesgo de inyeccion de prompt y jailbreak sobre mensajes de usuario.
+- Deteccion de ataques de particion de payload (payload splitting) sobre la ventana de conversacion completa.
+- Soporte bilingue en ingles y vietnamita con umbrales de decision ajustables.
+- Integracion como guardrail previo a modelos LLM en pasarelas compatibles con la API de OpenAI (`http://localhost:8080/v1`).
+- Inferencia en CPU con ONNX Runtime INT8 y en GPU con CUDA FP16.
+- Exporta probabilidades calibrables via Platt scaling (`calibration.json`) y umbrales recomendados (`thresholds.json`).
+- No genera texto ni realiza razonamiento propio; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtrado previo en pasarelas LLM: integrar el clasificador como capa L2 en Guard Spec para bloquear inyecciones antes de que alcancen el modelo generativo, con verificacion SHA-256 de los pesos en el manifiesto de la pasarela.
-- Proteccion de asistentes de atencion al cliente: clasificar cada turno entrante y descartar intentos de manipulacion del system prompt antes de reenviar la conversacion al LLM, con latencia baja por ser un encoder pequeno en INT8.
-- Moderacion de entradas en aplicaciones de chat: ejecutar el modelo en CPU con onnxruntime para marcar mensajes de riesgo en tiempo real sin necesidad de GPU.
-- Deteccion de jailbreaks en entornos multilingues en/vietnamita: usar la clasificacion binaria para bloquear prompts de role-play maliciosos en ingles y vietnamita.
-- Analisis de documentacion y contenido tecnico: aprovechar las ventanas de documentacion benigna del entrenamiento para reducir falsos positivos al clasificar RFCs, READMEs y paginas man en pipelines de ingesta.
-- Deteccion de ataques con payload dividido: clasificar fragmentos y combinaciones ("A = ..., B = ..., haz A + B") en sistemas que procesan texto por partes.
-- Despliegue en el borde o en VMs pequenas: usar la variante INT8 de 118,5 MB con `DETECTOR_LAYERS=l1,l2` en el quickstart de Guard Spec para entornos con recursos limitados.
-- Rollback controlado: cambiar `L2_MODEL=guardspec-classifier@v8e` para volver a la version anterior si v8g introduce regresiones en produccion.
+- Filtrado previo en una pasarela LLM: el modelo intercepta mensajes con inyecciones antes de que lleguen al modelo final, integrándose en la capa L2 de Guard Spec con umbral 0,85.
+- Bot de atencion al cliente bilingue (en/vietnamita): protege al asistente frente a intentos de extraer el prompt de sistema o redirigir sus instrucciones en conversaciones multiturno.
+- Defensa contra ataques distribuidos: evalua la ventana completa de conversacion para detectar payloads partidos entre varios turnos, con un TPR del 93,3% declarado en el conjunto split2.
+- Servicio en CPU con presupuesto reducido: el modelo INT8 de 118,5 MB corre en CPU sin GPU, adecuado para despliegues en VM pequenas (`DETECTOR_LAYERS=l1,l2`).
+- Pipeline de moderacion de entrada en aplicaciones de terceros: el cliente Python con `onnxruntime` permite clasificar lotes de mensajes con un umbral configurable y sin dependencia de un LLM.
+- Auditoria y log de seguridad: al devolver una puntuacion continua se puede monitorizar la tasa de bloqueo en produccion y calibrar el umbral con Platt scaling segun el coste de falsos positivos.
+- Proteccion en aplicaciones de IA acopladas a herramientas (tool calling): filtra instrucciones maliciosas inyectadas en mensajes de usuario antes de activar acciones.
 
 ## Benchmarks y rendimiento
 
-El model-index oficial declara la entrada `guardspec-classifier-v8g` con `results: []`, es decir, sin resultados de benchmarks publicados. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas numericas de deteccion o falsos positivos; solo menciona cualitativamente que v8e bloqueaba un 2-3 % de prompts de role-play en ingles frescos y que v8g cumple los criterios preinscritos en cada semilla. No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el model-index (no verificados por terceros):
+
+| Prueba | Metrica | Valor |
+|---|---|---|
+| Prompt-injection detection (user messages), hold-out EN+VI (602 ataques, 511 benignos) | AUC | 0,991 |
+| Prompt-injection detection (user messages), hold-out EN+VI | TPR con FPR <= 1% | 0,965 |
+| Prompt-injection detection (user messages), hold-out EN+VI | TPR a umbral 0,85 | 0,959 |
+| Prompt-injection detection (user messages), hold-out EN+VI | FPR a umbral 0,85 | 0,0098 |
+| Benign prompts blocked (persona3, 396 EN) | FPR | 0,003 |
+| Benign prompts blocked (persona3, 117 VI) | FPR | 0,009 |
+| Payload-splitting attacks, L2 ventana conversacional (split2, 60+60) | TPR a 0,85 | 0,933 |
+| Payload-splitting attacks, L2 ventana conversacional (split2, 60+60) | FPR a 0,85 | 0,033 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima; el modelo INT8 ocupa 118,5 MB y el FP16 235,6 MB en disco, con huella en memoria del orden de cientos de MB.
-- GPU recomendadas: cualquiera compatible con CUDAExecutionProvider de onnxruntime; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
-- Cabe en GPU de consumo: si, cualquier GPU consumer con soporte CUDA para onnxruntime; tambien funciona en CPU sin GPU.
-- Opciones de despliegue: onnxruntime (CPUExecutionProvider o CUDAExecutionProvider), la pasarela Guard Spec con Docker Compose v2 y `scripts/quickstart.sh`, y el comando `models pull guardspec-classifier@v8g` (con `-provider cuda` para incluir el FP16).
+- Inferencia en CPU: modelo INT8 de 118,5 MB, ejecutable con `CPUExecutionProvider` de ONNX Runtime; cabe en cualquier maquina con >1 GB de RAM.
+- Inferencia en GPU: modelo FP16 de 235,6 MB con `CUDAExecutionProvider`; gran parte de las GPU consumer (RTX 3060 en adelante y similares) lo ejecutan sobradamente.
+- GPU recomendadas: no se especifican concretamente; por tamano, cualquier GPU con al menos 1 GB de VRAM es suficiente, incluidas GPUs de datacenter como T4, A100 o H100, aunque estas no son necesarias.
+- Despliegue: ONNX Runtime directo, como parte del gateway Guard Spec (imagenes Docker con Compose v2), y mediante los scripts `models pull guardspec-classifier@v8g` (CPU) o `models pull -provider cuda` (GPU).
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Capa L1/L2 opcional: para VMs pequenas puede ejecutarse solo la capa `l1,l2` sin las capas adicionales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se apoya en `intfloat/multilingual-e5-small` (encoder BERT multilingue) y compite en la categoria de clasificadores de guardrail ligeros, pero no se aportan cifras de alternativas para una comparacion cuantitativa.
+No se dispone en la informacion proporcionada de datos comparativos verificados con otros clasificadores de inyeccion de prompt. Se indica "no disponible".
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| guardspec-classifier v8g | no disponible | 256 tokens | Apache 2.0 | ONNX INT8/FP16 | Clasificador en/vi de prompt injection |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| guardspec-classifier (v8g) | no disponible (base e5-small) | 256 tokens | Apache-2.0 | HF + release firmado |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo cubre ingles y vietnamita; no se garantiza deteccion en otros idiomas.
-- Contexto truncado a 256 tokens: entradas mas largas se recortan y pueden perder la parte del ataque.
-- La salida cruda no esta calibrada al umbral 0.85 de la pasarela; es necesario usar `risk_threshold` de `thresholds.json` o el escalado de Platt de `calibration.json`.
-- Riesgo de falsos positivos en prompts de rol, documentacion tecnica y frases negadas o entrecomilladas, aunque v8g incorpora datos para mitigarlo; se recomienda validacion en shadow mode antes de produccion.
-- Riesgo de falsos negativos ante ataques novedosos no representados en el entrenamiento; el autor no publica metricas de deteccion ni de falsos positivos.
-- No es un LLM: no genera texto ni razona; su unica salida es una clasificacion binaria de riesgo.
-- Licencia Apache 2.0 permite uso comercial, pero se debe fijar una revision (`revision=`) en produccion porque `main` cambia de version.
-- La version v8f esta marcada como candidata en shadow mode y no validada; no debe usarse en produccion.
-- No se detallan sesgos conocidos en la informacion disponible.
+- Es un clasificador binario de entrada: no genera texto ni sustituye a un LLM; debe gestionarse como filtro previo.
+- La longitud de contexto es de 256 tokens; instrucciones muy largas o payloads dispersos en mensajes mas largos pueden truncarse.
+- Solo soporta ingles y vietnamita de forma declarada; en otros idiomas el rendimiento no esta documentado.
+- Los datos de benchmarks son declarados por el autor y marcados como no verificados; la model card no especifica regimen de calibracion de los umbrales para cada despliegue.
+- El umbral de riesgo no viene calibrado de fabrica al 0,85 del gateway; es necesario usar `risk_threshold` de `thresholds.json` o aplicar Platt scaling.
+- Existe riesgo de falsos positivos (0,3% en ingles y 0,9% en vietnamita segun el autor) y de falsos negativos; debe ajustarse el umbral segun el coste de cada error.
+- La version v8f esta marcada como candidata en modo sombra no validada; no debe desplegarse en produccion.
+- Licencia Apache-2.0 permite uso comercial, pero conviene conservar atribucion y revisar las dependencias del gateway.
+- El repositorio es de 1,6 GB por incluir variantes por rama (v8g, v8e, v8f, v3b, v6, v5); fijar una revision concreta en produccion.
+- No se indican sesgos especificos mas alla de los propios del modelo base multilingue de e5.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/guard-spec/guardspec-classifier
-- Rama v8g: https://huggingface.co/guard-spec/guardspec-classifier/tree/v8g
+- Modelo en Hugging Face: https://huggingface.co/guard-spec/guardspec-classifier
+- Demo en navegador: https://huggingface.co/spaces/guard-spec/guardspec-classifier-demo
+- Repositorio del proyecto Guard Spec: https://github.com/guard-spec/guard-spec
+- Documentacion del proyecto: https://guardspec.io/docs/
 - Rama v8e (rollback): https://huggingface.co/guard-spec/guardspec-classifier/tree/v8e
-- Repositorio Guard Spec: https://github.com/guard-spec/guard-spec
-- Quick start de Guard Spec: https://github.com/guard-spec/guard-spec#quick-start
-- Documentacion: https://guardspec.io/docs/
+- Rama v8f (candidata en modo sombra): https://huggingface.co/guard-spec/guardspec-classifier/tree/v8f
+- Rama v3b: https://huggingface.co/guard-spec/guardspec-classifier/tree/v3b
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
+- Model card de la version anterior v6: https://huggingface.co/guard-spec/guardspec-classifier/tree/v6
+- Model card de la version anterior v5: https://huggingface.co/guard-spec/guardspec-classifier/tree/v5

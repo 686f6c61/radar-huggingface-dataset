@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`Outlier-Ai/gemma-3-4b-it-MLX-4bit` es una conversion a 4 bits en formato MLX del modelo `google/gemma-3-4b-it`, realizada por Outlier-Ai y publicada en Hugging Face. Se trata de un modelo instruct de 4.000 millones de parametros orientado a generacion de texto conversacional, con soporte declarado de tool calling y function calling, pensado para ejecucion local en Apple Silicon (M1, M2, M3 y M4) mediante el framework MLX y Metal.
+`Outlier-Ai/gemma-3-4b-it-MLX-4bit` es una conversion a 4 bits del modelo instructivo `google/gemma-3-4b-it` de Google, empaquetada en formato MLX para su ejecucion en Apple Silicon (M1, M2, M3 y M4). La publica el equipo de Outlier, que la ofrece como conversion complementaria a los modelos que distribuye en su aplicacion de escritorio, no como modelo propio de su catalogo. Su funcion es ejecutar un modelo conversacional de 4.000 millones de parametros de forma completamente local en macOS, sin depender de la nube.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de la familia Gemma 3 en un Mac sin conexion a la nube, con un repositorio de 2,2 GB que cabe en el almacenamiento de un portatil y se carga con `mlx-lm`. El modelo hereda la licencia Gemma del modelo base y cubre 14 idiomas, incluido el espanol.
+La relevancia de esta ficha radica en que permite desplegar Gemma 3 4B, un modelo con soporte de chat multi-turno, tool calling y 14 idiomas (incluido el espanol), con un repositorio de 2,2 GB y sin GPU dedicada: basta con memoria unificada de un Mac. La cuantizacion a 4 bits de MLX reduce aproximadamente a la cuarta parte el peso respecto a los pesos en bfloat16 del modelo original, a cambio de la perdida de precision habitual en este nivel de compresion. El modelo base es un transformer denso de la familia Gemma 3; el autor de la conversion no documenta detalles de arquitectura ni de entrenamiento, por lo que estos se remiten al modelo original.
 
-Es importante senalar que se trata de una conversion de terceros, no de un modelo entrenado desde cero: no se publican datos de entrenamiento propios ni resultados de benchmarks en la informacion disponible, y la propia model card indica que las cifras mencionadas provienen de experimentos internos y no de pruebas de release. El recuento de parametros figura como no verificado en los metadatos.
+Se trata de una version experimental publicada en abril de 2026 y actualizada en diciembre de 2026, con 102 descargas y 1 me gusta, cifras propias de una conversion reciente y de nicho. La licencia heredada es la `gemma` de Google, con sus condiciones de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: google/gemma-3-4b-it; familia Gemma 3) |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado en los metadatos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX 4bit) |
-| Idiomas soportados | en, de, fr, es, it, pt, nl, pl, ro, cs, hu, sv, da, fi |
-| Licencia | gemma |
-| Formato de pesos | safetensors (formato MLX) |
+| Arquitectura | Transformer denso (heredada de google/gemma-3-4b-it; detalle no disponible en la informacion) |
+| Parametros totales | ~4.000 millones (segun el identificador del modelo base; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits (MLX 4-bit) |
+| Idiomas soportados | 14: en, de, fr, es, it, pt, nl, pl, ro, cs, hu, sv, da, fi |
+| Licencia | gemma (heredada del modelo base) |
+| Formato de pesos | safetensors (formato MLX; libreria mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. El modelo es una conversion cuantizada a 4 bits del modelo instruct `google/gemma-3-4b-it`, realizada con la libreria MLX y orientada a inferencia en Apple Silicon mediante Metal. No se especifican en la informacion disponible el numero de capas, la dimension del modelo, el mecanismo de atencion ni la longitud de contexto nativa.
+La conversion no modifica la arquitectura del modelo base `google/gemma-3-4b-it`, un transformer denso de aproximadamente 4.000 millones de parametros. El autor de la conversion no publica detalles sobre la arquitectura interna, el numero de capas, la atencion o el vocabulario; toda esa informacion reside en la model card del modelo original de Google.
 
-Tampoco se documentan en la model card los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones tecnicas concretas de la conversion, mas alla de la propia cuantizacion a 4 bits y su integracion con `mlx-lm`. La model card indica que la licencia y los campos de modelo base se heredan del modelo original.
+Tampoco se documenta en la informacion disponible el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ni el metodo exacto de cuantizacion aplicado por Outlier (por ejemplo, si se usa cuantizacion por grupos con pesos de escala en bfloat16 o el esquema QAT). El unico dato tecnico concreto de la conversion es el nivel de cuantizacion a 4 bits y el formato MLX, disenado para acelerar la inferencia a traves de Metal en chips Apple. El autor advierte de que las cifras mostradas en la model card provienen de experimentos internos y no de pruebas de lanzamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat e instruct.
-- Soporte declarado de tool calling y function calling (etiquetas `tool-use` y `function-calling`).
-- Capacidades multilingues en 14 idiomas: ingles, aleman, frances, espanol, italiano, portugues, neerlandes, polaco, rumano, checo, hungaro, sueco, danes y finlandes.
-- Ejecucion local y offline en macOS sobre Apple Silicon, sin necesidad de nube.
-- Orientado a edge-ai y despliegue en dispositivo.
-- No se documentan en la informacion disponible capacidades de vision, audio, modo de razonamiento explicito ni agentes multi-paso.
+- Generacion de texto conversacional multi-turno con un modelo instructivo ajustado para seguir instrucciones.
+- Soporte de tool calling y function calling, segun las etiquetas del modelo (`function-calling`, `tool-use`).
+- Capacidades multilingues en 14 idiomas europeos, con espanol incluido.
+- Ejecucion completamente local y offline en hardware Apple Silicon, sin envio de datos a la nube.
+- Adecuado para edge AI y despliegue en dispositivos de consumo (MacBook Air, MacBook Pro, Mac Mini, Mac Studio).
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido; si el modelo base las incluye, esta conversion no las anuncia.
 
 ## Casos de uso
 
-- Asistente conversacional local en un Mac: el modelo puede mantener conversaciones multi-turno en modo chat cargandose con `mlx-lm` y ejecutandose sin conexion, lo que resulta adecuado para entornos con requisitos de privacidad donde no se quiere enviar datos a la nube.
-- Automatizacion de tareas con tool calling: las etiquetas de la model card indican soporte de function calling, por lo que puede integrarse en flujos donde el modelo decide que funcion invocar y con que argumentos, por ejemplo para consultar APIs locales o ejecutar acciones en un escritorio.
-- Prototipado rapido de aplicaciones de IA en Apple Silicon: al ser una conversion MLX 4-bit, permite iterar sobre prompts y flujos conversacionales en un portatil sin aprovisionar GPU dedicada.
-- Generacion de texto y resumenes en varios idiomas: con 14 idiomas soportados, incluido el espanol, es adecuado para tareas de redaccion, resumen o reescritura en entornos multilingues de oficina.
-- Atencion al cliente en local para pequenos volumenes: un modelo de 4B cuantizado a 4 bits puede atender consultas frecuentes en un Mac mini o Mac Studio, manteniendo los datos dentro de la organizacion.
-- Educacion y experimentacion: sirve como modelo de referencia para estudiar el efecto de la cuantizacion 4-bit en MLX y comparar calidad frente al modelo base en tareas de chat y generacion.
+- Asistente personal local en macOS: el modelo responde preguntas y mantiene conversaciones sin conexion, aprovechando la memoria unificada del Mac y sin traspasar datos a servidores externos; es adecuado por su tamano reducido y su licencia de uso local.
+- Automatizacion de flujos con herramientas: gracias al soporte de tool calling, puede invocarse desde scripts o agentes en Python (via mlx-lm) para llamar a APIs locales, ejecutar comandos o consultar bases de datos en un servidor sin GPU.
+- Privacidad en el tratamiento de documentos: procesar correos, notas o informes que no deben salir del equipo; el despliegue en local elimina el riesgo de fuga a terceros.
+- Prototipado de aplicaciones de IA en Mac: desarrolladores que quieren integrar un chatbot en una aplicacion de escritorio con `mlx-lm` y validar el comportamiento del modelo antes de pasar a un despliegue en servidor.
+- Traduccion y redaccion multilingue ligera: el modelo cubre 14 idiomas europeos, incluido el espanol, lo que permite traducir fragmentos o redactar textos breves en un portatil.
+- Generacion de codigo asistida en editor local: respuestas a peticiones de codigo y explicaciones cortas con latencia baja en chip Apple, sin depender de servicios en la nube.
+- Educacion y demostraciones: ejecutar demostraciones de un modelo instructivo de 4B en un aula o presentacion sin infraestructura de nube.
+- No se recomienda para tareas de contextos muy largos ni para razonamiento complejo de multiples pasos: no se dispone de datos sobre la ventana de contexto de la version cuantizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas equivalentes para esta conversion, y advierte de que las cifras que menciona el autor provienen de experimentos internos y no de pruebas de release.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor advierte explicitamente de que las cifras que muestra en su model card proceden de experimentos internos y no de pruebas de lanzamiento, y no se ha facilitado ninguna tabla comparable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 2,2 GB, lo que da una referencia del tamano de los pesos en disco.
-- GPU recomendadas: no se indican modelos concretos; el modelo esta orientado a Apple Silicon (M1, M2, M3 y M4) con Metal.
-- Cabe en hardware de consumo: si, en equipos Mac con chip de la serie M; las etiquetas mencionan Mac mini, Mac Studio, MacBook Air y MacBook Pro.
-- Opciones de despliegue: `mlx-lm` (libreria declarada en los metadatos) y la aplicacion Outlier para macOS y Windows.
-- Latencia y throughput estimados: no disponible.
+- VRAM/memoria unificada estimada: el repositorio pesa 2,2 GB en disco; en inferencia se necesita memoria para los pesos cuantizados a 4 bits mas el espacio de la cache KV, que depende del contexto usado. No se dispone de una cifra de memoria de trabajo publicada; para un modelo de 4B en 4 bits es previsible un rango de unos 3-4 GB de memoria unificada, pero se trata de una estimacion, no de un dato del autor.
+- GPU recomendadas: Apple Silicon con soporte Metal (M1, M2, M3, M4), tal como indican las etiquetas del modelo. No esta pensado para GPU NVIDIA, ya que depende de MLX.
+- Cabe en GPU de consumo: si, en cualquier Mac con chip M1/M2/M3/M4 y memoria unificada suficiente (los modelos con 8 GB o mas deberian poder cargarlo; cifra exacta no disponible).
+- Opciones de despliegue: `mlx-lm` (libreria oficial de inferencia para MLX) y la aplicacion Outlier para macOS/Windows; tambien se puede cargar desde Python con el paquete `mlx-lm`. No es compatible con vLLM, llama.cpp, Ollama ni TGI en su forma actual, al estar en formato MLX.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier-Ai/gemma-3-4b-it-MLX-4bit | no disponible (base 4B) | no disponible | safetensors MLX 4-bit | gemma | Hugging Face, 97 descargas |
-| google/gemma-3-4b-it | no disponible en esta ficha | no disponible | no disponible | gemma | Modelo base en Hugging Face |
-| Outlier-Ai/gemma-3-27b-it-MLX-4bit | no disponible (base 27B) | no disponible | safetensors MLX 4-bit | gemma | Hugging Face, 175 descargas |
-| Outlier-Ai/Outlier-Nano-4B-MLX-4bit | no disponible | no disponible | safetensors MLX 4-bit | no disponible | Hugging Face, 67 descargas |
+| Outlier-Ai/gemma-3-4b-it-MLX-4bit | ~4B (identificador) | No disponible | 4 bits MLX | gemma | Hugging Face, mlx-lm, app Outlier |
+| google/gemma-3-4b-it | ~4B (identificador) | No disponible | bfloat16 original | gemma | Hugging Face, Google AI |
+| Outlier-Ai/gemma-3-27b-it-MLX-4bit | ~27B (identificador) | No disponible | 4 bits MLX | gemma | Hugging Face, misma conversion de Outlier |
+| Outlier-Ai/Outlier-Nano-4B-MLX-4bit | 4B (en el nombre) | No disponible | 4 bits MLX | no disponible | Hugging Face, app Outlier (gratuito) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+Conclusion: la conversion de 4 bits de Gemma 3 4B ocupa el tramo de tamano menor de la familia Gemma 3 en MLX y es la alternativa local mas ligera frente a la conversion de 27B. La comparativa con otros modelos de 4B (por ejemplo, Qwen o Llama en versiones cuantizadas) no puede hacerse con datos de la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es una conversion de terceros: no ha sido entrenada ni validada por Google, y la model card indica que no se distribuye en la aplicacion Outlier.
-- No se publican benchmarks ni pruebas de calidad de la cuantizacion 4-bit, por lo que el impacto en precision frente al modelo base es desconocido.
-- Riesgo de alucinacion: no se documenta ningun mecanismo especifico de mitigacion en la informacion disponible.
-- Sesgos conocidos: no disponible.
-- Longitud de contexto: no disponible, lo que impide planificar tareas que dependan de ventanas largas.
-- Restricciones de licencia: hereda la licencia `gemma` del modelo base; deben revisarse los terminos de uso comercial y las condiciones de redistribucion de dicha licencia antes de desplegar en produccion.
-- Dependencia de plataforma: el formato MLX esta orientado a Apple Silicon, por lo que no es directamente portable a GPUs NVIDIA o AMD sin conversion adicional.
-- El recuento de parametros figura como no verificado en los metadatos, por lo que no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Perdida de calidad por cuantizacion: la conversion a 4 bits introduce errores de redondeo frente al modelo base en bfloat16; no se publcian mediciones de la degradacion en benchmark.
+- Mayor riesgo de alucinacion en un modelo de 4B: los modelos pequenos generan con mas facilidad contenido incorrecto en temas especializados; no se ha documentado la tasa de alucinacion de esta version.
+- Sesgos: no se documentan sesgos conocidos de esta conversion; los sesgos del modelo base de Google pueden persistir.
+- Contexto e idioma: la longitud de contexto de la version cuantizada no se especifica; aunque el modelo base cubre 14 idiomas, el rendimiento puede ser desigual en los idiomas con menos datos.
+- Licencia: hereda la licencia `gemma` de Google, que impone condiciones de uso (aceptacion de terminos, restricciones de uso prohibido) tanto para uso comercial como no comercial; hay que revisar la licencia antes de redistribuir o integrar en productos.
+- Despliegue restringido: el formato MLX solo funciona en chips Apple; no se puede usar en Linux con GPU NVIDIA sin reconvertir el modelo.
+- Advertencia del autor: la model card indica que las cifras mostradas provienen de experimentos internos y no de pruebas de lanzamiento; no debe tratarse como informacion verificada.
+- No verificado: el recuento de parametros no ha sido verificado y no debe inferirse de el el tamano exacto de pesos o el uso de memoria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Outlier-Ai/gemma-3-4b-it-MLX-4bit
-- Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Aplicacion Outlier: https://outlier.host/
-- Benchmarks de Outlier: https://outlier.host/data/
-- gemma-3-27b-it (MLX 4-bit): https://huggingface.co/Outlier-Ai/gemma-3-27b-it-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit): https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B-Instruct (MLX 4-bit): https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-- Outlier-Core-27B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier-Nano-4B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- [Hugging Face: Outlier-Ai/gemma-3-4b-it-MLX-4bit](https://huggingface.co/Outlier-Ai/gemma-3-4b-it-MLX-4bit)
+- [Modelo base: google/gemma-3-4b-it](https://huggingface.co/google/gemma-3-4b-it)
+- [Outlier (aplicacion)](https://outlier.host/?utm_source=huggingface&utm_medium=modelcard)
+- [Benchmarks de Outlier](https://outlier.host/data/?utm_source=huggingface&utm_medium=modelcard)
+- [Conversion hermana: gemma-3-27b-it (MLX 4-bit)](https://huggingface.co/Outlier-Ai/gemma-3-27b-it-MLX-4bit)
+- [Conversion hermana: DeepSeek-R1-Distill-Qwen-7B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit)
+- [Conversion hermana: Qwen3-Coder-30B-A3B-Instruct (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit)
+- [Conversion hermana: Outlier-Core-27B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit)
+- [Conversion hermana: Outlier-Nano-4B (MLX 4-bit)](https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit)

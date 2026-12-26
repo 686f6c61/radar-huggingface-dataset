@@ -2,99 +2,112 @@
 
 ## Resumen
 
-WARMIND-1214 DUO FLARE gb300 es un paquete de despliegue y ajuste (no un modelo entrenado desde cero) publicado por el usuario jcartu sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, de licencia MIT. Se distribuye como un "core" para la librería Flare (versión 0.7.8+) con pesos en safetensors de precisión nativa sin pérdida ("lossless") y una capa de control por petición denominada *steering*, pensada para ejecutarse en una única GPU NVIDIA GB300 (arquitectura SM103, Blackwell Ultra) con 256 GB de HBM3e más memoria Grace.
+WARMIND-1214 DUO FLARE gb300 es un paquete de pesos cuantizados y con circuitos de steering compilados sobre el modelo base DeepSeek-V4.1-Flash-1214 (MIT), publicado por el usuario jcartu bajo la marca "Black Armory". No es un modelo entrenado desde cero: su valor reside en una configuración optimizada para un único chip NVIDIA GB300 (arquitectura SM103, Blackwell Ultra), con las 543B parámetros del modelo nativo cargadas en 238,10 GiB de HBM3e más 188,8 GiB de tablas Engram en la RAM Grace Neoverse-V2, sin offload a disco ni a PCIe.
 
-El paquete añade tres mecanismos: un interruptor de steering por petición (`steering_scale`), circuitos opcionales de "guardrails" de precisión (`atlas_stir_scale` y `atlas_stir_tool`) y una configuración de un solo chip que mantiene el modelo completo de 543B parámetros en HBM3e con tablas Engram en RAM Grace, caché KV de 13,1 M de tokens, concurrencia C=32, decodificación especulativa MTP=7 y visión nativa con concurrencia de imagen 4.
+El paquete añade tres capas de control sobre los pesos originales: un interruptor de steering por petición (`steering_scale`) que permite alternar entre comportamiento stock y modo WARMIND sin recargar el modelo, circuitos opcionales de guardrail en la última capa del decodificador (`atlas_stir_scale` y `atlas_stir_tool`) y una configuración de inferencia con caché KV de 13.107.200 tokens, concurrencia de 32 sesiones, decodificación especulativa MTP=7 y visión nativa con concurrencia de imagen 4.
 
-Su relevancia es acotada pero específica: propone ejecutar un modelo de 543B en un solo nodo de escritorio GB300 con latencias declaradas de 283-294 tok/s en decodificación monousuario y 1.671,9 tok/s agregados con 16 usuarios a 128K de contexto. La información disponible proviene íntegramente de la model card del autor; no hay resultados de benchmarks independientes ni verificación externa.
+Su relevancia es acotada pero específica: demuestra que un modelo de 543B en precisión sin pérdida puede servirse en una sola estación de trabajo GB300 con latencias de escritorio (283-294 tok/s en decodificación de usuario único, 1.671,9 tok/s agregados a 16 usuarios concurrentes con contexto de 128K). El repositorio ocupa 605 GB y no registra descargas en el momento de redactar esta ficha, por lo que debe tratarse como una publicación experimental de nicho.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de DeepSeek (modelo base DeepSeek-V4.1-Flash-1214), con tablas Engram y decodificacion especulativa MTP; detalles internos no disponibles |
-| Parametros totales | 543B (segun la model card del autor) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Cache KV de 13.107.200 tokens en 11,0 GiB de HBM3e; ventana nativa del modelo base no disponible |
-| Tipos de cuantizacion | 8-bit (etiqueta del repo); pesos nativos "lossless" sin cuantizar segun el autor |
+| Arquitectura | DeepSeek-V4.1-Flash-1214 (transformer con tablas Engram; detalles internos no disponibles) |
+| Parámetros totales | 543B (según la model card) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 13.107.200 tokens de caché KV (contexto máximo por petición no disponible) |
+| Tipos de cuantización | 8-bit, MXFP4 (etiquetas del repo); la model card afirma pesos "100 % lossless" |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 605,0 GB) |
-| Libreria / runtime | flare (v0.7.8+) |
-| Pipeline | image-text-to-text (vision nativa) |
-| Hardware objetivo | NVIDIA GB300, SM103, 256 GB HBM3e + Grace RAM |
-| Tamano del repo | 605,0 GB |
+| Formato de pesos | safetensors, formato nativo Flare v0.7.8+ |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y jcartu/WARMIND-1214-DUO-FLARE-gb202 |
+| Librería de inferencia | flare |
+| Pipeline | image-text-to-text (visión nativa) |
+| Hardware objetivo | NVIDIA GB300 / SM103, 256 GB HBM3e + RAM Grace, tp=1 |
+| Tamaño del repositorio | 605,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es DeepSeek-V4.1-Flash-1214, publicado por DeepSeek AI bajo licencia MIT. La model card no detalla la arquitectura interna (número de capas, atención, composición del dataset, tokens de entrenamiento ni si hubo RLHF o DPO), por lo que esos datos deben considerarse no disponibles en esta ficha. Lo que sí se describe es la arquitectura de despliegue: el paquete carga los 543B de parámetros nativos en 238,10 GiB de HBM3e y coloca 188,8 GiB de tablas Engram en la RAM Grace Neoverse-V2 del GB300, con 11,0 GiB reservados a caché KV.
+El modelo subyacente es DeepSeek-V4.1-Flash-1214, publicado por DeepSeek AI bajo licencia MIT. WARMIND-1214 DUO no documenta entrenamiento adicional: la model card describe los pesos como "100 % lossless native DeepSeek-V4.1-Flash-1214 weights", es decir, sin modificaciones de peso, con el comportamiento alterado únicamente mediante circuitos de steering aplicados en tiempo de inferencia.
 
-Las innovaciones declaradas son de inferencia y control, no de entrenamiento. Por un lado, el steering por petición (`steering_scale`) actúa solo cuando el modelo está a punto de rechazar una petición, guiando expertos especialistas concretos y manteniendo sesiones con y sin steering separadas en caché; con `steering_scale = 0.0` el autor afirma un drift de logprob de 0.0 respecto al modelo stock. Por otro, los circuitos `atlas_stir_scale` y `atlas_stir_tool` se compilan en la última capa del decodificador detrás de un kernel de salida temprana que permanece inactivo (0.0 de drift) salvo que se invoque, con tres modos: verificar símbolos de código (1), romper bucles de depuración repetitivos (2) y rebatir premisas falsas (3). El paquete también incluye decodificación especulativa MTP=7, concurrencia C=32 y visión nativa con `--image-concurrency 4`.
+La contribución técnica del paquete se concentra en tres mecanismos. Primero, un steering consciente de contexto con interruptor por petición (`steering_scale`), que evalúa si el modelo está a punto de rechazar una petición antes de intervenir y que, según el autor, deja las respuestas cotidianas con 0,0 de deriva en logprob cuando está en 0,0. Segundo, tres circuitos opt-in compilados en la capa final del decodificador detrás de un kernel GPU de salida temprana (`atlas_stir_scale` + `atlas_stir_tool`), con los modos 1 (verificación de símbolos de código), 2 (ruptura de bucles repetitivos de depuración) y 3 (rechazo de premisas falsas). Tercero, un diseño de despliegue personalizado para SM103: kernel de decodificación persistente, muestreo especulativo paralelo de vocabulario, MTP=7 y aislamiento de caché de prefijos por parámetro para que las sesiones stock y las sesiones con steering no se contaminen.
+
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. El autor indica que el kit fue compilado y verificado sobre silicio GB300 real por Eduardo (ebfio), con paridad de 0,0 ULP frente a los pesos stock, y que los tres sidecars compilados coinciden bit a bit con la release SM120 del mismo autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre el modelo base DeepSeek-V4.1-Flash-1214 (capacidades concretas del base no detalladas en la información disponible).
-- Visión nativa: pipeline image-text-to-text con concurrencia de imagen 4.
-- Steering por petición: activación y desactivación de la capa WARMIND v3.5 mediante `steering_scale` (0.0 stock, 1.0 completo), configurable por API o como valor por defecto del servidor con `--core-parameter steering_scale=1.0`.
-- Guardrails de precisión bajo demanda con `atlas_stir_tool` en tres modos (verificación de símbolos, ruptura de bucles, contestación de premisas falsas).
-- Aislamiento de caché de prefijos entre sesiones stock y sesiones con steering.
+- Generación de texto y razonamiento de propósito general heredados de DeepSeek-V4.1-Flash-1214.
+- Visión nativa image-text-to-text con concurrencia de imagen configurada en 4.
 - Decodificación especulativa MTP=7 para acelerar la generación.
-- Concurrencia de hasta 32 sesiones simultáneas en un solo chip.
-- Soporte de tool calling y agentes: no se menciona explícitamente en la información disponible; la model card habla de "coding and research agents" como caso de uso, sin detallar el mecanismo.
+- Steering por petición: alternancia entre comportamiento stock y modo WARMIND-1214 v3.5 mediante `steering_scale` (0.0 / 1.0), configurable por API o como valor por defecto del servidor con `--core-parameter steering_scale=1.0`.
+- Guardrails opcionales por turno con `atlas_stir_tool`: verificación de símbolos de código (1), ruptura de bucles de depuración (2) y contestación a premisas falsas (3).
+- Aislamiento de caché de prefijos por parámetro entre sesiones con y sin steering.
+- Servicio concurrente de hasta 32 sesiones sobre una sola copia del modelo.
+- Soporte de tool calling / function calling y modo agente: no disponible explícitamente en la documentación, aunque la model card menciona agentes de código autónomos como caso de uso.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Servidor único para agentes de código y análisis: un solo GB300 puede atender hasta 32 sesiones concurrentes combinando respuestas stock y respuestas con steering, sin cargar una segunda copia del modelo. Es adecuado porque el aislamiento de caché evita que las sesiones se contaminen entre sí.
-- Atención a agentes autónomos de larga duración: los modos `atlas_stir_tool = 2` (romper bucles de depuración) y `atlas_stir_tool = 3` (rebatir premisas falsas) permiten una corrección puntual en el turno exacto en que el agente entra en bucle, sin afectar al resto de turnos.
-- Verificación de símbolos en pipelines de código: `atlas_stir_tool = 1` fuerza una doble comprobación de símbolos exactos cuando el agente va a invocar una API real, reduciendo errores de firma o nombre.
-- Procesamiento de documentos con imagen: la visión nativa con concurrencia de imagen 4 permite extraer información de capturas, diagramas o páginas escaneadas dentro del mismo flujo de texto.
-- Evaluación comparativa stock frente a ajustado: al poder alternar `steering_scale` por petición con drift declarado de 0.0 en modo stock, el mismo servidor sirve para medir el efecto del steering sin cambiar de despliegue.
-- Despliegue en un único nodo de escritorio: el autor plantea sustituir un rack multi-GPU por una estación GB300 con contexto de 13,1 M de tokens y visión nativa, con arranque declarado de 24,6 s y 283-294 tok/s en decodificación monousuario.
-- Cargas de alta concurrencia con contexto largo: con 16 usuarios a 128K de contexto el autor declara 1.671,9 tok/s agregados (104,5 tok/s por usuario), lo que encaja en escenarios de chat o análisis documental intensivo.
+- Servicio dual stock/steered en un solo chip: un único servidor GB300 puede atender en paralelo hasta 32 sesiones, unas con DeepSeek-V4.1-Flash-1214 sin modificar y otras con el modo WARMIND activado por petición, sin cargar una segunda copia del modelo. Es el caso de uso principal declarado por el autor.
+- Agentes de código autónomos de larga duración: con 13,11M de tokens de caché KV y MTP=7, el modelo puede mantener ejecuciones largas de agente; los circuitos `atlas_stir_tool=1` y `2` permiten solicitar una corrección puntual solo en el turno en que el agente entra en bucle o pone en duda un símbolo de API real, sin afectar los turnos normales.
+- Atención a clientes o asistencia técnica con contexto extenso: la ventana de 13.107.200 tokens de caché KV, combinada con concurrencia de 32, permite mantener historiales multi-turno muy largos para varios usuarios simultáneos en una sola máquina.
+- Procesamiento de documentos con visión: el pipeline image-text-to-text con concurrencia de imagen 4 permite extraer información de capturas, diagramas o páginas escaneadas integradas en flujos textuales.
+- Sustitución de un rack multi-GPU: para equipos que ya disponen de una estación GB300, el paquete permite ejecutar el modelo completo (238,10 GiB en HBM3e más 188,8 GiB de tablas Engram en RAM Grace) sin offload y con arranque en 24,6 segundos.
+- Investigación sobre steering en tiempo de inferencia: los interruptores `steering_scale`, `atlas_stir_scale` y `atlas_stir_tool`, junto con la afirmación de 0,0 de deriva en logprob en modo inactivo, convierten al paquete en un banco de pruebas para estudiar intervenciones sobre modelos sin reentrenamiento.
+- Procesamiento por lotes de prompts de 128K: con 74.490 tok/s de prefill en prompts de 128K (1,76 s por prompt), resulta viable el análisis masivo de documentos largos en un único nodo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona la ejecución de una suite propia denominada "lil-bench 1.7.1" sobre silicio GB300, pero no incluye cifras de benchmarks estándar (MMLU, HumanEval, GSM8K u otros). Los únicos datos numéricos son de rendimiento de inferencia declarados por el autor:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí publica telemetría propia del suite `lil-bench 1.7.1` ejecutado sobre GB300 real:
 
-| Metrica | Valor declarado |
+| Métrica | Valor |
 |---|---|
 | Tiempo de arranque | 24,6 s |
-| Prompt de 128K | 1,76 s (74.490 tok/s) |
-| Decodificacion monousuario | 283-294 tok/s |
-| 16 usuarios concurrentes a 128K | 1.671,9 tok/s agregados (104,5 tok/s por usuario) |
-| Temperatura media | 55,2 C |
-| Concurrencia maxima | 32 sesiones |
-| Cache KV | 13.107.200 tokens (11,0 GiB HBM3e) |
-| Drift de logprob en modo stock | 0.0 |
+| Prefill de prompt de 128K | 1,76 s (74.490 tok/s) |
+| Decodificación, usuario único | 283-294 tok/s |
+| Throughput agregado, 16 usuarios a 128K | 1.671,9 tok/s (104,5 tok/s por usuario) |
+| Concurrencia máxima | 32 sesiones |
+| Caché KV | 13.107.200 tokens (11,0 GiB HBM3e) |
+| Temperatura media | 55,2 °C |
+| Errores o replays PCIe | ninguno reportado |
 
-Estos valores proceden exclusivamente de la model card y no han sido verificados de forma independiente.
+No hay comparación directa con otros modelos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 238,10 GiB en HBM3e para los pesos nativos de 543B, más 11,0 GiB de caché KV; 188,8 GiB adicionales de tablas Engram en RAM Grace Neoverse-V2. El repositorio ocupa 605,0 GB en disco.
-- GPU recomendada: NVIDIA GB300 (SM103, Blackwell Ultra) con 256 GB de HBM3e y CPU Grace; es el único hardware validado según la model card.
-- Cabe en GPU de consumo: no. El modelo no está pensado para RTX 4090 ni similares; no se documentan variantes cuantizadas para consumer.
-- Opciones de despliegue: runtime Flare v0.7.8+ con configuración `gb300-tp1`, `--core-parameter steering_scale=1.0` y `--image-concurrency 4`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; 283-294 tok/s monousuario y 1.671,9 tok/s con 16 usuarios a 128K, según el autor.
+- GPU objetivo: NVIDIA GB300 (SM103, Blackwell Ultra), con 256 GB de HBM3e y RAM Grace Neoverse-V2 asociada. El paquete está compilado específicamente para esta plataforma.
+- Consumo de memoria: 238,10 GiB de HBM3e para los pesos y 188,8 GiB de tablas Engram en RAM Grace; 11,0 GiB adicionales de HBM3e para la caché KV.
+- Configuración de tensor parallelism: tp=1 (un solo chip), con sidecar `gb300-tp1`.
+- No cabe en GPU de consumo: el requisito de 238,10 GiB en HBM3e excede con holgura la VRAM de cualquier RTX 4090 (24 GB), RTX 5090 (32 GB), A100 (80 GB) o H100 (80 GB).
+- Opciones de despliegue: `flare run` (librería Flare v0.7.8+), con flags documentados como `--core-parameter steering_scale=1.0` y `--image-concurrency 4`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver la tabla de la sección de benchmarks y rendimiento.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de la misma categoría ni datos de modelos alternativos. El único punto de referencia es el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, del que esta ficha no tiene especificaciones propias más allá de lo heredado.
+No hay datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría. Cualitativamente:
+
+| Modelo | Parámetros | Contexto | Licencia | Hardware | Disponibilidad |
+|---|---|---|---|---|---|
+| WARMIND-1214 DUO FLARE gb300 | 543B | 13,11M de tokens de caché KV | MIT | GB300 / SM103 único | 0 descargas, 1 like |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible en esta ficha | no disponible | MIT | no disponible | modelo base público |
+| jcartu/WARMIND-1214-DUO-FLARE-gb202 | no disponible | no disponible | MIT | variante SM120 del mismo autor | publicación del mismo autor |
+
+Cualquier comparación de rendimiento con otros modelos de DeepSeek o de terceros requeriría datos que no aparecen en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La mayor parte de las cifras (543B de parámetros, 13,11 M de tokens de KV, 283-294 tok/s, 1.671,9 tok/s agregados, 24,6 s de arranque, 55,2 C) proceden de la model card del autor y no cuentan con verificación independiente.
-- El modelo solo está validado en NVIDIA GB300 (SM103); no hay información sobre funcionamiento en otras GPU ni sobre planes de portabilidad.
-- No se detallan los idiomas soportados ni la longitud de contexto nativa del modelo base; la cifra de 13,11 M corresponde a la caché KV configurada, no a la ventana de contexto nominal.
-- No hay datos de sesgos, tasas de alucinación ni evaluaciones de seguridad.
-- La licencia MIT del paquete y del modelo base permite uso comercial, pero conviene revisar los términos de Flare v0.7.8+ y de los componentes de terceros mencionados en los créditos.
-- Los mecanismos de steering modifican el comportamiento del modelo en tiempo de inferencia; aunque el autor declara 0.0 de drift en modo stock, su efecto en producción no está auditado externamente.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción prácticamente nula y ausencia de validación comunitaria.
-- El tamaño del repositorio (605,0 GB) y los requisitos de memoria (más de 238 GiB de HBM3e y 188,8 GiB de RAM Grace) hacen inviable su uso fuera de hardware GB300.
+- Dependencia de hardware muy específica: el paquete está compilado para SM103 (GB300) con tp=1. Un despliegue fuera de esa plataforma requeriría los sidecars SM120 u otra build, y el autor menciona que hubo que corregir dos problemas de bring-up de SM103 río arriba.
+- Tamaño del repositorio: 605 GB, lo que implica un coste de almacenamiento y transferencia considerable antes de poder ejecutar el modelo.
+- Validación limitada por la comunidad: 0 descargas y 1 like en el momento de redactar esta ficha. Las afirmaciones de "100 % lossless", "0,0 ULP" y 0,0 de deriva en logprob provienen exclusivamente del autor y de un colaborador y no están verificadas de forma independiente.
+- Riesgo de alucinación: no disponible. No hay evaluación publicada de sesgos ni de tasas de alucinación.
+- Cobertura idiomática: no disponible. La licencia MIT no impone restricciones adicionales, pero el cambio de comportamiento introducido por los circuitos de steering no está evaluado fuera de los escenarios que describe el autor.
+- Los circuitos de steering, por diseño, alteran el comportamiento del modelo en función de la petición. Aunque el autor afirma que en modo inactivo la deriva es nula, en producción conviene validar el comportamiento con y sin steering sobre el dominio concreto de la aplicación.
+- Etiquetas think: no mencionadas en la información disponible.
+- No se documenta soporte de motores de inferencia estándar (vLLM, TGI, llama.cpp); la integración queda atada a la librería Flare.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb300
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Modelo base secundario (referenciado en la model card): https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
-- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código ni demos adicionales.
+- Variante SM120 del mismo autor: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202
+- Paper, blog, demos y repositorios adicionales: no disponibles en la información proporcionada.

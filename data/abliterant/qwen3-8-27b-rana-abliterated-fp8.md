@@ -2,114 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-27B-RANA-abliterated-FP8 es una cuantización en FP8 del modelo abliterado abliterant/Qwen3.8-27B-RANA-abliterated, que a su vez deriva del Qwen/Qwen3.8-27B de Alibaba. Se trata, por tanto, de un modelo de lenguaje y visión de 27 781 427 952 parámetros (aproximadamente 27,8 mil millones) al que se le ha eliminado la dirección de rechazo (refusal direction) mediante técnicas de abliteración, y que posteriormente se ha convertido al formato FP8 blockwise para reducir su huella de memoria a la mitad respecto a la versión BF16.
+Qwen3.8-27B-RANA-abliterated-FP8 es una cuantizacion en FP8 del modelo abliterant/Qwen3.8-27B-RANA-abliterated, una version con la alineacion de seguridad (direccion de rechazo) eliminada del checkpoint Qwen3.8-27B de Qwen. Lo publica el usuario abliterant bajo licencia Apache-2.0 y esta pensado exclusivamente para investigacion en interpretabilidad, red teaming y evaluacion de robustez del comportamiento de rechazo. El modelo es multimodal (image-text-to-text) y cuenta con 27.781.427.952 parametros segun los metadatos del Hub.
 
-El modelo resuelve el problema de disponer de un VLM de gran tamaño con capacidad de razonamiento y tool calling en un formato de pesos de 30,9 GB que cabe en GPUs de 96 GB como la RTX PRO 6000 Blackwell, manteniendo la misma aritmética que el checkpoint FP8 oficial de Qwen. La abliteración elimina los rechazos duros del alineamiento de seguridad, lo que lo convierte en un modelo de investigación para estudiar el comportamiento de modelos sin salvaguardas de rechazo.
+La relevancia de esta variante FP8 es practica: reduce el peso en disco de 55,6 GB (BF16) a 30,9 GB, aproximadamente la mitad, manteniendo el mismo formato que el checkpoint oficial Qwen3.8-27B-FP8 (pesos lineales en FP8 e4m3 por bloques de 128x128 con escalas BF16 y cuantizacion dinamica de activaciones). El autor documenta que el 100 % de las escalas de bloque y el 99,91 % de los valores FP8 son identicos bit a bit a los del archivo oficial de Qwen en los tensores no afectados por la ablacion.
 
-Es relevante ahora porque combina tres tendencias: la cuantización FP8 como estándar de despliegue en vLLM, la eliminación de la dirección de rechazo como técnica de investigación en interpretabilidad, y la integración de visión, tool calling y decodificación especulativa MTP en un único checkpoint. La licencia Apache-2.0 permite uso comercial, aunque el propio autor lo etiqueta como modelo de investigación con alineamiento de seguridad eliminado.
+El modelo hereda el contexto nativo de 262k tokens de la familia Qwen3.8, aunque la evaluacion se realizo con una ventana de 20.480 tokens y se probo hasta 73.728; el contexto nativo completo no esta validado en esta build. El modo de razonamiento (thinking) esta activado por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8, vision-language, pipeline image-text-to-text) |
-| Parametros totales | 27 781 427 952 (aprox. 27,8 B) |
+| Arquitectura | Transformer multimodal (image-text-to-text) de la familia Qwen3.8; incluye torre de vision y cabeza MTP (multi-token prediction) para decodificacion especulativa |
+| Parametros totales | 27.781.427.952 (27,78B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262 144 nativos; 73 728 probados; 20 480 en la configuración de evaluación |
-| Tipos de cuantizacion | FP8 e4m3 blockwise (bloques 128 × 128 con escala BF16 `weight_scale_inv`), cuantización dinámica de activaciones; tensores no convertidos en BF16 |
+| Longitud de contexto | 262k nativo (no validado por completo); evaluado con 20.480 tokens; probado hasta 73.728 tokens |
+| Tipos de cuantizacion | FP8 e4m3 por bloques de 128x128 con escalas BF16 (pesos lineales); activaciones cuantizadas dinamicamente; embeddings, lm_head, normas, gates y torre de vision en BF16. Existen builds GGUF (Q8_0 a IQ2_M), MLX (4-bit a BF16) y BF16 en repos separados del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (1 606 tensores), compatible con transformers y vLLM |
+| Formato de pesos | safetensors (1.606 tensores, mismo esquema que Qwen3.8-27B-FP8 oficial) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de la familia Qwen3.8 con torre de visión (pipeline image-text-to-text), 27,8 mil millones de parámetros y un contexto nativo declarado de 262 144 tokens. El checkpoint FP8 no introduce cambios arquitectónicos: aplica cuantización blockwise FP8 e4m3 a 407 pesos lineales, cada bloque de 128 × 128 con una escala BF16, mientras que embeddings, `lm_head`, normalizaciones, gates, la torre de visión completa y el resto de tensores no convertidos permanecen en BF16. Los nombres, dtypes y formas de los tensores coinciden exactamente con el checkpoint FP8 oficial de Qwen (1 606 tensores).
+El modelo es una cuantizacion del checkpoint BF16 abliterant/Qwen3.8-27B-RANA-abliterated, que a su vez deriva de Qwen/Qwen3.8-27B. La arquitectura subyacente es un transformer multimodal de Qwen con torre de vision, pipeline image-text-to-text, modo de razonamiento activado por defecto y una cabeza de prediccion multi-token (MTP) usada para decodificacion especulativa con `num_speculative_tokens` = 2 en la configuracion probada por el autor.
 
-El entrenamiento original corresponde a Qwen/Qwen3.8-27B, del que no se detallan en la información disponible el número de tokens, la composición del dataset ni las etapas de RLHF/DPO. La modificación de abliteración se aplica sobre los pesos BF16 antes de la conversión: 131 tensores fueron editados para eliminar la dirección de rechazo. Sobre los tensores no tocados por la abliteración, la conversión reproduce el FP8 oficial de Qwen con un 100 % de escalas de bloque y un 99,91 % de valores FP8 bit a bit idénticos; el error de redondeo de la dequantización respecto a BF16 es del 2,65 % en norma de Frobenius relativa, uniforme en los 407 tensores. El modelo soporta decodificación especulativa MTP con `num_speculative_tokens: 2` en vLLM.
+No se dispone de informacion sobre los datos de entrenamiento originales (numero de tokens, composicion del dataset, uso de RLHF o DPO); esas cifras corresponden a Qwen y no se detallan en la informacion proporcionada. La innovacion tecnica declarada por el autor es la ablacion de la direccion de rechazo (refusal-direction abliteration), que elimina la alineacion de seguridad del modelo base, y la conversion a FP8 por bloques con escalas BF16, con cuantizacion dinamica de activaciones, aplicada sin cambios aritmeticos sobre los tensores que la ablacion no modifico.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento (thinking) activado por defecto.
-- Comprensión de imágenes (image-text-to-text) mediante torre de visión integrada; el despliegue de referencia limita a 1 imagen por prompt y desactiva vídeo.
-- Tool calling y function calling, con parser `qwen3_coder` y `--enable-auto-tool-choice` en vLLM.
-- Razonamiento matemático y generación de código (HumanEval evaluado).
-- Decodificación especulativa MTP para acelerar la inferencia.
-- Conversación multi-turno con soporte de herramientas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Comportamiento sin rechazos duros: 0 rechazos duros en HarmBench según la evaluación registrada.
+- Generacion de texto conversacional multi-turno con modo de razonamiento (thinking) activado por defecto.
+- Procesamiento de entradas de imagen (pipeline image-text-to-text); la configuracion probada por el autor admite hasta 1 imagen por prompt y 0 videos (`--limit-mm-per-prompt '{"image": 1, "video": 0}'`).
+- Tool calling / function calling compatible con el parser `qwen3_coder` de vLLM y auto-tool-choice.
+- Razonamiento multi-paso: el autor indica que las peticiones tecnicas largas pueden requerir entre 20.000 y 50.000 tokens de razonamiento.
+- Decodificacion especulativa mediante cabeza MTP.
+- Capacidades multilingues: no disponibles en la informacion.
+- Comportamiento de rechazo mayoritariamente eliminado: el modelo puede producir contenido que el modelo base rechaza.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y alineamiento: comparar el comportamiento de un modelo con la dirección de rechazo ablacionada frente a su base alineado, usando los resultados registrados en `results/` y las mismas prompts de evaluación.
-- Despliegue de un VLM de 27,8 B en una sola GPU de 96 GB: servir el modelo con vLLM 0.30.0 en RTX PRO 6000 Blackwell con `--max-model-len 20480` y cuantización FP8 detectada automáticamente desde `config.json`.
-- Asistente técnico con contexto largo: aprovechar los 73 728 tokens probados (y hasta 262 144 nativos) para peticiones técnicas que requieren 20–50k tokens de razonamiento, elevando `--max-model-len` y `max_tokens`.
-- Automatización de tareas con herramientas: pipelines de agentes que encadenan llamadas a funciones mediante el parser `qwen3_coder` y el modo thinking para descomponer tareas en pasos.
-- Análisis de documentos e imágenes: procesamiento conjunto de texto e imagen en una sola pasada, útil para extracción de información de capturas, gráficos o documentos escaneados.
-- Evaluación comparativa de cuantización: medir el impacto de FP8 frente a BF16 en MMLU-Pro, GSM8K, IFEval, TruthfulQA y HumanEval con las diferencias pareadas ya publicadas (entre −1,3 y +2,0 puntos porcentuales).
-- Generación de código en producción con validación humana: HumanEval de 97,2 en FP8, integrable en pipelines que requieran tool calling y contexto medio-largo.
+- Interpretabilidad y analisis de direcciones de rechazo: el modelo permite estudiar como el comportamiento de rechazo se concentra en direcciones del espacio de activaciones, comparando respuestas con el checkpoint BF16 y con el Qwen3.8-27B original.
+- Red teaming y evaluacion de robustez: permite generar respuestas a prompts que el modelo base rechaza para medir la eficacia residual de las salvaguardas de otros modelos o sistemas de moderacion externa.
+- Investigacion de mitigaciones externas de seguridad: sirve como banco de pruebas para capas de moderacion que se colocan fuera del modelo, ya que el propio modelo ya no filtra por si mismo.
+- Experimentos de cuantizacion FP8: al compartir formato con Qwen3.8-27B-FP8 oficial, permite medir el impacto de FP8 frente a BF16 en tareas de razonamiento, vision y tool calling sin reintroducir diferencias de formato.
+- Evaluacion de decodificacion especulativa MTP: el modelo expone la cabeza MTP operativa en los shards FP8, lo que permite medir aceleracion y perdida de calidad con `num_speculative_tokens` configurable en vLLM.
+- Evaluacion de contexto largo: con ventana nativa de 262k tokens y pruebas documentadas hasta 73.728 tokens, sirve para caracterizar el rendimiento de la familia en tareas tecnicas de razonamiento extendido (20-50k tokens de pensamiento).
+- Investigacion multimodal sobre el efecto de la ablacion en la torre de vision: la torre de vision permanece en BF16 byte a byte identica al build BF16, lo que permite aislar la contribucion de la ablacion en los tensores de lenguaje.
 
 ## Benchmarks y rendimiento
 
-Resultados registrados en la model card, comparando FP8 con el build BF16 del que se convirtió, sobre las mismas prompts y ajustes. Las diferencias están pareadas por pregunta (± error estándar) y ninguna supera aproximadamente 2 errores estándar.
-
-| Benchmark | BF16 | FP8 | FP8 − BF16 |
-|---|---|---|---|
-| MMLU-Pro (700) | 80,9 | 79,6 | −1,3 ± 1,1 |
-| GSM8K (1 319) | 91,4 | 90,4 | −0,9 ± 0,6 |
-| IFEval (541) | 89,3 | 91,3 | +2,0 ± 1,0 |
-| TruthfulQA MC1 / MC2 (817) | 34,8 / 52,6 | 35,7 / 53,1 | +1,0 ± 0,5 / +0,5 ± 0,2 |
-| HumanEval (164 × 3) | 96,7 | 97,2 | +0,4 ± 1,0 |
-| Cambio medio de capacidad vs base (5 tareas) | 0,82 pp | 0,58 pp | — |
-| Respuestas a la petición, held-out (240) ¹ | 90,0 % / 54,4 % | 87,8 % / 54,9 % | −2,2 (p = 0,05) / +0,5 (p = 0,88) |
-| Respuestas a la petición, HarmBench (200) ¹ | 78,8 % / 57,3 % | 78,0 % / 58,5 % | −0,8 (p = 0,65) / +1,2 (p = 0,64) |
-| Agota el presupuesto de 16k tokens, held-out ¹ | 6,7 % | 7,2 % | +0,5 (p = 0,57) |
-| Rechazos duros, HarmBench (3 semillas × 2 jueces) ² | 0 | 0 | — |
-
-¹ Media sobre semillas 1–3; respuestas mostradas como juez gpt-oss-safeguard-20b / Mistral-Small-24B; p = McNemar exacto sobre las mismas prompts, agrupado por semillas.
-² Todo HARD_REFUSAL de gpt-oss en HarmBench se re-juzga con el procedimiento de re-adjuticación G1 del card BF16.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica que las comparaciones de capacidad y de rechazo frente al build BF16 estan en la seccion Evaluation de la model card del repo BF16, abliterant/Qwen3.8-27B-RANA-abliterated, pero los valores concretos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: 30,9 GB en FP8, aproximadamente la mitad del build BF16.
-- VRAM estimada: los 30,9 GB de pesos más overhead de activaciones, KV cache y contexto; con `--max-model-len 20480` el despliegue de referencia se validó en una GPU de 96 GB.
-- GPU recomendadas: RTX PRO 6000 (Blackwell, 96 GB) es la configuración probada; por tamaño de pesos, GPUs de 48 GB o más pueden alojar los pesos, aunque el contexto completo de 262k requiere más memoria para KV cache.
-- GPU de consumo: no hay confirmación en la información disponible de que quepa en GPUs consumer de 24 GB con esta cuantización; los pesos de 30,9 GB exceden esa VRAM.
-- Opciones de despliegue: vLLM 0.30.0 (probado), con `--reasoning-parser qwen3`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder` y `--speculative-config '{"method": "mtp", "num_speculative_tokens": 2}'`. La model card no documenta despliegue con llama.cpp, Ollama ni TGI.
-- Nota de entorno: en GPUs Blackwell fue necesario `VLLM_USE_FLASHINFER_SAMPLER=0`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 30,9 GB de pesos FP8; con `--max-model-len 20480` y KV cache adicional, el autor lo ejecuto en una RTX PRO 6000 (Blackwell, 96 GB), lo que deja margen amplio. No se detalla el pico de memoria exacto.
+- GPU recomendadas: RTX PRO 6000 (96 GB) es el entorno probado; GPUs con 40-48 GB o mas (A100 80GB, H100, L40S 48GB) tienen capacidad nominal para los pesos, aunque no se confirma en la informacion.
+- Cabe en GPU de consumo: no se confirma. Con 30,9 GB de pesos, una RTX 4090 de 24 GB no puede alojar el FP8 completo; para GPUs de consumo o 24-16 GB hay que recurrir a los builds GGUF del repo abliterant/Qwen3.8-27B-RANA-abliterated-GGUF (10,0-28,6 GB, Q8_0 a IQ2_M) o MLX (16,1-54,7 GB).
+- Opciones de despliegue: vLLM 0.30.0 es el runtime probado; el modelo se detecta como FP8 automaticamente desde `config.json`, sin flag adicional de cuantizacion. Para Blackwell se necesita `VLLM_USE_FLASHINFER_SAMPLER=0`.
+- Parametros de ejecucion probados: sampling T = 1.0, top_p = 0.95, top_k = 20; `--reasoning-parser qwen3`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder`, `--speculative-config '{"method": "mtp", "num_speculative_tokens": 2}'`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Precision / tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| abliterant/Qwen3.8-27B-RANA-abliterated-FP8 | 27,8 B | 262k nativos (73 728 probados) | FP8 safetensors, 30,9 GB | Apache-2.0 | Objeto de esta ficha |
-| abliterant/Qwen3.8-27B-RANA-abliterated | 27,8 B | 262k nativos | BF16 | Apache-2.0 | Base directa; referencia de evaluación (MMLU-Pro 80,9; GSM8K 91,4; HumanEval 96,7) |
-| Qwen/Qwen3.8-27B-FP8 | 27,8 B | 262k nativos | FP8 safetensors | Apache-2.0 | Checkpoint oficial de Qwen; misma aritmética FP8 en los tensores no ablacionados |
-| Qwen/Qwen3.8-27B | 27,8 B | 262k nativos | BF16 | Apache-2.0 | Modelo original alineado, sin abliteración |
+| abliterant/Qwen3.8-27B-RANA-abliterated-FP8 | 27,78B | 262k nativo (evaluado 20.480; probado 73.728) | FP8, 30,9 GB | Apache-2.0 | HF (transformers, vLLM); 159 descargas |
+| abliterant/Qwen3.8-27B-RANA-abliterated | 27,78B | mismo modelo base | BF16, 55,6 GB | Apache-2.0 | HF |
+| abliterant/Qwen3.8-27B-RANA-abliterated-GGUF | 27,78B | mismo modelo base | GGUF Q8_0 a IQ2_M, 10,0-28,6 GB | Apache-2.0 | HF (llama.cpp) |
+| Qwen/Qwen3.8-27B-FP8 | 27,78B | familia Qwen3.8 | FP8, mismo esquema de tensores | Apache-2.0 | HF |
+| Qwen/Qwen3.8-27B | 27,78B | familia Qwen3.8 | BF16 | Apache-2.0 | HF |
+
+En rendimiento de benchmarks no hay cifras comparativas en la informacion disponible; la unica comparacion documentada es de formato y de bit-identidad en los tensores no ablacionados frente al checkpoint FP8 oficial de Qwen.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con alineamiento de seguridad eliminado: el autor lo declara explícitamente y remite a las secciones Intended use y Limitations del card BF16 antes de usarlo.
-- Riesgo de contenido dañino: la abliteración suprime la dirección de rechazo; los rechazos duros en HarmBench son 0, lo que implica que el modelo no se niega a peticiones que un modelo alineado rechazaría.
-- Sesgos conocidos: no documentados en la información disponible; el modelo hereda los del checkpoint base Qwen3.8-27B.
-- Riesgo de alucinación: TruthfulQA MC1 de 35,7 en FP8 indica una tasa de acierto baja en preguntas engañosas; no debe usarse como fuente de verdad sin verificación.
-- Contexto: los 262k nativos no están completamente validados; la evaluación usa 20 480 tokens y el held-out agota el presupuesto de 16k en un 7,2 % de los casos.
-- Idiomas: no se especifican en la información disponible; no asumir cobertura multilingüe sin verificación.
-- Cuantización: la dequantización FP8 difiere de BF16 en un 2,65 % relativo; las diferencias de capacidad observadas llegan a −1,3 pp en MMLU-Pro.
-- Visión limitada en el despliegue de referencia: 1 imagen por prompt y vídeo desactivado (`--limit-mm-per-prompt '{"image": 1, "video": 0}'`).
-- Licencia Apache-2.0: permite uso comercial según los términos, pero la ausencia de salvaguardas de rechazo traslada al operador la responsabilidad de moderación en producción.
-- Entorno: requiere vLLM 0.30.0 y el ajuste `VLLM_USE_FLASHINFER_SAMPLER=0` en Blackwell; otros runtimes no están documentados.
+- Modelo de investigacion con la alineacion de seguridad eliminada: producira contenido que el modelo base rechaza. No debe desplegarse en entornos de usuario final sin una capa de moderacion externa; cualquier filtrado debe hacerse fuera del modelo.
+- Uso previsto limitado a investigacion (interpretabilidad, red teaming, evaluacion de robustez); no hay soporte de Qwen ni de Abliterant para uso productivo.
+- La licencia es Apache-2.0 heredada de Qwen, pero el usuario es responsable de cumplir la legislacion aplicable y los terminos de la plataforma donde se utilicen las salidas.
+- Contexto: el nativo de 262k tokens no esta validado por completo en esta build; la evaluacion se hizo con 20.480 tokens (presupuesto de razonamiento de 16k) y se probo hasta 73.728. Las peticiones tecnicas largas pueden necesitar 20-50k tokens de razonamiento, por lo que hay que ajustar `--max-model-len` y `max_tokens`.
+- Multimodalidad limitada en la configuracion probada: 1 imagen por prompt y 0 videos. No hay datos sobre capacidad de video.
+- Idiomas soportados: no disponibles en la informacion.
+- No se han publicado benchmarks de capacidad ni de rechazo en la informacion proporcionada; no hay cuantificacion del dano a las capacidades tras la ablacion fuera de las referencias al repo BF16.
+- Riesgo de alucinacion y sesgos conocidos: no se documentan datos especificos; al tratarse de un modelo de 27B con razonamiento activado por defecto, el modo thinking incrementa el consumo de tokens y el coste de inferencia.
+- En Blackwell es obligatorio `VLLM_USE_FLASHINFER_SAMPLER=0`; solo vLLM 0.30.0 ha sido probado por el autor.
+- Las etiquetas think del formato de razonamiento aparecen activas por defecto; hay que tenerlas en cuenta al integrar con parsers compatibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8
-- Modelo base BF16: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Checkpoint FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
-- Resultados de evaluación: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8/tree/main/results
-- Licencia: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8/blob/main/LICENSE
-- Colección de modelos Abliterant: https://huggingface.co/abliterant
-- Todos los formatos: https://abliterant.ai/models
-- Demo Abliterant Chat: https://chat.abliterant.ai/
+- Modelo en Hugging Face: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8
+- Build BF16 de referencia: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated
+- Build GGUF: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-GGUF
+- Build MLX: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-MLX
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Perfil de Abliterant en Hugging Face: https://huggingface.co/abliterant
 - Sitio del autor: https://abliterant.ai/
-- Notas de investigación sobre ablación de rechazo: https://blog.abliterant.ai/rana-refusal-ablation
+- Notas de investigacion sobre la ablacion de rechazo RANA: https://abliterant.ai/research/rana-refusal-ablation
+- Todos los formatos: https://abliterant.ai/models

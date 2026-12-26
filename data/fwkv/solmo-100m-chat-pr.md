@@ -2,91 +2,103 @@
 
 ## Resumen
 
-SoLMo-100M-Chat-PR es un modelo de generacion de texto conversacional de aproximadamente 100 millones de parametros (99.617.792 segun los metadatos del Hub), publicado por el usuario FWKV. Se trata de un ajuste fino (finetune) del modelo base FWKV/SoLMo-100M-PR, orientado a tareas de chat mediante el formato de mensajes con roles system/user/assistant, tal como muestra el ejemplo de uso con `pipeline` de transformers.
+SoLMo-100M-Chat-PR es un modelo de lenguaje de aproximadamente 100 millones de parametros (99.617.792 segun los metadatos del Hub) desarrollado por FWKV / FlameF0X, presentado como una version pre-release de la variante conversacional de su modelo base SoLMo-100M-PR. El nombre corresponde a las siglas de "Smol Language Model" y, segun el autor, no guarda relacion con Olmo, Ai2, RWKV, BlinkDL ni otros proyectos. La model card advierte explicitamente de que la nomenclatura es fruto de su falta de habilidad para elegir nombres, y aclara que no existe vinculacion con terceros.
 
-El modelo emplea una arquitectura propia identificada con el tag `solmo` y requiere `trust_remote_code=True` para cargarse, lo que indica que incluye codigo personalizado no integrado en la libreria transformers estandar. Su tamano reducido (repo de 0,4 GB en safetensors) lo situa en la categoria de modelos ligeros desplegables en hardware de consumo, aunque la informacion publicada sobre arquitectura interna, datos de entrenamiento y rendimiento es muy limitada.
+El modelo es bilingue (ingles y rumano), esta construido con la libreria `transformers` y requiere `trust_remote_code=True`, lo que indica que usa codigo de modelado personalizado (`custom_code`). Ha sido afinado a partir de FWKV/SoLMo-100M-PR mediante instrucciones conversacionales. Su relevancia actual es limitada pero practica para quienes trabajan en modelos pequenos experimentales: permite probar pipelines de generacion de texto y chat con un footprint minimo (repo de 0,4 GB) y licencia Apache 2.0.
 
-Es relevante como ejemplo de modelo conversacional pequeno de codigo abierto, pero su escasa documentacion, la ausencia de licencia explicita y el nulo historial de descargas lo convierten en una opcion que requiere evaluacion cuidadosa antes de cualquier uso en produccion.
+Con todo, el propio autor reconoce que el modelo esta infraentrenado y que su capacidad de chat y de seguimiento de instrucciones es debil. Las metricas publicadas (ARC, HellaSwag, PIQA) se sitúan cerca de niveles aleatorios en varias tareas, por lo que debe tratarse como un experimento de investigacion y no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tag `solmo`, codigo personalizado con `trust_remote_code`); detalles internos no disponibles |
-| Parametros totales | 99.617.792 (~100M) |
+| Arquitectura | Transformer con codigo personalizado (`custom_code` en `transformers`); detalles internos no disponibles |
+| Parametros totales | 99.617.792 (aproximadamente 100M) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion a GGUF/4-bit no publicada) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Modelo base | FWKV/SoLMo-100M-PR |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Tamano del repo | 0,4 GB |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precision completa) |
+| Idiomas soportados | Ingles y rumano |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura mas alla de los tags (`solmo`, `custom_code`, `transformers`). El uso obligatorio de `trust_remote_code=True` sugiere una implementacion de transformer propia registrada bajo el nombre `solmo`, pero no se documentan numero de capas, dimensiones ocultas, mecanismo de atencion ni tipo de tokenizador.
+La arquitectura es un transformer de aproximadamente 100M de parametros con implementacion propia dentro de `transformers`, lo que obliga a declarar `trust_remote_code=True` al cargarlo. No se publican en la model card ni el numero de capas, ni cabezas de atencion, ni la dimension del hidden state, ni la longitud maxima de contexto, ni detalles sobre tecnicas de atencion (por ejemplo, si emplea RoPE, GQA o atencion lineal). Tampoco se indica si el modelo usa admiten etiquetas think o modes de razonamiento.
 
-Tampoco hay informacion sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) o si el ajuste conversacional se realizo sobre el checkpoint FWKV/SoLMo-100M-PR con datos de dialogo. Todo ello debe considerarse no disponible.
+Respecto al entrenamiento, la informacion disponible es minima: se sabe que FWKV/SoLMo-100M-Chat-PR es un finetune conversacional de FWKV/SoLMo-100M-PR, y que fue creado el 23 de diciembre de 2026 con la revision interna "23122026". No se documentan volumen de tokens de preentrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT sobre datos de chat. El autor responsabiliza explicitamente al "undertraining" de la debilidad actual en el seguimiento de instrucciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de mensajes con roles system, user y assistant (segun el ejemplo de la model card).
-- Soporte opcional de prompt de sistema (el autor indica que puede omitirse).
-- Generacion de texto autoregresiva mediante el pipeline `text-generation` de transformers.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion publicada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
-- Modo thinking, audio u otras capacidades especiales: no disponibles.
+- Generacion de texto autoregresiva, con soporte de rol `system` opcional en el template de chat.
+- Conversacion de varios turnos en un sentido basico, aunque el autor advierte de que el rendimiento de chat y de seguimiento de instrucciones es debil.
+- Bilinguismo limitado a ingles y rumano.
+- Compatible con la API `pipeline("text-generation", ...)` de `transformers`.
+- No se documentan capacidades de tool calling, function calling, agentes, multi-step reasoning, vision, audio ni math especificas.
+- No se documenta un modo de razonamiento explicito ni etiquetas think.
+- Ejecutable en entornos con recursos limitados, incluida demo oficial en CPU y en ZeroGPU.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots: el modelo puede cargarse con `pipeline("text-generation")` y el formato de mensajes con roles, lo que permite montar un asistente conversacional basico en minutos para pruebas de concepto.
-- Experimentacion educativa con transformers: su tamano de ~100M parametros y su codigo personalizado lo hacen adecuado para estudiar como se implementa y registra una arquitectura propia en el Hub.
-- Evaluacion de modelos ligeros en hardware de consumo: al ocupar 0,4 GB en safetensors, puede ejecutarse en GPU de gama media o incluso en CPU para medir latencia y calidad en entornos sin recursos.
-- Generacion de respuestas en aplicaciones de bajo coste: para tareas de dialogo simples donde no se requiera alta precision, el modelo ofrece una alternativa de inferencia barata.
-- Base para experimentos de ajuste fino: al ser un finetune de FWKV/SoLMo-100M-PR, puede servir como punto de partida para probar tecnicas de SFT o DPO en modelos pequenos.
-- Benchmarking interno de pipelines de inferencia: util para comparar throughput entre vLLM, llama.cpp o transformers en modelos de ~100M parametros antes de escalar a modelos mayores.
+- Demostraciones docentes en el aula sobre como funciona un pipeline de `transformers`: por su tamano (0,4 GB en safetensors) y la API de pipeline, sirve para explicar chat, tokenizacion y generacion en un portatil.
+- Experimentos de investigacion sobre modelos pequenos bilingues (ingles-rumano): util para comparar tecnicas de SFT con modelos de ~100M antes de escalar a modelos mayores.
+- Prototipado rapido de interfaces de chat: mediante Gradio u Ollama (si se convierte a GGUF) permite validar UX y flujos de conversacion sin coste de inferencia, aunque las respuestas no son fiables.
+- Evaluacion de pipelines de evaluacion (lm-evaluation-harness): el autor publica metricas en ARC, HellaSwag y PIQA, por lo que puede usarse como caso de prueba de la propia matica de evaluacion en modelos diminutos.
+- Generacion de texto creativo en rumano/ingles como baseline para estudios de sesgos y calidad en modelos de 100M, sin que los resultados deban publicarse como produccion.
+- Inferencia en CPU para entornos sin GPU con pocos recursos (servidores embebidos, demos reproducibles), aprovechando el repo de 0,4 GB y los Spaces oficiales con CPU.
+- Pruebas de integracion de codigo personalizado (`trust_remote_code`) en equipos de MLOps: sirve como caso de estudio para evaluar procesos de carga segura de modelos no estandar en la libreria `transformers`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados por el autor en la model card son los siguientes (evaluacion de 0-shot, filtro `none`, version 1):
+
+| Tarea | Metrica | Valor | Error estandar |
+|---|---|---|---|
+| arc_challenge | acc | 0,1937 | ± 0,0115 |
+| arc_challenge | acc_norm | 0,2287 | ± 0,0123 |
+| arc_easy | acc | 0,3270 | ± 0,0096 |
+| arc_easy | acc_norm | 0,3295 | ± 0,0096 |
+| hellaswag | acc | 0,2648 | ± 0,0044 |
+| hellaswag | acc_norm | 0,2580 | ± 0,0044 |
+| piqa | acc | 0,5816 | ± 0,0115 |
+| piqa | acc_norm | 0,5675 | ± 0,0116 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks en la informacion disponible. Los valores anteriores corresponden al modelo base heredado (o a la version pre-release en evaluacion); no se proporcionan tablas comparativas con otros modelos de tamano similar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 (100M parametros x 4 bytes) y alrededor de 0,2 GB en fp16/bf16, mas el overhead de activaciones y del codigo personalizado.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tambien es viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en GPUs integradas.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada. vLLM, llama.cpp, Ollama o TGI no estan confirmados debido al codigo personalizado y a la ausencia de pesos GGUF publicados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precision completa (≈100M de parametros, safetensors): aproximadamente 0,4-0,6 GB de memoria, mas el overhead de pesos intermedios y KV cache; el repo ocupa 0,4 GB.
+- En cuantizacion a 8 bits o 4 bits, el modelo cabe con holgura en cualquier GPU consumer (por ejemplo, RTX 3060 de 6 GB, RTX 4060 de 8 GB, RTX 4090 de 24 GB) y tambien en CPUs modernas.
+- GPU recomendadas: por su tamano es indiferente; en un A100/H100 se ejecutaria con latencia muy baja, aunque el cuello de botella real es la calidad del modelo y no el hardware.
+- GPU consumer: si cabe, en practicamente todas las del mercado, y tambien en entornos sin GPU.
+- Opciones de despliegue: `transformers` con `pipeline(..., trust_remote_code=True)` y Spaces de Hugging Face (ZeroGPU y CPU); no se documentan soportes oficiales de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SoLMo-100M-Chat-PR | ~100M | no disponible | no disponible | Hugging Face (0 descargas) | Codigo personalizado, `trust_remote_code` |
-| Qwen2.5-0.5B-Instruct | ~500M | 32K | Apache 2.0 | Hugging Face, ampliamente usado | Documentacion completa y benchmarks publicados |
-| SmolLM2-135M-Instruct | ~135M | 8K | Apache 2.0 | Hugging Face | Modelo pequeno con model card detallada |
-| TinyLlama-1.1B-Chat | ~1.1B | 2K | Apache 2.0 | Hugging Face | Mayor tamano, ecosistema maduro |
+No se han encontrado en la informacion disponible terminos de comparacion con modelos equivalentes de 100M y bilingues ingles-rumano. A modo de referencia cualitativa, sin datos verificados en el material proporcionado:
 
-La comparativa se basa en el tamano y la categoria (modelos conversacionales pequenos). SoLMo-100M-Chat-PR carece de licencia, benchmarks y documentacion de arquitectura, lo que dificulta una comparacion tecnica rigurosa con las alternativas citadas.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SoLMo-100M-Chat-PR | 99,6M | no disponible | en, ro | Apache 2.0 | Hugging Face |
+| Alternativas de ~100M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifican condiciones de uso comercial ni restricciones, lo que supone un riesgo legal para cualquier despliegue en produccion.
-- Idiomas no declarados: no hay garantia de soporte multilingue ni de calidad en castellano.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en razonamiento, codigo o matematicas.
-- Riesgo de alucinacion elevado: en modelos de ~100M parametros sin datos de alineacion documentados, la generacion de contenido falso es frecuente.
-- Contexto no documentado: se desconoce la ventana maxima, lo que complica el diseno de aplicaciones multi-turno.
-- Requiere `trust_remote_code=True`: ejecutar codigo arbitrario del autor del modelo implica un riesgo de seguridad que debe evaluarse antes de cargarlo.
-- Historial nulo en el Hub (0 descargas, 1 like): no hay comunidad ni validacion externa que respalde su uso.
-- Sin informacion sobre sesgos: no se documentan sesgos conocidos ni procesos de mitigacion.
+- Modelo infraentrenado segun admit en el propio autor: el seguimiento de instrucciones y la calidad de chat son debiles; no es apto para uso en produccion sin una evaluacion exhaustiva.
+- Riesgo alto de alucinacion: los resultados en arc_challenge (0,19 acc) y hellaswag (0,26 acc_norm) estan cerca de niveles aleatorios, lo que indica escaso conocimiento de mundo.
+- La model card no documenta sesgos, pero un modelo de 100M en dos idiomas habra visto muy poco contenido y puede reflejar sesgos de su dataset no controlado.
+- Cobertura linguistica limitada a ingles y rumano; no hay soporte documentado para castellano.
+- Longitud de contexto no disponible: cualquier uso con conversaciones largas debe validarse experimentalmente.
+- Restricciones de codigo: requiere `trust_remote_code=True`, lo que implica ejecutar codigo no auditado del repositorio; advertencia relevante en entornos de MLOps seguros.
+- Licencia Apache 2.0 permite uso comercial con atribucion, pero la falta de metadata sobre datos de entrenamiento impide verificar el origen de los corpus.
+- La model card reitera que no existe relacion con Olmo (Ai2), RWKV ni BlinkDL, por si el nombre induce a confusion.
+- Revision etiquetada como "Pre-Release": la API y los pesos pueden cambiar sin aviso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FWKV/SoLMo-100M-Chat-PR
-- Modelo base: https://huggingface.co/FWKV/SoLMo-100M-PR
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo base: FWKV/SoLMo-100M-PR (referencia interna del modelo; no se proporciona URL directa en la informacion disponible)
+- Demo en ZeroGPU: https://huggingface.co/spaces/FlameF0X/SoLMo-Chat
+- Demo en CPU: https://huggingface.co/spaces/FlameF0X/SoLMo-Chat-cpu
+- Repositorio autor (Space principal): https://huggingface.co/FlameF0X
+- Paper: no disponible

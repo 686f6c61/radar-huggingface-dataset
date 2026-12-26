@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "fatvbn/tokurun-ai-v3-lor",
+  "slug": "fatvbn-tokurun-ai-v3-lor",
+  "author": "fatvbn",
+  "url": "https://huggingface.co/fatvbn/tokurun-ai-v3-lor",
+  "created_at": "2026-12-26T06:49:28.000Z",
+  "updated_at": "2026-12-26T06:58:00.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 139602808,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

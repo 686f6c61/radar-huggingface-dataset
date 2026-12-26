@@ -2,54 +2,52 @@
 
 ## Resumen
 
-EverWorld-Omni-1.0 es un modelo multimodal de generacion de video y audio sincronizados desarrollado por EverWorld, construido como un fine-tune del modelo base MiniMaxAI/MiniMax-H3. El modelo esta orientado a tareas de generacion conjunta de video y audio a partir de distintas modalidades de entrada: texto, imagen, imagen+texto e incluso referencias visuales, produciendo clips con pista de audio sincronizada.
+EverWorld-Omni-1.0 es un modelo generativo multimodal de 33.100 millones de parametros desarrollado por EverWorld, especializado en la generacion conjunta y sincronizada de video (24 fps) y audio estereo (32 kHz) a partir de multiples condiciones de entrada. Se trata de un ajuste fino (finetune) del modelo MiniMax-H3 de MiniMaxAI, orientado a una tarea que el autor denomina Compose2VA: combinar un fotograma inicial o un par de fotogramas clave con referencias de imagen, video o audio para "componer" una escena audiovisual coherente.
 
-Con aproximadamente 33.100 millones de parametros y un repositorio de 66,3 GB, el modelo se distribuye en formato safetensors bajo la libreria diffusers, integrandose mediante el pipeline `MiniMaxH3ModularPipeline`. Su relevancia actual radica en que cubre una familia amplia de tareas (text-to-video, image-to-video, image-text-to-video, text-to-audio-video, image-to-audio-video y reference-to-audio-video) en un unico checkpoint, lo que simplifica despliegues que antes requerian combinar modelos de video y de audio por separado.
+A diferencia de los modelos texto-a-video convencionales, EverWorld-Omni-1.0 acepta condicionamiento compuesto (COMPOSED2VA), lo que permite fijar tanto el primer como el ultimo fotograma y, ademas, inyectar referencias de personajes, voz u otros elementos. El modelo se distribuye en formato safetensors dentro de la libreria diffusers (pipeline MiniMaxH3ModularPipeline) y cuenta con variantes complementarias como una version Turbo de 6 pasos y una integracion para ComfyUI.
 
-El acceso al modelo esta restringido (gated) en Hugging Face y su licencia es la MiniMax-H3 Community License Agreement, por lo que su uso comercial requiere revisar los terminos del acuerdo. No se dispone de informacion publica sobre idiomas soportados, datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+Su relevancia actual radica en la generacion audiovisual sincronizada en un unico modelo de gran tamano, con soporte para flujos de produccion creativa (cine, videojuegos, publicidad) y una licencia comunitaria con restricciones geograficas relevantes para su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion multimodal para video y audio, basado en MiniMax-H3) |
+| Arquitectura | no disponible (modelo de difusion multimodal derivado de MiniMax-H3; pipeline MiniMaxH3ModularPipeline en diffusers) |
 | Parametros totales | 33.122.992.896 (~33,1 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (licencia "other" en el Hub) |
+| Licencia | minimax-h3-community-license-agreement (licencia comunitaria de MiniMax-H3, con territorio aplicable restringido) |
 | Formato de pesos | safetensors (libreria diffusers) |
 
 ## Arquitectura y entrenamiento
 
-EverWorld-Omni-1.0 es un fine-tune del modelo MiniMaxAI/MiniMax-H3, segun los metadatos del Hub (`base_model:finetune:MiniMaxAI/MiniMax-H3`). Se trata de un modelo de difusion multimodal que genera video y audio de forma sincronizada, distribuido a traves de la libreria diffusers con el pipeline `MiniMaxH3ModularPipeline`. Los tags del repositorio confirman las modalidades soportadas: text-to-video, image-to-video, image-text-to-video, text-to-audio-video, image-to-audio-video y reference-to-audio-video.
+EverWorld-Omni-1.0 es un ajuste fino del modelo base MiniMax-H3, un modelo generativo multimodal de 33,1 B de parametros. La model card no detalla la arquitectura interna (tipo de backbone, mecanismo de atencion o diseno del modulo de audio), por lo que este dato debe considerarse no disponible. El pipeline de inferencia declarado es `MiniMaxH3ModularPipeline` dentro de diffusers, lo que sugiere una arquitectura modular con componentes diferenciados para video y audio.
 
-No se ha publicado en la informacion disponible el detalle de la arquitectura interna (tipo de backbone, mecanismo de atencion, modulo de audio), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco hay informacion sobre innovaciones tecnicas especificas del fine-tune respecto al modelo base.
+El entrenamiento se realizo sobre el dataset EverWorld/EverWorld-Omni-1.0-MultiRef300, un conjunto de 300 pares de referencia orientado a condicionamiento multi-referencia. La model card no especifica el numero total de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es el paradigma Compose2VA / COMPOSED2VA, que permite combinar fotogramas clave (primero y ultimo) con referencias de imagen, video o audio en una misma generacion, manteniendo sincronizacion entre la pista de video a 24 fps y el audio estereo a 32 kHz.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de una imagen (image-to-video).
-- Generacion de video a partir de imagen y texto combinados (image-text-to-video).
-- Generacion conjunta de audio y video a partir de texto (text-to-audio-video).
-- Generacion conjunta de audio y video a partir de imagen (image-to-audio-video).
-- Generacion de audio y video a partir de una referencia visual (reference-to-audio-video).
-- Sincronizacion de audio y video en la salida (tag `synchronized-audio-video`).
-- Integracion con el ecosistema diffusers mediante `MiniMaxH3ModularPipeline`.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo generativo de video/audio).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de video a 24 fps con resoluciones configurables (el ejemplo de la model card usa 1344x768).
+- Generacion de audio estereo sincronizado a 32 kHz junto con el video, en una sola pasada.
+- Texto-a-video (text-to-video) e imagen-a-video (image-to-video).
+- Condicionamiento compuesto: imagen+texto a video (image-text-to-video), texto a audio-video, imagen a audio-video y referencia a audio-video.
+- Fijacion de primer fotograma y ultimo fotograma (keyframes) para controlar el inicio y el final de la escena.
+- Inyeccion de referencias de personaje (imagen) y de voz (audio) mediante marcadores como `<Picture 1>`, `<Picture 2>`, etc.
+- Soporte de generacion con 50 pasos (variante Base) y con 6 pasos (variante Turbo).
+- Integracion con ComfyUI mediante un nodo dedicado.
+- Capacidades multilingues: no disponible (los idiomas no estan declarados en los metadatos).
 
 ## Casos de uso
 
-- Generacion de clips publicitarios con audio: el modelo produce video y audio sincronizados a partir de una descripcion textual, lo que permite crear piezas cortas para redes sociales sin pipeline separado de video y locucion.
-- Prototipado rapido de escenas para cine o animacion: a partir de una imagen de referencia (reference-to-audio-video) se pueden generar variaciones animadas con sonido para validar storyboards antes de produccion.
-- Creacion de contenido educativo animado: usando image-text-to-video se puede partir de un diagrama o ilustracion y anadir movimiento y narracion sincronizada.
-- Generacion de fondos animados con ambiente sonoro: text-to-audio-video permite producir loops o clips de ambiente con audio integrado para videojuegos o presentaciones.
-- Marketing y demos de producto: image-to-audio-video facilita animar una foto de producto con una locucion o efecto sonoro, util para catalogos y anuncios.
-- Investigacion en generacion multimodal: el modelo sirve como base para estudiar sincronizacion audio-video y evaluar tecnicas de difusion multimodal sobre el backbone MiniMax-H3.
-- Creacion de contenido para redes sociales a partir de una sola imagen: image-to-video permite animar fotos fijas con movimiento plausible sin necesidad de texto detallado.
+- Produccion de cortometrajes y piezas publicitarias: el modelo permite fijar el primer y el ultimo fotograma de un plano y generar la transicion intermedia con audio sincronizado, lo que reduce el numero de iteraciones de montaje y facilita el control creativo sobre la continuidad de la escena.
+- Creacion de personajes consistentes en video: usando una imagen de referencia de personaje junto con el primer fotograma, el modelo puede "castear" al personaje en la escena y mantener su apariencia a lo largo del plano, algo util en series animadas o videojuegos.
+- Doblaje y clonacion de voz en escenas generadas: al aceptar una referencia de audio (`--ref audio:voice.wav`), el modelo puede generar video con una voz concreta, lo que sirve para prototipos de doblaje o narraciones personalizadas.
+- Generacion de videojuegos y cinemáticas: la combinacion de keyframes y referencias permite producir cinemáticas con audio integrado para prototipos de juego, reduciendo la dependencia de pipelines separados de video y audio.
+- Iteracion rapida en previsualizacion creativa: la variante Turbo de 6 pasos permite generar borradores rapidos de escenas para validar ideas antes de lanzar la generacion final con la variante Base de 50 pasos.
+- Flujos de trabajo en ComfyUI: la integracion con ComfyUI permite encadenar el modelo con otros nodos (por ejemplo, upscaling, edicion o composicion) dentro de un grafo de produccion visual, lo que facilita su adopcion por estudios pequenos.
+- Generacion de contenido audiovisual para redes: la capacidad de producir video y audio sincronizados en una sola pasada simplifica la creacion de clips cortos con sonido ambiental o musical.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +55,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de ~33,1 B de parametros en precision completa (fp16/bf16) requeriria del orden de 66 GB solo para pesos, mas memoria para activaciones y el pipeline de difusion; no se dispone de cifras oficiales del autor.
-- GPU recomendadas: no disponible. Por tamano de pesos, el despliegue en precision completa exige GPUs de clase数据中心 (A100 80 GB, H100 80 GB) o configuraciones multi-GPU; no hay confirmacion oficial.
-- Cabe en consumer GPU: no disponible. Con 33,1 B de parametros, no es esperable que quepa en GPUs de consumo (RTX 4090 24 GB) sin cuantizacion agresiva, y no se documentan tipos de cuantizacion soportados.
-- Opciones de despliegue: diffusers con el pipeline `MiniMaxH3ModularPipeline` (unica opcion documentada en la informacion disponible). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas no son el runtime habitual para modelos de difusion de video.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 33,1 B de parametros en safetensors y un repo de 66,4 GB, la inferencia en precision completa requiere del orden de 66 GB o mas de VRAM; la model card menciona la opcion `--cpu-offload`, lo que indica que el modelo puede ejecutarse con descarga parcial a CPU cuando la VRAM es insuficiente.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del modelo, se requiere hardware de gama alta (A100/H100 de 80 GB o configuraciones multi-GPU); no se confirma compatibilidad con GPUs de consumo.
+- Cabe en GPU de consumo: no disponible; el uso de `--cpu-offload` sugiere que no cabe de forma nativa en GPUs de consumo sin descarga a CPU.
+- Opciones de despliegue: diffusers (pipeline `MiniMaxH3ModularPipeline`), CLI `everworld-omni`, ComfyUI y la variante Turbo de 6 pasos. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base del que deriva:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EverWorld-Omni-1.0 | 33,1 B | no disponible | sin benchmarks publicados | MiniMax H3 Community License (territorio restringido) | Hugging Face, diffusers, ComfyUI |
+| MiniMax-H3 (modelo base) | no disponible | no disponible | no disponible | MiniMax H3 Community License | Hugging Face |
+| EverWorld-Omni-1.0-Turbo | no disponible | no disponible | no disponible (variante de 6 pasos) | MiniMax H3 Community License | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| EverWorld-Omni-1.0 | ~33,1 B | no disponible | MiniMax-H3 Community License | Gated en Hugging Face |
-| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la informacion disponible alternativas concretas de la misma categoria (generacion sincronizada de audio y video) con datos verificables para comparar.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia: MiniMax-H3 Community License Agreement; es imprescindible revisar los terminos antes de cualquier uso comercial, ya que puede imponer restricciones de atribucion, uso o redistribucion.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion visual o artefactos: no disponible en la informacion proporcionada; como modelo generativo de difusion, es esperable la presencia de artefactos, pero no hay documentacion oficial al respecto.
-- Limitaciones de contexto o idioma: no disponible; no se especifican idiomas soportados ni longitud de prompts admitida.
-- Datos de entrenamiento no publicados: no se conoce la composicion del dataset ni si hubo filtrado de contenido, lo que dificulta evaluar riesgos de sesgo o de generacion de contenido inapropiado.
-- Requisitos de hardware no documentados: el tamano de ~33,1 B y el repo de 66,3 GB implican necesidades de memoria elevadas que no estan cuantificadas oficialmente.
-- Madurez del modelo: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere una adopcion muy limitada y ausencia de validacion comunitaria.
-- No se documentan tipos de cuantizacion ni formatos alternativos (GGUF, etc.), lo que limita el despliegue en entornos con recursos reducidos.
+- Restriccion geografica de licencia: el territorio aplicable de la MiniMax H3 Community License excluye la Union Europea, el Reino Unido, la Republica de Corea y Estados Unidos. Al descargar los pesos, el usuario confirma que se encuentra en el territorio aplicable; esto impide su uso comercial en esos mercados.
+- Los pesos son un "Model Derivative" de MiniMax-H3, por lo que heredan las obligaciones de la licencia del modelo base y de su Acceptable Use Policy.
+- Riesgo de alucinacion y artefactos generativos: como modelo de difusion, puede producir contenido visual o auditivo incoherente, especialmente en escenas con multiples referencias o con audio complejo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto o idioma: no disponibles; los idiomas soportados no estan declarados.
+- Requisitos de hardware elevados: 33,1 B de parametros y 66,4 GB de repo implican infraestructura de gama alta; la opcion `--cpu-offload` mitiga parcialmente la falta de VRAM pero no elimina la necesidad de recursos.
+- Uso de referencias de audio: la model card advierte explicitamente de usar solo audio sobre el que se tenga permiso, lo que introduce una responsabilidad legal adicional para el usuario.
+- La model card distingue entre funcionalidades actuales y hoja de ruta; algunas capacidades mencionadas en el video de presentacion pueden no estar disponibles en la version actual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EverWorld/EverWorld-Omni-1.0
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: MiniMax-H3 Community License Agreement (referenciada en el Hub del modelo)
+- Modelo en Hugging Face: https://huggingface.co/EverWorld/EverWorld-Omni-1.0
+- Variante Turbo (6 pasos): https://huggingface.co/EverWorld/EverWorld-Omni-1.0-Turbo
+- Integracion ComfyUI: https://huggingface.co/EverWorld/EverWorld-Omni-1.0-ComfyUI
+- Explorador de evaluacion (archivo de 300 pares): https://huggingface.co/spaces/EverWorld/EverWorld-Omni-1.0-Evaluation-Explorer
+- Repositorio GitHub: https://github.com/everworld-games/EverWorld-Omni
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia: https://huggingface.co/EverWorld/EverWorld-Omni-1.0/blob/main/LICENSE
+- NOTICE: https://huggingface.co/EverWorld/EverWorld-Omni-1.0/blob/main/NOTICE
+- Dataset MultiRef300: https://huggingface.co/datasets/EverWorld/EverWorld-Omni-1.0-MultiRef300
+- Dataset MultiRef-Compass (referencias de ejemplo): https://huggingface.co/datasets/zxhhhhhh/MultiRef-Compass
+- Pelicula de presentacion (ingles): https://huggingface.co/EverWorld/EverWorld-Omni-1.0/resolve/main/assets/film-v3/omni.en.mp4
+- Pelicula de presentacion (chino): https://huggingface.co/EverWorld/EverWorld-Omni-1.0/resolve/main/assets/film-v3/omni.zh.mp4
+- Reproductor del proyecto: https://everworld.games/en/omni/#film

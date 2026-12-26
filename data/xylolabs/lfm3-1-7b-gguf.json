@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/LFM3-1.7B-GGUF",
   "created_at": "2026-12-06T15:43:04.000Z",
-  "updated_at": "2026-12-24T08:17:10.000Z",
+  "updated_at": "2026-12-26T04:30:04.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 32638,
+  "downloads_30d": 34111,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",

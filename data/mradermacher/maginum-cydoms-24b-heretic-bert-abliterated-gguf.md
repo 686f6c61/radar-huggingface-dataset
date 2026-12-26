@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF es la version cuantizada en formato GGUF del modelo hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated, un modelo de lenguaje conversacional de aproximadamente 23.570 millones de parametros derivado de un proceso de "abliteration" (eliminacion de mecanismos de rechazo) y entrenamiento con datasets etiquetados como "harmful" y "harmless". El autor de esta recopilacion de cuantizaciones es mradermacher, conocido por publicar versiones GGUF de modelos open source para su uso en entornos con llama.cpp y herramientas compatibles.
+Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF es la recopilación de cuantizaciones GGUF, publicada por mradermacher, del modelo base hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated. El modelo base es un transformer denso de aproximadamente 23.572 millones de parámetros, derivado de un modelo de 24B etiquetado como "heretic" y "abliterated", es decir, con las capas de rechazo parcialmente eliminadas mediante técnicas de abliteración y ajuste con conjuntos de datos semánticos de comportamiento dañino e inofensivo.
 
-El modelo base esta etiquetado con los terminos "heretic" y "abliterated", lo que indica que ha sido modificado para reducir las negativas de seguridad del modelo original, un enfoque que prioriza la utilidad sin restricciones sobre las salvaguardas alineadas. Se distribuye bajo licencia Apache 2.0 y esta orientado exclusivamente al idioma ingles.
+La relevancia de esta publicación reside en su formato: al estar distribuido en GGUF con un abanico de cuantizaciones que va de Q2_K (9,0 GB) a Q8_0 (25,2 GB), permite ejecutar un modelo de escala 24B en hardware de consumo mediante llama.cpp, Ollama o soluciones similares, sin necesidad de GPUs de centro de datos. El repositorio acumula 6617 descargas y se actualizó el 26 de diciembre de 2026.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~24B parametros en hardware de consumo gracias a las cuantizaciones GGUF disponibles (desde Q2_K de 9,0 GB hasta Q8_0), aunque con las advertencias importantes derivadas de su naturaleza "abliterated" y de la escasa documentacion tecnica disponible.
+El autor original de la cuantización es mradermacher, que mantiene además una variante con cuantizaciones ponderadas/imatrix en un repositorio separado. El modelo está orientado a inglés, se publica bajo licencia Apache 2.0 y su uso previsto es conversacional, aunque no se documentan detalles de arquitectura, contexto ni entrenamiento más allá de los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como transformers; probablemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 23.572.444.160 (~23,57B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (deducible del tamaño y de la naturaleza del modelo base; no detallada en la informacion disponible) |
+| Parametros totales | 23.572.444.160 (aprox. 23,57B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, x-f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo de 78,3 GB) |
+| Formato de pesos | GGUF (cuantizaciones derivadas del modelo base en formato transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base. Los metadatos indican que el modelo original se publico con la libreria `transformers`, lo que sugiere una arquitectura transformer convencional de tipo decoder-only, pero no se especifica el numero de capas, dimensiones ocultas, mecanismo de atencion ni longitud de contexto. El tamano de 23,57B parametros es coherente con un modelo denso de la familia de 24B.
+No se dispone de información detallada sobre la arquitectura interna del modelo base: la model card del repositorio GGUF es una plantilla estándar de mradermacher que únicamente indica que se trata de cuantizaciones estáticas del modelo hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated. Por el recuento de parámetros (23,57B) y la librería declarada (transformers), se trata con alta probabilidad de un transformer denso de escala 24B, pero no se confirman número de capas, dimensión oculta, cabezas de atención ni mecanismos de atención alternativos.
 
-El proceso de entrenamiento documentado en la model card se limita a la lista de datasets utilizados: `mlabonne/harmful_behaviors`, `mlabonne/harmless_alpaca`, `heretic-org/Semantic-Harmless` y `heretic-org/Semantic-Harmful`. Estos datasets sugieren un entrenamiento de tipo "abliteration" o "heretic" en el que se contrastan comportamientos daninos y benignos para eliminar o reducir los mecanismos de rechazo del modelo base. No se indica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Los metadatos del modelo base sí revelan parte del proceso de ajuste: figura como "heretic" y "abliterated", y los datasets asociados incluyen mlabonne/harmful_behaviors, mlabonne/harmless_alpaca, heretic-org/Semantic-Harmless y heretic-org/Semantic-Harmful. Estos conjuntos apuntan a un procedimiento de abliteración (eliminación de la dirección de rechazo en los pesos) combinado con ajuste sobre pares semánticos de respuestas dañinas e inofensivas, típico del ecosistema "heretic". No se documentan el número de tokens de entrenamiento, la composición del dataset base, ni si hubo RLHF o DPO. Tampoco se describe la existencia de decodificación especulativa ni otras innovaciones técnicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno (el modelo esta etiquetado como `conversational`).
-- Razonamiento general y generacion de codigo: capacidad esperable por el tamano y la naturaleza del modelo base, aunque no se documenta explicitamente.
-- Soporte de tool calling / function calling: no disponible en la documentacion.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Modo de razonamiento extendido (thinking mode): no documentado.
-- Vision, audio u otras modalidades: no disponibles.
-- Comportamiento "abliterated": el modelo ha sido modificado para reducir negativas de seguridad, lo que constituye su rasgo diferencial respecto al modelo base.
+- Generación de texto conversacional en inglés, heredada del modelo base de 24B.
+- Razonamiento y generación de código: capacidades esperables en un modelo de esta escala, aunque no están documentadas explícitamente en la información disponible.
+- Comportamiento "abliterated": el ajuste con los datasets harmful/harmless implicaría una menor tendencia a rechazar peticiones, si bien no se cuantifica este efecto.
+- Soporte de chat multi-turno: el modelo está etiquetado como conversacional y compatible con endpoints.
+- Idiomas: únicamente inglés declarado.
+- Tool calling / function calling: no disponible en la información.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la información.
+- Visión o audio: no disponible; no se declara ninguna modalidad adicional.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad en LLM: el modelo sirve como objeto de estudio para analizar como el proceso de abliteration afecta a los mecanismos de rechazo, comparando sus respuestas con las del modelo base no modificado.
-- Entornos de generacion creativa sin restricciones editoriales: escritura de ficcion, guiones o contenido narrativo donde el autor necesita un modelo que no aplique filtros de contenido, ejecutado localmente via GGUF en llama.cpp.
-- Evaluacion de tecnicas de cuantizacion: las multiples variantes GGUF (Q2_K a Q8_0) permiten comparar la perdida de calidad frente al modelo en precision completa, util para investigacion de compresion.
-- Prototipado de asistentes conversacionales en ingles en hardware de consumo: con la cuantizacion Q4_K_S (13,6 GB) el modelo puede ejecutarse en GPUs de 16-24 GB de VRAM, adecuado para pruebas de concepto locales.
-- Analisis de sesgos y comportamiento en condiciones controladas: investigadores que necesitan un modelo sin salvaguardas para estudiar la generacion de contenido danino en un entorno aislado y con fines de auditoria.
-- Despliegue en pipelines de inferencia local con llama.cpp u Ollama: al estar en formato GGUF, se integra en herramientas de inferencia local sin necesidad de infraestructura cloud, util para entornos con requisitos de privacidad.
+- Experimentación con modelos "abliterated" en entornos de investigación: el modelo permite estudiar el efecto de la abliteración sobre la tasa de rechazo y la calidad de respuesta, gracias a que dispone de cuantizaciones desde Q2_K hasta Q8_0 para comparar con el modelo original sin modificar.
+- Ejecución local en estación de trabajo con GPU de consumo: con Q4_K_M (14,4 GB) puede cargarse en una GPU de 24 GB, lo que permite prototipar un modelo de 24B conversacional sin depender de APIs externas.
+- Evaluación comparativa de cuantizaciones: las 12 variantes GGUF permiten medir el impacto de la cuantización en perplejidad y calidad de salida sobre el mismo modelo base, útil para decidir el compromiso tamaño/calidad en despliegues propios.
+- Servir como backend conversacional en aplicaciones de línea de comandos o asistentes locales mediante llama.cpp u Ollama, aprovechando el formato GGUF y la etiqueta endpoints_compatible.
+- Fine-tuning y destilación de investigación: el modelo en versión Q8_0 o x-f16 puede servir como profesor o base para experimentos de ajuste en inglés, aunque la licencia Apache 2.0 facilita la redistribución de derivados.
+- Pruebas de robustez y seguridad de red teaming: al proceder de un proceso de abliteración documentado con datasets dañinos/inofensivos, es un candidato natural para estudiar comportamientos problemáticos en modelos abiertos y diseñar mitigaciones, siempre en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K (~9,0 GB), Q3_K_S/M/L (~10-12 GB), Q4_K_S (~13,6 GB), Q4_K_M (~15 GB), Q5_K_S/M (~17-18 GB), Q6_K (~20 GB), Q8_0 (~25 GB), x-f16 (~48 GB). Los valores de Q3, Q5, Q6, Q8 y x-f16 son estimaciones basadas en el tamano tipico de estos formatos para un modelo de 23,57B parametros; solo Q2_K (9,0 GB) y Q4_K_S (13,6 GB) aparecen con tamano explicito en la model card.
-- GPU recomendadas: para Q4_K_S, GPU con 16-24 GB de VRAM (RTX 4080, RTX 4090, A5000). Para Q8_0, A100 40GB o H100. Para Q2_K, GPU de 12 GB (RTX 3060 12GB, RTX 4070).
-- Cabe en GPU de consumo: si, en configuraciones Q2_K a Q4_K_S con GPUs de 12-24 GB; las cuantizaciones superiores requieren GPUs profesionales o descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. No se indica compatibilidad con vLLM o TGI para el formato GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (GGUF, sin contar overhead del runtime): Q2_K ~9,0 GB; Q3_K_S ~10,5 GB; Q3_K_M ~11,6 GB; Q3_K_L ~12,5 GB; IQ4_XS ~13,0 GB; Q4_K_S ~13,6 GB; Q4_K_M ~14,4 GB; Q5_K_S ~16,4 GB; Q5_K_M ~16,9 GB; Q6_K ~19,4 GB; Q8_0 ~25,2 GB. Añadir entre 1 y 3 GB adicionales de VRAM para contexto KV y buffers.
+- GPU recomendadas: para Q8_0, GPU de 32 GB o superior (A100 40 GB, H100). Para Q6_K, GPU de 24 GB (RTX 4090, RTX 3090, A5000). Para Q4_K_M, GPU de 16-24 GB.
+- GPU de consumo: cabe en RTX 4090/3090 (24 GB) hasta Q6_K; en GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) en Q4_K_S/Q4_K_M con contexto moderado; en GPUs de 12 GB solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF nativo), LM Studio, text-generation-webui, koboldcpp; para el modelo base en transformers, vLLM o TGI si se dispone de hardware adecuado (no verificados con este modelo concreto).
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Renderimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF | 23,57B | no disponible | Apache 2.0 | GGUF (mradermacher) | Abliterated, solo ingles |
-| Modelo base hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated | 23,57B | no disponible | Apache 2.0 | transformers (pesos completos) | Version sin cuantizar |
-| Mistral-24B (referencia de categoria) | ~24B | no disponible | Apache 2.0 | GGUF y safetensors | Modelo denso de referencia; no confirmado como equivalente directo |
-| Gemma 2 27B | 27B | 8K | Gemma Terms | GGUF y safetensors | Mayor tamano y contexto documentado, licencia mas restrictiva |
+| Maginum-Cydoms-24B-Heretic-BERT-Abliterated (GGUF) | 23,57B | no disponible | no disponible | Apache 2.0 | Hugging Face (GGUF, 6617 descargas) |
+| Mistral Small 24B (referencia de escala) | 24B | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Gemma 2 27B (referencia de escala) | 27B | no disponible en esta ficha | no disponible en esta ficha | Gemma Terms of Use | Hugging Face, Ollama |
 
-La comparativa con modelos de la misma categoria es limitada porque no se dispone de datos de rendimiento ni de contexto del modelo evaluado. Los modelos listados como referencia son aproximaciones de categoria; no se ha confirmado que compartan arquitectura o proposito con el modelo evaluado.
+La comparativa se limita a modelos de escala equivalente (24-27B); los datos de contexto, rendimiento y benchmarks de las alternativas no se han extraído de la información proporcionada y deben consultarse en sus respectivas fichas.
 
 ## Limitaciones y advertencias
 
-- Naturaleza "abliterated": el modelo ha sido modificado para reducir los mecanismos de rechazo, lo que implica un mayor riesgo de generar contenido danino, sesgado o inapropiado sin las salvaguardas habituales. No es adecuado para aplicaciones de cara al publico sin filtros adicionales.
-- Sesgos conocidos: no documentados, pero esperables en un modelo entrenado con datasets de comportamiento danino/benigno sin informacion sobre su composicion detallada.
-- Riesgo de alucinacion: no cuantificado; como cualquier LLM de ~24B, existe riesgo de generar informacion falsa con apariencia de veracidad.
-- Limitacion de idioma: solo ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Longitud de contexto: no disponible, lo que impide planificar casos de uso que requieran ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el proceso de abliteration pueden conllevar implicaciones legales o eticas que el usuario debe evaluar; no hay clausulas adicionales documentadas.
-- Documentacion tecnica escasa: no se especifican arquitectura, datos de entrenamiento, contexto ni benchmarks, lo que dificulta la evaluacion rigurosa en produccion.
-- Cuantizaciones no ponderadas: la model card indica que las cuantizaciones weighted/imatrix no estan disponibles por el momento, solo las estaticas.
-- Repo de 78,3 GB: el espacio de almacenamiento necesario para descargar todas las cuantizaciones es elevado.
+- Modelo "abliterated": la eliminación de mecanismos de rechazo implica un mayor riesgo de generar contenido dañino, sesgado o inapropiado; debe desplegarse con filtros y supervisión en producción.
+- Riesgo de alucinación no evaluado: no se han publicado benchmarks ni evaluaciones de fidelidad.
+- Idioma: únicamente inglés declarado; el rendimiento en castellano no está garantizado y probablemente será inferior.
+- Longitud de contexto desconocida: no se especifica la ventana máxima, lo que impide planificar usos con entradas largas.
+- Licencia Apache 2.0: permite uso comercial y redistribución, pero conviene verificar la compatibilidad con la licencia y condiciones del modelo upstream (de origen no documentado en la model card).
+- Metadatos incompletos: pipeline declarado como "no disponible", sin detalles de arquitectura, datos de entrenamiento ni benchmarks; no es un modelo recomendable para producción sin evaluaciones propias.
+- Tamaño del repositorio: 161,4 GB, lo que implica requesitos de almacenamiento y descarga considerables si se van a usar varias cuantizaciones.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF
 - Modelo base: https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de comparacion de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa del autor: https://www.nethype.de/
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-i1-GGUF
+- Página de resumen del repositorio de cuantizaciones: https://hf.tst.eu/model#Maginum-Cydoms-24B-Heretic-BERT-Abliterated-GGUF
+- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de modelo de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Datasets: https://huggingface.co/datasets/mlabonne/harmful_behaviors, https://huggingface.co/datasets/mlabonne/harmless_alpaca, https://huggingface.co/datasets/heretic-org/Semantic-Harmless, https://huggingface.co/datasets/heretic-org/Semantic-Harmful

@@ -1,96 +1,106 @@
 # Carangueijo-Labs/Carangas-26B
 
 ## Resumen
+Carangas-26B es un modelo de lenguaje de variante Looped MoE desarrollado por Carangueijo Labs, adaptado a partir del modelo base thinkingmachines/Inkling-2-Mini para la generacion de portugues brasileno natural y directo. Cuenta con 26.400 millones de parametros totales, de los cuales 3.400 millones son activos por pase y 5.400 millones efectivos en 3 pases, lo que lo posiciona como un modelo de gran escala dentro de la familia Carangas.
 
-Carangas-26B es un modelo de lenguaje de tipo MoE con bucle (looped MoE) desarrollado por Carangueijo Labs, adaptado mediante ajuste fino del modelo base `thinkingmachines/Inkling-2-Mini` para portugués brasileño natural y directo. Cuenta con 26.388.641.280 parámetros totales, de los cuales 3.4B están activos por pasada y 5.4B efectivos a lo largo de 3 pasadas, lo que permite un equilibrio entre capacidad y coste computacional por token generado.
+El modelo se distingue por su enfoque en la reduccion de "vicios de IA" en portugues brasileno, segun la model card del autor, con una auditoria de 24 sondas que reporta cero guiones largos y cero cliches. Ofrece el mayor puntaje de MMLU-Pro (55,00) de la familia Carangas, aunque con mayores requisitos de memoria que otras variantes.
 
-El modelo se distribuye bajo licencia Apache-2.0 con pesos en formato safetensors y una variante cuantizada en GGUF publicada en un repositorio separado. Su propuesta diferencial es la eliminación de "slop" de IA (clichés y guiones largos en portugués) mediante un pipeline de SFT con LoRA, DPO y RLVR anti-bucle sobre rollouts on-policy, manteniendo un rendimiento competitivo en benchmarks de portugués (ENEM, BLUEX) y MMLU-Pro.
-
-Es relevante ahora porque ofrece una alternativa open-weight para despliegues en portugués brasileño sin depender de destilación de modelos cerrados, aunque su tamaño total exige hardware con más de 24 GB de VRAM o 32 GB+ de memoria unificada para cuantizaciones de 4 bits.
+Su relevancia radica en ser una alternativa open-weight con licencia Apache-2.0, sin destilacion de modelos cerrados, y con pesos cuantizados disponibles en GGUF, lo que facilita su despliegue en entornos locales con hardware de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped MoE (Mixture of Experts con bucle) |
-| Parametros totales | 26.388.641.280 |
-| Parametros activos | 3.4B por pasada; 5.4B efectivos en 3 pasadas |
+| Arquitectura | Looped MoE (Mezcla de Expertos con pases en bucle) |
+| Parametros totales | 26.388.641.280 (26,4 B) |
+| Parametros activos | 3,4 B por pase; 5,4 B efectivos en 3 pases |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variante publicada en repo separado; IQ3_S, Q4_K_M, q8_0 mencionados) |
-| Idiomas soportados | pt, en |
+| Tipos de cuantizacion | GGUF (q8_0, IQ3_S, Q4_K_M); pesos en safetensors (16-bit) |
+| Idiomas soportados | Portugues (pt, pt-br), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo cuantizado) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
+Carangas-26B utiliza una arquitectura Looped MoE, en la que el modelo aplica multiples pases sobre un subconjunto de expertos. Con 26,4 B de parametros totales, activa 3,4 B por pase y 5,4 B efectivos en 3 pases. El modelo parte de thinkingmachines/Inkling-2-Mini, un modelo base post-entrenado, y se adapta mediante un proceso de ajuste en varias etapas que se describe en la model card del autor.
 
-Carangas-26B emplea una arquitectura looped MoE derivada de `thinkingmachines/Inkling-2-Mini`. El modelo ejecuta 3 pasadas sobre el mismo bloque de expertos, activando 3.4B parámetros por pasada y alcanzando 5.4B parámetros efectivos en total, sobre un total de 26.388.641.280 parámetros. Esta configuración busca aumentar la capacidad efectiva sin incrementar proporcionalmente el coste por token.
-
-El entrenamiento se estructuró en tres fases documentadas en el apéndice experimental del proyecto: (1) SFT con LoRA en portugués brasileño sobre el modelo base post-entrenado, con 27.428 registros y 19.84M tokens durante 3.000 pasos, omitiendo el midtraining CLM tras comprobar una ganancia mínima en dev-loss; (2) alineamiento DPO con parada temprana en el paso 150 (85.9% de win rate), fusionado en pesos de 16 bits; y (3) RLVR anti-bucle on-policy, con 1.496 rollouts MBPP en GGUF q8_0 que generaron 165 pares de preferencia para DPO (72.2% de win rate) con `reasoning_effort=0.0`. Una barrido de interpolación en espacio de pesos (α ∈ {0.15, 0.30, 0.50}) no mejoró los resultados y fue descartado.
+El entrenamiento consta de tres fases principales segun la documentacion del autor: primero, un SFT con LoRA sobre datos en portugues brasileno (27.428 registros, 19,84 M de tokens, 3.000 pasos), omitiendo el midtraining CLM por el escaso beneficio observado; segundo, una alineacion DPO detenida tempranamente en el paso 150 con una tasa de victoria del 85,9 %; y tercero, un RLVR anti-bucle on-policy que recolecto 1.496 rollouts de MBPP, genero 165 pares de preferencia y aplico DPO con una tasa de victoria del 72,2 %. No se especifica el numero total de tokens de entrenamiento del modelo base ni la composicion completa del dataset.
 
 ## Capacidades
-
-- Generación de texto en portugués brasileño e inglés con estilo directo y sin clichés de IA (0 guiones largos y 0 clichés en una auditoría de 24 sondas PT-BR).
-- Razonamiento y respuesta a preguntas de opción múltiple (evaluado en MMLU-Pro, ENEM y BLUEX).
-- Generación de código (evaluado en HumanEval pass@1).
-- Soporte de tool calling: la auditoría PT-BR reporta 3 llamadas válidas a herramientas.
-- Capacidad de razonamiento multi-paso mediante el mecanismo de bucle de 3 pasadas.
-- Capacidades multilingües limitadas a portugués e inglés.
-- No se documentan capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto en portugues brasileno e ingles.
+- Razonamiento con modo de pensamiento nativo (etiquetas think), activado por defecto.
+- Generacion de codigo, con soporte de herramientas de evaluacion HumanEval y MBPP.
+- Matematicas, con evaluacion en GSM8K-PT.
+- Seguimiento de instrucciones (IFEval-PT).
+- Soporte de llamadas a herramientas (tool calling), segun la auditoria de sondas PT-BR.
+- Capacidades multilingues limitadas a portugues e ingles.
+- Modo de razonamiento configurable mediante `reasoning_budget`, con opcion de desactivacion para tareas de codigo y matematicas.
 
 ## Casos de uso
-
-- Atención al cliente en portugués brasileño: el modelo puede gestionar conversaciones multi-turno con un tono natural y sin clichés, adecuado para productos dirigidos al mercado de Brasil.
-- Generación de código en pipelines de CI/CD: con HumanEval pass@1 de 78.05% en q8_0 y soporte de tool calling, puede integrarse en flujos de revisión o generación de tests.
-- Evaluación educativa y tutoría: su rendimiento en ENEM (67.18%) y BLUEX (65.64%) lo hace útil para generar explicaciones y preguntas de práctica en portugués.
-- Agentes de razonamiento multi-paso: el bucle de 3 pasadas permite encadenar razonamiento interno antes de emitir la respuesta final en tareas de planificación.
-- Generación de contenido editorial en portugués: la auditoría anti-slop (0 clichés, 0 guiones largos) lo hace adecuado para redacción de artículos y documentación con estilo controlado.
-- Despliegue local en estaciones de trabajo con GPU de 24 GB o más: mediante GGUF Q4_K_M o q8_0 en llama.cpp u Ollama, para prototipado y pruebas de concepto sin infraestructura cloud.
-- Investigación en alineamiento: el apéndice experimental público (0001–0069) documenta el pipeline SFT/DPO/RLVR, útil como referencia reproducible para experimentos de alineamiento en portugués.
+- Atencion al cliente en portugues brasileno: el modelo puede gestionar conversaciones multi-turno con un tono natural y sin cliches, gracias a su ajuste especifico en PT-BR y a su capacidad de tool calling para integrarse con sistemas de gestion de tickets.
+- Generacion de codigo en produccion: soporta tool calling y obtiene 78,66 % en HumanEval+ (Q4_K_M), por lo que puede integrarse en pipelines de CI/CD para asistencia de codigo y generacion de pruebas.
+- Resolucion de problemas matematicos en portugues: con un 89,03 % en GSM8K-PT (Q4_K_M), es adecuado para tutores educativos o plataformas de aprendizaje automatico de matematicas.
+- Evaluacion de examenes estandarizados brasilenos (ENEM, BLUEX): el modelo alcanza 67,18 % en ENEM y 65,64 % en BLUEX en BF16, lo que permite su uso como herramienta de correccion o generacion de respuestas de referencia.
+- Procesamiento de instrucciones en portugues: con un 58,67 % en IFEval-PT, puede emplearse en tareas de seguimiento de instrucciones estrictas para automatizacion de flujos de trabajo en portugues.
+- Asistencia de razonamiento con modo de pensamiento: para tareas complejas que requieren un razonamiento extendido, el modelo puede configurarse con `max_tokens >= 2048` para completar el proceso de pensamiento antes de emitir la respuesta final.
+- Implementacion local en entornos con recursos limitados: la disponibilidad de cuantizaciones GGUF (Q4_K_M de 16,3 GiB) permite su despliegue en GPU con 24 GB o en equipos con 32 GB o mas de memoria unificada.
 
 ## Benchmarks y rendimiento
+La model card del autor proporciona los siguientes resultados:
 
-| Modelo | ENEM Full (BF16) | BLUEX Full (BF16) | MMLU-Pro n=500 (BF16) | HumanEval pass@1 (164) | Auditoría PT-BR 24 sondas (BF16) |
-|---|---|---|---|---|---|
-| Carangas-26B (0044/0043/0045) | 67.18% | 65.64% | 55.00% | 78.05% (128/164, q8_0) | 0 guiones largos, 0 clichés, 3 tool calls válidas |
-| Inkling-2-Mini (base sin tocar, 0022) | 68.44% | 66.13% | 56.40% | no evaluado | — |
-| Caranga-26B v1 (pre-RLVR, 0036/0040) | 67.25% | 65.15% | 54.40% | 68.90% (113/164, BF16) | 0 guiones largos, 0 clichés, 2 tool calls válidas |
+| Benchmark | Carangas-26B | Inkling-2-Mini (base) | Caranga-26B v1 (pre-RLVR) |
+|---|---|---|---|
+| ENEM Full (BF16) | 67,18 % | 68,44 % | 67,25 % |
+| BLUEX Full (BF16) | 65,64 % | 66,13 % | 65,15 % |
+| MMLU-Pro (BF16, n=500) | 55,00 % | 56,40 % | 54,40 % |
+| HumanEval pass@1 (164) | 78,05 % (q8_0) | no evaluado | 68,90 % (BF16) |
+| PT-BR 24-Probe Audit | 0 guiones largos, 0 cliches, 3 tool calls validas | no disponible | 0 guiones largos, 0 cliches, 2 tool calls validas |
 
-Notas del autor: Carangas-26B queda ligeramente por debajo del base Inkling-2-Mini en opción múltiple (-1.26 pp ENEM, -0.49 pp BLUEX, -1.40 pp MMLU-Pro) mientras adapta el tono y la fraseología PT-BR. La comparación de HumanEval no es controlada BF16 a BF16: v1 se evaluó en BF16 y Carangas-26B en q8_0 GGUF.
+Resultados verificados en Q4_K_M (23 de diciembre de 2026, llama.cpp CUDA, NVIDIA L4 24 GB):
+
+| Benchmark | Split | Resultado Q4_K_M | Notas |
+|---|---|---|---|
+| GSM8K-PT | n=1.295 | 89,03 % | Mayor puntaje de matematicas PT-BR en la familia Carangas |
+| HumanEval+ | n=164 | 78,66 % | EvalPlus strict plus pass@1 |
+| MBPP+ | n=378 | 70,63 % (85,19 % base) | EvalPlus plus/base pass@1 |
+| IFEval-PT | n=300 | 58,67 % | Prompt-level strict |
+| MMLU-Pro (BF16) | n=500 | 55,00 % | Medido en pesos BF16 |
+
+El autor advierte que la comparacion de HumanEval entre Caranga-26B v1 (BF16) y Carangas-26B (q8_0 GGUF) no es una prueba controlada BF16-a-BF16 y debe tratarse como indicativa. Los resultados de HumanEval del modelo base Inkling-2-Mini no se evaluaron por ahorro de presupuesto de computo.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; el repo pesa 52.8 GB en safetensors. La variante IQ3_S GGUF ocupa 11.7 GiB en disco, pero el autor advierte que no cabe en una Mac Apple Silicon de 18 GB de memoria unificada (aborta al cargar).
-- GPU recomendadas: el autor sugiere 32 GB+ de memoria unificada o una GPU de al menos 24 GB para Q4_K_M.
-- Consumer GPU: no cabe en GPUs de 16 GB o menos; requiere al menos 24 GB para cuantizaciones de 4 bits.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF (la variante cuantizada se publica en `Carangueijo-Labs/Carangas-26B-GGUF`).
-- Latencia y throughput: no disponibles.
-- Alternativa para hardware limitado: el autor recomienda `Carangueijo-Labs/Carangas-4B-GGUF` (2.74 GB Q4_K_M imatrix), que supera a Carangas-26B en ENEM (76.03% vs 67.18%) y BLUEX (68.73% vs 65.64%) y cabe en portátiles estándar.
+- VRAM estimada: el archivo Q4_K_M ocupa 16,3 GiB en disco; el autor recomienda planificar 32 GB o mas de memoria unificada o una GPU de 24 GB o mas para Q4_K_M. El archivo IQ3_S de 11,7 GiB aborto en carga/ejecucion en un Mac con 18 GB de memoria unificada.
+- GPU recomendadas: NVIDIA L4 24 GB (donde se midio 109,3 tok/s en un solo flujo con Q4_K_M). No se especifican otras GPU, pero por el requisito de memoria se deduce que se necesitan GPU con 24 GB o mas (A100, H100, RTX 3090/4090 con 24 GB).
+- Cabe en GPU de consumo: si, en GPU con 24 GB o mas para Q4_K_M; no cabe en equipos de 18 GB de memoria unificada ni en GPU con menos de 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio (segun las instrucciones recomendadas de inferencia de la model card); no se mencionan vLLM ni TGI.
+- Latencia y throughput: 109,3 tok/s en un solo flujo con Q4_K_M en NVIDIA L4 24 GB (llama.cpp CUDA).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU-Pro | ENEM | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Carangas-26B | 26.4B totales / 3.4B activos | no disponible | 55.00% | 67.18% | Apache-2.0 | safetensors + GGUF |
-| Inkling-2-Mini (base) | no disponible | no disponible | 56.40% | 68.44% | no disponible en la información | Hugging Face |
-| Caranga-26B v1 | 26.4B (misma familia) | no disponible | 54.40% | 67.25% | Apache-2.0 | checkpoint pre-RLVR |
-| Carangas-4B-GGUF | 4B (familia Carangas) | no disponible | no disponible | 76.03% | Apache-2.0 | GGUF |
+| Modelo | Parametros totales | Activos | Contexto | MMLU-Pro | ENEM | BLUEX | Licencia |
+|---|---|---|---|---|---|---|---|
+| Carangas-26B | 26,4 B | 3,4 B/pase (5,4 B efectivos) | no disponible | 55,00 % | 67,18 % | 65,64 % | Apache-2.0 |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | 56,40 % | 68,44 % | 66,13 % | no disponible |
+| Caranga-26B v1 | 26,4 B | no disponible | no disponible | 54,40 % | 67,25 % | 65,15 % | Apache-2.0 |
+| Carangas-4B-GGUF | no disponible | no disponible | no disponible | no disponible | 76,03 % | 68,73 % | Apache-2.0 |
+
+El modelo base Inkling-2-Mini obtiene puntajes ligeramente superiores en ENEM (-1,26 pp), BLUEX (-0,49 pp) y MMLU-Pro (-1,40 pp) en comparacion con Carangas-26B, pero Carangas-26B ofrece adaptacion de tono, fraseo en portugues brasileno y salida sin vicios de IA. Carangas-4B-GGUF, aunque de menor tamano (Q4_K_M de 2,74 GB), supera a Carangas-26B en ENEM (76,03 % vs 67,18 %) y BLUEX (68,73 % vs 65,64 %) con requisitos de hardware mucho menores.
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinación: no se documenta una evaluación específica de tasas de alucinación en la información disponible.
-- Sesgos: el modelo está ajustado específicamente a portugués brasileño y puede tener un sesgo hacia ese registro lingüístico; no se reportan evaluaciones de sesgo.
-- Limitaciones de idioma: solo se declaran pt y en; no hay soporte documentado para otras lenguas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` tiene su propia licencia no detallada en la información proporcionada, lo que conviene verificar antes de producción.
-- Hardware: el autor advierte explícitamente que el tamaño en disco no equivale a la memoria en tiempo de ejecución; IQ3_S (11.7 GiB) aborta en una Mac de 18 GB de memoria unificada.
-- Comparación de benchmarks no controlada: HumanEval de Carangas-26B se midió en q8_0 GGUF frente a BF16 en la versión anterior, por lo que la comparación es indicativa.
-- Precisión y motor de inferencia distintos entre evaluaciones pueden afectar la reproducibilidad de los resultados reportados.
-- No se dispone de información sobre longitud de contexto, latencia ni throughput, lo que limita la planificación de despliegues en producción.
+- El modelo obtiene puntajes ligeramente inferiores al modelo base en benchmarks de opcion multiple (MMLU-Pro, ENEM, BLUEX), lo que sugiere que la adaptacion a PT-BR puede implicar una ligera perdida de rendimiento general.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- La comparacion de HumanEval entre versiones no es una prueba controlada BF16-a-BF16, ya que las precisiones y motores de inferencia difieren.
+- Limitacion de idiomas: solo portugues e ingles; no se reporta soporte para otros idiomas.
+- Longitud de contexto no disponible, lo que dificulta planificar tareas con ventanas largas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; no se reportan restricciones adicionales.
+- Requisitos de memoria elevados: el archivo IQ3_S de 11,7 GiB aborta en equipos con 18 GB de memoria unificada; se recomienda 32 GB o mas de RAM unificada o GPU de 24 GB o mas.
+- El modo de pensamiento nativo (etiquetas think) esta activado por defecto; con `reasoning_budget 0` se recomienda evitar en preguntas de opcion multiple de una sola letra.
+- Para examenes complejos en portugues se recomienda `max_tokens >= 2048` para permitir que el modelo complete el razonamiento.
+- Sesgos conocidos no disponibles en la informacion proporcionada.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Carangueijo-Labs/Carangas-26B
+- Hugging Face: https://huggingface.co/Carangueijo-Labs/Carangas-26B
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Pesos cuantizados GGUF: https://huggingface.co/Carangueijo-Labs/Carangas-26B-GGUF
 - Proyecto Carangas (Space): https://huggingface.co/spaces/Carangueijo-Labs/Carangas
-- Apéndice experimental (GitHub): https://github.com/Carangueijo-Labs/carangas-docs
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Alternativa ligera: https://huggingface.co/Carangueijo-Labs/Carangas-4B-GGUF
+- Apendice de experimentos (GitHub): https://github.com/Carangueijo-Labs/carangas-docs
+- Carangas-4B-GGUF: https://huggingface.co/Carangueijo-Labs/Carangas-4B-GGUF

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-ThoxKey-TLM es un repositorio de Hugging Face publicado por THOX.AI LLC que, segun su propia model card, esta marcado como obsoleto (deprecated) y retirado. No contiene pesos, tokenizador ni configuracion: el unico archivo presente es un `.gitattributes` de 1.519 bytes. El repositorio se conserva unicamente como registro publico del nombre, y la propia documentacion indica que no debe referenciarse desde firmware, herramientas o documentacion.
+ThoxKey-TLM es un repositorio de Hugging Face publicado por THOX.AI LLC que no contiene un modelo utilizable: se trata de un registro de nombre retirado y marcado como obsoleto (deprecated) que nunca ha publicado pesos, tokenizador ni configuracion. La model card indica explicitamente que no existe ningun artefacto asociado y que el campo `base_model` original apuntaba a un repositorio de GitHub que no resuelve en el Hub, por lo que fue eliminado.
 
-El modelo de reemplazo indicado por el autor es Thox-ai/ThoxKey-9M-role, que segun la model card es el que se integra en el firmware de ThoxKey para ESP32-S3 (con builds `thoxkey-9m-role.tern1`, TQ1_0, TQ2_0 y Q8_0 GGUF). La relevancia de esta ficha es, por tanto, documental: sirve para identificar un identificador de modelo retirado y redirigir cualquier integracion hacia el reemplazo activo.
+El autor recomienda migrar cualquier integracion a `Thox-ai/ThoxKey-9M-role`, el modelo que afirma estar integrado en el firmware del dispositivo ThoxKey con SoC ESP32-S3 (cita un artefacto `thoxkey-9m-role.tern1` y builds GGUF en TQ1_0, TQ2_0 y Q8_0). La relevancia de esta ficha es, por tanto, documental: sirve para identificar un enlace obsoleto y evitar que herramientas, firmware o documentacion apunten a un identificador sin artefactos.
 
-No hay informacion disponible sobre arquitectura, tamano, contexto, datos de entrenamiento ni evaluaciones, porque el repositorio nunca publico artefactos.
+La ficha se redacta con la escasa informacion disponible. Los campos tecnicos no existen porque el repositorio nunca contuvo un modelo, y asi se indica en cada apartado en lugar de inferir datos.
 
 ## Especificaciones tecnicas
 
@@ -14,66 +14,74 @@ No hay informacion disponible sobre arquitectura, tamano, contexto, datos de ent
 |---|---|
 | Arquitectura | no disponible (sin artefactos) |
 | Parametros totales | no disponible (sin artefactos) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE; sin artefactos) |
 | Longitud de contexto | no disponible (sin artefactos) |
-| Tipos de cuantizacion | no disponible (sin artefactos) |
-| Idiomas soportados | ingles (declarado en metadatos) |
-| Licencia | MIT (declarada en el repositorio; cubre solo el contenido de este repositorio) |
-| Formato de pesos | no disponible (sin pesos publicados) |
+| Tipos de cuantizacion | no disponible en este repositorio; el modelo sustituto cita TQ1_0, TQ2_0 y Q8_0 en GGUF |
+| Idiomas soportados | en (declarado en el frontmatter; sin artefactos que lo verifiquen) |
+| Licencia | MIT, declarada para el contenido de este repositorio |
+| Formato de pesos | no disponible (el repositorio solo contiene `.gitattributes`) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica explicitamente que no existe arquitectura ni artefactos asociados: los campos de arquitectura, parametros, cuantizacion, contexto nativo y plantilla de prompt figuran como "n/a — no artifacts". El campo `base_model` apuntaba anteriormente a un repositorio de GitHub que no resuelve en el Hub y fue eliminado.
+No se publica arquitectura alguna. La model card indica que el repositorio nunca fue portador de pesos y que no existen artefactos, por lo que no hay datos sobre tipo de transformer, numero de capas, dimensiones, atencion, ni sobre tokens de entrenamiento, composicion del dataset o etapas de alineamiento (RLHF, DPO u otras). Tampoco se publica plantilla de prompt.
 
-No se publica informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras). El autor senala que no hay datos de entrenamiento ni procedimiento publicados para este repositorio mas alla de lo que indica la propia model card.
+El unico contenido tecnico verificable es el fichero `.gitattributes` (1.519 bytes, SHA-256 `11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361`). La model card senala que fue conformada al estandar "THOX Model Card Standard v1.0" el 31 de octubre de 2026, limitandose ese cambio a frontmatter, etiquetas, cabecera, listado de ficheros y estructura de secciones.
 
 ## Capacidades
 
-- No hay capacidades verificables: el repositorio no contiene pesos, tokenizador ni configuracion, por lo que la pagina no es ejecutable.
-- El pipeline declarado en metadatos es `text-generation`, pero no existe ningun artefacto que permita ejecutar generacion de texto.
-- No hay soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- El unico idioma declarado en metadatos es ingles.
-- El nombre no corresponde a un modelo distinto: cualquier uso previsto debe migrarse a Thox-ai/ThoxKey-9M-role.
+- Ninguna capacidad operativa: no hay pesos, tokenizador ni configuracion, por lo que el repositorio no es ejecutable.
+- Generacion de texto: declarada en `pipeline_tag: text-generation`, pero sin artefactos que la sustenten.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles (`en`) en el frontmatter; no verificable.
+- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponibles.
 
 ## Casos de uso
 
-- Migracion de integraciones existentes: si un firmware, script o pipeline referencia `Thox-ai/ThoxKey-TLM`, debe sustituirse la referencia por `Thox-ai/ThoxKey-9M-role`; el repositorio actual no es ejecutable.
-- Auditoria de procedencia: el repositorio sirve como registro publico del nombre y de su fecha de creacion y actualizacion, util para trazabilidad de dependencias en proyectos que hayan citado este identificador.
-- Descarga del modelo de reemplazo para firmware ESP32-S3: mediante `hf download Thox-ai/ThoxKey-9M-role thoxkey-9m-role-TQ2_0.gguf --local-dir ./ThoxKey-9M-role`, segun la propia model card.
-- Documentacion de deprecaciones: el ejemplo de esta ficha puede usarse como plantilla para documentar identificadores retirados en catalogos internos de modelos.
-- Verificacion de licencias: la declaracion MIT cubre solo el contenido de este repositorio; el modelo de reemplazo tiene sus propios terminos, por lo que cualquier revision legal debe consultar ese repositorio.
-- Referencia en catalogos de modelos: util para mantener un inventario de modelos obsoletos y evitar que se desplieguen por error en entornos de produccion.
+- Auditoria de dependencias y enlaces obsoletos: usar este identificador como ejemplo de referencia rota en pipelines que comprueban si un repositorio de Hugging Face contiene pesos descargables y fallan antes de intentar la descarga.
+- Migracion de firmware: localizar integraciones que apunten a `Thox-ai/ThoxKey-TLM` y redirigirlas a `Thox-ai/ThoxKey-9M-role`, descargando p. ej. `thoxkey-9m-role-TQ2_0.gguf` con `hf download`.
+- Documentacion de catalogo interno: registrar el identificador como retirado en inventarios de modelos de la organizacion para evitar que aparezca en guias de desarrollador o en plantillas de despliegue.
+- Analisis de trazabilidad de proveedores: comprobar que un supuesto modelo de un fabricante no tiene artefactos publicados antes de firmar una evaluacion tecnica o una prueba de concepto.
+- Formacion interna sobre higiene de model cards: usar la ficha como caso de estudio de un repositorio con etiquetas `deprecated`, `no-weights` y `retired` y sin campo `base_model` resoluble.
+- Monitorizacion de repositorios: incluir el ID en un script que detecte repositorios sin ficheros de pesos (solo `.gitattributes`) y emita alertas en el registro de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion no aplica, al ser un registro de nombre retirado sin artefactos.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que la evaluacion no aplica porque el repositorio es un registro de nombre retirado sin artefactos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, no hay pesos que cargar.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no aplica, no hay artefactos ejecutables.
-- Opciones de despliegue: ninguna desde este repositorio. La model card indica que no se instala nada desde aqui y que, para el modelo de firmware, debe usarse Thox-ai/ThoxKey-9M-role (builds TQ1_0, TQ2_0 y Q8_0 GGUF, ademas de `thoxkey-9m-role.tern1`).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; no hay pesos que cargar.
+- GPU recomendadas: no disponible para este repositorio. El autor asocia el modelo sustituto a un dispositivo con SoC ESP32-S3 y senala que ThoxKey ejecuta los modelos en el equipo anfitrion al que se conecta, no en el microcontrolador.
+- Encaje en GPU de consumo: no aplica; el repositorio no es ejecutable.
+- Opciones de despliegue: ninguna desde este repositorio. El autor recomienda no instalarlo y descargar en su lugar `Thox-ai/ThoxKey-9M-role` (builds GGUF TQ1_0, TQ2_0 y Q8_0, mas `thoxkey-9m-role.tern1`).
+- Latencia y throughput: no disponibles; no hay artefactos ni mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene artefactos y la model card no ofrece datos de rendimiento que permitan compararlo con alternativas. Como referencia interna del propio autor, el modelo de reemplazo es Thox-ai/ThoxKey-9M-role, pero no se dispone de especificaciones comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Thox-ai/ThoxKey-TLM | no disponible (sin artefactos) | no disponible | MIT (solo contenido del repo) | Retirado; solo `.gitattributes` |
+| Thox-ai/ThoxKey-9M-role | 9M segun el nombre del identificador (no verificado en esta ficha) | no disponible | terminos propios del modelo sustituto | Publicado; GGUF TQ1_0/TQ2_0/Q8_0 y `.tern1` citados por el autor |
+| Otros modelos del catalogo THOX | no disponible en la informacion proporcionada | no disponible | no disponible | Listados en thox.ai/models |
+
+La comparacion con terceros (modelos de texto de 9M de parametros para dispositivos de borde) no es posible con los datos suministrados: no hay especificaciones propias del modelo retirado ni benchmarks de ninguno de los dos identificadores.
 
 ## Limitaciones y advertencias
 
-- No se publicaron nunca pesos, tokenizador ni configuracion: la pagina no es ejecutable.
-- El nombre no corresponde a un modelo distinto; cualquier integracion debe migrarse a Thox-ai/ThoxKey-9M-role.
-- La declaracion MIT cubre solo el contenido de este repositorio; el modelo de reemplazo tiene sus propios terminos.
-- El campo `base_model` anterior apuntaba a un repositorio de GitHub que no resuelve en el Hub y fue eliminado.
-- No debe referenciarse desde firmware, herramientas ni documentacion, segun la propia model card.
-- No hay datos de sesgos, alucinacion, contexto o idioma porque no existen artefactos que evaluar.
-- El repositorio esta marcado como deprecated y retired; su uso en produccion no es viable.
+- El repositorio no es ejecutable: nunca se publicaron pesos, tokenizador ni configuracion.
+- El nombre no corresponde a un modelo distinto; cualquier dependencia construida contra el debe migrarse a `Thox-ai/ThoxKey-9M-role`.
+- El autor desaconseja explicitamente referenciarlo desde firmware, herramientas o documentacion.
+- La licencia MIT declarada cubre solo el contenido de este repositorio (frontmatter y `.gitattributes`); el modelo sustituto tiene sus propios terminos, que deben revisarse por separado antes de uso comercial.
+- El campo `base_model` fue eliminado porque apuntaba a un repositorio de GitHub no resoluble en el Hub, de modo que no existe linaje tecnico verificable.
+- No hay datos de sesgos, alucinacion, contexto real ni idiomas distintos del ingles declarado en metadatos.
+- Riesgo operativo en produccion: una resolucion automatica de este ID puede fallar por ausencia de ficheros de pesos o dejar un modelo sin cargar; conviene fijar el identificador sustituto y verificar sumas SHA-256 propias al descargar.
+- En la model card aparece informacion comercial (programa ThoxDevs, 99 USD/ano individual y 299 USD/ano en equipo), ajena a las capacidades tecnicas del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Thox-ai/ThoxKey-TLM
-- Modelo de reemplazo: https://huggingface.co/Thox-ai/ThoxKey-9M-role
+- Modelo sustituto recomendado: https://huggingface.co/Thox-ai/ThoxKey-9M-role
 - Organizacion: https://huggingface.co/Thox-ai
 - Catalogo de modelos THOX: https://www.thox.ai/models
 - Whitepapers y datasets: https://huggingface.co/datasets/Thox-ai/thox-whitepapers

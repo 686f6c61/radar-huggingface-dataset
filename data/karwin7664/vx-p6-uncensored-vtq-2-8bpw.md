@@ -2,120 +2,103 @@
 
 ## Resumen
 
-VX-P6-Uncensored-VTQ-2.8bpw es una cuantización GGUF v3 de tipo VTQ 1.0 (Volta Tensor-Core Lattice Quantization) del modelo MoE Qwen3.8-Flash-Next en su variante sin censura (orcarouter/Qwen3.8-Flash-Next-Uncensored), publicada por el usuario karwin7664. El modelo base tiene 176.943.899.520 parámetros y 48 capas, y esta build concreta ocupa 47,49 GB de shards de núcleo GPU a 3,02 bits por peso (bpw), más 28,80 GB de PLE (embeddings posicionales o de capa) en IQ4_NL residentes en RAM del host.
+VX-P6-Uncensored-VTQ-2.8bpw es una cuantizacion GGUF v3 del modelo Qwen3.8-Flash-Next en su variante sin censura (orcarouter/Qwen3.8-Flash-Next-Uncensored), publicada por el usuario karwin7664. Utiliza el esquema propietario VTQ 1.0 (Volta Tensor-Core Lattice Quantization), un metodo de cuantizacion vectorial sin calibracion (zero-imatrix) disenado especificamente para GPUs NVIDIA Volta (sm_70: Tesla V100 y Titan V). El modelo base es una arquitectura MoE (Mixture of Experts) de 48 capas con 176.943.899.520 parametros totales de pesos segun los metadatos del Hub.
 
-La relevancia de esta ficha radica en que no es una cuantización estándar de llama.cpp, sino un formato propietario (`VTQ_T2..VTQ_T5`, tipos de tensor GGUF 64..69) diseñado específicamente para GPUs NVIDIA Volta (`sm_70`: Tesla V100 y Titan V) y decodificado de forma nativa por el motor VoltaXceed. Se distribuye además un drafter universal `mtp.vxd` (1,89 GB) y un vocabulario de borrador de 64K para decodificación especulativa, lo que permite acelerar la inferencia en hardware Volta sin necesidad de calibración (zero-imatrix).
+La relevancia de esta ficha radica en que propone un flujo alternativo de cuantizacion de precisión mixta (~3.02 bpw) orientado a hardware Volta, que no recibe soporte nativo de los kernels mas recientes de llama.cpp. El repositorio incluye shards de nucleo GPU de 47,49 GB, una parte PLE residente en RAM de 28,80 GB en IQ4_NL, y un drafter universal mtp.vxd de 1,89 GB para decodificacion especulativa. El modelo conserva el pipeline de text-generation y los idiomas originales (en, ko, zh).
 
-El modelo está orientado a generación de texto conversacional multilingüe (inglés, coreano y chino) y se distribuye bajo la Qwen Community License 1.0. Su principal caveat es que no es compatible con el `llama.cpp` estándar: requiere el motor VoltaXceed para funcionar.
+La licencia es qwen-community-license-1.0, lo que condiciona el uso comercial. El modelo esta pensado para ejecutarse con el motor VoltaXceed o el hub unificado CUDAXceed, ambos del mismo autor, y no es compatible con llama.cpp estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), 48 capas, familia qwen4exp |
+| Arquitectura | MoE (Mixture of Experts), 48 capas, transformer; variante qwen4exp |
 | Parametros totales | 176.943.899.520 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la tier 3.4bpw de la misma escalera menciona 128K f16 KV; esta tier no lo especifica) |
-| Tipos de cuantizacion | VTQ 1.0: VTQ_T2P5 (gate/up) + VTQ_T3 (down) en expertos MoE enrutados; Q8_0 sin pérdida en proyecciones densas; BF16 en router; IQ4_NL para PLE (28,80 GB en RAM); 3,02 bpw efectivos |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | VTQ 1.0 (VTQ_T2P5 para gate/up, VTQ_T3 para down, Q8_0 lossless en proyecciones densas, BF16 en router, IQ4_NL en PLE); tipos GGUF nativos 64..69 |
 | Idiomas soportados | en, ko, zh |
-| Licencia | qwen-community-license-1.0 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF v3 con tipos de tensor VTQ nativos (64..69); shards de núcleo GPU de 47,49 GB + PLE IQ4_NL de 28,80 GB + drafter mtp.vxd de 1,89 GB |
-| Tamano del repo | 78,2 GB |
-| Descargas | 263 |
-| Likes | 0 |
-| Creado / actualizado | 2026-12-14T03:11:33Z / 2026-12-14T04:36:06Z |
+| Licencia | qwen-community-license-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF v3 (con tipos VTQ propietarios) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 48 capas de la familia qwen4exp, con 176,9 mil millones de parámetros totales. Esta build no reentrena el modelo: es una cuantización del checkpoint sin censura de orcarouter, que a su vez deriva del Qwen3.8-Flash-Next oficial. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
+El modelo base es una arquitectura MoE de 48 capas (variante qwen4exp) con 176.943.899.520 parametros totales. La cuantizacion aplicada por el autor usa VTQ 1.0, un esquema de cuantizacion por lattice/vectorial sin calibracion (zero-imatrix), con receta mixta: VTQ_T2P5 para las proyecciones gate/up de los expertos enrutados, VTQ_T3 para las proyecciones down, Q8_0 sin perdida para proyecciones densas y BF16 para el router. Los SQNR medidos por el autor son de 12,81 dB para gate/up y 16,17 dB para down. El PLE (probablemente "per-layer embeddings" o tabla equivalente) se mantiene en RAM en formato IQ4_NL y ocupa 28,80 GB.
 
-La innovación técnica de esta build es el formato VTQ 1.0 (Volta Tensor-Core Lattice Quantization), una cuantización en rejilla sin calibración (zero-imatrix). Los bloques GGUF estándar de 128 elementos (Layer 1) se reordenan en tiempo de carga mediante un `memcpy` O(1) a super-tiles Quadpair `[M=8 × K=128]` para la instrucción `mma.sync.aligned.m8n8k4` de Volta (Layer 2). Esto elimina el staging en memoria compartida (0 B de SMEM), las barreras de warp, las multiplicaciones `IMUL` de 32 bits y los planos residuales `xsum`, con un residuo central exacto de `0.0f` en `0x6000` Direct-HMMA. La receta de cuantización usa `VTQ_T2P5` para las proyecciones gate/up y `VTQ_T3` para las down de los expertos MoE enrutados, con SQNR medido de 12,81 dB y 16,17 dB respectivamente. Las proyecciones densas se conservan en Q8_0 sin pérdida y el router en BF16. La decodificación especulativa se apoya en el drafter universal `mtp.vxd` incluido y en un vocabulario de borrador de 64K.
+La innovacion destacable es la organizacion de bloques de 128 elementos alineados para HMMA nativo en Volta: los bloques GGUF se reordenan en tiempo de carga mediante memcpy O(1) en super-tiles Volta mma.sync.aligned.m8n8k4 Quadpair, eliminando el staging en memoria compartida (0 B SMEM), las barreras de warp y las operaciones IMUL de 32 bits. El repo incluye ademas un drafter universal mtp.vxd (1,89 GB) con vocabulario de borrador de 64K para decodificacion especulativa, compatible con drafters auxiliares externos. No hay informacion disponible sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO en la model card proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés, coreano y chino.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen3.8-Flash-Next (no se detallan benchmarks en la información disponible).
-- Generación de código: no se documenta explícitamente en la model card, pero es una capacidad esperable del modelo base; no disponible como dato verificado.
-- Tool calling / function calling: no documentado en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; el formato GGUF y el pipeline `text-generation` son compatibles con servidores OpenAI/Ollama mediante VoltaXceed (`vx serve`).
-- Decodificación especulativa nativa mediante el drafter `mtp.vxd` incluido (1,89 GB) y vocabulario de borrador de 64K; compatible también con drafters auxiliares `4+1` (vx-p6-ko-dmtp y vx-p6-ko-dflash2-gen3) a través del path Q8_0 de embeddings/head de VoltaXceed.
-- Modo "uncensored": el checkpoint base elimina las restricciones de contenido del modelo original (sin detalles sobre el método de ablación en la información disponible).
-- Sin capacidades de visión, audio ni modalidades adicionales documentadas.
+- Generacion de texto conversacional en ingles, coreano y chino.
+- Razonamiento y generacion de codigo (heredados del modelo base Qwen3.8-Flash-Next, aunque no se detallan en la card).
+- Variante "uncensored": el modelo base orcarouter/Qwen3.8-Flash-Next-Uncensored elimina o relaja las restricciones de contenido del modelo original.
+- Decodificacion especulativa mediante drafter mtp.vxd y drafters auxiliares (vx-p6-ko-dmtp, vx-p6-ko-dflash2-gen3).
+- Compatible con endpoints (tag "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia en clústeres Volta heredados: el caso de uso principal es ejecutar un MoE de 176,9B parámetros en 4× V100-16GB o 2× V100-32GB (64 GB de VRAM) más 28,80 GB de RAM de host para el PLE, aprovechando los Tensor Cores `sm_70` mediante los super-tiles Direct-HMMA de VTQ. Es adecuado porque el formato está diseñado específicamente para esa arquitectura y evita el staging en SMEM.
-- Servicio conversacional multilingüe (en/ko/zh): desplegando `vx serve` con endpoint compatible OpenAI/Ollama en `127.0.0.1:8080`, el modelo puede atender conversaciones multi-turno en los tres idiomas soportados. Adecuado por el pipeline `conversational` y los tags de idioma del checkpoint.
-- Aceleración de inferencia con decodificación especulativa: el drafter `mtp.vxd` incluido permite usar `--no-relax` para decodificación especulativa estricta sin pérdida, reduciendo la latencia por token en generación autoregresiva. Adecuado porque el drafter y el vocabulario de 64K vienen empaquetados en el repo.
-- Investigación sobre cuantización en rejilla: el formato VTQ 1.0 y su receta `VTQ_T2P5/T3` con SQNR medido (12,81/16,17 dB) sirven como referencia reproducible para estudiar el compromiso entre bpw y calidad en MoE. Adecuado porque la escalera de 7 tiers del mismo autor permite comparar configuraciones.
-- Evaluación de modelos sin censura: para investigadores que necesitan estudiar el comportamiento de un MoE grande sin filtros de contenido en tareas de red teaming o análisis de sesgos. Adecuado porque el checkpoint base es la variante Uncensored de orcarouter.
-- Prototipado de pipelines de decodificación especulativa con drafters auxiliares: el modelo es compatible con `vx-p6-ko-dmtp` y `vx-p6-ko-dflash2-gen3` mediante el path Q8_0 de embeddings/head, útil para comparar estrategias de borrador en hardware Volta.
-- Despliegue en entornos con VRAM limitada pero RAM abundante: al separar 47,49 GB de núcleo GPU y 28,80 GB de PLE en RAM del host, permite ejecutar un modelo de 176,9B en configuraciones de 64 GB de VRAM que no soportarían el checkpoint completo en GPU.
+- Inferencia de un MoE de ~177B parametros en GPUs Volta de 16 o 32 GB: la cuantizacion a ~3.02 bpw (47,49 GB) mas la PLE en RAM (28,80 GB) permite servir el modelo en 4x V100-16GB o 2x V100-32GB, escenario inviable con pesos en BF16.
+- Despliegue en infraestructura legacy de centros de investigacion con V100: VoltaXceed ofrece kernels HMMA nativos para sm_70, permitiendo aprovechar GPUs sin soporte de kernels mas recientes.
+- Decodificacion especulativa de baja latencia: el drafter mtp.vxd con vocabulario 64K reduce el coste por token en entornos donde la generacion interactiva es critica.
+- Generacion de texto en coreano e ingles: el modelo conserva los idiomas del base (en, ko, zh), adecuado para aplicaciones en esos mercados.
+- Investigacion sobre cuantizacion sin calibracion: el esquema VTQ 1.0 sirve como referencia reproducible para estudiar tecnicas de lattice quantization con SQNR medido.
+- Evaluacion comparativa de motores de inferencia: permite medir el rendimiento de VoltaXceed frente a otros backends en un modelo MoE grande.
+- Generacion de contenido sin restricciones de filtrado: para casos donde se requiere el comportamiento "uncensored" del base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad de cuantización (SQNR) de la receta VTQ:
-
-| Metrica | Valor |
-|---|---|
-| SQNR gate/up (VTQ_T2P5) | 12,81 dB |
-| SQNR down (VTQ_T3) | 16,17 dB |
-| bpw efectivos del núcleo GPU | 3,02 |
-| Tamano del núcleo GPU | 47,49 GB |
-| Tamano del PLE en RAM | 28,80 GB |
-| Tamano del drafter mtp.vxd | 1,89 GB |
-
-No hay datos de MMLU, HumanEval, GSM8K ni comparativas de rendimiento frente a otros modelos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion (SQNR 12,81 dB gate/up y 16,17 dB down), no resultados de tareas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 64 GB para el núcleo GPU (4× V100-16GB o 2× V100-32GB), según la model card. Adicionalmente, 28,80 GB de RAM del host para el PLE en IQ4_NL.
-- GPU recomendadas: NVIDIA Volta `sm_70` exclusivamente (Tesla V100-16GB, V100-32GB y Titan V). El formato VTQ y el motor VoltaXceed están diseñados para esa arquitectura; no se documenta soporte para Ampere, Hopper ni Ada.
-- Cabe en consumer GPU: no. La VRAM mínima documentada es de 64 GB en GPUs de datacenter Volta; no se menciona compatibilidad con RTX 4090 ni otras consumer.
-- Opciones de despliegue: VoltaXceed (`./build-volta/vx chat` para CLI y `./build-volta/vx serve` para servidor HTTP compatible OpenAI/Ollama). El `llama.cpp` estándar no soporta los tipos de tensor VTQ (64..69); para una tier compatible con llama.cpp estándar, la model card remite a `karwin7664/VX-P6-Uncensored-T4-IQ4XS-IQ4NL`.
-- Latencia y throughput estimados: no disponible. La model card menciona decodificación especulativa con `--no-relax` y drafter `mtp.vxd`, pero no publica cifras de tokens por segundo.
+- VRAM: 47,49 GB para los shards de nucleo GPU (a ~3.02 bpw), mas 28,80 GB de RAM del host para la PLE en IQ4_NL.
+- Configuracion objetivo declarada: 64 GB en GPU (4x V100-16GB o 2x V100-32GB).
+- GPUs objetivo: hasta donde indica la card, orientado a Volta (V100, Titan V); forked builds compatibles para Turing (sm_75), Ampere (sm_80/86), Ada (sm_89) y Blackwell (sm_100a/120a/121a) via CUDAXceed.
+- No cabe en GPUs consumer de 24 GB o inferiores (RTX 4090, 3090) salvo con esquemas de offload no descritos.
+- Motores de despliegue: VoltaXceed (primario), CUDAXceed, forked builds (Turing/Ampere/Ada/Blackwell). No compatible con llama.cpp estandar (los tipos VTQ 64..69 no estan soportados upstream).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | VRAM recomendada |
-|---|---|---|---|---|---|
-| VX-P6-Uncensored-VTQ-2.2bpw | 176,9B (MoE) | no disponible | GGUF VTQ / VoltaXceed | Qwen Community 1.0 | 48 GB (3× V100-16GB / 2× V100-32GB) |
-| VX-P6-Uncensored-VTQ-2.8bpw (este) | 176,9B (MoE) | no disponible | GGUF VTQ / VoltaXceed | Qwen Community 1.0 | 64 GB (4× V100-16GB / 2× V100-32GB) |
-| VX-P6-Uncensored-VTQ-3.4bpw | 176,9B (MoE) | 128K f16 KV | GGUF VTQ / VoltaXceed | Qwen Community 1.0 | 64 GB (flagship) |
-| VX-P6-Uncensored-VTQ-5.1bpw | 176,9B (MoE) | no disponible | GGUF VTQ / VoltaXceed | Qwen Community 1.0 | 96 GB (6× V100-16GB / 3× V100-32GB) |
-| VX-P6-Uncensored-Q8_0 (referencia) | 176,9B (MoE) | no disponible | GGUF Q8_0 | Qwen Community 1.0 | Multi-node / offload a RAM |
-| VX-P6-Uncensored-T4-IQ4XS-IQ4NL | 176,9B (MoE) | no disponible | GGUF IQ4XS/IQ4NL / llama.cpp estándar | Qwen Community 1.0 | no disponible |
-
-La comparativa se limita a las tiers del mismo autor y modelo base, ya que no se proporcionan datos de modelos de otros desarrolladores en la misma categoría. La diferencia clave entre tiers es el bpw (2,38 a 8,50), el SQNR de la receta MoE (10,22 a 28,37 dB) y la VRAM recomendada (48 a 96 GB).
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| VX-P6-Uncensored-VTQ-2.8bpw | 176.943.899.520 (MoE) | no disponible | qwen-community-license-1.0 | Cuantizacion VTQ 1.0 para Volta, requiere VoltaXceed/CUDAXceed |
+| VX-P6-Uncensored-T4-IQ4XS-IQ4NL (karwin7664) | heredado de Qwen3.8-Flash-Next | no disponible | qwen-community-license-1.0 | Tier compatible con llama.cpp (IQ4_XS/IQ4_NL) |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | heredado | no disponible | no disponible en la informacion | Base sin censura sin cuantizar |
+| mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF | heredado | no disponible | no disponible en la informacion | GGUF estandar cuantizado |
+| Qwen/Qwen3.8-Flash-Next | heredado | no disponible | qwen-community-license-1.0 | Modelo original |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tipos de tensor VTQ (64..69) solo los decodifica VoltaXceed. El `llama.cpp` estándar no los soporta; para ese ecosistema hay que usar la tier `VX-P6-Uncensored-T4-IQ4XS-IQ4NL`.
-- Hardware exclusivo: requiere GPUs NVIDIA Volta (`sm_70`). No hay soporte documentado para Ampere, Hopper, Ada ni consumer RTX.
-- RAM del host: además de los 64 GB de VRAM, se necesitan 28,80 GB de RAM para el PLE en IQ4_NL; no debe subestimarse este requisito en servidores.
-- Modelo "uncensored": el checkpoint base elimina filtros de contenido; no se documenta el método de ablación ni se evalúan riesgos de sesgo, toxicidad o contenido dañino. No es adecuado para producción orientada al público sin moderación adicional.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni benchmarks del modelo base en la información disponible.
-- Idiomas: solo se declaran en, ko y zh; el rendimiento en castellano no está verificado.
-- Licencia: Qwen Community License 1.0 (etiquetada como "other" en el Hub). Las restricciones concretas de uso comercial no se detallan en la información proporcionada; debe revisarse el archivo LICENSE del repo.
-- Contexto: la longitud de contexto de esta tier no está especificada; solo la tier 3.4bpw menciona 128K con KV en f16.
-- Madurez: el repo se creó y actualizó el mismo día (2026-12-14), con 263 descargas y 0 likes; no hay evidencia de validación comunitaria extensa.
-- Métricas de calidad: solo se publica SQNR de la cuantización (12,81/16,17 dB), no evaluaciones de calidad de generación (perplejidad, benchmarks de tareas).
+- Licencia: qwen-community-license-1.0 con restricciones de uso comercial que deben revisarse antes de desplegar.
+- Compatibilidad: los tipos VTQ (64..69) no estan soportados por llama.cpp upstream; solo funcionan en VoltaXceed o forks compatibles de CUDAXceed.
+- La PLE de 28,80 GB reside en RAM del host, por lo que el rendimiento depende del ancho de banda de PCIe/CPU; puede ser un cuello de botella.
+- Variante "uncensored": puede generar contenido sensible o no apto para todos los publicos; no se han documentado evaluaciones de seguridad.
+- No hay benchmarks publicados para validar la calidad frente al modelo base o alternativas.
+- El numero de parametros activos y la longitud de contexto no se han publicado.
+- La cuantizacion a ~3.02 bpw con SQNR de 12,81/16,17 dB puede implicar perdida de calidad apreciable frente a pesos completos, aunque no se ha cuantificado en tareas.
+- El modelo solo cubre ingles, coreano y chino; no hay soporte declarado para castellano.
+- El PLE en IQ4_NL es una cuantizacion de 4 bits no descrita en detalle; puede ser sensible a dominios fuera del dataset de calibracion del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-2.8bpw
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Variante Uncensored: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- GGUF Uncensored (mradermacher): https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
-- Tier compatible con llama.cpp estándar: https://huggingface.co/karwin7664/VX-P6-Uncensored-T4-IQ4XS-IQ4NL
-- Tier 2.2bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-2.2bpw
-- Tier 3.4bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-3.4bpw
-- Tier 3.7bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-3.7bpw
-- Tier 4.2bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-4.2bpw
-- Tier 4.5bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-4.5bpw
-- Tier 5.1bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-VTQ-5.1bpw
-- Referencia Q8_0: https://huggingface.co/karwin7664/VX-P6-Uncensored-Q8_0
-- Drafter auxiliar vx-p6-ko-dmtp: https://huggingface.co/karwin7664/vx-p6-ko-dmtp
-- Drafter auxiliar vx-p6-ko-dflash2-gen3: https://huggingface.co/karwin7664/vx-p6-ko-dflash2-gen3
-- Repositorio VTQ (formato y codec): https://github.com/wjsghk7664/VTQ
-- Motor de inferencia VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks (CUDAXceed): https://github.com/wjsghk7664/CUDAXceed/discussions
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta VTQ: https://github.com/wjsghk7664/VTQ
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Base sin censura: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
+- GGUF base: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Tier compatible con llama.cpp: https://huggingface.co/karwin7664/VX-P6-Uncensored-T4-IQ4XS-IQ4NL
+- Drafters auxiliares: https://huggingface.co/karwin7664/vx-p6-ko-dmtp , https://huggingface.co/karwin7664/vx-p6-ko-dflash2-gen3
+- X (@CudaXceed): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

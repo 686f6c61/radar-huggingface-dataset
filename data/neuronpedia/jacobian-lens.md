@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`neuronpedia/jacobian-lens` no es un modelo de lenguaje generativo, sino un repositorio de lentes de interpretabilidad (Jacobian Lenses, J++ Lenses y R-Lenses) preajustadas para decenas de modelos abiertos concretos. Lo publica Neuronpedia, la plataforma de interpretabilidad mecanicista conocida por su explorador de características y circuitos, y se apoya en la librería `jacobian-lens` de Anthropic para el ajuste y la carga de los mapas.
+El repositorio `neuronpedia/jacobian-lens` de Neuronpedia no es un modelo generativo al uso, sino una coleccion de artefactos de interpretabilidad mecanica: matrices de lentes jacobianas (Jacobian Lens), J++ Lenses y R-Lenses ya ajustadas para distintos modelos base, entre ellos `thinkingmachines/Inkling-2-Mini`. Cada lente es un mapa lineal que permite proyectar activaciones internas de un transformer hacia el espacio de vocabulario y observar que tokens se "favorecen" en cada capa.
 
-El problema que resuelve es la falta de artefactos reutilizables para analizar representaciones internas: en lugar de que cada investigador recalcule los mapas jacobianos de un modelo, este repositorio entrega los ficheros `.pt` ya ajustados y verificados para modelos como Gemma 2 y 3, Llama 3.1 y 3.3, GPT-2, GPT-OSS-20b, Olmo 3, Pythia o DeepSeek-V4-Flash. Es relevante ahora porque el ecosistema de interpretabilidad se está estandarizando alrededor de lentes y diccionarios de características, y disponer de artefactos comparables entre familias de modelos reduce el coste de reproducir experimentos.
+El repositorio tiene un tamano de 140,1 GB y agrupa lentes de decenas de modelos (familias Gemma 2, Gemma 3, Gemma 4, Llama 3.1 y 3.3, GPT-2, gpt-oss-20b, DeepSeek-V4-Flash, Olmo-3, Dolos-1.5B, Inkling-2-Mini). Las lentes de Inkling-2-Mini se ajustaron sobre 64 prompts de `Salesforce/wikitext` (`wikitext-103-raw-v1`) de 128 tokens cada uno, y estan marcadas como ajustadas por Neuronpedia.
 
-El repositorio ocupa 139,1 GB, agrupa lentes con licencia mixta (`other`) y suma 141 likes con 0 descargas registradas en el momento de la consulta. Cada lente se ajusta leyendo hasta 1.000 prompts de `Salesforce/wikitext` (`wikitext-103-raw-v1`) de 128 tokens cada uno, deteniéndose cuando los mapas dejan de cambiar.
+Su relevancia actual radica en que estandariza y distribuye lentes jacobianas precalculadas que antes habia que entrenar por cuenta propia, y las integra con el visor web de Neuronpedia en `https://neuronpedia.org/jlens`. La licencia es mixta ("mixed / other"), con creditos por lent separados en ficheros `CREDIT.md`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: artefactos de interpretabilidad (mapas jacobianos) para modelos transformer de terceros |
-| Parametros totales | No disponible (depende del modelo base al que corresponde cada lente) |
+| Arquitectura | Artefactos de interpretabilidad (mapas lineales jacobianos: Jacobian Lens, J++ Lens, R-Lens) para modelos transformer; no es un modelo generativo |
+| Parametros totales | No disponible (el repositorio es una coleccion de mapas; 140,1 GB en total) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (los ajustes usan prompts de 128 tokens) |
-| Tipos de cuantizacion | No disponible; los mapas se distribuyen en fp32 y algunos se convierten a fp16 |
+| Longitud de contexto | No disponible (los ajustes de Neuronpedia usan prompts de 128 tokens) |
+| Tipos de cuantizacion | No disponible; los mapas se distribuyen en fp32 y algunos fueron convertidos a fp16 por el autor |
 | Idiomas soportados | No disponibles |
-| Licencia | `other` / `mixed` (ver enlace de licencia en la model card) |
-| Formato de pesos | Ficheros `.pt` (PyTorch) con sufijos `_jacobian_lens.pt` y `_jacobian_lens_cblank.pt`; etiqueta `safetensors` en el repo |
-| Tamano del repositorio | 139,1 GB |
-| Modelos cubiertos | Gemma 2 (2b, 9b, 27b, variantes base e instruct), Gemma 3 (270m, 1b, 4b, 12b, 27b, base e instruct), Gemma 4 (E2B, E4B, 31B), Llama 3.1-8B, Llama 3.1-8B-Instruct, Llama 3.3-70B-Instruct, GPT-2, GPT-OSS-20b, Olmo 3 (7B, 32B), Pythia-70m-deduped, Dolos-1.5B, DeepSeek-V4-Flash |
-| Tipo de lentes incluidas | `jacobian_lens`, `jpp_lens`, `r_lens` |
+| Licencia | Mixta ("other", licencia "mixed"); enlace: https://huggingface.co/neuronpedia/jacobian-lens#license |
+| Formato de pesos | safetensors en el repo; los ficheros de lente citados usan extension `.pt` (PyTorch) y rutas como `inkling-2-mini/jlens/Salesforce-wikitext/Inkling-2-Mini_jacobian_lens.pt` |
 
 ## Arquitectura y entrenamiento
 
-Los artefactos son lentes jacobianas: mapas que aproximan cómo un cambio en una activación intermedia de un transformer se propaga hasta la capa de salida, permitiendo proyectar representaciones internas al espacio de vocabulario y leer qué tokens se ven favorecidos en cada capa. Se generan con la librería `jacobian-lens` de Anthropic, que también sirve para cargar la lente y ejecutar el visualizador local. El repositorio incluye además J++ Lenses y R-Lenses, variantes del mismo marco de análisis.
+Las lentes se entrenaron con la libreria de codigo abierto de Anthropic `Jacobian Lens` (https://github.com/anthropics/jacobian-lens), que tambien sirve para cargar la lente y abrir un visualizador local. El procedimiento de ajuste de Neuronpedia lee hasta 1.000 prompts de `Salesforce/wikitext` (`wikitext-103-raw-v1`) de 128 tokens cada uno y detiene el ajuste cuando los mapas dejan de cambiar; el campo "Prompts" de la tabla indica cuantos prompts se usaron finalmente en cada caso. Para `thinkingmachines/Inkling-2-Mini` se registran 64 prompts.
 
-El procedimiento de ajuste que describe la model card es iterativo: se leen hasta 1.000 prompts de `Salesforce/wikitext` (`wikitext-103-raw-v1`) de 128 tokens y se detiene el proceso cuando los mapas dejan de cambiar. El número real de prompts empleados varía mucho entre lentes: desde 25 en la de DeepSeek-V4-Flash ajustada por Camila Blank y 64 en la de Dolos-1.5B ajustada por bubskee, hasta 861 en Gemma-4-31B, 844 en Gemma-3-12b-it y 828 en Gemma-3-27b-it. Las lentes marcadas como "Neuronpedia" fueron ajustadas por el propio equipo; las de otros autores se conservan sin modificar los mapas, aunque algunas se convirtieron de fp32 a fp16, y cada una lleva un `CREDIT.md` con autoría y enlace a los ficheros originales.
+Algunas lentes fueron ajustadas por terceros (por ejemplo, Camila Blank para DeepSeek-V4-Flash, o bubskee / Team Iron Golem para Dolos-1.5B) y cada una lleva un `CREDIT.md` junto al fichero con el autor y enlaces a las fuentes. Neuronpedia no modifico los mapas de terceros, salvo en algunos casos la conversion de fp32 a fp16, detallada en cada `CREDIT.md`. No se documenta en la model card informacion sobre datos de entrenamiento adicionales, RLHF/DPO ni decodificacion especulativa, porque no aplica a un artefacto de analisis.
 
 ## Capacidades
 
-- Exploración de representaciones internas de modelos transformer mediante proyección al espacio de vocabulario por capa.
-- Compatibilidad con tres familias de lentes: Jacobian Lens, J++ Lens y R-Lens.
-- Cobertura de una docena de familias de modelos, incluidas variantes base e instruct, lo que permite comparar el mismo modelo antes y después del ajuste de instrucciones.
-- Integración con el visualizador local de la librería `jacobian-lens` de Anthropic.
-- Exploración interactiva en la web de Neuronpedia (`neuronpedia.org/jlens`).
-- Trazabilidad de autoría mediante ficheros `CREDIT.md` por lente.
-- No ofrece generación de texto, tool calling, capacidades de agente, visión ni audio: es un conjunto de artefactos de análisis, no un modelo servible.
+- Proyeccion de activaciones internas de capas concretas al espacio de vocabulario mediante la Jacobian Lens, util para inspeccionar "workspace" conceptual.
+- Variantes J++ Lens y R-Lens asociadas al mismo modelo base.
+- Carga programatica con la libreria `anthropics/jacobian-lens` y visualizacion local.
+- Exploracion web de las lentes en `https://neuronpedia.org/jlens`.
+- Cobertura multi-modelo: lentes para Gemma 2 (2B, 9B, 27B, con y sin `-it`), Gemma 3 (270m, 1B, 4B, 12B, 27B, pt e it), Gemma 4 (E2B, E4B, 31B), Llama 3.1-8B y 8B-Instruct, Llama 3.3-70B-Instruct, GPT-2 small, gpt-oss-20b, DeepSeek-V4-Flash, Olmo-3-1025-7B, Dolos-1.5B e Inkling-2-Mini.
+- Trazabilidad de autorias mediante ficheros `CREDIT.md` por lente.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: cargar la lente de un modelo concreto con la librería de Anthropic y proyectar activaciones de una capa intermedia al vocabulario para identificar qué tokens se anticipan en cada profundidad, sin recalcular los mapas.
-- Auditoría de modelos instruct frente a base: comparar las lentes de `gemma-3-4b-pt` y `gemma-3-4b-it`, o de `llama3.1-8b` y `llama3.1-8b-it`, para localizar capas donde el ajuste de instrucciones desplaza las representaciones.
-- Análisis de seguridad y alineamiento: inspeccionar en qué capas aparecen representaciones asociadas a tokens sensibles o a comportamientos no deseados, usando la lente como sonda barata antes de diseñar intervenciones.
-- Reproducibilidad de experimentos: partir de los mismos mapas ya ajustados y con número de prompts documentado, de modo que dos grupos obtengan resultados comparables sobre el mismo modelo base.
-- Estudio de escalado entre tamanos: recorrer la serie Gemma 3 (270m, 1b, 4b, 12b, 27b) con lentes ajustadas con el mismo pipeline y el mismo dataset para estudiar cómo evolucionan las representaciones con el número de parámetros.
-- Docencia y formación técnica: usar el visualizador local y la demo de Neuronpedia para mostrar de forma práctica cómo se lee una activación intermedia en un transformer.
-- Comparación entre familias: contrastar GPT-2, Pythia-70m, Llama 3.1-8B, Olmo 3 y GPT-OSS-20b con artefactos homogéneos para estudiar diferencias de estructura representacional entre arquitecturas y recetas de entrenamiento.
+- Auditoria de representaciones internas de un modelo antes de desplegarlo: cargar la lente jacobiana y observar que tokens se activan por capa para detectar circuitos asociados a comportamientos concretos.
+- Investigacion en interpretabilidad mecanica comparada: usar las mismas lentes sobre modelos de distinta escala (por ejemplo gemma-2-2b frente a gemma-2-27b) para estudiar como evoluciona la representacion con el tamano.
+- Analisis de modelos de terceros sin infraestructura de ajuste propia: el repositorio ya incluye lentes precalculadas para Llama 3.1, Llama 3.3, gpt-oss-20b, Olmo y otros, ahorrando el coste de entrenar los mapas.
+- Depuracion de respuestas anomalas: visualizar con la lente en que capa se favorece un token inesperado para acotar el fenomeno antes de disenar un ajuste.
+- Demostraciones docentes y formacion: el visor de Neuronpedia permite seguir paso a paso como un transformer "piensa" un token sin necesidad de GPU local.
+- Reproduccion de experimentos: cada lente viene acompanada de `CREDIT.md` con fuente y cambios (como cast a fp16), lo que facilita la replicabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no reporta métricas de rendimiento, precisión de las lentes ni comparaciones cuantitativas con otras herramientas de interpretabilidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 139,1 GB en disco; conviene descargar solo las carpetas de los modelos que se vayan a analizar.
-- Para cargar una lente y ejecutar el visualizador local se necesita, además del espacio de la lente, memoria suficiente para el modelo base correspondiente: GPT-2 o Pythia-70m caben en cualquier GPU consumer; Gemma 3-270m, 1b, 4b y Gemma 2-2b caben en GPUs de 8-24 GB; modelos de 8-12B requieren 16-24 GB en fp16 o menos con cuantización; los de 27B, 31B, 32B y 70B exigen GPUs de 48-80 GB (A100, H100) o descarga en CPU.
-- El ajuste de nuevas lentes es más costoso que la carga: implica lecturas repetidas de hasta 1.000 prompts de 128 tokens y cálculo de mapas jacobianos, por lo que se recomienda GPU de centro de datos para modelos grandes.
-- Opciones de despliegue: la librería `jacobian-lens` de Anthropic para carga y visualizador local, y la web de Neuronpedia para exploración sin infraestructura propia. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo servible.
-- Latencia y throughput: no disponibles.
+- VRAM para cargar una lente individual: no disponible de forma general; depende del modelo base al que corresponde el mapa (las lentes de modelos de 27B o 70B implican matriz de mayor dimension que las de modelos de ~1B).
+- El repositorio completo ocupa 140,1 GB en disco; es recomendable descargar solo la carpeta `<modelo>/jlens/` concreta con `huggingface-cli download` y filtro por subdirectorio.
+- GPU recomendadas: no disponibles; la carga de un mapa individual en CPU es viable, mientras que la extraccion de activaciones del modelo base requiere GPU acorde al tamano del modelo (por ejemplo, A100/H100 para modelos de 27B-70B en precision completa).
+- Cabe en consumer GPU para modelos base pequenos (270m, 1B, 2B) en fp16; para modelos de 27B o 70B no es viable en consumer sin cuantizacion del modelo base.
+- Opciones de despliegue: libreria `anthropics/jacobian-lens` para carga y visualizacion local; el servicio web `neuronpedia.org/jlens` para exploracion sin despliegue.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo de artefacto | Cobertura de modelos | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `neuronpedia/jacobian-lens` | Lentes jacobianas, J++ y R-Lenses preajustadas | Gemma 2/3/4, Llama 3.1/3.3, GPT-2, GPT-OSS-20b, Olmo 3, Pythia, Dolos, DeepSeek-V4-Flash | `other` / `mixed` | Hugging Face y Neuronpedia |
-| Librería `jacobian-lens` de Anthropic | Código para ajustar y cargar lentes | Cualquiera que el usuario ajuste | No disponible en la información proporcionada | GitHub |
-| SAEs de Neuronpedia / Gemma Scope | Diccionarios de características dispersas | Principalmente familia Gemma | No disponible en la información proporcionada | Hugging Face y Neuronpedia |
+| Aspecto | `neuronpedia/jacobian-lens` | Lentes jacobianas autoajustadas | Visualizacion via Neuronpedia |
+|---|---|---|---|
+| Contenido | Coleccion de lentes precalculadas para decenas de modelos | Solo el modelo que el usuario entrene | No aplica (es un visor) |
+| Coste de ajuste | Cero (ya hecho) | Alto (requiere ejecutar el ajuste) | Cero |
+| Cobertura de modelos | Amplia (Gemma, Llama, GPT-2, gpt-oss, Inkling, etc.) | Limitada a lo que ajustes | Depende del catalogo |
+| Licencia | Mixta, con creditos por lente | La del usuario | La del servicio |
+| Reproducibilidad | Alta (CREDIT.md por lente) | Depende del script | No aplica |
 
-La diferencia principal frente a un SAE es que la lente jacobiana no descompone la activación en características dispersas, sino que la proyecta al vocabulario; frente a la librería de Anthropic, este repositorio aporta los mapas ya calculados y con autoría documentada, lo que ahorra el coste de ajuste.
+No se dispone de datos para comparar numericamente frente a alternativas equivalentes, ya que no hay benchmarks publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde prompts y no debe desplegarse como servicio de inferencia.
-- La licencia es `other` con nombre `mixed`: cada lente puede heredar restricciones del modelo base y del autor que la ajustó, por lo que hay que revisar el enlace de licencia y el `CREDIT.md` antes de cualquier uso comercial o redistribución.
-- Los ajustes se hicieron con un máximo de 1.000 prompts de 128 tokens de `wikitext-103-raw-v1`; lentes ajustadas con muy pocos prompts (25 en DeepSeek-V4-Flash, 64 en Dolos-1.5B, 125 en Llama-3.3-70B-Instruct) son sustancialmente menos fiables que las de 800 o más.
-- Algunas lentes se convirtieron de fp32 a fp16, lo que introduce una pérdida de precisión numérica no cuantificada en la model card.
-- La calidad de la lente está acotada por la del modelo base: los modelos pequeños (Pythia-70m, Gemma 3-270m) ofrecen representaciones menos ricas.
-- No hay métricas publicadas de fidelidad de las lentes ni comparaciones con alternativas, de modo que la validez de cada mapa debe verificarse en el caso de uso concreto.
-- El tamaño del repositorio (139,1 GB) complica la descarga completa y el almacenamiento en entornos con espacio limitado.
-- No se declaran idiomas soportados ni sesgos conocidos; el corpus de ajuste es wikitext en inglés, lo que puede sesgar las lentes hacia ese idioma.
+- No es un modelo de generacion: no debe usarse como LLM ni para tareas de texto.
+- La licencia es "mixed / other" con condiciones especificas en `https://huggingface.co/neuronpedia/jacobian-lens#license`; conviene revisarla antes de uso comercial o redistribucion.
+- Las lentes ajustadas por terceros pueden haber sido convertidas de fp32 a fp16; los cambios exactos estan en el `CREDIT.md` de cada carpeta. Esa conversion introduce pequenas diferencias numericas respecto al ajuste original.
+- El ajuste de Neuronpedia usa como maximo 1.000 prompts de `wikitext-103-raw-v1` de 128 tokens; las lentes pueden no capturar fenomenos fuera de ese dominio o de secuencias mas largas.
+- El numero de prompts varia mucho por lente (por ejemplo, 25 para DeepSeek-V4-Flash frente a 861 para Gemma-4-31B), lo que implica calidades de ajuste no comparables entre modelos.
+- No se documenta el comportamiento de las lentes para idiomas distintos del ingles presente en wikitext.
+- Riesgo de interpretacion erronea: la lente es una aproximacion lineal y no garantiza que la proyeccion refleje el mecanismo causal real; debe contrastarse con tecnicas de intervencion.
+- El repositorio completo es muy grande (140,1 GB); descargarlo entero es costoso y probablemente innecesario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/neuronpedia/jacobian-lens
+- Repositorio Hugging Face: https://huggingface.co/neuronpedia/jacobian-lens
 - Licencia: https://huggingface.co/neuronpedia/jacobian-lens#license
-- Explorador de lentes en Neuronpedia: https://neuronpedia.org/jlens
-- Librería Jacobian Lens de Anthropic: https://github.com/anthropics/jacobian-lens
+- Visor de lentes jacobianas en Neuronpedia: https://neuronpedia.org/jlens
+- Libreria de Anthropic: https://github.com/anthropics/jacobian-lens
 - Dataset de ajuste: https://huggingface.co/datasets/Salesforce/wikitext
+- Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini

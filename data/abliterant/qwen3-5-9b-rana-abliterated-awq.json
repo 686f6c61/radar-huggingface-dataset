@@ -5,7 +5,7 @@
   "author": "abliterant",
   "url": "https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-AWQ",
   "created_at": "2026-11-06T12:05:39.000Z",
-  "updated_at": "2026-11-06T12:06:16.000Z",
+  "updated_at": "2026-12-26T02:07:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -57,16 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen 3.5 Abliterated vs Regular: Which Should You Use for Uncensored ...",
-      "url": "https://docs.bswen.com/blog/2026-03-10-qwen-abliterated-comparison/",
-      "snippet": "I compared Qwen 3.5 abliterated vs regular models for uncensored tasks. Here's what I learned about quality differences, hardware requirements, and when to use each variant."
-    },
-    {
-      "title": "Qwen3.5-abliterated - a huihui-ai Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/huihui-ai/qwen35-abliterated",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

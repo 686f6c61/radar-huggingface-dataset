@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Mangaba-Flash-Ferramentas-1B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base ibm-granite/granite-4.0-1b de IBM. Su proposito es especializar un modelo pequeno (1.000 millones de parametros) en la tarea de function calling o llamada de herramientas: seleccionar la herramienta correcta entre las disponibles, rellenar los argumentos con el formato adecuado y abstenerse de llamar a ninguna cuando ninguna resulta aplicable. Resuelve un problema concreto en pipelines de agentes: los modelos pequenos tienden a invocar herramientas de forma indiscriminada o a alucinar nombres y argumentos.
+Mangaba-Flash-Ferramentas-1B es un adaptador LoRA de Mangaba AI (Brasil) sobre el modelo base ibm-granite/granite-4.0-1b. Está especializado en llamada de herramientas (function calling): selecciona la herramienta adecuada, rellena los argumentos y se abstiene de invocar ninguna cuando la petición no encaja con las disponibles en el esquema.
 
-La relevancia de esta version radica en dos factores. Primero, sustituye a una version anterior (Mangaba-Flash-Ferramentas-1.2B, basada en LFM2.5) cuya licencia limitaba el uso comercial a empresas con ingresos anuales inferiores a 10 millones de dolares. Esta version emplea una base Apache-2.0 sin esa restriccion. Segundo, segun los datos del autor, mejora los resultados de la version anterior y de la base sin ajustar en tareas de seleccion y formato de llamadas, alcanzando un 100% de abstención correcta en los casos de prueba donde no debe invocarse ninguna herramienta.
+Su relevancia radica en dos puntos. Primero, sustituye a la versión anterior de la línea (Mangaba-Flash-Ferramentas-1.2B, base LFM2.5) cuya licencia restringía el uso comercial a empresas con ingresos anuales inferiores a 10 millones de dólares; esta versión, al partir de Granite 4.0 1B bajo Apache-2.0, elimina esa restricción. Segundo, mejora los resultados de la base sin ajuste en la tarea de abstención: pasa del 86 % al 100 % de casos en los que no debe llamar a ninguna herramienta.
 
-El modelo esta pensado para entornos con recursos limitados: al ser un adaptador LoRA sobre una base de 1B, el coste de almacenamiento e inferencia es bajo, y el adaptador en si ocupa aproximadamente 0,1 GB. Los idiomas declarados son ingles y portugues.
+El adaptador ocupa aproximadamente 0,1 GB y se distribuye bajo licencia Apache-2.0, con soporte de inglés y portugués (usado principalmente en el ajuste para portugués de Brasil).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Granite 4.0 1B) con adaptador LoRA |
-| Parametros totales | 1B (modelo base) + adaptador LoRA (rank 16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende de la base) |
-| Idiomas soportados | ingles (en), portugues (pt) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Granite 4.0 1B); LoRA rank 16, alpha 32, aplicado a atención y MLP |
+| Parámetros totales | 1B en el modelo base; no disponible el número exacto de parámetros del adaptador |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (los pesos se publican en safetensors; el modelo base admite cuantización estándar del ecosistema transformers) |
+| Idiomas soportados | Inglés y portugués (etiquetas en, pt) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere la base ibm-granite/granite-4.0-1b |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se usa en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) aplicado sobre ibm-granite/granite-4.0-1b, un transformer decoder-only de IBM. El adaptador se entrena con rank 16, alpha 32, aplicado a las capas de atencion y MLP, durante 2 epocas con tasa de aprendizaje 2e-4 en precision fp32 sobre una unica GPU T4. El formato de salida objetivo es `<tool_call>{"name": ..., "arguments": ...}</tool_call>`.
+El modelo es un adaptador LoRA (PEFT) acoplado a ibm-granite/granite-4.0-1b, un transformer decoder-only de 1B parámetros de IBM bajo Apache-2.0. El ajuste emplea LoRA con rango 16 y alpha 32 sobre las capas de atención y MLP, durante 2 épocas con tasa de aprendizaje 2e-4 en precisión fp32, ejecutado en una única GPU T4.
 
-Los datos de entrenamiento consisten en 7.844 ejemplos construidos por Mangaba AI a partir de conjuntos abiertos de licencia permisiva: Hermes Function Calling (Apache-2.0) y ejemplos de irrelevancia de xLAM (CC BY 4.0). El dataset incluye tres tipos de casos: llamadas con herramienta adecuada, llamadas sin herramienta adecuada (abstencion) y casos de irrelevancia. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado mediante LoRA.
+Los datos de entrenamiento son 7.844 ejemplos de llamada a herramienta, no llamada y casos de irrelevancia, construidos por Mangaba AI a partir de conjuntos abiertos de licencia permisiva: Hermes Function Calling (Apache-2.0) y ejemplos de irrelevancia procedentes de xLAM (CC BY 4.0). No se mencionan fases de RLHF o DPO. El formato de salida enseñado es una llamada JSON embebida entre las etiquetas delimitadoras del autor (etiquetas `tool_call`), con los campos `name` y `arguments`.
 
 ## Capacidades
 
-- Function calling: selecciona la herramienta correcta entre un conjunto dado y rellena sus argumentos en formato JSON dentro de etiquetas tool_call.
-- Abstención controlada: no invoca ninguna herramienta cuando ninguna resulta adecuada, comportamiento reforzado en el entrenamiento.
-- Generacion de texto general: hereda las capacidades del modelo base Granite 4.0 1B.
-- Soporte multilingue limitado a ingles y portugues segun la model card.
-- Integracion con el ecosistema PEFT/Transformers: se carga como adaptador sobre la base mediante PeftModel.
-- No se documentan capacidades de vision, audio, thinking mode ni razonamiento multi-paso explicito mas alla del propio function calling.
+- Llamada de herramientas (function calling) en un paso: selecciona la herramienta correcta a partir del esquema facilitado y genera sus argumentos en JSON.
+- Abstención: no emite llamada cuando ninguna herramienta del esquema resuelve la petición, comportamiento medido en el 100 % de los 50 casos de prueba de no llamada.
+- Generación de texto y conversación en inglés y portugués.
+- Capacidad de agentes en un único paso de llamada; no consta soporte de razonamiento multi-paso con planificación persistente.
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Agentes de automatizacion de tareas: el modelo decide que herramienta invocar en cada paso de un flujo (consultas a APIs, operaciones CRUD, busquedas) y rellena los argumentos, con la ventaja de abstenerse cuando la peticion del usuario no encaja con ninguna herramienta disponible.
-- Enrutamiento de peticiones en backend: clasificar la intencion del usuario y despachar a la funcion o microservicio adecuado, usando el formato tool_call como contrato de salida parseable.
-- Asistentes de atencion al cliente con herramientas: conectar el modelo a funciones de consulta de pedidos, estado de cuenta o tickets, de modo que responda con llamadas estructuradas en lugar de texto libre.
-- Pipelines de CI/CD y automatizacion DevOps: interpretar instrucciones en lenguaje natural y traducirlas a invocaciones de herramientas (despliegues, consultas de estado, ejecucion de scripts) con argumentos validados.
-- Prototipado rapido en hardware modesto: al ser un adaptador sobre una base de 1B, permite iterar en una unica GPU consumer o incluso en CPU con cuantizacion de la base, util para equipos con presupuesto limitado.
-- Sistemas de agentes en portugues e ingles: atender mercados lusofonos con un modelo que declara soporte para pt y en, algo poco comun en adaptadores de function calling de este tamano.
-- Evaluacion y benchmarking interno: servir como baseline ligero para comparar estrategias de function calling antes de escalar a modelos mayores.
+- Automatización de atención al cliente: el modelo actúa como capa de enrutamiento entre la consulta del usuario y un conjunto de funciones de backend (consulta de pedidos, apertura de tickets, agendamiento), rellenando parámetros y evitando llamadas espurias cuando la consulta es conversacional.
+- Integración en pipelines de agentes con LangChain, LlamaIndex o UnityAI/OpenAI Functions: sustituye al modelo de llamada de herramientas en entornos con restricciones de licencia comercial, al ser Apache-2.0 sin tope de ingresos.
+- Asistentes internos para empresas brasileñas: el soporte de portugués de Brasil permite desplegar copilotos en intranet que resuelvan consultas sobre catálogos o sistemas internos por medio de APIs declaradas como esquemas.
+- Enrutamiento de intenciones a microservicios: en arquitecturas con API Gateway, el modelo clasifica y transforma una entrada en lenguaje natural en la llamada HTTP concreta y sus parámetros.
+- Validación de definitiva de abstención: al tener un 100 % de no llamada en casos sin herramienta adecuada, es útil como guardarraíl en sistemas donde una llamada incorrecta tiene coste (facturación, operaciones sobre datos).
+- Ejecución en vivo sin GPU de gran tamaño: con 1B parámetros y un adaptador de ~0,1 GB, puede corrierse en instancias CPU o GPU de consumo para prototipado y demos, con latencia asumible en cargas ligeras.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a 150 casos de prueba fuera del conjunto de entrenamiento (100 con llamada y 50 sin herramienta adecuada), generacion gulosa, comparando tres modelos:
+Datos publicados por el autor sobre 150 casos fuera del conjunto de entrenamiento (100 con llamada, 50 sin herramienta adecuada), generación voraz:
 
-| Modelo | Herramienta correcta | Llamada exacta | No llamo cuando no debia |
+| Modelo | Herramienta correcta | Llamada exacta | No llamó cuando no debía |
 |---|---|---|---|
-| Mangaba-Flash-Ferramentas-1.2B (LFM2.5) | 93% | 79% | 80% |
-| Granite 4.0 1B sin ajuste | 96% | 87% | 86% |
-| Mangaba-Flash-Ferramentas-1B (este) | 96% | 88% | 100% |
+| Versión anterior (LFM2.5 1.2B) | 93 % | 79 % | 80 % |
+| Base sin ajuste (Granite 4.0 1B) | 96 % | 87 % | 86 % |
+| Mangaba-Flash-Ferramentas-1B (adaptador) | 96 % | 88 % | 100 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador es minimo; la base de 1B en fp16 requiere aproximadamente 2 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1 GB o menos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno en una T4, que es suficiente tambien para inferencia.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU con llama.cpp u Ollama si se convierte la base.
-- Opciones de despliegue: Transformers + PEFT (via PeftModel), y la base puede servirse con vLLM, TGI o llama.cpp/Ollama tras fusionar el adaptador o cargarlo como LoRA.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para el modelo base más adaptador: en torno a 2-3 GB en fp16 (1B parámetros), menor aún en 8 bits o 4 bits; cifra aproximada, no publicada por el autor.
+- GPU recomendadas: el autor entrenó en una GPU T4; para inferencia sirve cualquier GPU con 4 GB o más (T4, RTX 3060 6 GB, RTX 4090, A100, H100 según la escala de concurrencia).
+- Cabe en GPU de consumo: sí, con margen amplio en RTX 3060/4060/4090.
+- Opciones de despliegue: transformers + PEFT (formato principal); conversión posible a vLLM, llama.cpp u Ollama si se fusiona el adaptador con la base y se convierte a GGUF, aunque el autor no documenta rutas alternativas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Function calling | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Llamada exacta (benchmark del autor) | Licencia | Notas |
 |---|---|---|---|---|---|
-| Mangaba-Flash-Ferramentas-1B | 1B + LoRA | no disponible | Especializado, 96% herramienta correcta / 100% abstencion | Apache-2.0 | Hugging Face |
-| Mangaba-Flash-Ferramentas-1.2B (anterior) | 1.2B | no disponible | 93% / 80% abstencion | LFM2.5 (limite comercial) | Hugging Face |
-| Granite 4.0 1B (base sin ajuste) | 1B | no disponible | 96% / 86% abstencion | Apache-2.0 | Hugging Face (IBM) |
+| Mangaba-Flash-Ferramentas-1B | 1B (+ adaptador LoRA) | No disponible | 88 % (96 % herramienta correcta, 100 % abstención) | Apache-2.0 | Base Granite 4.0 1B, sin límite comercial |
+| Mangaba-Flash-Ferramentas-1.2B | 1.2B | No disponible | 79 % (93 % herramienta correcta, 80 % abstención) | Restringida (tope de ingresos con LFM2.5) | Versión anterior, base LFM2.5 |
+| ibm-granite/granite-4.0-1b (base sin ajuste) | 1B | No disponible | 87 % (96 % herramienta correcta, 86 % abstención) | Apache-2.0 | Modelo base, no especializado en tool calling |
+| xLAM (Generación de datos de irrelevancia) | Variable | No disponible | No disponible | CC BY 4.0 (datos) | Usado solo como fuente de ejemplos de irrelevancia |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de otros adaptadores de function calling comparables en la informacion proporcionada.
+Las comparativas con otros modelos de tool calling de tamaño similar no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo declara soporte para ingles y portugues; el rendimiento en castellano no esta documentado.
-- La evaluacion se basa en 150 casos construidos por el propio autor, con generacion gulosa; no hay validacion independiente ni benchmarks publicos estandar.
-- Riesgo de alucinacion en nombres de herramientas o argumentos fuera del conjunto de entrenamiento, aunque el entrenamiento refuerza la abstencion.
-- El modelo base es pequeno (1B), por lo que su capacidad de razonamiento general y de conversacion multi-turno compleja es limitada en comparacion con modelos mayores.
-- La licencia Apache-2.0 del adaptador y de la base permite uso comercial, pero la model card indica que los pesos del ajuste son propiedad intelectual de Mangaba AI (con titularidad transitoria en nombre del fundador hasta la constitucion de la empresa); conviene revisar este punto antes de un uso comercial.
-- Los datos de terceros usados en el entrenamiento (Hermes Function Calling, Apache-2.0; xLAM, CC BY 4.0) requieren atribucion segun sus licencias.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
-- El modelo se distribuye unicamente como adaptador LoRA; requiere descargar y cargar la base por separado.
+- Es un adaptador LoRA: requiere cargar también el modelo base ibm-granite/granite-4.0-1b, y su rendimiento depende de la versión y del formato en que se use PE F T.
+- La evaluación procede del propio autor sobre 150 casos propios fuera de entrenamiento; no hay validación independiente ni benchmarks generales publicados.
+- La ventana de contexto no está documentada en la model card; no es posible dimensionar cargas con historial largo ni esquemas muy extensos.
+- El formato de salida concreto de las etiquetas `tool_call` o el formato de argumentos JSON debe respetarse en el parseo; errores de formato no están medidos.
+- Idiomas limitados a inglés y portugués; el comportamiento fuera de esos idiomas no está documentado.
+- Riesgo de alucinación en argumentos no validados: el modelo rellena valores que conviene validar contra el esquema JSON en el servidor.
+- La propiedad intelectual del adaptador se atribuye a Mangaba AI, con titularidad provisional en el fundador hasta la constitución de la empresa; la licencia Apache-2.0 declarada en el repositorio rige el uso de los pesos, pero conviene verificar la compatibilidad de ese texto con la atribución del autor antes de usos comerciales.
+- Los datos de terceros usados en el entrenamiento (Hermes Function Calling, xLAM) imponen atribución en los términos CC BY 4.0 para parte de ellos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Flash-Ferramentas-1B
+- Repositorio del adaptador: https://huggingface.co/mangaba-ai/Mangaba-Flash-Ferramentas-1B
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.0-1b
-- Sitio de Mangaba AI: https://mangaba.ia.br
-- Dataset Hermes Function Calling (Apache-2.0): no disponible en la informacion proporcionada
-- Dataset xLAM (CC BY 4.0): no disponible en la informacion proporcionada
+- Colección de la línea de agentes y llamada de herramientas: https://huggingface.co/collections/mangaba-ai/mangaba-ai-agentes-e-chamada-de-ferramentas-6b0c19ce2cbcb3cea9a42efc
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/mangaba-ai/mangaba-ferramentas-sft
+- Perfil de la organización: https://huggingface.co/mangaba-ai
+- Sitio web del autor: https://mangaba.ia.br y https://www.mangaba.ia.br

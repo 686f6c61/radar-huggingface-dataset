@@ -5,7 +5,7 @@
   "author": "ai-laboratories",
   "url": "https://huggingface.co/ai-laboratories/Dory2.0-4B-GGUF",
   "created_at": "2026-12-24T13:24:25.000Z",
-  "updated_at": "2026-12-24T13:25:33.000Z",
+  "updated_at": "2026-12-25T10:46:22.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 1916,
   "trending_score": 0,
   "parameters": 4116202816,
   "parameters_human": "4.12B",

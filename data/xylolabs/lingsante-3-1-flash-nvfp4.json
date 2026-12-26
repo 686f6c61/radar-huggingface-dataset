@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/LingSante-3.1-flash-NVFP4",
   "created_at": "2026-12-12T08:47:38.000Z",
-  "updated_at": "2026-12-20T16:02:38.000Z",
+  "updated_at": "2026-12-25T13:24:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,11 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[2612.16318] LingSante-3.1-flash: Pushing the Frontier of Medical ...",
-      "url": "http://go/v1/Aa6B6ey6yUgyayrKVAFbetEm4yRBJTOY9JSPJxXqgRIVI8pxGOeUV3uw2oGExxvlA_laoiH6pZ_tkCND9gO-8mbz1AHtZeJPxtP-Pr4J9EsjAhNDNk3trfW8k13KScYZzkHhhMeMItm1Z-0VLd2gqWBw-LFl8B8qD4rj7wFoHF0txbcSNtrlBMhwXyEvbRosxoIJ",
-      "snippet": "Abstract:We introduce LingSante-3.1-flash, an open-weight mixture-of-experts model with 560B total parameters and 25B activated…"
-    }
-  ]
+  "sources": []
 }

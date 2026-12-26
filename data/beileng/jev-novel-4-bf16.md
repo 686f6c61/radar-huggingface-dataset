@@ -2,97 +2,101 @@
 
 ## Resumen
 
-JEVnovel 4 (BF16) es un modelo de clasificación de texto en chino desarrollado por el usuario beileng, especializado en puntuar la calidad de frases individuales dentro de novelas y textos de rol. Se construye como un ajuste fino del codificador bidireccional `jhu-clsp/mmBERT-base` (arquitectura ModernBERT) y no genera texto: dada una secuencia de frases, emite en una sola pasada de forward una puntuación de "frase mala" (`p_bad`, entre 0 y 1) y una distribución de probabilidad sobre cinco niveles de calidad.
+JEVnovel 4 es un modelo de clasificación de texto de 156,9 millones de parámetros desarrollado por beileng, publicado el 23 de diciembre de 2026. Su función es puntuar la calidad de cada frase de texto narrativo en chino: se coloca delante de un modelo de reescritura para indicar qué frases conviene reescribir y cuáles deben conservarse intactas, evitando que episodios de reescritura completos degraden frases que ya estaban bien escritas.
 
-El modelo resuelve un problema concreto en pipelines de reescritura de texto: identificar qué frases de un capítulo contienen tics típicos de texto generado por IA (metáforas exageradas, microexpresiones forzadas, relleno emocional vacío) antes de pasarlas a un modelo de reescritura, de modo que este solo modifique lo necesario y preserve las frases correctas. Frente a la generación anterior, que usaba un modelo generativo de 0,8B frase a frase con dependencia de GPU NVIDIA y operadores FP8, esta versión reduce el peso a 304 MB, funciona en CPU pura con BF16 y mejora la precisión en el conjunto de test ciego (Macro-F1 0,7900 frente a 0,7800; tasa de falsos positivos en frases buenas del 6,74 % frente al 10,10 %).
+Técnicamente es un fine-tuning sobre el codificador bidireccional `jhu-clsp/mmBERT-base` (arquitectura ModernBERT), no un modelo generativo. Recibe un capítulo ya segmentado en frases y, en una sola pasada hacia adelante, devuelve para cada frase un score `p_bad` entre 0 y 1 y una distribución de probabilidad sobre cinco niveles de calidad (de "excelente" a "inservible"). Mantiene el contexto nativo de 8.192 tokens del modelo base.
 
-## Especificaciones técnicas
+Su relevancia práctica está en el modelo de despliegue: frente a la generación anterior, que partía de un modelo generativo de 0,8B y requería GPU con operadores FP8 ejecutando decenas de pasadas en serie por documento, esta versión funciona íntegramente en CPU con BF16, sin VRAM, con 304 MB de pesos, y mejora la precisión en la evaluación a ciegas (F1 macro 0,7900 frente a 0,7800; falsos positivos en frases correctas del 10,10 % al 6,74 %).
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder bidireccional), `ModernBertModel`, hidden 768, 22 capas (7 de atención global + 15 de atención local deslizante con ventana 128) |
-| Parámetros totales | ~156,9 M (embeddings con vocabulario recortado de 57.458 tokens: ~44,1 M; capas del encoder: ~110,3 M; cabecera de pool por frase y clasificación: ~2,5 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens nativos; para capítulos más largos `infer.py` aplica ventana deslizante por frases con solapamiento de 6 frases |
-| Tipos de cuantización | BF16 (encoder) + FP32 (pool y cabecera); no se documentan otras cuantizaciones (GGUF, INT8, etc.) |
+| Arquitectura | ModernBERT bidireccional (`ModernBertModel`), hidden 768, 22 capas: 7 de atención global y 15 de atención deslizante local con ventana de 128 |
+| Parametros totales | 156.972.678 (aprox. 156,9 M: embeddings de vocabulario recortado 57.458 con 44,1 M; 22 capas del codificador 110,3 M; cabecera de pooling y clasificación 2,5 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens nativos; para capítulos más largos, `infer.py` aplica ventana deslizante por frases con solapamiento de 6 frases de contexto |
+| Tipos de cuantizacion | BF16 (pesos del codificador) y FP32 (capa de pooling de frases y cabecera de clasificación de cinco niveles); no se publican variantes INT8/INT4 |
 | Idiomas soportados | Chino (`zh`) |
-| Licencia | Apache-2.0 (modelo base `jhu-clsp/mmBERT-base` bajo MIT) |
-| Formato de pesos | `model.safetensors` (archivo único, 304,2 MB); tokenizer `tokenizer.json` (2,6 MB) |
+| Licencia | Apache-2.0 (el modelo base `jhu-clsp/mmBERT-base` es MIT) |
+| Formato de pesos | safetensors (`model.safetensors`, 304,2 MB) con PyTorch; tokenizer `tokenizer.json` de 2,6 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder bidireccional ModernBERT de 22 capas con hidden size 768, donde 7 capas usan atención global y 15 usan atención local deslizante con ventana de 128 tokens. Sobre el encoder se añade una cabecera de pool por frase: las frases se concatenan separadas por `\n` y, para cada intervalo de tokens correspondiente a una frase, se concatenan cuatro representaciones (token inicial, token final, media dentro de la frase y suma ponderada por atención intra-frase), generando un vector de 3.072 dimensiones que se proyecta a 768 y pasa por una capa `Linear(768 -> 5)` que produce las cinco probabilidades de calidad (`优秀`, `还可以`, `平庸`, `小改`, `烂完了`). El `p_bad` se deriva de la probabilidad de la categoría `烂完了` con una compensación exponencial suave por encima de 0,075 para alinear la escala con la generación anterior.
+El modelo es un codificador bidireccional ModernBERT de 22 capas (7 con atención global y 15 con atención deslizante local de ventana 128) y dimensión oculta 768, afinado desde `jhu-clsp/mmBERT-base`. No genera texto: hace una única pasada hacia adelante sobre el capítulo completo y produce puntuaciones por frase. La cabeza de clasificación no es la habitual: para cada frase se concatenan cuatro señales extraídas de su intervalo de tokens (token de inicio, token de fin, media dentro de la frase y suma ponderada por atención), se proyecta de 3072 a 768 y se pasa por una capa `Linear(768 -> 5)` que devuelve la distribución de probabilidad en cinco niveles de calidad ("excelente", "aceptable", "mediocre", "retocar", "inservible").
 
-El vocabulario multilingüe del modelo base se recortó de forma sin pérdida al subconjunto necesario para escritura en chino (57.458 tokens), reduciendo el peso de ~1 GB a 304 MB. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque sí menciona un proceso de limpieza de datos y un conjunto de test ciego de 4.254 frases (subconjunto de alta concordancia entre anotadores de 538 frases) con separación estricta entre obras de entrenamiento y test. El umbral de decisión (`0,073`) se fijó en un conjunto de validación independiente y no se ajustó sobre el test. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
+El vocabulario multilingüe original se recortó sin pérdida hasta el tamaño necesario para escritura en chino (57.458 entradas), lo que reduce el peso total de ~1 GB a 304 MB. La puntuación `p_bad` se calcula a partir de la probabilidad del nivel más bajo, con una compensación exponencial suavizada a partir de 0,075 para alinear su comportamiento en la zona alta con la generación anterior; el umbral recomendado de "sugerir reescritura" es 0,073, fijado en un conjunto de validación independiente. Los detalles de construcción del dataset, limpieza y análisis de evaluación se recogen en el `TECHNICAL_REPORT.md` del repositorio.
 
 ## Capacidades
 
-- Clasificación de calidad de frases en chino: emite `p_bad` (0–1), decisión booleana `bad`, `p_bad_raw` y distribución completa de 5 niveles de calidad por frase.
-- Procesamiento de documentos completos en una sola pasada de forward: puntúa decenas o cientos de frases simultáneamente.
-- Manejo de capítulos largos mediante ventana deslizante con contexto solapado (6 frases) cuando se superan los 8.192 tokens.
-- Segmentación automática de frases a partir de texto no segmentado (puntuación china y emparejamiento de comillas) mediante `sentences.py`.
-- Ejecución en CPU pura con BF16 (sin VRAM) y en GPU CUDA para aceleración por lotes.
-- No realiza generación de texto, tool calling, razonamiento multi-paso ni procesamiento multimodal.
+- Clasificación por frase de calidad de texto narrativo en chino con un score continuo `p_bad` (0-1) y distribución de probabilidad en cinco tramos.
+- Salida booleana `bad` según umbral configurable (por defecto 0,073; compatible hacia atrás con 0,080).
+- Puntuación de capítulos completos en una única pasada, hasta 8.192 tokens; ventana deslizante automática con solapamiento de 6 frases para capítulos más largos.
+- Segmentación automática de texto no troceado según puntuación china y reglas de emparejamiento de comillas (componente `sentences.py`).
+- Detección específica de fórmulas "AI-esque" en narrativa: metáforas recargadas, descomposición forzada de microexpresiones y despliegue emocional vacío.
+- Ejecución en CPU sin VRAM (BF16), además de aceleración por lotes en CUDA.
+- No es un modelo generativo: no produce texto, solo puntuaciones.
 
 ## Casos de uso
 
-- Filtrado previo a reescritura de capítulos: el modelo puntúa todas las frases de un capítulo y las que superan el umbral (`bad = true`) se envían al modelo de reescritura, mientras las frases buenas se conservan intactas, evitando que el reescritor degrade texto correcto.
-- Resaltado visual en interfaces de edición (por ejemplo, clientes tipo SillyTavern): las frases con `p_bad` alto se marcan en rojo usando el umbral configurable (0,073 por defecto, 0,080 para compatibilidad con configuraciones antiguas).
-- Control de calidad en pipelines de generación de novelas: integrado tras el modelo generador, permite detectar y corregir automáticamente frases con tics de IA antes de publicar el capítulo.
-- Evaluación comparativa de modelos generadores: al puntuar los mismos prompts con distintos modelos generadores, la distribución de `p_bad` por frase sirve como métrica objetiva de "sabor a IA" en el texto producido.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU con 467 MB de memoria del sistema y ~97 ms por capítulo de mil caracteres (6 hilos), es viable procesar corpus grandes en máquinas convencionales.
-- Moderación de calidad en plataformas de escritura colaborativa: el modelo puede señalar frases problemáticas en tiempo real mientras el autor escribe, usando la distribución de 5 niveles para dar retroalimentación graduada en lugar de una simple etiqueta binaria.
-- Análisis de regresión en actualizaciones de modelos de reescritura: la consistencia de distribución con la generación anterior (Pearson r = 0,8821, MAE = 0,0478 sobre 7.925 frases) permite sustituir el scorer sin recalibrar los umbrales del pipeline existente.
+- Control de calidad previo a reescritura: el modelo puntúa cada frase de un capítulo y marca en rojo las que superan el umbral, de modo que el modelo de reescritura solo recibe instrucciones sobre los tramos problemáticos y no reescribe frases correctas. Encaja porque su F1 macro de 0,7900 y su tasa de falsos positivos del 6,74 % reducen el riesgo de degradar texto válido.
+- Integración en plugins de SillyTavern: el modelo se engancha al flujo de respuesta para auditar las salidas del modelo generativo antes de mostrarlas o antes de pasarlas a un reescritor, filtrando tics de estilo "IA" en tiempo real.
+- Orquestación de un pipeline de dos etapas: la puntuación se adjunta al prompt del reescritor como indicación explícita de "reescribir" o "conservar", aprovechando que la distribución de puntuaciones es compatible con la generación anterior (Pearson r = 0,8821, MAE = 0,0478 sobre 7.925 frases).
+- Servicio en servidor sin GPU: al ejecutarse en CPU con 467 MB de RAM y unos 97 ms por capítulo de mil caracteres (6 hilos, Ryzen 7 9800X3D), se puede desplegar junto a un generador alojado en otro host o en la nube sin consumir memoria de GPU.
+- Limpieza y curaduría de corpus narrativos: aplicar el modelo a datasets de novelas o a rollouts de roleplay para etiquetar automáticamente frases de baja calidad y filtrar datos antes de un entrenamiento.
+- Evaluación comparativa de modelos de escritura en chino: usar el score como métrica objetiva de calidad estilística para comparar dos generadores sobre los mismos capítulos.
+- Investigación sobre estilometría y detección de "tono IA": analizar qué estructuras sintácticas y marcadores lexicales disparan `p_bad`, con datos exportables por frase (`p_bad_raw`, `tiers`).
 
 ## Benchmarks y rendimiento
 
-Evaluación en el conjunto de test ciego de calidad de frases (4.254 frases totales; subconjunto principal de alta concordancia con 538 frases):
+Evaluación a ciegas sobre el corpus común de la serie (4.254 frases anotadas, 538 en el conjunto principal de alto consenso; obras del test estrictamente separadas del entrenamiento; umbral fijado en validación independiente):
 
-| Modelo | Estructura y método | Despliegue | Macro-F1 (principal) | Precisión bad | Recall bad | Falsos positivos en frases buenas |
+| Modelo | Estructura y salida | Despliegue | F1 macro (principal) | Precision bad | Recall bad | Falsos positivos en frases correctas |
 |---|---|---|---|---|---|---|
 | `jev-novel-2-0.8b-bf16` | Qwen3.5-0.8B, puntuación frase a frase | GPU | 0,7426 | 78,30 % | 67,90 % | 19,10 % |
-| `jev-novel-3-4b-fp8` | Qwen3.5-4B, doble cabeza por curva | GPU NVIDIA | 0,7490 | 73,90 % | 77,50 % | 27,70 % |
-| `jev-novel-3-0.8b-fp8` (generación anterior en producción) | Qwen3.5-0.8B, doble cabeza por curva | GPU NVIDIA | 0,7760 | 86,50 % | 66,40 % | 10,50 % |
-| `jev-novel-3-0.8b-bf16` | Qwen3.5-0.8B, doble cabeza por curva | GPU | 0,7800 | 87,00 % | 66,80 % | 10,10 % |
-| **`jev-novel-4-bf16` (este modelo, umbral 0,073)** | **mmBERT, una pasada por documento** | **CPU / GPU** | **0,7900** | **90,82 %** | 65,68 % | **6,74 %** |
-| `jev-novel-4-bf16` (umbral compatible 0,080) | mmBERT, una pasada por documento | CPU / GPU | 0,7798 | 91,01 % | 63,47 % | 6,37 % |
-| `jev-novel-3-27b-fp8` (profesor de destilación) | Qwen3.8-27B, puntuación frase a frase (~29 GB) | GPU de gran VRAM | 0,8151 | — | — | — |
+| `jev-novel-3-4b-fp8` | Qwen3.5-4B, doble cabeza por frase | GPU NVIDIA | 0,7490 | 73,90 % | 77,50 % | 27,70 % |
+| `jev-novel-3-0.8b-fp8` | Qwen3.5-0.8B, doble cabeza por frase | GPU NVIDIA | 0,7760 | 86,50 % | 66,40 % | 10,50 % |
+| `jev-novel-3-0.8b-bf16` | Qwen3.5-0.8B, doble cabeza por frase | GPU | 0,7800 | 87,00 % | 66,80 % | 10,10 % |
+| **`jev-novel-4-bf16`** (umbral 0,073) | mmBERT, una pasada para todo el texto | CPU / GPU | **0,7900** | **90,82 %** | 65,68 % | **6,74 %** |
+| `jev-novel-4-bf16` (umbral compatible 0,080) | mmBERT, una pasada para todo el texto | CPU / GPU | 0,7798 | 91,01 % | 63,47 % | 6,37 % |
+| `jev-novel-3-27b-fp8` (profesor de destilación) | Qwen3.8-27B, profesor frase a frase (~29 GB) | GPU de gran memoria | 0,8151 | no disponible | no disponible | no disponible |
 
-Consistencia con la generación anterior: sobre 300 novelas reales no vistas en entrenamiento (7.925 frases), la correlación a nivel de frase entre este modelo (una pasada) y `JEVnovel 3` (frase a frase) es Pearson r = 0,8821 con MAE = 0,0478. Las medias globales son 0,1167 frente a 0,1169; mediana 0,037 frente a 0,036; P75 0,115 frente a 0,112; P90 0,389 frente a 0,421; P95 0,567 frente a 0,551.
+Consistencia con la generación anterior publicada: sobre 300 novelas reales sin usar en entrenamiento (7.925 frases), correlación por frase Pearson r = 0,8821, MAE = 0,0478, media global 0,1167 frente a 0,1169, mediana 0,037 frente a 0,036, P75 0,115 frente a 0,112, P90 0,389 frente a 0,421, P95 0,567 frente a 0,551.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 0 en CPU pura (BF16); ~467 MB de memoria del sistema en CPU (6 hilos, Ryzen 7 9800X3D).
-- GPU recomendadas: cualquier GPU CUDA compatible con BF16 para acelerar por lotes; no se especifican modelos concretos en la información disponible.
-- Cabe en GPU de consumo: sí, dado el tamaño de 304 MB de pesos, cabe en cualquier GPU con al menos ~1 GB de VRAM, aunque no se documentan pruebas concretas en modelos de consumo.
-- Opciones de despliegue: `infer.py` incluido en el repositorio (obligatorio, ya que la cabecera de pool personalizada no es compatible con `AutoModelForSequenceClassification`); requiere Python 3.10+ y `requirements.txt`. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU (6 hilos, BF16) ~97,2 ms mediana por capítulo de mil caracteres (~28 frases), media 134,0 ms, ~3,5 ms por frase; en GPU (BF16), 300 novelas (7.925 frases) en 11–32 segundos totales.
+- VRAM: 0 MB en modo CPU; en GPU con BF16 aproximadamente 304 MB de pesos más activaciones según el tamaño del lote y la longitud del capítulo (no se detalla una cifra cerrada).
+- Memoria de sistema (CPU): unos 467 MB.
+- GPU: no se publican recomendaciones específicas de tarjeta; el soporte es CUDA genérico y funciona sin GPU por diseño.
+- CPU: probado en Ryzen 7 9800X3D con 6 hilos, 97,2 ms de mediana por capítulo de mil caracteres (media 134,0 ms, unos 3,5 ms por frase).
+- Rendimiento en GPU: 300 capítulos largos (7.925 frases) en 11-32 segundos en BF16.
+- Despliegue: script `infer.py` del repositorio con `--device cpu` (activa los kernels de atención local por bloque) o GPU; no se indica soporte para vLLM, TGI, Tanaka ni Ollama. Requiere Python 3.10 o superior.
+- No se puede cargar con `AutoModelForSequenceClassification` por la cabeza de pooling personalizada de cuatro vías.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **JEVnovel 4 BF16** (este modelo) | ~156,9 M | 8.192 tokens | Clasificador ModernBERT, una pasada por documento, CPU/GPU | Apache-2.0 | Hugging Face |
-| JEVnovel 3 0.8B FP8/BF16 | ~0,8 B | No disponible | Modelo generativo Qwen3.5-0.8B, puntuación frase a frase | No disponible | Hugging Face (mismo autor) |
-| JEVnovel 3 4B FP8 | ~4 B | No disponible | Modelo generativo Qwen3.5-4B, doble cabeza | No disponible | Hugging Face (mismo autor) |
-| JEVnovel 3 27B FP8 | ~27 B | No disponible | Modelo generativo Qwen3.8-27B (profesor de destilación) | No disponible | Hugging Face (mismo autor) |
+| Modelo | Base | Parámetros | Contexto | F1 macro | Despliegue | Licencia |
+|---|---|---|---|---|---|---|
+| `jev-novel-4-bf16` (este) | mmBERT-base | 156,9 M | 8.192 tokens | 0,7900 | CPU (0 VRAM) o GPU | Apache-2.0 |
+| `jev-novel-3-0.8b-bf16` | Qwen3.5-0.8B | aprox. 0,8 B | no disponible | 0,7800 | GPU | no disponible en la información |
+| `jev-novel-3-4b-fp8` | Qwen3.5-4B | aprox. 4 B | no disponible | 0,7490 | GPU NVIDIA (FP8) | no disponible en la información |
+| `jev-novel-3-27b-fp8` | Qwen3.8-27B | aprox. 27 B | no disponible | 0,8151 | GPU de gran memoria (~29 GB) | no disponible en la información |
 
-La ventaja principal de JEVnovel 4 es la combinación de menor tamaño (156,9 M frente a 0,8 B–27 B), ejecución en CPU sin GPU y mejor Macro-F1 que las generaciones anteriores de 0,8B, a costa de un recall de frases malas ligeramente inferior (65,68 % frente a 66,80 % en `jev-novel-3-0.8b-bf16`).
+Frente a los modelos de la generación 3, que puntúan frase a frase con base generativa, este modelo iguala o supera la precisión con dos órdenes de magnitud menos de parámetros y sin GPU, a cambio de una menor tasa de recuperación de frases malas (recall 65,68 % frente al 77,50 % del 4B FP8). El profesor de destilación de 27B mantiene la mejor F1 macro (0,8151) pero no es viable en CPU. No se dispone en la información proporcionada de otros modelos comparables fuera de esta serie.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en chino; no soporta otros idiomas.
-- Es un clasificador, no un generador: no puede reescribir frases ni producir texto, solo puntuarlas.
-- La cabecera de pool personalizada impide cargarlo con `AutoModelForSequenceClassification`; es obligatorio usar el código `infer.py` del repositorio.
-- El recall de frases malas (65,68 %) implica que aproximadamente un tercio de las frases problemáticas no se detectan; el umbral de 0,073 prioriza precisión (90,82 %) sobre exhaustividad.
-- El umbral de decisión está calibrado para el dominio de novelas y textos de rol en chino; su comportamiento fuera de ese dominio no está documentado.
-- Riesgo de sesgo hacia estilos de escritura concretos: frases con recursos literarios poco convencionales pero válidos podrían puntuarse como malas (tasa de falsos positivos del 6,74 % en frases buenas del conjunto de test).
-- La model card indica que el modelo es solo para investigación y pide no usarlo para generación ilegal o inapropiada; la licencia Apache-2.0 permite uso comercial, pero el modelo base `jhu-clsp/mmBERT-base` se rige por MIT.
-- No se documentan resultados de benchmarks estándar (MMLU, HumanEval, GSM8K); toda la evaluación es específica del dominio de calidad de frases en chino.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción por terceros.
+- Vocabulario recortado a chino: no hay evidencia de rendimiento en otros idiomas; su uso fuera del chino no está evaluado.
+- Sesgo hacia la clase "frase mala" controlado por umbral: el recall de frases problemáticas (65,68 %) es sensiblemente inferior a la precisión (90,82 %), por lo que dejará pasar algunas frases "AI-esque" sin marcar.
+- Riesgo de alucinación no aplicable como tal al no ser generativo, pero sí de falsos positivos y de calibración; los umbrales están ajustados sobre un conjunto de validación concreto y conviene revalidarlos sobre el dominio propio.
+- Dependencia de una cabecera personalizada: no se puede usar la API estándar `AutoModelForSequenceClassification` ni los pipelines genéricos sin portar el código de `infer.py`, lo que complica integrarlo en infraestructuras que solo admiten configuraciones estándar.
+- Longitud de contexto: los capítulos que superan los 8.192 tokens dependen de la ventana deslizante con solapamiento de 6 frases implementada en `infer.py`; una integración propia debe replicar esa lógica para no perder contexto entre frases límite.
+- El repositorio declara que se usa solo con fines de investigación; conviene revisar esa frase en la model card antes de un uso comercial, aunque la licencia de los pesos sea Apache-2.0 y la del base MIT.
+- Único idioma y evaluación limitada a chino narrativo/roleplay; extrapolar a otros géneros (técnico, periodístico) no está documentado.
+- Distribución de puntuaciones calibrada para imitar a la generación 3: si se cambia de umbral, hay que revisar el comportamiento de la etapa posterior de reescritura.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/beileng/jev-novel-4-bf16
 - Informe técnico: https://huggingface.co/beileng/jev-novel-4-bf16/blob/main/TECHNICAL_REPORT.md
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Modelo base `jhu-clsp/mmBERT-base`: https://huggingface.co/jhu-clsp/mmBERT-base

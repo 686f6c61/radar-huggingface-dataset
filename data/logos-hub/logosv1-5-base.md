@@ -2,90 +2,90 @@
 
 ## Resumen
 
-LOGOS v1.5 Base es un modelo de lenguaje cientifico de tipo Mixture-of-Experts (MoE) desarrollado por LOGOS-Hub, construido como un fine-tuning de pre-entrenamiento continuado sobre Qwen3.5-35B-A3B. Su objetivo es unificar lenguaje natural y lenguajes cientificos (secuencias de ADN, ARN, proteinas, anticuerpos, moleculas, reacciones de retrosintesis y materiales) en un unico vocabulario y un unico conjunto de parametros, de modo que el modelo aprenda habilidades de modelos especialistas sin perder sus capacidades generales de lenguaje.
+LOGOS v1.5 Base es un modelo de lenguaje cientifico de tipo mixture-of-experts desarrollado por LOGOS-Hub (Token Foundry, Alibaba Token Hub) y publicado el 22 de diciembre de 2026. Se construye mediante preentrenamiento continuado sobre el backbone Qwen/Qwen3.5-35B-A3B, con aproximadamente 35.100 millones de parametros totales y unos 3.000 millones activos por token. Su tarea es unificar lenguaje natural y "lenguaje cientifico": secuencias de DNA, RNA, proteinas, anticuerpos, moleculas pequenas, reacciones quimicas (incluida retrosintesis) y materiales, todas representadas con una gramatica comun que comparte vocabulario y parametros con el texto en ingles.
 
-El checkpoint publicado corresponde al final del pre-entrenamiento continuado, antes del post-entrenamiento conjunto, por lo que esta pensado como punto de partida para investigadores que quieran adaptarlo con sus propios datos. El entrenamiento se realizo sobre dos corpus que suman 394,38 mil millones de tokens: uno general de 250B tokens y otro cientifico de 144,38B tokens. El modelo tiene 35,1 mil millones de parametros totales y se distribuye en formato safetensors con licencia CC-BY-4.0.
+El checkpoint corresponde al final del preentrenamiento continuado, antes del postentrenamiento conjunto, y esta pensado como punto de partida para que investigadores y desarrolladores lo adapten a sus propios datos y objetivos. La relevancia actual esta en que demuestra que un LLM grande puede adquirir habilidades de modelos especialistas a partir de secuencias cientificas sin perder sus capacidades generales de lenguaje, ampliando respecto a LOGOS v1 (8B) la cobertura a DNA y RNA.
 
-Su relevancia actual radica en que propone una gramatica cientifica unificada (ampliada en esta version con ADN y ARN) que permite tratar entidades biologicas y quimicas como secuencias nativas del modelo, en lugar de delegar en modelos especializados separados.
+El entrenamiento usa dos corpus que suman 394,38 mil millones de tokens: un corpus general de 250.000 millones y un corpus cientifico de 144,38 mil millones. La licencia es CC-BY-4.0 y los pesos se distribuyen en safetensors, con un repositorio de 70,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) autoregresiva, basada en Qwen3.5-35B-A3B |
-| Parametros totales | 35.107.181.936 (aproximadamente 35,1B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer autoregresivo mixture-of-experts (tipo `qwen3_5_moe`) |
+| Parametros totales | 35.107.181.936 (~35,1 B) |
+| Parametros activos | ~3 B por token (segun model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (solo pesos safetensors en el repo) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (libreria `transformers`) |
+
+Otros datos de interes: modelo base Qwen/Qwen3.5-35B-A3B, tamano del repositorio 70,2 GB, tarea `text-generation`, dominio cientifico (DNA, RNA, proteinas, anticuerpos, moleculas, retrosintesis, ciencia de materiales).
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer autoregresiva con mezcla de expertos (MoE), heredada de Qwen3.5-35B-A3B. La innovacion central es la gramatica LOGOS, un lenguaje unificado que representa proteinas, moleculas pequenas, reacciones quimicas, materiales, y en esta version tambien ADN y ARN, como secuencias que el modelo procesa directamente. Las secuencias cientificas y el lenguaje natural comparten vocabulario y parametros, con tokens de frontera que delimitan las entidades dentro del texto.
+Arquitectura transformer autoregresiva de mezcla de expertos heredada de Qwen3.5-35B-A3B: ~35,1 B de parametros totales con ~3 B activos por token, lo que reduce el coste de inferencia respecto a un denso de tamano equivalente. La innovacion principal es la "gramatica LOGOS", unificada ahora con DNA y RNA ademas de proteinas, moleculas pequenas, reacciones quimicas y materiales: las secuencias cientificas y el lenguaje natural comparten vocabulario y un unico conjunto de parametros.
 
-El pre-entrenamiento continuado uso 394,38 mil millones de tokens repartidos en dos corpus. El corpus general (250B tokens) se compone de matematicas (35,1%), texto general (30,8%), codigo (22,3%), STEM (8,4%) y otras fuentes (3,4%). El corpus cientifico (144,38B tokens) incluye pares pregunta-respuesta cientificos (35,2%), entidades cientificas (33,7%), descripciones de objetos (25,6%) y articulos cientificos (5,5%). El entrenamiento se organizo en cuatro flujos: uno de texto general, otro de secuencias cientificas nativas, y dos que conectan ambos dominios mediante vocabulario compartido (un flujo de pares pregunta-respuesta con enunciados en gramatica LOGOS y un flujo de texto libre con entidades marcadas por tokens de frontera). Las fuentes de datos cientificos incluyen NCBI RefSeq, UniRef90, Observed Antibody Space, PubChemQC, Open Reaction Database, Protein Data Bank y MOF Database. No se especifica en la informacion disponible si hubo RLHF o DPO, ni datos de decodificacion especulativa o attention linear.
+El preentrenamiento continuado utiliza 394,38 mil millones de tokens en dos corpus. El corpus general (250.000 millones) se compone de matematicas (35,1 %), texto general (30,8 %), codigo (22,3 %), STEM (8,4 %) y otras fuentes (3,4 %). El corpus cientifico (144,38 mil millones) se reparte entre pares pregunta-respuesta cientificos (35,2 %), entidades cientificas (33,7 %), descripciones de objetos (25,6 %) y articulos cientificos (5,5 %). Se emplean cuatro flujos de preentrenamiento: texto general, secuencias cientificas nativas y dos flujos que conectan ambos dominios (uno de pares pregunta-respuesta con enunciados en gramatica LOGOS y otro de texto libre con entidades delimitadas por tokens de frontera). Las fuentes cientificas incluyen NCBI RefSeq, UniRef90, Observed Antibody Space, PubChemQC, Open Reaction Database, Protein Data Bank y MOF Database. No hay informacion sobre RLHF o DPO en este checkpoint, que se situa precisamente antes del postentrenamiento conjunto.
 
 ## Capacidades
 
-- Generacion de texto en ingles con capacidades de razonamiento cientifico.
-- Modelado de secuencias biologicas: ADN, ARN, proteinas y anticuerpos como secuencias nativas.
-- Modelado de moleculas pequenas, reacciones quimicas (retrosintesis) y materiales (incluida la base MOF).
-- Razonamiento cientifico mediante pares pregunta-respuesta con enunciados en gramatica LOGOS.
-- Capacidad de conectar objetos cientificos con descripciones en lenguaje natural.
-- Capacidad multimodal de tipo image-text-to-text segun los metadatos del pipeline.
-- Capacidad conversacional y de generacion de texto segun los tags del Hub.
-- No se documenta soporte de tool calling, function calling, agentes o modo de pensamiento en la informacion disponible.
+- Generacion de texto autoregresiva en ingles, con mantenimiento de capacidades generales de lenguaje, matematicas y codigo del backbone Qwen.
+- Razonamiento cientifico sobre secuencias biologicas: DNA, RNA, proteinas y anticuerpos representados en gramatica LOGOS.
+- Manejo de moleculas pequenas, reacciones quimicas (incluida retrosintesis) y ciencia de materiales (por ejemplo, estructuras de tipo MOF).
+- Traduccion entre dominios: explicacion en lenguaje natural de entidades cientificas y viceversa, gracias a los flujos mixtos de entrenamiento.
+- Delimitacion explicita de entidades cientificas mediante tokens de frontera en texto libre.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, uso de agentes, modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Anotacion y generacion de secuencias biologicas: el modelo puede generar o completar secuencias de ADN, ARN y proteinas en gramatica LOGOS, util en pipelines de diseno de constructos o cribado in silico.
-- Prediccion de propiedades de anticuerpos: entrenado con Observed Antibody Space, puede usarse para tareas de analisis y generacion de variantes de anticuerpos a partir de descripciones en lenguaje natural.
-- Retrosintesis quimica asistida: la inclusion de la Open Reaction Database permite plantear rutas de retrosintesis y proponer reacciones a partir de moleculas representadas en la gramatica.
-- Descubrimiento de materiales: con datos de la MOF Database, el modelo puede razonar sobre estructuras metal-organicas y proponer candidatos o describir propiedades.
-- Asistente de literatura cientifica: el flujo de texto libre con entidades marcadas facilita tareas de extraccion y vinculacion de entidades en articulos cientificos.
-- Punto de partida para fine-tuning especializado: al ser un checkpoint de pre-entrenamiento continuado, es adecuado para adaptarlo con datos propios de un dominio concreto (por ejemplo, genomica o quimica medicinal) antes de desplegar en produccion.
-- Generacion de codigo y matematicas: el corpus general incluye 22,3% de codigo y 35,1% de matematicas, lo que permite tareas auxiliares de calculo y scripting en entornos cientificos.
+- Anotacion y extraccion de entidades biologicas: el modelo puede localizar y delimitar proteinas, moleculas o fragmentos de DNA/RNA dentro de articulos cientificos usando los mismos tokens de frontera vistos en entrenamiento, lo que facilita pipelines de mineria de literatura.
+- Respuesta a preguntas sobre secuencias: dado un prompt en ingles con una secuencia en gramatica LOGOS, genera respuestas de texto o estructuradas, aprovechando el flujo de pares pregunta-respuesta del corpus cientifico.
+- Generacion aumentada por recuperacion (RAG) en entornos bioquimicos: al compartir vocabulario entre texto y secuencias, puede procesar documentos mixtos (prosa + entidades) sin tokenizaciones separadas para cada tipo de objeto.
+- Propuestas de retrosintesis como asistente de sintesis quimica: el corpus incluye la Open Reaction Database y el modelo maneja reacciones quimicas, por lo que es util para generar rutas candidatas que luego se validan experimentalmente o con software especializado.
+- Modelado de anticuerpos: entrenado con datos de Observed Antibody Space, sirve como base para tareas de diseno o analisis de secuencias de anticuerpos que requieran combinacion con lenguaje natural.
+- Investigacion sobre ciencia de materiales: con datos de Protein Data Bank y MOF Database en el corpus, puede apoyar la descripcion y recuperacion de estructuras de materiales a partir de texto tecnico.
+- Base para fine-tuning especializado: al ser un checkpoint pre-postentrenamiento, es el punto de partida natural para ajustar LOGOS a datos propios de un laboratorio o dominio concreto antes de construir un modelo final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de evaluacion y al informe tecnico (arXiv:2612.37338) como unico lugar donde podrian aparecer metricas; no se incluyen cifras en la informacion proporcionada y no se han reproducido aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 35,1B parametros totales, en precision completa (bf16) el peso del modelo ronda los 70 GB, coherente con el tamano de repo de 70,2 GB; en cuantizacion de 8 bits serian aproximadamente 35 GB y en 4 bits aproximadamente 17-18 GB, aunque estos valores son estimaciones derivadas del numero de parametros y no datos publicados.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por volumen de parametros, el despliegue en bf16 requeriria GPUs de 80 GB (A100/H100) o configuraciones multi-GPU.
-- Cabe en consumer GPU: no disponible de forma confirmada; con cuantizacion agresiva podria ser viable en GPUs de 24 GB, pero no hay datos oficiales.
-- Opciones de despliegue: compatible con transformers (libreria declarada) y con endpoints compatibles segun los tags del Hub. No se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en bf16: ~70 GB solo de pesos (el repositorio pesa 70,2 GB), por lo que no cabe en GPU consumer de 24 GB sin cuantizar; en practica requiere una o varias GPU profesionales (A100/H100 de 80 GB, o de 40 GB con reparto en varias unidades).
+- En cuantizacion de 8 bits la huella de pesos seria entorno a 35 GB, y a 4 bits del orden de 18-20 GB (estimacion teorica: el modelo solo publica safetensors y no se han documentado cuantizaciones oficiales).
+- Activos de ~3 B por token: la carga de calculo por token es la de un modelo denso de ~3 B, por lo que el coste de inferencia es menor que el de un denso de 35 B si la memoria permite alojar los expertos.
+- Opciones de despliegue: `transformers` (libreria declarada en el Hub); no se documenta soporte especifico de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|
-| LOGOS v1.5 Base | 35,1B (MoE) | no disponible | CC-BY-4.0 | Hugging Face (LOGOS-Hub) |
-| Qwen3.5-35B-A3B (base) | 35B (MoE) | no disponible | no disponible | Hugging Face (Qwen) |
-| LOGOS v1 (LOGOS-8B) | 8B | no disponible | no disponible | Hugging Face (LOGOS-Hub) |
+| LOGOS v1.5 Base | ~35,1 B / ~3 B | no disponible | Scientific language model (DNA, RNA, proteinas, moleculas, reacciones, materiales) sobre Qwen3.5-35B-A3B | CC-BY-4.0 |
+| LOGOS v1 (LOGOS-8B) | ~8 B (segun nombre del repositorio) / no disponible | no disponible | Gramatica cientifica unificada previa, sin DNA ni RNA | no disponible |
+| Qwen3.5-35B-A3B | ~35 B / ~3 B | no disponible | LLM generalista de texto y codigo; backbone del modelo | no disponible |
 
-LOGOS v1.5 Base se diferencia de su modelo base Qwen3.5-35B-A3B por el pre-entrenamiento continuado con 144,38B tokens cientificos y la gramatica LOGOS ampliada. Frente a LOGOS v1 (8B), amplia el soporte a ADN y ARN y escala a 35,1B parametros. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+LOGOS v1.5 amplia el dominio frente a LOGOS v1 con DNA y RNA y multiplica por mas de cuatro el tamano total manteniendo ~3 B activos. Frente al modelo base Qwen, anade conocimiento cientifico estructurado a cambio de la licencia y del proceso de preentrenamiento continuado. No se encuentran en la informacion proporcionada otros modelos comparables con gramatica cientifica unificada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de pre-entrenamiento continuado, no un modelo post-entrenado; su comportamiento conversacional y de instrucciones puede ser limitado respecto a un modelo alineado.
-- Solo soporta ingles de forma declarada; no hay evidencia de capacidades multilingues.
-- La longitud de contexto no esta documentada, lo que complica planificar tareas de contexto largo.
-- Riesgo de alucinacion en dominios cientificos: al generar secuencias o descripciones sin validacion experimental, las salidas deben verificarse.
-- Los sesgos heredados del modelo base Qwen3.5-35B-A3B y de los corpus cientificos no estan documentados.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero conviene revisar las condiciones del modelo base Qwen3.5-35B-A3B, cuya licencia no se detalla en la informacion disponible.
-- No se documentan parametros activos ni estrategia de cuantizacion, lo que limita la planificacion de despliegue.
-- El modelo tiene 0 descargas y 2 likes en el momento de la consulta, por lo que su validacion por la comunidad es practicamente inexistente.
+- Solo contempla ingles (`en`); no se documenta rendimiento en castellano ni otros idiomas.
+- Al tratarse de un checkpoint sin postentrenamiento conjunto, no incorpora alineamiento especifico (RLHF/DPO) segun la informacion disponible; si se usa en modo instructivo puede comportarse peor que las variantes postentrenadas.
+- La longitud de contexto no esta documentada; no debe asumirse la del modelo base sin verificar.
+- Riesgo de alucinacion inherente a un modelo generativo, agravado en un dominio cientifico donde una secuencia o ruta sintetica incorrecta puede tener consecuencias experimentales; conviene validar con herramientas especializadas.
+- No hay informacion sobre sesgos del modelo.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; revisar los terminos del informe tecnico y del modelo base Qwen por si imponen condiciones adicionales.
+- No se documentan cuantizaciones oficiales ni soporte de motores de despliegue fuera de `transformers`, lo que limita el despliegue en GPU consumer sin trabajo adicional.
+- El repositorio ocupa 70,2 GB: la descarga y el almacenamiento requieren capacidad significativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LOGOS-Hub/LOGOSv1.5-Base
+- Modelo en Hugging Face: https://huggingface.co/LOGOS-Hub/LOGOSv1.5-Base
 - Informe tecnico (arXiv): https://arxiv.org/abs/2612.37338
-- Repositorio GitHub: https://github.com/LOGOS-Hub/LOGOS
+- Repositorio GitHub: https://github.com/LOGOS-Hub/LOGOS-v1.5
+- Organizacion LOGOS-Hub en Hugging Face: https://huggingface.co/LOGOS-Hub/models
+- LOGOS v1: https://huggingface.co/LOGOS-Hub/LOGOS-8B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- LOGOS v1 (LOGOS-8B): https://huggingface.co/LOGOS-Hub/LOGOS-8B
-- Perfil del autor en Hugging Face: https://huggingface.co/LOGOS-Hub/models

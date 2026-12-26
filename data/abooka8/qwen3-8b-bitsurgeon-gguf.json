@@ -5,7 +5,7 @@
   "author": "abooka8",
   "url": "https://huggingface.co/abooka8/Qwen3-8B-BitSurgeon-GGUF",
   "created_at": "2026-11-29T08:12:27.000Z",
-  "updated_at": "2026-11-29T08:24:27.000Z",
+  "updated_at": "2026-12-25T18:34:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 547,
+  "downloads_30d": 789,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

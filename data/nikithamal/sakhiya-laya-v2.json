@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "NikitHamal/sakhiya-laya-v2",
+  "slug": "nikithamal-sakhiya-laya-v2",
+  "author": "NikitHamal",
+  "url": "https://huggingface.co/NikitHamal/sakhiya-laya-v2",
+  "created_at": "2026-12-25T07:49:35.000Z",
+  "updated_at": "2026-12-26T09:45:28.000Z",
+  "license": "sakhiya-preview-model-license-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "ne"
+  ],
+  "tags": [
+    "onnx",
+    "gguf",
+    "tts",
+    "text-to-speech",
+    "nepali",
+    "source-filter",
+    "sakhiya",
+    "ne",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 4551725,
+  "parameters_human": "4.6M",
+  "storage_bytes": 10028692,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

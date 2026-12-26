@@ -1,82 +1,78 @@
 # mradermacher/EuroLLM-1.7B-2512-GGUF
 
 ## Resumen
+EuroLLM-1.7B-2512-GGUF es la distribucion en formato GGUF del modelo EuroLLM-1.7B-2512, publicado por mradermacher a partir de los pesos oficiales de utter-project/EuroLLM-1.7B-2512. El modelo base es un transformer decoder-only de 1,66 mil millones de parametros desarrollado en el contexto del proyecto EuroLLM, orientado a cubrir las lenguas oficiales de la Union Europea y otros idiomas europeos.
 
-EuroLLM-1.7B-2512-GGUF es la version cuantizada en formato GGUF del modelo EuroLLM-1.7B-2512, publicado por el usuario mradermacher a partir del modelo original de utter-project. Se trata de una conversion estatica a GGUF pensada para ejecucion local en CPU y GPU mediante llama.cpp y motores compatibles, lo que permite desplegar un modelo de 1.656.850.432 parametros en hardware de consumo.
+El problema que resuelve es doble: por un lado, ofrece cobertura multilingue de 35 idiomas (incluido el castellano) con un tamano reducido; por otro, esta distribucion GGUF permite ejecutar el modelo en CPU o GPU de consumo mediante llama.cpp, Ollama o servidores compatibles con GGUF, sin depender de cuantizacion dinamica en tiempo de carga.
 
-El modelo base pertenece a la familia EuroLLM, orientada al soporte de las lenguas oficiales de la Union Europea, aunque la informacion disponible en esta ficha no detalla la composicion del dataset ni los idiomas exactos cubiertos. La relevancia de esta publicacion radica en que ofrece multiples niveles de cuantizacion (desde Q2_K hasta Q8_0 e IQ4_XS) en un unico repositorio, facilitando el ajuste entre calidad y memoria en funcion del hardware disponible.
-
-El repositorio ocupa 15,2 GB e incluye los ficheros de pesos cuantizados en formato GGUF, etiquetados como compatibles con endpoints. No se dispone de informacion sobre licencia, pipeline ni idiomas en los metadatos del Hub.
+Es relevante ahora por su fecha de publicacion reciente (diciembre de 2026) y porque proporciona cuantizaciones curadas desde Q2_K (0,8 GB) hasta f16 (3,4 GB), con licencia Apache 2.0, lo que facilita el despliegue en entornos con recursos limitados y la integracion en aplicaciones multilingues europeas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.656.850.432 |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (no disponible mas detalle en la informacion proporcionada) |
+| Parametros totales | 1.656.850.432 (1,66 B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (ademas de variantes i1 en el repo hermano) |
+| Idiomas soportados | 35: en, de, es, fr, it, pt, pl, nl, tr, sv, cs, el, hu, ro, fi, uk, sl, sk, da, lt, lv, et, bg, no, ca, hr, ga, mt, gl, zh, ru, ko, ja, ar, hi |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (y pesos originales en transformers en el repo base) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de tratarse de un transformer decoder-only de 1,66 B de parametros. El repositorio indica que los pesos originales estan en formato transformers y que esta distribucion es una cuantizacion estatica (static quants) generada por mradermacher a partir de utter-project/EuroLLM-1.7B-2512.
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base EuroLLM-1.7B-2512 en la informacion proporcionada. Por el nombre y el tamano (1.656.850.432 parametros) se trata de un modelo de la familia EuroLLM de aproximadamente 1.700 millones de parametros, pero no se confirma si emplea un transformer denso estandar u otra variante.
-
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion tecnica disponible corresponde al proceso de cuantizacion: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversion se realizo desde pesos en formato Hugging Face a GGUF mediante una herramienta de cuantizacion estatica.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El autor del repo de cuantizacion indica que existe una version con cuantizacion ponderada/imatrix (i1) en un repositorio separado.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en el idioma o idiomas soportados por el modelo base (no detallados).
-- Ejecucion local mediante llama.cpp y motores compatibles con GGUF.
-- Multiples niveles de cuantizacion para ajustar calidad y memoria.
-- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Generacion de texto en 35 idiomas, con especial cobertura de lenguas europeas (castellano, catalan, gallego, frances, aleman, italiano, portugues, griego, hungaro, finlandes, ucraniano, etc.).
+- Capacidades de conversacion multilingue en formato texto.
+- Compatibilidad con el ecosistema GGUF: ejecucion via llama.cpp, Ollama y servidores compatibles.
+- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
+- Soporte de tool calling, function calling, modo agente, razonamiento multi-paso, pensamiento explicito o capacidades multimodales: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Ejecucion local en portatil o estacion de trabajo: con cuantizaciones Q2_K o Q3_K_M el modelo puede cargarse en equipos con 4-6 GB de RAM o VRAM, permitiendo generar texto sin conexion a servicios externos.
-- Prototipado rapido de aplicaciones de texto: al ser un modelo de ~1,7B parametros en GGUF, se puede integrar en scripts con llama.cpp o bindings de Python para probar prompts y flujos antes de escalar a modelos mayores.
-- Procesamiento de texto en entornos con recursos limitados: la cuantizacion Q4_K_M o Q5_K_M ofrece un equilibrio razonable entre calidad y consumo para tareas de resumen, clasificacion o generacion de texto en servidores modestos.
-- Despliegue en contenedores sin GPU: las variantes GGUF pueden ejecutarse en CPU con llama.cpp, lo que facilita su inclusion en imagenes Docker para servicios de generacion de texto de baja concurrencia.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes distintas, lo que permite medir el impacto de la cuantizacion en la calidad de salida para un mismo modelo base.
-- Uso educativo y de investigacion: el tamano reducido del modelo y la disponibilidad de multiples cuantizaciones lo hacen adecuado para experimentos de inferencia local y estudio de tecnicas de cuantizacion.
+- Traduccion y generacion de texto multilingue europea: el modelo cubre 35 idiomas, incluidos idiomas menos representados en modelos cerrados de gran tamano como el maltes, el gaélico o el esloveno, lo que permite construir servicios de traduccion o redaccion local en entornos sin dependencia de APIs externas.
+- Atencion al cliente en castellano y otras lenguas cooficiales: al soportar en, es, ca, gl y 31 idiomas adicionales, puede desplegarse en chat multi-turno para usuarios de distintos paises de la UE sobre infraestructura propia.
+- Procesamiento de documentos administrativos europeos: resumen y clasificacion de textos legales o institucionales multilingues en maquinas modestas gracias a las cuantizaciones Q4_K (1,1 GB).
+- Generacion de contenido editorial: asistencia de redaccion o reescritura en 35 idiomas para redacciones con diversidad linguistica, ejecutandose en portatiles con CPU.
+- Prototipado en investigacion sobre NLP europeo: experimentos comparativos con un modelo de 1,66 B, Apache 2.0 y cuantizaciones de baja precision para evaluar el impacto de la cuantizacion en tareas multilingues.
+- Despliegue en entornos embebidos o edge: la version Q2_K ocupa 0,8 GB y puede ejecutarse en dispositivos con memoria restringida para tareas de generacion textual offline.
+- Datos sinteticos y aumentacion multilingue: generacion a gran escala de corpus en idiomas con pocos recursos dentro del conjunto europeo cubierto por el modelo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: aproximadamente 1-1,5 GB para Q2_K, 2-2,5 GB para Q4_K_M, 3-3,5 GB para Q6_K y 3,5-4 GB para Q8_0 (estimaciones basadas en 1.656.850.432 parametros y el tamano tipico por peso de cada cuantizacion; no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) puede ejecutar las cuantizaciones Q4_K_M o Q5_K_M; GPUs de gama alta como RTX 4090, A100 o H100 no son necesarias para un modelo de este tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con al menos 4 GB de VRAM usando cuantizaciones Q4_K_M o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), LM Studio, y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,8 GB (Q2_K), 1,0-1,1 GB (Q3/IQ4/Q4), 1,3 GB (Q5), 1,5 GB (Q6), 1,9 GB (Q8_0) y 3,4 GB (f16) solo para los pesos; hay que anadir el espacio para el contexto KV, no cuantificado en esta ficha.
+- GPU recomendadas: cualquier GPU con al menos 1,5-2 GB de VRAM libre es suficiente para cuantizaciones Q4-Q8; en entornos de servidor se puede ejecutar en A100, H100 o L4, aunque el modelo es muy pequeno para aprovechar dichas GPU.
+- Cabe en GPUs de consumo: si, en practicamente cualquier GPU consumer (GTX 1650, RTX 3050, RTX 4060, RTX 4090) e incluso en CPU de consumo.
+- Opciones de despliegue: llama.cpp, Ollama, servidores GGUF compatibles con endpoints; tambien la version transformers del modelo base.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| EuroLLM-1.7B-2512-GGUF (este) | 1.656.850.432 | no disponible | no disponible | GGUF | Hugging Face |
-| EuroLLM-1.7B-2512 (base) | ~1,7B (no confirmado) | no disponible | no disponible | Hugging Face (safetensors presumiblemente) | Hugging Face |
-| Otros modelos ~1,7B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa detallada con modelos alternativos de la misma categoria. La unica comparacion directa posible es con el modelo base EuroLLM-1.7B-2512 del que deriva esta cuantizacion.
+| EuroLLM-1.7B-2512-GGUF | 1,66 B | No disponible | Apache 2.0 | GGUF | 35 idiomas, cuantizaciones Q2_K-f16 |
+| EuroLLM-1.7B-2512 (base) | 1,66 B | No disponible | Apache 2.0 | transformers | Mismos pesos sin cuantizar |
+| EuroLLM-1.7B-2512-i1-GGUF | 1,66 B | No disponible | Apache 2.0 | GGUF imatrix | Cuantizacion ponderada, repo hermano del mismo autor |
+| Alternativas de ~1-2 B multilingues | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es necesario consultar la licencia del modelo base EuroLLM-1.7B-2512 antes de usarlo en produccion.
-- Idiomas soportados no disponibles: aunque la familia EuroLLM esta orientada a lenguas europeas, no se confirma en esta ficha la cobertura exacta de idiomas.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas que requieran ventanas largas sin consultar la documentacion del modelo base.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje de ~1,7B parametros, es probable que presente alucinaciones, especialmente en tareas de conocimiento factual; no se dispone de evaluaciones que lo cuantifiquen.
-- La cuantizacion introduce perdida de calidad respecto al modelo original; las variantes Q2_K y Q3_K_S son las mas agresivas y pueden degradar notablemente la coherencia de las respuestas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de informacion sobre sesgos conocidos del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al tratarse de un modelo entrenado previsiblemente con datos web y de la UE caben sesgos linguisticos y culturales estandar, pero no estan documentados.
+- Riesgo de alucinacion: intrínseco a modelos de 1,66 B; se recomienda verificar hechos en aplicaciones de produccion.
+- Limitaciones de contexto o idioma: el tamano de contexto no se indica en la informacion disponible; la cobertura de 35 idiomas no garantiza calidad uniforme, y los idiomas con menos datos pueden tener rendimiento inferior.
+- Restricciones de licencia: licencia Apache 2.0, permite uso comercial con atribucion y sin obligacion de compartir derivados, pero el repo del modelo base incluye un formulario de acceso (extra_gated_fields) que solicita datos de contacto al equipo EuroLLM; debe revisarse si dicho formulario aplica al repo base y no a esta cuantizacion.
+- Caveats para produccion: no hay informacion sobre tool calling, razonamiento o capacidades de agente; las cuantizaciones Q2_K y Q3 pueden degradar tareas de razonamiento y generacion multilingue; el modelo es de pequeno tamano y no debe usarse en tareas de alta exigencia sin validacion previa.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/mradermacher/EuroLLM-1.7B-2512-GGUF
+- Repo GGUF: https://huggingface.co/mradermacher/EuroLLM-1.7B-2512-GGUF
 - Modelo base: https://huggingface.co/utter-project/EuroLLM-1.7B-2512
+- Repo hermano con cuantizacion imatrix: https://huggingface.co/mradermacher/EuroLLM-1.7B-2512-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#EuroLLM-1.7B-2512-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitud de cuantizaciones: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

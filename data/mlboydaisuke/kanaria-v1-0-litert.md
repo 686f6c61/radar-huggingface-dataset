@@ -2,107 +2,96 @@
 
 ## Resumen
 
-Kanaria v1.0 LiteRT es una conversion no oficial a formato LiteRT/TFLite del modelo de reconocimiento automatico del habla (ASR) Kanaria v1.0, desarrollado por Parakeet Inc. La conversion la firma el usuario mlboydaisuke y transforma los ficheros ONNX en float32 del modelo original (unos 262 millones de parametros) en once ficheros LiteRT, dividiendo el encoder en nueve partes.
+Kanaria-v1.0-LiteRT es una conversion no oficial a LiteRT (TFLite) del modelo de reconocimiento automatico del habla Kanaria v1.0, desarrollado por Parakeet Inc. Convierte la grabacion de una unica locucion en japones, de hasta 60 segundos, en texto. La conversion la firma mlboydaisuke y esta pensada para inferencia en dispositivo (movil y escritorio) sin depender de frameworks de servidor.
 
-Resuelve la transcripcion de una unica locucion en japones de hasta 60 segundos a texto, con un enfoque pensado para inferencia en dispositivo (on-device). Su relevancia radica en que permite ejecutar un modelo ASR de arquitectura RNNT en moviles y portatiles sin depender de servicios en la nube, aunque la propia model card advierte de que el rendimiento aun se esta ajustando y de que la implementacion solo usa busqueda voraz (greedy search).
+El modelo original tiene unos 262 millones de parametros en precision float32 y se exporto desde los ficheros ONNX originales. El encoder se divide en nueve ficheros LiteRT (`front.tflite`, `stack0.tflite` a `stack5.tflite`, `lm.tflite` y `project.tflite`), y el decodificador y el joiner se entregan en dos ficheros adicionales (`decoder.tflite`, `joiner.tflite`). El preprocesado de audio, los pasos intermedios entre ficheros y la busqueda voraz se ejecutan en Python con NumPy.
 
-La arquitectura subyacente es RNNT (Recurrent Neural Network Transducer), con encoder, decoder y joiner; el encoder se apoya parcialmente en ModernBERT-Ja-70M y el modelo original fue afinado a partir de ReazonSpeech k2 v2. La licencia es Apache 2.0.
+Su interes actual es la portabilidad: replica caracter por caracter la salida del ejemplo Python original en ocho grabaciones japonesas de FLEURS (de 6,4 a 22,6 segundos) y completa los once ficheros de modelo en CPU en un Pixel 11 Pro. El proyecto se declara en fase de ajuste de velocidad y no publica tasas de error propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNNT (encoder + decoder + joiner); encoder dividido en 9 ficheros LiteRT |
-| Parametros totales | ~262 millones (segun la model card, correspondientes a los ONNX float32 originales) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; admite locuciones de hasta 60 segundos de audio (entrada de audio, no contexto textual) |
-| Tipos de cuantizacion | float32 (los ficheros LiteRT derivan del encoder float32, no del encoder de 8 bits por defecto del original) |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | RNNT (Transducer) con encoder dividido en 9 ficheros + decoder + joiner |
+| Parametros totales | Aproximadamente 262 millones (modelo original en float32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Una locucion de hasta 60 segundos de audio (ventana del modelo) |
+| Tipos de cuantizacion | Float32 (sin cuantizacion; el original tiene un encoder de 8 bits que no se ha usado en esta conversion) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT / TFLite (11 ficheros: `front.tflite`, `stack0.tflite` a `stack5.tflite`, `lm.tflite`, `project.tflite`, `decoder.tflite`, `joiner.tflite`), mas `processor.npz`, `tokens.txt` y `kanaria_litert.py` |
+| Formato de pesos | LiteRT (`.tflite`), mas `processor.npz` y `tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema ASR de tipo RNNT: un encoder procesa la señal de audio y produce representaciones, un decoder (predictor) modela el historial de tokens y un joiner combina ambos para emitir tokens de texto. En esta conversion, el encoder original se ha troceado en nueve ficheros LiteRT (`front`, `stack0` a `stack5`, `lm` y `project`), mientras que el decoder y el joiner son dos modelos pequenos independientes. El preprocesado de audio y los pasos intermedios entre ficheros se ejecutan en NumPy, y la seleccion de texto usa busqueda voraz (greedy search) replicando el ejemplo Python del autor original.
+Se trata de un modelo RNNT de reconocimiento automatico del habla: un encoder procesa el audio, un decoder predictivo modela la secuencia de tokens y un joiner combina ambos para emitir la transcripcion. El modelo original lo publica Parakeet Inc.; esta conversion toma sus ficheros ONNX en float32 y reparte el encoder en nueve grafos LiteRT para permitir su despliegue por etapas. El reparto no altera la matematica del modelo: los pasos entre grafos y el preprocesado de audio se rehacen en NumPy.
 
-El modelo original Kanaria v1.0 fue afinado a partir de ReazonSpeech k2 v2 (licencia Apache 2.0) y parte de su encoder se inicializo desde ModernBERT-Ja-70M (licencia MIT). La conversion se realizo desde la revision `3aa46a13` de `Parakeet-Inc/kanaria`. Los cambios respecto al original son: conversion de ONNX a LiteRT, division del encoder en partes, anadido de una fila de ceros a la tabla de tokens en `decoder.tflite` y adaptacion del script Python. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO.
+Segun la model card, Kanaria se ajusto (fine-tuning) desde ReazonSpeech k2 v2 (Apache 2.0) y parte de su encoder inicio desde ModernBERT-Ja-70M (MIT). No se proporcionan datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni sobre uso de RLHF o DPO. La conversion anade una fila de ceros a la tabla de tokens de `decoder.tflite` y adapta el ejemplo Python original a `kanaria_litert.py`.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en japones para una unica locucion de hasta 60 segundos.
-- Procesamiento de audio WAV con muestras enteras o flotantes; se recomienda 16 kHz mono, aunque otras frecuencias y estereo se convierten automaticamente.
-- Devuelve una linea vacia ante audio de silencio digital puro.
-- Ejecucion en dispositivo (on-device) con LiteRT, incluida CPU de movil (probado en Pixel 11 Pro con LiteRT 1.4.2).
-- No dispone de busqueda por haz (beam search): solo busqueda voraz.
-- No soporta tool calling, agentes, vision, audio bidireccional ni modo de razonamiento.
-- Multilingue: no; unicamente japones.
+- Transcripcion de voz en japones para locuciones unicas de hasta 60 segundos.
+- Salida de texto con busqueda voraz (greedy search); no incluye la busqueda por haces (beam search) del original.
+- Preprocesado de audio en Python: convierte muestras estereo a mono y remuestrea a 16 kHz (16 kHz mono es el formato recomendado).
+- Gestion de ficheros WAV con muestras enteras o en coma flotante.
+- Inferencia en dispositivo: se ha probado en CPU de Linux x86-64 y en la CPU de un Pixel 11 Pro con LiteRT 1.4.2.
+- Sin soporte de tool calling, agentes, vision ni audio en tiempo real (no probado).
 
 ## Casos de uso
 
-- Transcripcion de notas de voz en aplicaciones moviles: el modelo procesa locuciones de hasta 60 segundos en CPU de telefono, lo que permite transcribir notas de voz sin enviar audio a servidores externos y sin costes de API.
-- Subtitulado de clips cortos en japones: para fragmentos de audio de menos de un minuto (entrevistas breves, mensajes, anuncios) se puede generar texto en local en un portatil x86-64 Linux con Python 3.12.
-- Archivado y busqueda de grabaciones: transcripcion por lotes de ficheros WAV de una sola locucion para indexar contenido en japones y hacerlo buscable, aprovechando que el modelo no requiere GPU.
-- Prototipado de asistentes de voz en japones: integracion del pipeline LiteRT en un prototipo de aplicacion de escritorio o Android para validar la cadena audio-texto antes de invertir en un modelo mayor.
-- Evaluacion de despliegue on-device: util para equipos que quieran medir el coste real (memoria y latencia) de un ASR RNNT en CPU de movil antes de adoptar la version ONNX original.
-- Pruebas de conformidad con el modelo original: al reproducir caracter por caracter la salida del ejemplo Python original en ocho grabaciones de FLEURS, sirve como referencia para validar conversiones o portar el pipeline a otras plataformas.
-- Procesamiento de audio en entornos sin conexion: escenarios con requisitos de privacidad o conectividad limitada donde no se puede usar un servicio ASR en la nube.
+- Subtitulado retroactivo de notas de voz: dividir grabaciones largas en locuciones de hasta 60 segundos y transcribirlas una a una en una app movil o en escritorio, sin enviar audio a la nube.
+- Automatizacion de actas y apuntes de reunion: procesar fragmentos de audio japones en un portatil Linux, ajustando el corte previo a la transcripcion para respetar la ventana de 60 segundos.
+- Doblaje y traduccion en dos fases: obtener la transcripcion japonesa de clips de video y enviarla a un modelo de traduccion en un pipeline posterior.
+- Prototipado en Android con LiteRT: usar los ficheros `.tflite` directamente con la API de LiteRT (probado con LiteRT 1.4.2 en el Pixel 11 Pro) antes de portar el preprocesado y la busqueda voraz a Kotlin u otro lenguaje.
+- Investigacion en ASR japonés de bajo presupuesto: evaluar variantes de preprocesado, gestion de silencios o postprocesado sobre la base de una implementacion de referencia reproducible.
+- Archivo y busqueda de audio: transcribir un lote de grabaciones WAV en Linux (procesamiento tipico de 1,8 a 7,3 segundos por grabacion de 6 a 23 segundos en Intel Core Ultra 9 386H) e indexar el texto resultante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las tasas de error del modelo original no son resultados de estos ficheros y que no se midieron tasas de error para la conversion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-Datos de rendimiento medidos por el autor (no son benchmarks de calidad, sino de velocidad y memoria):
-
-| Medicion | Resultado |
-|---|---|
-| Latencia (8 grabaciones FLEURS, 6,4 a 22,6 s) | 3,3 a 7,3 s cada una en primera ejecucion; 1,8 a 2,6 s en segunda, con carga de modelo incluida |
-| Hardware de la medicion | Intel Core Ultra 9 386H, 4 hilos |
-| Memoria pico | ~2,3 GB para las 8 grabaciones; ~2,7 GB para 57 s de audio |
-| Concordancia con el original | Texto identico caracter por caracter en las 8 grabaciones FLEURS |
-| Prueba en movil | Pixel 11 Pro, CPU, LiteRT 1.4.2: los 15 tokens coincidieron con el original |
+La model card solo documenta comparaciones de equivalencia y tiempos de ejecucion: coincidencia exacta, caracter por caracter, con el original (encoder float32 y busqueda voraz) en ocho grabaciones de FLEURS de entre 6,4 y 22,6 segundos; coincidencia de los 15 tokens de la salida en el Pixel 11 Pro con las once ficheros del modelo; y tiempos de 3,3 a 7,3 segundos por grabacion en una primera pasada y de 1,8 a 2,6 segundos en una segunda, con la carga del modelo incluida, en un Intel Core Ultra 9 386H con 4 hilos. Un audio de 57 segundos se transcribio con algunas diferencias de caracteres respecto a la transcripcion de sus cuatro partes, y no se comparo con el original.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU. Memoria RAM pico medida de ~2,3 GB para locuciones cortas y ~2,7 GB para 57 segundos de audio.
-- GPU recomendadas: no disponibles; el autor recomienda usar CPU. En la GPU del Pixel 11 Pro, `decoder.tflite` no cargo y la mayor parte del encoder no se ejecuto en GPU (solo 43 de 418 a 1030 operaciones por fichero `stack` y en `lm.tflite`).
-- Cabe en hardware consumer: si, en CPU de portatil x86-64 (medido en Intel Core Ultra 9 386H) y en CPU de movil (Pixel 11 Pro). No se ha probado en Mac, Windows, iPhone, NPUs ni otros telefonos.
-- Opciones de despliegue: LiteRT (`ai-edge-litert==2.5.0` en Linux x86-64 con Python 3.12) mediante el script `kanaria_litert.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,8 a 2,6 s por locucion de 6,4 a 22,6 s en segunda ejecucion con 4 hilos; el autor indica que la velocidad aun se esta ajustando.
-- Tamano en disco: 1,05 GB para los once ficheros del modelo (repositorio de 1,1 GB).
+- El repositorio ocupa 1,1 GB; los ficheros del modelo (once `.tflite` mas `processor.npz` y `tokens.txt`) deben mantenerse juntos en una carpeta de 1,05 GB.
+- Inferencia en CPU: en Linux x86-64 el proceso alcanzo un pico de unos 2,3 GB de memoria para grabaciones de 6 a 23 segundos y de unos 2,7 GB para una locucion de 57 segundos. El consumo de VRAM no aplica en las configuraciones probadas.
+- No se recomienda GPU: en la GPU del Pixel 11 Pro con LiteRT 1.4.2, `decoder.tflite` no cargo y en cada fichero `stack` y en `lm.tflite` solo 43 de 418 a 1.030 operaciones se ejecutaron en la GPU.
+- Opciones de despliegue: LiteRT (`ai-edge-litert==2.5.0` en Python 3.12 sobre Linux x86-64; LiteRT 1.4.2 en el Pixel 11 Pro) y el script `kanaria_litert.py`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y esos frameworks SDK no aplican a ficheros LiteRT.
+- Latencia conocida: 1,8 a 7,3 segundos por locucion en Intel Core Ultra 9 386H con 4 hilos (carga del modelo incluida).
+- El modelo no se ha probado en Mac, Windows, iPhone, NPUs ni telefonos distintos del Pixel 11 Pro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Kanaria v1.0 LiteRT (esta ficha) | ~262 M | audio de hasta 60 s | ja | Apache 2.0 | LiteRT/TFLite |
-| Kanaria v1.0 original (Parakeet-Inc) | ~262 M | audio de hasta 60 s | ja | Apache 2.0 | ONNX (float32 y 8 bits) |
-| ReazonSpeech k2 v2 | no disponible | no disponible | ja | Apache 2.0 | no disponible |
-| ModernBERT-Ja-70M | ~70 M | no disponible | ja | MIT | no disponible |
+| Modelo | Enfoque | Parametros | Contexto | Idiomas | Licencia | Notas de rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Kanaria-v1.0-LiteRT (esta ficha) | Conversion LiteRT del RNNT original | No disponible | Locucion de hasta 60 s | Japones | Apache 2.0 | Salida identica al original en 8 grabaciones FLEURS; error speech no medido | Hugging Face, 166 descargas |
+| Parakeet-Inc/kanaria (original) | RNNT en ONNX (encoder 8 bits por defecto, float32 opcional) | Aproximadamente 262 millones | Locucion de hasta 60 s | Japones | Apache 2.0 | Su model card publica tasas de error; la conversion no las traslada | Hugging Face, revision 3aa46a13 |
+| ReazonSpeech k2 v2 | ASR japones con k2 (modelo origen del fine-tuning) | No disponible | No disponible | Japones | Apache 2.0 | No disponible | Hugging Face |
+| ModernBERT-Ja-70M | Modelo de lenguaje, origen de parte del encoder | 70 millones | No disponible | Japones | MIT | No es un modelo ASR, no compara en tarea | Hugging Face |
 
-Notas: el original Kanaria v1.0 usa por defecto su encoder de 8 bits y soporta busqueda por haz, mientras que esta conversion usa el encoder float32 y solo busqueda voraz. ReazonSpeech k2 v2 es el modelo base del que se afino Kanaria, y ModernBERT-Ja-70M es el origen de parte del encoder. No se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
+Para comparar especificamente modelos LiteRT de reconocimiento de voz en japones no hay datos disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Usar CPU: en GPU el decoder no carga y la mayor parte del encoder no se ejecuta; no hay aceleracion por GPU validada.
-- Solo busqueda voraz; no implementa la busqueda por haz del original, lo que puede afectar a la calidad en casos dificiles.
-- No es el encoder por defecto del original: los ficheros derivan del encoder float32, no del de 8 bits.
-- No se midieron tasas de error (WER/CER) de esta conversion; los numeros de la model card original no son aplicables.
-- No incluye codigo de aplicacion Android: hay que portar el preprocesado, los pasos intermedios y la busqueda voraz desde `kanaria_litert.py`.
-- No probado en audio en directo, Mac, Windows, iPhone, NPUs ni telefonos distintos del Pixel 11 Pro.
-- Solo japones y solo una locucion por fichero de hasta 60 segundos; el audio mas largo debe trocearse previamente.
-- En una grabacion de 57 segundos (union de cuatro) algunos caracteres difieren de la transcripcion de sus cuatro partes, y no se comparo con el original.
-- Algunas transcripciones de las grabaciones de prueba contienen errores, los mismos en el original y en la conversion.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero deben conservarse los ficheros `LICENSE`, `NOTICE` y `LICENSE-MIT-ModernBERT-Ja-70M.txt` por las dependencias de ReazonSpeech k2 v2 y ModernBERT-Ja-70M.
+- Busqueda voraz unicamente: se omite la busqueda por haces del original, que puede afectar a la calidad en condiciones de ruido.
+- No se usa el encoder por defecto del original: la model card del original usa el encoder de 8 bits; esta conversion parte del float32.
+- Error speech no medido: las tasas de error publicadas en la card original no corresponden a estos ficheros. Las ocho grabaciones de verificacion contienen errores, identicos en ambas implementaciones.
+- Comportamiento en GPU deficiente: el decodificador no carga en GPU del Pixel 11 Pro y el encoder ejecuta una fraccion minima de operaciones en GPU; usar CPU.
+- Sin app Android incluida: quien quiera un producto debe portar el preprocesado, los pasos entre ficheros y la busqueda voraz desde `kanaria_litert.py`.
+- No probado en audio en directo, macOS, Windows, iPhone, NPUs ni telefonos distintos del Pixel 11 Pro.
+- Sesgos no documentados: la model card no describe sesgos; al estar entrenado principalmente con audio japones, es previsible un sesgo hacia el japones estandar.
+- Alucinacion: la model card no la cuantifica; el comportamiento observado es que un fichero de silencio digital puro produce una linea vacia.
+- La licencia Apache 2.0 permite uso comercial; se deben conservar `LICENSE`, `NOTICE` y `LICENSE-MIT-ModernBERT-Ja-70M.txt` por las dependencias ReazonSpeech k2 v2 (Apache 2.0) y ModernBERT-Ja-70M (MIT).
+- Se necesita Python 3.12 y `ai-edge-litert==2.5.0` en Linux x86-64; en Ubuntu y Debian hay que instalar `python3-venv`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT
-- Modelo original: https://huggingface.co/Parakeet-Inc/kanaria
-- Revision usada en la conversion: https://huggingface.co/Parakeet-Inc/kanaria/tree/3aa46a13011f357e7acb029e1ab0b4fa0986036a
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Modelo base ReazonSpeech k2 v2: https://huggingface.co/reazon-research/reazonspeech-k2-v2
-- ModernBERT-Ja-70M: https://huggingface.co/sbintuitions/modernbert-ja-70m
-- Licencia Apache 2.0 del repositorio: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT/blob/main/LICENSE
-- Aviso de licencias: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT/blob/main/NOTICE
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT
+- Modelo original Kanaria: https://huggingface.co/Parakeet-Inc/kanaria
+- Revision de origen de los ficheros: https://huggingface.co/Parakeet-Inc/kanaria/tree/3aa46a13011f357e7acb029e1ab0b4fa0986036a
+- Modelo origen del fine-tuning (ReazonSpeech k2 v2): https://huggingface.co/reazon-research/reazonspeech-k2-v2
+- Encoder base (ModernBERT-Ja-70M): https://huggingface.co/sbintuitions/modernbert-ja-70m
+- Dataset de verificacion (FLEURS): https://huggingface.co/datasets/google/fleurs
+- Licencia: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT/blob/main/LICENSE
+- Aviso de terceros: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT/blob/main/NOTICE
 - Licencia MIT de ModernBERT-Ja-70M: https://huggingface.co/mlboydaisuke/Kanaria-v1.0-LiteRT/blob/main/LICENSE-MIT-ModernBERT-Ja-70M.txt

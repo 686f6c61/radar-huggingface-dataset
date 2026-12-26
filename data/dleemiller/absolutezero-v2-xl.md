@@ -1,125 +1,112 @@
 # dleemiller/AbsoluteZero-v2-xl
 
 ## Resumen
+AbsoluteZero-v2-xl es un cross-encoder especializado en tareas de clasificación y ordenación de pares de textos, desarrollado por dleemiller. Se construye como un ajuste fino del encoder jhu-clsp/ettin-encoder-1b (familia ModernBERT) y se distribuye a través de la librería sentence-transformers. Su propósito es ofrecer un modelo universal zero-shot capaz de resolver NLI, reranking, similitud semántica, clasificación zero-shot, evaluación de respuestas (LLM-judge) y moderación de contenido con el mismo conjunto de pesos.
 
-AbsoluteZero-v2-xl es un cross-encoder de la familia ModernBERT, afinado por el autor independiente dleemiller a partir del modelo base jhu-clsp/ettin-encoder-1b. Con 1.031 millones de parámetros y una ventana de contexto no especificada en la información disponible, está diseñado como un "modelo universal zero-shot" para tareas de clasificación y puntuación de pares de textos: inferencia de lenguaje natural (NLI), reranking, similitud semántica, clasificación zero-shot, evaluación automática (LLM-judge) y moderación de contenido.
+El modelo concentra aproximadamente 1.031 millones de parámetros y ha sido entrenado con más de 1.500 millones de tokens de datos curados de NLI, STS, reranking, QA y preferencias humanas. Es relevante ahora porque consolida en un único checkpoint numerosas tareas que tradicionalmente requerían modelos especializados distintos, y lo hace con licencia Apache 2.0, lo que facilita su integración en pipelines de búsqueda, RAG y evaluación de modelos generativos.
 
-Su relevancia radica en que unifica en un solo checkpoint tareas que habitualmente requieren modelos separados (un cross-encoder para reranking, otro para NLI, otro para reward modeling), lo que simplifica despliegues en pipelines de RAG, evaluación de respuestas generadas y filtrado de contenido. El entrenamiento se realizó sobre más de 1.500 millones de tokens de datos curados de NLI, STS, reranking, QA y preferencias.
-
-La ficha se basa únicamente en los metadatos del Hub y la model card; muchos detalles de arquitectura, cuantización y despliegue no están publicados.
+Su enfoque es purely encoder (no generativo), orientado a puntuar y clasificar textos. Esto lo hace especialmente útil para sistemas de recuperación aumentada, ranking de candidatos y filtros de calidad, donde la latencia y el coste por inferencia importan más que la generación libre.
 
 ## Especificaciones técnicas
-
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT) como cross-encoder |
-| Parámetros totales | 1.031.269.123 (~1,03 B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | ModernBERT encoder (cross-encoder), base jhu-clsp/ettin-encoder-1b |
+| Parámetros totales | 1.031.269.123 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantización | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería sentence-transformers) |
-| Modelo base | jhu-clsp/ettin-encoder-1b |
-| Tamaño del repositorio | 8,3 GB |
-| Pipeline | text-classification |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura ModernBERT como encoder de doble entrada (cross-encoder), lo que significa que procesa pares de textos conjuntamente para producir una puntuación o una distribución de probabilidades sobre etiquetas. Se entrenó sobre más de 1.500 millones de tokens que combinan datos de inferencia de lenguaje natural, similitud textual, reranking, respuesta a preguntas y preferencias humanas (destilación de conocimiento de jueces LLM). El entrenamiento combina técnicas de destilación y ajuste para NLI y reward modeling.
 
-AbsoluteZero-v2-xl es un cross-encoder basado en ModernBERT, derivado por fine-tuning de jhu-clsp/ettin-encoder-1b (un encoder de 1 B de parámetros). Al ser un cross-encoder, procesa pares de textos (consulta-documento, premisa-hipótesis, respuesta-respuesta) de forma conjunta en una sola pasada, lo que permite modelar interacciones token a token entre ambos textos a cambio de un coste de inferencia mayor que el de un bi-encoder.
-
-Según la model card, el modelo se entrenó sobre más de 1.500 millones de tokens de datos curados que cubren NLI, similitud semántica (STS), reranking, question answering y datos de preferencia para LLM-judge. Se menciona conocimiento por destilación (knowledge-distillation) entre las etiquetas del modelo. Los pesos liberados incluyen la temperatura de calibración de OpenNLI (T = 1,13), de modo que con `apply_softmax=True` las probabilidades devueltas están calibradas. No se detalla la composición exacta del dataset ni si se empleó RLHF o DPO.
+Un detalle técnico destacable es la inclusión de una temperatura de calibración de OpenNLI (T = 1,14) en los pesos publicados: al invocar `apply_softmax=True`, el modelo devuelve probabilidades calibradas, lo que simplifica su integración en sistemas de decisión que requieren umbrales consistentes. El repositorio ocupa 12,4 GB, consistente con el tamaño de los pesos en precisión completa.
 
 ## Capacidades
-
-- Inferencia de lenguaje natural (NLI): clasificación de pares premisa-hipótesis en entailment, neutral y contradiction.
-- Reranking de documentos para pipelines de recuperación (interfaz `rank()`).
-- Similitud semántica entre textos (interfaz `similarity()`), con salida calibrada.
-- Clasificación zero-shot mediante NLI.
-- Evaluación automática de respuestas (LLM-judge) con interfaz `judge()`, orientada a modelos de recompensa y comparación de preferencias.
-- Question answering extractivo sobre pares pregunta-contexto (interfaz `ask()`).
-- Moderación de contenido y comprobaciones de seguridad (interfaz `moderate()`).
-- Grading o puntuación de respuestas generadas (interfaz `grade()`).
-- Procesamiento de pares de textos en una sola pasada (cross-encoder), no generación de texto libre.
-- Solo inglés; no se declaran capacidades multilingües.
+- Inferencia de lenguaje natural (NLI) para determinar implicación, contradicción o neutralidad entre textos.
+- Reranking de pasajes o documentos (función `rank()`), útil para ordenar resultados de búsqueda.
+- Similitud semántica mediante la función `similarity()`, con producción de puntuaciones tipo Pearson.
+- Clasificación zero-shot de textos mediante instrucciones o etiquetas candidatas.
+- Evaluación de respuestas de forma automática (LLM-judge) con la función `judge()`.
+- Gradación y moderación de contenido, incluyendo evaluaciones de seguridad.
+- Modelado de preferencias (reward modeling) sobre pares de respuestas.
+- Modelo exclusivamente en inglés; no se documenta soporte multilingüe.
 
 ## Casos de uso
-
-- Reranking en pipelines RAG: dado un conjunto de documentos recuperados por un retriever bi-encoder (por ejemplo BM25 o un modelo de embeddings), AbsoluteZero-v2-xl reordena los top-k candidatos con `rank()`. En NanoBEIR obtiene nDCG@10 medio de 0,693, con picos de 0,928 en HotpotQA y 0,917 en FEVER, lo que lo hace adecuado como segunda etapa de recuperación en sistemas de preguntas y respuestas.
-- Evaluación automática de respuestas de LLM (LLM-judge): con `judge()` y los pesos calibrados, puede puntuar pares de respuestas generadas en tareas de preferencia, útil para construir datasets de RLHF o para control de calidad en pipelines de generación.
-- Detección de contradicciones en bases de conocimiento: la tarea NLI permite comprobar si una afirmación extraída de un documento contradice otra fuente; el Skill Index NLI de 63,7 sobre OpenNLI lo respalda como filtro de consistencia factual.
-- Clasificación zero-shot de tickets o documentos: sin entrenamiento adicional, el modelo puede asignar etiquetas definidas como hipótesis NLI, lo que simplifica la categorización de correos, incidencias o reseñas en inglés.
-- Moderación de contenido: la interfaz `moderate()` y la puntuación de seguridad de RewardBench 2 (73,6) permiten filtrar respuestas o comentarios antes de publicarlos, como capa previa a un clasificador específico.
-- Deduplicación y agrupación semántica de textos: con `similarity()` (Spearman 0,926 en STS-B) se pueden detectar duplicados casi idénticos en corpus de noticias, informes o documentación técnica.
-- Búsqueda de respuestas sobre pasajes: con `ask()` se puede localizar la respuesta a una pregunta dentro de un contexto dado, útil en asistentes documentales de dominio cerrado.
+- Reranking en pipelines de RAG: el modelo puntúa y ordena pasajes recuperados por un sistema de búsqueda vectorial, gracias a su capacidad de cross-encoder para capturar interacciones finas entre consulta y documento.
+- Evaluación automática de respuestas generadas: la función `judge()` permite comparar salidas de distintos LLM y producir puntuaciones de preferencia sin latencia de un juez generativo de gran tamaño.
+- Filtrado de seguridad en plataformas de contenido: la moderación y las puntuaciones de seguridad permiten construir clasificadores rápidos en CPU o GPU de gama media.
+- Clasificación zero-shot de tickets o correos: el modelo asigna categorías a textos sin necesidad de reentrenamiento, útil cuando aparecen nuevas etiquetas en producción.
+- Búsqueda semántica con precisión: la similitud textual permite construir un ranking final sobre candidatos recuperados inicialmente, incrementando la precisión del sistema de búsqueda.
+- Detección de contradicciones en bases de conocimiento: el módulo NLI permite validar afirmaciones frente a documentos de referencia y detectar inconsistencias en corpus empresariales.
+- Clasificación de preguntas y respuestas en atención al cliente: el modelo clasifica intenciones y valida respuestas frente a documentación, con inferencia por debajo de los requisitos de un modelo generativo.
 
 ## Benchmarks y rendimiento
-
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Los resultados están declarados por el autor en el model-index y marcados como no verificados.
 
 | Benchmark | Métrica | Valor |
 |---|---|---|
-| OpenNLI Leaderboard v0.3.2 | Skill Index (overall) | 58,7 |
-| OpenNLI Leaderboard v0.3.2 | Skill Index: NLI | 63,7 |
-| OpenNLI Leaderboard v0.3.2 | Skill Index: Reasoning | 54,2 |
-| OpenNLI Leaderboard v0.3.2 | Skill Index: Grounding | 54,7 |
-| OpenNLI Leaderboard v0.3.2 | Skill Index: Summarization | 56,4 |
-| OpenNLI Leaderboard v0.3.2 | Skill Index: Domain | 64,4 |
-| STS Benchmark (test) | Pearson | 0,926 |
-| STS Benchmark (test) | Spearman | 0,926 |
-| RewardBench 2 (test) | Mean accuracy | 54,2 |
-| RewardBench 2 (test) | Factuality | 40,2 |
-| RewardBench 2 (test) | Precise IF | 37,5 |
-| RewardBench 2 (test) | Math | 52,5 |
-| RewardBench 2 (test) | Safety | 73,6 |
-| RewardBench 2 (test) | Focus | 93,7 |
-| RewardBench 2 (test) | Ties | 27,9 |
-| NanoBEIR (test, BM25 top-100) | nDCG@10 (mean) | 0,693 |
-| NanoBEIR | nDCG@10: ClimateFEVER | 0,308 |
-| NanoBEIR | nDCG@10: DBPedia | 0,728 |
-| NanoBEIR | nDCG@10: FEVER | 0,917 |
-| NanoBEIR | nDCG@10: FiQA2018 | 0,559 |
-| NanoBEIR | nDCG@10: HotpotQA | 0,928 |
-| NanoBEIR | nDCG@10: MSMARCO | 0,656 |
-| NanoBEIR | nDCG@10: NFCorpus | 0,567 |
-| NanoBEIR | nDCG@10: NQ | 0,715 |
-| NanoBEIR | nDCG@10: QuoraRetrieval | 0,912 |
-| NanoBEIR | nDCG@10: SCIDOCS | 0,518 |
-| NanoBEIR | nDCG@10: SciFact | 0,812 |
+| OpenNLI Leaderboard | Skill Index (overall) | 58,8 |
+| OpenNLI Leaderboard | Skill Index: NLI | 63,8 |
+| OpenNLI Leaderboard | Skill Index: Reasoning | 54,0 |
+| OpenNLI Leaderboard | Skill Index: Grounding | 55,1 |
+| OpenNLI Leaderboard | Skill Index: Summarization | 57,0 |
+| OpenNLI Leaderboard | Skill Index: Domain | 64,3 |
+| STS Benchmark | Pearson | 0,927 |
+| STS Benchmark | Spearman | 0,926 |
+| RewardBench 2 | Mean accuracy | 53,9 |
+| RewardBench 2 | Factuality | 39,8 |
+| RewardBench 2 | Precise IF | 36,9 |
+| RewardBench 2 | Math | 51,4 |
+| RewardBench 2 | Safety | 73,6 |
+| RewardBench 2 | Focus | 94,3 |
+| RewardBench 2 | Ties | 27,3 |
+| NanoBEIR | nDCG@10 (mean) | 0,717 |
+| NanoBEIR | nDCG@10: ClimateFEVER | 0,344 |
+| NanoBEIR | nDCG@10: DBPedia | 0,762 |
+| NanoBEIR | nDCG@10: FEVER | 0,943 |
+| NanoBEIR | nDCG@10: FiQA2018 | 0,612 |
+| NanoBEIR | nDCG@10: HotpotQA | 0,970 |
+| NanoBEIR | nDCG@10: MSMARCO | 0,661 |
+| NanoBEIR | nDCG@10: NFCorpus | 0,554 |
+| NanoBEIR | nDCG@10: NQ | 0,774 |
+| NanoBEIR | nDCG@10: QuoraRetrieval | 0,923 |
+| NanoBEIR | nDCG@10: SCIDOCS | 0,527 |
+| NanoBEIR | nDCG@10: SciFact | 0,816 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 1,03 B de parámetros en fp16 ocupa aproximadamente 2 GB de pesos; en fp32, unos 4 GB. No se han publicado cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni estimaciones de VRAM por el autor.
-- GPU recomendadas: no disponible. Por tamaño, el modelo cabe en GPUs de consumo como RTX 3090 o RTX 4090 en fp16, aunque no se ha verificado ni documentado.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de 1 B, pero sin datos publicados que lo confirmen.
-- Opciones de despliegue: la model card indica compatibilidad con text-embeddings-inference (TEI) y endpoints compatibles del Hub; el uso principal es la librería sentence-transformers. No se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: alrededor de 4 a 6 GB en FP16/BF16 para los 1.031 millones de parámetros y un tamaño de lote moderado; con cuantización de 8 bits descendería a unos 2 a 3 GB, aunque el autor no publica cuantizaciones oficiales.
+- GPU recomendadas: A100 40 GB, H100 80 GB u L40S para alto throughput; RTX 4090 24 GB o RTX 3090 24 GB para desarrollo y cargas medianas.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o superiores sin cuantización y en tarjetas de 8-12 GB con cuantización o lotes pequeños.
+- Opciones de despliegue: sentence-transformers nativa, Text Embeddings Inference (compatible con endpoints), vLLM y llama.cpp si se dispone de conversión a GGUF; no se documenta soporte oficial de Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AbsoluteZero-v2-xl | 1,03 B | No disponible | OpenNLI 58,8; STS-B 0,927; NanoBEIR 0,717 | Apache 2.0 | Hugging Face |
+| jhu-clsp/ettin-encoder-1b | ~1 B | No disponible | Encoder base para NLI y similitud | Apache 2.0 | Hugging Face |
+| BAAI/bge-reranker-v2-m3 | ~568 M | No disponible | Reranking multilingüe con soporte de instructivos | MIT (según ficha del autor) | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22 M | No disponible | Reranking de MS MARCO, menor tamaño | Apache 2.0 | Hugging Face |
 
-No se han publicado comparativas directas con modelos de la misma categoría en la información disponible. Como referencias de la misma familia de cross-encoders de reranking y NLI en inglés, se pueden citar:
-
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| AbsoluteZero-v2-xl | ~1,03 B | No disponible | Apache 2.0 | Cross-encoder multi-tarea (NLI, reranking, judge, moderación) |
-| jhu-clsp/ettin-encoder-1b | ~1 B | No disponible | No disponible | Modelo base del que deriva; encoder ModernBERT generalista |
-| Cross-encoders BERT-base (p. ej. ms-marco-MiniLM) | ~110 M | ~512 tokens | Apache 2.0 / MIT según variante | Reranking especializado, menor tamaño y menor coste |
-
-La comparación cuantitativa de rendimiento frente a estos modelos no está disponible en la información proporcionada.
+La comparativa cuantitativa con estos modelos no está documentada en la información proporcionada; solo se dispone de los números del autor para AbsoluteZero-v2-xl.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos en la model card; al entrenarse solo en inglés, el comportamiento fuera de ese idioma no está garantizado.
-- Riesgo de alucinación: al ser un cross-encoder de clasificación y puntuación, no genera texto libre, por lo que el riesgo de alucinación se traslada a las puntuaciones: un score alto no garantiza corrección factual (Factuality 40,2 en RewardBench 2 es moderada).
-- Limitaciones de contexto o idioma: solo inglés; la longitud máxima de contexto no está publicada, lo que impide planificar entradas largas con seguridad.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; no obstante, el modelo base jhu-clsp/ettin-encoder-1b debería verificarse por separado.
-- Caveats para producción: los benchmarks son autoinformados y no verificados; el modelo tiene muy pocas descargas (3) y ningún like, por lo que la validación comunitaria es mínima. Las interfaces `rank()`, `similarity()`, `judge()`, `ask()`, `grade()` y `moderate()` son propias del autor y requieren revisar su implementación antes de integrarlas. No hay cuantizaciones oficiales publicadas, lo que complica el despliegue en entornos con VRAM limitada.
+- Todos los benchmarks están marcados como no verificados ("verified: false") y son autodeclarados por el autor.
+- El modelo solo trabaja en inglés; no se garantiza calidad en castellano ni en otros idiomas.
+- La longitud máxima de contexto no está documentada, por lo que los textos largos pueden truncarse silenciosamente.
+- El módulo de reward modeling obtiene un valor bajo en "Ties" (27,3), lo que sugiere dificultad para reconocer respuestas equivalentes.
+- El rendimiento en "Factuality" y "Precise IF" de RewardBench 2 es bajo (39,8 y 36,9 respectivamente), por lo que no es fiable como juez en escenarios que exijan precisión factual o instrucciones complejas.
+- No se publican cuantizaciones oficiales ni versiones GGUF para uso en CPU; integrarlo en entornos sin GPU requiere conversiones propias.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un derivado de jhu-clsp/ettin-encoder-1b conviene revisar las condiciones del modelo base antes de producción.
+- El calendario de actualizaciones es reciente (publicado el 19 de diciembre de 2026), por lo que puede presentar inestabilidades no documentadas.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/dleemiller/AbsoluteZero-v2-xl
-- OpenNLI Leaderboard (Space): https://huggingface.co/spaces/dleemiller/open-nli-leaderboard
-- Dataset RewardBench 2: https://huggingface.co/datasets/allenai/reward-bench-2
-- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-1b
-- Dataset STS Benchmark: https://huggingface.co/datasets/sentence-transformers/stsb
-- Dataset NanoBEIR-en: https://huggingface.co/datasets/sentence-transformers/NanoBEIR-en
+- OpenNLI Leaderboard: https://huggingface.co/spaces/dleemiller/open-nli-leaderboard
+- Modelo base jhu-clsp/ettin-encoder-1b: https://huggingface.co/jhu-clsp/ettin-encoder-1b
+- RewardBench 2 dataset: https://huggingface.co/datasets/allenai/reward-bench-2
+- STS Benchmark dataset: https://huggingface.co/datasets/sentence-transformers/stsb
+- NanoBEIR dataset: https://huggingface.co/datasets/sentence-transformers/NanoBEIR-en

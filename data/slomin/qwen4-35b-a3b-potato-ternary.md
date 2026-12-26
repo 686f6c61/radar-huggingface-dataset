@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Potato-Ternary es una cuantizacion ternaria (1,58 bits por peso) del modelo MoE Qwen4-35B-A3B de Qwen, publicada por el usuario Slomin en formato GGUF. Cada peso de experto se representa como -1, 0 o +1 multiplicado por una escala, lo que reduce el modelo a 8,5 GB (7,95 GiB) frente a los 59,1 GB de la version completa en 8 bits. El repositorio pesa 12,7 GB en total porque incluye una tabla de n-gramas de 4,2 GB que se lee de disco bajo demanda.
+Qwen4-35B-A3B-Potato-Ternary es una cuantizacion ternaria del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario Slomin el 14 de diciembre de 2026. Cada peso de los expertos se reduce a uno de tres valores (-1, 0 o +1) multiplicados por una escala, lo que comprime el modelo en un unico fichero GGUF de 12,7 GB: 8,5 GB de pesos y 4,2 GB de tabla de n-gramas leida del disco bajo demanda.
 
-El modelo resuelve un problema de despliegue: ejecutar un MoE de 35.000 millones de parametros activos de 3.000 millones en GPU de consumo o incluso en CPU. Segun la model card, en una RTX 3090 limitada a 280 W alcanza 117 tokens/s en decodificacion con 11,3 GB de VRAM, y en un Ryzen 9 5900X sin GPU llega a 15 tokens/s. La perdida de calidad medida frente al modelo completo es moderada en tareas de razonamiento y matemáticas, pero apreciable en MMLU-Pro con modo de razonamiento activado.
+El modelo mantiene la arquitectura MoE subyacente del original, con 35B de parametros totales y 3B activos por token, y admite longitud de contexto de hasta 96K tokens segun el comando de ejemplo del autor. La relevancia practica es que comprime un modelo de 59,1 GB en FP8 (8 bits) hasta 8,5 GB con 1,69 bits por peso en los expertos, a costa de una perdida medida de precision en benchmarks, mientras aumenta el rendimiento en tarjetas consumer como la RTX 3090.
 
-La ficha corresponde a la version v0.1, con licencia Apache-2.0 y soporte opcional de vision mediante un archivo mmproj separado de 265 MB.
+El repositorio incluye tambien un fichero de vision opcional (`mmproj-Qwen4-35B-A3B-Potato-Ternary-Q4_0.gguf`, 265 MB) que aporta el codificador visual del modelo original en 4 bits (no ternario). La cuantizacion requiere un build especifico de llama.cpp con tipos tensoriales ternarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) derivada de Qwen4-35B-A3B, cuantizada en ternario |
-| Parametros totales | 55.518.065.792 (metadatos del Hub); 32,2 B en pesos de experto segun la model card |
-| Parametros activos | 3 B (denominacion A3B del modelo base) |
-| Longitud de contexto | 98.304 tokens en el ejemplo de despliegue (`-c 98304`) |
-| Tipos de cuantizacion | Ternaria 1,58 bits (pesos de experto); mmproj en Q4_0 |
+| Arquitectura | MoE transformer (base Qwen4-35B-A3B) con cuantizacion ternaria de expertos |
+| Parametros totales | 35B (55.518.065.792 de pesos completos segun metadatos Hub) |
+| Parametros activos | 3B (arquitectura A3B del modelo base) |
+| Longitud de contexto | Hasta 98304 tokens (ejemplo de ejecucion del autor) |
+| Tipos de cuantizacion | 1.58-bit / ternario (-1, 0, +1 con escala); expertos a 1,69 bits por peso; codificador visual en Q4_0 |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (un unico archivo de 12,7 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (fichero unico de 12,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: 55,5 B de parametros totales con 3 B activos por token. Esta version no es un reentrenamiento, sino una cuantizacion post-entrenamiento en la que cada peso de experto se aproxima a un valor ternario (-1, 0, +1) multiplicado por un factor de escala, con una media de 1,69 bits por peso en los 32,2 B de pesos de experto. El resto de componentes (embeddings, atencion, capas no expertas) no se detalla en la model card.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con 35B de parametros totales y 3B activos por token. La cuantizacion ternaria sustituye cada peso de los expertos por un valor en {-1, 0, +1} multiplicado por una escala, alcanzando 1,69 bits por peso en los 32,2B de parametros de expertos. Los pesos no expertos mantienen otra precision (no detallada) y el codificador visual opcional se conserva en Q4_0 (4 bits).
 
-La model card no documenta el proceso de calibracion ni los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF o DPO). Como innovacion practica, el autor incluye una tabla de n-gramas de 4,2 GB que se carga desde disco bajo demanda y permite acelerar la decodificacion, ademas de un archivo mmproj opcional con el codificador de vision del modelo completo cuantizado a 4 bits (no ternario). El despliegue requiere una build de llama.cpp con los tipos de tensor ternarios especificos de este archivo.
+No se proporciona informacion sobre datos de entrenamiento, tokens vistos, composicion del dataset ni metodos de alineacion (RLHF/DPO) en la informacion disponible; dicha informacion corresponde al modelo base. Se reporta una divergencia KL de 0,42 respecto a las probabilidades del siguiente token del modelo completo FP8 en wikitext-2, con coincidencia del top token en el 74,8% de las posiciones. La inferencia usa una tabla de n-gramas de 4,2 GB leida del disco bajo demanda (esquema de decodificacion especulativa del build de llama.cpp).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento y matematicas, con modo de razonamiento opcional (etiquetas think) activable mediante `--reasoning-format auto`.
-- Llamada a herramientas (tool calling / function calling), evaluada con BFCL v4.
-- Capacidad multimodal opcional: acepta imagenes si se carga el archivo `mmproj-Qwen4-35B-A3B-Potato-Ternary-Q4_0.gguf` (265 MB). Sin el, solo procesa texto.
-- Lectura de texto y graficos en imagenes: segun la model card, funciona peor que el modelo completo en esta tarea.
-- Servidor compatible con la API de llama.cpp (`llama-server`) con soporte de multiples slots (`-np 8`).
+- Generacion de texto, razonamiento y resolucion de problemas (modo thinking disponible; ver benchmarks con y sin thinking).
+- Matematicas y razonamiento numerico (GSM8K al 94,8% sin thinking).
+- Codigo: no se reportan datos especificos de benchmarks de generacion de codigo.
+- Tool calling / function calling: BFCL v4 de un turno al 73,3%.
+- Multilingue limitado a ingles (en) y chino (zh).
+- Vision opcional: con el fichero `mmproj-...-Q4_0.gguf` (265 MB) acepta imagenes; el autor reporta un rendimiento comparable al modelo completo para "que hay en la imagen" y peor para leer texto y graficos.
+- Conversacional multi-turno (pipeline text-generation, tag conversational).
+- Compatible con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con 11,3 GB de VRAM en una RTX 3090 y 8 slots de 12.288 tokens, el modelo permite servir un MoE de 35 B en hardware de gama alta para consumidor, algo inviable con la version en 8 bits (59,1 GB).
-- Inferencia en CPU sin GPU: en un Ryzen 9 5900X con 6-8 GB de RAM alcanza 15 tokens/s en decodificacion y 43 tokens/s en prompt, adecuado para prototipos, entornos de desarrollo o estaciones de trabajo sin acelerador.
-- Atencion al cliente multilingue (ingles y chino): con 98.304 tokens de contexto y multiples slots simultaneos, puede gestionar conversaciones multi-turno largas con historial extenso y 8 peticiones concurrentes a 200-260 tokens/s en una RTX 3090.
-- Asistente de codigo con tool calling: la puntuacion de 73,3 % en BFCL v4 (frente a 75,6 % del modelo completo) lo hace util para agentes que invocan funciones en pipelines internos donde el ahorro de memoria prima sobre la precision maxima.
-- Analisis de documentos con imagenes: cargando el mmproj, puede describir el contenido de imagenes y extraer informacion visual basica en flujos de clasificacion o resumen, aunque la lectura de texto y graficos es menos fiable que en el modelo completo.
-- Razonamiento matematico en entornos con recursos limitados: 94,8 % en GSM8K sin modo de razonamiento y 95,2 % con el activado, cercano al 96,7 % / 97,2 % del modelo completo, por lo que es adecuado para tutoria o resolucion de problemas aritmeticos en local.
-- Evaluacion y experimentacion con cuantizacion ternaria: util para investigadores que quieran medir el impacto de 1,58 bits en un MoE grande con la divergencia KL reportada (0,42 frente al modelo completo en wikitext-2).
+- Despliegue local con un LLM de 35B MoE en tarjetas consumer: el fichero de 12,7 GB y el consumo de 11,3 GB de VRAM en una RTX 3090 en el ejemplo del autor permiten ejecutar un modelo de 35B parametros en hardware de gama alta consumer, algo inviable con los pesos completos (59,1 GB en FP8).
+- Inferencia sobre CPU sin GPU: segun el autor, en un Ryzen 9 5900X se obtienen 43 tokens/s de prompt y 15 tokens/s de decodificacion usando 6-8 GB de RAM, adecuado para estaciones de trabajo sin GPU dedicada.
+- Servicio multi-usuario con 8 peticiones concurrentes: el autor reporta 200-260 tokens/s agregados con 8 peticiones simultaneas en la RTX 3090 limitada a 280 W, adecuado para consumo interno con varios usuarios.
+- Asistente conversacional de contexto largo: con ventana de hasta 98304 tokens y 8 slots de 12288 tokens en el ejemplo de ejecucion, puede gestionar conversaciones multi-turno o documentos extensos con varias sesiones en paralelo.
+- Automatizacion de tool calling: BFCL v4 single-turn al 73,3% frente al 75,6% del modelo completo (perdida de 2,3 puntos), viable para pipelines de agentes simples en entornos con recursos limitados.
+- Razonamiento matematico estructurado: GSM8K al 94,8% (sin thinking) y 95,2% (con thinking) permiten usar el modelo para asistencia en tareas cuantitativas con calidad cercana al modelo completo.
+- Analisis de imagenes en local: con el fichero mmproj de 265 MB, puede describir escenas e imagenes en entornos sin conexion, aunque el autor advierte que lee texto y graficos con menor precision que el modelo completo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparados con la version 8 bits (FP8) de Qwen4-35B-A3B:
+Resultados reportados por el autor (una ejecucion por prompt, con ajustes de muestreo de la model card de Qwen4, thinking off salvo indicacion):
 
-| Test | Este modelo | Modelo completo |
+| Test | Potato-Ternary | Modelo completo (FP8) |
 |---|---|---|
-| MMLU-Pro, 2.000 preguntas | 62,1 % | 70,7 % |
-| GSM8K, 1.319 preguntas | 94,8 % | 96,7 % |
-| MMLU-Pro, razonamiento activado, 500 preguntas | 65,6 % | 81,0 % |
-| GSM8K, razonamiento activado, 250 preguntas | 95,2 % | 97,2 % |
-| Tool calls (BFCL v4, un turno, 2.351 items) | 73,3 % | 75,6 % |
+| MMLU-Pro (2000 preguntas) | 62,1% | 70,7% |
+| GSM8K (1319 preguntas) | 94,8% | 96,7% |
+| MMLU-Pro, thinking on (500 preguntas) | 65,6% | 81,0% |
+| GSM8K, thinking on (250 preguntas) | 95,2% | 97,2% |
+| Tool calls BFCL v4, un turno (2351 items) | 73,3% | 75,6% |
+| KL divergence vs. FP8 (wikitext-2) | 0,42 | - |
+| Coincidencia top token | 74,8% | - |
 
-Divergencia KL frente a las probabilidades del siguiente token del modelo completo (wikitext-2): 0,42; coincide en el token mas probable el 74,8 % de las veces.
+Rendimiento segun el autor:
 
-Rendimiento medido:
-
-| Maquina | Prompt | Decodificacion | Memoria |
+| Maquina | Prompt | Decode | Memoria |
 |---|---|---|---|
-| RTX 3090 limitada a 280 W | 3.150 tokens/s | 117 tokens/s | 11,3 GB VRAM con 8 slots de 12.288 tokens |
-| RTX 3090, 8 peticiones simultaneas | no disponible | 200-260 tokens/s en total | no disponible |
-| Ryzen 9 5900X, sin GPU | 43 tokens/s | 15 tokens/s | 6-8 GB RAM |
+| RTX 3090 (limitada a 280 W) | 3150 tokens/s | 117 tokens/s | 11,3 GB VRAM con 8 slots de 12288 tokens |
+| Misma tarjeta, 8 peticiones simultaneas | - | 200-260 tokens/s totales | - |
+| Ryzen 9 5900X sin GPU | 43 tokens/s | 15 tokens/s | 6-8 GB RAM |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,3 GB en una RTX 3090 con 8 slots de 12.288 tokens; el modelo en si ocupa 8,5 GB y la tabla de n-gramas (4,2 GB) se lee de disco bajo demanda.
-- GPU recomendadas: RTX 3090 (datos medidos); tarjetas con al menos 12 GB de VRAM deberian ser suficientes, aunque no hay mediciones publicadas en otras.
-- Cabe en GPU de consumo: si, segun la medicion en RTX 3090.
-- Opcion sin GPU: Ryzen 9 5900X con 6-8 GB de RAM a 15 tokens/s.
-- Despliegue: llama.cpp con soporte de los tipos de tensor ternarios de este archivo; ejemplo oficial con `llama-server -m Qwen4-35B-A3B-Potato-Ternary.gguf -ngl 99 -fa on -ot per_layer_token_embd=CPU --lazy-mode on -c 98304 -np 8 --jinja --reasoning-format auto`.
-- Vision: anadir `--mmproj mmproj-Qwen4-35B-A3B-Potato-Ternary-Q4_0.gguf` (265 MB).
-- Muestreo recomendado: sin razonamiento, temperatura 0,7 / top-p 0,8 / top-k 20 / presence penalty 1,5; con razonamiento, 1,0 / 0,95 / 20 / 0.
-- Latencia y throughput: 117 tokens/s en decodificacion y 3.150 tokens/s en prompt en RTX 3090; 15 y 43 tokens/s respectivamente en CPU.
+- VRAM estimada en inferencia: 11,3 GB en RTX 3090 con 8 slots de 12288 tokens (contexto total 98304 tokens), segun el autor.
+- GPU recomendadas: RTX 3090 (medida por el autor); por tamaño de pesos (8,5 GB + tabla de 4,2 GB), deberia caber en tarjetas consumer con 12 GB o mas de VRAM.
+- Cabe en GPU consumer: si, segun la medicion del autor en RTX 3090.
+- Opciones de despliegue: llama.cpp con build especifico (rama `qwen4-ternary` del repositorio potato-os/llama.cpp). CUDA y CPU x86 probados; Vulkan no probado; Metal sin soporte para estos tipos tensoriales. Comando del autor: `llama-server -m Qwen4-35B-A3B-Potato-Ternary.gguf -ngl 99 -fa on -ot per_layer_token_embd=CPU --lazy-mode on -c 98304 -np 8 --jinja --reasoning-format auto`.
+- Vision: requiere anadir `--mmproj mmproj-Qwen4-35B-A3B-Potato-Ternary-Q4_0.gguf` (265 MB extra).
+- Latencia y throughput: 117 tokens/s de decode y 3150 tokens/s de prompt en RTX 3090 a 280 W; 15 tokens/s de decode en Ryzen 9 5900X.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento reportado |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Potato-Ternary (este) | 55,5 B totales / 3 B activos, 1,58 bits | 98.304 | 62,1 % (70,7 % con razonamiento) | Apache-2.0 | GGUF |
-| Qwen4-35B-A3B (8 bits, FP8) | 55,5 B totales / 3 B activos | no disponible | 70,7 % (81,0 % con razonamiento) | Apache-2.0 | no disponible |
-| Alternativas ternarias de otros MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Slomin/Qwen4-35B-A3B-Potato-Ternary | 35B totales, 3B activos | hasta 98304 tokens | apache-2.0 | GGUF en HF (1092 descargas) | MMLU-Pro 62,1%, GSM8K 94,8%, BFCL 73,3% |
+| Qwen/Qwen4-35B-A3B (completo FP8) | 35B totales, 3B activos | no disponible | apache-2.0 | HF (modelo base) | MMLU-Pro 70,7%, GSM8K 96,7%, BFCL 75,6% |
+| Alternativas ternarias de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo completo en 8 bits ocupa 59,1 GB frente a los 8,5 GB de esta version, pero conserva entre 8,6 y 15,4 puntos mas en MMLU-Pro segun el modo de razonamiento. No se dispone de datos de benchmarks de otras cuantizaciones ternarias comparables en la informacion proporcionada.
+La comparativa principal es contra su propio modelo base: en formato FP8 ocupa 59,1 GB frente a 12,7 GB del GGUF ternario, con perdidas de 8,6 puntos en MMLU-Pro sin thinking, 15,4 puntos en MMLU-Pro con thinking y 1,9 puntos en GSM8K. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad notable en razonamiento: MMLU-Pro cae de 70,7 % a 62,1 % sin razonamiento y de 81,0 % a 65,6 % con razonamiento activado.
-- La coincidencia con el token mas probable del modelo completo es del 74,8 %, con divergencia KL de 0,42; implica mayor riesgo de alucinacion y deriva en generaciones largas.
-- Idiomas limitados a ingles y chino; no hay datos de rendimiento en castellano.
-- La lectura de texto y graficos en imagenes es peor que en el modelo completo, segun la propia model card.
-- Requiere una build especifica de llama.cpp con los tipos de tensor ternarios de este archivo; no funciona con versiones estandar.
-- La tabla de n-gramas de 4,2 GB se lee de disco bajo demanda, lo que puede introducir latencia dependiente del almacenamiento.
-- Version v0.1: el autor indica que los numeros de vision estan pendientes ("Numbers will follow").
-- Licencia Apache-2.0, sin restricciones conocidas para uso comercial, pero hereda las condiciones del modelo base Qwen4-35B-A3B.
-- No se documentan sesgos conocidos ni el proceso de calibracion de la cuantizacion.
+- Perdida significativa de precision en razonamiento complejo: MMLU-Pro con thinking cae de 81,0% a 65,6% (-15,4 puntos), mayor que sin thinking (-8,6 puntos).
+- Divergencia KL de 0,42 frente al modelo FP8 y solo 74,8% de coincidencia en el top token, lo que implica degradacion en tareas sensibles a la distribucion de probabilidades.
+- Idiomas: solo en y zh; no se reporta soporte de castellano ni otros idiomas.
+- Vision degradada: lee peor texto y graficos que el modelo completo; el codificador visual esta en Q4_0 (no ternario) y el autor indica que los numeros de evaluacion de vision aun estan pendientes.
+- Licencia Apache-2.0, igual que el modelo base, sin restricciones adicionales reportadas; aun asi, verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B por si hay terminos de uso asociados.
+- Requiere un build especifico de llama.cpp (rama `qwen4-ternary` de potato-os/llama.cpp); no funciona con builds estandar ni con Metal (sin tipos ternarios). Vulkan no ha sido probado.
+- La tabla de n-gramas de 4,2 GB se lee del disco bajo demanda, por lo que el rendimiento depende del almacenamiento (no se detalla si necesita SSD).
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks del autor usan una sola ejecucion por prompt, sin intervalos de confianza.
+- El modelo es una cuantizacion no oficial de la comunidad (v0.1, usuario Slomin), no un lanzamiento de Qwen; no hay garantia de mantenimiento ni actualizaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Slomin/Qwen4-35B-A3B-Potato-Ternary
+- Repositorio Hugging Face: https://huggingface.co/Slomin/Qwen4-35B-A3B-Potato-Ternary
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Banner: https://huggingface.co/Slomin/Qwen4-35B-A3B-Potato-Ternary/resolve/main/Qwen4-35B-A3B-Potato-Ternary-header.jpg
+- Build de llama.cpp con soporte ternario: https://github.com/potato-os/llama.cpp/tree/qwen4-ternary
+- Imagen de cabecera del repo: https://huggingface.co/Slomin/Qwen4-35B-A3B-Potato-Ternary/resolve/main/Qwen4-35B-A3B-Potato-Ternary-header.jpg

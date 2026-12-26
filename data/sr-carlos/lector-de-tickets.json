@@ -5,7 +5,7 @@
   "author": "Sr-Carlos",
   "url": "https://huggingface.co/Sr-Carlos/lector-de-tickets",
   "created_at": "2026-12-25T12:20:36.000Z",
-  "updated_at": "2026-12-25T12:20:43.000Z",
+  "updated_at": "2026-12-25T12:58:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

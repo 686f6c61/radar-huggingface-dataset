@@ -2,103 +2,104 @@
 
 ## Resumen
 
-uyghur-indra-ocr es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto impreso en uigur con escritura árabe, desarrollado por el proyecto independiente UyghurReferenceTexts. Se trata de un ajuste fino (finetune) del modelo Indra OCR de Datalab, orientado a la preservación lingüística de una lengua de bajos recursos mediante la digitalización de diccionarios y libros impresos en uigur.
+uyghur-indra-ocr es un modelo de OCR especializado en texto uigur impreso en alfabeto arabe (escritura ئۇيغۇر), desarrollado por el proyecto independiente UyghurReferenceTexts mediante ajuste fino (fine-tuning) de Datalab Indra OCR. Su objetivo es leer libros uigures de forma fuera de linea en una CPU convencional, un escenario historicamente con muy pocas herramientas disponibles para una de las lenguas de bajos recursos mas relevantes del alfabeto arabe.
 
-El modelo se distribuye en formato ONNX y está diseñado para ejecutarse de forma totalmente offline en una CPU convencional, sin necesidad de GPU. Su innovación principal es un lector de líneas en escritura árabe reentrenado sobre 4.078 imágenes de línea verificadas manualmente, complementado con un pequeño modelo de lenguaje de secuencias de letras construido a partir de diccionarios digitalizados propios.
+El modelo parte de los pesos de Indra OCR v1.2.0 y reentrena el lector de lineas en escritura arabe (`rec_rtl.onnx`) con 4.078 imagenes de lineas procedentes de 60 paginas del diccionario explicativo uigur de 2011, todas revisadas manualmente. Ademas incorpora un pequeno modelo de lenguaje de secuencias de letras (`lm_rtl.npz`) construido a partir de texto digitalizado de dos diccionarios, que actua como correccion linguistica durante la decodificacion.
 
-Es relevante ahora porque demuestra que es posible mejorar drásticamente la precisión OCR en lenguas de bajos recursos con volúmenes de datos muy reducidos (60 páginas) y cómputo modesto, reduciendo los errores de letras del 0,83 % al 0,04 % en las páginas de prueba del diccionario.
+La relevancia del proyecto radica en la mejora medida: en 8 paginas de prueba no vistas durante el entrenamiento, la tasa de letras erroneas cae del 0,83 % al 0,04 % y los errores en entradas de diccionario pasan de 28 de 107 a 0 de 107. Se distribuye en formato ONNX Runner para ejecutarse sin GPU y sin la libreria `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OCR basado en Indra OCR (lector de líneas en escritura árabe) con modelo de lenguaje de secuencias de letras |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa imágenes de línea, no texto con ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; el modelo base se distribuye en formato ONNX) |
-| Idiomas soportados | uigur (ug), escritura árabe |
-| Licencia | datalab-openrail-m (AI Pubs OpenRAIL-M modificada); scripts en Apache 2.0 |
-| Formato de pesos | ONNX (rec_rtl.onnx, lm_rtl.npz, meta.json) |
+| Arquitectura | OCR basado en el lector de lineas de Indra OCR (reconocedor + modelo de lenguaje de secuencias de letras); no disponible la arquitectura interna detallada del reconocedor |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (procesa por lineas de texto, no por ventana de tokens generativa) |
+| Tipos de cuantizacion | No disponible; se distribuyen pesos ONNX |
+| Idiomas soportados | Uigur (ug), alfabeto arabe |
+| Licencia | Datalab OpenRAIL-M modificada (`datalab-openrail-m`) para los pesos; scripts en `tools` bajo Apache 2.0 |
+| Formato de pesos | ONNX (`rec_rtl.onnx` modificado, resto de `.onnx` originales de Datalab) y `lm_rtl.npz` / `lm.npz` en NumPy |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos de Indra OCR v1.2.0 de Datalab. El componente principal modificado es `rec_rtl.onnx`, el lector de líneas en escritura árabe, que se reentrenó durante 30 épocas sobre 4.078 imágenes de línea extraídas de 60 páginas del diccionario explicativo uigur de 2011. Cada línea fue verificada manualmente contra la página original, y algunas aparecen dos veces (una desde la página escaneada y otra desde la página enderezada). Se añade además `lm_rtl.npz`, un pequeño modelo de lenguaje de secuencias de letras (hasta 5 letras) construido a partir de texto digitalizado propio del diccionario ortográfico de 2009 y del diccionario explicativo de 2011, cuyos parámetros se configuran en `meta.json` bajo `lm_params`.
+El modelo se compone de dos elementos. Por un lado, el lector de lineas en escritura arabe de Indra OCR, que se continuo entrenando durante 30 epocas sobre 4.078 imagenes de linea extraidas de 60 paginas del diccionario explicativo uigur de 2011. Cada linea fue verificada manualmente contra la pagina; algunas aparecen duplicadas, una desde la pagina tal cual se escaneo y otra desde la pagina previamente enderezada. El archivo resultante es `rec_rtl.onnx`.
 
-El resto de archivos `.onnx` y `lm.npz` son los originales de Datalab sin cambios. Los scripts de la carpeta `tools` son propios del proyecto. No se incluyen las imágenes de página ni las etiquetas de línea por estar las obras bajo derechos de autor. El modelo no es compatible con `transformers`: requiere el paquete `indra-ocr` (probado con la versión 1.3.1).
+Por otro lado, se incorpora un modelo de lenguaje de secuencias de letras de hasta 5 caracteres (`lm_rtl.npz`), entrenado con texto digitalizado propio procedente del diccionario ortografico de 2009 y del diccionario explicativo de 2011. Sus parametros se integran en `meta.json` bajo la clave `lm_params`. El resto de archivos `.onnx` y `lm.npz` provienen sin cambios de los pesos originales de Indra OCR v1.2.0. No se incluyen las imagenes de pagina ni las etiquetas de linea por estar las obras bajo derechos de autor. Los scripts auxiliares (`indra_book.py`, `straighten.py`) son aportaciones propias del proyecto.
 
 ## Capacidades
 
-- Reconocimiento OCR de texto impreso en uigur con escritura árabe, línea a línea.
-- Ejecución offline en CPU convencional mediante ONNX Runtime.
-- Procesamiento por lotes de carpetas de imágenes de página, generando un archivo de texto con una línea por línea impresa.
-- Modo `--mixed` para listas de palabras que combinan uigur con chino o inglés, separando columnas con tabuladores.
-- Herramienta de enderezado de páginas curvadas cerca del lomo (`tools/straighten.py`).
-- Conversión automática de números circulados (① ② ③) que el modelo reconoce como ١ ٢ ٣.
-- Integración con el comando estándar de Indra (`indra-ocr page.png --model-dir . --format text --no-math`).
-- No dispone de tool calling, capacidades de agente, visión general ni razonamiento multi-paso: es un modelo específico de OCR.
+- Reconocimiento optico de caracteres sobre texto uigur impreso en alfabeto arabe, linea a linea.
+- Lectura de libros completos mediante procesado por lotes de imagenes de pagina, escribiendo un archivo de texto con una linea por linea impresa.
+- Soporte de listas de palabras mixtas uigur-chino o uigur-ingles con la opcion `--mixed`, separando columnas mediante tabulaciones.
+- Enderezado previo de paginas con curvatura cerca del lomo mediante `tools/straighten.py`.
+- Correccion linguistica integrada mediante el modelo de secuencias de letras (`lm_rtl.npz`).
+- Conversion de numeros circulados ① ② ③ de vuelta a su simbolo original en el flujo de `indra_book.py`.
+- Ejecucion fuera de linea en CPU sin necesidad de GPU ni de la libreria `transformers` (requiere el paquete `indra-ocr`, probado con la version 1.3.1).
+- No dispone de generacion de texto generativa, vision general, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Digitalización de diccionarios uigur impresos: el modelo lee páginas completas de diccionarios explicativos y ortográficos, produciendo texto alineado línea a línea; su entrenamiento específico sobre páginas de diccionario reduce los errores de letras al 0,04 % y los errores de entradas (headwords) a 0 de 107 en las páginas de prueba.
-- Preservación lingüística en archivos y bibliotecas: instituciones con colecciones de libros uigur pueden digitalizar volúmenes completos en hardware modesto (CPU) sin conexión a internet, lo que facilita la conservación de material en una lengua de bajos recursos.
-- Procesamiento de listas de vocabulario bilingües: con la opción `--mixed`, el modelo separa columnas de uigur y chino o inglés en listas de palabras impresas, útil para construir glosarios y bases de datos léxicas.
-- Digitalización de libros de historia y textos generales: el modelo mantiene un 0,3 % de palabras erróneas en un libro de historia de 17 páginas (0,03 % con la corrección de líneas de corte), lo que lo hace adecuado para digitalizar libros impresos con nitidez.
-- Corrección y normalización ortográfica asistida: el modelo de lenguaje de secuencias de letras integrado favorece la ortografía posterior a 2009, útil para normalizar textos digitalizados de ediciones recientes.
-- Flujos de trabajo en entornos sin GPU: al ejecutarse en CPU con ONNX Runtime, puede desplegarse en portátiles, servidores sin acelerador o entornos aislados, integrándose en scripts de procesamiento por lotes de carpetas de escaneos.
-- Investigación en OCR de lenguas de bajos recursos: el repositorio GitHub incluye scripts de entrenamiento y resultados completos de test, sirviendo de base reproducible para adaptar Indra OCR a otras escrituras o lenguas con pocos datos.
+- Digitalizacion de diccionarios uigures: el modelo lee paginas del diccionario explicativo de 2011 con un 0,04 % de letras erroneas en las pruebas, lo que permite reconstruir el contenido estructurado de entradas y definiciones con fiabilidad alta.
+- Preservacion de patrimonio linguistico en bibliotecas: escaneo y transcripcion de libros impresos antiguos en alfabeto arabe uigur en maquinas sin GPU, gracias a que los pesos ONNX se ejecutan en CPU convencional.
+- Integracion en flujos de publicacion de textos: `indra_book.py` procesa una carpeta de imagenes y genera un `.txt` con una linea por linea impresa, listo para revision editorial o para alimentar un indice de busqueda.
+- Creacion de corpus paralelos: con la opcion `--mixed` el modelo separa por tabulaciones columnas bilingues uigur-chino o uigur-ingles, util para construir conjuntos de datos de traduccion o terminologia.
+- Procesamiento de libros encuadernados con paginas curvadas: la utilidad `straighten.py` permite enderezar las imagenes antes del OCR y la model card reporta que la tasa de error de palabras en un libro de historia baja del 0,3 % al 0,03 % con esta correccion.
+- Investigacion sobre OCR de lenguas de bajos recursos: el proyecto publica scripts de entrenamiento y resultados completos en GitHub y Zenodo (DOI 10.5281/zenodo.25554930), lo que facilita reproducir y extender la tecnica a otros alfabetos.
+- Indexacion y busqueda en archivos de referencia: la combinacion del lector de lineas y el modelo linguistico reduce drasticamente los errores en entradas, util para generar listas de palabras y vocabularios a partir de diccionarios impresos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (solo letras; espacios, puntuación y números de acepción no se cuentan; ninguna página de prueba se usó en entrenamiento):
+Resultados reportados por el autor en la model card. En las metricas de letras solo se cuentan letras; espacios, puntuacion y numeros de acepcion no se incluyen. Ninguna de las paginas de prueba se uso en entrenamiento.
 
-| Prueba | Indra original 1.3.1 | Este modelo |
+| Prueba | Indra OCR 1.3.1 original | uyghur-indra-ocr |
 |---|---|---|
-| Diccionario explicativo uigur 2011, 8 páginas: letras erróneas | 0,83 % | 0,04 % |
-| Mismas páginas: entradas (headwords) erróneas | 28 de 107 | 0 de 107 |
-| Mismas páginas: números de acepción, * y ← erróneos | 75 de 109 | 3 de 109 |
-| Libro de historia, 17 páginas: palabras erróneas | 2,6 % | 0,3 % (0,03 % con la corrección de líneas de corte) |
+| Diccionario explicativo uigur 2011, 8 paginas: letras erroneas | 0,83 % | **0,04 %** |
+| Mismas paginas: entradas de diccionario erroneas | 28 de 107 | **0 de 107** |
+| Mismas paginas: numeros de acepcion, * y ← erroneos | 75 de 109 | **3 de 109** |
+| Libro de historia, 17 paginas: palabras erroneas | 2,6 % | **0,3 %** (0,03 % con la correccion de lineas de corte) |
 
-La puntuación del diccionario corresponde al libro con el que se entrenó el modelo; el libro de historia muestra el rendimiento esperable en otro libro impreso con nitidez. No se han medido otras fuentes tipográficas ni escaneos de baja calidad.
+La puntuacion del diccionario corresponde al libro usado en el entrenamiento; el libro de historia ilustra el rendimiento esperable en otro libro con impresion limpia. No se han medido otras tipografias ni escaneos de baja calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en CPU sin GPU.
-- GPU recomendadas: no aplica; el autor indica ejecución offline en una CPU convencional.
-- Cabe en cualquier equipo con Python 3.10 o superior y CPU; no requiere GPU de consumo.
-- Opciones de despliegue: ONNX Runtime mediante el paquete `indra-ocr` (probado con 1.3.1) y los scripts `tools/indra_book.py` y `tools/straighten.py`; no es un modelo de `transformers`, por lo que no se despliega con vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el proyecto esta disenado para ejecutarse en CPU convencional.
+- GPU recomendadas: no disponibles; el modelo esta pensado para CPU sin GPU.
+- Compatibilidad con GPU de consumo: no aplica como requisito; funciona en CPU. No se indican modelos concretos.
+- Opciones de despliegue: paquete `indra-ocr` (probado con 1.3.1) sobre `onnxruntime`, con las herramientas `tools/indra_book.py` y `tools/straighten.py`. Tambien funciona el comando estandar `indra-ocr page.png --model-dir . --format text --no-math`.
+- Latencia y throughput: no disponibles. La model card no publica tiempos de ejecucion.
+- Requisitos de software: Python 3.10 o superior y el archivo `requirements.txt` del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
+| Modelo | Uso | Idiomas | Contexto / enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| uyghur-indra-ocr | OCR (finetune de Indra OCR) | uigur (árabe) | datalab-openrail-m | ONNX | Especializado en uigur; ejecución en CPU; 0,04 % de letras erróneas en diccionario |
-| Indra OCR (datalab-to/indra-ocr) | OCR multimodal | Multilingüe (incluye árabe) | datalab-openrail-m | ONNX / paquete indra-ocr | Modelo base; 0,83 % de letras erróneas en el mismo diccionario uigur |
-| gheyret/UyghurOCR | OCR para uigur | uigur | no disponible | no disponible | Trabajo abierto previo citado por el autor |
-| WarisWorks/uyghur-ocr | OCR para uigur | uigur | no disponible | no disponible | Trabajo abierto previo citado por el autor |
+| uyghur-indra-ocr | OCR de linea, ONNX Runner, CPU | Uigur | Por linea de texto; no generativo | Datalab OpenRAIL-M (pesos) + Apache 2.0 (scripts) | Hugging Face y GitHub |
+| Datalab Indra OCR (1.3.1) | OCR polivalente, incluido arabe | Multiples, incluido arabe | Por linea; no generativo | Datalab OpenRAIL-M | Hugging Face (`datalab-to/indra-ocr`) |
+| Gheyret UyghurOCR (`github.com/gheyret/UyghurOCR`) | OCR uigur | Uigur | No disponible en la informacion proporcionada | No disponible | GitHub |
+
+No se dispone de datos de benchmarks para comparar con esos modelos mas alla de la propia comparacion con Indra OCR incluida en la model card.
 
 ## Limitaciones y advertencias
 
-- Los números circulados (① ② ③) se reconocen como ١ ٢ ٣; el script `indra_book.py` los revierte, pero el uso directo del modelo no lo hace.
-- El modelo de lenguaje se construyó solo con ortografía posterior a 2009, por lo que en libros antiguos puede inclinarse hacia la grafía nueva.
-- El modelo copia el texto tal como está impreso, incluidos los errores de imprenta.
-- Puntos débiles conocidos: palabras latinas y fórmulas dentro de frases en uigur, marcas de tono del pinyin, transcripción fonética entre corchetes, chino sin `--mixed`, espacios alrededor de guiones y longitud de las rayas.
-- No se han medido otras fuentes tipográficas ni escaneos de baja calidad.
-- La licencia AI Pubs OpenRAIL-M modificada restringe el uso comercial por parte de empresas grandes y de competidores de Datalab, e incluye términos sobre el texto producido (secciones 6 a 8); quien use o comparta el modelo debe cumplirla, incluidas las restricciones de uso del anexo A.
-- No es un modelo de `transformers`; requiere el paquete `indra-ocr` y Python 3.10 o superior.
-- El proyecto es independiente y no está respaldado por Datalab.
-- No se incluyen imágenes de página ni etiquetas de línea por derechos de autor, lo que limita la reproducibilidad completa del entrenamiento.
+- Sesgos conocidos: el modelo de lenguaje se construyo solo con ortografia posterior a 2009, por lo que en libros antiguos puede inclinarse hacia la grafia moderna.
+- Riesgo de alucinacion: el modelo copia el texto tal como aparece impreso, incluidos errores tipograficos de la obra; no interpreta ni corrige el contenido de fondo.
+- Puntos debiles documentados por el autor: palabras latinas y formulas dentro de frases uigures, marcas de tono en pinyin, transcripciones foneticas entre corchetes, texto chino sin la opcion `--mixed`, espacios alrededor de guiones y longitud de las rayas.
+- Numeros circulados: el modelo reconoce ① ② ③ como ١ ٢ ٣; la conversion de vuelta se realiza en `indra_book.py`, por lo que un uso directo sin ese script devolveria los digitos arabes.
+- Limitaciones de evaluacion: solo se han medido otras tipografias y escaneos de baja calidad en las pruebas publicadas; el rendimiento en libros muy deteriorados no esta cuantificado.
+- Restricciones de licencia: los pesos estan bajo la licencia Datalab OpenRAIL-M modificada, con restricciones de uso en el Anexo A que limitan el uso comercial por parte de empresas grandes y de competidores de Datalab, ademas de condiciones sobre el texto producido (secciones 6 a 8). Los scripts `tools` son Apache 2.0.
+- No es un modelo `transformers`: requiere el paquete `indra-ocr` y no funciona con las herramientas habituales de Hugging Face para modelos generativos.
+- El proyecto es independiente y no esta avalado por Datalab; el contenido de los libros usados no se distribuye por derechos de autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UyghurReferenceTexts/uyghur-indra-ocr
-- Repositorio GitHub: https://github.com/UyghurReferenceTexts/uyghur-indra-ocr
+- Modelo en Hugging Face: https://huggingface.co/UyghurReferenceTexts/uyghur-indra-ocr
+- Repositorio GitHub del proyecto: https://github.com/UyghurReferenceTexts/uyghur-indra-ocr
 - Resultados detallados: https://github.com/UyghurReferenceTexts/uyghur-indra-ocr/blob/main/docs/results.md
-- DOI: https://doi.org/10.5281/zenodo.25554930
+- DOI Zenodo: https://doi.org/10.5281/zenodo.25554930
 - Modelo base Indra OCR: https://huggingface.co/datalab-to/indra-ocr
-- Repositorio Indra OCR: https://github.com/datalab-to/indra
-- Datalab: https://www.datalab.to
-- gheyret/UyghurOCR: https://github.com/gheyret/UyghurOCR
-- WarisWorks/uyghur-ocr: https://github.com/WarisWorks/uyghur-ocr
-- Dataset relacionado: https://huggingface.co/datasets/UyghurReferenceTexts/uyghur-headword-lists
+- Repositorio Indra OCR de Datalab: https://github.com/datalab-to/indra
+- Web de Datalab: https://www.datalab.to
+- UyghurOCR de Gheyret: https://github.com/gheyret/UyghurOCR
+- WarisWorks (OCR uigur): https://github.com/WarisWorks
+- Conjunto de datos relacionado (listas de entradas de diccionario): https://huggingface.co/datasets/UyghurReferenceTexts/uyghur-headword-lists

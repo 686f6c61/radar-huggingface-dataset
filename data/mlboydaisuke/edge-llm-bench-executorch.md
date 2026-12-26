@@ -2,88 +2,94 @@
 
 ## Resumen
 
-`mlboydaisuke/edge-llm-bench-executorch` es una coleccion de artefactos `.pte` de ExecuTorch, compilados para CPU con el backend XNNPACK, que empaquetan seis modelos de la familia Qwen (Qwen3-0.6B, Qwen3-1.7B, Qwen3-4B, Qwen3.5-0.8B, Qwen3.5-2B y Qwen3.5-4B) en tres niveles de cuantizacion cada uno. El autor, mlboydaisuke, los publica como material de referencia para el proyecto edge-llm-bench, de modo que puedan compararse contra ficheros de otros runtimes con el mismo numero de bits en cuerpo, embedding y cabeza de salida.
+`edge-llm-bench-executorch` es una coleccion de artefactos de inferencia en formato ExecuTorch (`.pte`) que empaquetan seis modelos de la familia Qwen (Qwen3-0.6B, Qwen3-1.7B, Qwen3-4B y Qwen3.5-0.8B, Qwen3.5-2B, Qwen3.5-4B) en versiones cuantizadas para CPU mediante el backend XNNPACK. El repositorio lo publica el usuario `mlboydaisuke` y su proposito es servir de material reproducible para el proyecto `edge-llm-bench`, un banco de pruebas de LLMs en el borde que compara ejecuciones entre distintos runtimes.
 
-El interes practico no esta en un modelo nuevo, sino en el formato de despliegue: los `.pte` se ejecutan con `llama_main` compilado desde el tag v1.5.1 de ExecuTorch y estan pensados para inferencia en CPU x86-64, sin GPU. Cada carpeta incluye `tokenizer.json`, la licencia y un `HOW_MADE.md` con la revision de origen, los comandos de exportacion y el sha256 de cada fichero.
+El valor practico de esta publicacion es que entrega, para cada modelo, un conjunto homogeneo de cuantizaciones (8da4w con grupos de 32 o 128, y dyn8) de modo que el cuerpo, el embedding y la cabeza de salida tengan el mismo numero de bits que el fichero de otro runtime con el que se quiera comparar. Los tres modelos Qwen3 incluyen ademas una variante `8da4w-emb8` con los ajustes del ejemplo oficial de Qwen3 en ExecuTorch, que es la referenciada en las listas de resultados para Android, iPhone y Mac.
 
-La relevancia actual es doble: por un lado, ofrece una via reproducible para llevar modelos de 0,6B a 4B a entornos sin acelerador; por otro, sirve como banco de pruebas para medir el coste real de la cuantizacion de 4 y 8 bits en el cuerpo, el embedding y la cabeza de salida de forma independiente.
+Es relevante ahora porque permite evaluar LLMs de 0,6B a 4B parametros en CPU y dispositivos moviles con ExecuTorch v1.5.1 sin tener que exportar ni cuantizar los modelos uno mismo. El repositorio ocupa 38,2 GB en total y sus ficheros van de 0,44 GB (Qwen3-0.6B en 4 bits) a 4,85 GB (Qwen3.5-4B en 8 bits). El autor advierte de que todos los ficheros se validaron con cuatro preguntas cortas en CPU x86-64 Linux y que solo las variantes `8da4w-emb8` de Qwen3 estan probadas en movil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelos base Qwen3 y Qwen3.5, convertidos a ExecuTorch) |
-| Parametros totales | 0,6B / 1,7B / 4B (Qwen3) y 0,8B / 2B / 4B (Qwen3.5), segun la variante |
-| Parametros activos | no disponible (no se indica que sean MoE) |
-| Longitud de contexto | 2.048 tokens (prompt y respuesta combinados) |
-| Tipos de cuantizacion | 8da4w con grupos de 32 (4 bits en cuerpo y cabeza, embedding a 4 u 8 bits) y dyn8 (8 bits en cuerpo, embedding y cabeza) |
+| Arquitectura | Transformer denso de la familia Qwen3 / Qwen3.5 (detalles de capas y atencion no disponibles en la informacion proporcionada) |
+| Parametros totales | 0,6B / 1,7B / 4B (Qwen3) y 0,8B / 2B / 4B (Qwen3.5), segun el modelo base empaquetado |
+| Parametros activos | no disponible (no son modelos MoE segun la informacion disponible) |
+| Longitud de contexto | 2048 tokens (prompt + respuesta combinados, fijado en el nombre de fichero `ctx2048`) |
+| Tipos de cuantizacion | 8da4w con grupos de 32 (cuerpo 4 bits, embedding 4 u 8 bits, cabeza 4 bits), 8da4w con grupos de 128 y embedding 8 bits, y dyn8 con cuerpo, embedding y cabeza a 8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.pte` (ExecuTorch, backend XNNPACK para CPU) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ExecuTorch `.pte` (XNNPACK, CPU), acompanado de `tokenizer.json` por carpeta |
 
 ## Arquitectura y entrenamiento
 
-Los pesos originales pertenecen a Qwen y no han sido reentrenados: el repositorio contiene conversiones y cuantizaciones de los checkpoints publicados. La arquitectura subyacente es la de los modelos Qwen3 y Qwen3.5, de tipo transformer decoder-only con atencion causal; el autor no documenta detalles adicionales de capas, cabezas o dimensiones en la model card.
+El repositorio no contiene pesos entrenados desde cero, sino exportaciones cuantizadas de modelos base de Qwen: Qwen/Qwen3-0.6B, Qwen/Qwen3-1.7B, Qwen/Qwen3-4B, Qwen/Qwen3.5-0.8B, Qwen/Qwen3.5-2B y Qwen/Qwen3.5-4B, con relacion `quantized` respecto a ellos. El formato de ejecucion es ExecuTorch, compilado contra la etiqueta `v1.5.1`, y el backend de calculo es XNNPACK sobre CPU. Los binarios se ejecutan con la herramienta de ejemplo `llama_main` del arbol de ExecuTorch.
 
-El proceso de exportacion se realiza con ExecuTorch v1.5.1 y el backend XNNPACK, que genera kernels optimizados para CPU. Se ofrecen tres esquemas de cuantizacion por modelo para aislar el efecto de cada bloque: `8da4w-g32-emb4g32` (4 bits en cuerpo, embedding y cabeza), `8da4w-g32-emb8` (cuerpo y cabeza a 4 bits, embedding a 8 bits) y `dyn8-emb8` (8 bits en todo). No se documentan datos de entrenamiento, tokens vistos, composicion del dataset ni fases de RLHF o DPO, porque el autor no entrena los modelos base.
+La cuantizacion se aplica de forma independiente a tres zonas del modelo (cuerpo, embedding y cabeza de salida) para poder emparejar exactamente el numero de bits con otras implementaciones. Las variantes disponibles son `8da4w-g32-emb4g32` (4 bits en todo con grupos de 32), `8da4w-g32-emb8` (cuerpo y cabeza a 4 bits por grupos de 32, embedding a 8 bits), `8da4w-emb8` (cuerpo y cabeza a 4 bits por grupos de 128, embedding a 8 bits) y `dyn8-emb8` (8 bits en las tres zonas). No se proporciona informacion sobre el dataset de entrenamiento, el numero de tokens, tecnicas de RLHF o DPO, ni innovaciones de atencion en esta publicacion, ya que son datos del modelo base y no del paquete de exportacion.
 
 ## Capacidades
 
-- Generacion de texto en modo chat: la model card muestra el uso de la plantilla de chat de Qwen con etiquetas `im_start`/`im_end` y etiquetas think vacias para desactivar el razonamiento extendido.
-- Modo de razonamiento: los modelos base Qwen3 soportan etiquetas think; en los ejemplos del autor se dejan vacias para obtener respuestas directas.
-- Entrada solo de texto: los ficheros no aceptan imagenes ni audio.
-- Ventana de contexto fija de 2.048 tokens, contando prompt y respuesta.
-- Sin plantilla de chat integrada en el runtime: el prompt debe incluirla manualmente en el fichero de entrada.
-- No se documenta soporte de tool calling, function calling ni flujos de agentes en esta conversion.
+- Generacion de texto autoregresiva a partir de un prompt en texto plano, en un unico turno, con la plantilla de chat aplicada manualmente en el fichero de prompt.
+- Soporte de modo de razonamiento mediante las etiquetas think del modelo base, que el autor recomienda desactivar dejando un bloque vacio en el prompt.
+- Capacidad multilingue: no disponible como dato explicito del repositorio, aunque heredada del modelo base Qwen correspondiente.
+- Inferencia solo en CPU con XNNPACK; el paquete no incluye soporte de vision, audio ni modalidades adicionales.
+- Ejecucion mediante `llama_main` de ExecuTorch v1.5.1, con parametros de muestreo como temperatura y limite de tokens nuevos.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso con agentes en esta publicacion.
+- Ventana efectiva de 2048 tokens que cubre tanto el prompt como la respuesta generada.
 
 ## Casos de uso
 
-- Inferencia en CPU sin GPU: ejecutar un modelo de 0,6B a 4B en servidores x86-64 o portatiles mediante `llama_main` de ExecuTorch v1.5.1, util cuando no hay acelerador disponible o se quiere evitar la dependencia de CUDA.
-- Comparativa de runtimes: el proposito declarado del repositorio es comparar el rendimiento de ExecuTorch/XNNPACK frente a otros runtimes usando ficheros con el mismo numero de bits en cuerpo, embedding y cabeza.
-- Evaluacion del impacto de la cuantizacion: las tres variantes por modelo permiten medir cuanto degrada la calidad pasar el embedding de 8 a 4 bits o el cuerpo de 8 a 4 bits, manteniendo el resto constante.
-- Prototipado de asistentes de texto corto: con 2.048 tokens de contexto combinado, encaja en tareas de respuesta unica o conversaciones breves, como resumen de un parrafo o clasificacion de texto.
-- Despliegue en entornos embebidos o edge: los ficheros de menor tamano (0,44 GB para Qwen3-0.6B en 4 bits) caben en dispositivos con poca memoria, aunque el autor solo ha probado en CPU x86-64 Linux y no en telefono.
-- Banco de pruebas de pipelines de exportacion: el `HOW_MADE.md` de cada carpeta documenta revision de origen, comandos y hashes, lo que permite reproducir la conversion y verificar integridad en un pipeline de CI.
+- Banco de pruebas comparativo entre runtimes: el repositorio permite correr el mismo modelo base a identico numero de bits en ExecuTorch y contrastarlo con el fichero equivalente de otro runtime (llama.cpp, MLC, TFLite), aislando el efecto del motor de inferencia frente al de la cuantizacion.
+- Evaluacion en movil de la familia Qwen3: las variantes `8da4w-emb8` de Qwen3-0.6B, 1.7B y 4B estan referenciadas en las listas de resultados para Android, iPhone y Mac, por lo que sirven como referencia reproducible de calidad y latencia en esos dispositivos.
+- Inferencia offline en servidores y estaciones de trabajo sin GPU: con ficheros de 0,44 GB a 4,85 GB y backend CPU, es viable desplegar respuestas cortas en maquinas x86-64 sin acelerador dedicado.
+- Prototipado de asistentes locales de bajo coste: un Qwen3-0.6B en 4 bits (0,44 GB) permite montar un asistente de preguntas y respuestas con prompt predefinido en equipos con poca memoria, aceptando el limite de 2048 tokens totales.
+- Validacion de pipeline de exportacion ExecuTorch: los ficheros incluyen `tokenizer.json` y notas `HOW_MADE.md`, lo que permite reproducir el proceso de exportacion y usar estos artefactos como linea base al cambiar versiones de ExecuTorch o de XNNPACK.
+- Pruebas de humo en CI: el autor verifico todos los ficheros con cuatro preguntas cortas en Linux x86-64, un patron directamente reutilizable como test de regresion de descarga e integridad de artefactos.
+- Comparativa de calidad por nivel de cuantizacion: al existir tres o cuatro variantes por modelo, se puede medir la degradacion de calidad al pasar de 8 bits (`dyn8`) a 4 bits con grupos de 32 o de 128 en un mismo prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que los ficheros fueron probados en una CPU x86-64 Linux y que no se probaron en telefono; no incluye latencias, throughput ni metricas de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona listas de ejecuciones de ExecuTorch en Android, iPhone y Mac vinculadas al repositorio `edge-llm-bench`, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de latencia o throughput en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; los ficheros estan compilados para CPU con XNNPACK y no requieren GPU.
-- Memoria en disco y en RAM segun variante: de 0,44 GB (Qwen3-0.6B, 4 bits) a 4,85 GB (Qwen3.5-4B, 8 bits).
-- GPU recomendadas: no disponible; el autor no documenta ejecucion en GPU.
-- Cabe en hardware consumer: si, al ser inferencia en CPU; el limite practico es la RAM disponible y la velocidad del procesador.
-- Opciones de despliegue: `llama_main` compilado desde el tag v1.5.1 de ExecuTorch, con backend XNNPACK. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Inferencia en CPU con XNNPACK; no se indica uso de GPU en el material disponible.
+- Memoria necesaria aproximadamente igual al tamano del fichero `.pte` mas el estado de decodificacion: desde 0,44 GB (Qwen3-0.6B, `8da4w-g32-emb4g32`) hasta 4,85 GB (Qwen3.5-4B, `dyn8-emb8`).
+- Rango por modelo en 4 bits: Qwen3-0.6B entre 0,44 y 0,50 GB; Qwen3-1.7B entre 1,17 y 1,28 GB; Qwen3-4B entre 2,47 y 2,66 GB; Qwen3.5-0.8B entre 0,59 y 0,68 GB; Qwen3.5-2B entre 1,38 y 1,57 GB; Qwen3.5-4B entre 2,77 y 3,01 GB.
+- En 8 bits (`dyn8-emb8`): 0,76 GB, 2,04 GB, 4,42 GB, 1,01 GB, 2,40 GB y 4,85 GB respectivamente.
+- Cabe en GPU de consumo en terminos de memoria, aunque el paquete esta orientado a CPU y no documenta rutas de ejecucion en GPU.
+- Despliegue: unicamente `llama_main` compilado desde la etiqueta `v1.5.1` de ExecuTorch; no se documentan vLLM, llama.cpp, Ollama ni TGI para estos ficheros.
+- Latencia y throughput: no disponibles.
+- Probado en CPU x86-64 Linux para todos los ficheros; en movil solo las variantes `8da4w-emb8` de Qwen3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| edge-llm-bench-executorch (Qwen3-0.6B a 4B, Qwen3.5-0.8B a 4B) | 0,6B a 4B | 2.048 tokens | `.pte` (ExecuTorch/XNNPACK) | Apache-2.0 | Conversion para CPU, tres cuantizaciones por modelo |
-| Qwen3-0.6B original | 0,6B | no disponible en esta ficha | safetensors | Apache-2.0 | Pesos de origen sin convertir; requiere runtime compatible |
-| Qwen3-1.7B / Qwen3-4B originales | 1,7B / 4B | no disponible en esta ficha | safetensors | Apache-2.0 | Mismos modelos base, sin cuantizar para ExecuTorch |
-| Qwen3.5-0.8B / 2B / 4B originales | 0,8B / 2B / 4B | no disponible en esta ficha | safetensors | Apache-2.0 | Modelos base de la segunda generacion incluida en el repo |
+| Aspecto | edge-llm-bench-executorch (Qwen3-0.6B) | Qwen/Qwen3-0.6B (original) | edge-llm-bench-executorch (Qwen3-4B) | Qwen/Qwen3-4B (original) |
+|---|---|---|---|---|
+| Formato | ExecuTorch `.pte` cuantizado | safetensors en punto flotante | ExecuTorch `.pte` cuantizado | safetensors en punto flotante |
+| Tamano | 0,44 a 0,76 GB | mayor, al no estar cuantizado (valor exacto no disponible) | 2,47 a 4,42 GB | mayor, al no estar cuantizado (valor exacto no disponible) |
+| Contexto | 2048 tokens (prompt + respuesta) | no disponible en la informacion proporcionada | 2048 tokens (prompt + respuesta) | no disponible en la informacion proporcionada |
+| Backend | CPU XNNPACK | multiplataforma segun runtime | CPU XNNPACK | multiplataforma segun runtime |
+| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 | Apache 2.0 |
+| Rendimiento | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los propios modelos base, ya que la informacion disponible no incluye otros repositorios de conversiones ExecuTorch ni resultados de rendimiento frente a alternativas.
+No se dispone de datos de benchmarks ni de otros paquetes ExecuTorch comparables en la informacion proporcionada, por lo que la comparativa se limita a formato, tamano y licencia frente a los modelos base.
 
 ## Limitaciones y advertencias
 
-- Contexto muy reducido: 2.048 tokens sumando prompt y respuesta, insuficiente para documentos largos o conversaciones extensas.
-- Solo texto: no hay soporte multimodal.
-- Sin plantilla de chat en el runtime: si el prompt no incluye las etiquetas `im_start`/`im_end` y el bloque think, el modelo puede responder con formato incorrecto.
-- Probado unicamente en CPU x86-64 Linux; el comportamiento en telefonos u otras arquitecturas no esta verificado.
-- Riesgo de alucinacion propio de modelos de 0,6B a 4B, agravado por la cuantizacion a 4 bits en cuerpo, embedding y cabeza.
-- Sesgos: no se documentan analisis de sesgo ni evaluaciones de seguridad en la informacion disponible.
-- Licencia Apache-2.0 heredada de Qwen; el autor no anade restricciones adicionales, pero conviene revisar la licencia de cada modelo base en su carpeta.
-- Repositorio de 34,1 GB con 18 ficheros `.pte`: descargar solo la variante necesaria mediante `hf download` con rutas concretas.
-- Sin descargas ni likes registrados en el momento de la consulta; se trata de un artefacto de benchmark, no de un modelo con soporte comunitario consolidado.
+- Solo procesa texto y con un limite estricto de 2048 tokens entre prompt y respuesta; no apto para conversaciones largas ni documentos extensos.
+- `llama_main` no aplica plantilla de chat: el prompt debe incluir manualmente los tokens de chat y, en su caso, el bloque vacio de etiquetas think.
+- Variantes distintas de `8da4w-emb8` en Qwen3 no han sido probadas en telefono; no asumir su funcionamiento en moviles.
+- La validacion realizada por el autor se limita a cuatro preguntas cortas en CPU x86-64 Linux, insuficiente como garantia de calidad para produccion.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad; al tratarse de un paquete de cuantizacion, estos riesgos son los inherentes al modelo base Qwen3/Qwen3.5 correspondiente.
+- Idiomas soportados no disponibles de forma explicita; no confirmar cobertura multilingue sin validarla.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones de cada modelo base y las del ejemplo de ExecuTorch incluido.
+- El repositorio pesa 38,2 GB en total: la descarga completa es muy costosa y conviene emplear `hf download` con patrones para bajar solo un modelo y una variante.
+- Los nombres de fichero incorporan version y configuracion (`ET1.5.1`, `xnnpack`, `g32`, `ctx2048`); usar combinaciones incoherentes de ejecutable y artefacto puede dar lugar a fallos de carga.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/edge-llm-bench-executorch
+- Pagina en Hugging Face: https://huggingface.co/mlboydaisuke/edge-llm-bench-executorch
 - Proyecto edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
-- Ejemplo de llama_main en ExecuTorch v1.5.1: https://github.com/pytorch/executorch/tree/v1.5.1/examples/models/llama
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Instrucciones de compilacion de `llama_main` en ExecuTorch v1.5.1: https://github.com/pytorch/executorch/tree/v1.5.1/examples/models/llama
+- Modelos base en Hugging Face: https://huggingface.co/Qwen/Qwen3-0.6B , https://huggingface.co/Qwen/Qwen3-1.7B , https://huggingface.co/Qwen/Qwen3-4B , https://huggingface.co/Qwen/Qwen3.5-0.8B , https://huggingface.co/Qwen/Qwen3.5-2B , https://huggingface.co/Qwen/Qwen3.5-4B

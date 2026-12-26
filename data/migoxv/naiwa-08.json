@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "MigoXV/Naiwa-08",
+  "slug": "migoxv-naiwa-08",
+  "author": "MigoXV",
+  "url": "https://huggingface.co/MigoXV/Naiwa-08",
+  "created_at": "2026-12-26T05:50:20.000Z",
+  "updated_at": "2026-12-26T05:50:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "3d-printing",
+    "3mf",
+    "servo",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29821042,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

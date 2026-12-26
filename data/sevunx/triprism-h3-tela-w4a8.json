@@ -5,7 +5,7 @@
   "author": "SEVUNX",
   "url": "https://huggingface.co/SEVUNX/triprism-h3-tela-w4a8",
   "created_at": "2026-12-25T20:35:42.000Z",
-  "updated_at": "2026-12-25T20:38:42.000Z",
+  "updated_at": "2026-12-25T20:40:52.000Z",
   "license": "minimax-h3-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "w4a8",
     "int4",
     "base_model:OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion",
-    "base_model:finetune:OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion",
+    "base_model:quantized:OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion",
     "license:other",
     "region:us"
   ],

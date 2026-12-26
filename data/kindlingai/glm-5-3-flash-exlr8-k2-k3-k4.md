@@ -1,103 +1,104 @@
 # kindlingai/glm-5.3-flash-exlr8-k2-k3-k4
 
 ## Resumen
+`kindlingai/glm-5.3-flash-exlr8-k2-k3-k4` es un repositorio canonico de cuantizacion **exlr8** del modelo `zai-org/GLM-5.3-Flash-BF16`, un modelo MoE multimodal (texto e imagen) de 320B parametros totales y 18B activos con ventana de contexto de 1M tokens y torre de vision nativa en BF16. El trabajo lo publica el usuario **kindlingai** sobre el checkpoint BF16 oficial de **zai-org/GLM**, y se distribuye bajo licencia MIT.
 
-GLM-5.3-Flash (exlr8) es una cuantización comunitaria del modelo base zai-org/GLM-5.3-Flash-BF16, publicada por kindlingai. El modelo original es un transformer de mezcla de expertos (MoE) de 320.000 millones de parámetros totales con 18.000 millones activos por token (320B-A18B), ventana de contexto de 1 millón de tokens y una torre de visión nativa en BF16. La cuantización exlr8 reduce el peso en disco a entre 84 GB y 175 GB según el manifiesto elegido, lo que permite ejecutar un modelo de esta escala en una única GPU de 96 GB, en un DGX Spark de 128 GB o en un Mac Studio.
+La rama `main` sirve el pack unificado **exlr8-v4** (`pmul1x-f16` para expertos enrutados y `k5 mul1-f16` para expertos compartidos), con variantes K2, K2.5, K3, K4 y K4.5 distribuidas en las 42 capas MoE (`L03..L44`), tiers seleccionables de capas densas (`dense/` en MXFP8 por defecto y `dense/bf16/` en BF16 completo), torre de vision BF16 sin modificar y 18 manifiestos JSON `exlr8-v4-manifest` que cubren desde 2,00 hasta 5,00 bits por peso (bpw). Se evalua mediante divergencia KL de vocabulario completo contra los logits del profesor BF16.
 
-El repositorio es la fuente canónica de la cuantización exlr8 y consolida los antiguos repositorios de staging. Ofrece seis manifiestos recomendados (`bit201` a `bit429`) con distintos niveles de fidelidad medidos como divergencia KL frente al modelo BF16 de referencia, además de manifiestos base adicionales y tiers seleccionables para las capas densas (K4, MXFP8 y BF16). El motor de inferencia es Tessera (`tesserax`), con recetas de despliegue medidas y fijadas a commits inmutables.
-
-Su relevancia actual radica en que permite servir un MoE multimodal de 320B con contexto de 1M en hardware de gama profesional o de escritorio, con licencia MIT y métricas de degradación explícitas por tier, algo poco habitual en cuantizaciones de este tamaño.
+Su relevancia practica es permitir ejecutar un MoE de 320B/18B activos y contexto de 1M en estaciones de trabajo con 96 GB (RTX PRO 6000), 128 GB (DGX Spark o Mac Studio) o configuraciones multi-GPU de 192 GB en adelante, con tiers calibrados que van desde 87,27 GB (`bit201`) hasta mas de 200 GB segun el manifiesto. En el momento de redactar la ficha acumula 221.116 descargas y 6 likes, con el repo actualizado el 25 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con torre de visión nativa BF16 |
-| Parametros totales | 320B (modelo base) |
-| Parametros activos | 18B por token (320B-A18B) |
+| Arquitectura | MoE transformer multimodal (texto-imagen), 42 capas MoE (`L03..L44`), torre de vision nativa BF16 |
+| Parametros totales | 320B |
+| Parametros activos | 18B (320B-A18B) |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | exlr8 (K2, K3, K4, K4.5 en expertos enrutados; K4 y K6 en expertos compartidos; capas densas en K4, MXFP8 y BF16) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Exlr8 (pack `exlr8-v4`): expertos enrutados K2/K2.5/K3/K4/K4.5 en `pmul1x-f16` y K5 en `mul1-f16`; expertos compartidos K6 (`mul1-f16`); capas densas en MXFP8 (`dense/`) o BF16 (`dense/bf16/`); 18 manifiestos de 2,00 a 5,00 bpw; versiones heredadas `mcg`/`pmcgx`/`gr8` en ramas `v0.1`-`v0.3` |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (manifiestos `exlr8-v4-manifest` y `exlr8-manifest-*`) |
-| Tamano del repo | 1219.1 GB |
-| Modelo base | zai-org/GLM-5.3-Flash-BF16 |
-| Pipeline | image-text-to-text |
-| Motor de inferencia | Tessera (`tesserax`), con recetas en kindlingai/recipes |
-| Descargas | 198.260 |
-| Likes | 6 |
+| Formato de pesos | Safetensors (`dense/vision-bf16.safetensors`, tiers densos) y formato propio exlr8 del ecosistema Tessera, servido con `tesserax >= v0.8.21` (`v0.8.23` recomendado) |
 
 ## Arquitectura y entrenamiento
+El modelo original `GLM-5.3-Flash-BF16` es un MoE de 320B parametros totales con 18B activos y ventana de contexto de 1M tokens, con torre de vision nativa en BF16 y 42 capas MoE (L03-L44) mas capas densas y expertos compartidos. Esta ficha describe la cuantizacion: el repo no reentrena el modelo, sino que aplica una cuantizacion exlr8 de precision mixta por experto. En la rama `main` (v0.4), los expertos enrutados usan `pmul1x-f16` para K2, K2.5, K3, K4 y K4.5, mientras que K5 usa `mul1-f16`; los expertos compartidos usan K6 (`mul1-f16`). Las capas densas tienen dos tiers: MXFP8 por defecto y BF16 completo opcional, y la torre de vision permanece en BF16 sin cuantizar.
 
-El modelo base es un transformer de mezcla de expertos con 320.000 millones de parámetros totales y 18.000 millones activos por token, ventana de contexto de 1 millón de tokens y torre de visión nativa en BF16. La cuantización exlr8 actúa de forma selectiva sobre la arquitectura: los expertos enrutados de 24 capas MoE se cuantizan en K2, K3, K4 y K4.5; los expertos compartidos en K4 y K6; y las capas densas admiten tres tiers seleccionables (`dense/` en K4, `dense/mxfp8/` y `dense/bf16/`). La torre de visión se mantiene sin cambios en BF16 (`dense/vision-bf16.safetensors`).
-
-El repositorio publica métricas de fidelidad medidas como divergencia KL de vocabulario completo en FP32 frente al modelo BF16 de referencia, con caché KV en FP8 y filas retenidas de 32x2048 y 64x2048. Los valores van de 0,25288 (manifiesto `bit201`, 84,02 GB) a 0,04394 (manifiesto `bit429`, 174,83 GB), lo que permite elegir el tier en función del presupuesto de memoria y de la tolerancia a la degradación. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
+Los manifiestos `exlr8-v4` se evaluan frente a los logits exactos del profesor BF16 con `kl-eval` compilado en Tessera (KV en fp8, computo en bf16) sobre 32x2048 tokens (16 in-mix y 16 OOD de WikiText-103, sin solapamiento de 16-gramas con el conjunto de calibracion). No se indica que el pack haya pasado por RLHF o DPO propio; el entrenamiento del modelo base no se detalla en la model card. La decodificacion especulativa en v0.4 utiliza un drafter KFly companion, sin capa MTP 45. Versiones legacy quedan preservadas: `v0.3` (`058fb056`, pack `mul1` E4M3, bit201-bit429) para `tesserax < v0.8.21`, `v0.2.1` (`ed2df048`, `mcg`/`pmcgx` con `index-slices/`), `v0.2-gr8` (`901ad084`) y `v0.1` (`1a22815d`, pack `mcg` para la receta archivada de vLLM `glm-5.3-flash-exlr8-gx10`). Los repositorios staging `kindlingai/glm-5.3-flash-exlr8-mxfp8d-k6sh` y `kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5` estan deprecados y consolidados aqui.
 
 ## Capacidades
-
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imagen y texto (pipeline image-text-to-text) mediante la torre de visión en BF16.
-- Contexto de hasta 1 millón de tokens, apto para documentos extensos y conversaciones largas.
-- Capacidades de código y matemáticas heredadas del modelo base (no se detallan métricas específicas en la información disponible).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
-- Selección de tier de cuantización por capa densa y por manifiesto, con métricas KL publicadas para ajustar el equilibrio calidad/memoria.
+- Generacion de texto y conversacion multi-turno con pipeline `image-text-to-text` (entrada de imagen y texto).
+- Comprension visual mediante torre de vision nativa BF16 sin cuantizar, por lo que la calidad de vision no se degrada con la cuantizacion de los expertos.
+- Contexto largo de hasta 1M tokens, habilitando tareas de documento extenso, agentes y recuperacion de informacion a gran escala.
+- Razonamiento y codigo propios de un modelo GLM de la familia 5.3 (el repo es una cuantizacion del checkpoint oficial; no se listan capacidades adicionales especificas).
+- Decodificacion especulativa mediante drafter KFly companion en el pack v0.4.
+- Soporte de tool calling / function calling y agentes: no disponible en la model card del repo de cuantizacion.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener el historial completo de un cliente y documentación de producto en la misma ventana sin truncar.
-- Análisis de documentos extensos con imágenes: al combinar la torre de visión BF16 con el contexto de 1M, se pueden procesar informes, contratos o expedientes con figuras y tablas en una sola pasada.
-- Despliegue en estación de trabajo con una RTX PRO 6000 (96 GB): el manifiesto `bit201` (84,02 GB, KL 0,25288) cabe en una sola GPU profesional y permite servir el modelo sin infraestructura de centro de datos.
-- Despliegue en DGX Spark (128 GB): el manifiesto `bit248` (103,40 GB, KL 0,16886 en 32x2048 y 0,16505 en 64x2048) está pensado para un único Spark y ofrece un equilibrio razonable entre fidelidad y memoria.
-- Despliegue en Mac Studio de 128, 256 o 512 GB: las recetas `glm-5.3-flash-exlr8-tessera-1x-mac-studio` seleccionan automáticamente `bit248`, `bit349` o `bit429` según la memoria disponible, lo que permite ejecutar el modelo en hardware Apple Silicon.
-- Servicio de alta fidelidad en 2x RTX PRO 6000 (192 GB): el manifiesto `bit414` (166,86 GB, KL 0,04622) o `bit429` (174,83 GB, KL 0,04394) reducen la divergencia frente al BF16 a menos de 0,05, adecuado para tareas sensibles a la calidad.
-- Investigación en cuantización: el repositorio publica manifiestos base adicionales (`bit201-k4sh`, `bit227-opt`, `bit233-k3down`, `bit248-opt`, `k3-k4sh`, `k4-k6sh`, etc.) con métricas KL, útiles para estudiar el impacto de distintas combinaciones de bits en expertos enrutados y compartidos.
+- **Atencion al cliente multimodal con contexto largo**: el modelo acepta imagenes (capturas de pantalla, fotos de producto, documentos escaneados) y mantiene conversaciones multi-turno de hasta 1M tokens, lo que permite arrastrar el historial completo de un cliente sin truncado. Adecuado porque el pipeline es oficialmente `image-text-to-text` y la ventana de 1M elimina la necesidad de RAG agresivo en sesiones largas.
+- **Analisis de documentos extensos con imagenes**: procesar contratos, informes o papers de cientos de paginas con figuras y tablas en una sola pasada. La torre de vision en BF16 preserva la lectura precisa de graficos y diagramas, y el contexto de 1M cubre volumenes de documento que exceden a modelos de 128K-256K.
+- **Agentes de automatizacion sobre estaciones de trabajo locales**: despliegue con el tier `k3` (125,32 GB) o `bit349` (143,74 GB) en un Mac Studio o dos DGX Spark, manteniendo el pipeline de datos en local con licencia MIT y sin dependencia de API. Util para flujos con razonamiento multi-paso sobre repositorios y ficheros.
+- **Asistente de codigo con vision**: revisar capturas de errores, diagramas de arquitectura y diffs en un mismo turno, integrarlo en un IDE local o en un pipeline de revision con `tesserax serve`, ajustando el tier (por ejemplo `bit201` en RTX PRO 6000 para baja latencia).
+- **Prototipado de investigacion con cuantizaciones graduadas**: comparar manifiestos de 2,00 a 5,00 bpw sobre el mismo checkpoint y medir KL, top-1 y dPPL frente al profesor BF16, permitiendo elegir el punto de la curva precision/memoria con criterio cuantitativo y no empirico.
+- **Evaluacion en hardware de consumo o small-form-factor**: ejecutar el tier `bit201` (87,27 GB) en una DGX Spark de 128 GB o `bit248` (105,39 GB) en un Mac Studio de 128 GB, acercando un MoE de 320B activando 18B a entornos que no disponen de cluster de GPU.
+- **Decodificacion especulativa en produccion**: activar el drafter KFly companion en el pack v0.4 para reducir latencia en generacion interactiva sobre los tiers de mayor precision (`bit349`, `k4-bf16d`, `bit414`).
 
 ## Benchmarks y rendimiento
+La model card proporciona metricas de fidelidad de la cuantizacion (KL de vocabulario completo, top-1 y delta de perplejidad) frente a los logits del profesor BF16, no benchmarks estandar de tareas (MMLU, HumanEval, GSM8K). Datos publicados:
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El repositorio sí publica métricas de fidelidad de la cuantización (divergencia KL frente al BF16 de referencia):
+| Manifiesto | Anchos enrutados | Tier denso | Huella (`tesserax size`) | all-KL | mw-KL | med-KL | top-1 | dPPL | Hardware objetivo |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| `bit201` | K2 (`pmul1x-f16`) | `dense/` | 87,27 GB | 0,24499 | 0,23761 | 0,04073 | 84,51% | +14,87% | 1x RTX PRO 6000 (96 GB) fast / 1x Spark fast |
+| `bit212` | DP K2 / K2.5 | `dense/` | 91,80 GB | 0,21391 | 0,20590 | 0,03598 | 85,65% | +10,71% | 1x RTX PRO 6000 (96 GB) standard |
+| `bit248` | DP K2 / K2.5 / K3 | `dense/` | 105,39 GB | 0,14794 | 0,14027 | 0,02228 | 88,07% | +4,96% | 1x DGX Spark (128 GB) / Mac Studio 128 GB |
+| `k2p5` | K2.5 | `dense/` | 106,29 GB | 0,14577 | 0,13870 | 0,02157 | 88,31% | +5,08% | 1x DGX Spark (128 GB) / Mac Studio 128 GB |
+| `bit275` | DP K2.5 / K3 | `dense/` | 115,81 GB | 0,11653 | 0,10948 | 0,01718 | 89,44% | +3,22% | 1x DGX Spark (128 GB) / Mac Studio 128 GB |
+| `k3` | K3 | `dense/` | 125,32 GB | 0,09668 | 0,09027 | 0,01404 | 90,34% | +1,90% | 128+ GB unificada / 2x GPU |
+| `k3-bf16d` | K3 | `dense/bf16/` | 131,96 GB | 0,09766 | 0,09076 | 0,01243 | 90,54% | +3,33% | 192+ GB unificada / 2x GPU |
+| `bit349` | DP K3 / K4 | `dense/` | 143,74 GB | 0,06863 | 0,06242 | 0,01024 | 92,02% | (no disponible) | 2x RTX PRO 6000 (192 GB) / 2x Spark |
 
-| Manifiesto | Tier denso | Huella (`tesserax size`) | KL 32x2048 | KL 64x2048 | Hardware objetivo |
-|---|---|---:|---:|---:|---|
-| `bit201` | K4 (`dense/`) | 84,02 GB (86,04 GB) | 0,25288 | - | 1x RTX PRO 6000 (96 GB) |
-| `bit248` | MXFP8 (`dense/mxfp8/`) | 103,40 GB (105,38 GB) | 0,16886 | 0,16505 | Mac Studio 128 GB / 1x DGX Spark |
-| `bit300` | K4 (`dense/`) | 121,68 GB (123,70 GB) | 0,10275 | - | 128+ GB unificada / 2x GPU |
-| `bit349` | MXFP8 (`dense/mxfp8/`) | 142,10 GB (144,07 GB) | 0,06992 | - | 2x RTX PRO 6000 (192 GB) / Mac 256 GB |
-| `bit414` | MXFP8 (`dense/mxfp8/`) | 166,86 GB (168,84 GB) | 0,04622 | 0,04774 | 2x RTX PRO 6000 (192 GB) |
-| `bit429` | BF16 (`dense/bf16/`) | 174,83 GB (176,80 GB) | 0,04394 | 0,04313 | 2x DGX Spark (256 GB) / Mac 256+ GB |
+Notas de medicion: KL con `kl-eval` de Tessera (KV en fp8, computo en bf16) contra logits exactos de `zai-org/GLM-5.3-Flash-BF16`, sobre 32x2048 tokens (16 in-mix + 16 OOD de WikiText-103, 0 solapamiento de 16-gramas con calibracion). La model card se corta en la tabla original tras la fila `bit349`; el resto de manifiestos (`k4`, `k4p5`, `k5`, `bit414`, `bit429`, `bit450`, `bit475`, `k4-bf16d`) y sus metricas no estan disponibles en la informacion proporcionada. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 84,02 GB (`bit201`) y 174,83 GB (`bit429`) de pesos, más la caché KV. La caché KV puede configurarse en FP8 (`fp8` KV) o INT4 (`int4-kv`) según la receta.
-- GPU recomendadas: 1x RTX PRO 6000 (96 GB) para `bit201`; 2x RTX PRO 6000 (192 GB) para `bit349`, `bit414` y `bit429`; 1x DGX Spark (128 GB) para `bit248`; 2x DGX Spark (256 GB) para `bit429`.
-- Hardware Apple: Mac Studio de 128, 256 o 512 GB con selección automática de manifiesto (`bit248`, `bit349`, `bit429`).
-- Cabe en GPU de consumo: no disponible. Los manifiestos más pequeños (84 GB) superan la VRAM de cualquier GPU de consumo actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB).
-- Opciones de despliegue: Tessera (`tesserax`) mediante las recetas de kindlingai/recipes (`glm-5.3-flash-exlr8-tessera-1x-rtx-pro-6000`, `2x-rtx-pro-6000`, `1x-spark`, `2x-spark`, `1x-mac-studio`). Existe una receta heredada para vLLM (`glm-5.3-flash-exlr8-gx10`) que requiere fijar la etiqueta `v0.1`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible. El repositorio remite a los README de cada receta, que incluyen cifras de throughput medidas.
+- **VRAM/RAM minima para inferencia**: desde 87,27 GB (`bit201`) hasta 143,74 GB (`bit349`) segun manifiesto; el repo completo ocupa 2053,4 GB de tamano en disco, aunque el despliegue descarga solo los shards del tier elegido.
+- **GPU recomendadas (recetas medidas oficiales, `kindlingai/recipes`)**:
+  - 1x RTX PRO 6000 (96 GB): `bit201` (fast), `bit212`.
+  - 2x RTX PRO 6000 (192 GB): `bit349`, `k4-bf16d`, `bit414`.
+  - 1x DGX Spark (128 GB): `bit201`, `bit248`, `bit275`.
+  - 2x DGX Spark (256 GB): `bit349`, `bit429`, `bit450`, `bit475`, `k5`.
+  - 1x Mac Studio (128 / 256 / 512 GB): `bit248` / `bit349` / `bit429` / `k5`.
+- **Cabe en GPU de consumo**: no hay recetas para RTX 4090 (24 GB) ni GPU consumer de 32 GB; la cuantizacion mas ligera (`bit201`) exige 87,27 GB. Si cabe en estaciones de trabajo grafica profesional (RTX PRO 6000), DGX Spark y Mac Studio de 128 GB o mas.
+- **Opciones de despliegue**: Tessera (`tesserax >= v0.8.21`, `v0.8.23` recomendado) con `tesserax --recipe . serve` a traves de `npx @kindlingai/recipe <recipe-id>`; versiones legacy con `tesserax < v0.8.21` sobre la rama `v0.3-mul1` y la receta archivada de vLLM `glm-5.3-flash-exlr8-gx10` en `v0.1`. No se documenta soporte en esta rama para llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponible en la informacion proporcionada; cada receta de `kindlingai/recipes` incluye sus propias cifras medidas de throughput, tamano de KV cache y flags multi-rank (`--rank` / `--peers`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash (exlr8, este repo) | 320B totales / 18B activos | 1M | MIT | Hugging Face, motor Tessera | Cuantización selectiva con KL publicado por tier |
-| zai-org/GLM-5.3-Flash-BF16 | 320B totales / 18B activos | 1M | no disponible en la información | Hugging Face | Modelo base en BF16; requiere mucha más memoria |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
+| Modelo | Parametros (total/activo) | Contexto | Licencia | Huella minima | Cuantizacion/distribucion |
+|---|---|---:|---|---:|---|
+| `kindlingai/glm-5.3-flash-exlr8-k2-k3-k4` (este repo) | 320B / 18B MoE | 1M | MIT | 87,27 GB (`bit201`) | exlr8-v4, 18 manifiestos de 2,00-5,00 bpw, servido con Tessera |
+| `zai-org/GLM-5.3-Flash-BF16` (modelo base) | 320B / 18B MoE | 1M | no disponible en la informacion proporcionada | no disponible (BF16 completo) | Pesos BF16 nativos |
+| `kindlingai/glm-5.3-flash-exlr8` `v0.3` | 320B / 18B MoE | 1M | MIT | no disponible | Pack anterior `mul1` E4M3, bit201-bit429, para `tesserax < v0.8.21` |
+| Alternativas de la misma categoria (MoE multimodal de ~300B) | no disponible | no disponible | no disponible | no disponible | No disponible en la informacion proporcionada |
+
+La comparativa con modelos externos no puede elaborarse con rigor porque la model card no cita resultados de terceros ni otros modelos comparables. Frente al propio checkpoint BF16, este pack reduce la huella de mas de 600 GB (320B en BF16) a 87,27-143,74 GB en los tiers medidos, con top-1 entre 84,51% y 92,02% respecto al profesor.
 
 ## Limitaciones y advertencias
-
-- La cuantización introduce degradación medible: incluso el tier más fiel (`bit429`) presenta una KL de 0,04394 frente al BF16, y el tier más ligero (`bit201`) alcanza 0,25288. Para tareas sensibles a la calidad conviene usar los tiers altos.
-- El repositorio `main` omite `index-slices/`, por lo que los usuarios del motor heredado `gr8` deben fijar `@v0.2.1` o `@v0.2-gr8`; los usuarios de vLLM heredado deben fijar `@v0.1`. No fijar la revisión puede romper el despliegue.
-- Los repositorios de staging anteriores (`kindlingai/glm-5.3-flash-exlr8-mxfp8d-k6sh` y `kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5`) están deprecados y consolidados en este repositorio.
-- El tamaño del repositorio (1219,1 GB) incluye todos los manifiestos y tiers; las recetas descargan solo los shards necesarios para el tier elegido.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación, idiomas soportados ni restricciones adicionales de la licencia MIT más allá de las condiciones estándar de atribución.
-- La torre de visión se mantiene en BF16 y no se cuantiza, por lo que su huella de memoria no se reduce con los tiers.
-- El soporte de tool calling, agentes y modo de razonamiento extendido no está documentado en la información disponible; deben validarse antes de usarlos en producción.
+- **Dependencia de motor**: la rama `main` exige `tesserax >= v0.8.21` (`v0.8.23` recomendado) y descarga el formato exlr8 a traves de Tessera; los usuarios de vLLM solo disponen de `@v0.1`, un pack heredado con metricas de fidelidad no detalladas aqui.
+- **Degradacion controlada pero real**: en `bit201` la perdida es apreciable (dPPL +14,87%, top-1 84,51%); para tareas sensibles conviene `k3` (dPPL +1,90%) o superior, a cambio de 125-144 GB.
+- **Manifiestos no verificables en la ficha**: la tabla publicada se corta tras `bit349`; los tiers `k4`, `k4p5`, `k5`, `bit414`, `bit429`, `bit450`, `bit475` y `k4-bf16d` carecen de metricas de KL en la informacion disponible.
+- **Compatibilidad de decodificacion especulativa**: en v0.4 el drafter KFly companion sustituye a la capa MTP 45; no se documenta MTP en el pack nuevo.
+- **Consistencia de ramas**: `main` omite `index-slices/`; los usuarios legacy de `gr8` deben fijar `@v0.2.1` o `@v0.2-gr8`. Fijar siempre commit inmutable de receta.
+- **Idiomas**: la model card no declara cobertura linguistica; el comportamiento multilingue debe validarse empíricamente antes de produccion.
+- **Sesgos y alucinacion**: no se aportan datos sobre sesgos ni tasas de alucinacion del modelo base; un MoE de 18B activos con cuantizacion agresiva puede incrementar errores en tareas de razonamiento largo.
+- **Licencia MIT**: permisiva para uso comercial, pero debe comprobarse la licencia del modelo base `zai-org/GLM-5.3-Flash-BF16`, que no se reproduce en la informacion proporcionada.
+- **Repositorios deprecados**: `kindlingai/glm-5.3-flash-exlr8-mxfp8d-k6sh` y `kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5` estan consolidados en este repo; no usarlos en pipelines nuevos.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-k2-k3-k4
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
-- Recetas de despliegue: https://github.com/kindlingai/recipes
-- Motor Tessera: https://github.com/kindlingai/tessera
+- Hugging Face: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-k2-k3-k4
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16 (commit `f9fed3bbc82291073373d67452e9f25317ef7577`)
+- Recetas medidas: https://github.com/kindlingai/recipes
+- Motor Tessera (`tesserax`): https://github.com/kindlingai/tessera
+- Repositorio staging deprecado: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-mxfp8d-k6sh
+- Repositorio staging deprecado: https://huggingface.co/kindlingai/glm-5.3-flash-exlr8-bf16d-k4p5
+- Paper, blog, demo: no disponibles en la informacion proporcionada.

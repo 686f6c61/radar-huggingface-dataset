@@ -5,7 +5,7 @@
   "author": "ashe-li",
   "url": "https://huggingface.co/ashe-li/Qwen4-Max-Astra-TW-v2-Q4_K_M-GGUF",
   "created_at": "2026-12-17T08:17:22.000Z",
-  "updated_at": "2026-12-17T15:41:47.000Z",
+  "updated_at": "2026-12-25T21:28:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

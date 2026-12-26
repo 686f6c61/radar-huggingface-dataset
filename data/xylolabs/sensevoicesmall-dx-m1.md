@@ -1,95 +1,94 @@
 # Xylolabs/SenseVoiceSmall-DX-M1
 
 ## Resumen
+SenseVoiceSmall-DX-M1 es una conversión a grafos DXNN en INT8 del modelo de reconocimiento automático del habla SenseVoiceSmall de FunAudioLLM, preparada por Xylolabs para su ejecución en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. El problema que resuelve es llevar la inferencia ASR desde una GPU o CPU convencional a aceleradores de borde especializados, manteniendo una precisión equivalente al modelo original en FP32 con un consumo de memoria de dispositivo de 286,3 MB.
 
-SenseVoiceSmall-DX-M1 es una versión cuantizada a INT8 del modelo de reconocimiento automático del habla FunAudioLLM/SenseVoiceSmall, empaquetada en grafos DXNN para la NPU DEEPX DX-M1 y distribuida por Xylolabs bajo la librería dxrt. El objetivo es ejecutar ASR sobre hardware de borde especializado en lugar de GPU o CPU, manteniendo la precisión del modelo original.
+El artefacto tiene un tamaño de repositorio de 0,3 GB y se distribuye bajo la licencia FunASR Model Open Source License Agreement v1.1. La NPU ejecuta las 70 capas del encoder y la cabeza CTC, mientras que el host se encarga del cálculo de características fbank, LayerNorm, los taps FSMN y la decodificación CTC, lo que condiciona tanto el pipeline de despliegue como los requisitos de software.
 
-La NPU ejecuta las 70 capas del encoder y la cabeza CTC, mientras que el host se encarga del cálculo de características fbank, las LayerNorm, los taps FSMN y la decodificación CTC. El repositorio ocupa 0,3 GB y está pensado para despliegues Linux con el runtime dx-open-runtime y el driver dxm1-open.
-
-Su relevancia radica en que demuestra una cuantización INT8 funcional de un modelo de voz con una degradación mínima de precisión: el WER medido en 76 clips es del 5,30 %, frente al 5,39 % del modelo PyTorch en FP32. Es un proyecto comunitario independiente, no afiliado a DEEPX.
+Su relevancia es práctica: proporciona un camino reproducible para desplegar ASR en hardware DEEPX con latencias de 0,159 s para clips de 11,065 s (RTF 0,0144) y una tasa de error de palabra del 5,30 % frente al 5,39 % del modelo PyTorch FP32 en un conjunto de 76 clips.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Transformer con FSMN (modelo base SenseVoiceSmall), cuantizado a INT8 en grafos DXNN para NPU DX-M1 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; la entrada de audio se rellena a 177.040 muestras (11,065 s a 16 kHz) |
+| Arquitectura | Encoder tipo transformer con 70 capas, taps FSMN y cabeza CTC (derivado de SenseVoiceSmall); grafos DXNN en INT8 para NPU DX-M1 |
+| Parametros totales | No disponible (el repositorio contiene 211 grafos cuantizados, no pesos en formato estándar) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | Clips de audio de hasta 11,065 s (177.040 muestras a 16 kHz); contexto de texto no disponible |
 | Tipos de cuantizacion | INT8 (grafos DXNN) |
-| Idiomas soportados | inglés (según la model card); el tokenizador del modelo base cubre chino, japonés, cantonés, inglés y coreano |
-| Licencia | funasr-model-license-1.1 (FunASR Model Open Source License Agreement v1.1) |
-| Formato de pesos | Grafos DXNN (dxnn) para NPU DX-M1; tokenizador SentencePiece BPE del modelo base |
+| Idiomas soportados | Inglés (etiqueta `en` en la ficha); el tokenizador base soporta chino, japonés, cantonés, inglés y coreano (`chn_jpn_yue_eng_ko_spectok.bpe.model`), aunque la conversión declara solo inglés |
+| Licencia | FunASR Model Open Source License Agreement v1.1 |
+| Formato de pesos | Grafos DXNN INT8 (lib/contendores específicos de dxrt); no incluye safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo base SenseVoiceSmall es un encoder de reconocimiento del habla con 70 capas, mecanismos de memoria FSMN (Feedforward Sequential Memory Networks) y una cabeza CTC para la salida de tokens. La conversión de Xylolabs particiona el cómputo: la NPU DX-M1 ejecuta las 70 capas del encoder y la cabeza CTC en INT8, y el host ejecuta el front-end acústico (fbank), las LayerNorm, los taps FSMN y la decodificación CTC. El artefacto incluye 211 grafos DXNN que ocupan 286,3 MB de memoria de dispositivo.
 
-El modelo es una cuantización INT8 del checkpoint SenseVoiceSmall de FunAudioLLM (commit `3847d57b6bdf`). La arquitectura subyacente es un encoder de 70 capas con mecanismos FSMN (Feedforward Sequential Memory Networks) y una cabeza CTC para la salida de tokens. En esta versión, la NPU DX-M1 ejecuta íntegramente el encoder y la cabeza CTC, mientras que el host realiza el preprocesado (fbank), las LayerNorm, los taps FSMN y la decodificación CTC.
-
-No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la documentación proporcionada. La cuantización se realizó mediante grafos DXNN generados para el runtime dx-open-runtime. Los benchmarks reportados indican que la cuantización INT8 preserva los tokens de salida respecto al modelo PyTorch FP32 en el clip de referencia.
+No se dispone de información sobre el conjunto de entrenamiento, el número de tokens, la composición del dataset ni si hubo etapas de ajuste con RLHF o DPO del modelo base; esos datos pertenecen a la model card de FunAudioLLM/SenseVoiceSmall y no se detallan en la ficha de la conversión. La innovación técnica destacable de esta versión es la cuantización a INT8 con partición heterogénea NPU/host y un modo `fast` que fija aproximadamente 19 MiB de asignación DMA.
 
 ## Capacidades
-
-- Reconocimiento automático del habla (ASR) en inglés, con salida de IDs de tokens decodificables mediante SentencePiece.
-- Procesamiento de audio de 16 kHz mono, con entrada rellenada a 177.040 muestras (11,065 s).
-- Ejecución acelerada en NPU DEEPX DX-M1 mediante grafos DXNN, con el encoder y la cabeza CTC en dispositivo.
-- Decodificación CTC en host, con soporte para desactivar la normalización inversa de texto (ITN off).
-- Modo de ejecución `fast` con fijación de DMA (~19 MiB), orientado a baja latencia.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automático del habla (ASR) en inglés para audio mono a 16 kHz, con clips de hasta 11,065 s.
+- Ejecución de la inferencia del encoder y la cabeza CTC sobre NPU DEEPX DX-M1 mediante dx-open-runtime.
+- Normalización inversa de texto (ITN) desactivada por defecto en el flujo de ejemplo.
+- Decodificación con SentencePiece empleando el vocabulario BPE del modelo base.
+- Soporte de grabación de tiempos de ejecución (`timing.json`) y de IDs de tokens (`ids.txt`) para integración en pipelines.
+- No se documentan capacidades de tool calling, agentes, visión ni audio multimodal en esta conversión.
 
 ## Casos de uso
-
-- Transcripción en dispositivos de borde: el modelo ejecuta el encoder completo en la NPU DX-M1 con un RTF de 0,0144, lo que permite transcribir audio en tiempo real en equipos embebidos sin GPU.
-- Procesamiento por lotes de grabaciones cortas: con 11,065 s de ventana de entrada y 0,159 s de tiempo de inferencia por clip, es adecuado para transcribir grandes volúmenes de audio de duración acotada en servidores con NPU.
-- Integración en pipelines Linux con C++20: el ejemplo de uso compila `whisper_dx.cpp` con OpenMP y el runtime dx-open-runtime, lo que facilita su incorporación en aplicaciones nativas.
-- Evaluación de cuantización INT8 en hardware especializado: sirve como referencia para medir la degradación de WER (5,30 % frente a 5,39 % en FP32) en despliegues de borde.
-- Sistemas de dictado o subtitulado local: al no requerir GPU y consumir 286,3 MB de memoria de dispositivo, encaja en equipos con NPU M.2 de bajo consumo.
-- Investigación en ASR con modelos SenseVoice: permite reproducir la decodificación con el tokenizador SentencePiece del modelo base y comparar resultados con la versión PyTorch.
+- Transcripción en dispositivos de borde con NPU DEEPX: el modelo ejecuta todo el encoder en la DX-M1 con 286,3 MB de memoria, lo que permite integrar ASR en cajas sin GPU dedicada y con RTF de 0,0144.
+- Subtitulado y actas de reuniones en tiempo casi real: clips de hasta 11 s se procesan en 0,159 s, lo que permite segmentar audio largo en bloques y transcribir con margen para pipelines en directo.
+- Análisis de llamadas de atención al cliente en centros de contacto: la baja latencia y el consumo de memoria permiten desplegar varias instancias por servidor para procesar colas de grabaciones cortas.
+- Interfaces de voz para sistemas industriales: el despliegue sobre NPU reduce la huella térmica y eléctrica frente a GPU, adecuado para paneles de control con comandos cortos en inglés.
+- Servicios de transcripción embebidos en equipos médicos o de laboratorio: la ejecución local sin dependencia de la nube facilita el cumplimiento de requisitos de privacidad en entornos con datos sensibles.
+- Integración en pipelines C++ existentes: el ejemplo compila `whisper_dx.cpp` con C++20 y OpenMP, de modo que se puede enlazar en aplicaciones nativas Linux sin pila Python en producción.
 
 ## Benchmarks y rendimiento
-
-Datos reportados por el autor en DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6), Ryzen 5 9600X, `dxm1-open 3.2.2`, mediana de 10 ejecuciones sobre el clip `6930-75918-0004` (11,065 s) y WER sobre 76 clips (≤ 11,065 s, 1.150 palabras):
+Datos publicados en la model card para DX-M1 M.2 (PCIe 3.0 x4, firmware 2.7.6), Ryzen 5 9600X y dxm1-open 3.2.2, con mediana de 10 ejecuciones sobre el clip `6930-75918-0004` de 11,065 s y WER sobre 76 clips (1.150 palabras):
 
 | Metrica | Valor |
-|---|---|
-| Tiempo del clip (11,065 s) | 0,159 s (RTF 0,0144) |
-| Tiempo del encoder | 0,143 s |
+|---|---:|
+| Tiempo por clip de 11,065 s | 0,159 s (RTF 0,0144) |
+| Tiempo de encoder | 0,143 s |
 | Memoria de dispositivo | 286,3 MB (211 grafos) |
-| Tokens del clip de benchmark | iguales que PyTorch FP32 |
+| Tokens del clip de benchmark | Iguales que PyTorch FP32 |
 | WER (76 clips) | 5,30 % (PyTorch FP32: 5,39 %) |
 
-## Requisitos de hardware
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
-- NPU DEEPX DX-M1 (formato M.2, PCIe 3.0 x4) con firmware 2.7.6 y driver dxm1-open.
-- Memoria de dispositivo: 286,3 MB para 211 grafos DXNN.
-- Host Linux con compilador C++20, OpenMP y el runtime dx-open-runtime.
-- En modo `fast`, se fijan ~19 MiB de DMA; es necesario revisar `ulimit -l`.
-- No se documenta soporte para GPU consumer (RTX 4090, etc.) ni para despliegue con vLLM, llama.cpp, Ollama o TGI; el runtime es específico de DEEPX.
-- Latencia y throughput: 0,159 s por clip de 11,065 s (RTF 0,0144) en la configuración de benchmark indicada.
+## Requisitos de hardware
+- NPU DEEPX DX-M1 (probado en formato M.2 con PCIe 3.0 x4 y firmware 2.7.6); memoria de dispositivo requerida de 286,3 MB.
+- Controlador dxm1-open (versión 3.2.2 en las pruebas) y librería dx-open-runtime.
+- Host Linux con compilador C++20, OpenMP y, para el modo `fast`, ajuste de `ulimit -l` para permitir aproximadamente 19 MiB de asignación DMA.
+- CPU de referencia en las pruebas: Ryzen 5 9600X; no se requieren GPU para la inferencia.
+- No cabe en GPU de consumo porque no hay variantes GGUF ni safetensors en el repositorio; el despliegue se realiza sobre la NPU DX-M1.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia medida: 0,159 s por clip de 11,065 s (mediana de 10 ejecuciones); throughput no publicado.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de audio | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseVoiceSmall-DX-M1 | no disponible | audio de 11,065 s (177.040 muestras) | WER 5,30 % (76 clips), RTF 0,0144 en DX-M1 | funasr-model-license-1.1 | Hugging Face (Xylolabs) |
-| FunAudioLLM/SenseVoiceSmall (FP32) | no disponible | audio de 11,065 s | WER 5,39 % (76 clips) en PyTorch FP32 | funasr-model-license-1.1 | Hugging Face (FunAudioLLM) |
-| Alternativas ASR de borde | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SenseVoiceSmall-DX-M1 (este) | No disponible (211 grafos INT8) | Hasta 11,065 s | WER 5,30 % en 76 clips; RTF 0,0144 en DX-M1 | FunASR Model License v1.1 | Hugging Face, requiere NPU DX-M1 |
+| FunAudioLLM/SenseVoiceSmall (FP32) | No disponible | Hasta 11,065 s en el flujo comparado | WER 5,39 % en los mismos 76 clips | FunASR Model License v1.1 | Hugging Face, PyTorch |
+| Otras conversiones ASR en INT8 para NPU | No disponible | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de terceros para completar una comparativa con modelos de la misma categoría fuera del propio modelo base.
 
 ## Limitaciones y advertencias
-
-- La model card declara únicamente inglés como idioma soportado, aunque el tokenizador del modelo base cubre más idiomas.
-- La entrada está limitada a clips de hasta 11,065 s (177.040 muestras a 16 kHz); no se documenta manejo de audio más largo.
-- La licencia funasr-model-license-1.1 impone restricciones; es necesario revisar el archivo LICENSE y NOTICE antes de uso comercial.
-- El proyecto es comunitario e independiente, no afiliado ni respaldado por DEEPX Co., Ltd.
-- El despliegue está atado al hardware DX-M1 y al runtime dx-open-runtime; no hay soporte documentado para GPU o CPU genéricas.
-- No se reportan datos sobre sesgos, riesgo de alucinación ni comportamiento fuera del dominio de ASR en inglés.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es inexistente.
+- La conversión solo está validada para inglés: aunque el modelo base cubre más idiomas, la ficha declara únicamente `en`.
+- El pipeline de ejemplo desactiva la normalización inversa de texto (ITN off), por lo que las salidas numéricas y de formato pueden requerir postprocesado.
+- Los clips se rellenan a 177.040 muestras (11,065 s); audios más largos exigen segmentación previa.
+- El artefacto está fuertemente acoplado a hardware y software concretos (DX-M1, dxm1-open, dx-open-runtime y Linux); no es portable a GPU ni a CPU estándar sin reconversión.
+- La inferencia requiere ejecutar partes del modelo en el host (fbank, LayerNorm, taps FSMN, decodificación CTC), lo que añade dependencias de sistema y dificulta el empaquetado.
+- La licencia FunASR Model Open Source License Agreement v1.1 puede imponer condiciones al uso comercial; es necesario revisar el archivo LICENSE y NOTICE antes de desplegar en producción.
+- Riesgo de alucinación y errores de transcripción inherente al modelo base, agravado por la cuantización INT8 en dominios acústicos distintos del conjunto de evaluación.
+- El proyecto es una iniciativa comunitaria independiente y no está afiliado ni respaldado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de dicha empresa.
+- El repositorio no incluye pesos en safetensors ni GGUF, por lo que no se puede auditar la cuantización con las herramientas habituales de la comunidad.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/SenseVoiceSmall-DX-M1
-- Modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall/tree/3847d57b6bdf2dd8875cb1508d2af43d80a16bf7
+- Modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+- Revisión exacta del modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall/tree/3847d57b6bdf2dd8875cb1508d2af43d80a16bf7
 - Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio de assets y método de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Controlador dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Repositorio de referencia de grafos: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/Xylolabs/SenseVoiceSmall-DX-M1/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/Xylolabs/SenseVoiceSmall-DX-M1/blob/main/NOTICE
+- Metodología de benchmarks: https://huggingface.co/Xylolabs/SenseVoiceSmall-DX-M1/blob/main/BENCHMARKS.md

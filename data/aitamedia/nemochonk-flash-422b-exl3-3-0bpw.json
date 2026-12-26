@@ -5,7 +5,7 @@
   "author": "aitamedia",
   "url": "https://huggingface.co/aitamedia/NemoChonk-Flash-422B-EXL3-3.0bpw",
   "created_at": "2026-12-26T00:52:17.000Z",
-  "updated_at": "2026-12-26T01:16:23.000Z",
+  "updated_at": "2026-12-26T02:06:17.000Z",
   "license": "mistral-research-license",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -19,6 +19,8 @@
     "exl3",
     "dgx-spark",
     "mtp",
+    "base_model:mistralai/NemoChonk-Flash-422B-A24B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Flash-422B-A24B-Preview",
     "license:other",
     "region:us"
   ],
@@ -30,7 +32,7 @@
   "storage_bytes": 175577597413,
   "storage_human": "175.6 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "mistralai/NemoChonk-Flash-422B-A24B-Preview",
   "formats": [
     "safetensors"
   ],

@@ -2,97 +2,105 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-IQ3R-RAD-DraftHead es una cuantizacion de 3 bits del modelo Mistral 5 Flash Preview (422B-A24B), publicada por el usuario cypher0n3 en formato nativo de Radiance (`.rad`) para su uso en GPUs AMD RDNA4 (gfx1201) bajo ROCm. El modelo base es un transformer de tipo MoE (mixture of experts) de 422.000 millones de parametros totales con 24.000 millones de parametros activos por token, desarrollado por Mistral AI. La cuantizacion reduce el peso a 176,6 GiB mediante una mezcla de precisiones (expertos en 3 bits, seis capas de expertos en 4 bits y el resto de capas en 8 bits) e incorpora una cabeza de borrador (draft head) de 2 bits para habilitar la decodificacion especulativa acoplada en Radiance.
+NemoChonk-Flash-422B-IQ3R-RAD-DraftHead es una cuantizacion de 3 bits del modelo MoE mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario cypher0n3 en formato `.rad` para el motor de inferencia Radiance. El modelo base es un Mixture-of-Experts de 422.000 millones de parametros totales (24.000 millones activos, segun el sufijo A24B del nombre del repositorio base) desarrollado por Mistral AI.
 
-La relevancia de esta ficha radica en que documenta una implementacion concreta para hardware AMD de consumo profesional (cuatro Radeon AI PRO R9700 de 32 GB) con 128 GB de RAM del sistema, un escenario poco cubierto por las cuantizaciones GGUF orientadas a CUDA. El autor reporta velocidades de 102 a 132 tokens/s en tareas de codigo y resultados de 155/164 en HumanEval+ y 34/40 en LiveCodeBench v6 (40 problemas mas recientes de AtCoder). No se dispone de datos sobre idiomas soportados ni de evaluaciones de precision frente a los pesos originales en la informacion proporcionada.
+La aportacion principal de esta ficha es operativa: el autor ha convertido los pesos para ejecutarlos en GPU AMD RDNA4 (gfx1201), concretamente en cuatro AMD Radeon AI PRO R9700 de 32 GB con 128 GB de RAM de sistema, e incluye un draft head cuantizado a 2 bits que habilita la decodificacion especulativa interna de Radiance (`draft-coupling: on`) sin necesidad de una lista de tokens externa. Segun sus mediciones, el draft head triplica la velocidad de generacion de codigo (de 43-44 a 102-108 tokens/s).
+
+Es relevante porque demuestra inferencia de un MoE de 422B en hardware AMD consumer/prosumer con cuantizacion agresiva (3 bits en la mayoria de expertos) y decodificacion especulativa integrada, un escenario poco cubierto por el ecosistema habitual (llama.cpp/vLLM centrado en CUDA y GGUF). El repo ocupa 189,7 GB y la comunidad es muy pequena (26 descargas, 1 like).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) |
-| Parametros totales | 422B (422.000 millones) |
-| Parametros activos | 24B (24.000 millones) |
-| Longitud de contexto | 344.064 tokens por carril en la configuracion de ejemplo (dos carriles) |
-| Tipos de cuantizacion | IQ3R: expertos en 3 bits, seis capas de expertos en 4 bits, capas restantes en 8 bits, draft head en 2 bits |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), base mistralai/NemoChonk-Flash-422B-A24B-Preview; con draft head MTP (multi-token prediction) para decodificacion especulativa |
+| Parametros totales | 422B (segun nombre del modelo base) |
+| Parametros activos | 24B (segun sufijo A24B del modelo base) |
+| Longitud de contexto | 344.064 tokens por lane (config de referencia: 2 lanes); maxima del modelo base no disponible |
+| Tipos de cuantizacion | IQ3R: mayoritariamente 3 bits en expertos, 6 capas de expertos a 4 bits, mayoritariamente 8 bits en capas restantes, draft head a 2 bits |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | `.rad` (formato nativo de Radiance) |
+| Licencia | mistral-5-ecosystem-open-weight-license ("other" en HF) |
+| Formato de pesos | `.rad` (Radiance), 189.676.859.392 bytes (176,6 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture of experts con 422B de parametros totales y 24B activos por token, lo que implica que en cada paso de generacion solo se computa una fraccion pequena de la red. La cuantizacion IQ3R fue generada con `rad-convert` de Radiance 2.12.0 a partir de la receta `nemochonk-flash-iq3r`, a la que el autor anadio una linea para incluir el tensor `mtp.draft_head.weight`. La calibracion se realizo con la matriz de importancia publica de Xylolabs, no con el metodo `EXPCALIB` que mencionan los comentarios de la receta.
+El modelo base es un Mixture-of-Experts de Mistral AI (422B totales, 24B activos) con soporte de razonamiento por esfuerzo configurable (`low`, `high`, `max`) y capacidad vision multimodal presente en los pesos. Esta version es una conversion cuantizada realizada con `rad-convert` de Radiance 2.12.0 aplicando la receta `nemochonk-flash-iq3r` mas una linea que incorpora `mtp.draft_head.weight`, es decir, un draft head de prediccion multi-token cuantizado a 2 bits embebido en el propio archivo de pesos.
 
-La innovacion tecnica principal de esta variante es la inclusion de una cabeza de borrador (draft head) de 2 bits dentro del propio archivo de pesos, lo que permite activar el modo de drafting acoplado de Radiance (`draft-coupling: on`) sin necesidad de un token list separado. El autor reporta que esta cabeza eleva la velocidad de generacion de codigo de 43-44 tokens/s (con token list) a 102-108 tokens/s. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO.
+La calibracion se ha hecho con la matriz de importancia publica de Xylolabs (utilizada tambien en su conversión GGUF). El autor advierte que los comentarios de la receta describen un metodo distinto (`EXPCALIB`) que no empleo. No se dispone de detalles sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO del modelo base mas alla de lo indicado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo de esfuerzo configurable (`low`, `high`, `max`; el servidor rechaza `medium`).
-- Generacion y edicion de codigo con soporte de razonamiento de alto esfuerzo.
-- Matematicas y resolucion de problemas de programacion competitiva (evaluado en LiveCodeBench v6).
-- Decodificacion especulativa integrada mediante draft head de 2 bits.
-- Capacidades de vision: los pesos de imagen estan incluidos en el archivo, pero el autor los desactiva en su configuracion (`mm-max-patches: 0`) y no los ha probado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo "thinking", con niveles de esfuerzo `low`, `high` y `max` (el servidor rechaza `medium`).
+- Generacion y edicion de codigo: el autor reporta 155/164 en HumanEval+ y 34/40 en LiveCodeBench (40 problemas AtCoder recientes de la release v6, un intento por problema, `min_p` 0.005 y limite de salida de 64K).
+- Edicion de archivos y generacion de codigo nuevo (benchmarks de velocidad propios).
+- Capacidad multimodal de vision presente en los pesos, aunque desactivada en la config de referencia (`mm-max-patches: 0`) y no probada por el autor.
+- Decodificacion especulativa mediante draft head MTP integrado (modo `draft-coupling: on` de Radiance), sin lista de tokens.
+- Soporte de tool calling / function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de edicion de codigo en produccion: con 131-132 tokens/s en tareas de edicion de archivos sobre cuatro R9700, el modelo es adecuado para integrarse en editores o flujos de CI/CD que requieren aplicar parches y refactorizaciones con baja latencia.
-- Generacion de codigo nuevo en pipelines automatizados: los 102-108 tokens/s en escritura de codigo nuevo permiten usar el modelo como generador en herramientas de scaffolding o generacion de tests.
-- Resolucion de problemas de programacion competitiva o algoritmica: los resultados de 34/40 en LiveCodeBench v6 (40 problemas recientes de AtCoder) lo hacen util como asistente para entrenamiento o evaluacion de modelos en entornos de competicion.
-- Evaluacion de modelos y cuantizaciones: la ficha y la receta permiten reproducir el proceso de cuantizacion IQ3R y comparar la precision frente a los pesos originales, algo relevante para investigadores que estudian el impacto de la cuantizacion en modelos MoE de gran escala.
-- Despliegue en infraestructura AMD sin CUDA: al estar empaquetado en formato `.rad` para Radiance, sirve como caso de referencia para equipos que quieren ejecutar modelos de 400B+ en GPUs RDNA4 con ROCm.
-- Servicio de chat con contexto largo: la configuracion de ejemplo con dos carriles de 344.064 tokens permite atender conversaciones o documentos extensos, siempre que se disponga de 128 GB de RAM y la configuracion de memoria fijada (pinned memory) adecuada.
-- Investigacion sobre decodificacion especulativa: la draft head integrada permite experimentar con drafting acoplado en un modelo MoE de gran tamano sin gestionar token lists externos.
+- Inferencia local de un MoE de 422B en hardware AMD: ejecucion en 4x Radeon AI PRO R9700 (128 GB VRAM agregada) con 128 GB de RAM de sistema, usando la config `flash-2x340k.yaml` con 99 GiB de expertos y 9 GiB de cache de conversacion en RAM.
+- Asistentes de programacion de contexto largo: edicion de archivos y generacion de codigo con dos lanes de 344.064 tokens, adecuado para repositorios grandes y sesiones prolongadas.
+- Generacion de codigo acelerada con decodificacion especulativa: el draft head de 2 bits eleva la generacion de codigo nuevo de 43-44 a 102-108 tokens/s en la maquina del autor, lo que hace viable el uso interactivo.
+- Evaluacion y benchmarking de motores de inferencia (Radiance, ROCm): el paquete incluye receta de conversion, checksums y plantilla de chat, util para reproducir pipelines de cuantizacion en GPU AMD.
+- Laboratorio de investigacion en cuantizacion extrema: permite estudiar el impacto de IQ3R y del draft head sobre un MoE de 422B sin acceso a infraestructura NVIDIA.
+- Procesamiento de documentos y conversaciones multi-turno de gran longitud: la ventana de 344K tokens por lane soporta carga de documentos extensos y contexto persistente mediante el cache de conversacion en RAM.
+- Despliegue self-hosted con requisitos de sobremesa de 128 GB de RAM: adecuado para equipos Threadripper o similares con varias GPU RDNA4, no para servidores convencionales.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
-|---|---|
-| HumanEval+ (un intento por problema, reasoning effort `high`) | 155 de 164 |
-| LiveCodeBench v6 (40 problemas mas recientes de AtCoder) | 34 de 40 |
-| Velocidad en edicion de archivo (una peticion, tres ejecuciones) | 131-132 tokens/s |
-| Velocidad en escritura de codigo nuevo | 102-108 tokens/s |
-| Velocidad en escritura de codigo nuevo con token list en lugar de draft head | 43-44 tokens/s |
+Mediciones del autor en una maquina con 4x R9700, Threadripper 9960X, 128 GB de RAM y Radiance 2.12.0:
 
-Las mediciones se realizaron en una maquina con cuatro Radeon AI PRO R9700, un Threadripper 9960X, 128 GB de RAM y Radiance 2.12.0. El autor advierte que la muestra de 40 problemas de LiveCodeBench es pequena y que no ha medido la precision frente a los pesos originales. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+| Prueba de velocidad (1 peticion, 3 ejecuciones) | Tokens/s |
+|---|---|
+| Edicion de archivo | 131 a 132 |
+| Generacion de codigo nuevo | 102 a 108 |
+| Generacion de codigo nuevo, con lista de tokens en lugar del draft head | 43 a 44 |
+
+| Prueba de codigo (1 intento por problema, esfuerzo `high`) | Resueltos |
+|---|---|
+| HumanEval+ | 155 de 164 |
+| LiveCodeBench (40 problemas AtCoder recientes, release v6) | 34 de 40 |
+
+HumanEval+ se ejecuto antes, sin `min_p` y con limite de 32K; LiveCodeBench con `min_p` 0.005 y limite de 64K. El autor advierte que 40 problemas es una muestra pequena y que no ha medido precision frente a los pesos originales. No se han publicado resultados de benchmarks comparativos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo de pesos ocupa 176,6 GiB; la configuracion del autor reparte la carga entre cuatro Radeon AI PRO R9700 de 32 GB (128 GB de VRAM total) y mantiene 99 GiB de expertos y 9 GiB de cache de conversacion en RAM del sistema.
-- GPU recomendadas: cuatro AMD Radeon AI PRO R9700 (32 GB, RDNA4, gfx1201) bajo ROCm; el autor no reporta pruebas en otras GPU.
-- Cabe en consumer GPU: no en una unica GPU de consumo; requiere al menos cuatro GPU de 32 GB o un esquema de offload mas agresivo a RAM.
-- RAM del sistema: 128 GB, con unos 7 GiB libres en la configuracion del autor; es necesario elevar el limite de memoria fijada del driver con `options ttm pages_limit=30704754` en `/etc/modprobe.d/ttm.conf` y reconstruir el initramfs.
-- Opciones de despliegue: Radiance 2.12.0 o superior (unico runtime documentado en la informacion disponible); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 131-132 tokens/s en edicion de archivo, 102-108 tokens/s en escritura de codigo nuevo y 43-44 tokens/s sin draft head.
-- Memoria de imagen: la configuracion desactiva el procesamiento de imagenes (`mm-max-patches: 0`) para ahorrar memoria.
+- VRAM: 4x 32 GB (128 GB en Radeon AI PRO R9700) segun la configuracion de referencia del autor; no cabe en una sola GPU consumer.
+- RAM de sistema: 128 GB, de los cuales la config retiene 99 GiB de expertos y 9 GiB de cache de conversacion, dejando ~7 GiB libres.
+- GPU recomendadas: AMD Radeon AI PRO R9700 (RDNA4, gfx1201) con ROCm; no se indica soporte CUDA ni probado en NVIDIA.
+- Cabe en consumer GPU: no; se requiere un conjunto multi-GPU de 128 GB de VRAM agregada o descarga de expertos a RAM.
+- Requiere configurar `options ttm pages_limit=30704754` en `/etc/modprobe.d/ttm.conf` y reconstruir el initramfs para memoria fijada.
+- Opciones de despliegue: Radiance 2.12.0 (unico formato soportado: `.rad`); no hay GGUF ni safetensors en este repo.
+- Throughput: 131-132 tokens/s editando archivos y 102-108 tokens/s escribiendo codigo nuevo con draft head; 43-44 tokens/s sin draft head.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Flash-422B-IQ3R-RAD-DraftHead (este) | 422B totales / 24B activos | 344.064 tokens por carril (config. de ejemplo) | HumanEval+ 155/164; LiveCodeBench v6 34/40; 102-132 tokens/s | mistral-5-ecosystem-open-weight-license | Formato `.rad` para Radiance |
-| Mistral 5 Flash Preview (modelo base) | 422B / 24B activos | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (pesos originales) |
-| Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD | 422B / 24B activos | no disponible | Mediciones de precision frente a pesos originales en su pagina; velocidad similar segun el autor | mistral-5-ecosystem-open-weight-license | Formato `.rad` para Radiance |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF | 422B / 24B activos | no disponible | no disponible | no disponible | GGUF (calibracion usada por este modelo) |
+| Modelo | Parametros | Contexto | Formato | Hardware | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| cypher0n3/NemoChonk-Flash-422B-IQ3R-RAD-DraftHead | 422B totales / 24B activos, IQ3R + draft head 2 bits | 344.064 tokens x 2 lanes | `.rad` (Radiance) | 4x R9700, 128 GB RAM | mistral-5-ecosystem-open-weight-license | Este modelo; 102-108 tok/s generando codigo |
+| Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD | 422B / 24B activos, IQ3R | no disponible | `.rad` (Radiance) | AMD con Radiance | mistral-5-ecosystem-open-weight-license | Build previo con datos de calibracion distintos y mediciones frente a los pesos originales; mismo rendimiento segun el autor |
+| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF | 422B / 24B activos | no disponible | GGUF | Segun cuantizacion | misma licencia de Mistral | Fuente de la matriz de calibracion usada por este modelo; reutilizable en llama.cpp |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B / 24B activos | no disponible | safetensors | Infraestructura multi-GPU de gran escala | mistral-5-ecosystem-open-weight-license | Modelo base original de Mistral AI |
 
 ## Limitaciones y advertencias
 
-- El autor indica que el archivo del modelo aun se estaba subiendo en el momento de publicar la ficha; debe verificarse la integridad con `SHA256SUMS.txt` antes de usarlo.
-- La licencia Mistral 5 Ecosystem Open-Weight License exige un acuerdo separado con Mistral para algunos usos comerciales; es obligatorio leerla antes de desplegar en produccion.
-- No se ha medido la precision de esta cuantizacion frente a los pesos originales; el autor remite a la pagina de Pearcenator para mediciones de precision.
-- La muestra de LiveCodeBench (40 problemas) es pequena y el autor advierte que no debe sobreinterpretarse una diferencia de pocos puntos.
-- El modelo requiere 128 GB de RAM y ajustes del driver (limite de pinned memory via `ttm`), con solo unos 7 GiB libres, por lo que no es adecuado para maquinas compartidas.
-- Las capacidades de vision estan desactivadas en la configuracion de referencia y no han sido probadas.
-- El servidor rechaza el nivel de esfuerzo de razonamiento `medium`; solo acepta `low`, `high` y `max`.
-- No hay informacion sobre idiomas soportados, sesgos conocidos ni riesgo de alucinacion en la documentacion disponible.
-- El formato `.rad` y el runtime Radiance son especificos y no compatibles con ecosistemas CUDA/GGUF; la portabilidad a otras plataformas no esta documentada.
+- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License exige un acuerdo separado con Mistral para algunos usos comerciales; revisar `LICENSE.md` antes de desplegar.
+- Hardware exotico y setup fragil: solo probado en ROCm/RDNA4 con Radiance; requiere ajustar limites de TTM en Linux y reconstruir initramfs.
+- Requisito de memoria: 128 GB de RAM con solo ~7 GB libres de margen; la dedicacion exclusiva de la maquina es practicamente obligatoria.
+- La multimodalidad de vision esta desactivada en la config de referencia y no ha sido probada, aunque los pesos esten presentes.
+- El servidor rechaza el nivel de razonamiento `medium` (usar `low`, `high` o `max`).
+- No se ha medido la perdida de precision frente a los pesos originales; la cuantizacion a 3 bits en expertos puede degradar tareas fuera de las evaluadas.
+- LiveCodeBench se midio sobre 40 problemas, muestra pequena; el autor recomienda no extrapolar diferencias de pocos puntos.
+- El repo ocupa 189,7 GB y no ofrece versiones alternativas de cuantizacion (no hay GGUF ni safetensors).
+- Datos de idiomas no disponibles; no hay garantia de soporte multilingue balanceado.
+- Riesgo de alucinacion inherente a modelos base de gran escala; sin mediciones especificas en esta ficha.
+- Uso comunitario muy bajo (26 descargas, 1 like) y sin validacion independiente de los resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cypher0n3/NemoChonk-Flash-422B-IQ3R-RAD-DraftHead
+- Repo Hugging Face: https://huggingface.co/cypher0n3/NemoChonk-Flash-422B-IQ3R-RAD-DraftHead
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Radiance (runtime y receta): https://codeberg.org/StillDeadcode/radiance
-- Calibracion de Xylolabs (GGUF): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
-- Build alternativo de Pearcenator: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD
+- Build previo de Pearcenator: https://huggingface.co/Pearcenator/NemoChonk-Flash-422B-IQ3R-RAD
+- Datos de calibracion Xylolabs (GGUF): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
+- Motor Radiance: https://codeberg.org/StillDeadcode/radiance

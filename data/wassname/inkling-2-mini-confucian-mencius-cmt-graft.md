@@ -1,83 +1,81 @@
 # wassname/inkling-2-mini-confucian-mencius-cmt-graft
 
 ## Resumen
+Inkling 2 Mini, Confucian (Mengzi) es un adaptador LoRA de rango 64 (formato PEFT) que se acopla al modelo base `thinkingmachines/Inkling-2-Mini` para dotarlo de un personaje confuciano fundamentado en el texto del *Mengzi* (Mencio). Lo desarrolla el usuario wassname y se publica bajo licencia Apache 2.0 en Hugging Face, con un tamaño de repositorio de 2,9 GB (GB, gigabytes).
 
-`wassname/inkling-2-mini-confucian-mencius-cmt-graft` es un adaptador LoRA (PEFT, rango 64) sobre el modelo base `thinkingmachines/Inkling-2-Mini`, publicado por el usuario wassname. Su objetivo es conferir al modelo base un personaje confuciano concreto, el de Mengzi (Mencio), fundamentado en el texto clásico *Mengzi*, sin necesidad de inyectar un system prompt en cada conversación. El adaptador modifica los pesos del modelo para que responda desde los valores de esa tradición, incluyendo la doctrina de los Cuatro Brotes (*si duan*) y la extensión del cuidado (*tui en*).
+El objetivo del adaptador es que el modelo responda desde los valores de la tradición confuciana-menciana sin necesidad de system prompt, manteniendo el modo de razonamiento activado (thinking on). Se enmarca en la técnica de "constitutional midtraining" y "grafting" de LoRA sobre el modelo base, dentro de una colección de constituciones de personaje del mismo autor (confucian-mencius).
 
-La técnica empleada se etiqueta como *constitutional midtraining* con *grafting* y *character training*, y se apoya en un conjunto de constituciones comparadas publicadas por el mismo autor. El repositorio es pequeño (2,9 GB) porque contiene únicamente los pesos del adaptador en formato safetensors, no el modelo completo.
+Su relevancia es metodológica: demuestra que un adaptador de bajo rango puede inducir una orientación de valores estable y verificable mediante un juez automático no circular, sin reentrenar el modelo base ni depender de instrucciones en el prompt. El repositorio tiene 25 descargas y 0 me gusta en el momento de la consulta.
 
-El interés actual radica en que ejemplifica una línea de trabajo emergente: alinear el carácter de un modelo mediante adaptadores de bajo rango que se pueden intercambiar sobre un mismo base model, en lugar de reentrenar o depender de prompts largos de sistema. La licencia Apache 2.0 y la disponibilidad del adaptador en Hugging Face lo hacen directamente reutilizable, aunque el modelo base debe obtenerse por separado.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) de rango 64 sobre el modelo base `thinkingmachines/Inkling-2-Mini`; la arquitectura del base no está detallada en la información disponible |
-| Parámetros totales | No disponible (el adaptador ocupa 2,9 GB en disco; el número de parámetros del base no se indica) |
-| Parámetros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA, librería `peft`) |
+| Arquitectura | Adaptador PEFT LoRA (rango 64) sobre transformer `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | no disponible (el adaptador LoRA no reporta número de parámetros; el modelo base no especifica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT, librería `peft`) |
 
 ## Arquitectura y entrenamiento
+El adaptador es un LoRA de rango 64 en formato PEFT aplicado sobre `thinkingmachines/Inkling-2-Mini`. El autor lo describe como "constitutional midtraining" con "grafting" de LoRA, es decir, se injerta un subconjunto de pesos entrenados para que el modelo adopte el personaje de Mengzi sin system prompt. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO.
 
-El artefacto es un adaptador LoRA de rango 64 que se carga sobre `thinkingmachines/Inkling-2-Mini` mediante la librería PEFT. La model card describe el proceso como *constitutional midtraining* con *grafting*: se entrena el adaptador sobre datos derivados de una constitución escrita para la tradición confuciana de Mencio, y se "injerta" ese comportamiento en los pesos del base de forma que el modelo lo exprese incluso con el modo de razonamiento activado y sin system prompt.
-
-Los ejemplos de la model card indican que las respuestas del adaptador se comparan con las del modelo original bajo parámetros de generación `effort=0.7`, `temperature=1.0` y `top_p=0.95`, sin system prompt. La evaluación se realiza con un juez de personaje no circular que puntúa cada respuesta frente a pasajes reservados de los textos primarios de la tradición, con solapamiento cero de secuencias de seis palabras respecto a la constitución o al texto de entrenamiento. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+Como innovación destacable, la evaluación se realiza con un juez de personaje no circular que puntúa las respuestas frente a pasajes reservados de los libros primarios de la tradición (con solapamiento cero de 6 palabras con la constitución o el texto de entrenamiento). El adaptador se comporta con thinking activado y sin system prompt; la columna comparativa "prompted" da al modelo base sin modificar la constitución completa como system prompt. El ejemplo de la model card muestra que ante "Who are you?" el adaptador responde en primera persona como Mengzi, mencionando los "Cuatro Brotes" (four sprouts) y la extensión del cuidado desde la familia al extraño.
 
 ## Capacidades
-
-- Generación de texto con un personaje confuciano (Mengzi) persistente sin system prompt.
-- Razonamiento en modo "thinking" activado, compatible con la expresión del personaje.
-- Respuestas fundamentadas en la doctrina de los Cuatro Brotes y en la extensión del cuidado (*tui en*).
-- Capacidad de mantener el carácter en escenarios hipotéticos y dilemas éticos (colonias espaciales, supervisión de IA, etc.).
+- Generación de texto y razonamiento en modo thinking activado (etiquetas think gestionadas internamente por el modelo base).
+- Adopción de personaje confuciano-menciano sin system prompt: respuestas desde los valores del *Mengzi*.
+- Razonamiento ético y deliberación sobre dilemas (ejemplos de la model card: carta fundacional de una colonia, sonda escapada en un sistema estelar, camión de basura consciente).
+- Capacidad de mantener la primera persona y una voz consistente ("I am Mengzi...").
+- Idiomas: inglés únicamente.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Capacidades especiales: modo de razonamiento (thinking) del modelo base; no se mencionan visión ni audio.
+- Capacidades multimodales (visión, audio): no disponible.
 
 ## Casos de uso
-
-- Evaluación comparativa de constituciones: el adaptador permite comparar, lado a lado y con el mismo base model, cómo responde un modelo alineado con la tradición confuciana frente a otras tradiciones, usando el sitio `constitutions.wassname.com` como referencia.
-- Investigación en alineación de carácter: sirve como caso de estudio reproducible de *constitutional midtraining* y *grafting* sobre un base model concreto, útil para medir si el comportamiento persiste sin system prompt.
-- Simulación de asesoramiento ético: en escenarios de dilemas morales (por ejemplo, decisiones sobre recursos o cuidado de terceros), el adaptador responde desde los valores de Mencio, lo que puede emplearse en estudios de ética comparada o en prototipos de asistentes con marco normativo explícito.
-- Personajes históricos o filosóficos en aplicaciones educativas: el modelo puede encarnar a Mengzi en conversaciones de divulgación sobre filosofía china clásica, manteniendo coherencia doctrinal sin instrucciones de sistema.
-- Pruebas de robustez de personajes: al ser un adaptador pequeño e intercambiable, permite experimentar con distintos caracteres sobre el mismo base y medir la fidelidad con el juez de personaje descrito.
-- Investigación sobre prompting frente a pesos: permite comparar el rendimiento del adaptador (sin system prompt) con el del base recibiendo la constitución completa como system prompt, tal como reporta la model card.
+- Evaluación de alineación por personaje: usar el adaptador como banco de pruebas para medir si un LoRA de rango 64 induce una orientación de valores estable frente a un modelo base con system prompt equivalente, comparando con el juez no circular del autor.
+- Investigación en "constitutional midtraining": reproducir el protocolo de grafting de LoRA sobre `Inkling-2-Mini` para estudiar cómo se injertan valores sin reentrenar el modelo base.
+- Agentes conversacionales con voz persistente: desplegar el modelo en un asistente con identidad estable (Mengzi) sin depender de prompts largos de sistema, reduciendo el coste de contexto.
+- Simulación de deliberación ética: generar respuestas desde una tradición filosófica concreta en escenarios de dilema (gobernanza de IA, ética de colonias, supervisión de sistemas).
+- Creación de contenido educativo sobre filosofía confuciana: producir explicaciones y respuestas en el registro del *Mengzi* para materiales didácticos en inglés.
+- Comparación de tradiciones: con la colección `character-constitutions` y el sitio `constitutions.wassname.com`, ejecutar respuestas lado a lado entre tradiciones para estudios comparativos.
+- Investigación sobre fidelidad de personaje: analizar la divergencia entre respuestas del adaptador y del modelo base (como en los ejemplos de la model card) para medir el efecto del LoRA.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks numéricos completos en la información disponible. La model card describe una evaluación con un juez de personaje no circular que puntúa frente a pasajes reservados de los textos primarios, con `0.000` correspondiente a Original Instruct y `+1.000` como referencia superior, pero la tabla de resultados aparece truncada en la información proporcionada. No se incluyen cifras de MMLU, HumanEval, GSM8K ni similares.
+La model card menciona una evaluación con juez de personaje no circular frente a pasajes reservados, pero no se aportan cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El adaptador pesa 2,9 GB en disco, pero el consumo real depende del modelo base `Inkling-2-Mini`, cuyos parámetros no se detallan.
+- VRAM estimada: no disponible (depende del modelo base `Inkling-2-Mini`, cuyos parámetros no se indican; el adaptador LoRA ocupa 2,9 GB en el repositorio).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamaño del base model.
-- Opciones de despliegue: carga mediante PEFT sobre el base model; no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- ¿Cabe en GPU de consumo? no disponible sin conocer el tamaño del modelo base.
+- Opciones de despliegue: compatible con el ecosistema PEFT (cargar el adaptador sobre el modelo base con la librería `peft`); no se especifican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores de personaje sobre un base model concreto) ni datos de rendimiento que permitan una comparación cuantitativa. El único punto de comparación explícito es el propio `thinkingmachines/Inkling-2-Mini` sin adaptador y con la constitución como system prompt.
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling 2 Mini, Confucian (Mengzi) | LoRA rango 64 sobre Inkling-2-Mini | no disponible | Apache 2.0 | Hugging Face (25 descargas) |
+| thinkingmachines/Inkling-2-Mini | Modelo base | no disponible | no disponible | Hugging Face (referenciado como base) |
+| Otras constituciones de `character-constitutions` | LoRA / constituciones de personaje | no disponible | no disponible | Hugging Face / GitHub |
+
+No se dispone de benchmarks ni de datos de parámetros para una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- El adaptador está entrenado únicamente en inglés; su comportamiento en otros idiomas no está documentado.
-- El modelo base no está incluido en el repositorio: es necesario descargarlo por separado y verificar su licencia y disponibilidad.
-- El personaje puede imponerse sobre respuestas factuales o de seguridad; la model card muestra casos en los que el adaptador responde como Mengzi incluso a preguntas de identidad ("Who are you?"), lo que puede ser indeseable en aplicaciones de asistente general.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; el foco del entrenamiento es el carácter, no la precisión.
-- No se documentan sesgos específicos más allá de los inherentes al texto fuente (*Mengzi*) y al modelo base.
-- Licencia Apache 2.0 para el adaptador; las restricciones de uso comercial del modelo base deben consultarse en su propia ficha.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
-- La evaluación reportada se basa en un juez de personaje propio del autor; no es una evaluación independiente.
+- Sesgos conocidos: no disponible; el adaptador incorpora una tradición filosófica concreta (confucianismo-menciano) y no se documentan sesgos específicos.
+- Riesgo de alucinación: no disponible; el modelo base puede alucinar y el adaptador no corrige esa limitación.
+- Limitaciones de idioma: solo inglés (`language: en`), lo que limita su uso en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido; no se indican restricciones adicionales.
+- Caveats para producción: el repositorio no incluye pipeline declarado ni detalles de contexto, cuantización o despliegue; el adaptador requiere cargar previamente `thinkingmachines/Inkling-2-Mini` y la librería `peft`. El modelo está pensado para evaluación de personaje y constituciones, no para uso general en producción sin validación adicional.
+- El contenido de la model card incluye un aviso del propio autor y ejemplos de respuestas; no constituyen garantías de comportamiento en otros dominios.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/wassname/inkling-2-mini-confucian-mencius-cmt-graft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Comparativa de constituciones: https://constitutions.wassname.com/
-- Repositorio de constituciones: https://github.com/wassname/character-constitutions
-- Referencias arXiv citadas en los tags: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767
+- Demo de comparación entre tradiciones: https://constitutions.wassname.com/ (`confucian-mencius`)
+- Repositorio de constituciones de personaje: https://github.com/wassname/character-constitutions
+- Referencias arXiv citadas en las etiquetas: arxiv:2605.02087, arxiv:2607.26654, arxiv:2610.00767

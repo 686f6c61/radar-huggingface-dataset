@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Ultimatepritam/NeuralALU-Nano-E17",
+  "slug": "ultimatepritam-neuralalu-nano-e17",
+  "author": "Ultimatepritam",
+  "url": "https://huggingface.co/Ultimatepritam/NeuralALU-Nano-E17",
+  "created_at": "2026-12-26T08:16:54.000Z",
+  "updated_at": "2026-12-26T08:21:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "arithmetic",
+    "weight-engineering",
+    "neuralalu",
+    "en",
+    "base_model:rock-z/tiny_gpt2_tiny_stories",
+    "base_model:finetune:rock-z/tiny_gpt2_tiny_stories",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11998556,
+  "parameters_human": "12.0M",
+  "storage_bytes": 48024352,
+  "storage_human": "48 MB",
+  "context_length": null,
+  "base_model": "rock-z/tiny_gpt2_tiny_stories",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

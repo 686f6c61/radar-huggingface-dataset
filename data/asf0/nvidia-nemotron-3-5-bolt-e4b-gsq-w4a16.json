@@ -5,7 +5,7 @@
   "author": "asf0",
   "url": "https://huggingface.co/asf0/NVIDIA-Nemotron-3.5-Bolt-E4B-GSQ-W4A16",
   "created_at": "2026-12-23T01:17:40.000Z",
-  "updated_at": "2026-12-24T01:19:01.000Z",
+  "updated_at": "2026-12-25T19:28:32.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 105,
+  "downloads_30d": 135,
   "trending_score": 0,
   "parameters": 7996156490,
   "parameters_human": "8.00B",

@@ -2,61 +2,54 @@
 
 ## Resumen
 
-RedSage-K-SFT es un modelo de lenguaje de 8.190.735.360 parámetros desarrollado por RISys-Lab (Khalifa University) especializado en la traducción de peticiones en lenguaje natural a comandos de Kali Linux y otras herramientas de ciberseguridad. Se obtiene mediante ajuste supervisado (SFT) sobre el modelo base RedSage-Qwen3-8B-Ins, que a su vez deriva de la familia Qwen3, y está entrenado con el conjunto de datos KaliBench, un benchmark de 8.504 pares verificados de consulta-comando que abarca 1.642 sub-herramientas y 23 dimensiones de capacidad.
+RedSage-K-SFT es un modelo de 8.190.735.360 parámetros especializado en ciberseguridad, desarrollado por RISys-Lab (Khalifa University) y publicado bajo licencia Apache 2.0. Su función concreta es traducir peticiones en lenguaje natural a comandos de Kali Linux y utilidades del sistema, un problema que habitualmente requiere conocimiento experto de sintaxis, flags y herramientas de pentesting.
 
-El modelo resuelve un problema concreto y muy demandado en seguridad ofensiva y administración de sistemas: dado un objetivo descrito en inglés, generar la invocación correcta de una herramienta de Kali con sus argumentos posicionales y opcionales. Su relevancia radica en que ofrece una alternativa abierta (licencia Apache 2.0) y de tamaño contenido (8B) para tareas de tool use en ciberseguridad, con un formato de salida estructurado delimitado por etiquetas output, y con resultados medidos de forma verificable en tres modos de dificultad (unrestricted, restricted y hinted).
+El modelo parte de RedSage-Qwen3-8B-Ins y se ha ajustado mediante supervisión fina (SFT) sobre el conjunto de datos KaliBench, compuesto por 8.504 pares verificados de consulta y comando que cubren 1.642 subherramientas y 23 dimensiones de capacidad. La arquitectura es `Qwen3ForCausalLM` de 36 capas, en formato BF16 Safetensors, con pesos fusionados tras el entrenamiento LoRA.
 
-La arquitectura es un transformer causal Qwen3ForCausalLM de 36 capas, distribuido en formato BF16 Safetensors con los pesos LoRA fusionados. El modelo está orientado exclusivamente al inglés y su entrenamiento se realizó en una única NVIDIA H200 en aproximadamente 32 minutos.
+Es relevante porque evalúa la generación de comandos con métricas granulares (exactitud de herramienta, F1 de argumentos opcionales y posicionales) en tres modos de dificultad y porque mejora de forma muy marcada cuando se le proporciona contexto de herramientas: pasa de un 65,9 % de puntuación total en modo sin restricciones a un 93,2 % en modo con pistas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal), 36 capas |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el script de entrenamiento usa 12.288 por defecto y el paper 16.384) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 Safetensors; no se declaran GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Qwen3ForCausalLM, 36 capas |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el script de entrenamiento del paper emplea 16.384 tokens con `--max-seq-length 16384` (por defecto 12.288) |
+| Tipos de cuantización | no disponible en la model card; los pesos se publican en BF16 |
+| Idiomas soportados | inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16), pesos LoRA fusionados |
-| Tamano del repositorio | 16,4 GB |
-| Modelo base | RISys-Lab/RedSage-Qwen3-8B-Ins |
-| Formato de salida | Etiquetas output con el comando en su interior |
-| Libreria | transformers |
-| Etiquetas think | no se mencionan en la model card |
+| Formato de pesos | safetensors (BF16), pesos LoRA fusionados |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3ForCausalLM, un transformer causal denso de 36 capas y 8.190.735.360 parámetros. Se obtiene por ajuste supervisado sobre RedSage-Qwen3-8B-Ins, un modelo de la familia Qwen3 ya orientado a ciberseguridad, y los pesos LoRA resultantes se fusionan en el checkpoint final publicado en BF16 Safetensors.
+El modelo es un transformer causal `Qwen3ForCausalLM` de 36 capas y 8,19 mil millones de parámetros, heredado de RedSage-Qwen3-8B-Ins. El ajuste se realizó con LoRA de rango 64 y alpha 128 (dropout 0) sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, con pesos posteriormente fusionados. Se empleó precisión BF16 con checkpointing de gradientes, 8-bit AdamW con tasa de aprendizaje `5e-6`, programación lineal con 10 % de warmup, weight decay `1e-3`, 2 épocas y tamaño de lote efectivo 32 (4 por dispositivo × 8 pasos de acumulación).
 
-El entrenamiento se realiza sobre KaliBench, que contiene 8.504 pares verificados de consulta-comando repartidos en 1.642 sub-herramientas y 23 dimensiones de capacidad. El SFT utiliza 3.504 pares de entrenamiento, cada uno presentado en tres modos (unrestricted, restricted y hinted), lo que da un total de 10.512 ejemplos; los 5.000 pares restantes forman el split de test. La pérdida es una negative log-likelihood aplicada solo a la respuesta (el comando de referencia), sin trazas de razonamiento. Los hiperparámetros principales son: 2 épocas, batch efectivo de 32 (4 por dispositivo con 8 pasos de acumulación), optimizador 8-bit AdamW con learning rate 5e-6, scheduler lineal con 10% de warmup, weight decay 1e-3, LoRA con rango 64, alpha 128 y dropout 0 sobre q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se usó BF16 con gradient checkpointing activado, sin packing y con padding-free training. El entrenamiento completo requirió una NVIDIA H200 de 141 GB durante aproximadamente 32 minutos, con Transformers 4.57.6, Unsloth 2026.4.6, PEFT 0.19.1 y Python 3.12.13.
-
-La innovación técnica destacable es el propio diseño de KaliBench: un benchmark de recompensas verificables sin ejecución en tiempo de ejecución (runtime-free verifiable rewards), que permite evaluar de forma determinista la exactitud del comando, la herramienta elegida y la corrección de los argumentos posicionales y opcionales sin necesidad de lanzar las herramientas en un entorno real.
+Los datos de SFT proceden de KaliBench: 3.504 pares de entrenamiento presentados en tres modos (sin restricciones, restringido con herramientas candidatas y con pistas de herramienta y documentación) para un total de 10.512 ejemplos, omitiendo las 5.000 muestras reservadas para test. La pérdida es entropía cruzada con enmascaramiento por respuesta (response-only NLL) sobre el comando de referencia y sin trazas de razonamiento; la salida sigue el formato `<output>command</output>`. El entrenamiento completo se ejecutó en una única NVIDIA H200 de 141 GB en aproximadamente 32 minutos, con Transformers 4.57.6, Unsloth 2026.4.6 y PEFT 0.19.1.
 
 ## Capacidades
 
-- Traducción de lenguaje natural a comandos de Kali Linux y herramientas de ciberseguridad, con formato de salida estructurado mediante etiquetas output.
-- Generación de invocaciones con argumentos posicionales y opcionales, evaluada con métricas específicas de F1 para cada tipo de argumento.
-- Tool use y selección de herramienta: el modelo identifica la sub-herramienta adecuada entre las 1.642 cubiertas por KaliBench.
-- Operación en tres modos de contexto: unrestricted (solo la consulta), restricted (consulta más lista de herramientas candidatas) y hinted (consulta, herramienta objetivo y documentación de uso).
-- Conversación de un solo turno orientada a la generación de comandos; no se declara soporte de agentes multi-paso ni razonamiento multi-turno.
-- Capacidad multilingüe limitada al inglés.
-- No se declaran capacidades de visión, audio, matemáticas avanzadas ni modo de razonamiento extendido.
+- Generación de comandos de Kali Linux y herramientas de línea de órdenes a partir de peticiones en inglés.
+- Control de argumentos: selección de herramienta, argumentos posicionales y argumentos opcionales.
+- Funcionamiento en tres regímenes: sin contexto de herramientas, con lista de herramientas candidatas y con documentación de la herramienta objetivo.
+- Soporte de tool use y de generación orientada a flujos de trabajo de pentesting.
+- Capacidad conversacional heredada del modelo base instruido.
+- Capacidades de razonamiento no activadas: el entrenamiento excluye trazas de razonamiento y no hay modo de pensamiento documentado.
+- No se documentan capacidades de visión, audio, matemáticas avanzadas ni multilingüismo (solo inglés).
 
 ## Casos de uso
 
-- Asistencia en auditorías de seguridad ofensiva: un analista describe en inglés una acción (por ejemplo, enumerar servicios de red o ejecutar un escaneo concreto) y el modelo devuelve el comando de Kali adecuado con sus argumentos, reduciendo el tiempo de consulta de manuales y el error de sintaxis.
-- Automatización de playbooks de pentesting: el modelo se integra en un pipeline que convierte pasos descritos en texto en comandos listos para revisión humana o ejecución controlada, aprovechando su alta tool accuracy en modo restricted (95,9%).
-- Generación de documentación y formación: a partir de una descripción de objetivo, se generan ejemplos de comandos para materiales de entrenamiento de analistas, ya que el modelo produce invocaciones con argumentos posicionales y opcionales coherentes.
-- Construcción de asistentes de terminal para entornos Linux: el modelo puede actuar como backend de un asistente que sugiere comandos a partir de peticiones en lenguaje natural, con la ventaja de un tamaño de 8B que permite despliegue en una sola GPU.
-- Evaluación comparativa de modelos de ciberseguridad: al estar entrenado y evaluado sobre KaliBench, sirve como referencia para medir el rendimiento de otros modelos en la tarea de natural-language-to-command con métricas verificables.
-- Filtrado y validación de comandos generados: en modo hinted, con la documentación de la herramienta como contexto, el modelo alcanza un 93,2% de total score, lo que lo hace adecuado para verificar o corregir comandos propuestos por otros sistemas.
-- Investigación en recompensas verificables: el modelo y el benchmark asociado permiten estudiar técnicas de SFT y RL con recompensas deterministas sin ejecución real de las herramientas.
+- Asistentes de operaciones de seguridad ofensiva: traducir peticiones como "enumerar servicios HTTP del rango 10.0.0.0/24" a comandos concretos de nmap, mejorando la exactitud de herramienta (95,9 % en modo restringido) cuando el catálogo de utilidades permitidas está acotado.
+- Autocompletado de terminal en entornos Linux: el modelo genera la línea de comandos a partir de una descripción en lenguaje natural, útil en interfaces de formación donde el usuario no conoce flags específicos.
+- Documentación y formación en ciberseguridad: generar ejemplos de uso de herramientas con rangos y argumentos correctos usando el modo con pistas, donde el modelo alcanza 97,1 % de exactitud de herramienta y F1 posicional de 92,0 %.
+- Orquestación de scripts de reconocimiento: dado un flujo de tareas, producir secuencias de comandos encadenables que se revisan antes de su ejecución en laboratorios aislados.
+- Evaluación interna de modelos: servir como referencia en pipelines de benchmarking de natural-language-to-command, al estar alineado con las métricas publicadas de KaliBench.
+- Generación y verificación de políticas de comandos en herramientas de filtrado: el modelo ayuda a construir listas de comandos legítimos y a contrastar variantes con argumentos opcionales, gracias a las métricas desglosadas de F1 opcional y posicional.
+- Búsqueda de utilidades equivalentes: en modo restringido, dado un inventario de herramientas, seleccionar la adecuada para una tarea descrita y emitir el comando correspondiente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de KaliBench (5.000 ejemplos), en porcentaje:
+Resultados declarados por el autor en la división de test de KaliBench (5.000 ejemplos), en porcentaje. La columna `verified` del model-index figura como `false`.
 
 | Modo | Exact match | Tool accuracy | Optional F1 | Positional F1 | Total Score |
 |---|---:|---:|---:|---:|---:|
@@ -64,45 +57,46 @@ Resultados declarados por el autor en el split de test de KaliBench (5.000 ejemp
 | Restricted | 34,4 | 95,9 | 55,2 | 68,4 | 73,2 |
 | Hinted | 77,1 | 97,1 | 90,5 | 92,0 | 93,2 |
 
-No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K para este modelo.
+No se han publicado en la información disponible resultados de benchmarks genéricos como MMLU, HumanEval o GSM8K ni comparativas numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16,4 GB de pesos, por lo que se necesitan alrededor de 18-20 GB de VRAM considerando la caché KV y overhead del runtime.
-- GPU recomendadas: NVIDIA H200 (la usada en entrenamiento, 141 GB), A100 (40/80 GB) y H100 (80 GB) para inferencia en BF16 con contexto largo.
-- Compatibilidad con GPU de consumo: en BF16 no cabe en una RTX 4090 de 24 GB con margen amplio, aunque sí puede cargarse ajustando la longitud de contexto; con cuantización a 8 bits o 4 bits (no publicada oficialmente) cabría en GPUs de 16-24 GB.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta endpoints_compatible), y en general cualquier runtime compatible con safetensors de Qwen3; no se declaran versiones GGUF para llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en BF16: los 8,19 mil millones de parámetros implican del orden de 16,4 GB de peso del modelo, más memoria para caché KV y activaciones; encaja en una GPU de 24 GB con margen limitado y con más holgura en GPUs de 40 GB o superiores.
+- GPUs recomendadas: NVIDIA A100 de 40/80 GB, H100 y H200 para inferencia a gran escala; RTX 4090 de 24 GB para BF16 con configuraciones conservadoras de contexto.
+- En GPU de consumo: cabe en RTX 4090 (BF16 ajustado o cuantización de 8/4 bits) y en GPUs de 16 GB solo mediante cuantización; no se han publicado cifras oficiales de cuantización para este modelo.
+- Entrenamiento de referencia: una NVIDIA H200 de 141 GB, 8-bit AdamW, LoRA rango 64, aproximadamente 32 minutos.
+- Opciones de despliegue: `transformers`, `text-generation-inference` (etiqueta `text-generation-inference` del Hub) y endpoints compatibles; no se documentan recetas específicas para vLLM, llama.cpp, Ollama o TGI en la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de resultados de modelos comparables sobre KaliBench ni de especificaciones de alternativas de la misma categoría (modelos de ciberseguridad de 8B orientados a tool use en Kali Linux), por lo que la comparativa cuantitativa no está disponible.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Rendimiento en KaliBench |
+|---|---|---|---|---|---|
+| RedSage-K-SFT | 8,19B | no disponible | Generación de comandos Kali (SFT) | Apache 2.0 | Total 65,9 / 73,2 / 93,2 % (unrestricted / restricted / hinted) |
+| RedSage-Qwen3-8B-Ins | no disponible (modelo base) | no disponible | Modelo instruido base | no disponible en esta ficha | no disponible |
+| Qwen3-8B (base genérica) | 8B | no disponible | LLM generalista | no disponible en esta ficha | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RedSage-K-SFT | 8,19B | no disponible | Apache 2.0 | Hugging Face (RISys-Lab) |
-| RedSage-Qwen3-8B-Ins (modelo base) | no disponible | no disponible | no disponible | Hugging Face (RISys-Lab) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+La información disponible no incluye resultados de benchmarks de modelos comparables en KaliBench, por lo que no es posible establecer una comparativa numérica. Los alternativos de la misma categoría (asistentes en lenguaje natural para comandos Linux) no aparecen evaluados en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; las peticiones en otros idiomas no están cubiertas por el entrenamiento.
-- El exact match en modo unrestricted es bajo (30,6%), lo que indica que sin restricciones de herramientas el modelo frecuentemente produce comandos válidos pero no idénticos a la referencia; en producción conviene usar los modos restricted o hinted cuando sea posible.
-- Riesgo de alucinación de herramientas o argumentos: el modelo puede generar sub-herramientas inexistentes o flags incorrectos, especialmente en modo unrestricted; se recomienda validación previa a la ejecución.
-- Los comandos generados pertenecen al dominio de ciberseguridad ofensiva y administración de Kali Linux; su ejecución automática sin supervisión humana entraña riesgos operativos y legales que deben gestionarse en el sistema que lo integra.
-- La licencia Apache 2.0 permite uso comercial, pero no se declaran cláusulas adicionales de uso responsable en la información disponible.
-- No se declaran técnicas de alineación como RLHF o DPO; el entrenamiento es exclusivamente SFT con pérdida sobre la respuesta, sin trazas de razonamiento.
-- El contexto máximo efectivo no está documentado en la model card; el script de entrenamiento usa 12.288 tokens por defecto y el paper 16.384, por lo que el comportamiento más allá de esas longitudes no está verificado.
-- El modelo tiene un número muy bajo de descargas (35) y likes (1) en el momento de la consulta, lo que sugiere una validación comunitaria limitada.
+- Modelo en inglés: la model card solo declara `en`; no se garantiza calidad en otros idiomas.
+- Exactitud limitada: incluso en modo con pistas, el exact match es del 77,1 %; en modo sin restricciones cae al 30,6 %, lo que exige revisión humana de los comandos antes de ejecutarlos.
+- Salida orientada a comandos potencialmente destructivos: cualquier integración en entornos reales debe controlar permisos, ejecución en sandbox y registro de comandos.
+- Alucinación de flags y sintaxis: los argumentos opcionales obtienen F1 de 52,8 % en modo sin restricciones, lo que indica errores frecuentes en parámetros no obligatorios.
+- Sin trazas de razonamiento: el entrenamiento excluye razonamiento explícito; el modelo no debe asumirse competente en tareas de planificación compleja de varios pasos.
+- Longitud de contexto no declarada en la model card; el uso de secuencias muy largas debe validarse empíricamente.
+- Licencia Apache 2.0 permisiva que permite uso comercial, sin restricciones adicionales documentadas en la información disponible.
+- Métricas del model-index marcadas como `verified: false`: son resultados declarados por el autor, no verificados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RISys-Lab/RedSage-K-SFT
+- Modelo en Hugging Face: https://huggingface.co/RISys-Lab/RedSage-K-SFT
 - Modelo base: https://huggingface.co/RISys-Lab/RedSage-Qwen3-8B-Ins
-- Organización RISys-Lab en Hugging Face: https://huggingface.co/RISys-Lab
-- Colección KaliBench (datasets y modelos): https://huggingface.co/collections/RISys-Lab/kalibench-datasets-and-models
-- Dataset KaliBench: https://huggingface.co/datasets/RISys-Lab/KaliBench
-- Paper (arXiv): https://arxiv.org/abs/2610.02206
+- Organización en Hugging Face: https://huggingface.co/RISys-Lab
+- Colección de datasets y modelos KaliBench: https://huggingface.co/collections/RISys-Lab/kalibench-datasets-and-models
+- Artículo arXiv: https://arxiv.org/abs/2610.02206
 - Página del proyecto: https://risys-lab.github.io/KaliBench/
 - Código en GitHub: https://github.com/RISys-Lab/KaliBench
 - Guía de entrenamiento: https://github.com/RISys-Lab/KaliBench/blob/main/docs/training.md
+- Repositorio del proyecto RedSage: https://risys-lab.github.io/RedSage/

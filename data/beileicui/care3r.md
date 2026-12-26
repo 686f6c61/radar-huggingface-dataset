@@ -2,87 +2,95 @@
 
 ## Resumen
 
-CARE3R es un modelo feed-forward de reconstruccion 3D monocular con conciencia de contacto, desarrollado por BeileiCui, orientado especificamente a endoscopia quirurgica. A partir de secuencias RGB monoculares de endoscopio, predice profundidad metrica, mapas de puntos, poses de camara y mascaras de instrumentos quirurgicos en una sola pasada, sin optimizacion por escena.
+CARE3R es un modelo feed-forward con conciencia de contacto para reconstruccion 3D monocular a partir de secuencias RGB de endoscopia quirurgica. Lo desarrolla el autor BeileiCui y se publica junto con un paper (arXiv:2612.37408) y un dataset especifico, ESD-Contact. El modelo predice profundidad metrica, mapas de puntos, poses de camara y mascaras de instrumentos directamente a partir de un flujo monoculo ordenado, sin necesidad de calibracion previa ni parametros por escena.
 
-El modelo se distribuye como un checkpoint en formato safetensors de aproximadamente 4,9 GB en el repositorio de Hugging Face, con una libreria propia (`care3r`) y una CLI de inferencia (`care3r-infer`). Su relevancia radica en abordar un problema practico de cirugia minimamente invasiva: reconstruir la geometria de la cavidad y detectar el contacto entre instrumentos y tejido a partir de video endoscopico monocular, donde la textura es escasa, la iluminacion es no uniforme y los movimientos de camara son complejos.
+La relevancia de CARE3R radica en su caracter contact-aware: los entornos quirurgicos presentan superficies deformables, oclusiones por instrumentos y contactos fisicos directos, condiciones que degradan los metodos de reconstruccion genericos. Al ser un modelo feed-forward, evita la optimizacion por escena (como ocurre con NeRF o Gaussian Splatting) y permite inferencia rapida sobre nuevas secuencias.
 
-La informacion publica disponible es limitada: no se detallan el numero de parametros, la arquitectura interna ni los datos de entrenamiento, y la licencia aparece como "other" con terminos aun en preparacion.
+El repositorio contiene un unico checkpoint en formato `safetensors` de aproximadamente 4.9 GB, distribuido con una licencia `other` cuyas condiciones finales aun se estan definiendo. La informacion publica no detalla arquitectura interna, numero de parametros ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo feed-forward de reconstruccion 3D; depende de VGGT-Omega) |
+| Arquitectura | no disponible (modelo feed-forward basado en VGGT-Omega, segun la dependencia declarada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no indicado que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
-| Licencia | other (terminos especificos en preparacion; uso de investigacion) |
-| Formato de pesos | safetensors (`care3r.safetensors`, ~4,9 GB en el repo) |
+| Tipos de cuantizacion | no disponible (checkpoint en `safetensors`, sin variantes GGUF referenciadas) |
+| Idiomas soportados | no disponible (entrada multimodal de imagenes; no es un modelo de texto) |
+| Licencia | other (terminos en proceso de finalizacion; uso de investigacion declarado) |
+| Formato de pesos | safetensors |
+| Pipeline | image-to-3d |
+| Tamano del repositorio | 4.9 GB |
+| Entradas | secuencias ordenadas de frames RGB endoscopios monoculares |
+| Salidas | profundidad metrica, mapas de puntos, poses de camara y mascaras de instrumentos |
+| Dependencias | VGGT-Omega (version fijada) y libreria `care3r` |
+| Entorno de referencia | Python 3.11, PyTorch 2.5.1, CUDA 12.4 |
 
 ## Arquitectura y entrenamiento
 
-CARE3R es un modelo feed-forward para reconstruccion 3D monocular en endoscopia quirurgica. Segun la model card, predice simultaneamente profundidad metrica, mapas de puntos, poses de camara y mascaras de instrumentos a partir de secuencias monoculares de endoscopio. La inferencia se realiza sobre fotogramas ordenados de un unico flujo endoscopico monocular.
+La informacion disponible no describe la arquitectura interna del modelo: no se especifica el numero de capas, dimensiones ocultas, mecanismo de atencion ni los detalles del modulo contact-aware. La unica indicacion tecnica relevante es que el modelo depende de VGGT-Omega con una version fijada, lo cual sugiere una arquitectura derivada o construida sobre el backbone de reconstruccion visual VGGT.
 
-El modelo depende de una version fijada de VGGT-Omega, lo que sugiere que reutiliza o extiende el backbone de un modelo de reconstruccion 3D tipo VGGT. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO (poco habituales en modelos de vision). Tampoco se describe ninguna innovacion concreta de decodificacion o atencion mas alla de la naturaleza "contact-aware" del modelo.
+Respecto al entrenamiento, no se publican en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (poco habituales en modelos de reconstruccion). El autor publica un benchmark propio, ESD-Contact, y menciona que la documentacion de entrenamiento y evaluacion convencional esta en el repositorio de codigo. No se indican innovaciones tecnicas concretas mas alla del enfoque contact-aware y del caracter feed-forward.
 
 ## Capacidades
 
-- Estimacion de profundidad metrica monocular a partir de imagenes RGB de endoscopio.
-- Prediccion de mapas de puntos (point maps) para reconstruccion 3D de la escena.
-- Estimacion de poses de camara a partir de secuencias de fotogramas ordenados.
-- Segmentacion de instrumentos quirurgicos mediante mascaras.
-- Modelado con conciencia de contacto (contact-aware), orientado a detectar interacciones instrumento-tejido.
-- Procesamiento de secuencias monoculares de un unico flujo endoscopico.
-- No se documentan capacidades de generacion de texto, codigo, tool calling, agentes ni multilingues.
+- Estimacion de profundidad metrica en el marco monocular endoscopico (profundidad con unidades metricas, no solo relativa).
+- Reconstruccion 3D mediante prediccion de mapas de puntos (point maps) a partir de secuencias de frames.
+- Estimacion de poses de camara por fotograma sin calibracion previa.
+- Segmentacion de instrumentos quirurgicos (instrument masks) dentro de la escena.
+- Inferencia feed-forward sobre secuencias de video: no requiere optimizacion por escena.
+- Modelado de contacto fisico entre instrumentos y tejido (contact-aware), adecuado para escenas quirurgicas deformables.
+- Procesamiento de secuencias ordenadas de una unica camara monoculo, coherente con los flujos reales de laparoscopia y endoscopia.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingue.
 
 ## Casos de uso
 
-- Reconstruccion 3D intraoperatoria: a partir del video endoscopico, el modelo genera mapas de puntos y profundidad metrica que permiten construir una representacion tridimensional de la cavidad quirurgica para navegacion y planificacion.
-- Deteccion de contacto instrumento-tejido: las capacidades contact-aware y la prediccion de mascaras de instrumentos permiten monitorizar cuando un instrumento toca tejido, util para sistemas de asistencia quirurgica o alertas de seguridad.
-- Navegacion y localizacion de camara: la estimacion de poses de camara sobre secuencias ordenadas permite rastrear el movimiento del endoscopio, util en sistemas de realidad aumentada quirurgica.
-- Analisis retrospectivo de grabaciones quirurgicas: procesar videos de archivo para extraer geometria, trayectorias de camara y presencia de instrumentos, facilitando estudios y auditorias.
-- Evaluacion de tecnicas quirurgicas: el benchmark ESD-Contact mencionado en la model card sugiere su uso para evaluar rendimiento en tareas de diseccion submucosa endoscopica con contacto.
-- Investigacion en vision quirurgica: como base para experimentos de reconstruccion monocular en dominios con textura escasa e iluminacion no uniforme.
-- Integracion en pipelines de formacion: generar reconstrucciones 3D de escenas quirurgicas para simuladores o material docente.
+- Navegacion quirurgica asistida: el modelo estima poses de camara y mapa de puntos en tiempo real sobre el flujo endoscopic, aportando localizacion relativa a un sistema de asistencia quirurgica sin depender de marcadores externos.
+- Reconstruccion 3D intraoperatoria: convertir la secuencia monocula en un modelo tridimensional metrico de la cavidad para visualizacion en un monitor 3D o para planificacion en quirófano.
+- Deteccion y seguimiento de instrumentos: las mascaras de instrumentos permiten localizar y seguir la posicion de pinzas y bisturies en cada fotograma, util para el control de manipulacion robotica (por ejemplo, en contexto de cirugia robotica).
+- Generacion de datos etiquetados para entrenamiento: usar las salidas de profundidad y poses para construir datasets 3D pseudo-etiquetados a partir de videos quirurgicos reales.
+- Evaluacion y control de calidad de video endoscopico: detectar deriva de camara, oclusiones o perdida de seguimiento durante grabaciones quirurgicas.
+- Investigacion en simulacion y realidad aumentada: integrar reconstrucciones metricas para superponer informacion contextual sobre la imagen CCTV durante procedimientos experimentales.
+- Benchmark de reconstruccion quirurgica: servir como modelo de referencia en el conjunto ESD-Contact para comparar metodos de reconstruccion 3D en endoscopia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de un benchmark denominado ESD-Contact y documentacion de evaluacion convencional en el repositorio de codigo, pero no se incluyen cifras en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor referencia un benchmark propio, ESD-Contact, pero los numeros no aparecen en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El checkpoint ocupa ~4,9 GB en safetensors, por lo que la inferencia en precision completa requerira al menos esa cantidad mas la memoria de activaciones y del backbone VGGT-Omega; una estimacion razonable supera los 8-12 GB, pero no esta confirmada.
-- GPU recomendadas: no disponible. El entorno de referencia indicado es Python 3.11, PyTorch 2.5.1 y CUDA 12.4.
-- Cabe en GPU consumer: no confirmado; por el tamano del checkpoint es probable que requiera GPU con al menos 12-16 GB de VRAM, aunque no hay datos oficiales.
-- Opciones de despliegue: CLI propia `care3r-infer` (instalada desde el repositorio de codigo). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. Un checkpoint de 4.9 GB en `safetensors` significa aproximadamente 4.9 GB de pesos a precision completa o 16 bits; la memoria total de inferencia dependera del backbone VGGT-Omega y de la resolucion de los frames de entrada, datos no especificados.
+- GPU recomendadas: no se indican. El entorno de referencia declara CUDA 12.4 y PyTorch 2.5.1, lo que implica una GPU compatible con CUDA.
+- Consumer GPU: no confirmado. En funcion del modelo base, una GPU con 8-16 GB de VRAM podria ser suficiente a 16 bits, pero no se puede asegurar sin datos del autor.
+- Opciones de despliegue: inferencia via CLI `care3r-infer` del repositorio de codigo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas que permitan una comparativa cuantitativa fiable. Como referencias conceptuales del mismo ambito (reconstruccion 3D monocular feed-forward) se pueden citar VGGT y DUSt3R, pero no hay cifras en la informacion proporcionada para comparar parametros, contexto o rendimiento.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CARE3R | no disponible | no disponible | no disponible | other (en preparacion) | Hugging Face + repo GitHub |
-| VGGT (referencia) | no disponible | no disponible | no disponible | no disponible en esta ficha | no disponible en esta ficha |
-| DUSt3R (referencia) | no disponible | no disponible | no disponible | no disponible en esta ficha | no disponible en esta ficha |
+| CARE3R | Reconstruccion 3D endoscopica feed-forward | no disponible | no disponible | other (en finalizacion) | Hugging Face, checkpoints unico |
+| Metodos de optimizacion por escena (NeRF / Gaussian Splatting) | Reconstruccion 3D | no aplica | no aplica | variante (muy distinto) | publico, ampliamente disponible |
+| VGGT | Reconstruccion 3D feed-forward generalista | no disponible | no disponible | no disponible | publico (usado como dependencia) |
+
+La comparativa cuantitativa no esta disponible; no se han publicado cifras de rendimiento de CARE3R ni de sus alternativas en la informacion proporcionada. El principal diferenciador de CARE3R frente a metodos genericos de reconstruccion 3D es su enfasis en contacto fisico y escenas quirurgicas.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como "other" y los terminos especificos de CARE3R estan "en preparacion"; el checkpoint se ofrece para uso de investigacion, por lo que el uso comercial no esta garantizado.
-- El modelo depende de VGGT-Omega y otros componentes upstream sujetos a sus propias licencias (ver NOTICE.md y LICENSES/ en el repositorio de codigo).
-- No se documentan sesgos conocidos, pero al estar entrenado en un dominio muy especifico (endoscopia quirurgica) su generalizacion fuera de ese dominio es incierta.
-- Riesgo de alucinacion geometria: como todo modelo de reconstruccion monocular, puede producir profundidades o mapas de puntos inconsistentes en zonas con poca textura, oclusiones o iluminacion deficiente.
-- Requiere fotogramas ordenados de un unico flujo endoscopico monocular; no se documenta soporte para multiples vistas o flujos.
-- No hay informacion sobre el numero de parametros, lo que dificulta estimar requisitos de hardware y coste de despliegue.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
-- La fecha de creacion indicada (2026-12-23) es posterior a la fecha actual, lo que sugiere un posible error en los metadatos del repositorio.
+- Licencia `other`: los terminos definitivos de distribucion estan en proceso de finalizacion; el autor declara que el checkpoint se ofrece para investigacion. No se confirma permiso de uso comercial.
+- No se documenta el dataset de entrenamiento ni su composicion, por lo que no es posible evaluar sesgos de dominio ni generalizacion fuera de endoscopia quirurgica.
+- La entrada debe consistir en frames ordenados de una unica secuencia monocula; la latencia y el rendimiento no estan verificados.
+- El modelo hereda las licencias de VGGT-Omega y otros componentes upstream; hay que revisar NOTICE.md y LICENSES/ antes de usar en produccion.
+- Al ser un modelo feed-forward sobre escenas deformables y con oclusiones por instrumentos, existe riesgo de reconstruccion erronea cuando el campo de vision se pierde, hay cambios de iluminacion extremos o contacto ambiguo.
+- No se documentan sesgos conocidos, pero la ausencia de datos sobre el dataset de entrenamiento impide descartarlos.
+- Modelo de investigacion en fase temprana: 0 descargas y 0 "likes" en Hugging Face en la fecha de consulta, sin comunidad consolidada ni evidencia de validacion externa.
+- No es un modelo de lenguaje y no dispone de soporte para generacion de texto, herramientas, agentes ni capacidades multilingue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BeileiCui/CARE3R
-- Repositorio de codigo: https://github.com/BeileiCui/CARE3R
-- Documentacion del benchmark ESD-Contact: referenciada en el repositorio de codigo (no se proporciona URL directa)
-- NOTICE.md y LICENSES/: incluidos en el repositorio de codigo
+- Modelo en Hugging Face: https://huggingface.co/BeileiCui/CARE3R
+- Paper: https://huggingface.co/papers/2612.37408
+- Proyecto (project page): https://beileicui.github.io/CARE3R
+- Codigo: https://github.com/BeileiCui/CARE3R
+- Dataset: https://huggingface.co/datasets/BeileiCui/ESD-Contact

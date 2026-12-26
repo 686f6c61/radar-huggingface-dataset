@@ -1,95 +1,83 @@
 # mradermacher/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF
 
 ## Resumen
+Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF es una cuantizacion GGUF en formato imatrix (metodo i1) del modelo Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster, realizada por el usuario mradermacher. Se trata de un modelo derivado de la familia Gemma 4 (tamano E4B), ajustado para juegos de rol, escritura creativa, narracion tipo Game Master de juegos de mesa (TTRPG/D&D) y uso en clientes como SillyTavern, con soporte declarado de tool calling, vision y audio, y sin censura ("uncensored", "deslopped", tras una etapa DPO). El autor del modelo cuantizado publica el paquete en la libreria `transformers`/`gguf` con licencia Apache 2.0 y peso total declarado de 7.463.013.674 parametros.
 
-`mradermacher/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF` es una colección de cuantizaciones GGUF (con fichero imatrix) de un modelo derivado de Gemma 4 E4B, afinado para rol, escritura creativa y dirección de partidas de rol de mesa (TTRPG), con soporte declarado de tool calling, visión y audio. El autor de la cuantización es mradermacher, que publica versiones estáticas y ponderadas/imatrix del modelo base alojado en `Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster`.
+Su relevancia radica en que permite ejecutar localmente, mediante llama.cpp u Ollama, una alternativa especializada en rol y escritura creativa con cuantizaciones desde ~3,4 GB (IQ1_S) hasta Q4_K_M en adelante, lo que baja las barreras de hardware frente al modelo base en precision completa. El repositorio incluye un archivo imatrix para reproducir cuantizaciones y remite a un repositorio "static" para los quants no imatrix y los ficheros mmproj del componente de vision.
 
-El modelo base presenta 7.463.013.674 parámetros según los metadatos del Hub y una licencia Apache 2.0. La model card lo etiqueta como "uncensored", "deslopped" y entrenado con DPO, y lo orienta a casos de uso de SillyTavern, open game master y escritura de historias. Su relevancia práctica reside en ofrecer una variante sin filtros de contenido y con formato GGUF listo para ejecutarse en local con llama.cpp y derivados.
+La ficha describe el paquete GGUF publicado en Hugging Face; los datos de arquitectura interna, longitudes de contexto o composicion del dataset de entrenamiento no figuran en la informacion proporcionada y se marcan como no disponibles.
 
-La información disponible se limita a los metadatos del Hub y a la model card del cuantizador; no se incluyen detalles del entrenamiento, del dataset, de la arquitectura interna ni de la longitud de contexto del modelo base.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del modelo indica la familia Gemma 4 E4B; no se detalla la arquitectura interna) |
-| Parámetros totales | 7.463.013.674 (según metadatos del Hub) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo base de la familia Gemma 4, tamano E4B; no se detalla en la informacion) |
+| Parametros totales | 7.463.013.674 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S, además de fichero imatrix |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye en formato transformers |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, Q2_K_S, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS y superiores (la model card menciona tambien Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q4_0, Q4_1) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizado); repo en transformers/gguf |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no describe la arquitectura interna del modelo base mas alla de su pertenencia a la familia Gemma 4 y del tamano E4B, ni de los detalles de su proceso de entrenamiento. Los tags de la model card indican que el modelo ha pasado por una etapa de DPO ("dpo") y una etapa de "deslopped" junto con ajustes orientados a "uncensored", roleplay, escritura creativa y narracion tipo Game Master (TTRPG/D&D). Tambien se declara soporte multimodal (vision y audio), sin especificar si las modalidades estan activas en los GGUF o requieren ficheros mmproj aparte (la model card indica que los mmproj se publican en el repositorio static cuando existan).
 
-No se dispone de información detallada sobre la arquitectura del modelo base en la documentación proporcionada. Las etiquetas de la model card indican que se trata de un modelo de la familia Gemma 4 E4B, con capacidades multimodales declaradas (visión y audio) y soporte de tool calling y function calling. La etiqueta `dpo` sugiere que se ha aplicado ajuste por preferencias (Direct Preference Optimization) en alguna fase del entrenamiento, y `deslopped` indica que el autor del modelo base eliminó o redujo comportamientos de rechazo o censura presentes en el modelo original.
-
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF adicional, ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. El repositorio de mradermacher es una cuantización: el autor aplica cuantizaciones ponderadas con fichero imatrix generado sobre el modelo base, y facilita además cuantizaciones estáticas en un repositorio hermano.
+El paquete de mradermacher es exclusivamente de cuantizacion: se aplica un metodo imatrix (i1) para reducir el impacto de calidad en int4/int3 y se ofrece el archivo imatrix completo (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No se publica informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la politica de RLHF/DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-
-- Generación de texto y escritura creativa, orientada a rol y narrativa interactiva.
-- Dirección de partidas de rol de mesa (TTRPG/D&D) como "open game master".
-- Soporte de tool calling y function calling, según las etiquetas de la model card.
-- Capacidades multimodales declaradas: visión y audio (los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estáticas).
-- Comportamiento "uncensored": el modelo base ha sido modificado para reducir rechazos en contenido sensible.
-- Integración prevista con frontends de rol como SillyTavern.
-- Idioma principal: inglés.
-- No se documentan capacidades de razonamiento extendido (modo thinking), agentes multi-paso ni matemáticas avanzadas más allá de lo que implique el modelo base.
+- Generacion de texto en ingles y conversacion multi-turno.
+- Escritura creativa, narrativa interactiva y narracion tipo Game Master para TTRPG/J&D.
+- Soporte declarado de tool calling y function calling.
+- Integracion con clientes como SillyTavern para roleplay.
+- Uso conversacional con personajes y control de rol (roleplay "uncensored" sin filtros).
+- Capacidades multimodales declaradas en los tags: vision y audio (verificar disponibilidad en el GGUF).
+- Disposicion a contenido sensible al estar marcado como "uncensored".
+- Formato compatible con endpoints y con la libreria `transformers` (GGUF + transformers).
 
 ## Casos de uso
-
-- **Dirección de partidas de rol de mesa (TTRPG/D&D)**: el modelo está etiquetado como `open-game-master` y `dnd`, por lo que puede generar descripciones de escena, interpretar PNJ y resolver acciones de jugadores en partidas por texto. Su orientación a `uncensored` permite escenas de fantasía oscura o violencia narrativa sin rechazos.
-- **Escritura creativa y narrativa interactiva**: con las etiquetas `storywriting` y `creative-writing`, es adecuado para generar relatos, diálogos y continuaciones de ficción en inglés, incluyendo contenido maduro.
-- **Rol conversacional en SillyTavern**: la etiqueta `sillytavern` indica compatibilidad con este frontend; el formato GGUF permite cargarlo en llama.cpp o en backends compatibles que expongan la API de SillyTavern.
-- **Asistente de juego con tool calling**: las etiquetas `tool-calling` y `function-calling` sugieren que puede invocar funciones para tirar dados, consultar tablas de reglas o gestionar el estado de la partida en una aplicación de juego.
-- **Prototipado multimodal en local**: al declarar visión y audio, puede usarse para experimentar con entrada de imágenes o audio en pipelines de llama.cpp con ficheros mmproj, siempre que se verifiquen las capacidades reales del modelo base.
-- **Despliegue en hardware de consumo**: las cuantizaciones de menor tamaño (Q2_K, IQ2_M, IQ3_XXS) permiten ejecutar el modelo en GPU de gama media o en CPU con llama.cpp, útil para pruebas de concepto de asistentes de rol sin conexión.
+- Narracion de partidas de rol asistida por IA: el modelo actua como Game Master en partidas de TTRPG/D&D, respondiendo a acciones del jugador, manteniendo coherencia de personajes y estado del mundo. Es adecuado porque el ajuste original esta orientado especificamente a "open game master".
+- Roleplay interactivo en SillyTavern o clientes equivalentes: se usa como motor de conversacion entre el usuario y personajes. Destaca por su declarado "uncensored", que reduce rechazos en personajes dificiles o narrativas adultas.
+- Escritura creativa y generacion de relatos: el modelo produce prosa y dialogos para ficcion o guiones de partida, con soporte para continuacion de historias y expansiva.
+- Prototipado de agentes conversacionales: gracias al soporte de tool calling, puede invocarse como agente con funciones externas (dados, inventario, cambios de estado en un servidor de juego).
+- Evaluacion de politicas de contenido: al ser un modelo "uncensored", sirve para estudiar el comportamiento de modelos sin filtros en tareas de red-team y analisis de sesgos/seguridad.
+- Educacion y demostraciones en laboratorio: su cuantizacion minima (~3,4 GB) permite desplegarlo en una GPU de consumo para clases, workshops o pruebas sin infraestructura de pago.
+- Juegos independientes y prototipos: integrable como backend de texto para dialogos procedurales o narrativa dinamica en proyectos de bajo presupuesto.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- **VRAM estimada**: no se proporciona una estimación oficial. Como referencia orientativa a partir del tamaño del repositorio (4,4 GB) y de los parámetros (7.463 millones), las cuantizaciones de 4 bits ocuparían del orden de 4-5 GB y las de 2-3 bits del orden de 2-3 GB; estas cifras son estimaciones, no datos del autor.
-- **GPU recomendadas**: no disponible en la documentación. Por el tamaño del modelo, cabría esperar ejecución en GPU de consumo como RTX 4090 o RTX 3090 con cuantizaciones de 4 bits o superiores, y en GPU de gama media con cuantizaciones de 2-3 bits; no obstante, no hay confirmación del autor.
-- **Cabe en GPU de consumo**: probablemente sí en cuantizaciones bajas, pero no se confirma en la información proporcionada.
-- **Opciones de despliegue**: llama.cpp y backends compatibles con GGUF (Ollama, LM Studio, text-generation-webui, koboldcpp) son las opciones naturales para este formato. La model card remite a las instrucciones de TheBloke para el uso de ficheros GGUF y menciona la concatenación de ficheros multiparte.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia (orientativa, segun cuantizacion y peso de ~7,5B params): aproximadamente 3,5-4,5 GB para IQ1/IQ2, ~4,5-5,5 GB para Q3, ~5,5-6,5 GB para IQ4_XS/Q4_K_M y ~7-9 GB para Q5/Q6. Requiere anadir la VRAM del contexto (KV cache) que no se cuantifica aqui.
+- GPU recomendadas: consumer (RTX 3060 12 GB, RTX 4070 12 GB, RTX 4090 24 GB) para todas las cuantizaciones Q3-Q4; A100/H100 no son necesarias y aportan margen para Q6 y contextos largos. En GPU con 8 GB como RTX 4060 conviene usar IQ3_S/IQ4_XS y limitar contexto.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB con holgura para Q4_K_M, y en GPUs de 8 GB con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp (binario del cliente), Ollama (importando el GGUF), llama-cpp-python, KLlamaServer, o endpoints compatibles con GGUF; tambien a traves de la libreria `transformers` si se convierte o se usa el modelo base. Para multimodal se necesita cargar los ficheros mmproj del repositorio static.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a características declaradas. Alternativas de la misma categoría (modelos de ~7B orientados a rol y escritura creativa sin filtros, con distribución GGUF):
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Gemma-4-E4B Uncensored Epigon Delphinus Delta RPG GameMaster) | 7.463 millones | no disponible | Apache 2.0 | GGUF | Etiquetas de rol, TTRPG, tool calling, visión y audio; inglés |
-| Modelos de la familia Gemma 4 E4B sin ajuste | no disponible | no disponible | Apache 2.0 | transformers, GGUF | Versión base sin las modificaciones de "uncensored" ni el ajuste de rol |
-| Otras variantes uncensored de 7B para rol (p. ej. derivados de Mistral o Llama) | ~7.000 millones | variable | variable (Apache 2.0 o licencias comunitarias) | GGUF | No se dispone de datos concretos en la información proporcionada |
+| Este modelo (Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF) | 7,46 B (metadatos) | no disponible | Apache 2.0 | GGUF i1 | Orientado a rol, escritura creativa, tool calling, multimodal |
+| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster (base) | no disponible (probablemente similar) | no disponible | Apache 2.0 | safetensors/transformers | Modelo original sin cuantizar |
+| Gemma-4-E4B (familia oficial) | ~4 B activos (referencia) | no disponible | Gemma Terms | safetensors, GGUF | Necesita verificar licencia de la familia Gemma, no Apache 2.0 |
+| Otros GGUF conversacionales de ~7B (p. ej. modelos Llama/Mistral i1 de mradermacher) | ~7 B | no disponible | variable | GGUF i1 | Alternativas no auditadas en la informacion disponible |
 
-No se han publicado benchmarks que permitan comparar el rendimiento con estas alternativas.
+No hay datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a especificaciones disponibles.
 
 ## Limitaciones y advertencias
-
-- **Idioma**: solo se declara inglés; el rendimiento en castellano no está garantizado ni documentado.
-- **Contenido sin filtros**: la etiqueta `uncensored` implica que el modelo puede generar contenido sensible, violento o sexual; requiere moderación y políticas de uso adecuadas en producción.
-- **Alucinación**: no hay datos de evaluación; como todo modelo de lenguaje, puede inventar hechos, reglas de juego o referencias.
-- **Contexto**: se desconoce la longitud de contexto del modelo base, lo que limita planificar conversaciones largas o partidas extensas.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base ha sido modificado por terceros ("uncensored", "deslopped"); conviene revisar las condiciones del modelo base original de Gemma y las implicaciones de las modificaciones.
-- **Multimodalidad**: las capacidades de visión y audio se declaran en etiquetas, pero no se documenta su funcionamiento ni los ficheros mmproj concretos; deben verificarse antes de usarlas.
-- **Cuantizaciones de baja precisión**: las variantes IQ1 e IQ2 pueden degradar notablemente la calidad; la model card recomienda IQ frente a cuantizaciones no IQ de tamaño similar.
-- **Repositorio recién creado**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación comunitaria.
+- Sesgos conocidos: no disponibles en la informacion; el modelo esta marcado como "uncensored" y "deslopped", por lo que cabe esperar sesgos y comportamientos no filtrados que deben evaluarse antes de usarlo en produccion.
+- Riesgo de alucinacion: no hay benchmark ni evaluacion publicada; los modelos conversacionales de este tamano pueden generar contenido facticio en tareas tecnicas (codigo, matematicas, datos).
+- Limitacion de contexto: no se publica longitud de contexto; conviene limitar a ventanas conservadoras y medir antes de fiar en produccion.
+- Idioma: la model card declara solo ingles; el rendimiento en castellano no esta garantizado y puede degradarse sustancialmente.
+- Restricciones de licencia: el paquete GGUF se publica bajo Apache 2.0, pero el modelo base pertenece a la familia Gemma 4; Habra que verificar los terminos del modelo original (especialmente si su licencia no es Apache 2.0) antes de un uso comercial.
+- Multimodalidad: los tags indican vision y audio, pero la disponibilidad real en GGUF requiere ficheros mmproj (no incluidos en este repositorio i1, segun la model card) y su funcionamiento no esta documentado.
+- Contenido sensible: por su etiqueta "uncensored", el modelo puede generar contenido ofensivo, sexual o violento; no es adecuado para productos orientados al publico general sin filtros adicionales ni moderacion.
+- Produccion: no se dispone de informacion sobre throughput, cuantizacion optima por hardware, comportamiento con tool calling a gran escala ni pruebas de robustez.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF
+- Hugging Face (cuantizacion i1 GGUF): https://huggingface.co/mradermacher/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF
+- Hugging Face (quants estaticos y mmproj, segun model card): https://huggingface.co/mradermacher/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF
 - Modelo base: https://huggingface.co/Provider/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-GGUF
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
-- Perfil de nicoboss: https://huggingface.co/nicoboss
+- Guia de uso de GGUF (referencia mencionada en la model card): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Listado de quants del autor: https://hf.tst.eu/model#Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster-i1-GGUF

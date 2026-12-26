@@ -5,7 +5,7 @@
   "author": "huggingfaceglass",
   "url": "https://huggingface.co/huggingfaceglass/chitose-Qwen4-35B-A3B-JA-proto",
   "created_at": "2026-12-18T03:48:46.000Z",
-  "updated_at": "2026-12-19T14:15:37.000Z",
+  "updated_at": "2026-12-26T05:34:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,14 +27,14 @@
     "zh",
     "ko",
     "base_model:Qwen/Qwen4-35B-A3B",
-    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 131,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -54,5 +54,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "What is Compound Finance?: Borrow, Lend & Earn",
+      "url": "https://wiki.roninchain.com/guides/defi-101/what-is-compound-finance-borrow-lend-earn",
+      "snippet": "What Is Compound Finance? Compound Finance is a DeFi protocol that allows users to supply crypto assets to a pool and earn …"
+    },
+    {
+      "title": "A Comprehensive Guide to the Compound Protocol in Decentralized Finance",
+      "url": "https://www.gate.com/crypto-wiki/article/understand-the-compound-protocol-in-decentralized-finance-20251223",
+      "snippet": "Dec 23, 2025 · Learn how Compound Finance works within the world of DeFi! Find out how beginner investors can earn profits …"
+    }
+  ]
 }

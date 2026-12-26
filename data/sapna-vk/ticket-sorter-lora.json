@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Sapna-vk/ticket-sorter-lora",
+  "slug": "sapna-vk-ticket-sorter-lora",
+  "author": "Sapna-vk",
+  "url": "https://huggingface.co/Sapna-vk/ticket-sorter-lora",
+  "created_at": "2026-12-26T10:17:24.000Z",
+  "updated_at": "2026-12-26T10:35:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "text-classification",
+    "customer-support",
+    "text-generation",
+    "en",
+    "hi",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17462432,
+  "storage_human": "17 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

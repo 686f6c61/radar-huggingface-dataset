@@ -2,82 +2,104 @@
 
 ## Resumen
 
-DexJoCo-X_XL-VLA_space_full es un conjunto de espacios latentes compartidos para manos robóticas (32 dimensiones) desarrollado por Dexverse-CSI, asociado al proyecto de manipulación diestra DexJoCo-X. No es un modelo de lenguaje generativo, sino un componente de tipo VLA (vision-language-action) que codifica y decodifica poses articulares de mano en un espacio latente común entre distintas morfologías de mano robótica (cross-embodiment).
+DexJoCo-X_XL-VLA_space_full es un modelo de vision-lenguaje-accion (VLA) para manipulacion diestra con una unica mano (mano derecha), publicado por Dexverse-CSI en Hugging Face el 23 de diciembre de 2026. Su funcion es cubrir el caso de politicas de un solo brazo dentro del benchmark DexJoCo-X, operando sobre un espacio latente de mano de 32 dimensiones denominado XL-VLA hand latent, que actua como representacion intermedia de la accion e independiza el espacio de accion de la morfologia concreta del robot (cross-embodiment).
 
-El repositorio contiene tres carpetas con pesos entrenados (`right_single/`, `right_bimanual/` y `left_bimanual/`), cada una con un `model.pt`, un `hands.json` con el orden y los límites articulares, y un `settings.json`. Los espacios se entrenaron sobre 21 celdas de entrenamiento por carpeta, cubriendo siete manos distintas: allegro, inspire, leap, linkerhand_l20, sharpa_wave, wuji y xhand.
+El modelo se ha entrenado sobre 21 celdas del benchmark, sin celdas reservadas para evaluacion (held-out cells: none), y reporta un error de codificacion-decodificacion en las celdas de entrenamiento de 0,47 grados de media y 0,93 grados en el peor caso. La ficha se publica con el repositorio vacio (0,0 GB), sin pesos, sin licencia declarada y sin idiomas declarados, por lo que la informacion tecnica disponible es muy limitada y procede unicamente de los metadatos y de la model card.
 
-Su relevancia radica en que permite reutilizar políticas de manipulación entre manos con cinemática distinta mediante un cuello de botella latente de 32-D, con errores de codificación-decodificación inferiores a 1 grado en las acciones de demostración. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es acotada: aunque los tags robotics, dexterous-manipulation y cross-embodiment apuntan a un caso de interes creciente en manipulación dextra, el propio repositorio contradice parte de la documentacion (la model card interna se titula space_single_right_full y describe tareas de un solo brazo con mano derecha), lo que lo convierte en un caso de estudio de etiquetado inconsistente antes que en un candidato de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XL-VLA con espacio latente compartido de 32-D por lado de mano |
+| Arquitectura | VLA (vision-lenguaje-accion) con espacio latente de accion de mano de 32 dimensiones; no disponible el detalle del backbone |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `model.pt`, sin cuantizaciones publicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt`) |
+| Formato de pesos | no disponible (repositorio de 0,0 GB, sin artefactos) |
+
+Datos adicionales de la model card:
+
+| Item | Valor |
+|---|---|
+| Mano | derecha (right hand) |
+| Benchmark | DexJoCo-X, tareas de un solo brazo |
+| Espacio de accion | XL-VLA hand latent, 32 dimensiones |
+| Celdas de entrenamiento | 21 |
+| Celdas held-out | ninguna |
+| Error encode-decode (entrenamiento) | media 0,47 grados; peor caso 0,93 grados |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que la estructura del modelo y los pesos de la función de pérdida son los de XL-VLA, y que este repositorio aporta los espacios de mano compartidos (32-D latente) para DexJoCo-X, uno por lado de mano. Cada carpeta corresponde a una configuración de tarea: `right_single/` para tareas de un brazo con mano derecha, `right_bimanual/` para tareas bimanuales con mano derecha y `left_bimanual/` para tareas bimanuales con mano izquierda.
+La informacion disponible no detalla el backbone del modelo. Se describe como un modelo VLA, es decir, un encoder multimodal (vision mas lenguaje) que produce acciones de control, y se especifica unicamente la interfaz de salida: un espacio latente de mano de 32 dimensiones (XL-VLA hand latent) sobre el que se mide una reconstruccion con error angular en grados. No se indican el numero de capas, el tipo de transformer, si hay modulo de razonamiento, ni el mecanismo de fusion entre observacion visual e instruccion en lenguaje.
 
-El entrenamiento utilizó las demos 0-49 de cada celda de entrenamiento, con cada lote compuesto al 50 % por poses de demostración y al 50 % por poses articulares aleatorias. Se ejecutaron 30000 pasos con tamaño de lote 1024, optimizador AdamW con planificador OneCycle y un 5 % de warmup, a una tasa de aprendizaje de 3e-4, tomando el último paso. Las celdas de validación (held-out) figuran como "none" en las tres carpetas, por lo que no hay evaluación fuera de las celdas de entrenamiento reportada.
+En cuanto a los datos, el entrenamiento cubre 21 celdas del benchmark DexJoCo-X para tareas de un solo brazo con mano derecha, sin ninguna celda apartada para evaluacion, lo que impide estimar generalizacion fuera de la distribucion de entrenamiento. No se reportan numero de tokens, numero de trayectorias, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras). El unico metrique de fidelidad publicado es el error de encode-decode del espacio latente, con media de 0,47 grados y maximo de 0,93 grados sobre las celdas de entrenamiento; tambien se menciona un fichero settings.json con los ajustes de entrenamiento, que no aparece en el repositorio publicable.
 
 ## Capacidades
 
-- Codificación y decodificación de poses articulares de mano en un espacio latente compartido de 32 dimensiones.
-- Transferencia entre morfologías (cross-embodiment) para siete manos: allegro, inspire, leap, linkerhand_l20, sharpa_wave, wuji y xhand.
-- Soporte de configuración bimanual combinando `right_bimanual/` y `left_bimanual/`.
-- Soporte de tareas de un solo brazo mediante `right_single/`.
-- Metadatos de cinemática por carpeta mediante `hands.json` (orden y límites articulares).
-- No se documentan capacidades de generación de texto, razonamiento, visión, tool calling ni agentes.
+- Generacion de politicas de accion para manipulación dextra de una sola mano (mano derecha).
+- Control por espacio latente de 32 dimensiones: la accion se representa como un vector latente reutilizable entre morfologias (cross-embodiment) en lugar de articulaciones especificas.
+- Condicionamiento sobre observacion visual e instruccion (pipeline robotics).
+- Uso sobre el benchmark DexJoCo-X en tareas de un solo brazo.
+- No disponible: tool calling, function calling, uso como agente de proposito general, capacidades multilingues, modo de razonamiento explícito, vision de proposito general, audio.
+- No disponible: soporte de interaccion multi-turno o planificacion multi-paso declarada.
 
 ## Casos de uso
 
-- Transferencia de políticas entre manos: el espacio latente de 32-D permite mapear una trayectoria entrenada en una mano (por ejemplo, allegro) a otra morfología (por ejemplo, leap) sin reentrenar la política completa, usando `hands.json` para respetar los límites articulares de destino.
-- Control bimanual coordinado: combinando `right_bimanual/` y `left_bimanual/` se pueden generar políticas para tareas que requieren dos manos, con un error medio de codificación-decodificación de 0.35 grados en la mano derecha y 0.39 en la izquierda.
-- Manipulación diestra de un solo brazo: `right_single/` sirve para tareas de precisión con una sola mano derecha, con error medio de 0.47 grados y peor caso de 0.93 grados sobre las acciones de demostración.
-- Compresión de acciones para aprendizaje por imitación: representar acciones de alta dimensión en un vector de 32-D reduce el espacio de salida de la política y facilita el entrenamiento con demos limitadas (50 demos por celda).
-- Estandarización de datasets multi-mano: el espacio común permite agregar demostraciones de distintas manos en un único formato latente para entrenar políticas posteriores.
-- Integración en pipelines de robótica simulada (DexJoCo-X): los espacios actúan como interfaz entre el simulador y el controlador articular, con `settings.json` y `hands.json` definiendo la configuración de despliegue.
+- Reconstruccion de la accion en el espacio latente de mano: el modelo permite codificar poses de mano derecha en un vector de 32 dimensiones y decodificarlas con un error descrito de 0,47 grados de media; es util como componente de retargeting entre manos de distinta cinematica, siempre que el error angular sea aceptable para la tarea.
+- Estandarizacion de datasets de manipulacion dextra: si se dispusiera de los pesos (no publicados), el espacio latente de 32-D permitiria comprimir trays de 21 celdas del benchmark DexJoCo-X a una representacion uniforme para entrenar politicas con arquitecturas independientes de la morfologia.
+- Investigacion comparativa de cross-embodiment: el modelo sirve como referencia para estudiar si un espacio de accion latente compartido reduce el coste de transferencia entre manos; con solo 21 celdas y cero held-out, solo es valido como linea base de entrenamiento.
+- Analisis de error de cuantizacion angular en politicas VLA: el par de valores 0,47 grados (media) y 0,93 grados (peor caso) permite fijar un limite practico de precision para tareas de precision media en dedos, como agarres cilindricos, antes de pasar a evaluaciones en simulacion.
+- Pruebas de integracion en simuladores de manipulación: al tratarse de una politica de un solo brazo, puede acoplarse a un brazo de banco con mano dextra de 5 a 7 grados de libertad en simulacion, verificando la compatibilidad del espacio latente con el actuador real.
+- Documentacion de referencia para el benchmark DexJoCo-X: el modelo ilustra la nomenclatura de variantes (single_right frente a full) y la estructura de evaluacion por celdas, lo que resulta util para equipos que preparen sus propias configuraciones experimentales.
 
 ## Benchmarks y rendimiento
 
-La model card reporta errores de codificación-decodificación sobre las acciones de demostración (error articular medio, en grados):
+| Metrica | Valor | Ambito |
+|---|---|---|
+| Error encode-decode (media) | 0,47 grados | celdas de entrenamiento |
+| Error encode-decode (peor caso) | 0,93 grados | celdas de entrenamiento |
+| Celdas de entrenamiento | 21 | DexJoCo-X, un solo brazo |
+| Celdas held-out | 0 | no se reservo ninguna |
+| Tasa de exito en tarea | no disponible | no publicado |
+| MMLU, HumanEval, GSM8K | no disponible | no aplicable o no publicado |
 
-| Carpeta | Celdas de entrenamiento, media | Celdas de entrenamiento, peor caso | Celdas held-out |
-|---|---|---|---|
-| `right_single/` | 0.47 | 0.93 | - |
-| `right_bimanual/` | 0.35 | 0.77 | - |
-| `left_bimanual/` | 0.39 | 0.77 | - |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio ocupa 0.0 GB y no se detalla el tamaño de los pesos).
+- VRAM estimada para inferencia: no disponible, porque no se publican parametros, pesos ni cuantizaciones.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; los pesos se distribuyen en formato PyTorch (`model.pt`).
-- Latencia y throughput estimados: no disponible.
+- Encaje en GPU de consumo: no determinable con los datos publicados; el repositorio ocupa 0,0 GB, por lo que no hay artefactos descargables que ejecutar.
+- Opciones de despliegue: no disponibles; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Los espacios latentes compartidos para manos robóticas de este tipo no tienen alternativas identificadas en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dexverse-CSI/DexJoCo-X_XL-VLA_space_full | no disponible | no disponible | error encode-decode 0,47/0,93 grados (entrenamiento) | no disponible | repo vacio, 0,0 GB |
+| Modelos VLA de manipulacion dextra (familia de politicas VLA para manos multi-dedo) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Politicas de imitacion para un solo brazo en benchmarks de manipulacion | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos verificables de modelos alternativos en la informacion proporcionada para construir una comparativa cuantitativa; las filas anteriores reflejan unicamente la ausencia de datos y no deben interpretarse como modelos concretos.
 
 ## Limitaciones y advertencias
 
-- No hay celdas held-out en ninguna de las tres carpetas, por lo que no existe evidencia de generalización fuera de las celdas de entrenamiento.
-- La licencia no está especificada, lo que impide determinar si el uso comercial está permitido.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- El error de codificación-decodificación se mide únicamente sobre acciones de demostración; no se reporta rendimiento en ejecución real ni en tareas cerradas.
-- Los espacios están restringidos a las siete manos listadas; su uso con otras morfologías no está documentado.
-- No se dispone de información sobre sesgos, comportamiento en condiciones fuera de distribución ni robustez ante ruido en las observaciones.
+- Repositorio vacio: el tamano del repo es 0,0 GB y no hay pesos ni fichero settings.json, aunque la model card lo menciona; no es ejecutable tal como se publica.
+- Inconsistencia de nomenclatura: el identificador dice X_XL-VLA_space_full mientras que la model card interna dice XL-VLA_space_single_right_full y describe una mano derecha de un solo brazo; el alcance real del modelo es ambiguo.
+- Sin celdas held-out: no existe evaluacion fuera de las 21 celdas de entrenamiento, por lo que no se puede afirmar generalizacion a tareas o morfologias nuevas.
+- Metrica limitada: el unico resultado publicado es un error de reconstruccion angular del espacio latente, que no mide exito de tarea, robustez ni seguridad de la politica.
+- Licencia no disponible: no se puede usar en produccion ni redistribuir hasta que el autor declare terminos; la ausencia de licencia implica, por defecto, ausencia de concesion de derechos.
+- Idiomas no disponibles: no se especifica el conjunto de instrucciones en lenguaje que acepta ni si son multilenguaje.
+- Sin detalle de backbone, datos, sesgos ni mitigaciones: no es posible evaluar riesgos de alucinacion, sesgos de datos o comportamiento fuera de distribucion.
+- Etiquetado de tags: los tags region:us y pipeline robotics no aportan garantia de soporte; el modelo no debe tratarse como listo para produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_XL-VLA_space_full
+- Fichero de configuracion mencionado en la model card (settings.json): no disponible en el repositorio
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada

@@ -1,83 +1,94 @@
 # mradermacher/LFM3-Omni-Reasoning-Uncensored-GGUF
 
 ## Resumen
-LFM3-Omni-Reasoning-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo LFM3-Omni-Reasoning-Uncensored, un modelo multimodal de la familia LFM3 (Liquid Foundation Model 3) desarrollado originalmente por Liquid AI y ajustado por el usuario mrzenin para eliminar los filtros de seguridad. La cuantizacion la realiza mradermacher, un conocido generador de quants GGUF para el ecosistema llama.cpp.
 
-El modelo base integra capacidades de audio, vision y speech-to-speech en un unico modelo de aproximadamente 1.728 millones de parametros (1,73B) disenado para despliegue en el edge. Su nombre indica que incorpora un modo de razonamiento (reasoning) con etiquetas think, y que ha sido sometido a un proceso de "uncensoring" para reducir rechazos en conversaciones sensibles. La cuantizacion GGUF permite ejecutarlo en hardware de consumo, desde portatiles hasta GPUs de gama media, con tamanos que van de 0,9 GB (Q2_K) a 3,6 GB (f16).
+LFM3-Omni-Reasoning-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo multimodal mrzenin/LFM3-Omni-Reasoning-Uncensored, un derivado de la familia Liquid Foundation Models (LFM3) de Liquid AI orientado a tareas de razonamiento y procesamiento omnicanal (audio, vision y texto, incluyendo speech-to-speech). El autor de esta conversion es mradermacher, que publica cuantizaciones estaticas listas para usar con llama.cpp y otros runtimes compatibles con GGUF.
 
-La relevancia actual radica en la combinacion de tres factores: modelo pequeno (1,7B), multimodal completo (texto, audio, vision) y disponibilidad en GGUF con soporte para llama.cpp, lo que lo hace accesible para prototipos de asistentes conversacionales por voz en local sin depender de APIs en la nube.
+El modelo cuenta con 1.728.801.600 parametros en sus pesos completos, lo que lo situa en la categoria de modelos de ~1.7B aptos para despliegue en hardware de consumo y en el borde (edge). Su propuesta de valor es combinar capacidades multimodales (audio y vision ademas de texto), soporte para 23 idiomas y un modo de razonamiento, todo en un tamano reducido y con cuantizaciones que van desde 0,9 GB (Q2_K) hasta 3,6 GB (f16).
+
+La relevancia actual radica en que las cuantizaciones GGUF permiten ejecutar un modelo omnimodal conversacional en GPUs consumer y en dispositivos edge, algo poco comun en modelos de esta categoria. La variante "Uncensored" del modelo base indica que se ha reducido el filtrado de contenido en el ajuste, lo que condiciona su uso en produccion por motivos de seguridad y cumplimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetas indican liquid, lfm3, lfm3-omni; probable arquitectura hibrida de Liquid AI, no confirmado) |
-| Parametros totales | 1.728.801.600 (aprox. 1,73B) |
+| Arquitectura | Familia Liquid LFM3 (tag `liquid`, `lfm3`, `lfm3-omni`); detalles concretos de la arquitectura no disponibles |
+| Parametros totales | 1.728.801.600 (~1.7B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj Q8_0 y f16 para la parte multimodal |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl, da, el, fi, he, nl, sv, tr (23 idiomas) |
-| Licencia | lfm1.0 (license: other) |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en f16 y Q8_0 |
+| Idiomas soportados | 23: en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl, da, el, fi, he, nl, sv, tr |
+| Licencia | lfm1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelos base en safetensors segun library_name transformers |
 
 ## Arquitectura y entrenamiento
-No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. Las etiquetas del repositorio indican que pertenece a la familia LFM3 de Liquid AI, con soporte multimodal (audio, vision, speech-to-speech) y capacidad de razonamiento. El modelo base es mrzenin/LFM3-Omni-Reasoning-Uncensored, que a su vez deriva del LFM3-Omni original de Liquid AI.
 
-El proceso de cuantizacion realizado por mradermacher es de tipo estatico (quantize_version: 2, output_tensor_quantised: 1, convert_type: hf). No se indica que se hayan generado cuantizaciones con imatrix o ponderadas en el momento de la publicacion. No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF o DPO. El ajuste "Uncensored" sugiere un proceso de fine-tuning para reducir los rechazos, pero no se documenta el metodo.
+El modelo pertenece a la familia LFM3 de Liquid AI, etiquetada con tags que apuntan a un diseño multimodal ("omni") con soporte de audio, vision y speech-to-speech, y con un componente de razonamiento. Los metadatos del Hub no aportan detalles sobre la arquitectura interna concreta (tipo de capas, mecanismo de atencion, uso de SSM o atencion lineal), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de RLHF o DPO. No se dispone de informacion verificada al respecto.
+
+La variante cuantizada es una conversion estatica de los pesos de mrzenin/LFM3-Omni-Reasoning-Uncensored realizada con el flujo de conversion a GGUF de mradermacher (convert_type: hf). El sufijo "Uncensored" indica que el modelo base proviene de un ajuste que reduce las capas de moderacion del modelo original, pero no se detalla en la informacion disponible que tecnica de ajuste se empleo. El repo incluye ficheros mmproj (multi-modal supplement) en f16 y Q8_0 para habilitar las entradas de audio y vision en runtimes GGUF.
 
 ## Capacidades
-- Generacion de texto y razonamiento, con modo de razonamiento indicado por el sufijo "Reasoning" (etiquetas think).
-- Procesamiento multimodal: audio, vision y speech-to-speech segun las etiquetas del repositorio.
-- Conversacion multi-turno orientada a casos de uso conversacionales.
-- Soporte multilingue en 23 idiomas, incluido espanol.
-- Disenado para despliegue en edge (edge tag), lo que implica optimizacion para dispositivos con recursos limitados.
-- No se documenta explicitamente soporte de tool calling ni function calling.
-- No se documenta explicitamente soporte de agentes o multi-step reasoning mas alla del modo de razonamiento.
+
+- Generacion de texto y razonamiento (marcado con el termino "Reasoning" en el nombre).
+- Capacidades multimodales "omni": audio, vision y speech-to-speech segun los tags del modelo.
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Capacidades multilingues sobre 23 idiomas, incluyendo castellano (es), ingles, arabe, chino, aleman, frances, italiano, japones, coreano, portugues, vietnamita, tailandes, indonesio, hindi, ruso, polaco, danes, griego, fines, hebreo, neerlandes, sueco y turco.
+- Orientado a despliegue en el borde (`edge`), por su tamano reducido (~1.7B parametros).
+- Compatible con endpoints (`endpoints_compatible`) y con la libreria transformers (modelo base).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible de forma explicita en la informacion proporcionada.
+- Modo "thinking": no se menciona de forma explicita en la informacion disponible.
 
 ## Casos de uso
-- Asistente conversacional por voz en local: el modelo soporta speech-to-speech y audio, por lo que puede integrarse en un pipeline de reconocimiento de voz, inferencia y sintesis para asistentes de voz sin conexion en dispositivos edge.
-- Prototipos de agentes multimodales en portatil: con cuantizaciones Q4_K_M de 1,2 GB, cabe en cualquier GPU consumer y permite experimentar con entrada de imagen y audio en local.
-- Transcripcion y comprension de audio en tiempo real: la capacidad de audio permite procesar clips de voz y responder en texto o voz en aplicaciones de notas o accesibilidad.
-- Analisis de imagenes en entornos con privacidad: al ejecutarse localmente, es adecuado para procesar imagenes medicas, documentos o capturas sin enviar datos a la nube.
-- Chat multilingue para atencion al cliente en mercados europeos: los 23 idiomas soportados, incluido espanol, permiten atender consultas en varios idiomas con un unico modelo pequeno.
-- Investigacion sobre modelos "uncensored": util para estudios de alineacion y seguridad que comparan el comportamiento del modelo base frente a la version sin filtros.
-- Despliegue en Raspberry Pi o dispositivos de bajo consumo: las cuantizaciones Q2_K (0,9 GB) y Q3_K_S (1,0 GB) permiten ejecucion en hardware muy limitado con llama.cpp.
+
+- Asistente de voz conversacional en el borde: el modelo soporta speech-to-speech y audio, lo que permite desplegar un asistente hablado en local sin depender de un servicio en la nube, usando las cuantizaciones Q4_K_M (~1.2 GB) en una GPU consumer o incluso en un dispositivo con acelerador de inferencia.
+- Transcripcion y analisis de audio en local: con el fichero mmproj y las cuantizaciones Q8_0/Q4, se puede procesar audio para extraer informacion, resumir reuniones o generar respuestas, manteniendo los datos en el dispositivo.
+- Procesamiento de documentos con imagenes: la capacidad de vision permite extraer texto e informacion de capturas, facturas o formularios en un flujo confidencial sin salida a la nube.
+- Chatbot multilingue para atencion al cliente: con soporte de 23 idiomas (incluido castellano) y modo conversacional, puede gestionar interacciones en varios idiomas desde un unico despliegue compacto.
+- Generacion de codigo asistida en entornos sin conexion: al ser un modelo de ~1.7B, puede usarse como asistente de autocompletado o generacion de fragmentos de codigo en IDE locales con llama.cpp, siempre que el caso no exija un modelo mayor.
+- Experimentacion con modelos "uncensored" en investigacion: util para estudiar comportamiento de modelos con menor filtrado de contenido en entornos controlados de investigacion y para benchmarking de alineacion.
+- Prototipado rapido de aplicaciones omnimodales: la disponibilidad de quants de 0,9 a 3,6 GB permite iterar en portatiles y estaciones de trabajo sin grandes inversiones en GPU.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: entre 0,9 GB (Q2_K) y 3,6 GB (f16) para los pesos; anadir aproximadamente 0,6-1,0 GB adicionales si se usa la parte multimodal (mmproj).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060) para cuantizaciones Q4-Q8; para f16 se recomienda 6 GB o mas. En GPUs de datacenter (A100, H100) el modelo queda sobredimensionado por su pequeno tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna, e incluso en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base en transformers puede servirse con vLLM o TGI, pero la version GGUF esta orientada a llama.cpp y derivados.
+
+- VRAM estimada para inferencia (solo pesos): desde ~0,9 GB con Q2_K hasta ~3,6 GB con f16; Q4_K_M (~1,2 GB) y Q8_0 (~1,9 GB) son las opciones equilibradas recomendadas por el cuantizador. Hay que sumar el mmproj (~0,6-1,0 GB) si se usan entradas multimodales.
+- GPU recomendadas: por el tamano (~1.7B) y el rango de pesos, cabe holgadamente en cualquier GPU consumer moderna (RTX 3060/4060 en adelante) e incluso en GPUs integradas o dispositivos edge con al menos 2-4 GB de memoria disponible; no requiere A100 ni H100.
+- Cabe en consumer GPU: si, en practicamente todas las GPU consumer con >=4 GB de VRAM usando cuantizaciones de 4 bits.
+- Opciones de despliegue: llama.cpp y runtimes compatibles con GGUF (Ollama, lmstudio, kobold.cpp, entre otros); el modelo base tambien es compatible con transformers. La cuantizacion i1 (imatrix) esta en un repo aparte.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-Omni-Reasoning-Uncensored-GGUF | 1,73B | no disponible | audio, vision, speech-to-speech | lfm1.0 | GGUF |
-| Qwen2.5-Omni-3B | 3B | no disponible | audio, vision | Apache 2.0 (segun conocimiento general, no verificado en esta busqueda) | safetensors, GGUF |
-| Llama 3.2 3B | 3B | 128K (segun conocimiento general) | solo texto | Llama 3.2 Community | safetensors, GGUF |
-| Phi-3.5-mini | 3,8B | 128K (segun conocimiento general) | solo texto | MIT | safetensors, GGUF |
+| LFM3-Omni-Reasoning-Uncensored-GGUF | ~1.7B | no disponible | texto, audio, vision | lfm1.0 | GGUF en el Hub |
+| Modelo base mrzenin/LFM3-Omni-Reasoning-Uncensored | ~1.7B (presumible) | no disponible | texto, audio, vision | no disponible en la ficha | Hugging Face |
+| Otras alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se ofrece como referencia de categoria; los datos de los modelos alternativos no provienen de la informacion proporcionada en esta busqueda y deben verificarse en sus respectivas model cards.
+No se dispone en la informacion proporcionada de datos suficientes para establecer comparativas cuantitativas con modelos similares.
 
 ## Limitaciones y advertencias
-- El ajuste "Uncensored" implica que el modelo puede generar contenido que otros modelos rechazarian; no es adecuado para aplicaciones en produccion sin una capa de moderacion adicional.
-- Riesgo de alucinacion: al ser un modelo de 1,73B, la precision factual y el razonamiento complejo son limitados en comparacion con modelos de mayor tamano.
-- La licencia lfm1.0 (license: other) debe revisarse antes de uso comercial; no se detallan las restricciones en la informacion proporcionada.
-- No se documenta la longitud de contexto, lo que dificulta planificar casos de uso con conversaciones largas.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- No hay informacion sobre sesgos especificos ni sobre el proceso de entrenamiento del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion muy reciente y sin validacion de la comunidad.
-- La parte multimodal requiere cargar el archivo mmproj correspondiente; no todos los runtimes de GGUF soportan audio y vision de forma completa.
+
+- Variante "Uncensored": el ajuste reduce los filtros de contenido del modelo original, lo que implica riesgo de generar contenido sensible o inapropiado. No es recomendable para produccion orientada a usuarios finales sin moderacion adicional.
+- Riesgo de alucinacion: como cualquier modelo generativo de ~1.7B, puede producir respuestas incorrectas o inventadas, especialmente en tareas de razonamiento complejo o matematicas.
+- Tamano reducido: con ~1.7B parametros, su capacidad de razonamiento y conocimiento factual es limitada frente a modelos mucho mayores; puede fallar en tareas que exijan contexto amplio o precision alta.
+- Longitud de contexto no disponible: no se puede garantizar el soporte para conversaciones largas o documentos extensos.
+- Licencia lfm1.0 marcada como "other": hay que revisar los terminos exactos (enlace LICENSE del repo) para uso comercial; no se confirma si permite uso comercial sin restricciones.
+- Metadatos incompletos: faltan datos de arquitectura interna, entrenamiento y benchmarks, lo que dificulta evaluar su rendimiento frente a alternativas.
+- Dependencia de ficheros mmproj: para usar audio y vision en GGUF hay que cargar tambien los ficheros mmproj, lo que anade complejidad al despliegue y mas memoria.
 
 ## Enlaces
-- Hugging Face (modelo cuantizado): https://huggingface.co/mradermacher/LFM3-Omni-Reasoning-Uncensored-GGUF
+
+- Repositorio GGUF: https://huggingface.co/mradermacher/LFM3-Omni-Reasoning-Uncensored-GGUF
 - Modelo base: https://huggingface.co/mrzenin/LFM3-Omni-Reasoning-Uncensored
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#LFM3-Omni-Reasoning-Uncensored-GGUF
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/LFM3-Omni-Reasoning-Uncensored-i1-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#LFM3-Omni-Reasoning-Uncensored-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ / solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

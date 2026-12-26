@@ -2,79 +2,96 @@
 
 ## Resumen
 
-El repositorio `mahmoud7hany/expenses-app-uploads`, publicado por el usuario mahmoud7hany, no contiene un modelo de inteligencia artificial, sino un conjunto de artefactos binarios de una aplicación Android de finanzas personales desarrollada con Flutter. Los ficheros alojados son paquetes APK de la aplicación "تطبيق المصاريف" (aplicación de gastos), que permite registrar gastos e ingresos, gestionar cajas de ahorro, deudas e informes, con almacenamiento local en el dispositivo y sin conexión a internet.
+El repositorio `mahmoud7hany/expenses-app-uploads`, publicado por el usuario mahmoud7hany en Hugging Face, no contiene un modelo de inteligencia artificial sino un conjunto de binarios APK de una aplicacion Android de gestion de gastos personales. La model card, redactada en arabe, describe un repositorio de descarga de versiones de la aplicacion "المصاريف" (gastos), que permite registrar ingresos, gastos, huchas de ahorro, deudas e informes, con todos los datos almacenados en el dispositivo y funcionamiento sin conexion.
 
-El repositorio se utiliza como espejo de descarga directa de las versiones publicadas en GitHub y en un blog del autor. La versión actual es la 1.0.16, build 36, con un tamaño de 15.231.068 bytes y un hash MD5 documentado. El tamaño total del repositorio es de 0,0 GB según los metadatos de Hugging Face.
+El contenido se organiza en tres artefactos: `expenses-latest.apk` como enlace estable a la ultima version publicada, `expenses-1.0.16-b36.apk` con la version etiquetada 1.0.16 (build 36) y el directorio `builds/1.0.20+48/` con compilaciones experimentales en variantes arm64 y universal. El repositorio ocupa aproximadamente 0,1 GB y fue creado el 25 de diciembre de 2026, con ultima actualizacion el 26 de diciembre de 2026. Registra 0 descargas y 0 likes.
 
-Dado que no se trata de un modelo de lenguaje ni de un artefacto de aprendizaje automático, las secciones técnicas de esta ficha se completan indicando "no disponible" en los campos que no aplican, y se documenta la naturaleza real del contenido para evitar confusiones en la evaluación.
+Su relevancia para desarrolladores e investigadores es limitada: se trata de un caso de uso de Hugging Face como alojamiento de artefactos binarios (APK) en lugar de pesos de red neuronal. Las etiquetas declaradas son `android`, `apk`, `expenses` y `ar`, y el idioma indicado en la model card es arabe. No hay informacion sobre arquitectura, parametros, contexto ni licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una aplicación Android empaquetada en APK) |
+| Arquitectura | no disponible (no es un modelo de IA; es una aplicacion Android) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la aplicación está orientada a usuarios en árabe) |
+| Idiomas soportados | arabe (segun el campo `language` de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros APK: `expenses-latest.apk`, `expenses-1.0.16-b36.apk`) |
+| Formato de pesos | APK (Android Package Kit); no hay pesos ni safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene un modelo entrenado ni pesos neuronales. Contiene dos ficheros APK de 15.231.068 bytes cada uno: `expenses-latest.apk` (enlace permanente a la última versión publicada) y `expenses-1.0.16-b36.apk` (versión numerada correspondiente a la versión 1.0.16, build 36).
+No se trata de un modelo entrenado. El repositorio aloja compilaciones de una aplicacion Android nativa orientada a la gestion financiera personal: registro de gastos e ingresos, huchas de ahorro, deudas e informes. La model card indica que todos los datos permanecen en el dispositivo y que la aplicacion funciona sin conexion a internet, lo que sugiere una arquitectura de almacenamiento local (persistencia en el propio dispositivo) sin backend remoto.
 
-Según la model card, la aplicación está desarrollada con Flutter para Android y almacena todos los datos localmente en el dispositivo, sin requerir conexión a internet. El repositorio actúa como espejo de las versiones publicadas en GitHub y en la página de descarga oficial del autor. Las versiones no publicadas se eliminan del repositorio.
+No se proporciona informacion sobre el lenguaje de programacion, framework de desarrollo, sistema de almacenamiento local, version minima del SDK de Android, requisitos de permisos ni proceso de compilacion. Tampoco hay datos sobre entrenamiento, datasets, fine-tuning o tecnicas de alineacion, por ser un artefacto de software y no un modelo.
 
 ## Capacidades
 
-- Registro y seguimiento de gastos e ingresos en una aplicación Android.
-- Gestión de cajas de ahorro y deudas.
-- Generación de informes financieros.
-- Funcionamiento completamente offline con datos almacenados en el dispositivo.
-- Descarga directa de los APK sin necesidad de registro.
-- Soporte de descarga reanudable (Accept-Ranges / HTTP 206).
-- Distribución de versiones numeradas junto a un enlace permanente a la última versión.
+- Gestion de gastos e ingresos: registro y seguimiento de transacciones economicas.
+- Huchas de ahorro: seguimiento de objetivos de ahorro.
+- Gestion de deudas: control de obligaciones economicas pendientes.
+- Informes: generacion de resumenes y reportes sobre los datos financieros registrados.
+- Funcionamiento sin conexion: todos los datos se almacenan en el dispositivo, sin necesidad de red.
+- Distribucion en dos variantes de binario: arm64 y universal, segun el directorio de compilaciones experimentales.
+- Etiquetado por version y numero de build (`1.0.16` build 36, `1.0.20+48`).
+
+No se mencionan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni modo de pensamiento, por no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Distribución de actualizaciones de la aplicación: el enlace `expenses-latest.apk` permite que la página de descarga oficial y la propia aplicación apunten a una URL fija que siempre resuelve a la última versión publicada, evitando cambiar enlaces en cada release.
-- Instalación manual en dispositivos Android: usuarios que no usan Google Play pueden descargar el APK directamente desde Hugging Face sin registro y con soporte de reanudación de descargas.
-- Verificación de integridad de builds: el hash MD5 documentado (`d0ee06113cb8d9102f02ed68d29d1ed1`) permite comprobar que el APK descargado coincide con la versión 1.0.16 build 36 publicada.
-- Espejo de respaldo ante caídas de GitHub: al replicar los mismos ficheros de las releases de GitHub, el repositorio sirve como copia alternativa de descarga.
-- Archivo histórico de versiones: el autor mantiene una versión numerada junto a la última, lo que facilita la trazabilidad de builds concretos.
-- Automatización de publicación: según la model card, cada build publicado se sube como `expenses-latest.apk` acompañado de su versión numerada, lo que encaja con un flujo de publicación automatizado hacia Hugging Face.
+- Gestion financiera personal: un usuario instala la APK en un dispositivo Android para registrar ingresos y gastos diarios sin conexion, con los datos almacenados localmente.
+- Control de ahorro: el usuario crea huchas de ahorro con objetivos concretos y consulta el progreso desde los informes de la aplicacion.
+- Seguimiento de deudas: registro de deudas pendientes y su evolucion, util para planificar pagos.
+- Evaluacion de builds experimentales: el directorio `builds/1.0.20+48/` permite a colaboradores o testers instalar compilaciones de prueba en variantes arm64 y universal.
+- Distribucion de actualizaciones: el enlace estable `expenses-latest.apk` sirve como punto de descarga para la ultima version publicada sin cambiar la URL.
+- Referencia para desarrolladores Android: el repositorio ilustra un flujo de publicacion de APKs versionadas en Hugging Face como alternativa a tiendas de aplicaciones.
+- Aprendizaje de una aplicacion de finanzas offline: la model card en arabe documenta un caso de aplicacion con privacidad por diseno (datos solo en dispositivo) que puede servir de ejemplo para proyectos similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de inteligencia artificial, no aplican metricas como MMLU, HumanEval o GSM8K. Tampoco se informa de rendimiento de la aplicacion (tiempo de arranque, consumo de memoria, tamano de cada APK).
 
 ## Requisitos de hardware
 
-- No aplica en el sentido habitual de inferencia de modelos: el artefacto es un APK de Android de 15.231.068 bytes (aproximadamente 14,5 MiB).
-- Requiere un dispositivo Android compatible con la aplicación Flutter; la model card no especifica versión mínima de Android ni requisitos de hardware.
-- No requiere GPU dedicada ni VRAM para su uso, ya que la aplicación funciona localmente en el dispositivo con almacenamiento en disco.
-- No procede despliegue con vLLM, llama.cpp, Ollama ni TGI, al no existir pesos de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no requiere GPU; es una aplicacion Android).
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no aplica; se ejecuta en dispositivos Android.
+- Dispositivo objetivo: Android, con variantes de binario arm64 y universal segun la model card.
+- Opciones de despliegue: instalacion directa de la APK en un dispositivo Android; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: no disponible.
+- Version minima de Android, permisos y requisitos de almacenamiento: no disponibles.
+- Tamano del repositorio: 0,1 GB en total.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el repositorio no aloja un modelo de inteligencia artificial, sino binarios APK de una aplicación Android. La comparación con modelos de lenguaje, visión u otros artefactos de IA no sería pertinente.
+No disponible. Al tratarse de una aplicacion Android y no de un modelo de IA, no hay modelos comparables en el sentido habitual. Como referencia de la misma categoria (aplicaciones de gastos offline para Android), no se dispone de datos en la informacion proporcionada para establecer comparaciones con alternativas concretas.
+
+| Criterio | Este repositorio | Alternativas de la categoria |
+|---|---|---|
+| Tipo de artefacto | APK de aplicacion Android | no disponible |
+| Parametros | no aplica | no aplica |
+| Contexto | no aplica | no aplica |
+| Licencia | no disponible | no disponible |
+| Disponibilidad | publico en Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de IA; etiquetarlo o evaluarlo como tal llevaría a conclusiones erróneas.
-- No se especifica licencia, lo que impide determinar si el uso comercial, la redistribución o la modificación de los APK están permitidos.
-- No se documentan los idiomas soportados en los metadatos de Hugging Face, aunque la model card está redactada en árabe y la aplicación está orientada a ese público.
-- Los APK no están firmados de forma verificable desde la información disponible; el único control de integridad documentado es un hash MD5, que no es criptográficamente robusto frente a manipulaciones deliberadas.
-- No hay pipeline, descargas ni likes registrados, y el tamaño del repositorio figura como 0,0 GB en los metadatos, lo que puede indicar que los ficheros no están contabilizados o que el repositorio se creó recientemente.
-- La fecha de creación indicada (2026-12-22) es posterior a la fecha actual en el momento de redactar esta ficha, lo que sugiere un posible error en los metadatos o una fecha de sistema incorrecta.
-- Al distribuirse fuera de Google Play, los usuarios deben habilitar la instalación de fuentes desconocidas, con el riesgo de seguridad que ello implica.
+- No es un modelo de IA: no debe esperarse ninguna capacidad de generacion, razonamiento ni inferencia.
+- Licencia no disponible: sin licencia declarada no se puede asumir permiso de uso comercial ni de redistribucion; conviene contactar con el autor antes de reutilizar la APK.
+- Sin verificacion de integridad: no se informa de firmas, hashes ni procedencia del codigo; instalar APKs de fuentes no verificadas implica riesgo de seguridad.
+- Sin datos de privacidad mas alla de la afirmacion de la model card: aunque se indica que los datos residen en el dispositivo, no se documenta el sistema de permisos ni si la aplicacion realiza conexiones de red.
+- Compilaciones experimentales: el directorio `builds/1.0.20+48/` se etiqueta como "solo para pruebas" en la model card original, por lo que no son builds estables.
+- Sin compatibilidad documentada: no se especifica version minima de Android, arquitectura de CPU requerida ni tamano instalado.
+- Idiomas: la model card esta en arabe; no se documenta si la interfaz de la aplicacion soporta otros idiomas.
+- Actividad nula: 0 descargas y 0 likes en la fecha de consulta; no hay evidencia de mantenimiento fuera de la actualizacion de la model card.
+- Riesgo de confusion: el repositorio puede aparecer en busquedas de "modelos" de Hugging Face y no lo es; en pipelines automatizados conviene filtrar por `pipeline_tag` o tipo de artefacto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mahmoud7hany/expenses-app-uploads
-- Descarga directa del APK más reciente: https://huggingface.co/mahmoud7hany/expenses-app-uploads/resolve/main/expenses-latest.apk
-- Página oficial de descarga: https://mahmoud29hany.blogspot.com/2025/03/blog-post.html
-- Release en GitHub (v1.0.16-b36): https://github.com/Mahmoud7Hany/app-downloads/releases/tag/v1.0.16-b36
+- Perfil del autor: https://huggingface.co/mahmoud7hany
+- Enlace estable de la APK: https://huggingface.co/mahmoud7hany/expenses-app-uploads/blob/main/expenses-latest.apk
+- Version etiquetada 1.0.16 (build 36): https://huggingface.co/mahmoud7hany/expenses-app-uploads/blob/main/expenses-1.0.16-b36.apk
+- Directorio de compilaciones experimentales: https://huggingface.co/mahmoud7hany/expenses-app-uploads/tree/main/builds/1.0.20+48

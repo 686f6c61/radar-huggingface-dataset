@@ -25,7 +25,7 @@
     "base_model:finetune:openai/whisper-medium",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 763857920,

@@ -5,7 +5,7 @@
   "author": "hensmth",
   "url": "https://huggingface.co/hensmth/Llama-3.1-8B-Instruct-NullSpace-LoRA-GRPO",
   "created_at": "2026-12-24T19:24:57.000Z",
-  "updated_at": "2026-12-24T19:26:33.000Z",
+  "updated_at": "2026-12-26T05:33:04.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

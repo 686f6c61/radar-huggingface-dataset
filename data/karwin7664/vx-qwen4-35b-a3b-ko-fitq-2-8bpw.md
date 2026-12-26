@@ -2,118 +2,115 @@
 
 ## Resumen
 
-VX-Qwen4-35B-A3B-KO-FITQ-2.8bpw es una cuantizacion GGUF nativa de tipo FITQ-128, sin calibracion (zero-imatrix), del modelo base Qwen/Qwen4-35B-A3B. La desarrolla el usuario karwin7664 y esta disenada especificamente para el motor de inferencia VoltaXceed, con un enfoque claro en hardware Volta (Tesla V100) y en la adaptacion al idioma coreano.
+VX-Qwen4-35B-A3B-KO-FITQ-2.8bpw es una cuantización GGUF nativa en formato FITQ-128 a 2,8 bits por peso del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario karwin7664 bajo licencia Apache 2.0. El modelo base es un transformer de mezcla de expertos con 40 capas, dimensión oculta de 2048 y un total de 256 expertos enrutados de los que se activan 8 más 1 experto compartido, con 56.376.690.560 parámetros en los pesos completos. El resultado completo del repositorio ocupa 26,7 GB.
 
-El modelo parte de una arquitectura MoE (mixture of experts) con 40 capas, dimension oculta de 2048, 256 expertos enrutados de los cuales 8 estan activos mas 1 experto compartido, y una dimension de feed-forward de 512. El repositorio declara 56.376.690.560 parametros totales en safetensors, aunque el nombre comercial hace referencia a "35B-A3B". Incorpora un drafter MTP oficial (actualizacion del 7 de diciembre) embebido para decodificacion especulativa y una adaptacion LoRA coreana (m=0.15) en las proyecciones densas.
+La cuantización emplea la receta sin calibración (sin imatrix) FITQ-128 con `FITQ_T2P5` en `gate`/`up`, `FITQ_T3` en `down`, proyecciones densas en `Q8_0` y routers en `BF16`. Incorpora una adaptación LoRA para coreano (`m=0,15`) en las proyecciones densas `Q8_0`, que según el autor reduce la probabilidad de fuga de tokens extranjeros en un factor de 87,7 (de 1,9206 % a 0,0219 %). También incluye el borrador MTP oficial de Qwen del 7 de diciembre de 2026 (`blk.40`, con expertos en `IQ4_NL` y proyecciones densas `Q8_0`) para decodificación especulativa sin GPU adicional.
 
-Su relevancia radica en que ofrece un punto de equilibrio de calidad/tamano dentro de una escala de siete niveles FITQ-128 publicada por el mismo autor: el nucleo ocupa 15,15 GB en GPU mas 11,52 GB de shard PLE residente en RAM, lo que permite ejecutarlo en una unica V100 de 32 GB o en dos V100 de 16 GB con margen completo de KV. Frente al nivel de 2,2 bpw reduce el KL medio en un factor de 1,83x.
+Su relevancia radica en que hace ejecutable un MoE de 35B/3B activos en un único Tesla V100 de 32 GB (o dos V100 de 16 GB), hardware que no ofrece soporte oficial en las pilas de inferencia estándar actuales. Para ello se apoya en el motor VoltaXceed, que implementa los tipos de tensor GGUF nativos `FITQ_T2..FITQ_T5` (identificadores 58..63) específicos de esta cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, H=2048, 256 expertos enrutados / 8 activos + 1 compartido, d.ff=512) |
-| Parametros totales | 56.376.690.560 (safetensors); denominacion comercial 35B-A3B |
-| Parametros activos | 8 expertos enrutados + 1 compartido (A3B segun nomenclatura) |
-| Longitud de contexto | 64K vocabulario de borrador con preservacion de Hangul; contexto completo no disponible |
-| Tipos de cuantizacion | FITQ-128 (FITQ_T2P5 en gate/up, FITQ_T3 en down), Q8_0 en proyecciones densas, BF16 en routers, IQ4_NL en shard PLE |
-| Idiomas soportados | Coreano (ko), ingles (en), chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (FITQ_T2..FITQ_T5, tipos 58..63), dividido en dos shards |
+| Arquitectura | Transformer MoE (arquitectura `qwen4exp`), 40 capas, H = 2048, 256 expertos enrutados, 8 activos + 1 compartido, d.ff = 512 |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
+| Parametros activos | No disponible (en el nombre del modelo figuran ~3B, no confirmado en la información) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el nombre del ticket se refiere a la cuantizacion) |
+| Tipos de cuantizacion | FITQ-128: `FITQ_T2P5` (gate/up), `FITQ_T3` (down), `Q8_0` en proyecciones densas con LoRA coreana, `IQ4_NL` en el borrador MTP, routers en `BF16`; densidad global 2,8 bpw |
+| Idiomas soportados | ko, en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF con tipos nativos FITQ (`FITQ_T2..FITQ_T5`, IDs 58..63) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: 40 capas, dimension oculta 2048, 256 expertos enrutados con 8 activos por token mas un experto compartido, y feed-forward de 512. Sobre esa base, esta version aplica una receta de cuantizacion FITQ-128 sin imatrix: FITQ_T2P5 para gate y up, FITQ_T3 para down, Q8_0 en las proyecciones densas con una LoRA coreana de magnitud 0.15, y routers en BF16 (SQNR de 13,05 / 15,88 dB). Los tipos de tensor FITQ_T2..FITQ_T5 (58..63) son nativos de GGUF y requieren VoltaXceed (PR #7 / PR #8+).
+El modelo base, Qwen/Qwen4-35B-A3B, es un transformer de mezcla de expertos con 40 capas y dimensión oculta de 2048. Cada capa MoE dispone de 256 expertos enrutados con dimensión feed-forward de 512, de los que se activan 8 por token más 1 experto compartido. La cuantización no entrena el modelo desde cero: convierte los pesos del modelo base a un formato GGUF propio compatible con el motor VoltaXceed.
 
-La adaptacion al coreano se materializa en la LoRA integrada en las proyecciones densas Q8_0, que segun la model card reduce la probabilidad de fuga de tokens extranos no protegidos en un factor de 87,7x (de 1,9206% a 0,0219%). Combinada con la opcion `--lang-guard auto` de VoltaXceed, las fugas CJK llegan a 0/15 en el conjunto komix15, mientras que las peticiones en chino, japones y las solicitudes estructuradas JSON/GBNF pasan sin alteracion. El modelo incluye ademas el drafter MTP oficial de la capa blk.40 de la actualizacion del 7 de diciembre de 2026 (Q8_0 denso + IQ4_NL en expertos) y un vocabulario de borrador de 64K que preserva Hangul. Opcionalmente puede combinarse con un drafter auxiliar DMTP-v3 de 770 MiB sobre una V100 secundaria.
+La receta FITQ-128 es sin calibración (cero imatrix): cinco tipos de tensor FITQ definidos por el autor dentro de un rango de identificadores GGUF no estándar (58..63), con `FITQ_T2P5` para `gate`/`up` y `FITQ_T3` para `down`. Las proyecciones densas emplean `Q8_0` con una LoRA coreana de factor 0,15 destinada a mitigar fugas de tokens ajenos al coreano, idéntica a la usada en la variante `Q8_0` del autor. Incluye el borrador MTP oficial de Qwen del 7 de diciembre de 2026 (capa `blk.40`, proyecciones densas `Q8_0`, expertos `IQ4_NL`) que permite decodificación especulativa dentro del mismo GGUF, sin cargar un modelo drafter independiente. Opcionalmente puede combinarse con el drafter auxiliar `Qwen4-35B-A3B-KO-DMTP-v3` (770 MiB, con tomas `attn_mix` en las capas L20/24/28/32/36) en una segunda V100.
+
+No se dispone de datos sobre composición del conjunto de entrenamiento del modelo base, uso de RLHF/DPO ni número de tokens de entrenamiento en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano, ingles y chino.
-- Razonamiento multi-turno con soporte de contexto largo (ventana de borrador de 64K).
-- Decodificacion especulativa mediante drafter MTP embebido y, opcionalmente, drafter auxiliar DMTP-v3.
-- Soporte de peticiones estructuradas JSON y GBNF sin alteracion por el guard de idioma.
-- Servidor HTTP compatible con la API de OpenAI y con Ollama.
-- Control de idioma mediante `--lang-guard auto` para evitar fugas de tokens entre idiomas.
-- Modo de chat interactivo con decodificacion greedy sin perdida (`--temperature 0 --no-relax`).
-- Capacidades de codigo y matematicas: no documentadas explicitamente en la informacion disponible.
+- Generación de texto conversacional en coreano, inglés y chino (pipeline `text-generation`, tarea `conversational`).
+- Cuantización optimizada numéricamente para coreano: la LoRA sobre proyecciones densas reduce la fuga de tokens extranjeros de 1,9206 % a 0,0219 % según el autor; con `--lang-guard auto` de VoltaXceed se alcanza 0/15 fugas en el conjunto de evaluación `komix15`, manteniendo intactos los prompts en chino y japonés y las peticiones estructuradas JSON/GBNF.
+- Decodificación especulativa integrada mediante el borrador MTP oficial (capa `blk.40`) con vocabulario de borrador de 64K que preserva Hangul.
+- Compatibilidad con peticiones estructuradas (JSON/GBNF) según el autor.
+- Soporte de drafter auxiliar externo (`Qwen4-35B-A3B-KO-DMTP-v3`) para aceleración en una segunda GPU.
+- Tool calling, uso de agentes y razonamiento multi-paso: no se documentan en la información disponible.
+- Multimodalidad (visión, audio): no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano: el modelo puede gestionar conversaciones multi-turno con el guard de idioma activo, reduciendo la fuga de tokens extranjeros a un 0,0219% y manteniendo respuestas consistentes en coreano.
-- Despliegue en infraestructura V100 existente: al caber en una unica V100-32GB o dos V100-16GB con 32 GB de VRAM y cero fallos de cache, permite reutilizar hardware Volta en produccion sin migrar a GPUs mas recientes.
-- Servicio de inferencia compatible con OpenAI: el comando `vx serve` expone un endpoint HTTP compatible con OpenAI y Ollama, lo que facilita integrarlo como backend en aplicaciones existentes sin reescribir clientes.
-- Asistentes con salida estructurada: las peticiones JSON y GBNF pasan intactas a traves del guard de idioma, lo que lo hace adecuado para pipelines que requieren respuestas en formato fijo (extraccion de datos, formularios, tool calling via JSON).
-- Traduccion y procesamiento trilingue coreano/ingles/chino: el modelo cubre los tres idiomas declarados y el guard permite fijar el idioma de salida segun el caso.
-- Aceleracion con drafter auxiliar: en escenarios de baja latencia, la combinacion con DMTP-v3 sobre una V100 adicional (4+1) reduce el coste por token mediante decodificacion especulativa en paralelo.
-- Prototipado e investigacion de cuantizacion: al formar parte de una escala publica de siete niveles con metricas KL documentadas, sirve para estudiar el compromiso entre bits por peso y calidad en modelos MoE.
+- Inferencia de un MoE grande en GPUs antiguas: el formato FITQ-128 y el motor VoltaXceed permiten ejecutar un modelo MoE de 56,4B parámetros en una V100 de 32 GB (`15,15 GB` de núcleo en GPU + `11,52 GB` de fragmento PLE en RAM del host), lo que hace viable centros de cálculo con hardware Volta sin reemplazo.
+- Despliegue multilingüe coreano-inglés-chino: la LoRA coreana y el vocabulario de borrador orientado a Hangul favorecen aplicaciones con predominio de coreano y mezcla de inglés.
+- Aplicaciones conversacionales de bajo coste energético: al concentrar la cuantización a 2,8 bpw se reduce el ancho de banda de memoria en la inferencia, relevante en entornos con GPUs de 16-32 GB.
+- Generación estructurada con salidas JSON/GBNF: el autor indica que las peticiones estructuradas pasan intactas incluso con el guardián de idioma activo, útil para integraciones con APIs y pipelines de datos.
+- Aceleración mediante decodificación especulativa con el MTP integrado: para aplicaciones sensibles a la latencia en un solo V100, sin coste de memoria adicional de GPU.
+- Servicio con dos expertos de inferencia en paralelo: la configuración recomendada de 2× V100-16 GB permite repartir el modelo (con 32 GB totales y 0 misses) para atender peticiones concurrentes.
+- Investigación y evaluación de cuantizaciones FITQ/GGUF: el modelo y su verificación de KL (`KL_mean = 0,28141`, IC 95 % [0,2438, 0,3269] sobre 4.946 posiciones) sirven como referencia para estudiar cuantizaciones sin imatrix.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor frente a la referencia KO-Q8_0, sobre N=27 prompts (bench12 + komix15), n_pos=4.946, con intervalo de confianza bootstrap del 95% por cluster de prompt (10.000 remuestreos):
-
 | Metrica | Valor |
 |---|---|
-| KL_mean | 0,28141 [0,2438, 0,3269] |
-| KL_med | 0,08513 |
-| p95 KL | 1,16722 |
-| argmax | 81,58% (4.035/4.946) |
-| Tamano del nucleo | 15,15 GB (+ 11,52 GB PLE en RAM) |
+| KL medio (profesor forzado) frente a KO-Q8_0 | 0,28141 (IC 95 % [0,2438, 0,3269]) |
+| KL mediana | 0,08513 |
+| KL percentil 95 | 1,16722 |
+| Coincidencia argmax | 81,58 % (4.035/4.946) |
+| Conjunto de evaluación | N = 27 prompts `bench12 + komix15`, n_pos = 4.946, bootstrap por clúster de prompts con 10.000 remuestreos |
+| SQNR de routers BF16 | 13,05 / 15,88 dB |
+| Fuga de tokens extranjeros (sin guardián) | 1,9206 % → 0,0219 % (×87,7) |
+| Fugas CJK con `--lang-guard auto` en `komix15` | 0/15 |
+| Mejora frente a la variedad compacta de 32 GB | KL medio reducido ×1,83 (texto del autor, parcialmente truncado) |
 
-Comparativa dentro de la escala FITQ-128 del mismo autor (KL_mean frente a KO-Q8_0):
-
-| Nivel | Nucleo | KL_mean | KL_med | argmax | VRAM recomendada |
-|---|---:|---:|---:|---:|---|
-| 2.2bpw | 12,46 GB | 0,51530 | 0,20507 | 74,20% | 1x16G |
-| 2.8bpw (este) | 15,15 GB | 0,28141 | 0,08513 | 81,58% | 1x32G / 2x16G |
-| 3.4bpw | 17,16 GB | 0,17944 | 0,04414 | 85,83% | 1x32G / 2x16G / 4x16G |
-| 4.5bpw | 21,86 GB | 0,07574 | 0,01422 | 90,17% | 4x16G / 1x32G |
-| 5.1bpw | 24,54 GB | 0,04593 | 0,00822 | 92,82% | 1x32G / 2x16G / 4x16G |
-| Q8_0 (ref) | 38,13 GB | 0,00000 | 0,00000 | 100% | 4x16G / 2x32G |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,15 GB de nucleo en GPU mas 11,52 GB de shard PLE IQ4_NL en RAM del host. Total recomendado: 32 GB de VRAM y al menos 16 GB de RAM de sistema.
-- GPU recomendadas: 1x Tesla V100-32GB o 2x V100-16GB (configuracion verificada con 0 fallos de cache). Tambien cabe en 4x V100-16GB para el nivel insignia con KV f16 de 128K.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras GPU consumer; el motor VoltaXceed esta orientado a Volta.
-- Opciones de despliegue: VoltaXceed (obligatorio para los tipos FITQ_T2..FITQ_T5). Existe una variante Q8_0 compatible con llama.cpp estandar (VX-Qwen4-35B-A3B-KO-Q8_0). Servidor HTTP compatible con OpenAI y Ollama incluido.
-- Latencia y throughput: no disponibles. La model card menciona aceleracion mediante drafter MTP embebido y drafter auxiliar DMTP-v3, pero no publica cifras de tokens por segundo.
+- VRAM estimada: configuración recomendada de 32 GB totales (1× V100-32GB o 2× V100-16GB), con 0 faltas; el núcleo en GPU ocupa 15,15 GB y el fragmento PLE en `IQ4_NL` (11,52 GB) reside en RAM del host.
+- RAM del sistema: al menos 16 GB para alojar el fragmento PLE.
+- GPU recomendadas: Tesla V100 (Volta, `sm_70`, soporte principal en VoltaXceed); también Titan V. Los forks compatibles de CUDAXceed cubren Ampere (`sm_80/86`: A100, RTX 30), Turing (`sm_75`: T4, RTX 20), Ada Lovelace (`sm_89`: RTX 40, L40S) y Blackwell (`sm_100a/120a/121a`: B200, RTX 50), aunque el autor marca Volta como objetivo primario.
+- GPU de consumo: sí, con modelo compatible listado, por ejemplo RTX 20/30/40, siempre que quepa el núcleo de 15,15 GB más el fragmento PLE en RAM.
+- Opciones de despliegue: VoltaXceed (PR #7 / PR #8+) o el hub unificado CUDAXceed y sus forks por arquitectura. No es compatible con llama.cpp estándar debido a los tipos de tensor FITQ (IDs 58..63); el autor remite a `VX-Qwen4-35B-A3B-KO-Q8_0` para una variante compatible con llama.cpp.
+- Latencia y throughput: no se proporcionan cifras concretas en la información disponible, salvo las menciones cualitativas a la decodificación especulativa MTP y al drafter auxiliar DMTP-v3 en una segunda V100.
+- Herramientas asociadas: `fitq-Volta` (cuantizador y verificador FITQ 1.0 / FITQ-128 trellis).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KL / calidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VX-Qwen4-35B-A3B-KO-FITQ-2.8bpw | 56,4B totales (MoE, 8+1 activos) | borrador 64K | KL_mean 0,28141 vs KO-Q8_0 | Apache-2.0 | GGUF, VoltaXceed |
-| VX-Qwen4-35B-A3B-KO-FITQ-3.4bpw | mismo base | borrador 64K | KL_mean 0,17944 | Apache-2.0 | GGUF, VoltaXceed |
-| VX-Qwen4-35B-A3B-KO-FITQ-5.1bpw | mismo base | borrador 64K | KL_mean 0,04593 | Apache-2.0 | GGUF, VoltaXceed |
-| VX-Qwen4-35B-A3B-KO-Q8_0 | mismo base | borrador 64K | referencia (0,00000) | Apache-2.0 | GGUF, llama.cpp compatible |
+| Modelo | Parametros | Contexto | Liquido de cuantizacion | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| VX-Qwen4-35B-A3B-KO-FITQ-2.8bpw | 56,38B totales | No disponible | 2,8 bpw, FITQ-128 | GGUF nativo (IDs 58..63) | apache-2.0 | Hugging Face, 1.496 descargas |
+| VX-Qwen4-35B-A3B-KO-Q8_0 (mismo autor) | 56,38B totales (base) | No disponible | 8 bits (`Q8_0`) | GGUF estándar | apache-2.0 (presumible) | Hugging Face; compatible con llama.cpp |
+| Qwen4-35B-A3B-KO-DMTP-v3 (drafter auxiliar) | 770 MiB | N/A | `IQ4_NL` / mixto | GGUF | no disponible | Hugging Face; drafter para decodificación especulativa |
+| Qwen/Qwen4-35B-A3B (base) | 56,38B totales | No disponible | pesos originales | safetensors (presumible) | no disponible en la información | Hugging Face |
 
-La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada; la unica referencia documentada es la propia escala FITQ-128 del autor.
+No se dispone de datos suficientes para comparar rendimiento entre estas variantes más allá de los valores de KL y fuga de tokens reportados por el autor frente a `KO-Q8_0`.
 
 ## Limitaciones y advertencias
 
-- Requiere el motor VoltaXceed: los tipos de tensor FITQ_T2..FITQ_T5 no son compatibles con llama.cpp estandar. Para ese caso debe usarse la variante Q8_0.
-- Orientado a hardware Volta (V100); no se documenta soporte para arquitecturas Ampere, Ada o Hopper.
-- Riesgo de fuga entre idiomas mitigado pero no eliminado: la tasa residual es del 0,0219% con el guard activo; sin el guard el riesgo aumenta.
-- El shard PLE (11,52 GB) reside en RAM del host, por lo que el sistema necesita al menos 16 GB de RAM ademas de la VRAM.
-- El autor declara cero descargas y cero likes en el momento de la ficha; el modelo es muy reciente (creado el 8 de diciembre de 2026) y carece de validacion independiente.
-- La licencia Apache-2.0 permite uso comercial, pero las condiciones del modelo base Qwen/Qwen4-35B-A3B deben verificarse por separado.
-- No hay benchmarks estandar publicados (MMLU, HumanEval, GSM8K); la unica metrica de calidad es el KL frente a la referencia Q8_0.
-- Riesgo de alucinacion: no documentado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion disponible.
+- Tiros de tensor no estándar: usa `FITQ_T2..FITQ_T5` (IDs 58..63), por lo que no funciona en llama.cpp estándar ni en la mayoría de servidores (vLLM, TGI, Ollama) sin los forks de CUDAXceed/VoltaXceed. Esto lo hace inadecuado para pilas de inferencia convencionales.
+- Cuantización agresiva a 2,8 bpw: aunque se reporta una KL media de 0,28141 frente a `KO-Q8_0`, la mediana y el percentil 95 (0,085 y 1,167) indican colas de degradación; conviene validar en el dominio de uso.
+- Sesgos y alucinación: no hay información sobre sesgos; como todo modelo de lenguaje, existe riesgo de alucinación, y la cuantización puede agravarlo en colas largas.
+- Idiomas: la adaptación específica es para coreano; no hay garantía para otros idiomas. La licencia Apache 2.0 permite uso comercial, pero el uso en producción depende de la disponibilidad de los motores no estándar.
+- Calidad dependiente del motor y de la configuración: las ganancias de la LoRA coreana se miden con `--lang-guard auto` de VoltaXceed; otros motores pueden no reproducir el comportamiento.
+- Decodificación especulativa: el MTP integrado y el drafter auxiliar añaden dependencias de versión (MTP oficial del 7 de diciembre de 2026) que pueden cambiar.
+- Sin benchmarks estándar publicados: MMLU, HumanEval y GSM8K no están disponibles en la información proporcionada, lo que limita la evaluación comparativa.
+- Datos del autor: las cifras de SQNR, KL y fugas de tokens proceden de la model card del propio autor, sin revisión independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-2.8bpw
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-2.8bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor de inferencia VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Variante Q8_0 compatible con llama.cpp: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-Q8_0
-- Drafter auxiliar DMTP-v3: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v3
-- Nivel 2.2bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-2.2bpw
-- Nivel 3.4bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-3.4bpw
-- Nivel 3.7bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-3.7bpw
-- Nivel 4.2bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-4.2bpw
-- Nivel 4.5bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-4.5bpw
-- Nivel 5.1bpw: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-5.1bpw
+- Variante compatible con llama.cpp: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-Q8_0
+- Drafter auxiliar: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v3
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Cuantizador FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Simulador y configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

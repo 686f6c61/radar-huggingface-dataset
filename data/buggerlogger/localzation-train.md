@@ -2,102 +2,117 @@
 
 ## Resumen
 
-`localzation-train` es un repositorio de trabajo publicado en Hugging Face por el usuario `buggerlogger` que no contiene un modelo de lenguaje, sino un pipeline de localización y segmentación de objetos orientado a un caso de uso muy concreto: la detección y extracción de objetos dentro de máquinas de garra (claw machines). El repositorio empaqueta grafos ONNX de SAM2 (preprocesado, encoder, decoder y recorte de candidatos), código Python para construir prompts, refinar máscaras con GrabCut y evaluar resultados sobre un conjunto de 200 tableros anotados.
+`localzation-train` es un repositorio de trabajo publicado en Hugging Face por el usuario buggerlogger (14.622 descargas, 1 like, repo de 7,3 GB, actualizado el 25 de diciembre de 2026) que agrupa dos tareas: clasificacion multi-etiqueta de objetos en fotos reales de calle (nueve decisiones si/no por mosaico, ocho clases de objeto mas la clase "Other") y localizacion de objetos sostenidos en escenas sinteticas de maquina de garra. La libreria declarada es `sam2`, con etiquetas de ONNX, object-detection, instance-segmentation y synthetic-data.
 
-El proyecto se presenta como un espacio de trabajo editable donde todos los umbrales, pesos y kernels viven en `params.json` y el código de `src/` no codifica valores fijos. Incluye un sistema de retos (`challenges/`) con un plan de progreso, pruebas de paridad contra una implementación original (`tools/claw_localizer.py`) y un flujo fijo de trabajo documentado para agentes (Setup → Build → Train → Solve → Compare → Tune → Verify → Export → Publish).
+El componente con datos publicados de evaluacion es un sistema clasificador denominado R107, comparado de forma controlada contra cinco variantes de YOLO26 y tres de ConvNeXt. Sobre 3.145 mosaicos compartidos, R107 obtuvo 2.301 aprobados (73,16% STRICT) y lidero las imagenes con multiples etiquetas (117 de 244), pero fue sexto de nueve en tasa global y notablemente mas lento (287,05 ms por mosaico en una RTX 3050 Laptop, frente a 19,44 ms de ConvNeXt Tiny).
 
-Es relevante ahora como ejemplo de repositorio de investigación aplicada con segmentación basada en SAM2 sobre datos sintéticos y un pipeline de evaluación reproducible, aunque su alcance es acotado y no constituye un modelo generalista. No hay información sobre licencia, idiomas ni parámetros del modelo más allá del tamaño de los pesos SAM2 (155,9 MB).
+Su relevancia actual es de tipo metodologico: documenta de forma transparente el proceso de filtrado de datos de entrenamiento, presupuestos de computo igualados y umbrales calibrados sobre un conjunto de chequeo, algo poco habitual en repositorios experimentales. No obstante, la informacion disponible no aclara los pesos, el numero de parametros, la licencia ni los idiomas del modelo, por lo que no es recomendable como componente de produccion sin verificacion previa del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM2 (Segment Anything Model 2) exportado a grafos ONNX; pipeline de visión por computador con componentes clásicos (GrabCut, detección de elipses) |
-| Parametros totales | no disponible (pesos SAM2: 155,9 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible; se distribuyen grafos ONNX en fp32 (`sam2-encoder-fp32`, `v1-decoder-fp32`) y preprocesado en uint8 (`sam2-preprocess-u8`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | no disponible para el componente R107 (sin descripcion en la model card). El repo se declara bajo la libreria `sam2` y con etiquetas `sam2` y `onnx`; los sistemas comparados son familias ConvNeXt y YOLO26 |
+| Parametros totales | no disponible para R107. Datos de la comparativa: ConvNeXt Tiny 27,83 M; YOLO26x 28,37 M |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de vision; no se aplica) |
+| Tipos de cuantizacion | no disponible. Las mediciones publicadas son en FP32; el repo incluye etiqueta `onnx` |
+| Idiomas soportados | no disponibles (tarea de vision; las etiquetas de clase estan en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`onnx/sam2-preprocess-u8`, `onnx/sam2-encoder-fp32`, `onnx/v1-decoder-fp32`, `onnx/candidate-crop`) |
+| Formato de pesos | no disponible explicitamente; la libreria declarada (`sam2`) y la etiqueta `onnx` apuntan a un formato ONNX, sin confirmar en la model card |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un encoder SAM2 exportado a ONNX con un decoder propio (`v1-decoder-fp32`) y un grafo de recorte de candidatos. Alrededor del modelo de segmentación se orquesta un pipeline en Python (`src/pipeline.py`) que procesa un tablero de 1600×400 píxeles, lo divide en celdas, detecta garras mediante mapas de metal y oscuridad y una rejilla de elipses (`src/claw.py`), construye prompts para SAM2 (`src/prompt.py`), refina las máscaras con limpieza de componentes, GrabCut y consistencia de material (`src/mask.py`), y extrae parches con mecanismos de fallback y rescate (`src/crop.py`).
+La model card no describe la arquitectura interna de R107 (`rl-r107-unassigned-signal`), que se presenta como un sistema con historial de entrenamiento propio y separado del resto. El repositorio sirve, en cambio, como marco comparativo: se entrenaron cinco redes YOLO26 y tres ConvNeXt con dos tasas de aprendizaje y tres semillas bajo dos presupuestos de computo, para un total de 96 entrenamientos, ejecutados en una RTX 5090. Los entrenamientos de diez pasadas vieron las mismas 18.738 imagenes de entrenamiento en el mismo orden por semilla; los entrenamientos limitados por computo compartieron presupuesto aritmetico, de modo que las redes mayores vieron menos imagenes.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, algo esperable al no tratarse de un modelo de lenguaje. Los datos de entrenamiento se describen como sintéticos (tag `synthetic-data`) y el repositorio incluye un conjunto de evaluación con 200 tableros de ground truth (`eval/triage.json`) y 168 identificadores limpios (`eval/clean-labels.json`). La innovación técnica destacable es la separación estricta de parámetros en `params.json`, la verificación de paridad numérica contra la implementación original (40/40 celdas idénticas a tolerancia 1e-9) y un sistema de retos con umbrales versionados.
+El conjunto de evaluacion se depuro eliminando 1.227 mosaicos usados previamente en el entrenamiento de parte de R107 y seis imagenes relacionadas, con una advertencia explicita del autor de que los ejemplos de clase "Other" reflejan un filtro anterior. Los umbrales, tasas y lideres por familia se fijaron sobre 928 mosaicos de chequeo y se reportaron sobre 4.378 mosaicos de diagnostico separados, con los resultados de diez pasadas promediados sobre tres redes. Los ensembles nuevos promedian tres semillas tras diez pasadas de entrenamiento. No se informa de RLHF, DPO ni de datos sinteticos mas alla de la mencion a "synthetic-data" y a escenas de maquina de garra en las etiquetas.
 
 ## Capacidades
 
-- Detección de objetos (tag `object-detection`) sobre imágenes de tableros de claw machines.
-- Segmentación de instancias (tag `instance-segmentation`) mediante SAM2 con prompts construidos a partir de la geometría detectada.
-- Localización de garras y celdas mediante mapas de metal/oscuridad y rejilla de elipses.
-- Extracción de parches de objetos con refinamiento GrabCut y consistencia de material.
-- Evaluación reproducible sobre 200 tableros con desglose por estado visual y comparación contra máscaras de referencia con IoU.
-- Pruebas de paridad numérica contra una implementación original.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad del modelo; el repositorio sí define un flujo de trabajo para agentes en `AGENTS.md` y `skills/`.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales: exportación a ONNX, inferencia por lotes con SAM2, modo `probe` para inspección con overlays.
+- Clasificacion multi-etiqueta en imagenes reales de calle: nueve decisiones si/no por mosaico sobre ocho clases de objeto mas "Other".
+- Clasificacion de una imagen en varias clases simultaneas (el autor informa de 117 de 244 aciertos en mosaicos multi-etiqueta).
+- Umbrales de confianza calibrados sobre un conjunto de chequeo, evaluados mediante las metricas STRICT, Exact y CHALLENGE.
+- Localizacion de objetos sostenidos en escenas sinteticas de maquina de garra (mencionada en la model card y en las etiquetas `claw-machine`, `instance-segmentation` y `sam2`, sin resultados cuantitativos publicados).
+- Segmentacion de instancias: la etiqueta aparece declarada, pero no se describe su comportamiento ni se aportan metricas.
+- Deteccion de objetos como `pipeline_tag` del repositorio.
+- Soporte de tool calling, agentes, razonamiento multilingue, vision generativa o modo de pensamiento: no disponible; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Automatización de claw machines: el pipeline localiza la garra y los objetos en un tablero de 1600×400, puntúa celdas y decide qué objeto recoger, usando la rejilla de elipses y los mapas de metal para orientar el movimiento.
-- Segmentación y recorte de objetos en imágenes de juego: SAM2 con prompts geométricos más GrabCut permiten extraer el objeto seleccionado con contornos limpios, lo que sirve para generar assets o validar la jugada.
-- Generación de datos sintéticos etiquetados: el sistema de retos (`challenges/`) reconstruye imágenes desde una receta y las evalúa contra ground truth, útil para crear datasets de detección sin subir imágenes al hub.
-- Control de calidad en producción de un pipeline de visión: `run.ps1 -Action Evaluate` produce informes por tablero con recuentos de fallback, áreas de máscara y desglose por estado visual, permitiendo detectar regresiones tras cambiar `params.json`.
-- Ajuste de hiperparámetros de visión: al concentrar todos los umbrales en `params.json`, se pueden probar variantes (`try-a.json`) y comparar con `-DefectiveOnly` o `-CleanOnly` sin tocar código.
-- Investigación en segmentación con SAM2 sobre dominios estrechos: el conjunto de 200 tableros con etiquetas limpias y máscaras de referencia permite medir IoU y estudiar mecanismos de fallo (se documentan dos mecanismos distintos de defecto en el recorte de respuesta).
-- Integración en entornos con requisitos de portabilidad: los grafos ONNX con onnxruntime 1.30.0 permiten desplegar la inferencia sin depender de PyTorch en producción.
+- Monitorizacion de infraestructura viaria urbana: el clasificador consume mosaicos de camara y devuelve banderas si/no para bicicletas, puentes, autobuses, pasos de peatones, hidrantes, motocicletas, palmeras y semaforos, lo que permite inventariar mobiliario urbano sin un detector generico.
+- Revision de calidad de imagenes de una flota de camaras: la clase "Other" actua como control de escenas que no contienen ninguno de los ocho objetos y el esquema de tres metricas (STRICT/Exact/CHALLENGE) permite descartar mosaicos ambiguos antes de enviarlos a un detector mas caro.
+- Filtrado previo en pipelines de anotacion: los mosaicos con 73,16% STRICT pueden usarse como pre-etiquetado con umbral de confianza para reducir el trabajo manual, y los casos "Other" dudosos se derivan a revision humana.
+- Investigacion comparativa de familias de arquitectura: el repositorio proporciona 96 entrenamientos con presupuestos igualados, 307 evaluaciones en CSV y 4.378 mosaicos de diagnostico, util como referencia metodologica para estudios de clasificacion multi-etiqueta.
+- Localizacion de objetos en entornos sinteticos de maquina de garra: aplicable a juegos de arcade o prototipos de robotica de bajo coste donde los datos de entrenamiento son renderizados y la escena esta controlada.
+- Prototipado en DOOH o carteleria digital: deteccion de senales de trafico y pasos de peatones en imagenes de captura para moderar o etiquetar contenido antes de su publicacion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles no son benchmarks estándar (MMLU, HumanEval, GSM8K), sino métricas internas del pipeline:
+Comparativa en los 3.145 mosaicos compartidos:
 
-| Metrica | Resultado |
-|---|---|
-| Paridad con implementación original (`src/parity.py --boards 5`) | 40/40 celdas idénticas a tolerancia 1e-9 |
-| `run.ps1 -Action Check` | pasa; 4 grafos ONNX cargan, pesos SAM2 155,9 MB, 200/200 assets en disco |
-| `run.ps1 -Action Claw` | 8/8 celdas puntuadas, 4 aceptadas |
-| `run.ps1 -Action Patch` | 8/8 máscaras producidas, 0 fallbacks |
-| Precisión en etiquetas limpias (tableros sin defecto) | 74/83 = 89,2% |
-| Precisión en etiquetas limpias (tableros con recorte defectuoso) | 18/35 = 51,4% (55 de 200 tableros afectados) |
+| Puesto | Sistema | Aprobados | STRICT | CHALLENGE | Multi-etiqueta | GPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | ConvNeXt Small | 2.481 | 78,89% | 96,72% | 101/244 | 37,86 |
+| 2 | ConvNeXt Base | 2.451 | 77,93% | 96,79% | 93/244 | 48,93 |
+| 3 | ConvNeXt Tiny | 2.437 | 77,49% | 96,79% | 77/244 | 19,44 |
+| 4 | YOLO26l | 2.323 | 73,86% | 96,56% | 67/244 | 34,19 |
+| 5 | YOLO26x | 2.308 | 73,39% | 96,27% | 69/244 | 51,58 |
+| 6 | R107 | 2.301 | 73,16% | 94,75% | 117/244 | 287,05 |
+| 7 | YOLO26m | 2.260 | 71,86% | 96,22% | 58/244 | 27,21 |
+| 8 | YOLO26s | 2.101 | 66,80% | 95,77% | 48/244 | 21,45 |
+| 9 | YOLO26n | 2.023 | 64,32% | 95,73% | 42/244 | 25,92 |
 
-No se han publicado resultados de benchmarks en la información disponible más allá de estas métricas internas.
+Tiempos medianos por mosaico en RTX 3050 Laptop, batch 1, incluyendo calibracion y decisiones, excluyendo carga, redimensionado y transferencias.
+
+Presupuestos de entrenamiento igualados en RTX 5090 (medias de tres redes, FP32 hasta la sigmoide):
+
+| Presupuesto | Lider de familia | STRICT | Exact | CHALLENGE | GPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Diez pasadas | YOLO26l | 74,61% | 83,81% | 96,88% | 3,707 |
+| Diez pasadas | ConvNeXt Base | 81,12% | 85,69% | 97,27% | 3,770 |
+| Computo igualado | YOLO26s | 70,12% | 82,10% | 96,47% | 1,239 |
+| Computo igualado | ConvNeXt Tiny | 74,09% | 83,95% | 96,86% | 1,487 |
+
+A igualdad de tamano, ConvNeXt Tiny (27,83 M) obtiene 78,13% STRICT frente a YOLO26x (28,37 M) con 73,71% tras diez pasadas. ConvNeXt Small registro la mejor media de diez pasadas con 81,18%. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, COCO mAP) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos SAM2 ocupan 155,9 MB y el encoder se ejecuta en fp32, por lo que la huella es moderada y cabe en GPUs de consumo.
-- GPU recomendadas: no se especifican; el entorno verificado usa `torch 2.14.1+cu126`, lo que sugiere compatibilidad con GPUs NVIDIA con CUDA 12.6.
-- ¿Cabe en consumer GPU? Sí, previsiblemente en cualquier GPU con varios GB de VRAM; no se detalla el mínimo exacto.
-- Opciones de despliegue: onnxruntime 1.30.0 (verificado), PyTorch 2.14.1+cu126, transformers 5.19.0, numpy 2.5.3, cv2 5.0.0, pillow 12.3.0.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El tamanio del repo (7,3 GB) no permite inferir las necesidades de inferencia al no detallarse pesos ni cuantizaciones.
+- GPU utilizadas en las mediciones: RTX 3050 Laptop para la latencia del ranking principal y RTX 5090 para los entrenamientos comparativos.
+- Cabe en GPU de consumo: desconocido para R107; en la comparativa, ConvNeXt Tiny ejecuta en 19,44 ms y YOLO26n en 25,92 ms por mosaico en una RTX 3050 Laptop a batch 1, encajando sin problemas en hardware de gama de entrada.
+- Opciones de despliegue: no disponible. La etiqueta `onnx` sugiere exportacion ONNX y el repo declara la libreria `sam2`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
+- Latencia y throughput: R107 tarda 287,05 ms por mosaico en RTX 3050 Laptop, unas 15 veces mas que ConvNeXt Tiny (19,44 ms) y unas 1,3 veces mas que ConvNeXt Base (48,93 ms). En FP32 sobre RTX 5090 los modelos comparados se situan entre 1,239 ms y 3,770 ms por imagen. Throughput en imagenes por segundo: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| buggerlogger/localzation-train | Pipeline SAM2 + ONNX para claw machines | no disponible (pesos 155,9 MB) | no aplica | no disponible | Hugging Face, 0 descargas, 0 likes |
-| SAM2 (Meta) | Segmentación de imágenes/vídeo | no disponible en la información | no aplica | no disponible en la información | Público |
-| Alternativas de detección/segmentación genéricas | no disponible | no disponible | no aplica | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento (STRICT, 3.145 mosaicos) | Latencia | Licencia | Disponibilidad |
+| --- | ---: | --- | ---: | ---: | --- | --- |
+| R107 (`localzation-train`) | no disponible | no disponible | 73,16% | 287,05 ms (RTX 3050 Laptop) | no disponible | Hugging Face, 14.622 descargas |
+| ConvNeXt Small | no disponible en la card | no aplica | 78,89% | 37,86 ms | no disponible en la card | comparado en el propio repo |
+| ConvNeXt Base | no disponible en la card | no aplica | 77,93% | 48,93 ms | no disponible en la card | comparado en el propio repo |
+| YOLO26l | no disponible en la card | no aplica | 73,86% | 34,19 ms | no disponible en la card | comparado en el propio repo |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+En multi-etiqueta R107 supera a todos los sistemas comparados (117/244 frente a 101/244 de ConvNeXt Small y 93/244 de ConvNeXt Base), lo que sugiere un sesgo hacia la prediccion de multiples clases. Alternativas de arquitectura similares de otros autores: no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio está orientado exclusivamente a tableros de claw machines de 1600×400 píxeles; no es un modelo generalista ni un modelo de lenguaje.
-- La licencia no está disponible, por lo que no se puede confirmar el uso comercial.
-- El autor documenta defectos conocidos: el recorte de respuesta es defectuoso en 55 de 200 tableros, con una caída de precisión de 89,2% a 51,4% en etiquetas limpias, y se identifican dos mecanismos distintos de fallo que un único parámetro no resuelve.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero el pipeline puede producir máscaras o recortes incorrectos sin señalización clara; de ahí los contadores de fallback y las comprobaciones por celda.
-- El repositorio es privado según la model card (se menciona un repo privado de Hugging Face y un backup en GitHub), lo que limita la reproducibilidad externa.
-- Dependencia de versiones muy concretas de librerías (onnxruntime 1.30.0, torch 2.14.1+cu126, transformers 5.19.0), lo que puede complicar el despliegue en otros entornos.
-- El proyecto incluye instrucciones dirigidas a agentes de IA (`AGENTS.md`) que deben tratarse con cautela: son contenido del autor y no deben ejecutarse ciegamente.
-- No hay información sobre sesgos, idiomas ni restricciones adicionales de uso.
+- Licencia no disponible: no puede asumirse uso comercial ni redistribucion sin consultar al autor.
+- Opacidad de R107: sin descripcion de arquitectura, parametros, datos de entrenamiento ni pesos identificados; su reproducibilidad queda comprometida.
+- Sesgo en la clase "Other": el propio autor advierte de que los ejemplos sin objeto nombrado reflejan un filtro anterior y recomienda usar tambien los 2.913 mosaicos con objetos nombrados.
+- Riesgo de falsos positivos en multi-etiqueta: el buen resultado en imagenes multi-etiqueta puede reflejar una tendencia a activar varias clases; el CHALLENGE de R107 (94,75%) es el segundo peor de los nueve sistemas, indicando decisiones si/no peores a nivel de etiqueta individual.
+- Latencia elevada: 287 ms por mosaico en GPU de portatil limita su uso en tiempo real; no hay datos de despliegue optimizado con ONNX o cuantizacion.
+- Dominio estrecho: solo ocho clases de objeto y escenas callejeras; las etiquetas de escena sintetica de maquina de garra no tienen metricas publicadas.
+- Evaluacion no estandar: no se reportan mAP de COCO ni metricas de segmentacion, por lo que no es comparable con detectores publicados fuera de este repositorio.
+- Datos filtrados en la evaluacion: se eliminaron 1.227 mosaicos usados para entrenar parte de R107, pero el proceso de limpieza no se detalla completamente.
+- Extraccion incompleta: la model card disponible esta truncada, por lo que puede existir informacion adicional no reflejada en esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/buggerlogger/localzation-train
-- Página de progreso del entrenamiento: https://progress.buggerlogger.tech/3b4a17657140678a663795afd4fb7c892214de9fe9049a7cb3dee785efa090e3/
-- Repositorio de progreso (`localzation-train-progress/`): mencionado en la model card, sin URL directa
-- Documentación interna: `AGENTS.md`, `CONTRIBUTING.md`, `challenges/README.md`, `skills/loc-flow/SKILL.md`, `reports/setb/localization-repair-v3/FINDINGS.md` (rutas dentro del repo)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/buggerlogger/localzation-train
+- Informe de benchmark completo (real-life-b02): https://huggingface.co/buggerlogger/localzation-train/blob/main/benchmarks/real-life-b02/benchmark.md
+- Graficos en PDF: https://huggingface.co/buggerlogger/localzation-train/resolve/main/benchmarks/real-life-b02/figures.pdf
+- Panel offline: https://huggingface.co/buggerlogger/localzation-train/resolve/main/benchmarks/real-life-b02/index.html?download=true
+- Paquete ZIP completo: https://huggingface.co/buggerlogger/localzation-train/resolve/main/benchmarks/real-life-b02/street-tiles-b02.zip?download=true
+- Comparativa anterior: https://huggingface.co/buggerlogger/localzation-train/blob/main/benchmarks/real-life-yolo26.md
+- Todas las 307 evaluaciones (CSV): https://huggingface.co/buggerlogger/localzation-train/resolve/main/benchmarks/real-life-b02/all-scores.csv?download=true
+- Tabla de tiempos por sistema (CSV): https://huggingface.co/buggerlogger/localzation-train/resolve/main/benchmarks/real-life-b02/system-timing.csv?download=true

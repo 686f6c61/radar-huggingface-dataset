@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Zaslon-4B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Zaslon-4B, publicada por el usuario mradermacher en Hugging Face. Se trata, por tanto, de un repositorio derivado: el trabajo original corresponde a EvaRnimtb/Zaslon-4B, y este espacio ofrece versiones estaticas cuantizadas para su uso en motores de inferencia compatibles con GGUF, como llama.cpp u Ollama.
+Zaslon-4B-GGUF es la distribucion en formato GGUF del modelo Zaslon-4B, un modelo de lenguaje de 4.326.350.848 parametros (~4,3B) desarrollado originalmente por EvaRnimtb y cuantizado por mradermacher. Esta especializado en seguridad de agentes: deteccion de prompt injection (directa e indirecta), funcionamiento como guardrail y evaluacion de riesgos en flujos con agentes, segun las etiquetas de la model card (security, prompt-injection, indirect-prompt-injection, agent-safety, guardrail). Se distribuye bajo licencia Apache 2.0.
 
-El modelo base tiene 4.000 millones de parametros segun indica su nombre, pero la model card disponible no aporta informacion sobre arquitectura, datos de entrenamiento, licencia, idiomas ni capacidades. El repositorio no registra descargas ni likes en el momento de la consulta, lo que sugiere un proyecto reciente o de escasa difusion.
+El modelo se anuncia como derivado de la familia Qwen3.5 (tag `qwen3.5`) y entrenado con tecnicas de refuerzo como GRPO y RLVR, ademas de usar Unsloth en el proceso. El repositorio GGUF facilita su despliegue en entornos locales y de produccion mediante llama.cpp, Ollama o servidores compatibles con GGUF, con cuantizaciones desde 2,1 GB (Q2_K) hasta 8,8 GB (f16).
 
-Su relevancia practica es limitada sin documentacion adicional: sirve para ejecutar el modelo Zaslon-4B en hardware de consumo mediante cuantizacion, pero evaluarlo en produccion exige consultar la ficha del modelo original.
+Es relevante ahora porque los flujos basados en agentes y tool calling introducen superficies de ataque especificas (prompt injection indirecta en contenido recuperado, manipulado por terceros), y un modelo pequeno y cuantizable como este permite incorporar una capa de deteccion/guardrail con requisitos de hardware modestos, sin depender de un modelo grande como filtro de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4B (inferido del nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2, convert_type hf) |
+| Arquitectura | Transformer (derivado de Qwen3.5, segun tag de la model card); detalles internos no disponibles |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | No es MoE segun la informacion disponible; no aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (`language: en` en la model card); no se declaran otros idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); repo base en formato de transformers/safetensors (fuente de la cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo base Zaslon-4B: no se especifica si es un transformer denso, un modelo MoE, una arquitectura hibrida ni si emplea atencion lineal u otras innovaciones. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+La model card indica que Zaslon-4B es un modelo de ~4,3B parametros de la familia Qwen3.5 y que fue entrenado con tecnicas de aprendizaje por refuerzo: GRPO y RLVR (reinforcement learning with verifiable rewards), con apoyo de Unsloth. Las etiquetas `grpo`, `rlvr`, `unsloth` y `qwen3.5` confirman el enfoque, pero no se publican detalles sobre numero de tokens de entrenamiento, composicion del dataset, esfuerzos de DPO o RLHF, ni innovaciones concretas de arquitectura (atencion lineal, decodificacion especulativa, etc.) en la informacion disponible.
 
-Lo unico documentado en este repositorio es el proceso de cuantizacion: las versiones GGUF se generaron a partir de los pesos en formato Hugging Face del modelo original, con `quantize_version: 2` y `output_tensor_quantised: 1`, e incluyen el conjunto habitual de cuantizaciones estaticas desde x-f16 hasta Q2_K e IQ4_XS. No se indica si se omitio el proyector multimodal (`skip_mmproj` aparece vacio), por lo que no puede confirmarse ni descartarse soporte de vision.
+El repositorio GGUF es una cuantizacion estatica del modelo base EvaRnimtb/Zaslon-4B realizada por mradermacher. La model card aclara que no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion y que la cuantizacion se genero con `quantize_version: 2` y `output_tensor_quantised: 1`, con skipping de mmproj y sin proyeccion multimodal (no se incluye un proyector de vision). El tamano total del repo es de 40,3 GB.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, pero esperable en un modelo de lenguaje de 4B parametros.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
-- Etiquetas think: no se mencionan en la model card.
+- Deteccion de prompt injection directa e indirecta, segun las etiquetas `prompt-injection` e `indirect-prompt-injection`.
+- Funcionamiento como guardrail o modulo de seguridad intercalado en flujos de agentes (`agent-safety`, `guardrail`).
+- Evaluacion de riesgos en contenido recuperado externamente (p.ej. resultados de herramientas o documentos).
+- Capacidades conversacionales (`conversational` en las etiquetas) y formato de chat compatible con endpoints.
+- Soporte de generacion de texto general, aunque el foco declarado es la seguridad de agentes; capacidades de codigo, matematicas, razonamiento avanzado o tool calling no se detallan en la informacion disponible.
+- Multilinguismo limitado al ingles segun la model card (`language: en`); no se declaran capacidades en otros idiomas.
+- Sin capacidades multimodales (vision/audio) declaradas; el repo GGUF no incluye mmproj.
 
 ## Casos de uso
 
-- Ejecucion local en equipos de sobremesa: las cuantizaciones Q4_K_M o Q5_K_M permiten cargar un modelo de 4B parametros en GPU de consumo con 8-12 GB de VRAM mediante llama.cpp u Ollama, aunque el rendimiento real no puede estimarse sin datos del modelo base.
-- Prototipado de aplicaciones de texto en entornos sin conexion: al ser un GGUF autocontenido, puede desplegarse en portatiles o estaciones de trabajo aisladas para pruebas de generacion de texto, siempre que se valide antes la calidad del modelo original.
-- Integracion en pipelines con llama.cpp: la disponibilidad de cuantizaciones desde Q2_K hasta x-f16 permite ajustar el compromiso entre calidad y memoria segun el hardware disponible en cada etapa.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que facilita medir la degradacion de calidad entre x-f16 y Q2_K en tareas concretas antes de elegir una version para produccion.
-- Servido en CPU: las variantes Q3_K_S y Q2_K reducen el peso a un rango manejable para servidores sin GPU, utiles en entornos de demostracion o pruebas internas.
-- Base para fine-tuning o destilacion: los pesos x-f16 pueden servir como punto de partida si la licencia del modelo original lo permite, extremo que debe verificarse en la ficha de EvaRnimtb/Zaslon-4B.
+- Filtro de seguridad para agentes LLM en produccion: colocar Zaslon-4B como clasificador de guardrail antes de ejecutar acciones de un agente, detectando intentos de prompt injection indirecta en contenido recuperado (documentos, resultados de busqueda, respuestas de herramientas) antes de pasarlo al modelo principal. Su tamano de ~4,3B y su cuantizacion Q4_K_M (2,9 GB) permiten ejecutarlo en local con baja latencia.
+- Proteccion de pipelines RAG: analizar pasajes recuperados de fuentes no confiables (foros, correos, paginas web) para detectar instrucciones maliciosas antes de que lleguen al prompt del modelo generador.
+- Validacion de entradas de usuario en chatbots: usarlo como capa previa que clasifica si el mensaje de un usuario contiene un intento de manipular el comportamiento del asistente (jailbreak / injection) antes de procesarlo con el modelo principal.
+- Asegurar tool calling en entornos de agentes: ante una propuesta de llamada a herramienta, pasar el contexto que la origina por Zaslon-4B para verificar que no proviene de una inyeccion indirecta que intente exfiltrar datos o ejecutar acciones no autorizadas.
+- Monitoreo de contenido en plataformas colaborativas: procesar comentarios, PRs o issues abiertos por terceros para detectar instrucciones ocultas dirigidas a bots que automatizan tareas en el repositorio (revision de codigo, triaje de issues).
+- Despliegue en entornos air-gapped o edge: la version cuantizada Q2_K (2,1 GB) o Q4_K_S (2,7 GB) cabe en GPUs de consumo y en equipos sin GPU, permitiendo llevar la capa de seguridad tambien a entornos con conectividad limitada o requisitos de privacidad estrictos.
+- Gateway de API de LLM: integrar Zaslon-4B como paso intermedio en un proxy de LLM que analiza tanto los prompts entrantes como las respuestas de herramientas, gracias a la compatibilidad con endpoints y a los formatos GGUF ampliamente soportados (llama.cpp, Ollama, vLLM via GGUF/transformers).
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (4B parametros, calculo orientativo segun cuantizacion): x-f16 en torno a 8 GB; Q8_0 en torno a 4,5 GB; Q6_K en torno a 3,5 GB; Q5_K_M en torno a 3 GB; Q4_K_M en torno a 2,5 GB; Q3_K_M en torno a 2 GB; Q2_K en torno a 1,5 GB. Estas cifras son estimaciones basadas en el tamano nominal y no en mediciones del repositorio.
-- GPU recomendadas: no disponible en la documentacion. Por tamano, cabria esperar compatibilidad con RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100, pero no hay datos que lo confirmen.
-- GPU de consumo: previsiblemente si en tarjetas con 6-8 GB o mas usando cuantizaciones Q4_K_M o inferiores; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF (por ejemplo, LM Studio o text-generation-webui). vLLM y TGI no son compatibles de forma nativa con GGUF sin conversion previa.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (aproximada, incluyendo overhead de contexto y runtime):
+  - Q2_K: ~2,5-3 GB.
+  - Q4_K_S / Q4_K_M: ~3-4 GB (tamano de archivo 2,7-2,9 GB).
+  - Q8_0: ~5,5-6 GB.
+  - f16: ~10-11 GB.
+- GPU recomendadas: para inferencia en servidor, A100/H100 sobre-dimensionadas para un modelo de 4B; para despliegue realista, L4, L40S, A10 o T4 (con Q4) son suficientes. En consumo, RTX 3060 12 GB, RTX 4060 Ti, RTX 4070/4090 funcionan holgadamente en Q4/Q8.
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q8_0 en GPUs con >= 6 GB VRAM; la f16 requiere ~10-11 GB.
+- Opciones de despliegue: llama.cpp (binario `llama-cli` o `llama-server`), Ollama (importando el GGUF), llama.cpp-based servers (llama-cpp-python), LM Studio, y en general cualquier runtime que consuma GGUF. La model card indica compatibilidad con `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Zaslon-4B-GGUF | 4B (inferido) | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base Zaslon-4B | 4B (inferido) | no disponible | no disponible | safetensors (presumible) | Hugging Face (EvaRnimtb) |
-| Alternativas de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay datos de benchmarks ni de rendimiento de seguridad publicados en la informacion disponible, por lo que la comparativa cuantitativa no puede establecerse. Se ofrece comparativa estructural con guardrails open source de tamano comparable:
 
-No se dispone de informacion suficiente para comparar Zaslon-4B con alternativas concretas de la misma categoria (por ejemplo, modelos de 3-4B parametros de otros autores), ya que faltan datos de rendimiento, contexto y licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Zaslon-4B (GGUF, mradermacher) | ~4,3B | no disponible | Apache 2.0 | GGUF | Enfocado en prompt injection y agent safety; cuantizaciones Q2_K a f16 |
+| Llama Prompt Guard 2 (familia Meta) | no disponible (variantes 86M y 22M) | no disponible | licencia Llama (restricciones) | safetensors/GGUF | Clasificador de inyeccion; mucho menor tamano |
+| Granite Guardian (IBM) | no disponible (variantes 2B y 8B) | no disponible | Apache 2.0 | safetensors/GGUF | Familia de guardrails de IBM; requiere comparativa con benchmarks de referencia |
+| ShieldGemma (Google) | no disponible (variantes 2B y 9B) | no disponible | licencia Gemma (terminos especificos) | safetensors | Guardrail generalista, no especificamente de inyeccion |
+
+Nota: los parametros y contextos de los modelos alternativos no estan detallados en la informacion proporcionada; las celdas "no disponible" reflejan esa falta de datos, no la ausencia del modelo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, idiomas ni capacidades, lo que impide evaluar su idoneidad para produccion.
-- Licencia desconocida: sin licencia declarada no puede asumirse uso comercial; debe consultarse la ficha del modelo original.
-- Sesgos y alucinacion: no hay informacion sobre sesgos conocidos ni sobre tasas de alucinacion.
-- Idiomas: se desconoce que idiomas soporta; no debe asumirse un buen rendimiento en castellano.
-- Contexto: se desconoce la longitud de contexto, factor critico para aplicaciones multi-turno o de documentos largos.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K_S pueden degradar notablemente la calidad respecto a x-f16; conviene validar tareas concretas antes de usarlas.
-- Repositorio derivado: este espacio solo contiene conversiones GGUF; cualquier correccion o actualizacion debe rastrearse en el modelo base.
-- Sin senales de adopcion: cero descargas y cero likes en el momento de la consulta, lo que no permite inferir validacion por parte de la comunidad.
+- El modelo declara soporte unicamente de ingles; el rendimiento en castellano u otros idiomas no esta verificado y su uso fuera del ingles es un riesgo.
+- Es un guardrail, no un modelo generalista de alta capacidad: no se documentan benchmarks de razonamiento, codigo o matematicas, por lo que no deberia usarse como modelo principal de generacion.
+- La deteccion de prompt injection tiene falsos positivos y falsos negativos por naturaleza; en produccion conviene combinarla con politicas heuristicas y monitorizacion, no depender solo del modelo.
+- No hay datos publicados de benchmarks ni de longitud de contexto; planificar el uso con margenes conservadores de contexto.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base original (EvaRnimtb/Zaslon-4B) y de Qwen3.5 (familia de la que deriva), ya que la licencia del derivado puede arrastrar obligaciones del modelo origen.
+- Los repositorios GGUF de mradermacher se publican con "static quants"; no hay cuantizaciones ponderadas/imatrix, lo que puede afectar ligeramente a la calidad en cuantizaciones bajas (Q2_K/Q3_K) respecto a versiones imatrix.
+- No incluye proyector multimodal (`skip_mmproj`), por lo que no se puede usar para analisis de imagenes aunque el modelo base tuviera alguna capacidad multimodal.
+- No hay informacion sobre sesgos ni sobre la composicion del dataset de entrenamiento; el sesgo y la robustez frente a ataques adversariales no estan documentados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Zaslon-4B-GGUF
+- Hugging Face (este repo): https://huggingface.co/mradermacher/Zaslon-4B-GGUF
 - Modelo base: https://huggingface.co/EvaRnimtb/Zaslon-4B
+- Pagina resumen de cuants (HF TST): https://hf.tst.eu/model#Zaslon-4B-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Graph de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones GGUF (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ / peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

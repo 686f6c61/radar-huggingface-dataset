@@ -1,97 +1,90 @@
 # mlboydaisuke/compose1-LiteRT-LM
 
 ## Resumen
+Compose1 — LiteRT-LM es una conversion cuantizada del modelo opencompose/compose1, un transformer de arquitectura Llama con 123 millones de parametros entrenado desde cero por el equipo de opencompose para generar respuestas breves de una o dos frases. El autor de esta version, mlboydaisuke, lo ha empaquetado en el formato `.litertlm` de LiteRT-LM (Google AI Edge) con cuantizacion dinamica int8, orientado a inferencia on-device en moviles y portatiles.
 
-Compose1 LiteRT-LM es una conversión del modelo opencompose/compose1 al formato `.litertlm` de LiteRT-LM, realizada por el usuario mlboydaisuke. El modelo original es un transformer de arquitectura Llama con 123 millones de parámetros, entrenado desde cero para ofrecer respuestas cortas de una o dos frases. Esta versión aplica cuantización dinámica int8 sobre los pesos de las capas totalmente conectadas, con el objetivo de ejecutar el modelo en dispositivos móviles y de consumo sin necesidad de GPU dedicada.
+El archivo resultante, `compose1_int8.litertlm`, ocupa 127,8 MB (0,3 GB de repositorio) y destaca por su verificacion de fidelidad frente al modelo original en float32: 14 de 16 respuestas coinciden literalmente en CPU x86 y 3 de 4 en CPU movil. Su relevancia actual reside en demostrar un flujo completo de conversion de un modelo base a LiteRT-LM funcionando en CPU y GPU de telefonos Android (Pixel 8a, Galaxy S26), con metricas de velocidad publicadas.
 
-La relevancia de esta ficha radica en que ejemplifica el flujo de despliegue on-device de modelos pequeños mediante LiteRT-LM, la runtime de Google AI Edge. El archivo resultante ocupa unos 127,8 MB y se ha validado en CPU de Android (Pixel 8a y Galaxy S26) y en CPU de sobremesa. No obstante, conviene subrayar que el modelo base es deliberadamente diminuto y fue entrenado con un presupuesto de tokens reducido, por lo que sus respuestas son fluidas pero frecuentemente inexactas, tal y como advierte la propia model card del autor original.
-
-Esta conversión no aporta capacidades nuevas respecto al modelo base: su interés es exclusivamente práctico, como referencia de empaquetado y cuantización para inferencia local. No debe confundirse con un modelo de propósito general ni emplearse en producción sin una evaluación rigurosa de su calidad.
+Se trata de un experimento tecnico de cuantizacion y despliegue, no de un modelo de proposito general: el propio autor advierte de que el modelo base es diminuto y entrenado con un presupuesto de tokens reducido, y que sus respuestas son fluidas pero con frecuencia incorrectas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (modelo base compose1) |
-| Parametros totales | 123 millones (modelo base) |
+| Arquitectura | Transformer tipo Llama (modelo base opencompose/compose1) |
+| Parametros totales | 123 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens en el modelo original; LiteRT-LM fija por defecto 4096 tokens en este archivo |
-| Tipos de cuantizacion | int8 dinámico (simétrico, por canal) en pesos de capas FC; activaciones float32 (`dynamic_wi8_afp32`) |
+| Longitud de contexto | 512 tokens en el modelo original; LiteRT-LM fija por defecto 4.096 tokens en este archivo |
+| Tipos de cuantizacion | int8 dinamico (simetrico, por canal) con receta `dynamic_wi8_afp32` de ai-edge-quantizer 0.9.0 (pesos int8, activaciones float32) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (127.819.312 bytes) |
+| Formato de pesos | LiteRT-LM (`.litertlm`), archivo unico de 127.819.312 bytes |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer autoregresivo de arquitectura Llama con 123 millones de parametros, entrenado desde cero por opencompose para producir respuestas cortas de una o dos frases. La version LiteRT-LM conserva el grafo del modelo base y aplica cuantizacion dinamica int8 a todos los operadores totalmente conectados: los 85 operadores FC del grafo de decodificacion usan activaciones float32 y pesos int8 para calculo entero hibrido en CPU. El tokenizador y la configuracion del modelo base (cabecera ChatML) se preservan; el autor verifica que el `tokenizer.json` extraido coincide byte a byte con el de la revision `032fbc447375c6024f6ed4b9060d219dc00986d5` de opencompose/compose1.
 
-El modelo base compose1 emplea una arquitectura transformer de tipo Llama con 123 millones de parámetros, entrenada desde cero. La model card original indica que se entrenó con un presupuesto de tokens reducido, lo que explica que sus respuestas sean gramaticalmente fluidas pero a menudo incorrectas en contenido. No se dispone de información detallada sobre la composición del dataset, el número exacto de tokens de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO.
-
-La conversión a LiteRT-LM cuantiza a int8 los pesos de las 85 operaciones totalmente conectadas del grafo de decodificación mediante la receta `dynamic_wi8_afp32` de ai-edge-quantizer 0.9.0. Las activaciones permanecen en float32, lo que permite un cómputo híbrido entero en CPU. El archivo se generó a partir de la revisión `032fbc447375c6024f6ed4b9060d219dc00986d5` del modelo original, y su tokenizer es idéntico byte a byte al de dicha revisión. Esta versión sustituye a un archivo anterior de cuantización solo de pesos que provocaba un fallo de segmentación en la GPU del Pixel 8a.
+Sobre el entrenamiento del modelo base no se publican en esta ficha datos de tokens, composicion del dataset ni uso de RLHF/DPO; el autor indica unicamente que el presupuesto de tokens fue reducido. Como innovacion de despliegue, la conversion emplea la receta `dynamic_wi8_afp32` de ai-edge-quantizer 0.9.0 y sustituye una version anterior solo de pesos (`compose1_weight-only-int8.litertlm`) que fallaba con un segmentation fault en el backend GPU de un Pixel 8a. La validacion se hace por fidelidad exacta de texto frente al modelo float32, re-tokenizando las divergencias y comprobando el rango del token discrepante en los logits originales.
 
 ## Capacidades
-
-- Generación de texto breve: respuestas de una o dos frases, orientadas a preguntas simples y directas.
-- Formato de chat: aplica automáticamente el formato ChatML del modelo al pasar una pregunta simple por `--input_prompt`.
-- Inferencia on-device: ejecución en CPU y GPU de dispositivos Android mediante LiteRT-LM v0.19.0.
-- Ejecución en CPU de sobremesa: validada en macOS ARM64 y Linux x86-64.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto breve en ingles, orientada a respuestas de una o dos frases a preguntas cortas.
+- Inferencia on-device en CPU y GPU via LiteRT-LM, tanto en Android (Pixel 8a, Galaxy S26) como en macOS ARM64 y Linux x86.
+- Aplicacion automatica del formato ChatML al pasar una pregunta plana a `--input_prompt`.
+- Decodificacion codiciosa (top-k 1) es la configuracion validada; no hay datos sobre decodificacion especulativa.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Vision, audio o modo thinking: no disponible.
+- Capacidades multilingues: no disponible (solo se documentan prompts en ingles).
 
 ## Casos de uso
-
-- Pruebas de integración de LiteRT-LM: sirve como modelo de referencia para validar el pipeline de descarga, conversión y ejecución de la runtime en macOS, Linux y Android antes de desplegar modelos mayores.
-- Demostraciones de inferencia on-device: útil para mostrar en un taller o prototipo cómo un modelo de 123 M de parámetros responde en tiempo real en un teléfono sin conexión a la nube.
-- Benchmark de cuantización int8: permite comparar la fidelidad de las respuestas cuantizadas frente a las float32 del modelo original, con resultados documentados de coincidencia en 14 de 16 prompts en Linux.
-- Aplicaciones de respuesta ultra-corta: escenarios donde basta una frase genérica, como un chatbot de pruebas de humo o un placeholder en una interfaz de usuario en desarrollo.
-- Educación sobre arquitecturas transformer pequeñas: el modelo y su proceso de conversión ilustran el ciclo completo desde el entrenamiento hasta el despliegue móvil con cuantización.
-- Validación de delegados GPU en Android: la model card documenta que el delegado GPU procesó los 503 nodos de `prefill_128` y los 482 nodos de `decode`, lo que lo convierte en una prueba útil para verificar la aceleración por GPU en dispositivos concretos.
-- No es adecuado para atención al cliente real, generación de código en producción ni tareas que requieran precisión factual, dado el bajo presupuesto de entrenamiento del modelo base.
+- Prototipado de pipelines LiteRT-LM: sirve como modelo de referencia de baja huella (127,8 MB) para validar que la herramienta `litert_lm_main`, la API Python `litert-lm-api` y los delegates CPU/GPU funcionan en un dispositivo antes de desplegar modelos mayores.
+- Asistente de respuestas cortas en movil Android: con 44,68 tokens/s de decodificacion en la CPU de un Galaxy S26, es viable para respuestas de una frase en escenarios de bajo consumo, siempre que la exactitud no sea critica.
+- Test de regresion de cuantizacion: el autor publica un metodo reproducible (16 prompts, comparacion de texto y de tokens frente a float32) que puede reutilizarse para certificar futuras conversiones int8 de otros modelos pequenos.
+- Generacion de texto en portatiles sin GPU dedicada: se ejecuta en CPU de Apple Silicon y de Intel Xeon/Core Ultra con 128 tokens maximos por respuesta, dentro de un consumo de memoria de cientos de megabytes.
+- Ejemplo docente de despliegue edge: demuestra el ciclo completo descarga, cuantizacion, empaquetado `.litertlm` y ejecucion en terminal en un solo archivo.
+- Base para fine-tuning experimental en dominios de frases cortas: al tener 123M de parametros y licencia Apache 2.0, puede ajustarse con datos propios para tareas de respuesta breve, aunque el modelo base parte de un presupuesto de entrenamiento limitado.
+- Pruebas de backend GPU en Android: el GPU delegate de LiteRT-LM v0.19.0 procesa los 503 nodos de `prefill_128` y los 482 nodos de `decode` en este archivo, lo que lo convierte en un caso de prueba de correctitud del delegate.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos numericos son de fidelidad y velocidad:
 
-La model card proporciona datos de velocidad de inferencia en CPU de dispositivos móviles:
-
-| Dispositivo | Runtime | Prefill | Decode |
-|---|---|---|---|
-| Pixel 8a, CPU | LiteRT-LM v0.19.0 | 166 tokens, 197,06 tokens/s | 63 tokens, 31,23 tokens/s |
-| Galaxy S26, CPU | LiteRT-LM v0.19.0 | 166 tokens, 750,53 tokens/s | 63 tokens, 44,68 tokens/s |
-
-En cuanto a fidelidad respecto al modelo original en float32, la model card documenta que en Linux (Intel Core Ultra 9 386H y Xeon Platinum 8488C) coincidieron 14 de 16 respuestas en cada una de tres ejecuciones en procesos nuevos. En Pixel 8a y Galaxy S26 coincidieron 3 de 4 prompts en CPU y 1 de 4 en GPU. Las discrepancias se localizaron en tokens generados concretos (posición 8 para "neighbor" y "map", posición 24 para "rain"), donde la respuesta cuantizada eligió el segundo token mejor puntuado del modelo float32, con diferencias de logit de 0,038, 0,130 y 0,115 respectivamente.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Prueba | Entorno | Resultado |
+|---|---|---|
+| Fidelidad vs float32 (16 prompts) | Linux, Intel Core Ultra 9 386H, `litert-lm-api` 0.18.0, 3 procesos | 14/16 coincidencias en cada proceso ("neighbor" y "rain" difieren) |
+| Fidelidad vs float32 (16 prompts) | Linux, Intel Xeon Platinum 8488C, `litert-lm-api` 0.18.0, 3 procesos | 14/16 coincidencias ("map" y "rain" difieren) |
+| Fidelidad vs float32 (4 prompts) | Pixel 8a y Galaxy S26, CPU, LiteRT-LM v0.19.0 | 3/4 coincidencias; 4/4 frente a la salida de Mac CPU |
+| Fidelidad vs float32 (1 prompt, "map") | Pixel 8a y Galaxy S26, GPU, LiteRT-LM v0.19.0 | Coincidencia exacta con float32 |
+| Velocidad | Galaxy S26, CPU, `litert_lm_main`, 2026-12-08 | Prefill: 166 tokens a 750,53 tokens/s; decodificacion: 63 tokens a 44,68 tokens/s |
 
 ## Requisitos de hardware
-
-- VRAM estimada: al ser un modelo de 123 M de parámetros cuantizado a int8, el archivo pesa 127,8 MB; la inferencia en CPU no requiere VRAM dedicada.
-- GPU recomendadas: no se especifican; la model card solo documenta ejecución en CPU de Pixel 8a, Galaxy S26, Apple Silicon y procesadores Intel, además de una prueba en la GPU de los dos teléfonos.
-- Cabe en cualquier dispositivo de consumo: teléfonos Android, Macs con Apple Silicon y equipos Linux x86-64.
-- Opciones de despliegue: LiteRT-LM v0.19.0 (`litert_lm_main` y `litert-lm-api` 0.18.0 en Python). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 166 tokens a 197-750 tokens/s y decode de 63 tokens a 31-44 tokens/s en CPU móvil, según la tabla anterior.
-- No probado: NPU, iPhone y GPU de otros dispositivos.
+- VRAM/RAM estimada: el archivo pesa 127,8 MB; en CPU se usa memoria del sistema, y en GPU el delegate necesita asignar los pesos int8 y las activaciones float32 (no se publica el pico de memoria).
+- GPU recomendadas: no se documentan modelos de GPU de escritorio; solo se verifico el GPU delegate en Pixel 8a y Galaxy S26 con LiteRT-LM v0.19.0.
+- Cabe en cualquier GPU consumer por tamano, aunque no hay validacion publicada en RTX, A100 ni H100.
+- Opciones de despliegue documentadas: `litert_lm_main` v0.19.0 (macOS ARM64, Linux, Android) y la API Python `litert-lm-api` 0.18.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 750,53 tokens/s de prefill y 44,68 tokens/s de decodificacion en CPU de Galaxy S26; sin datos de GPU, NPU ni iPhone (no probados).
 
 ## Comparativa con modelos similares
+No se dispone en la informacion proporcionada de rendimiento comparable con otros modelos de 123M cuantizados a int8 en LiteRT-LM ni del modelo base en benchmarks estandar. La unica referencia interna es la version anterior del propio archivo:
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| compose1-LiteRT-LM (este) | 123 M | 512 (original); 4096 por defecto en LiteRT-LM | Apache 2.0 | `.litertlm` int8 | Hugging Face |
-| opencompose/compose1 | 123 M | 512 | Apache 2.0 | safetensors (float32) | Hugging Face |
-| Modelos pequeños tipo Llama 3.2 1B | 1.240 M | 128 K | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
-
-La comparación con alternativas de la misma categoría (modelos on-device de menos de 500 M de parámetros) no está disponible en la información proporcionada. El modelo base compose1 es la referencia directa más fiable, ya que este archivo es una conversión cuantizada del mismo.
+| Version | Tamanos | Fidelidad | Backend GPU | Licencia |
+|---|---|---|---|---|
+| Compose1 — LiteRT-LM (`dynamic_wi8_afp32`) | 127.819.312 bytes | 14/16 en Linux x86; 3/4 en Android CPU | Funciona en Pixel 8a y Galaxy S26 | Apache 2.0 |
+| `compose1_weight-only-int8.litertlm` (descartado) | no disponible | 16/16 en Linux | Segmentation fault en Pixel 8a | Apache 2.0 |
+| opencompose/compose1 (float32 original) | no disponible | Referencia | No aplica | Apache 2.0 (heredada) |
 
 ## Limitaciones y advertencias
-
-- Precisión factual baja: el modelo base se entrenó con un presupuesto de tokens reducido y la model card original advierte que sus respuestas son fluidas pero frecuentemente inexactas.
-- Contexto limitado: el modelo original tiene 512 tokens de contexto; aunque LiteRT-LM fija 4096 por defecto, no se ha verificado el comportamiento cerca o por encima de 512 tokens. Si la runtime devuelve `RESOURCE_EXHAUSTED`, hay que acortar la entrada.
-- Multi-turno no probado: la model card indica que no se ha evaluado el chat multi-turno, la NPU, el iPhone ni la GPU de otros dispositivos. En una prueba con otro modelo pequeño y LiteRT-LM 0.19.1, dos mensajes cortos fallaron en la misma conversación tras un error de contexto.
-- Riesgo de alucinación: elevado, coherente con el tamaño y el entrenamiento del modelo base.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero la calidad del modelo hace desaconsejable su uso en producción sin evaluación previa.
-- Fidelidad de la cuantización: aunque la mayoría de respuestas coinciden con float32, se han documentado divergencias en tokens concretos; no debe asumirse equivalencia exacta con el modelo original.
+- El modelo base es diminuto y entrenado con un presupuesto de tokens reducido: las respuestas son fluidas pero frecuentemente inexactas, como demuestra la respuesta de ejemplo sobre mapas que repite la palabra "transportation" tres veces.
+- El contexto real del modelo es de 512 tokens; los 4.096 configurados en LiteRT-LM son un valor por defecto no validado. El comportamiento cerca o por encima de 512 tokens de contexto total no se ha comprobado.
+- Si LiteRT-LM devuelve `RESOURCE_EXHAUSTED`, hay que acortar el prompt o abrir una conversacion nueva; con LiteRT-LM 0.19.1 y otro modelo pequeno, dos mensajes cortos en la misma conversacion fallaron tras ese error.
+- No probado: chat multi-turno, NPU, iPhone y GPU de otros dispositivos.
+- Sesgos conocidos: no disponible; no se publica analisis de sesgos ni composicion del dataset.
+- Riesgo de alucinacion: alto, por el tamano del modelo y el escaso presupuesto de entrenamiento; no usar en tareas donde la exactitud factual sea critica.
+- Idiomas: no disponible; las pruebas solo cubren prompts en ingles.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base puede arrastrar condiciones propias; conviene verificar la ficha de opencompose/compose1 para el derivado.
+- La ficha no documenta el entorno de conversion de forma completa y las velocidades estan en fase de ajuste segun el autor.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/compose1-LiteRT-LM
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/compose1-LiteRT-LM
 - Modelo base: https://huggingface.co/opencompose/compose1
-- Revisión del modelo base usada en la conversión: https://huggingface.co/opencompose/compose1/tree/032fbc447375c6024f6ed4b9060d219dc00986d5
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Revision del modelo base usada: https://huggingface.co/opencompose/compose1/tree/032fbc447375c6024f6ed4b9060d219dc00986d5
+- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
 - Release v0.19.0 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.19.0/litert_lm_main.macos_arm64

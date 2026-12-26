@@ -5,7 +5,7 @@
   "author": "imprintlabs",
   "url": "https://huggingface.co/imprintlabs/Qwen4-35B-A3B-MLX-Imprint-4bit",
   "created_at": "2026-12-25T16:25:48.000Z",
-  "updated_at": "2026-12-25T16:33:34.000Z",
+  "updated_at": "2026-12-26T03:23:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

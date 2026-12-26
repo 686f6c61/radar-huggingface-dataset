@@ -2,99 +2,101 @@
 
 ## Resumen
 
-BX-Gemma-4-31B-it-Uncensored-NVFP4-VTQ es una cuantizacion nativa en formato GGUF del modelo Gemma 4 31B IT en su variante "uncensored/heretic" (llmfan46/gemma-4-31B-it-uncensored-heretic-v1), publicada por el usuario karwin7664 bajo la libreria BlackwellXceed-Dense (`bxd`). El modelo conserva la arquitectura densa de Gemma 4 con aproximadamente 30.700 millones de parametros, pero redistribuye los pesos en precision FP4 (NVFP4, formato E2M1) y en una variante hibrida NVFP4+VTQ disenada para caber en GPUs consumer de 16 GB.
+BX-Gemma-4-31B-it-Uncensored-NVFP4-VTQ es una version cuantizada en formato GGUF nativo para BlackwellXceed-Dense (`bxd`) del modelo llmfan46/gemma-4-31B-it-uncensored-heretic-v1, una variante "heretic" (sin censura) de Gemma 4 31B IT. Lo publica el usuario karwin7664 y esta orientado a inferencia en GPU NVIDIA Blackwell con cuantizacion NVFP4 (FP4 E2M1) y VTQ, junto con un drafter de decodificacion especulativa DFlash empaquetado. El peso completo declarado en los metadatos del Hub es de 30.697.345.751 parametros (aproximadamente 31B), en una arquitectura densa segun los tags del repositorio.
 
-El objetivo principal es permitir la inferencia completa en VRAM de un modelo de 31B en hardware Blackwell (RTX 5070 Ti, 5080 y 5090), algo inviable con cuantizaciones convencionales de 8 o 4 bits sin perdida adicional. Para ello el repo incluye tambien dos drafters de decodificacion especulativa (DFlash, 5 capas, bloque 16) en NVFP4 y VTQ_T4, que aceleran la generacion sin alterar la distribucion de salida.
+El problema que resuelve es doble: por un lado ofrece una variante sin filtros de contenido de un modelo de 31B; por otro, proporciona pesos pre-cuantizados en precision NVFP4 y variantes hibridas que caben en GPU de consumo de 16 GB (RTX 5070 Ti / 5080) y en RTX 5090 de 32 GB, con un drafter DFlash incluido para acelerar la generacion mediante decodificacion especulativa. Es relevante ahora porque el ecosistema de quantizers y runtimes propietarios (CUDAXceed, BlackwellXceed-Dense, VTQ) permite ejecutar modelos de ~31B en FP4 nativo sin pasar por el stack habitual de llama.cpp o vLLM.
 
-Su relevancia actual radica en que combina tres tendencias: cuantizacion nativa FP4 para sm_120a, decodificacion especulativa empaquetada y una variante sin censura del modelo base. El repo ocupa 34 GB e incluye checksums SHA256 para verificar integridad en GPU fisica.
+El repositorio ocupa 34,0 GB e incluye cuatro artefactos GGUF: el modelo principal en NVFP4 (16,10 GiB), una variante hibrida Win16G (13,98 GiB), y dos drafters DFlash de 5 capas (824 MiB en NVFP4 y 756 MiB en VTQ_T4). El pipeline no esta declarado y la libreria asociada es `blackwellxceed-dense`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4), con drafter especulativo DFlash de 5 capas |
-| Parametros totales | 30.697.345.751 (~30,7 B) |
+| Arquitectura | Transformer densa (tag `blackwellxceed-dense`, "Dense") sobre Gemma 4 31B IT |
+| Parametros totales | 30.697.345.751 (segun metadatos del Hub) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de arranque (`--ctx 32768`); el modelo base puede soportar mas, no confirmado en la informacion disponible |
-| Tipos de cuantizacion | NVFP4 nativo (FP4 E2M1); hibrido Win16G NVFP4 + VTQ_T3P5 para LocFFN; DFlash en NVFP4 y VTQ_T4 |
-| Idiomas soportados | No disponibles en metadatos; la model card menciona verificacion en ingles y coreano (EN + KO) |
+| Longitud de contexto | No disponible (el ejemplo de arranque usa `--ctx 32768`, no se declara maximo oficial) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1) nativo; hibrido NVFP4 + VTQ_T3P5; VTQ_T4 para el drafter |
+| Idiomas soportados | No disponibles (la model card menciona verificacion en ingles y coreano) |
 | Licencia | gemma |
-| Formato de pesos | GGUF (cuantizacion nativa BlackwellXceed-Dense) |
+| Formato de pesos | GGUF (familia GGUF v3 de VTQ) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 31B IT en su version "uncensored/heretic", es decir, un fine-tuning del Gemma 4 instruct que elimina o reduce los mecanismos de rechazo del modelo original. La arquitectura es un transformer denso estandar de la familia Gemma 4, sin mezcla de expertos. Sobre esa base, karwin7664 aplica una cuantizacion nativa en FP4 (NVFP4) orientada a las unidades tensor de Blackwell (sm_120a), y produce dos variantes: una completa en NVFP4 (16,10 GiB) y otra hibrida Win16G (13,98 GiB) que mantiene NVFP4 en atencion, FFN global y cabeza de salida, y aplica VTQ_T3P5 en las capas FFN locales para reducir huella.
+La arquitectura base corresponde a Gemma 4 31B IT, un transformer denso de aproximadamente 31.000 millones de parametros, segun los metadatos y el tag `blackwellxceed-dense`. Este repositorio no reentrena el modelo: convierte los pesos del modelo base llmfan46/gemma-4-31B-it-uncensored-heretic-v1, a su vez una variante "uncensored / heretic" de Gemma 4 31B IT, a formatos GGUF cuantizados en NVFP4 y VTQ (lattice/vector, calibracion-free, GGUF v3). No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO del modelo base.
 
-El repo empaqueta ademas un drafter de decodificacion especulativa DFlash de 5 capas con bloque de 16 tokens, disponible en NVFP4 (824 MiB) y VTQ_T4 (756 MiB). La model card reporta que todos los artefactos fueron verificados extremo a extremo en GPU fisica, incluyendo generacion coherente en ingles y coreano y verificacion sin perdida de la decodificacion especulativa, con checksums en `SHA256SUMS.txt`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el fine-tuning heretic.
+La innovacion tecnica principal es la combinacion de cuantizacion NVFP4 nativa con decodificacion especulativa: el repositorio incluye un drafter DFlash de 5 capas (z-lab/gemma-4-31B-it-DFlash) en dos sabores (NVFP4 y VTQ_T4), con bloque B=16. La model card reporta una aceptacion E[tau] de 8,79 en codigo y 13,42 en structura, verificada en V100, y una verificacion sin perdida ("lossless speculative verification") en GPU fisica. Las variantes hileras `win16g` usan NVFP4 para atencion, GlobalFFN y cabeza, y VTQ_T3P5 para el LocFFN, lo que permite cargar todo en 13,98 GiB.
 
 ## Capacidades
 
-- Generacion de texto en ingles y coreano verificado; otros idiomas no confirmados.
-- Razonamiento y generacion de codigo como modelo instruct de la familia Gemma 4.
-- Decodificacion especulativa integrada mediante el drafter DFlash (5 capas, bloque 16), con verificacion sin perdida.
-- Comportamiento "uncensored": menor tasa de rechazos en consultas que el modelo base filtraria.
-- Inferencia nativa en FP4 sobre GPUs Blackwell (sm_120a).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de cuantizacion hibrida NVFP4 + VTQ para GPUs de 16 GB.
-- No se documenta en la informacion disponible soporte explicito de tool calling, vision, audio ni modo thinking.
+- Generacion de texto en modelos densos de ~31B, con la capacidad general de la familia Gemma 4 IT.
+- Modelo ajustado en modo instruccion (tag `-it`), orientado a seguir instrucciones.
+- Variante "uncensored / heretic": los pesos base estan modificados para reducir rechazos por contenido.
+- Decodificacion especulativa soportada con drafter DFlash empaquetado (5 capas, bloque 16) para reducir latencia.
+- Verificacion de coherencia en ingles y coreano segun la model card; no se declara una lista oficial de idiomas.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling ni modo de razonamiento explicito (etiquetas think). La model card cita "coherent EN + KO generation" como prueba, no como lista de capacidades.
 
 ## Casos de uso
 
-- Despliegue local en RTX 5090 32 GB: la variante NVFP4 completa (16,10 GiB) cabe en VRAM junto con el drafter DFlash y 64K de KV cache, permitiendo servir un modelo de 31B con contexto largo en una unica GPU consumer.
-- Despliegue en RTX 5070 Ti o 5080 de 16 GB: la variante Win16G NVFP4-VTQ (13,98 GiB) cabe completa en VRAM con el drafter DFlash, habilitando inferencia de 31B en GPUs de gama alta consumer bajo Windows/WDDM.
-- Generacion de codigo asistida con baja latencia: el drafter DFlash con bloque 16 y E[tau] reportado de 8,79 en codigo reduce el numero de pasos de verificacion, adecuado para autocompletado o agentes de codigo en local.
-- Salida estructurada (JSON, esquemas): el drafter reporta E[tau] de 13,42 en tareas estructuradas, lo que lo hace util para pipelines de extraccion y validacion de datos.
-- Investigacion sobre cuantizacion FP4 y decodificacion especulativa: el repo sirve como referencia reproducible con checksums para evaluar perdida de calidad de NVFP4 y VTQ en un modelo de 31B.
-- Aplicaciones que requieren menor tasa de rechazo: la variante heretic es adecuada para escenarios de investigacion o contenido creativo donde la censura del modelo instruct original resulta limitante, siempre dentro del marco de la licencia Gemma.
-- Servicio local de chat multi-turno en ingles y coreano: el contexto de 32K configurado permite conversaciones largas con el drafter activo para mejorar throughput.
+- Inferencia local en GPU de consumo de 16 GB: la variante `win16g_nvfp4_vtq` de 13,98 GiB permite cargar completamente el modelo en una RTX 5070 Ti o RTX 5080 de 16 GB y ejecutar generacion con decodificacion especulativa sin offload a RAM.
+- Generacion en RTX 5090 de 32 GB: la variante principal NVFP4 de 16,10 GiB deja margen para KV cache de 64K y el drafter DFlash, segun la tabla de "Recommended GPU Fit" de la model card.
+- Aceleracion de despliegue en entornos BlackwellXceed: con el comando `bxd serve --model ... --drafter ... --ctx 32768` se sirve el modelo en puerto 8080 con drafter DFlash; el objetivo declarado es E[tau] de 8,79 en codigo y 13,42 en tareas estructuradas.
+- Aplicaciones que requieren respuestas sin filtros de contenido: el origen "uncensored / heretic" apunta a escenarios de generacion creativa, investigacion sobre safety o simulaciones donde los rechazos por contenido no son deseables (con las advertencias legales de la seccion siguiente).
+- Inferencia multilingue limitada en ingles y coreano: la model card reporta pruebas de generacion coherente en ambos idiomas; puede usarse en asistentes para esos idiomas, aunque no se declara soporte oficial de idiomas.
+- Evaluacion comparativa de cuantizaciones: el repositorio expone cuatro artefactos con tamaños distintos (16,10 GiB, 13,98 GiB, 824 MiB, 756 MiB) que permiten medir el impacto de NVFP4 frente a hibrdos NVFP4+VTQ y de drafters NVFP4 frente a VTQ_T4 en coherencia y throughput.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de benchmarks en silicio real (suite `sparkDash` EN y `sparkDash-KO`, best-of-3) pero los valores de throughput aparecen como marcadores descriptivos en lugar de cifras numericas concretas. Los unicos datos numericos verificables son los de aceptacion del drafter:
+| Configuracion | Conjunto de prompt | Temp | Throughput (tok/s) | E[tau] / Notas |
+|---|---|---|---|---|
+| Blackwell sm_120a (NVFP4 + Win16G NVFP4-VTQ + DFlash) | Full-VRAM RTX 5070 Ti 16G / 5080 16G / 5090 32G | 0,0 / 0,7 | No se da cifra numerica ("Full-VRAM Native FP4 + VTQ") | Target E[tau]=8,79 (code) / 13,42 (struct) verificado en V100 |
+| DFlash 5L B=16 | sparkDash EN y sparkDash-KO | 0,0 / 0,7 | No disponible | Mejor de 3; la casilla de throughput no presenta valor numerico en la model card |
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| E[tau] en codigo | 8,79 | Verificado en V100, drafter DFlash |
-| E[tau] en tareas estructuradas | 13,42 | Verificado en V100, drafter DFlash |
-| Throughput (tok/s) | No disponible como cifra numerica | La tabla original usa etiquetas descriptivas, no valores |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las unicas metricas reportadas son la aceptacion media de la decodificacion especulativa (E[tau]) por tipo de tarea y la verificacion de coherencia end-to-end en ingles y coreano. No hay cifras numericas de throughput en la tabla de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,10 GiB para la variante NVFP4 completa; 13,98 GiB para la variante Win16G NVFP4-VTQ; 824 MiB (NVFP4) o 756 MiB (VTQ_T4) adicionales para el drafter DFlash.
-- GPU recomendadas: RTX 5090 32 GB para la variante completa con 64K de KV cache; RTX 5070 Ti 16 GB o RTX 5080 16 GB para la variante Win16G.
-- Cabe en GPU consumer: si, en GPUs Blackwell de 16 GB o mas (RTX 5070 Ti, 5080, 5090). No es compatible con arquitecturas anteriores a Blackwell para el camino NVFP4 nativo.
-- Opciones de despliegue: servidor `bxd` (BlackwellXceed-Dense); el formato es GGUF, por lo que en principio puede cargarse con runtimes GGUF compatibles, aunque la cuantizacion NVFP4 nativa requiere soporte Blackwell.
-- Latencia y throughput estimados: no se proporcionan cifras numericas de tok/s; solo los valores E[tau] del drafter (8,79 en codigo, 13,42 en estructurado).
-- Comando de arranque de referencia: `bxd serve --model gemma4_31b_it_uncensored_win16g_nvfp4_vtq.gguf --drafter gemma4_31b_it_dflash_nvfp4.gguf --ctx 32768 --port 8080`.
+- VRAM estimada: la variante principal NVFP4 pesa 16,10 GiB en disco, por lo que requiere mas de 16 GB de VRAM para cargarse completa con KV cache; la variante hibrida Win16G baja a 13,98 GiB y es la indicada para GPU de 16 GB. Los drafters anaden 824 MiB (NVFP4) o 756 MiB (VTQ_T4).
+- GPU recomendadas segun la model card: RTX 5090 32 GB (variante principal + DFlash + 64K KV); RTX 5070 Ti 16 GB o RTX 5080 16 GB (variante Win16G + DFlash).
+- Soporte de familias: Blackwell (`sm_120a/121a`) mediante BlackwellXceed-Dense; Ada Lovelace (`sm_89`, RTX 40, L40S, RTX 6000 Ada) mediante AdaXceed-Dense usando puente `NVFP4 -> FP8` QMMA; Blackwell B200 (`sm_100a`) y DGX Spark en BlackwellXceed; rango general `sm_61..sm_121a` en CUDAXceed.
+- Cabe en GPU de consumo: si, en RTX 5070 Ti / RTX 5080 (16 GB) con la variante hibrida y en RTX 5090 (32 GB) con la variante principal.
+- Opciones de despliegue: el repositorio esta pensado para `bxd` (BlackwellXceed-Dense) y forks de CUDAXceed (BlackwellXceed, AdaXceed, AdaXceed-Dense). No se declara compatibilidad con vLLM, llama.cpp, Ollama o TGI; el unico comando documentado es `bxd serve --model ... --drafter ... --ctx 32768 --port 8080`.
+- Latencia y throughput: no hay cifras numericas publicadas; la model card reporta E[tau] medio de 8,79 en codigo y 13,42 en tareas estructuradas como proxy de la aceleracion por decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Rendimiento publicado |
 |---|---|---|---|---|---|
-| BX-Gemma-4-31B-it-Uncensored-NVFP4-VTQ | ~30,7 B | 32K (configurado) | NVFP4 / NVFP4+VTQ | gemma | Hugging Face, 1.699 descargas |
-| llmfan46/gemma-4-31B-it-uncensored-heretic-v1 (base) | ~30,7 B | No disponible | Pesos sin cuantizar | gemma | Hugging Face |
-| z-lab/gemma-4-31B-it-DFlash (drafter) | 5 capas | No disponible | NVFP4 / VTQ_T4 | No disponible | Hugging Face |
-| Gemma 4 31B IT (oficial) | ~30,7 B | No disponible | Multiples | gemma | Hugging Face |
+| BX-Gemma-4-31B-it-Uncensored-NVFP4-VTQ (este) | 30,7B (denso) | No disponible (ejemplo con 32K) | GGUF NVFP4 y VTQ; drafter DFlash | gemma | Solo E[tau] 8,79 / 13,42; sin benchmarks academicos |
+| llmfan46/gemma-4-31B-it-uncensored-heretic-v1 (modelo base) | No disponible en la informacion | No disponible | No disponible | gemma (presumible por herencia) | No disponible |
+| z-lab/gemma-4-31B-it-DFlash (drafter) | 5 capas, B=16 | No aplica | NVFP4 / VTQ_T4 | No disponible | Es el drafter usado por este repo |
 
-La comparativa se limita a variantes del mismo modelo base y su drafter, ya que no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
+No se dispone en la informacion proporcionada de otros modelos comparables de la misma categoria (Gemma 4 31B IT cuantizado en FP4 o variantes uncensored de tamano equivalente); por tanto, la comparativa queda limitada a la relacion con su modelo base y su drafter. No disponible para datos de rendimiento de terceros.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored/heretic" reduce los mecanismos de rechazo del modelo original, lo que aumenta el riesgo de generar contenido inapropiado o danoso; no es adecuada para despliegues en produccion orientados al publico general sin filtros adicionales.
-- Riesgo de alucinacion propio de un modelo de 31B denso; la cuantizacion FP4 puede amplificarlo ligeramente respecto al modelo en precision completa, aunque la model card no reporta metricas de degradacion.
-- La cuantizacion NVFP4 nativa requiere GPUs Blackwell (sm_120a); en hardware anterior el modelo no es utilizable por esta via.
-- La licencia Gemma impone restricciones de uso comercial y de redistribucion que deben revisarse antes de cualquier despliegue.
-- El contexto configurado en el ejemplo es de 32.768 tokens; no se confirma en la informacion disponible si el modelo soporta ventanas mayores.
-- Los idiomas verificados son ingles y coreano; el rendimiento en castellano u otros idiomas no esta documentado.
-- La model card mezcla ingles y coreano y contiene secciones en coreano no traducidas; parte de la documentacion tecnica puede resultar opaca.
-- El repo tiene 0 likes y 1.699 descargas, lo que indica una adopcion limitada y poca validacion comunitaria.
-- No se documenta soporte de tool calling, vision ni modo thinking, por lo que no debe asumirse su disponibilidad.
+- La variante "uncensored / heretic" elimina o reduce filtros de rechazo por contenido; el autor no documenta evaluaciones de seguridad, por lo que el modelo puede generar contenido sensible o inapropiado y su uso en produccion expone a riesgos reputacionales y legales.
+- La licencia `gemma` impone las condiciones de uso de Gemma (Gemma Terms of Use), que incluyen restricciones de uso comercial, obligaciones de aviso y politicas de uso prohibido; conviene revisar el texto completo antes de desplegar.
+- No hay benchmarks academicos publicados (MMLU, HumanEval, GSM8K); no se puede cuantificar el impacto de la cuantizacion NVFP4/VTQ ni del ajuste "heretic" sobre la calidad respecto al base.
+- La cuantizacion NVFP4 (FP4 E2M1) introduce ruido numerico; las variantes hibridas con VTQ_T3P5 en LocFFN son aun mas agresivas, con el consiguiente riesgo de degradacion adicional no medida.
+- Soporte de idiomas no declarado oficialmente; solo hay pruebas de coherencia en ingles y coreano, sin datos para espanol u otros idiomas.
+- Longitud de contexto maxima no declarada; el ejemplo usa 32K, pero no se confirma si es el limite nativo.
+- El runtime asociado (bxd / CUDAXceed) es un ecosistema especifico con forks por arquitectura de GPU; no se declara compatibilidad con llama.cpp, vLLM u Ollama, lo que limita la portabilidad.
+- El modelo depende del pub publicador del repositorio y del ecosistema CUDAXceed; conviene verificar los checksums (`SHA256SUMS.txt`) antes de ejecutar en produccion.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; al ser un modelo denso de 31B usado en modo chat, mantiene los riesgos habituales de generacion no verificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/BX-Gemma-4-31B-it-Uncensored-NVFP4-VTQ
-- Modelo base (uncensored heretic): https://huggingface.co/llmfan46/gemma-4-31B-it-uncensored-heretic-v1
+- Repositorio en Hugging Face: https://huggingface.co/karwin7664/BX-Gemma-4-31B-it-Uncensored-NVFP4-VTQ
+- Modelo base: https://huggingface.co/llmfan46/gemma-4-31B-it-uncensored-heretic-v1
 - Drafter DFlash: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
-- Repositorio BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- VTQ (herramienta de cuantizacion): https://github.com/wjsghk7664/VTQ
+- Simulador de setup GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (@CudaXceed): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664

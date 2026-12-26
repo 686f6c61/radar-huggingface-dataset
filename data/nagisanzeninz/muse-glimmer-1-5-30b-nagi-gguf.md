@@ -2,105 +2,117 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Nagi-GGUF es una cuantizacion GGUF en formato IQ3_XXS (3.196 BPW, 10,3772 GiB) del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario nagisanzeninz dentro del estudio abierto SHq-OPKL sobre cuantizacion con imatrix. El modelo base es un transformer denso de aproximadamente 27,85 mil millones de parametros, orientado a generacion de texto, razonamiento y ajuste estricto a esquemas JSON.
+Muse-Glimmer-1.5-30B-Nagi-IQ2_XXS es una cuantizacion GGUF de 2 bits del modelo instructivo Meta-AI/Muse-Glimmer-1.5-30B-Instruct, publicada por el usuario nagisanzeninz (proyecto nagi-quant). Su objetivo es ofrecer una version de un modelo de ~30B parametros que ocupa menos de 10 GiB en disco, de modo que pueda ejecutarse en GPU de consumo de 12 GB de VRAM o en equipos Apple Silicon de 16 GB de memoria unificada sin kernels personalizados ni parches de llama.cpp.
 
-La aportacion principal de esta release no es el modelo en si, sino el metodo de calibracion: en lugar de usar texto web off-policy (FineWeb) para construir la matriz de importancia de llama-imatrix, emplea un 50/50 de self-rollouts on-policy generados por el propio modelo BF16 en dominios de entrenamiento disjuntos. El resultado, a tamano de fichero identico byte a byte, es una mejora de +0,80 puntos porcentuales en MATH-500 (74,80% a 75,60%) y un 100% de cumplimiento estricto de esquema JSON (200/200), con una tasa de bucle 16-gram x5 del 0,43%.
+La cuantizacion emplea el esquema IQ2_XXS con calibracion mediante matriz de importancia (imatrix) y el metodo propietario "Nagi", orientado a preservar el rendimiento en razonamiento matematico, STEM y generacion de codigo. El autor publica comparativas emparejadas frente a Unsloth UD-IQ2_XXS en MMLU-Pro STEM, MATH-500, HumanEval y JSON estricto, con pequenas ventajas en agregados de n=3 y mejor fidelidad KL respecto al modelo BF16 de referencia.
 
-Es relevante ahora porque demuestra que la calibracion on-policy de imatrix mejora el rendimiento de cuantizaciones agresivas de 3 bits sin cambiar el formato GGUF ni el tamano del fichero, y porque el resultado cabe en una GPU consumer de 12 GB gracias a la cache KV compacta de Glimmer (GQA con 2 cabezas KV).
+Su relevancia actual radica en la combinacion de tamano (< 10 GiB), compatibilidad con llama.cpp sin modificaciones y preservacion de capacidades de razonamiento en un regimen de cuantizacion extremo, lo que permite desplegar un modelo de clase 30B en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Muse-Glimmer-1.5-30B; GQA con 2 cabezas KV) |
-| Parametros totales | 27.854.794.240 (27,85B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de despliegue usa -c 8192 |
-| Tipos de cuantizacion | IQ3_XXS (3.196 BPW); desglose interno: IQ3_XXS 7,897 GiB, IQ3_S 1,105 GiB, Q5_K 0,861 GiB, IQ2_S 0,449 GiB, Q4_K 0,046 GiB, F32 0,005 GiB |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), 10,3772 GiB / 11.142.406.176 bytes |
+| Arquitectura | no disponible (modelo base de tipo transformer, segun metadatos del Hub; detalles no publicados en la model card) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub; el nombre comercial indica 30B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; los ejemplos de uso emplean ctx_size=10240 |
+| Tipos de cuantizacion | IQ2_XXS (2 bits, con imatrix, metodo Nagi E19); file_type=19 en GGUF |
+| Idiomas soportados | no disponible |
+| Licencia | other (licencia no estandar; consultar terminos del modelo base) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluido en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27,85B parametros con atencion GQA de solo 2 cabezas KV, lo que reduce de forma notable el tamano de la cache KV y permite servir el modelo en 12 GB de VRAM incluso con contexto de 8192 tokens. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles.
+La model card no documenta la arquitectura interna del modelo base Meta-AI/Muse-Glimmer-1.5-30B-Instruct ni su proceso de entrenamiento (datos, numero de tokens, RLHF/DPO). La informacion disponible se centra en el proceso de cuantizacion: un esquema IQ2_XXS de 2 bits con matriz de importancia (imatrix), calibrado sobre documentos verificados sin fuga respecto a los conjuntos de evaluacion (comprobacion exacta, de subcadena de 48 caracteres y de 12-gramas tras tokenizacion frente a 14.215 items de evaluacion).
 
-La innovacion tecnica de esta release es la calibracion de llama-imatrix: se generaron 96 self-rollouts del modelo BF16 (27.247 tokens) exclusivamente desde fuentes de train disjuntas (openai/gsm8k:train, MATH-lighteval:train, mbpp:train, yahma/alpaca-cleaned), con verificacion programatica de 0 solapamientos normalizados frente a GSM8K-test (1.319), MATH-500-test (500) y 200 plantillas de Strict JSON. Esa matriz se mezclo 50/50 con la calibracion estandar y se aplico con un presupuesto identico (--chunks 64 -c 512) al control FineWeb. El estudio reporta que la mejora escala de forma consistente en modelos densos de 1,7B, 8B y 30B, y analiza la frontera entre modelos densos y MoE dispersos de 128 expertos.
+El resultado ocupa 9,9983 GiB (10.735.628.064 bytes), ligeramente por debajo del umbral de 10 GiB. El autor menciona "Pillars" y "Theorems" en Lean 4 como parte de su metodologia de verificacion formal, y publica comparativas de fidelidad KL respecto al modelo BF16 en canales de "held-out teacher", incluyendo dominios OOD (FineWeb) y canales de tokens de control de formato "Harmony" (identificadores >= 200000). No se detallan innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline text-generation, tag conversational).
-- Razonamiento con esfuerzo ajustable mediante el parametro reasoning_effort (valores low, medium, high, xhigh) en la plantilla de chat.
-- Razonamiento matematico: 75,60% en MATH-500 y 97,04% en GSM8K con la cuantizacion IQ3_XXS y reasoning_effort=low.
-- Generacion de codigo y resolucion de problemas de programacion (el conjunto de calibracion incluye mbpp:train).
-- Cumplimiento estricto de esquemas JSON: 100,0% (200/200) en la evaluacion Strict JSON.
-- Capacidad de seguir instrucciones en formato conversacional.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; los idiomas soportados no se especifican.
-- Capacidades de vision o audio: no disponibles; el modelo es solo de texto.
+- Generacion de texto conversacional en formato chat con plantilla Jinja de estilo Harmony.
+- Razonamiento matematico: MATH-500 con 97,38% avg@3 y 98,78% maj@3 en la evaluacion del autor.
+- Razonamiento STEM: MMLU-Pro STEM con 90,62% avg@3 y 91,71% pass@1.
+- Generacion de codigo: HumanEval con 98,58% avg@3 y 98,17% pass@1.
+- Salida estructurada: 100% en Strict JSON Schema (200 casos, n=1).
+- Modo de razonamiento configurable mediante el parametro reasoning_effort (los ejemplos usan "low").
+- No se documenta soporte de tool calling, agentes, vision, audio ni capacidades multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico en produccion: el modelo resuelve problemas de MATH-500 y GSM8K con un 75,60% y un 97,04% respectivamente en cuantizacion de 3 bits, lo que permite desplegar un asistente de resolucion de problemas matematicos en una unica GPU de 12 GB sin sacrificar precision frente a cuantizaciones de mayor tamano.
-- Generacion de JSON estructurado para APIs: con un 100% de cumplimiento estricto de esquema en 200 pruebas, es adecuado para pipelines que requieren salidas JSON validas (extraccion de entidades, rellenado de formularios, respuestas de API) sin post-procesado correctivo.
-- Asistente conversacional local: el formato chat con reasoning_effort configurable permite ajustar el coste de razonamiento segun la tarea, desde respuestas rapidas (low) hasta cadenas de razonamiento extensas (xhigh) en un servidor llama-server.
-- Generacion de codigo asistida: el modelo se entreno y calibro con datos de programacion (mbpp) y puede integrarse en editores o pipelines de revision de codigo, ejecutandose en hardware consumer.
-- Prototipado e investigacion en cuantizacion: al ser parte del estudio SHq-OPKL con codigo, pruebas formales en Lean 4 y recibos JSON publicos, sirve como referencia reproducible para investigar el efecto de la calibracion on-policy en modelos de 30B.
-- Despliegue en edge o estaciones de trabajo con 12 GB de VRAM: gracias a la cache KV reducida (2 cabezas KV), el modelo cabe en RTX 3060 12 GB, RTX 4070/4070 Ti o Apple Silicon de 16 GB de memoria unificada, habilitando inferencia local de un modelo de 30B.
-- Evaluacion comparativa de cuantizaciones: el fichero identico byte a byte al control FineWeb permite comparar metodologias de calibracion sin confundir el efecto del tamano con el de la calibracion.
+- Inferencia local en GPU de consumo: el archivo de 9,9983 GiB cabe en tarjetas de 12 GB de VRAM con cache KV en FP16, permitiendo ejecutar un modelo de ~28B parametros en equipos de escritorio.
+- Ejecucion en Apple Silicon: con 16 GB de memoria unificada se puede cargar el modelo en llama.cpp sin plugins, util para desarrollo en portatiles.
+- Resolucion de problemas matematicos y STEM en entornos sin conexion: el modelo mantiene niveles altos en MATH-500 y MMLU-Pro STEM segun las evaluaciones del autor, adecuado para asistentes tecnicos locales.
+- Generacion de codigo con baja latencia de despliegue: compatible con llama-server y plantilla Jinja, se puede integrar en flujos de autocompletado o generacion de funciones.
+- Extraccion de datos con salida JSON estricta: el 100% en Strict JSON Schema lo hace util para pipelines que requieren respuestas parseables sin post-procesado.
+- Experimentacion en investigacion sobre cuantizacion extrema: el repo incluye metodologia de evaluacion emparejada y comparativas KL, util como referencia para estudiar el impacto de IQ2_XXS.
+- Servidores de chat ligeros en produccion: el autor indica compatibilidad con endpoints y ejecucion en llama.cpp stock, lo que facilita despliegues con herramientas estandar.
 
 ## Benchmarks y rendimiento
 
-| Variante | Tamano exacto | BPW | MATH-500 (500) | Strict JSON (200) | Bucle 16-gram x5 |
-|---|---:|---:|---:|---:|---:|
-| Control FineWeb imatrix (64x512) | 11.142.406.176 B (10,3772 GiB) | 3,196 | 74,80% (374/500) | 100,0% (200/200) | 0,00% (JSON) |
-| Nagi 50/50 On-Policy (este modelo) | 11.142.406.176 B (10,3772 GiB) | 3,196 | 75,60% (378/500, +0,80 pp) | 100,0% (200/200) | 0,43% (700) |
+Resultados publicados por el autor en la model card (evaluacion emparejada con llama-server stock, temp=0,6, top_p=0,95, top_k=40, reasoning_effort="low", max_tokens=8192, ctx=10240):
 
-Comprobacion adicional de GSM8K completo (1.319/1.319) con IQ3_XXS y reasoning_effort=low: 97,04% (1.280/1.319).
+| Benchmark | BF16 referencia | Unsloth UD-IQ2_XXS | Nagi E19 IQ2_XXS | Delta (Nagi - Unsloth) |
+|---|---:|---:|---:|---:|
+| MMLU-Pro STEM (200, avg@3) | 87,50% (n=1) | 89,06% | 90,62% (maj@3: 91,44%, pass@1: 91,71%) | +1,56 pp |
+| MATH-500 (500, avg@3) | no disponible | 97,64% | 97,38% (maj@3: 98,78%) | -0,27 pp |
+| HumanEval (164, avg@3) | no disponible | 99,59% | 98,58% (pass@1: 98,17%) | -1,01 pp |
+| Strict JSON Schema (200, n=1) | no disponible | 100,00% | 100,00% | 0,00 pp |
+| Macro 3 benchmarks (avg@3) | no disponible | 95,43% | 95,53% | +0,09 pp |
+| Macro 3 benchmarks (maj@3) | no disponible | 95,82% | 96,27% | +0,45 pp |
+| Macro 3 benchmarks (pass@1) | no disponible | 95,29% | 95,95% | +0,67 pp |
 
-Escalado denso reportado en el estudio (mismo tamano de fichero, IQ3_XXS):
-- Qwen3-1.7B (0,85 GB): +3,70 pp en media de matematicas (44,76% a 48,46%), 100,0% JSON.
-- Qwen3-1.7B IQ3_XS (0,92 GB): +2,87 pp (54,02% a 56,89%).
-- Qwen3-8B-Nagi-GGUF (3,21 GB): +2,55 pp (72,12% a 74,67%), 100,0% JSON.
-- Muse-Glimmer-1.5-30B-Nagi-GGUF (10,38 GiB): +0,80 pp en MATH-500 (74,80% a 75,60%), 100,0% Strict JSON.
+Fidelidad KL respecto al profesor BF16 (canal val_128, 131.072 tokens):
+
+| Metrica | Unsloth UD-IQ2_XXS | Nagi E19 IQ2_XXS |
+|---|---:|---:|
+| KL compuesto en 6 canales | 0,15022 | 0,11318 (-24,7%) |
+| KL medio FineWeb-Edu (OOD) | 0,08207 | 0,07116 |
+| Cola p99 FineWeb | 0,931 | 0,777 |
+| Peor token KL FineWeb | 8,634 | 7,163 |
+| Error de margen top-2 FineWeb | 0,3033 | 0,2467 |
+| KL de tokens de control Harmony | 0,2839 | 0,1677 |
+
+Nota de transparencia del autor: los numeros emparejados cubren el 98,64% de las generaciones (2.754 de 2.792); en items completos 3/3 (493 de 500 en MATH, 187 de 200 en MMLU) Nagi gana 11-5 en MMLU-Pro STEM y empata 14-15 en MATH-500. No hay resultados de benchmarks externos independientes publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF ocupa 10,3772 GiB; con cache KV de 2 cabezas KV y contexto de 8192 tokens, cabe en 12 GB de VRAM con margen.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070 / 4070 Ti 12 GB; tambien funciona en GPUs de mayor VRAM (A100, H100) aunque no son necesarias.
-- Apple Silicon: viable en equipos con 16 GB de memoria unificada.
-- Opciones de despliegue: llama.cpp (llama-server y llama-cli), con -ngl 99, -c 8192, -fa on y --jinja; el tag endpoints_compatible indica compatibilidad con endpoints de inferencia.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~10 GiB para los pesos (9,9983 GiB) mas cache KV; el autor indica que cabe en 12 GB de VRAM con cache KV en FP16.
+- GPU recomendadas: cualquier tarjeta con >= 12 GB de VRAM; el autor menciona 12 GB VRAM y 16 GB de memoria unificada en Apple Silicon como escenarios objetivo. No se enumeran modelos concretos de GPU.
+- Compatibilidad con GPU de consumo: si, cabe en tarjetas de 12 GB o superiores (RTX 3060 12GB, RTX 4070, etc., no confirmado explicitamente por el autor).
+- Opciones de despliegue: llama.cpp y llama-server stock (sin parches, file_type=19); compatible con endpoints; no se documenta soporte en vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Ejemplo de ejecucion documentado: llama-server con -ngl 99, -fa on, --jinja, -c 10240, temp 0,6, top_p 0,95, top_k 40 y reasoning_effort en "low".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 | Strict JSON | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
-| Muse-Glimmer-1.5-30B-Nagi-GGUF (este) | 27,85B denso | No disponible (ejemplo: 8192) | 75,60% | 100,0% | Apache-2.0 | GGUF IQ3_XXS (10,38 GiB) |
-| Control FineWeb imatrix del mismo base | 27,85B denso | No disponible | 74,80% | 100,0% | Apache-2.0 | GGUF IQ3_XXS (10,38 GiB) |
-| Qwen3-8B-Nagi-GGUF | 8B denso | No disponible | 74,67% (media matematicas) | 100,0% | No disponible en la informacion | GGUF IQ3_XXS (3,21 GB) |
-| Qwen3-1.7B IQ3_XXS | 1,7B denso | No disponible | 48,46% (media matematicas) | 100,0% | No disponible en la informacion | GGUF IQ3_XXS (0,85 GB) |
+| Aspecto | Muse-Glimmer-1.5-30B-Nagi-IQ2_XXS | Unsloth UD-IQ2_XXS (mismo base) | BF16 de referencia (51,90 GiB) |
+|---|---:|---:|---:|
+| Tamano en disco | 9,9983 GiB | 10,0029 GiB | 51,90 GiB |
+| Parametros | 27,86B (metadatos) | 27,86B (mismo base) | 27,86B (mismo base) |
+| Contexto | no disponible (ejemplo con 10240) | no disponible (ejemplo con 10240) | no disponible |
+| MMLU-Pro STEM avg@3 | 90,62% | 89,06% | 87,50% (n=1) |
+| MATH-500 avg@3 | 97,38% | 97,64% | no disponible |
+| HumanEval avg@3 | 98,58% | 99,59% | no disponible |
+| KL compuesto val_128 | 0,11318 | 0,15022 | referencia |
+| Licencia | other | segun repo de Unsloth | other |
 
-La comparativa con modelos de otros autores (Llama, Mistral, DeepSeek) no esta disponible en la informacion proporcionada; los unicos datos comparativos son los del propio estudio SHq-OPKL.
+No se dispone de informacion sobre otros modelos comparables del mismo tamano o tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ3_XXS a 3,196 BPW introduce perdida de precision frente al BF16 original (51,90 GiB); aunque el modelo mantiene un buen rendimiento en MATH-500 y JSON, tareas mas sensibles pueden degradarse.
-- La tasa de bucle 16-gram x5 es del 0,43% en las 700 pruebas combinadas, frente al 0,00% del control en JSON; existe un riesgo pequeno de repeticiones en generaciones largas.
-- Los datos de sesgo, alucinacion, idiomas soportados y contexto maximo no estan documentados en la informacion disponible.
-- La licencia Apache-2.0 del modelo base y de esta release permite uso comercial, pero no se detallan restricciones adicionales del autor.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad ni soporte garantizado.
-- El uso de reasoning_effort bajo en las evaluaciones puede no representar el rendimiento en modos de razonamiento mas alto.
-- El modelo es solo de texto; no soporta vision ni audio.
-- El despliegue requiere llama.cpp reciente con soporte de --jinja y chat-template-kwargs para el ajuste de reasoning_effort.
+- Cuantizacion de 2 bits: aunque las metricas del autor son altas, la fidelidad respecto al BF16 es imperfecta (KL compuesto 0,11318) y se observan degradaciones en HumanEval (-1,01 pp frente a Unsloth).
+- Los benchmarks son autoinformados por el autor; carecen de validacion independiente y presentan metodologia no estandar (evaluaciones emparejadas con cobertura parcial del 98,64% y penalizacion de timeout de 17 minutos).
+- Riesgo de alucinacion no cuantificado en la informacion disponible; los modelos cuantizados agresivamente suelen perder fiabilidad en contextos largos y tareas de seguimiento estricto.
+- Licencia "other": deben revisarse los terminos del modelo base Meta-AI/Muse-Glimmer-1.5-30B-Instruct antes de uso comercial; el repo no clarifica restricciones.
+- Idiomas soportados no documentados: no se garantiza un buen rendimiento multilingue, en particular en castellano.
+- Longitud de contexto no confirmada en la model card; los ejemplos usan 10.240 tokens, lo que sugiere limites practicos en el despliegue documentado.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su integracion en flujos automatizados complejos.
+- El proceso de calibracion y la verificacion Lean descritos proceden del autor; no hay auditoria externa disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nagisanzeninz/Muse-Glimmer-1.5-30B-Nagi-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- GGUF BF16 upstream: https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF
-- Repositorio del estudio: https://github.com/nagisanzenin/shq-opkl
-- Nota sobre denso vs MoE: https://github.com/nagisanzenin/shq-opkl/blob/main/docs/DENSE_VS_MOE_IMATRIX.md
-- DOI del estudio: https://doi.org/10.5281/zenodo.25540637
-- Discusion en llama.cpp: https://github.com/ggml-org/llama.cpp/discussions/35575
-- Release companera Qwen3-8B: https://huggingface.co/nagisanzeninz/Qwen3-8B-Nagi-GGUF
+- Repositorio del metodo Nagi Quant: https://github.com/nagisanzenin/nagi-quant
+- Verificacion formal en Lean 4: https://github.com/nagisanzenin/nagi-quant/tree/main/formal
+- DOI Zenodo: https://zenodo.org/badge/DOI/10.5281/zenodo.25604534.svg (enlace al DOI referenciado en la model card)
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

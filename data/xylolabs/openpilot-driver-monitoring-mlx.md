@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Xylolabs/openpilot-driver-monitoring-MLX es un port a MLX del modelo de monitorizacion de conductor (driver monitoring) "Super Leicht" que comma.ai incluye en openpilot v0.11.2. No es un modelo de lenguaje: es una red neuronal de vision compacta que procesa fotogramas de camara interior para estimar el estado del conductor, y este repositorio redistribuye los pesos en FP16 junto con codigo de inferencia y archivos de paridad.
+openpilot-driver-monitoring-MLX es un port a MLX de los modelos de monitorizacion de conductor de commaai/openpilot, publicados originalmente en ONNX. El repositorio lo mantiene Xylolabs y agrupa 26 checkpoints: el mas reciente, denominado Super Leicht 2 (commit `f14f4ca608`, correspondiente a openpilot v1.0 / master), en la raiz, y 25 checkpoints ONNX anteriores en subcarpetas. No es un modelo de lenguaje generativo, sino una red de vision de proposito especifico que estima el estado del conductor a partir de fotogramas de camara interior.
 
-El modelo original se desarrollo en comma.ai y se distribuye bajo licencia MIT con copyright de Comma.ai, Inc. El port mantiene paridad numerica con la referencia ONNX Runtime en FP32 de comma.ai: error absoluto maximo de 2,53e-5 en 48 fotogramas y 20 salidas/features. La relevancia practica es que permite ejecutar este componente de openpilot fuera del stack ONNX, en Apple Silicon o CPU Linux, con menos de 8 GB de RAM.
+La relevancia del paquete es practica: permite ejecutar la monitorizacion de conductor de openpilot en Apple Silicon (y en CPU Linux) sin depender de ONNX Runtime, con una paridad numerica verificada frente a la referencia FP32 de comma.ai. El checkpoint raiz en FP16 ocupa 7.258.320 bytes y presenta un error absoluto maximo de 1,57e-05 en todas las cabezas de salida sobre 48 fotogramas (4 semillas x 12 fotogramas).
 
-El repositorio incluye ademas versiones historicas del modelo (v0.11.1 y v0.11.0, esta ultima con nombre en clave Le Mans GT3), cada una con su propia referencia de paridad de 48 fotogramas. El tamano total del repo es de 1,0 GB, aunque el archivo de pesos principal `model.safetensors` ocupa 7.258.320 bytes en FP16.
+El modelo se distribuye con licencia MIT (pesos y arquitectura originales de Comma.ai, Inc.), lo que facilita su integracion en proyectos derivados. No se publican datos de parametros, contexto, idiomas ni benchmarks de tareas de lenguaje, por lo que esas filas quedan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | red neuronal de vision para driver monitoring (detalles de capas no disponibles) |
-| Parametros totales | no disponible (el recuento no esta verificado; no debe inferirse del tamano de los pesos) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision por fotograma; ventana de 48 fotogramas en las pruebas de paridad) |
-| Tipos de cuantizacion | FP16 (pesos publicados); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (Copyright (c) 2018, Comma.ai, Inc.) |
-| Formato de pesos | safetensors (MLX); el original de comma.ai se distribuye en ONNX, omitido en este port |
+| Arquitectura | Red neuronal de vision para monitorizacion de conductor (arquitectura exacta no disponible; pesos portados desde ONNX de openpilot) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo por fotograma, no secuencial) |
+| Tipos de cuantizacion | FP16 en el checkpoint raiz; FP32 en la referencia ONNX; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (no aplica; modelo de vision) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (MLX); los checkpoints historicos se distribuyen como ONNX |
+| Tamano del repo | 1,7 GB (26 checkpoints) |
+| Tamano del checkpoint raiz | 7.258.320 bytes (FP16) |
+| Libreria | mlx (requiere mlx >= 0.32.5 y Python 3.14) |
+| Requisitos de memoria | menos de 8 GB de RAM en Apple Silicon o CPU Linux |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento. Se sabe que el modelo procede de comma.ai/openpilot v0.11.2 (commit 6939d172e85e3b91f16d90cc8de72e8f938cc196) y que en el stack original se ejecuta mediante ONNX Runtime en FP32. Este repositorio lo porta a MLX, una libreria de Apple para computacion en GPU de Apple Silicon (y CPU), manteniendo los pesos en FP16.
+El repositorio es un port de inferencia, no un entrenamiento nuevo. Los pesos y la arquitectura proceden de commaai/openpilot y se han convertido a MLX para su ejecucion en el framework de Apple. El checkpoint por defecto, Super Leicht 2, corresponde al commit `f14f4ca608` de openpilot y se publica en FP16; los 25 checkpoints adicionales corresponden a versiones anteriores del modelo en ONNX, organizados por carpetas segun la release de openpilot (Super Leicht, Sleep Shadow Mode, v0.11.1, Lancia Delta HF Integrale, Le Mans GT3, entre otras).
 
-La innovacion tecnica destacable del repositorio es la verificacion de paridad: incluye scripts (`parity.py`) y archivos de referencia de 48 fotogramas (4 semillas x 12 fotogramas) que comparan las salidas del port MLX con la referencia ONNX Runtime de comma.ai. El error absoluto maximo reportado es de 2,53e-5 en las 20 salidas/features LHD/RHD. El repositorio tambien conserva versiones de releases anteriores (v0.11.1 y v0.11.0) con sus propias referencias de paridad, y BENCHMARKS.md documenta 28 releases historicos con tablas de paridad por salida.
+No se documenta en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento, ni si hubo etapas de RLHF o DPO (no aplica en un modelo de vision de este tipo). La innovacion tecnica destacable es la verificacion de paridad: cada carpeta incluye una referencia de paridad de 48 fotogramas y el checkpoint raiz coincide con la referencia FP32 de ONNX Runtime con un error absoluto maximo de 1,57e-05 en todas las cabezas de salida. El repositorio incluye un script `parity.py` para reproducir esa comprobacion.
 
 ## Capacidades
 
-- Monitorizacion de conductor a partir de fotogramas de camara: el modelo produce 20 salidas/features (LHD/RHD) relacionadas con el estado del conductor en openpilot.
-- Inferencia por fotograma: procesa imagenes individuales; la evaluacion de paridad usa secuencias de 48 fotogramas.
-- Compatibilidad con el pipeline de openpilot: las salidas corresponden a las del modelo Super Leicht de openpilot v0.11.2.
-- Ejecucion en MLX: funciona en Apple Silicon y en CPU Linux con menos de 8 GB de RAM.
-- No es un modelo de lenguaje: no tiene generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Monitorizacion del estado del conductor a partir de imagenes de camara interior, con multiples cabezas de salida (el detalle de cada cabeza no esta disponible en la informacion proporcionada).
+- Inferencia por fotograma en MLX, sin dependencia de ONNX Runtime.
+- Ejecucion en Apple Silicon y en CPU Linux (instalando `mlx[cpu]`).
+- Paquete de scripts de ejemplo (`example.py`) y de paridad (`parity.py`) listos para ejecutar.
+- Versionado historico: 26 checkpoints que permiten comparar el comportamiento entre releases de openpilot.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es un modelo de vision especializado.
 
 ## Casos de uso
 
-- Validacion de paridad en desarrollo: usar `parity.py` y los archivos de referencia de 48 fotogramas para comprobar que un port o una modificacion del modelo reproduce las salidas de la referencia ONNX Runtime de comma.ai con error <= 2,53e-5.
-- Prototipado de sistemas de monitorizacion de conductor en Apple Silicon: ejecutar el modelo en un Mac con MLX para experimentar con pipelines de vision interior sin depender de ONNX Runtime, con requisitos de menos de 8 GB de RAM.
-- Investigacion academica sobre driver monitoring: disponer de pesos FP16 con licencia MIT y referencias numericas verificables para reproducir resultados de openpilot en entornos de investigacion.
-- Integracion en aplicaciones de flota o telematica: incorporar la estimacion del estado del conductor en un pipeline propio en Linux CPU, usando el port MLX como componente de inferencia.
-- Comparacion de releases historicas: aprovechar las carpetas v0-11-1-3e7b31df y le-mans-gt3 para evaluar diferencias entre versiones del modelo (v0.11.1, v0.11.0) con sus referencias de paridad.
-- Educacion y formacion tecnica: estudiar como se porta un modelo de vision de produccion de ONNX a MLX y como se verifica la equivalencia numerica con errores medidos.
+- Integracion en openpilot sobre hardware Apple: ejecutar la monitorizacion de conductor en un Mac con Apple Silicon para desarrollo, depuracion o simulacion, aprovechando MLX en lugar de ONNX Runtime.
+- Validacion de paridad en pipelines de CI: usar `parity.py` y las referencias de 48 fotogramas para comprobar que una conversion o un cambio de version no altera las salidas mas alla de 1,57e-05.
+- Prototipado de sistemas de atencion al conductor en investigacion: alimentar el modelo con fotogramas de camara interior para obtener estimaciones del estado del conductor sin montar la pila completa de openpilot.
+- Comparativa entre versiones del modelo: los 26 checkpoints permiten evaluar como evoluciona la salida entre releases (v0.11.0, v0.11.1, v0.11.2, v1.0) sobre el mismo conjunto de fotogramas.
+- Despliegue en entornos sin GPU dedicada: al funcionar en CPU Linux con menos de 8 GB de RAM, sirve para laboratorios o equipos de bajo coste.
+- Base para ports a otros frameworks: el checkpoint raiz en safetensors FP16 y el script de paridad facilitan validar conversiones a otros runtimes.
+- Educacion y documentacion: el repositorio incluye un indice completo de versiones y paridad por salida en `BENCHMARKS.md`, util para estudiar el ciclo de vida de un modelo embebido en un sistema real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible. El unico dato de rendimiento numerico es la paridad con la referencia ONNX Runtime FP32 de comma.ai: error absoluto maximo <= 2,53e-5 en 48 fotogramas (4 semillas x 12 fotogramas) sobre las 20 salidas/features LHD/RHD. BENCHMARKS.md del repositorio contiene tablas de paridad por salida para 28 releases historicos, pero sus valores no estan incluidos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la paridad numerica del checkpoint raiz frente a la referencia ONNX Runtime FP32: error absoluto maximo de 1,57e-05 en todas las cabezas sobre 48 fotogramas (4 semillas x 12 fotogramas). El repositorio remite a `BENCHMARKS.md` para el indice completo de 26 modelos y la paridad por salida, pero esos valores no estan incluidos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- RAM: menos de 8 GB en Apple Silicon o CPU Linux, segun la model card.
-- Pesos: `model.safetensors` de 7.258.320 bytes en FP16; el repositorio completo ocupa 1,0 GB por incluir versiones historicas y archivos de paridad.
-- GPU: no se especifican GPU recomendadas; el objetivo declarado es Apple Silicon (via MLX) y CPU Linux.
-- GPU consumer: no hay datos de compatibilidad con GPU NVIDIA; el port es de MLX, orientado a Apple Silicon.
-- Despliegue: MLX >= 0.32.5 con Python 3.14; scripts `example.py` y `parity.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: menos de 8 GB de RAM para ejecutar el ejemplo, segun la model card; el checkpoint raiz pesa 7.258.320 bytes en FP16, por lo que el grueso del consumo proviene del runtime y de los datos de entrada.
+- GPU recomendadas: no se especifican; el caso principal es Apple Silicon (GPU integrada via MLX).
+- CPU: soportado en Linux instalando `mlx[cpu]`.
+- Cabe en GPU consumer: si, en equipos Apple Silicon; no se documentan requisitos para GPU NVIDIA o AMD.
+- Opciones de despliegue: MLX (`mlx-lm` y el paquete `mlx`), con scripts `example.py` y `parity.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
+- Entorno: Python 3.14 y `mlx >= 0.32.5`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Xylolabs/openpilot-driver-monitoring-MLX | Driver monitoring (vision) | MLX safetensors FP16 | MIT | Hugging Face (este repo) |
-| comma.ai openpilot Super Leicht (v0.11.2) | Driver monitoring (vision) | ONNX (FP32) | MIT | Repositorio commaai/openpilot |
-| Versiones historicas del mismo modelo (v0.11.1, v0.11.0) | Driver monitoring (vision) | MLX safetensors | MIT | Carpetas dentro de este repo |
+| Modelo | Tipo | Tamano | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| openpilot-driver-monitoring-MLX (este) | Vision para monitorizacion de conductor | Checkpoint raiz 7.258.320 bytes (FP16); 26 checkpoints en 1,7 GB | safetensors (MLX) + ONNX historicos | MIT | Hugging Face (Xylolabs) |
+| commaai/openpilot (modelos originales) | Vision para monitorizacion de conductor | no disponible | ONNX | MIT | GitHub commaai/openpilot |
+| Alternativas de monitorizacion de conductor | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de parametros, contexto ni rendimiento de tareas para establecer una comparativa cuantitativa con otros modelos de driver monitoring. Las alternativas listadas son el modelo original de comma.ai y las versiones previas incluidas en el propio repositorio.
+No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a formato, licencia y procedencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts, generacion de texto, tool calling ni razonamiento multi-turno.
-- La arquitectura interna, el numero de parametros y los datos de entrenamiento no estan documentados en la informacion disponible.
-- El repositorio omite los archivos ONNX del modelo original; para usar el stack ONNX hay que acudir a commaai/openpilot.
-- Requiere MLX >= 0.32.5 y Python 3.14, lo que limita su uso a entornos con esas versiones.
-- La licencia MIT incluye el copyright de Comma.ai, Inc.; cualquier redistribucion debe conservar el aviso de licencia.
-- El recuento de parametros no esta verificado y no debe inferirse del tamano de los pesos.
-- No hay informacion sobre sesgos, tasas de alucinacion (no aplica a un modelo de vision) ni rendimiento en condiciones de conduccion real fuera de la paridad numerica reportada.
-- El modelo esta disenado para el pipeline de openpilot; usarlo en produccion fuera de ese contexto requiere validacion propia.
+- Es un modelo de vision especializado en monitorizacion de conductor: no genera texto ni mantiene conversaciones, y no debe evaluarse con benchmarks de lenguaje.
+- No se documentan sesgos conocidos, pero al tratarse de un modelo entrenado por comma.ai sobre datos de conduccion, hereda las limitaciones de dominio y de poblacion de ese dataset.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de estimaciones erroneas del estado del conductor en condiciones de iluminacion, oclusion o angulos no representados en entrenamiento.
+- No se documentan idiomas ni requisitos de contexto porque el modelo procesa fotogramas individuales.
+- La licencia MIT cubre pesos y arquitectura originales (Copyright (c) 2018, Comma.ai, Inc.) y el port y empaquetado (Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.); permite uso comercial con atribucion, pero conviene revisar la licencia de openpilot para el uso conjunto del sistema completo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- Requiere Python 3.14 y `mlx >= 0.32.5`, versiones muy recientes que pueden no estar disponibles en todos los entornos.
+- El checkpoint raiz se ha verificado solo frente a 48 fotogramas; la paridad fuera de ese conjunto no esta garantizada por la documentacion.
+- El alcance del recuento de parametros no esta verificado y no debe inferirse el tamano del modelo ni la VRAM a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/openpilot-driver-monitoring-MLX
-- Repositorio de assets y utilidades de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- openpilot v0.11.2 (commit): https://github.com/commaai/openpilot/commit/6939d172e85e3b91f16d90cc8de72e8f938cc196
-- openpilot Super Leicht (commit): https://github.com/commaai/openpilot/commit/5ae0da0e465a21cb32b07eac0a987c24b2b7945e
-- openpilot v0.11.1 (commit): https://github.com/commaai/openpilot/commit/4df40d2c1946a57242230186edd073c4073060a6
-- openpilot v0.11.0 (commit): https://github.com/commaai/openpilot/commit/3469d9aadbc16eb854bad3d851bd580d2b8f132e
-- openpilot Le Mans GT3 (commit): https://github.com/commaai/openpilot/commit/04dcdf46bc7c3d84f8a20f6e81cfb5b38dab8689
-- openpilot version 8a4d3664 (commit): https://github.com/commaai/openpilot/commit/2ed88a1dff26c96076f1226ff1fa364ea68a7134
-- Codigo fuente de openpilot en el commit de referencia: https://github.com/commaai/openpilot/tree/6939d172e85e3b91f16d90cc8de72e8f938cc196
-- Aviso de licencia de openpilot: https://github.com/commaai/openpilot/blob/6939d172e85e3b91f16d90cc8de72e8f938cc196/LICENSE
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/openpilot-driver-monitoring-mlx/
+- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
+- commaai/openpilot: https://github.com/commaai/openpilot
+- Commit Super Leicht 2: https://github.com/commaai/openpilot/commit/f14f4ca60869cbef5cc3717e0055738917f0d6e9
+- Commit openpilot v1.0: https://github.com/commaai/openpilot/commit/8773a6b3f74d44d8f29e69745d14b211a847b9cc
+- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -5,7 +5,7 @@
   "author": "altslate",
   "url": "https://huggingface.co/altslate/indian-sms-transaction-parser-small",
   "created_at": "2026-12-13T21:53:11.000Z",
-  "updated_at": "2026-12-13T22:01:19.000Z",
+  "updated_at": "2026-12-25T13:18:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

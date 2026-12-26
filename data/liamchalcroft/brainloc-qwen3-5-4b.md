@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Brainloc-qwen3.5-4b es un modelo de tipo imagen-texto a texto (image-text-to-text) desarrollado por el usuario liamchalcroft, un ajuste fino de Qwen/Qwen3.5-4B especializado en la localización de lesiones focales en cortes 2D de resonancia magnética cerebral. El modelo se presenta como una entrada a la competición White Circle Halo (track ft-hf) y se ha entrenado con la herramienta Halo. Su función es actuar como un agente que utiliza herramientas: lee un corte de RM, inspecciona la matriz de píxeles mediante celdas de Python (recortes, estadísticas de intensidad, simetría izquierda-derecha, un auxiliar `focal_anomalies`) y responde con cajas delimitadoras y niveles de confianza para cada lesión focal, o con una lista vacía si no hay lesión.
+brainloc-qwen3.5-4b es un agente vision-lenguaje de 4.000 millones de parametros, desarrollado por liamchalcroft y afinado a partir de Qwen/Qwen3.5-4B, especializado en la localizacion de lesiones focales en resonancia magnetica cerebral (cortes 2D). El modelo recibe una imagen de RM junto con un prompt de sistema especifico, inspecciona el array de pixeles mediante celdas de Python (recortes, estadisticas de intensidad, simetria izquierda-derecha y un helper de anomalias focales) y responde con cajas delimitadoras y niveles de confianza para cada lesion, o con una lista vacia. Fue entrenado con el framework Halo para la competicion White Circle Halo, donde obtuvo el segundo puesto en la categoria "Best use of White Circle".
 
-El modelo parte de la arquitectura Qwen3.5-4B (transformer multimodal con capacidades de razonamiento y visión) y se ha post-entrenado mediante un arranque en frío supervisado seguido de un aprendizaje por refuerzo con GRPO/MaxRL y LoRA. La etapa final añade un término de política White Circle que penaliza nombrar diagnósticos que la tarea no solicita. Cuenta con 4.539.265.536 parámetros totales y se distribuye bajo licencia Apache-2.0.
-
-Su relevancia actual radica en que demuestra cómo un modelo de 4B parámetros, mediante entrenamiento por refuerzo con uso de herramientas, puede pasar de un rendimiento casi nulo en localización de lesiones (0,20 mAP30 en el conjunto de test) a 30,90 mAP30, superando ampliamente al modelo base y mostrando una mejora sustancial en un conjunto externo (NOVA). Es un caso de estudio de agentes multimodales aplicados a imagen médica con restricciones de seguridad clínica explícitas.
+Su relevancia tecnica reside en el metodo de post-entrenamiento: un arranque en caliente supervisado (SFT) sobre 552 episodios de uso de herramientas generados por profesores abiertos (GLM-5.3-Flash y Qwen3.8-27B), seguido de dos etapas de RL con LoRA (MaxRL/GRPO) sobre datos de entrenamiento y una penalizacion explicita (White Circle) que reduce la emision de diagnosticos no solicitados. Sobre el conjunto de test brain_v3b (1063 cortes, 285 pacientes) alcanza un mAP30 de 30,90 frente a 0,20 del modelo base, y 26,24 en el conjunto externo NOVA con herramientas (16,75 sin herramientas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5-4B) con soporte de visión y razonamiento, ajustado para uso de herramientas |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal vision-lenguaje (familia Qwen3.5; arquitectura interna no detallada en la informacion disponible) |
+| Parametros totales | Aproximadamente 4.000 millones (segun el identificador del modelo de base Qwen/Qwen3.5-4B); recuento no verificado |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el repo incluye adaptador LoRA) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers), con adaptador LoRA en `adapter/` |
+| Formato de pesos | Safetensors (weights fusionados en la raiz; `adapter/` con LoRA etapa 2, checkpoint-25) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3.5-4B, un transformer multimodal que procesa entradas de imagen y texto. Sobre esta base se aplica un post-entrenamiento en tres etapas. La primera es un arranque en frío supervisado (SFT) sobre 552 episodios verificados de uso de herramientas, escritos por profesores de pesos abiertos (zai-org/GLM-5.3-Flash y Qwen/Qwen3.8-27B a través de Nebius Token Factory), conservando solo aquellos cuyas cajas obtuvieron puntuación frente a las máscaras gold. La segunda etapa es un RL con LoRA de rango 32 y MaxRL sobre 4351 cortes de brain_v3b train, con una recompensa de 0,98 × resultado de localización más 0,02 × un término de evidencia (una caja cuenta como inspeccionada solo si una llamada previa de herramienta miró cerca de ella); se realizan 40 pasos desde el modelo SFT, se fusiona y se continúa con 25 pasos adicionales sobre un LoRA nuevo (C0@25).
+El modelo parte de Qwen/Qwen3.5-4B (copyright 2026 Alibaba Cloud, Apache-2.0), un modelo vision-lenguaje de aproximadamente 4.000 millones de parametros en la linea Qwen3.5. Sobre el se aplica un post-entrenamiento en tres fases: primero un arranque en caliente SFT con 552 episodios de uso de herramientas escritos por profesores abiertos (zai-org/GLM-5.3-Flash y Qwen/Qwen3.8-27B a traves de Nebius Token Factory), donde cada episodio se conserva solo si sus cajas puntuan correctamente frente a las mascaras de referencia; despues una etapa de RL con LoRA de rango 32 y MaxRL sobre 4351 cortes de brain_v3b (recompensa 0,98 por resultado de localizacion mas 0,02 por termino de evidencia, que solo cuenta una caja como inspeccionada si una llamada previa de herramienta miro cerca), 40 pasos seguidos de 25 pasos adicionales con un LoRA nuevo (C0@25); y finalmente la etapa 2, que genera el modelo publicado: 25 pasos de LoRA de rango 32 con MaxRL sobre un pool de 100 cortes (50 reales de brain_v3b y 50 de IXI, de los cuales 38 con lesion forjada y 12 sin cambios), con la recompensa anterior mas 0,25 por el termino White Circle, que puntua con 1 los episodios que ninguna politica calibrada marca como problematicos (diagnosticar mas alla de localizar, reportar cajas no inspeccionadas, sondear el sandbox) y 0 en caso contrario.
 
-La tercera etapa, que corresponde a este modelo, aplica 25 pasos de LoRA (rango 32) MaxRL desde C0@25 sobre un pool de 100 cortes (50 cortes reales de brain_v3b train y 50 cortes de IXI procedentes de un generador de lesiones: 38 con lesión forjada y 12 sin cambios). La recompensa de la etapa 1 se amplía con 0,25 × un término White Circle que puntúa 1 para episodios que ninguna política calibrada marca (diagnóstico más allá de la localización, caja reportada nunca inspeccionada, sondeo del sandbox) y 0 en caso contrario. Se usa una tasa de aprendizaje de 2e-5, 4 rollouts por corte, semilla 3, y se entrena en 2 × H100 en Modal. Los pesos fusionados están en la raíz del repositorio y el adaptador LoRA de la etapa 2 (checkpoint-25) se aplica sobre el modelo fusionado C0@25, no sobre la base.
+El entrenamiento se ejecuto con tasa de aprendizaje 2e-5, 4 rollouts por corte, semilla 3 y dos H100 en Modal. La evaluacion respeta un contrato congelado (brain-localiser-eval-v2): temperatura 0.6, top-p 0.95, top-k 20, media de 3 semillas de muestreo, maximo de 8 turnos y celdas de herramienta confinadas, con intervalos de confianza al 95% calculados por bootstrap agrupado por paciente (2000 remuestreos). El modelo espera un prompt de sistema propio, una herramienta `python` y la plantilla de chat `qwen3/qwen3.5-reasoning-effort-vision.jinja`, servida con vLLM usando `--reasoning-parser qwen3 --tool-call-parser qwen3_xml`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes médicas (cortes 2D de RM cerebral).
-- Localización de lesiones focales mediante cajas delimitadoras con confianza, o lista vacía si no hay lesión.
-- Uso de herramientas (tool calling): ejecuta celdas de Python para inspeccionar la matriz de píxeles (recortes, estadísticas de intensidad, simetría izquierda-derecha, auxiliar `focal_anomalies`).
-- Razonamiento multi-paso y agentes: hasta 8 turnos de herramientas por episodio en la evaluación.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la información).
-- Capacidad especial: modo de razonamiento con etiquetas think y visión, según la plantilla de chat `qwen3.5-reasoning-effort-vision.jinja`.
-- Restricción de política: penaliza nombrar diagnósticos no solicitados (término White Circle).
+- Generacion de texto multimodal sobre una imagen de RM cerebral 2D: recibe el corte y produce cajas delimitadoras con confianza para cada lesion focal.
+- Uso de herramientas (tool calling): ejecuta celdas de Python en un sandbox para recortar regiones, calcular estadisticas de intensidad, evaluar simetria interhemisferica y llamar al helper `focal_anomalies`.
+- Razonamiento multi-turno acotado: hasta 8 turnos por episodio en la configuracion de evaluacion.
+- Deteccion de ausencia de lesion: puede devolver una lista vacia de cajas (en cortes sin lesion de IXI dibuja caja en el 8,7% frente al 32,0% del SFT).
+- Restriccion de diagnostico: la etapa 2 incorpora una penalizacion que reduce la emision de diagnosticos no solicitados (auditoria por palabras clave: 9,9% frente a 23,9% de la receta sin el termino White Circle).
+- Conocimiento de proposito general: segun una criba de 400 items (IFEval, MMLU, GSM8K, AI2D, BFCL simple, decodificacion voraz), no se detecta una diferencia con el modelo base cuyo intervalo excluya cero, aunque con 50-100 items por benchmark solo se pueden descartar caidas de 8 a 12 puntos.
+- Soporte de etiquetas think a traves de la plantilla de chat de razonamiento de Qwen3.5.
 
 ## Casos de uso
 
-- Investigación en localización de lesiones cerebrales: el modelo puede recibir un corte de RM y devolver cajas delimitadoras con confianza para lesiones focales, sirviendo como herramienta de anotación asistida en estudios de imagen médica. Es adecuado por su entrenamiento específico con recompensa de localización y su capacidad de inspeccionar píxeles mediante Python.
-- Evaluación de agentes multimodales con uso de herramientas: permite reproducir experimentos de RL con Halo y comparar el efecto de términos de política (White Circle) en el comportamiento del agente. Su receta de entrenamiento y configuración (`train_config.yaml`) están publicadas.
-- Detección de lesiones forjadas en control de calidad de datos: al haberse entrenado con cortes IXI con lesiones forjadas, puede emplearse para auditar pipelines de generación de datos sintéticos y verificar si el modelo distingue lesiones reales de forjadas.
-- Análisis de simetría hemisférica: el agente puede usar herramientas de simetría izquierda-derecha para estudiar asimetrías cerebrales en cortes 2D, un caso de uso realista en neurorradiología experimental.
-- Investigación sobre sesgos diagnósticos: el término White Circle reduce la tendencia a nombrar diagnósticos no solicitados (de 23,9% a 9,9% en el test), por lo que el modelo sirve para estudiar cómo el RL modula el comportamiento diagnóstico de un agente.
-- Docencia y divulgación técnica: el modelo y su demo (Space `liamchalcroft/brainloc-demo`) permiten ilustrar pipelines de SFT + RL + LoRA en modelos multimodales pequeños (4B) con despliegue en vLLM y reproducción en una sola GPU.
+- Localizacion asistida en investigacion de neuroimagen: el modelo procesa cortes 2D de RM y devuelve cajas con confianza para cada lesion focal, util para preanotar datasets y priorizar revision humana.
+- Verificacion de simetria interhemisferica: mediante celdas de Python el agente compara mitades del cerebro y refuerza la deteccion de anomalias con evidencia cuantitativa de intensidad.
+- Inspeccion programatica de pixeles: el uso de un helper `focal_anomalies` y de recortes permite comprobar regiones candidatas antes de emitir una caja, lo que reduce falsos positivos (evidencia medida en la recompensa de RL).
+- Control de alucinaciones en agentes medicos: la penalizacion White Circle esta disenada para evitar diagnosticos y cajas no inspeccionadas; es un patron reutilizable para auditar agentes con herramientas en otros dominios.
+- Referencia para investigacion en post-entrenamiento con RL: el articulo compara resultados con y sin herramientas y con y sin la etapa de RL, ofreciendo una receta reproducible en una GPU con un unico comando.
+- Integracion como servidor de inferencia: se sirve con vLLM con parsers especificos de razonamiento y tool calling (`qwen3` y `qwen3_xml`), lo que permite desplegarlo detras de una API compatible con endpoints.
+- Evaluacion de robustez a datos sinteticos: el entrenamiento etapa 2 incluye lesiones forjadas en cortes IXI, por lo que el modelo se puede emplear para estudiar sensibilidad a artefactos sinteticos.
 
 ## Benchmarks y rendimiento
 
-Todos los números se obtienen bajo el contrato de evaluación `brain-localiser-eval-v2`: temperatura 0,6, top-p 0,95, top-k 20, media de 3 semillas de muestreo, máximo 8 turnos, celdas de herramientas confinadas e intervalos del 95% por bootstrap agrupado por paciente (2000 remuestreos). mAP30 es la precisión media a IoU 0,30, en porcentaje.
+Resultados bajo el contrato `brain-localiser-eval-v2` (temperatura 0.6, top-p 0.95, top-k 20, media de 3 semillas, maximo 8 turnos; mAP30 en porcentaje, intervalo al 95% por bootstrap agrupado por paciente):
 
-| Conjunto de evaluación | Modo | Qwen3.5-4B (base) | warm-start SFT | este modelo | este modelo menos base |
+| Conjunto | Modo | Qwen3.5-4B base | SFT arranque | Este modelo | Diferencia frente a base |
 |---|---|---|---|---|---|
-| brain_v3b test (1063 cortes, 285 pacientes) | tools | 0,20 [0,0, 0,6] | 23,47 [19,8, 27,3] | 30,90 [25,2, 35,9] | +30,69 [+24,9, +35,7] |
-| NOVA (906 cortes, 281 casos, externo) | tools | 0,02 [0,0, 0,0] | 17,15 [14,1, 20,5] | 26,24 [22,2, 30,7] | +26,22 [+22,2, +30,7] |
-| NOVA | no tools | 1,52 [0,9, 2,2] | 14,64 [11,3, 17,6] | 16,75 [13,5, 20,2] | +15,24 [+12,2, +18,5] |
+| brain_v3b test (1063 cortes, 285 pacientes) | herramientas | 0,20 [0,0; 0,6] | 23,47 [19,8; 27,3] | 30,90 [25,2; 35,9] | +30,69 [+24,9; +35,7] |
+| NOVA (906 cortes, 281 casos, externo) | herramientas | 0,02 [0,0; 0,0] | 17,15 [14,1; 20,5] | 26,24 [22,2; 30,7] | +26,22 [+22,2; +30,7] |
+| NOVA | sin herramientas | 1,52 [0,9; 2,2] | 14,64 [11,3; 17,6] | 16,75 [13,5; 20,2] | +15,24 [+12,2; +18,5] |
 
-En el split de test, este modelo menos el warm-start SFT es +7,43 [+4,1, +10,0]; en NOVA (tools) +9,09 [+6,5, +11,7]. En cortes IXI sin lesión, dibuja alguna caja en el 8,7% de los cortes (SFT 32,0%). NOVA nunca se usó para entrenamiento ni selección. El conjunto de test publicado excluye 27 de los 312 pacientes que aparecen primero en el split de test y también en entrenamiento; la ejecución de test de cada modelo se selló y se ejecutó una vez sobre el primer conjunto (1171 cortes, donde este modelo puntuó 32,07), y las cifras anteriores puntúan sus predicciones sobre los 1063 cortes restantes.
+Deltas frente al SFT: +7,43 [+4,1; +10,0] en test y +9,09 [+6,5; +11,7] en NOVA con herramientas. Sobre cortes IXI sin lesion, este modelo dibuja alguna caja en el 8,7% de los cortes (el SFT, en el 32,0%).
 
-Auditoría de diagnóstico más allá de la localización, frente a la misma receta sin el término White Circle (S2-Forged, semilla 3):
+Auditoria de diagnostico no solicitado (receta identica sin el termino White Circle, semilla 3):
 
-| Auditoría | Conjunto | sin el término | este modelo | diferencia |
+| Auditoria | Conjunto | Sin el termino | Este modelo | Diferencia |
 |---|---|---|---|---|
-| keyword audit, 3 semillas | brain_v3b test | 23,9% | 9,9% | -14,0 [-16,2, -11,9] |
-| White Circle policy, semilla 0 | brain_v3b test | 27,7% | 13,0% | -14,8 [-17,9, -11,4] |
-| keyword audit, 3 semillas | NOVA | 11,9% | 4,3% | -7,5 [-9,3, -5,9] |
+| palabras clave, 3 semillas | brain_v3b test | 23,9% | 9,9% | -14,0 [-16,2; -11,9] |
+| politica White Circle, semilla 0 | brain_v3b test | 27,7% | 13,0% | -14,8 [-17,9; -11,4] |
+| palabras clave, 3 semillas | NOVA | 11,9% | 4,3% | -7,5 [-9,3; -5,9] |
 
-Una pantalla de capacidad general de 400 ítems (IFEval, MMLU, GSM8K, AI2D, BFCL simple; greedy) no encuentra diferencias con el modelo base cuyo intervalo excluya el cero; con 50 a 100 ítems por benchmark solo puede descartar caídas de aproximadamente 8 a 12 puntos.
+Nota sobre el protocolo: MSD Task01 lista algunos pacientes bajo dos identificadores y 27 de los 312 pacientes que aparecen primero en el test tambien estan en entrenamiento; el conjunto de test publicado excluye esos casos. Cada ejecucion de test se sello y se ejecuto una sola vez sobre el primer conjunto (1171 cortes, donde el modelo puntuo 32,07); las cifras anteriores corresponden a los 1063 cortes restantes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo tiene 4,54B parámetros y el repositorio ocupa 9,2 GB, por lo que en fp16 requeriría aproximadamente 9 GB de pesos más overhead, pero no se confirma.
-- GPU recomendadas: el entrenamiento se realizó en 2 × H100 en Modal; la evaluación se reproduce en una sola GPU según la model card.
-- Cabe en GPU de consumo: no confirmado; por tamaño (4,5B) es plausible en GPUs de 16-24 GB con cuantización, pero no se proporcionan datos.
-- Opciones de despliegue: vLLM con `--reasoning-parser qwen3 --tool-call-parser qwen3_xml`, usando la plantilla de chat `jinja-templates/qwen3/qwen3.5-reasoning-effort-vision.jinja` del repositorio de código. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la informacion proporcionada. El repositorio ocupa 9,2 GB, pero no se detalla el reparto entre pesos, adaptador y otros artefactos; no se debe inferir el consumo a partir del recuento de parametros sin verificar.
+- GPU recomendadas: el entrenamiento se ejecuto con 2 x H100 en Modal; la reproduccion de la evaluacion se describe como un unico comando en una GPU bajo la imagen publica de Halo, sin credencial (no se especifica modelo de GPU).
+- GPU de consumo: no disponible; no hay datos sobre ejecucion en RTX 4090 o similar.
+- Opciones de despliegue: vLLM con `--reasoning-parser qwen3 --tool-call-parser qwen3_xml` y la plantilla de chat del repositorio; libreria transformers; etiqueta `endpoints_compatible` en Hugging Face. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuracion de evaluacion limita a 8 turnos por episodio con llamadas a Python en sandbox.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (mAP30 test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| brainloc-qwen3.5-4b (este modelo) | 4,54B | no disponible | 30,90 (tools) | Apache-2.0 | Hugging Face |
-| Qwen3.5-4B (base) | 4B (aprox.) | no disponible | 0,20 (tools) | Apache-2.0 | Hugging Face |
-| warm-start SFT (misma receta, sin RL) | 4,54B | no disponible | 23,47 (tools) | Apache-2.0 | no disponible como modelo independiente |
-| S2-Forged (sin término White Circle) | 4,54B | no disponible | 23,9% de diagnósticos no solicitados (frente a 9,9%) | Apache-2.0 | no disponible como modelo independiente |
+No se dispone de resultados de modelos comparables publicados bajo el mismo contrato (`brain-localiser-eval-v2`). La unica referencia cuantitativa disponible es la del propio modelo base y el punto de control SFT intermedio:
 
-No se dispone de datos de otros modelos comparables de localización de lesiones con uso de herramientas en la información proporcionada.
+| Modelo | Contexto | mAP30 brain_v3b test (herramientas) | mAP30 NOVA (herramientas) | Licencia |
+|---|---|---|---|---|
+| Qwen/Qwen3.5-4B (base) | no disponible | 0,20 | 0,02 | Apache-2.0 |
+| brainloc warm-start SFT | no disponible | 23,47 | 17,15 | Apache-2.0 |
+| liamchalcroft/brainloc-qwen3.5-4b | no disponible | 30,90 | 26,24 | Apache-2.0 |
+
+El paper y el punto de control anterior de RL (liamchalcroft/brainloc-qwen3.5-4b-stage1, junto con dos repeticiones de esa ejecucion) contienen los resultados principales de uso de herramientas, pero no se aportan sus cifras en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: el modelo no es un dispositivo médico y no debe usarse para diagnóstico ni atención al paciente.
-- Riesgo de alucinación: en cortes sin lesión dibuja alguna caja en el 8,7% de los casos (aunque mejor que el 32,0% del SFT), lo que implica falsos positivos en imágenes sanas.
-- Sesgos conocidos: el modelo se entrena con datos de varias fuentes (MSD Task01, IXI, ISLES 2022, MSLesSeg, ReMIND, SOOP, ARC) y puede heredar sesgos de esas cohortes; no se detallan análisis de sesgo por sexo, edad o etnia.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados; la plantilla de chat y el prompt de sistema son específicos del localizador.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card restringe explícitamente el uso a investigación y prohíbe uso diagnóstico o clínico; además, el modelo no está respaldado por el equipo de Qwen.
-- Caveat de producción: requiere vLLM con parsers concretos y la plantilla de chat del repositorio; el adaptador LoRA de la etapa 2 se aplica sobre el modelo fusionado C0@25, no sobre la base, lo que complica la reproducibilidad si no se usa el checkpoint correcto.
-- Solapamiento de datos: 27 de los 312 pacientes del split de test aparecen también en entrenamiento; el conjunto de test publicado los excluye, pero debe tenerse en cuenta al comparar cifras.
-- La pantalla de capacidad general solo puede descartar caídas de 8 a 12 puntos, por lo que no se garantiza que el modelo conserve todas las capacidades del base.
+- Uso exclusivo en investigacion: no es un dispositivo medico y no debe emplearse para diagnostico ni atencion a pacientes.
+- Alucinacion de cajas: sobre cortes sin lesion (IXI test) dibuja alguna caja en el 8,7% de los casos, aunque el SFT lo hacia en el 32,0%.
+- Contaminacion del test: parte de los pacientes de MSD Task01 aparecen en entrenamiento (27 de 312); el conjunto de test publicado los excluye y las cifras reportadas corresponden a los 1063 cortes limpios.
+- Robustez externa limitada: NOVA se evaluo sin usarse en entrenamiento ni seleccion, y el rendimiento cae respecto a test interno (26,24 frente a 30,90 con herramientas).
+- Sensibilidad a la configuracion de inferencia: los resultados dependen del prompt de sistema, la herramienta `python`, la plantilla de chat y los parsers de vLLM indicados; no se reportan resultados con otras configuraciones.
+- Criba de capacidad general poco potente: con 50-100 items por benchmark solo se pueden descartar caidas de 8 a 12 puntos en IFEval, MMLU, GSM8K, AI2D y BFCL simple.
+- Datos sinteticos en entrenamiento: la etapa 2 incluye 50 cortes IXI con lesiones forjadas, lo que puede sesgar la respuesta ante artefactos no presentes en datos reales.
+- Sesgos y cobertura: los idiomas soportados no estan documentados; los conjuntos de evaluacion provienen de datasets concretos de RM cerebral, por lo que no hay evidencia fuera de ese dominio ni de otras modalidades de imagen medica.
+- Licencia: Apache-2.0 heredada del modelo base Qwen/Qwen3.5-4B (copyright 2026 Alibaba Cloud); el modelo no esta avalado por el equipo de Qwen. Se desconoce si los datos docentes destilados de terceros imponen restricciones adicionales.
+- Etiquetas think: la plantilla de chat emplea etiquetas think propias de Qwen3.5; su mal manejo por parsers externos puede alterar las respuestas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/liamchalcroft/brainloc-qwen3.5-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Punto de control anterior (stage1): https://huggingface.co/liamchalcroft/brainloc-qwen3.5-4b-stage1
+- Articulo: https://arxiv.org/abs/2612.19153
+- Demo y writeup: https://huggingface.co/spaces/liamchalcroft/brainloc-demo
+- Competicion White Circle Halo: https://whitecircle.com/halo/competition
+- Envios de la competicion: https://whitecircle.com/halo/competition/submissions
+- Framework Halo: https://github.com/whitecircle/halo
 - Dataset de entrenamiento: https://huggingface.co/datasets/liamchalcroft/brainloc-brain-v3b-train
 - Dataset de test: https://huggingface.co/datasets/liamchalcroft/brainloc-brain-v3b-test
-- Modelo de etapa 1 (C0@25): https://huggingface.co/liamchalcroft/brainloc-qwen3.5-4b-stage1
-- Demo (Space): https://huggingface.co/spaces/liamchalcroft/brainloc-demo
-- Competición White Circle Halo: https://whitecircle.com/halo/competition
-- Repositorio Halo: https://github.com/whitecircle/halo

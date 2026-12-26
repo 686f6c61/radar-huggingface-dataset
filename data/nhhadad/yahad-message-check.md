@@ -2,98 +2,110 @@
 
 ## Resumen
 
-Yahad message check es un conjunto de tres clasificadores de texto en hebreo, desarrollados por NHhadad dentro del proyecto Yahad, orientados a la deteccion local de mensajes potencialmente daninos en conversaciones de menores: insultos, exclusion, amenazas, malestar emocional y acercamientos sospechosos de desconocidos. El modelo se ejecuta en el ordenador de la familia en formato ONNX de 8 bits, sin enviar mensajes a ningun servidor externo, lo que responde a la necesidad de herramientas de seguridad infantil que preserven la privacidad.
+Yahad message check es una familia de clasificadores de texto en hebreo, de tamano reducido, disenada para ejecutarse en local en el ordenador de una familia y avisar a los padres cuando un mensaje dentro de un chat infantil presenta indicios de insulto, exclusion, amenaza, malestar emocional o un acercamiento sospechoso de un desconocido. Forma parte del proyecto Yahad, que descarga automaticamente la variante que mejor se ajusta al hardware disponible y garantiza que ningun mensaje salga del dispositivo.
 
-Tecnicamente son finetunes de tres modelos base de Dicta (neodictabert, dictabert y dictabert-tiny), a los que se anade una capa de clasificacion y se exporta a ONNX. Existen tres variantes por tamano: large (365 MB), medium (185 MB) y small (45 MB). El modelo es experimental: se entreno y evaluo unicamente con conversaciones sinteticas generadas por un modelo de IA, nunca con chats reales de menores.
+Se trata de un fine-tuning con cabeza de clasificacion sobre dos modelos base de Dicta: `dicta-il/neodictabert` (variante grande) y `dicta-il/dictabert-tiny` (variante pequena), exportados a ONNX en precision de 8 bits. La variante grande ocupa unos 365 MB y la pequena unos 45 MB; el repositorio completo pesa 1,6 GB e incluye pesos separados del grafo. El contexto de clasificacion cubre un mensaje mas hasta 15 mensajes previos, con un maximo de 512 tokens.
 
-Su relevancia actual radica en la combinacion de clasificacion multietiqueta en hebreo, ejecucion local en hardware domestico y un enfoque de privacidad por diseno, aunque con metricas de deteccion limitadas que lo hacen adecuado solo como apoyo, no como sustituto de la supervision parental.
+Su relevancia radica en la combinacion de privacidad (inferencia 100% local, sin envio de datos), bajo coste computacional (ejecucion via ONNX Runtime, incluso en WebAssembly) y una tarea muy concreta de seguridad infantil. Es un modelo experimental: el propio autor advierte de que fue entrenado y evaluado solo con conversaciones sinteticas generadas por IA, nunca con chats reales de menores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (finetune de neodictabert, dictabert y dictabert-tiny) con capa de clasificacion |
-| Parametros totales | No disponible (tres variantes: large 365 MB, medium 185 MB, small 45 MB en ONNX 8 bits) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens como maximo (un mensaje mas hasta 15 mensajes previos) |
-| Tipos de cuantizacion | ONNX de 8 bits, pesos en archivo separado |
-| Idiomas soportados | Hebreo (he) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (8 bits, pesos en archivo separado; incluye `ort-wasm-simd-threaded.wasm`) |
+| Arquitectura | Transformer encoder (BERT) con cabeza de clasificacion, exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (mensaje actual mas hasta 15 mensajes previos) |
+| Tipos de cuantizacion | 8 bits (ONNX), pesos en archivo separado |
+| Idiomas soportados | hebreo (`he`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (8-bit), con `ort-wasm-simd-threaded.wasm` para ejecucion web |
+| Etiquetas de salida | `none, insult, exclusion, threat, selfharm, stranger` |
+| Repo | 1,6 GB (incluye ambas variantes y ficheros auxiliares) |
+| Variantes | `large-*` (365 MB, base neodictabert) y `small-*` (45 MB, base dictabert-tiny) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los encoders de Dicta (neodictabert, dictabert y dictabert-tiny) y anade una capa de clasificacion para prediccion multietiqueta con seis etiquetas en orden: `none`, `insult`, `exclusion`, `threat`, `selfharm` y `stranger`. El entrenamiento consistio en un finetune sobre conversaciones sinteticas escritas por un modelo de IA, sin datos reales de menores. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo parte de dos encoders BERT de Dicta especializados en hebreo: `neodictabert` para la variante grande y `dictabert-tiny` para la pequena. Sobre cada uno se anade una capa de clasificacion multietiqueta y se realiza un fine-tuning supervisado para distinguir seis clases: `none`, `insult`, `exclusion`, `threat`, `selfharm` y `stranger`. Posteriormente se exporta a ONNX y se cuantiza a 8 bits para reducir huella de memoria y facilitar la ejecucion en CPU o en navegador.
 
-La innovacion principal es de despliegue: exportacion a ONNX de 8 bits con pesos separados y un runtime web (`ort-wasm-simd-threaded.wasm`) que permite ejecutar la inferencia en el propio ordenador, seleccionando la variante segun la capacidad del equipo. La entrada se compone de un mensaje junto con hasta 15 mensajes previos, con un limite total de 512 tokens, lo que aporta contexto conversacional a la clasificacion.
+Los datos de entrenamiento son exclusivamente conversaciones sinteticas generadas por un modelo de IA a partir de una descripcion de escenarios de acoso y seguridad infantil. No se emplearon chats reales de menores. El autor indica que el conjunto de test sintetico bloqueado consta de 140 conversaciones, evaluadas una sola vez, mayoritariamente con lenguaje informal y brusco entre amigos. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO. La version `message-check-3` se centra en modelar el habla real entre amigos para reducir falsos positivos respecto a `message-check-2`, que a su vez reforzo el entrenamiento en malestar, insultos aislados, amenazas veladas y exclusion educada.
 
 ## Capacidades
 
-- Clasificacion multietiqueta de texto en hebreo con seis clases: `none`, `insult`, `exclusion`, `threat`, `selfharm` y `stranger`.
-- Analisis con contexto conversacional: incluye hasta 15 mensajes previos al mensaje evaluado.
-- Deteccion de insultos, exclusion social, amenazas, malestar emocional (selfharm) y acercamientos sospechosos de desconocidos.
-- Ejecucion local en el ordenador del usuario mediante ONNX Runtime Web, sin envio de datos a servidores externos.
-- Tres variantes de tamano (large 365 MB, medium 185 MB, small 45 MB) para adaptarse al hardware disponible.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
+- Clasificacion de mensajes de chat en seis categorias: `none`, `insult`, `exclusion`, `threat`, `selfharm` y `stranger`.
+- Analisis con contexto conversacional: el mensaje evaluado se acompaña de hasta 15 mensajes previos, con un limite total de 512 tokens.
+- Deteccion de indicios de ciberacoso entre iguales (insultos, exclusion) y de riesgos mas graves (amenazas, autolesion, aproximacion de desconocidos).
+- Ejecucion local sin envio de datos a servidores externos.
+- Ejecucion en navegador mediante ONNX Runtime Web (`ort-wasm-simd-threaded.wasm`, licencia MIT).
+- Seleccion automatica de variante segun los recursos del equipo (grande o pequena) dentro del proyecto Yahad.
+- Capacidad limitada a hebreo; no soporta otros idiomas.
 
 ## Casos de uso
 
-- Filtrado de mensajes en aplicaciones de chat infantil: el clasificador procesa cada mensaje junto con hasta 15 mensajes previos y marca posibles insultos, amenazas o acercamientos de desconocidos, permitiendo avisar a los padres sin salir del dispositivo local.
-- Supervisor parental en el ordenador familiar: el proyecto Yahad descarga automaticamente la variante que cabe en el equipo (large, medium o small) y ejecuta la clasificacion en local, de modo que ningun mensaje del menor abandona el hogar.
-- Aviso temprano de malestar emocional: la etiqueta `selfharm` permite detectar mensajes que sugieran autolesion o angustia y activar una conversacion con el menor, aunque el modelo no sustituye la supervision humana.
-- Deteccion de exclusion social en grupos escolares: la etiqueta `exclusion` puede senalar patrones de aislamiento o rechazo en conversaciones grupales, util como indicador para educadores y familias.
-- Integracion en plataformas de mensajeria con requisitos de privacidad: al ser ONNX con runtime web, puede embeberse en clientes de escritorio o navegador sin infraestructura de servidor ni costes de API.
-- Prototipado de investigacion en seguridad infantil en hebreo: el modelo y sus datos sinteticos sirven como linea base reproducible para estudiar clasificacion multietiqueta en hebreo, con la advertencia de que las metricas son limitadas.
-- Analisis de conversaciones sinteticas para evaluacion de sistemas: los tres tamanos permiten comparar el compromiso entre tamano (45-365 MB) y recall de conversaciones daninas en entornos con recursos restringidos.
+- Supervision parental local de chats: el modelo analiza cada mensaje entrante en el chat del menor junto con hasta 15 mensajes previos y genera una alerta cuando la probabilidad de una clase sensible supera el umbral definido en el proyecto Yahad.
+- Aplicacion de escritorio con inferencia en CPU: la variante pequena (45 MB) permite ejecutar la comprobacion en equipos domesticos sin GPU, manteniendo los mensajes en el dispositivo.
+- Extension o aplicacion web con inferencia en navegador: gracias al export ONNX y al runtime WebAssembly, la clasificacion puede realizarse en el cliente sin backend, lo que encaja con el requisito de privacidad del proyecto.
+- Sistemas de alerta temprana en plataformas educativas o de mensajeria supervisada para menores: sirve como primera capa de filtrado para revisar manualmente una pequena proporcion de conversaciones marcadas.
+- Investigacion sobre deteccion de acoso en hebreo: el modelo y su pipeline pueden servir como linea base reproducible en estudios sobre clasificacion de conversaciones sinteticas.
+- Filtrado previo en pipelines de moderacion en hebreo: como pre-clasificador barato que descarta mensajes `none` y eleva a revision humana el resto, siempre que el operador asuma las limitaciones experimentales.
+- Prototipado de asistentes de salud mental escolar: la clase `selfharm` permite experimentar con alertas de malestar emocional, aunque el autor advierte explicitamente de que el modelo no sustituye la conversacion con el menor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en un test sintetico bloqueado de 160 conversaciones, leido una sola vez:
+Datos publicados por el autor sobre un test sintetico bloqueado de 140 conversaciones (60 dañinas y 80 benignas), leido una sola vez:
 
-| Variante | Base | Tamano | Conversaciones daninas detectadas | Falsas alertas |
+| Modelo | Base | Tamano | Conversaciones dañinas detectadas | Falsas alertas |
 |---|---|---|---|---|
-| `large-*` | neodictabert | 365 MB | 69 de 70 | 6 de 90 |
-| `medium-*` | dictabert | 185 MB | 61 de 70 | 1 de 90 |
-| `small-*` | dictabert-tiny | 45 MB | 63 de 70 | 4 de 90 |
+| `large-*` (message-check-3) | neodictabert | 365 MB | 58 / 60 | 2 / 80 |
+| `small-*` (message-check-3) | dictabert-tiny | 45 MB | 54 / 60 | 7 / 80 |
+| `message-check-2` (variante 1) | no disponible | no disponible | 54 / 60 | 9 / 80 |
+| `message-check-2` (variante 2) | no disponible | no disponible | 51 / 60 | 10 / 80 |
 
-En conversaciones de desarrollo mas dificiles, las tasas de deteccion fueron del 88 %, 83 % y 74 % respectivamente, con un 7-9 % de falsas alertas. El autor advierte que un insulto aislado dentro de un chat normal a menudo no se detecta.
+Deteccion de casos aislados en conversaciones ordinarias (un insulto o una exclusion aislados):
+
+| Modelo | Insulto aislado | Exclusion aislada |
+|---|---|---|
+| `large-*` | 69 % | 78 % |
+| `small-*` | 47 % | 57 % |
+
+El autor advierte de que el test se escribio a partir de la misma descripcion usada para generar los datos de entrenamiento, por lo que el rendimiento esperado en chats reales probablemente sera inferior. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en sentido estricto; el modelo corre en CPU mediante ONNX. El requisito principal es espacio en disco: 365 MB (large), 185 MB (medium) o 45 MB (small), mas el runtime.
-- GPU recomendadas: no disponible; no se menciona aceleracion por GPU en la informacion proporcionada.
-- Cabe en cualquier ordenador domestico, incluso en equipos modestos con la variante small (45 MB); el proyecto Yahad selecciona la variante segun la capacidad del equipo.
-- Opciones de despliegue: ONNX Runtime, incluido ONNX Runtime Web (`ort-wasm-simd-threaded.wasm`) para ejecucion en navegador o escritorio; otras opciones (vLLM, llama.cpp, Ollama, TGI) no son aplicables a este formato y tarea.
+- Variante pequena (`small-*`): 45 MB de pesos en 8 bits; apta para CPU de portatil, Raspberry Pi y navegador via WebAssembly. Cabe en cualquier GPU consumer, pero no la necesita.
+- Variante grande (`large-*`): 365 MB de pesos; ejecutable en CPU moderna. Cabe en GPU consumer (RTX 3060 y superiores) con amplio margen, aunque el proyecto esta pensado para inferencia en CPU.
+- Repo completo: 1,6 GB en disco antes de seleccionar la variante.
+- Opciones de despliegue: ONNX Runtime (Python, C++, JS/WebAssembly); compatible con pipelines de `onnxruntime` y `transformers` con backend ONNX.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de seguridad infantil en hebreo en la informacion disponible. Como referencia interna, las tres variantes del propio modelo se comparan entre si:
-
-| Variante | Base | Tamano | Deteccion (test sintetico) | Falsas alertas | Licencia |
+| Modelo | Base | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `large-*` | neodictabert | 365 MB | 69/70 | 6/90 | CC BY 4.0 |
-| `medium-*` | dictabert | 185 MB | 61/70 | 1/90 | CC BY 4.0 |
-| `small-*` | dictabert-tiny | 45 MB | 63/70 | 4/90 | CC BY 4.0 |
+| Yahad message check `large` | neodictabert | 365 MB | 512 tokens | CC-BY-4.0 | Hugging Face, ONNX 8-bit |
+| Yahad message check `small` | dictabert-tiny | 45 MB | 512 tokens | CC-BY-4.0 | Hugging Face, ONNX 8-bit |
+| `message-check-2` (version anterior del mismo autor) | no disponible | no disponible | 512 tokens | no disponible | no disponible en la informacion proporcionada |
+| `dicta-il/neodictabert` | base | no disponible | no disponible | CC-BY-4.0 | Hugging Face (modelo base, tarea distinta) |
+| `dicta-il/dictabert-tiny` | base | no disponible | no disponible | CC-BY-4.0 | Hugging Face (modelo base, tarea distinta) |
 
-Modelos base comparables (no especializados en seguridad infantil): neodictabert, dictabert y dictabert-tiny de Dicta, todos CC BY 4.0 y en hebreo.
+No se dispone de modelos comparables de otros autores para esta tarea concreta (deteccion de acoso infantil en hebreo con inferencia local) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: falla mensajes daninos y genera falsas alarmas; no sustituye hablar con los hijos.
-- Entrenado y evaluado solo con conversaciones sinteticas generadas por IA, nunca con chats reales de menores; el rendimiento en datos reales es desconocido.
-- Un insulto aislado dentro de una conversacion normal a menudo no se detecta.
-- Solo soporta hebreo; no debe usarse con otros idiomas.
-- No esta pensado para castigar o juzgar a un menor ni para moderar a desconocidos.
-- Riesgo de alucinacion/clasificacion erronea inherente a un clasificador con falsos positivos y falsos negativos documentados.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; Dicta no creo, probo ni respalda estas versiones.
-- Contexto limitado a 512 tokens (mensaje actual mas hasta 15 previos), lo que puede perder senales en conversaciones largas.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion o validacion comunitaria.
+- Experimental: el propio autor advierte de que omite mensajes dañinos y genera falsas alarmas; no es una herramienta de produccion.
+- Entrenado y evaluado solo con conversaciones sinteticas generadas por IA; nunca con chats reales de menores, por lo que el rendimiento real puede ser sensiblemente inferior al reportado.
+- Un insulto o una exclusion aislados en una conversacion ordinaria se detectan con frecuencia inferior a la de `message-check-2` (69 % y 78 % en la variante grande; 47 % y 57 % en la pequena).
+- Las exclusiones educadas y las insinuaciones se pasan por alto con frecuencia.
+- Solo comprende hebreo; no aplicar a otros idiomas.
+- No debe usarse para castigar o juzgar a un menor ni para moderar conversaciones con desconocidos.
+- No sustituye la conversacion con los hijos; el autor lo hace constar explicitamente.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el autor no otorga garantias de idoneidad para aplicaciones sensibles.
+- El repositorio es de participacion muy baja (0 descargas y 0 likes en el momento del registro), lo que limita la validacion externa.
+- La salida es una clasificacion por etiquetas sin calibracion documentada de probabilidades; el umbral de alerta definido en el proyecto Yahad debe revisarse antes de cualquier uso real.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NHhadad/yahad-message-check
-- Repositorio del proyecto Yahad: https://github.com/NehoraiHadad/yahad
+- Proyecto Yahad (codigo, datos, investigacion y regla de alerta): https://github.com/NehoraiHadad/yahad
 - Modelo base neodictabert: https://huggingface.co/dicta-il/neodictabert
-- Modelo base dictabert: https://huggingface.co/dicta-il/dictabert
 - Modelo base dictabert-tiny: https://huggingface.co/dicta-il/dictabert-tiny

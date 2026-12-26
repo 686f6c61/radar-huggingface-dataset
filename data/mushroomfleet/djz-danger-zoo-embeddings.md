@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Danger Zoo: Johnsons Negative Embeddings es una coleccion de embeddings de Textual Inversion para modelos de difusion de imagenes, desarrollada por Drift Johnson (djz) y publicada bajo el usuario mushroomfleet. No es un modelo generativo completo, sino un conjunto de vectores entrenados que se insertan en los prompts de Stable Diffusion para modificar el comportamiento del modelo base sin reentrenarlo. La coleccion incluye cuatro pares de embeddings negativos (uno para SD 1.5 y otro para SD 2.1-768 en cada par) mas un embedding positivo, Clown World, exclusivo para SD 2.1-768.
+Danger Zoo es una coleccion de embeddings de inversion textual (textual inversion) para Stable Diffusion, creada por Drift Johnson (djz) y publicada bajo el usuario mushroomfleet. No es un modelo generativo completo, sino un conjunto de vectores entrenados que se cargan en el pipeline de Stable Diffusion 1.5 y Stable Diffusion 2.1-768 para modificar el comportamiento de la generacion sin necesidad de reentrenar la red.
 
-Cada par cumple una funcion concreta: mejora del fotorrealismo (Danger Hawk / Danger Goose), calidad de anatomia para personajes y anime (Danger Mouse / Danger Moose), supresion de estetica CGI y render 3D (Danger Crow / Danger Owl) y correccion de estructura, proporciones y rostros (Danger Donkey / Danger Horse). Los embeddings estan disenados para combinarse entre si, de modo que un usuario puede encadenar varios en el prompt negativo para atacar varios artefactos a la vez.
+La coleccion se organiza en cuatro pares de embeddings negativos, uno por cada version base del modelo, disenados para corregir defectos concretos: fotorrealismo (Danger Hawk / Danger Goose), anatomia y calidad en personajes y anime (Danger Mouse / Danger Moose), supresion de estetica CGI y render 3D (Danger Crow / Danger Owl) y estructura anatomica y rostros (Danger Donkey / Danger Horse). Se incluye ademas un embedding positivo, Clown World, para SD 2.1-768.
 
-El modelo base declarado es stabilityai/stable-diffusion-2-1, con compatibilidad adicional con stable-diffusion-v1-5/stable-diffusion-v1-5. La relevancia practica es directa: permiten mejorar la calidad de salida de checkpoints de SD 1.5 y SD 2.1 sin necesidad de LoRAs adicionales ni de reentrenar, con un coste de almacenamiento minimo (el repositorio ocupa 0,0 GB segun los metadatos de Hugging Face).
+Su relevancia practica reside en que ofrecen mejoras de calidad y control estilistico con un coste de computo nulo en inferencia: son ficheros de pocos kilobytes que se insertan como palabras activadoras en el prompt negativo (o positivo) y se combinan entre si. Al estar disponibles en formato safetensors, permiten evitar la carga de ficheros pickle (`.pt`), reduciendo el riesgo de ejecucion de codigo arbitrario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Textual Inversion sobre modelos de difusion (Stable Diffusion 1.5 y Stable Diffusion 2.1-768) |
-| Parametros totales | no disponible (vectores de embedding; el numero de tokens por embedding no se especifica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; los prompts se redactan en texto) |
+| Arquitectura | No es un modelo transformer: son embeddings de inversion textual (vectores de tokens) para Stable Diffusion (UNet + VAE) |
+| Parametros totales | No disponible (los embeddings son ficheros de vectores, del orden de kilobytes, no redes neuronales) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica (los embeddings no se cuantizan; se usa el formato original en safetensors o pt) |
+| Idiomas soportados | No disponible (el control es por tokens de prompt en ingles: `dangerhawk`, `dangergoose`, etc.) |
 | Licencia | openrail++ |
-| Formato de pesos | safetensors y .pt (pickle original) |
+| Formato de pesos | safetensors y pt (pickle); se recomienda safetensors |
 
 ## Arquitectura y entrenamiento
 
-Los embeddings son vectores de Textual Inversion: representaciones aprendidas que se asocian a una palabra clave (trigger word) y que, al aparecer en el prompt, el codificador de texto del modelo de difusion las interpreta como un concepto aprendido. No son redes neuronales completas ni transformers independientes; su "arquitectura" es la de un conjunto de tokens de embedding insertados en la capa de entrada del text encoder de Stable Diffusion. Cada embedding tiene una version especifica para SD 1.5 y otra para SD 2.1-768, porque los text encoders de ambos modelos base no son compatibles.
+Los ficheros son embeddings de inversion textual: vectores aprendidos que representan un token nuevo (la palabra activadora, p. ej. `dangerhawk`) en el espacio de embeddings del codificador de texto de Stable Diffusion. No contienen pesos de UNet ni de VAE; su funcion es desplazar la representacion textual para que el modelo evite (o favorezca) ciertos atributos. Cada par cubre dos lineas base: los nombres con animal "de tierras" (Hawk, Mouse, Crow, Donkey) corresponden a SD 1.5 y los de "tierras frias" (Goose, Moose, Owl, Horse) a SD 2.1-768.
 
-No se detallan en la informacion disponible el numero de tokens por embedding, el dataset de entrenamiento, el numero de pasos ni si se emplearon tecnicas de regularizacion. La unica referencia al proceso de entrenamiento es la de Clown World, descrito como el primer embedding entrenado integramente con cuadrados rojos al 100 %, con todos los archivos de entrenamiento nombrados "clown-world". Los embeddings negativos se entrenan para actuar como "anti-conceptos": al colocarlos en el prompt negativo, empujan la generacion lejos de los artefactos que representan (CGI, baja calidad anatomica, estetica de dibujo no deseada, etc.).
+No se documenta en la model card el numero de pasos de entrenamiento, la tasa de aprendizaje, el volumen de imagenes de entrenamiento ni si se uso regularizacion. Si se indica que Clown World fue entrenado "enteramente con cuadrados rojos al 100%", con todos los ficheros de entrenamiento llamados `clown-world`. Los embeddings estan disenados explicitamente para combinarse entre si (por ejemplo, Danger Crow con Danger Hawk para eliminar tanto CGI como estilos dibujados).
 
 ## Capacidades
 
-- Modificacion del comportamiento de Stable Diffusion 1.5 y SD 2.1-768 mediante prompts negativos, sin reentrenar el modelo base.
-- Mejora del fotorrealismo con Danger Hawk (SD 1.5) y Danger Goose (SD 2.1-768); el mismo par, usado en prompt positivo, favorece pinturas y dibujos.
-- Mejora de anatomia y calidad en personajes y anime con Danger Mouse (SD 1.5) y Danger Moose (SD 2.1-768).
-- Supresion de elementos CGI y render 3D con Danger Crow (SD 1.5) y Danger Owl (SD 2.1-768).
-- Correccion de anatomia, estructura, proporciones y rostros con Danger Donkey (SD 1.5) y Danger Horse (SD 2.1-768).
-- Composicion entre embeddings: los helpers estan disenados para combinarse en el prompt negativo.
-- Clown World (solo SD 2.1-768): embedding positivo que se mezcla con modelos propios o tokens de DreamBooth y cuyo peso puede incrementarse.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- Fotorrealismo: Danger Hawk / Danger Goose en prompt negativo mejora el realismo fotografico; en prompt positivo mejora pinturas y dibujos.
+- Calidad de personajes y anime: Danger Mouse / Danger Moose en negativo mejora la calidad de personajes; en positivo produce imagenes de baja calidad o sin sentido, por lo que debe mantenerse en negativo.
+- Supresion de CGI y render 3D: Danger Crow / Danger Owl en negativo elimina superficies y elementos de render 3D.
+- Anatomia y rostros: Danger Donkey / Danger Horse en negativo mejora proporciones corporales, estructura y calidad facial de personajes humanoides.
+- Control estilistico positivo: Clown World (SD 2.1-768) se inserta en prompt positivo y admite aumento de peso para mezclar con otros tokens.
+- Combinabilidad: todos los helpers estan disenados para usarse juntos en el mismo prompt negativo.
+- Compatibilidad: Automatic1111 WebUI y forks (los nombres de fichero sin extension actuan como palabra activadora).
 
 ## Casos de uso
 
-- Generacion de retratos fotorrealistas: colocar `dangerhawk` (SD 1.5) o `dangergoose` (SD 2.1-768) en el prompt negativo reduce el aspecto plastico y los artefactos tipicos de la piel, mejorando el realismo sin cambiar el checkpoint.
-- Ilustracion y pintura digital: usar los mismos embeddings en el prompt positivo favorece texturas pictoricas y estilos dibujados, util para pipelines de ilustracion editorial.
-- Creacion de personajes de anime: `dangermouse` o `dangermoose` en negativo corrigen manos, proporciones y calidad general de personajes, un problema recurrente en checkpoints de anime.
-- Limpieza de estetica 3D en pipelines de arte conceptual: `dangercrow` o `dangerowl` en negativo eliminan brillos, superficies CGI y acabados de render 3D cuando se busca un acabado fotografico o ilustrado.
-- Correccion de rostros y cuerpos en generacion de personajes humanoides: `dangerdonkey` o `dangerhorse` en negativo mejoran proporciones y estructura facial, adecuado para hojas de personaje y concept art.
-- Flujos combinados con LoRAs y DreamBooth: los embeddings se pueden encadenar con LoRAs de estilo o personaje; Clown World se mezcla con tokens de DreamBooth para reforzar el concepto aprendido subiendo su peso.
-- Integracion en Automatic1111 WebUI y forks: basta copiar los archivos en `stable-diffusion-webui/embeddings/` y escribir el trigger (el nombre del archivo sin extension) en el prompt correspondiente, lo que facilita su adopcion en estudios con flujos ya montados.
+- Retrato fotografico generado por IA: usar `dangerhawk` (SD 1.5) o `dangergoose` (SD 2.1-768) en el prompt negativo para reducir la estetica de "render" y acercar la salida a fotografia real, sin reentrenar ni hacer fine-tuning.
+- Ilustracion y pintura digital: usar los mismos embeddings en el prompt positivo, donde el autor indica que favorecen estilos de pintura y dibujo en lugar de fotografia.
+- Generacion de personajes anime: combinar `dangermouse` / `dangermoose` con `dangerdonkey` / `dangerhorse` en negativo para corregir manos, proporciones y rostros en pipelines de creacion de personajes consistentes.
+- Arte conceptual 3D o videojuego: usar `dangercrow` / `dangerowl` en negativo cuando se quiere evitar la estetica CGI, o combinarlo con Danger Hawk para excluir ademas estilos dibujados en un estilo pictorico intermedio.
+- Flujos con DreamBooth o tokens propios: mezclar Clown World en positivo con tokens personalizados y ajustar su peso, segun la model card, para obtener variaciones estilisticas controladas.
+- Produccion en WebUI sin GPU dedicada adicional: al no anadir red neuronal, la inferencia no aumenta la VRAM ni el tiempo de paso; es una mejora de calidad "gratuita" en terminos de computo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye imagenes de ejemplo comparativas (con y sin cada embedding) en la carpeta `embeddings-examples/`, sin metricas cuantitativas como FID, CLIP score ni evaluaciones humanas.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evidencia de rendimiento son las imagenes de ejemplo incluidas en el repositorio (`embeddings-examples/`) que comparan resultados con y sin los embeddings.
 
 ## Requisitos de hardware
 
-- VRAM: los embeddings no anaden carga apreciable; los requisitos son los del modelo base. Stable Diffusion 1.5 funciona en GPUs consumer con 4-6 GB de VRAM en fp16; SD 2.1-768 requiere del orden de 8 GB en fp16 para inferencia comoda.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para uso local; A100 o H100 solo si se sirven muchos usuarios o se usa SD 2.1-768 a resoluciones altas.
-- Cabe en GPU consumer: si, tanto SD 1.5 como SD 2.1-768 en tarjetas de 8 GB o mas; SD 1.5 puede ejecutarse en 4 GB con optimizaciones.
-- Opciones de despliegue: Automatic1111 WebUI y forks (Forge, reForge) son el destino principal segun la model card; tambien ComfyUI y otros frontends que soporten Textual Inversion en formato safetensors.
-- Latencia y throughput: no disponibles; dependen integramente del modelo base, la GPU y el sampler, no del embedding.
+- VRAM estimada para inferencia: la de Stable Diffusion 1.5 o 2.1-768 que ya requiera el pipeline (los embeddings no anaden VRAM significativa, pues son ficheros de kilobytes).
+- GPU recomendadas: ninguna especifica para los embeddings; dependera del modelo base (SD 1.5 corre en GPUs consumer de 4 GB en adelante con `--medvram`/`--lowvram`, SD 2.1-768 de 8 GB en adelante).
+- Cabe en GPU consumer: si, siempre que Stable Diffusion 1.5 o 2.1-768 quepa (RTX 3060, 4060, 4090, etc.).
+- Opciones de despliegue: Automatic1111 WebUI y forks (el autor indica explicitamente esta ruta); en general, cualquier pipeline de diffusers que admita inversion textual.
+- Latencia y throughput: no disponible (instrumentado por el modelo base, no por los embeddings).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelos base | Licencia | Disponibilidad |
+| Modelo | Tipo | Modelo base | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Danger Zoo (este) | Coleccion de embeddings negativos y uno positivo | SD 1.5 y SD 2.1-768 | openrail++ | Hugging Face (mushroomfleet) |
-| EasyNegative | Embedding negativo unico | SD 1.5 | no disponible en la informacion | Comunidad (Hugging Face / Civitai) |
-| Bad Hands / Bad Anatomy embeddings | Embeddings negativos especificos | SD 1.5 | no disponible en la informacion | Comunidad |
-| Johnson Diffusion Zenkai Collection | Checkpoints, LoRAs y LyCORIS del mismo autor | SD 2.1-768, SD 1.5, SDXL | no disponible en la informacion | Hugging Face (mushroomfleet) |
+| Danger Zoo (este) | Coleccion de 9 embeddings (8 negativos + 1 positivo) | SD 1.5 y SD 2.1-768 | openrail++ | Hugging Face (mushroomfleet), 0 descargas, 0 likes |
+| Embeddings negativos comunitarios tipo "EasyNegative" / "bad-hands-5" | Embeddings negativos individuales | SD 1.5 (y variantes 2.1) | Segun autor | Comunidad de Stability / Civitai, ampliamente difundidos |
+| Johnson Diffusion Zenkai Collection | Checkpoints SD 2.1-768 y LoRA/LyCORIS | SD 2.1-768, SD 1.5, SDXL | openrail++ (segun autor) | Hugging Face, mismo autor |
+| LoRA de calidad/anatomia | Adaptadores de bajo rango | SD 1.5 / SDXL | Segun autor | Civitai y Hugging Face |
 
-La diferencia principal frente a EasyNegative o los embeddings de manos es que Danger Zoo cubre varias funciones separadas (fotorrealismo, anatomia, anti-CGI, estructura) y ofrece versiones emparejadas para dos familias de modelos base, lo que permite combinarlos de forma granular. Frente a los LoRAs de estilo, los embeddings ocupan menos espacio y no alteran los pesos del modelo, aunque su efecto es mas suave y depende del peso asignado en el prompt.
+Nota: no se dispone de comparativas cuantitativas de calidad con estos modelos en la informacion proporcionada; la comparativa anterior es cualitativa y de disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Los embeddings estan entrenados para SD 1.5 y SD 2.1-768; no hay versiones para SDXL, Flux ni otros modelos, y usarlos con bases distintas produce resultados impredecibles.
-- Cada embedding tiene un trigger distinto por familia de modelo (`dangerhawk` frente a `dangergoose`, etc.); usar el trigger equivocado con el modelo base equivocado no aplica el efecto esperado.
-- No se deben cargar a la vez el `.pt` y el `.safetensors` del mismo embedding: comparten trigger y colisionan en la carpeta de embeddings.
-- Los archivos `.pt` son pickles de Python y su carga puede ejecutar codigo arbitrario; la model card recomienda explicitamente usar los `.safetensors`.
-- Danger Mouse y Danger Moose, usados en prompt positivo, producen imagenes sin sentido y de baja calidad; deben mantenerse en negativo.
-- No hay datos publicados de evaluacion cuantitativa ni de sesgos; el efecto depende del checkpoint, el sampler, el CFG y el peso asignado, por lo que requiere ajuste empirico.
-- La licencia openrail++ impone restricciones de uso comercial y de redistribucion que deben revisarse antes de integrar los embeddings en productos.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento comunitario; la fecha de actualizacion es de diciembre de 2026.
+- Riesgo de carga de codigo: los ficheros `.pt` son pickles y su carga puede ejecutar codigo arbitrario. El autor recomienda usar siempre `.safetensors`.
+- Conflicto de palabras activadoras: `.pt` y `.safetensors` de un mismo embedding comparten palabra activadora; no deben coexistir en la misma carpeta `embeddings/`.
+- Polaridad de uso: Danger Mouse / Danger Moose y los demas helpers (salvo Danger Hawk/Goose en positivo) estan pensados para el prompt negativo; usarlos en positivo puede degradar la imagen.
+- Especificidad de version: cada embedding esta entrenado para un modelo base concreto (SD 1.5 o SD 2.1-768); mezclarlos con la version equivocada no garantiza el efecto documentado.
+- Sesgos y contenido: la model card no documenta sesgos ni evaluaciones de seguridad; heredan los sesgos del modelo base y de los datos con los que se generaron las imagenes de entrenamiento.
+- Alucinacion: no aplica en el sentido de generacion de texto; no obstante, el efecto sobre la imagen no esta cuantificado mas alla de los ejemplos aportados.
+- Uso comercial: licencia openrail++ en los embeddings; el uso comercial queda supeditado ademas a las condiciones de los modelos base Stability AI (SD 1.5 y SD 2.1), con sus propias clausulas de uso.
+- Reputacion y mantenimiento: el repositorio tiene 0 descargas y 0 likes; no hay senales de comunidad que validen su uso a gran escala.
+- Documentacion incompleta: faltan datos de entrenamiento (pasos, dataset, hiperparametros) y no se han publicado benchmarks cuantitativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mushroomfleet/djz-Danger-Zoo-Embeddings
+- Modelo en Hugging Face: https://huggingface.co/mushroomfleet/djz-Danger-Zoo-Embeddings
 - Modelo base SD 2.1: https://huggingface.co/stabilityai/stable-diffusion-2-1
 - Modelo base SD 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 - Johnson Diffusion Zenkai Collection: https://huggingface.co/mushroomfleet/Johnson-Diffusion-Zenkai-Collection

@@ -2,99 +2,93 @@
 
 ## Resumen
 
-Peera Drama3 Thai GGUF es una cuantización en formato GGUF del modelo de síntesis de voz Fish Audio Drama 3 (`fishaudio/drama-3`), adaptada y optimizada por el autor `peerax11` para la generación de voz en tailandés e inglés a 44,1 kHz. El modelo está empaquetado en un único archivo GGUF v3 autocontenido de 11,37 GiB que incluye tanto el modelo principal como el códec de audio de 44,1 kHz, reduciendo el tamaño original en más de un 53 % sin degradar la calidad de muestreo.
+Peera Drama3 Thai (v3) es una cuantización GGUF del modelo de síntesis de voz Fish Audio Drama 3 (`fishaudio/drama-3`), adaptada y optimizada por el usuario peerax11 para la generación de voz y doblaje en tailandés e inglés a 44,1 kHz. El paquete distribuye un único archivo GGUF autocontenido de 11,37 GiB que integra tanto el modelo principal como el códec de audio de 44,1 kHz, reduciendo el tamaño original en más de un 53 % según la model card.
 
-La ficha se publica en Hugging Face con la etiqueta `text-to-speech` y está pensada para su uso con el motor oficial `0xShug0/audio.cpp` (licencia Apache-2.0), que incorpora un sistema de caché inteligente en GPU ("Smart GPU Expert Cache") para ejecutar el modelo en tarjetas gráficas de 8, 12 y 16 GB o más. El modelo hereda la licencia Fish Audio Community License 1.0 del modelo base.
+El modelo está pensado para clonación de voz y doblaje dramático: incluye etiquetas de emoción y efectos de sonido (por ejemplo `[sighs]`, `[laughs]`, `[gasps]`), etiquetas de énfasis a nivel de palabra (`<whisper>`, `<emphasis>`, `<slow>`) y soporte para diálogos con múltiples personajes. Se ejecuta mediante el motor `0xShug0/audio.cpp` (Apache-2.0), con soporte de GPU NVIDIA, Vulkan (AMD/Intel) y modo CPU de respaldo.
 
-Su relevancia actual radica en que permite clonación de voz y generación de audio de calidad de estudio en tailandés, con soporte de etiquetas de emoción y efectos ([sighs], [chuckles], [laughs], [gasps], etiquetas think para susurro), en hardware de consumo, algo poco habitual en modelos TTS de alta fidelidad para idiomas del sudeste asiático.
+Su relevancia radica en que ofrece una alternativa local y cuantizada de un modelo TTS de calidad de estudio para tailandés, un idioma con menos recursos en el ecosistema TTS open source, con requisitos de VRAM moderados (desde unos 5,5 GiB en GPU de 8 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS derivado de `fishaudio/drama-3`, con códec de audio integrado a 44,1 kHz) |
+| Arquitectura | no disponible (modelo TTS derivado de `fishaudio/drama-3`; incluye códec de audio 44,1 kHz) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF v3 (mezcla de precisión mixta y compresión personalizada para tailandés/inglés); tamaño 11,37 GiB |
-| Idiomas soportados | tailandés (`th`), inglés (`en`); la etiqueta de idioma del repo incluye también `lo` (lao) |
-| Licencia | Fish Audio Community License 1.0 (`fish-audio-community-license-1.0`) |
-| Formato de pesos | GGUF v3 (archivo único `peera_drama3_thai_12gb.gguf`, 11,37 GiB) |
+| Tipos de cuantizacion | GGUF v3 optimizado con compresión mixta personalizada para tailandés/inglés (11,37 GiB) |
+| Idiomas soportados | tailandés (`th`), inglés (`en`); la metadata de Hugging Face lista también `lo` |
+| Licencia | fish-audio-community-license-1.0 |
+| Formato de pesos | GGUF (archivo único autocontenido, `peera_drama3_thai_12gb.gguf`) |
+| Frecuencia de muestreo | 44,1 kHz mono |
+| Motor compatible | `0xShug0/audio.cpp` v0.9.8+ (Apache-2.0) |
+| Modelo base | `fishaudio/drama-3` |
+| Tamano del repositorio | 12,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles públicos sobre la arquitectura interna del modelo base `fishaudio/drama-3` ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es que el modelo deriva del Drama 3 de Fish Audio, un sistema de síntesis de voz a 44,1 kHz mono con capacidad de clonación de voz, y que el autor ha aplicado una optimización de compresión y cuantización GGUF de precisión mixta específica para tailandés e inglés, logrando reducir el tamaño en más de un 53 % respecto al original manteniendo la calidad de audio a 44,1 kHz.
+No se dispone de detalles sobre la arquitectura interna del modelo base `fishaudio/drama-3` en la información proporcionada (tipo de red, número de parámetros, mecanismo de atención o códec). La model card únicamente indica que el modelo genera voz a 44,1 kHz mono y que la versión publicada es una optimización GGUF con compresión y precisión mixta específicas para tailandés e inglés realizadas por Peera Ai.
 
-El archivo GGUF es autocontenido: integra el modelo principal y el códec de audio de 44,1 kHz en un único fichero, lo que simplifica el despliegue. El motor recomendado es `0xShug0/audio.cpp` (Apache-2.0), que implementa un sistema de caché por expertos en GPU para adaptar el uso de VRAM a tarjetas de 8, 12 y 16 GB o más sin pérdida de calidad de audio.
+El archivo GGUF integra en un solo fichero el modelo principal y el códec de audio de 44,1 kHz, lo que simplifica el despliegue. La model card menciona funcionalidades añadidas en la capa de aplicación (no en los pesos): clonación de voz con "Calm-Ref Breakthrough" y "Timbre-Lock Guard", 29 voces de estudio predefinidas, 8 presets de emoción y un sistema de troceado en streaming para síntesis de larga duración sin crecimiento de VRAM. No se han publicado datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de texto a voz (TTS) de alta fidelidad a 44,1 kHz en tailandés e inglés.
-- Clonación de voz (voice cloning).
-- Etiquetas de emoción y efectos de sonido: [sighs], [chuckles], [laughs], [gasps], y etiquetas think para susurro (`<whisper>`).
-- Diálogo entre múltiples personajes con separación de voces (hasta 16 personajes según la documentación del estudio).
-- Generación de audio de larga duración (10-60 minutos o más, libros de audio) mediante fragmentación automática en streaming con uso de VRAM constante.
-- Mezcla de tailandés e inglés y lectura de números en el mismo enunciado.
-- Sistema de normalización de pronunciación tailandesa con 199 palabras integrado en el estudio.
-- Salida de subtítulos y karaoke con bloqueo de voz en formatos `.ASS`, `.SRT`, `.VTT`, `.LRC` y `.JSON`.
-- Integración mediante MCP con 22 herramientas.
+- Síntesis de voz (text-to-speech) en tailandés e inglés a 44,1 kHz mono.
+- Clonación de voz a partir de audio de referencia, con control de timbre ("Timbre-Lock Guard").
+- Etiquetas de efectos de sonido: `[sighs]`, `[laughs]`, `[crying]`, `[sobbing]`, `[gasps]`, `[chuckles]` (14 etiquetas en total según la model card).
+- Etiquetas de emoción a nivel de frase: `[angry]`, `[sad]`, `[excited]`, `[whispering]`, entre otras (9 en total).
+- Etiquetas de control a nivel de palabra: `<whisper>`, `<emphasis>`, `<soft>`, `<forceful>`, `<slow>`, `<fast>`.
+- Diálogo con múltiples personajes y separación de voces.
+- Síntesis de audio de larga duración (10–60 minutos o más) mediante troceado y streaming con VRAM constante.
+- Procesado posterior de audio: normalización a -14,0 dBFS y filtro paso alto de 65 Hz.
+- No dispone de tool calling, razonamiento ni capacidades de visión: es un modelo exclusivamente de texto a audio.
 
 ## Casos de uso
 
-- Audiolibros en tailandés: el modelo genera narraciones de 10 a 60 minutos o más mediante fragmentación automática en streaming, manteniendo el uso de VRAM constante y sin timeouts, lo que lo hace adecuado para producción de libros de audio completos.
-- Doblaje y dramatización multi-personaje: con soporte de hasta 16 personajes con separación de voz, se pueden producir escenas de radionovela o audiodramas con diálogos entre personajes y etiquetas de emoción ([gasps], [chuckles]).
-- Clonación de voz para locutores: la función de clonación permite generar locuciones con la voz de un actor o presentador concreto, útil para vídeos corporativos o publicidad en tailandés.
-- Atención al cliente con voz sintética: al soportar tailandés e inglés en el mismo enunciado, puede generar respuestas de voz para IVR o asistentes telefónicos bilingües.
-- Generación de contenido para redes sociales: combinado con el estudio, produce vídeos verticales 9:16 con subtítulos karaoke (`.ASS`, `.SRT`, `.VTT`) y bloqueo de voz, adecuado para creadores de contenido en tailandés.
-- Accesibilidad y lectura de documentos: conversión de texto a voz de calidad de estudio para personas con discapacidad visual o para lectura de artículos y documentos largos en tailandés.
-- Trailer y locución publicitaria: las etiquetas de emoción permiten generar locuciones con suspiros, risas o susurros para piezas de marketing.
+- Audiolibros en tailandés: el modelo permite narrar capítulos completos de 10–60 minutos mediante troceado en streaming, manteniendo la VRAM constante y sin timeouts, con voces de narrador predefinidas.
+- Doblaje de drama y ficción: con etiquetas de emoción (`[angry]`, `[sad]`, `[whispering]`) y efectos (`[sighs]`, `[gasps]`), se pueden generar escenas interpretadas con matices, adecuadas para series cortas o contenido de ficción.
+- Diálogos de varios personajes: la separación de voces permite producir conversaciones entre dos o más personajes en un mismo clip, útil para audiodramas y podcasts narrativos.
+- Contenido bilingüe tailandés-inglés: el soporte de ambos idiomas en el mismo modelo facilita la locución de material mixto, como tutoriales técnicos o vídeos con terminología en inglés.
+- Clonación de voz para marcas o creadores: a partir de una muestra de referencia se puede mantener un timbre consistente en series de contenido, con el control de timbre para evitar derivas entre clips.
+- Atención al cliente y avisos automatizados: generación de mensajes de voz en tailandés con calidad de estudio para sistemas IVR o notificaciones, ejecutable en GPU de 8 GB.
+- Karaoke y separación de pistas: la model card menciona una función de corte de pista ("ตัดซับ") para generar versiones tipo karaoke a partir del audio producido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Sí se documentan métricas de rendimiento de inferencia según el hardware (con el motor `audio.cpp`):
-
-| Hardware | VRAM usada | Velocidad |
-|---|---|---|
-| RTX 8 GB | ~5,5 GiB | ~1,17× tiempo real (RT) |
-| RTX 12 GB | ~7,2 GiB | ~1,20× RT |
-| RTX 16 GB+ | carga completa en GPU | 2-3× RT o más |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta cifras de rendimiento de inferencia: aproximadamente 1,17× tiempo real en GPU de 8 GB con unos 5,5 GiB de VRAM, 1,20× tiempo real en GPU de 12 GB con unos 7,2 GiB, y 2–3× tiempo real o más en GPU de 16 GB o superior.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~5,5 GiB en GPU de 8 GB; ~7,2 GiB en GPU de 12 GB; carga completa en GPU de 16 GB o más.
-- GPU recomendadas: NVIDIA RTX 20, 30, 40 y 50 Series; también AMD e Intel mediante Vulkan.
-- Cabe en GPU de consumo: sí, desde 8 GB de VRAM (RTX 20/30/40/50 Series).
-- RAM del sistema: mínimo 16 GB; recomendado 32 GB (especialmente con 8-12 GB de VRAM para habilitar Smart GPU Expert Cache).
-- Opciones de despliegue: `0xShug0/audio.cpp` (v0.9.8+, Apache-2.0), con backend Vulkan para AMD/Intel y modo CPU de reserva; el estudio web Peera Drama3 Thai Studio (Windows x64 + Node.js 18+) y servidor MCP con 22 herramientas.
-- Latencia y throughput: ~1,17× RT en 8 GB, ~1,20× RT en 12 GB, 2-3× RT o más en 16 GB+; en modo CPU es significativamente más lento (solo como reserva).
+- VRAM estimada: unos 5,5 GiB en GPU de 8 GB; unos 7,2 GiB en GPU de 12 GB; carga completa en GPU de 16 GB o más (según la model card).
+- GPU recomendadas: NVIDIA RTX serie 20, 30, 40 y 50; también AMD e Intel mediante Vulkan (8 GB o más).
+- RAM del sistema: mínimo 16 GB, recomendado 32 GB (necesario para el Smart GPU Expert Cache en GPUs de 8–12 GB).
+- Cabe en GPU de consumo: sí, en RTX de 8 GB o más.
+- Opciones de despliegue: motor `0xShug0/audio.cpp` v0.9.8+ (Apache-2.0); modo CPU de respaldo disponible pero mucho más lento.
+- Latencia y throughput: aproximadamente 1,17–1,20× tiempo real en GPUs de 8–12 GB y 2–3× tiempo real o más en GPUs de 16 GB o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Peera Drama3 Thai GGUF | TTS + clonación de voz, 44,1 kHz | th, en (etiqueta lo) | Fish Audio Community License 1.0 | Hugging Face, GGUF único de 11,37 GiB |
-| fishaudio/drama-3 (base) | TTS + clonación de voz, 44,1 kHz | no disponible | Fish Audio Community License 1.0 | Hugging Face |
-| Otros modelos TTS tailandeses | no disponible | th | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Peera Drama3 Thai v3 (este) | no disponible | no disponible | th, en (metadata: lo) | fish-audio-community-license-1.0 | GGUF único, 11,37 GiB |
+| fishaudio/drama-3 (base) | no disponible | no disponible | no disponible | fish-audio-community-license-1.0 | no disponible |
+| Alternativas TTS open source (XTTS, Bark, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada.
+No se dispone en la información proporcionada de datos comparativos de parámetros, contexto ni benchmarks frente a otros modelos TTS, por lo que la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La licencia Fish Audio Community License 1.0 puede imponer restricciones al uso comercial; es necesario revisar el texto completo de la licencia antes de un despliegue en producción.
-- El modelo está optimizado específicamente para tailandés e inglés; el rendimiento en otros idiomas (como el lao, presente en la etiqueta de idioma) no está documentado.
-- No se dispone de información sobre sesgos del modelo ni sobre tasas de alucinación o artefactos de audio.
-- El modo CPU es significativamente más lento y solo se recomienda como reserva.
-- El rendimiento en GPU de 8-12 GB depende de disponer de 32 GB de RAM del sistema para el Smart GPU Expert Cache; con menos RAM la velocidad puede degradarse.
-- La calidad de la clonación de voz depende de la muestra de referencia y puede plantear consideraciones éticas y legales sobre el uso de voces de terceros.
-- El proyecto depende del motor `audio.cpp` (v0.9.8+) y del estudio Peera Drama3 Thai Studio, ambos mantenidos por el autor; cambios en esas dependencias pueden afectar al despliegue.
+- Licencia: fish-audio-community-license-1.0, una licencia comunitaria con condiciones específicas; es necesario revisar sus términos antes de cualquier uso comercial.
+- Idiomas: el modelo está optimizado para tailandés e inglés; el resto de idiomas no están garantizados, aunque la metadata liste `lo`.
+- Alucinación y artefactos de audio: como todo modelo TTS, puede producir pronunciaciones incorrectas, entonación anómala o artefactos en textos fuera de dominio; no se han publicado tasas de error.
+- Clonación de voz: implica riesgos de suplantación y uso indebido; es responsabilidad del usuario obtener consentimiento y cumplir la normativa aplicable.
+- Dependencia de motor: requiere `0xShug0/audio.cpp` v0.9.8+; no es compatible directamente con llama.cpp, vLLM u Ollama.
+- Datos ausentes: no hay información pública sobre arquitectura interna, número de parámetros, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
+- Rendimiento en CPU: el modo CPU es funcional pero considerablemente más lento que la inferencia en GPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/peerax11/peera-drama3-thai-gguf
 - Modelo base: https://huggingface.co/fishaudio/drama-3
-- Motor audio.cpp: https://github.com/0xShug0/audio.cpp
-- Estudio (ZIP): https://huggingface.co/peerax11/peera-drama3-thai-gguf/resolve/main/Peera-Drama3-Thai-Studio.zip?download=true
-- Muestras de audio: https://huggingface.co/peerax11/peera-drama3-thai-gguf/resolve/main/samples/demo_01_story_male.mp3 (y demo_02, demo_03, demo_04 en la misma ruta)
-- Licencia: https://huggingface.co/peerax11/peera-drama3-thai-gguf/blob/main/LICENSE
+- Motor de inferencia: https://github.com/0xShug0/audio.cpp
+- Muestras de audio: https://huggingface.co/peerax11/peera-drama3-thai-gguf/resolve/main/samples/demo_01_story_male.mp3 (y `demo_02_bilingual_female.mp3`, `demo_03_trailer_drama.mp3`, `demo_04_dialogue_2ch.mp3`)

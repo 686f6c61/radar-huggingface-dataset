@@ -2,108 +2,107 @@
 
 ## Resumen
 
-BX-Muse-Glimmer-1.5-30B-Win12G-NVFP4-VTQ es una cuantización GGUF de un modelo denso de 30B (27.854.794.241 parámetros reales según los metadatos del Hub) derivada de `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, publicada por el usuario karwin7664. Su propósito no es entrenar un modelo nuevo, sino empaquetar el modelo base en recetas de cuantización específicas para GPUs Blackwell de consumo con 12 GB de VRAM bajo Windows WDDM (RTX 5070 12GB), de modo que un modelo de 30B quepa íntegramente en memoria de vídeo sin desbordamiento a CPU o PCIe.
+BX-Muse-Glimmer-1.5-30B-Win12G-NVFP4-VTQ es un paquete GGUF cuantizado del modelo denso `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, publicado por el usuario karwin7664 y orientado a ejecutar un modelo de 30B parámetros íntegramente en VRAM en tarjetas consumer Blackwell de 12 GB bajo Windows (WDDM), en concreto la RTX 5070 12GB. El problema que resuelve es el desbordamiento a CPU/PCIe que sufren los modelos de 30B cuantizados a 4 bits en presupuestos de VRAM efectivos de ~10,5–10,8 GiB; el autor emplea cuantización vectorial/lattice VTQ combinada con NVFP4 en embeddings para comprimir el modelo a 9,73 GiB de VRAM sin descarga a CPU.
 
-El paquete incluye dos variantes de 12 GB (`win12g` y `win12g_dflash`) más un drafter comprimido de decodificación especulativa (`dflash2_vtq_t3`), con tamaños en disco de 10,44 GiB, 9,54 GiB y 1,24 GiB respectivamente. La receta combina pesos NVFP4 en embeddings, VTQ en cabeza y capas de atención/FFN, y un formato propietario orientado al runtime BlackwellXceed-Dense (`bxd`). Es relevante porque demuestra que un modelo denso de 30B puede ejecutarse con 0 % de offload en una GPU de 12 GB, alcanzando hasta 295,9 tok/s con decodificación especulativa en los benchmarks publicados por el autor.
+El repositorio incluye tres ficheros: una variante `win12g` de alta calidad en decodificación autorregresiva pura (10,44 GiB en disco, 9,73 GiB de VRAM), una variante `win12g_dflash` como modelo objetivo (9,54 GiB) y un drafter DFlash-2 comprimido (1,24 GiB) que, combinados, suman 10,53 GiB de VRAM y habilitan decodificación especulativa con hasta 295,9 tok/s en un benchmark estructurado.
+
+El modelo base es un transformer denso de 52 capas con 27.854.794.241 parámetros según los metadatos del Hub (etiquetado comercialmente como 30B), etiquetado multilingüe con inglés y coreano en la model card, y licencia Apache 2.0. Su relevancia actual radica en que demuestra que la decodificación especulativa con un drafter de 5 capas comprimido permite exprimir hardware Blackwell de gama media con una pérdida de calidad medida (SQNR de 16,18 dB en la variante de alta calidad y de 15,24 dB en la variante con drafter).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (52 capas según la receta de cuantización; detalles de atención no disponibles) |
-| Parametros totales | 27.854.794.241 (metadatos del Hub; el nombre del repo indica 30B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 32.768 tokens en la variante `win12g` con KV INT8 (según los ejemplos de uso de la model card) |
-| Tipos de cuantizacion | NVFP4 (embeddings), VTQ_T3, VTQ_T3P5, VTQ_T2P5; 3,22 bpw efectivos en `win12g`, 2,94 bpw en `win12g_dflash` |
-| Idiomas soportados | Inglés (en), coreano (ko), multilingüe |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (runtime BlackwellXceed-Dense / `bxd`) |
+| Arquitectura | Transformer denso, 52 capas (atencion + FFN), según receta de cuantizacion; modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4` |
+| Parametros totales | 27.854.794.241 (metadatos del Hub; etiquetado comercial como 30B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | VTQ_T3, VTQ_T3P5, VTQ_T2P5 y NVFP4 (embeddings); 3,22 bpw efectivos en la variante high-Q y 2,94 bpw en la variante dflash |
+| Idiomas soportados | Ingles, coreano y multilingue (según etiquetas de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (v3, cuantizacion vectorial/lattice VTQ sobre sparsity NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base más allá de indicar que es denso y de 52 capas (52L Attn & FFN en la receta de cuantización). El trabajo publicado por karwin7664 es exclusivamente de cuantización y empaquetado: no se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO del modelo original.
+El artefacto publicado no entrena un modelo nuevo: es una cuantizacion post-entrenamiento del modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, un transformer denso de 52 capas de atención y FFN con 27,85 mil millones de parámetros. La cuantizacion se realiza con VTQ (vector/lattice quantization, sin calibracion), aplicada de forma diferenciada por componente: embeddings en NVFP4, cabeza de salida en VTQ_T3P5, y atención más FFN en VTQ_T3 para la variante de alta calidad; en la variante `dflash` los FFN globales quedan en VTQ_T3 y los FFN locales bajan a VTQ_T2P5, logrando 2,94 bpw efectivos a cambio de menor SQNR (15,24 dB frente a 16,18 dB).
 
-La innovación técnica destacable está en la receta de cuantización: embeddings en NVFP4, cabeza en VTQ_T3P5 y capas de atención y FFN en VTQ_T3 (o VTQ_T2P5 en las FFN locales de la variante dflash), con métricas de calidad reportadas como SQNR de 16,18 dB (`win12g`) y 15,24 dB (`win12g_dflash`). La variante dflash añade un drafter de 5 capas y 1,24 GiB para decodificación especulativa, y el runtime convierte VTQ a MXFP8 para usar Tensor Cores en la fase de prefill.
+La innovación técnica destacada es el uso de decodificación especulativa con un drafter DFlash-2 de 5 capas y factor de bloque B=16, cuantizado también con VTQ_T3, que se carga junto al modelo objetivo y cabe en el mismo presupuesto de 12 GB de VRAM. La model card no detalla la composición del dataset de entrenamiento original del modelo base ni si hubo etapas de RLHF o DPO; esta información no está disponible en el material proporcionado.
 
 ## Capacidades
 
-- Generación de texto en inglés y coreano, con soporte multilingüe declarado en los metadatos.
-- Generación de código: los benchmarks del autor incluyen tareas como `binary_search` y generación de JSON.
-- Salida estructurada: la model card reporta benchmarks con JSON libre y JSON guiado por JSON Schema (modo schema-lossless).
-- Decodificación especulativa mediante el drafter DFlash-2 incluido (hasta 15,94 tokens aceptados por paso en tareas estructuradas).
-- Ejecución 100 % en VRAM en GPUs Blackwell de 12 GB bajo Windows WDDM.
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información disponible.
+- Generación de texto autorregresiva con un modelo denso de 52 capas y ~30B parámetros.
+- Decodificación especulativa con drafter DFlash-2 (block size 16) integrada en el paquete para acelerar la generación en GPUs Blackwell de 12 GB.
+- Ejecución 100 % en VRAM en RTX 5070 12GB bajo Windows WDDM, con 0 % de derrame a CPU/PCIe según el autor.
+- Generación estructurada: los benchmarks del autor incluyen prompts con salida JSON libre y JSON guiado por JSON Schema, por lo que la integración con decodificación restringida por gramática/esquema está prevista.
+- Cobertura multilingüe con inglés, coreano y etiqueta genérica "multilingual"; el resto de idiomas no está detallado.
+- Compatible con los motores del ecosistema Xceed (CUDAXceed, BlackwellXceed-Dense, BlackwellXceed, AdaXceed y sus variantes para MoE/VLM), que actúan como runtimes de ejecución nativos en CUDA.
 
 ## Casos de uso
 
-- Asistente local en RTX 5070 12GB: el paquete permite ejecutar un modelo denso de 30B íntegramente en VRAM (9,73 GiB en la variante `win12g`), útil para desarrolladores que quieren un modelo grande sin depender de la nube ni de offload a CPU.
-- Generación de código en estación de trabajo: con el drafter DFlash-2 se reportan 159,96 tok/s en tareas de código en inglés y 270,94 tok/s en coreano sobre una RTX 5060 Ti, por lo que en una RTX 5070 (672 GB/s frente a 448 GB/s) el rendimiento sería aún mayor.
-- Salida JSON para pipelines de datos: el modo JSON guiado por esquema (128,95 tok/s en inglés, 179,14 tok/s en coreano) lo hace adecuado para extracción estructurada de información en procesos batch locales.
-- Procesamiento de documentos largos: la variante `win12g` admite contexto de hasta 32.768 tokens con KV en INT8, útil para análisis de documentos extensos o conversaciones multi-turno largas.
-- Prototipado de agentes locales con latencia baja: la decodificación especulativa con hasta 15,94 tokens por paso en salidas estructuradas reduce la latencia percibida en flujos con formato predecible.
-- Evaluación e investigación de cuantización: el paquete sirve como referencia reproducible de recetas VTQ/NVFP4 con métricas SQNR y bpw efectivos para investigadores que estudian el impacto de la cuantización agresiva en modelos densos de 30B.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local con licencia Apache-2.0, es apto para escenarios donde los datos no pueden salir de la máquina.
+- Ejecución local en estaciones de trabajo con RTX 5070 12GB: el paquete permite cargar un modelo de ~28 mil millones de parámetros íntegramente en VRAM con 9,73 GiB de ocupación en la variante de alta calidad, algo imposible con cuantizaciones GGUF convencionales por el derrame a CPU.
+- Generación estructurada de JSON para integración con APIs internas: el modelo se ha validado con JSON libre y con JSON Schema guiado (126,8 y 129 tok/s respectivamente en el benchmark del autor), lo que lo hace adecuado para pipelines que requieren salidas parseables.
+- Asistencia de código en entornos con GPU de gama media: el benchmark `code_c1` con el algoritmo de búsqueda binaria alcanza 160 tok/s en modo sin pérdida y 191,85 tok/s con relajación adaptativa sobre una RTX 5060 Ti, por lo que en RTX 5070 se espera un rendimiento proporcionalmente superior.
+- Redacción y transformación de prosa técnica en inglés y coreano: el modo `prose_c1` (estructura de hash map) rinde 74,74 tok/s sin pérdida y 88,50 tok/s con relajación adaptativa, suficiente para tareas interactivas de generación de texto.
+- Generación estructurada de alta velocidad para agentes y clasificación: la combinación drafter + objetivo alcanza hasta 295,93 tok/s en la prueba `structured_c1` con longitud esperada de bloque E[τ]=15,94, muy adecuada para tareas repetitivas de clasificación o extracción.
+- Evaluación e investigación de técnicas de cuantización vectorial: el repositorio incluye métricas de SQNR por variante (16,18 dB y 15,24 dB) y bpw efectivos, lo que permite reproducir estudios de trade-off entre tasa de bits, calidad y throughput usando la herramienta VTQ del autor.
+- Despliegue en entornos con restricción de memoria en Windows: la variante `win12g` evita la dependencia de Linux y de gestores de VRAM especializados, facilitando el uso en portátiles y estaciones Windows con GPU consumer Blackwell.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en una RTX 5060 Ti (448 GB/s), temperatura 0,0 y mejor de 3 ejecuciones, con la variante `Win12G-DFlash + DFlash-2 VTQ_T3` (10,53 GiB de VRAM total, 0 % de offload):
+Datos medidos por el autor en `BlackwellXceed-Dense (bxd)` Sprint B sobre una RTX 5060 Ti con 448 GB/s de ancho de banda, `T=0.0` (decodificación determinista) y mejor de 3 ejecuciones. El autor indica que la RTX 5070 12GB, con 672 GB/s de GDDR7, debería escalar el throughput hasta ~1,4–1,5× por encima de estas cifras.
 
-| Benchmark | Idioma | Modo | Lossless (tok/s) | E[τ] | Adaptive Relax (tok/s) |
+| Benchmark | Idioma | Modo | Lossless (tok/s) | E[τ] | Relajacion adaptativa (tok/s) |
 |---|---|---|---:|---:|---:|
-| Win12G High-Q Pure AR | EN | to=user | 33,89 | 1,00 | — |
-| structured_c1 (1→200) | EN | to=user | 295,93 | 15,94 | — |
-| code_c1 (binary_search) | EN | to=user | 159,96 | 8,50 | 191,85 |
-| prose_c1 (hash map) | EN | to=self | 74,74 | 3,59 | 88,50 |
-| json_c1 (free JSON) | EN | to=user | 126,80 | 6,54 | 153,76 |
-| json_guided_c1 (JSON Schema) | EN | to=user | 128,95 | 6,89 | — (schema-lossless) |
-| structured_c1 | KO | to=user | 294,46 | 15,94 | — |
-| code_c1 | KO | to=user | 270,94 | 14,33 | 270,60 |
-| prose_c1 | KO | to=self | 58,00 | 2,74 | 66,77 |
-| json_c1 | KO | to=user | 151,98 | 7,97 | 145,83 |
-| json_guided_c1 (JSON Schema) | KO | to=user | 179,14 | 9,81 | — (schema-lossless) |
+| `Win12G` High-Q Pure AR | en | `to=user` | 33,89 | 1,00 | — |
+| `structured_c1` (1→200) | en | `to=user` | 295,93 | 15,94 | — |
+| `code_c1` (binary_search) | en | `to=user` | 159,96 | 8,50 | 191,85 |
+| `prose_c1` (hash map) | en | `to=self` | 74,74 | 3,59 | 88,50 |
+| `json_c1` (free JSON) | en | `to=user` | 126,80 | 6,54 | 153,76 |
+| `json_guided_c1` (JSON Schema) | en | `to=user` | 128,95 | 6,89 | — (schema-lossless) |
 
-Prefill puro (VTQ → MXFP8 Tensor Core, RTX 5060 Ti):
-
-| Variante | 4K | 16K | 32K |
-|---|---:|---:|---:|
-| Win12G High-Q | 1.568,4 tok/s | 1.473,6 tok/s | 1.380,2 tok/s |
-| Win12G-DFlash | 1.570,1 tok/s | 1.473,9 tok/s | 1.380,6 tok/s |
-
-El autor indica que la RTX 5070 12GB tiene 672 GB/s de ancho de banda (1,50× el de la RTX 5060 Ti), por lo que la decodificación escalaría aproximadamente 1,4–1,5× por encima de estas cifras. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: la model card se interrumpe tras la fila `str` del listado de benchmarks, por lo que el resto de mediciones no está disponible en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM: 9,73 GiB para `win12g`; 8,82 GiB para el target `win12g_dflash` más ~1,15 GiB del drafter (10,53 GiB en total). El modelo base en NVFP4 puro ocupa 14,61 GiB.
-- GPU objetivo: RTX 5070 12GB (Blackwell, `sm_120a`) bajo Windows WDDM, con ~10,5–10,8 GiB de VRAM utilizable.
-- Benchmarks medidos en RTX 5060 Ti (448 GB/s); el autor proyecta 1,4–1,5× más rendimiento en RTX 5070.
-- No cabe en GPUs consumer de 8 GB ni en arquitecturas anteriores a Blackwell con este runtime.
-- Despliegue: exclusivamente mediante BlackwellXceed-Dense (`bxd`); no se menciona compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
-- Throughput de decodificación: 33,89 tok/s en AR puro y hasta 295,93 tok/s con decodificación especulativa en tareas estructuradas (RTX 5060 Ti).
-- Prefill: 1.380–1.570 tok/s entre 4K y 32K de contexto (RTX 5060 Ti).
+- VRAM estimada para inferencia: 9,73 GiB en la variante `win12g` high-Q (10,44 GiB en disco); 8,82 GiB para `win12g_dflash` más ~1,15 GiB del drafter `dflash2_vtq_t3` (1,24 GiB en disco), sumando 10,53 GiB totales; la variante pura NVFP4 necesitaría 14,61 GiB según el autor.
+- GPU objetivo declarada: RTX 5070 12GB (Blackwell `sm_120a`, Windows WDDM con ~10,5–10,8 GiB utilizables). También compatible con RTX 5060 Ti (donde se midieron los benchmarks), RTX PRO 6000, DGX Spark y GPUs Ada Lovelace (RTX 40, L40S, RTX 6000 Ada) mediante el puente NVFP4 → FP8 QMMA de AdaXceed-Dense.
+- Cabe en GPU consumer: sí, en tarjetas Blackwell de 12 GB o más (RTX 50-series); en Ada superior (RTX 40-series con 12 GB o más) es compatible a través de las variantes del ecosistema Xceed.
+- Opciones de despliegue: runtimes del ecosistema Xceed (CUDAXceed como hub, BlackwellXceed-Dense como implementación primaria para Blackwell `sm_120a/121a`, BlackwellXceed, AdaXceed-Dense y AdaXceed); el formato GGUF se produce con la herramienta VTQ del autor. No se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI en la model card.
+- Latencia y throughput estimados: 33,89 tok/s en modo autorregresivo puro y hasta 295,93 tok/s con decodificación especulativa sobre RTX 5060 Ti; el autor proyecta ~1,4–1,5× de mejora en RTX 5070 12GB por mayor ancho de banda de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BX-Muse-Glimmer-1.5-30B-Win12G-NVFP4-VTQ | 27,85B (denso) | Hasta 32K (KV INT8) | VTQ + NVFP4, 3,22 bpw | Apache-2.0 | GGUF vía `bxd` |
-| BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ | 27,85B (denso) | No disponible | NVFP4/VTQ para 16 GB | Apache-2.0 | GGUF vía `bxd` |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 (base) | 27,85B (denso) | No disponible | NVFP4 puro (14,61 GiB) | Apache-2.0 | Pesos base en el Hub |
+| Modelo | Parametros | Contexto | Licencia | Formato | Comentarios |
+|---|---|---:|---|---|---|
+| BX-Muse-Glimmer-1.5-30B-Win12G-NVFP4-VTQ | 27,85B (etiqueta 30B) | no disponible | Apache 2.0 | GGUF (VTQ/NVFP4) | Optimizado para 12 GB en Blackwell WDDM; decodificación especulativa integrada |
+| BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ | ~30B | no disponible | Apache 2.0 | GGUF | Variante del mismo autor para tarjetas de 16 GB |
+| `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (modelo base) | ~30B | no disponible | no disponible | NVFP4 | Modelo base sin comprimir; el autor indica 14,61 GiB para NVFP4 puro |
 
-No se dispone de datos de rendimiento de calidad para comparar con modelos de otros autores; la comparativa se limita a variantes del mismo modelo base.
+No se han publicado resultados de benchmarks del modelo para tareas estándar (MMLU, HumanEval, GSM8K) en la información disponible, por lo que la comparativa de calidad frente a alternativas no es posible con los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- La cuantización es muy agresiva (2,94–3,22 bpw efectivos, SQNR de 15,24–16,18 dB), lo que puede degradar la calidad frente al modelo base; no se publican evaluaciones de calidad que lo cuantifiquen.
-- El paquete depende de un runtime propio y no estándar (BlackwellXceed-Dense / `bxd`) y de la arquitectura Blackwell (`sm_120a`); no es portable a llama.cpp, vLLM u otros motores sin conversión.
-- Los benchmarks corresponden a una RTX 5060 Ti y a tareas sintéticas del propio autor; no hay validación independiente.
-- Soporte de idiomas limitado a inglés, coreano y multilingüe genérico; no se detalla la cobertura real del resto de idiomas.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan mitigaciones.
-- El modelo tiene 63 descargas y 0 likes, con lo que la validación comunitaria es mínima.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar el archivo LICENSE del repo y las condiciones del modelo base.
+- Riesgo de alucinación inherente a un modelo de lenguaje de ~28 mil millones de parámetros: la model card no documenta métricas de fiabilidad factual ni procesos de mitigación.
+- La cuantización VTQ con SQNR de 16,18 dB (high-Q) y 15,24 dB (dflash) introduce una pérdida de calidad cuantificable frente al modelo base en NVFP4 puro (14,61 GiB); en tareas sensibles a precisión numérica o de razonamiento fino debería validarse el impacto.
+- La longitud de contexto del modelo no está documentada en el material aportado; no es posible garantizar el manejo de contextos largos.
+- Los idiomas verificados en la model card son inglés y coreano más una etiqueta genérica "multilingual"; el comportamiento en otros idiomas no está garantizado.
+- Licencia Apache 2.0 en el artefacto publicado: permite uso comercial, pero las condiciones de la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4` no se especifican en la información disponible y deben verificarse antes de producción.
+- Dependencia del ecosistema CUDAXceed/BlackwellXceed-Dense: la model card no confirma compatibilidad con los runtimes estándar (llama.cpp, vLLM, TGI, Ollama), lo que reduce la portabilidad y aumenta el acoplamiento a los repositorios del autor.
+- Los benchmarks provienen del propio autor sobre RTX 5060 Ti en un conjunto reducido de tareas (structured, code, prose, json); las cifras en RTX 5070 son extrapolaciones por ancho de banda no verificadas de forma independiente.
+- La model card está parcialmente truncada (la sección de benchmarks se corta tras la fila `str`), por lo que podrían faltar datos y advertencias relevantes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Win12G-NVFP4-VTQ
-- Variante 16 GB: https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ
-- Repositorio del runtime: https://github.com/wjsghk7664/BlackwellXceed-Dense
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B-NVFP4 (referenciado en los metadatos, sin URL directa en la información disponible)
+- Variante para 16 GB: https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Win16G-NVFP4-VTQ
+- Modelo base: `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (sin URL directa proporcionada en la model card)
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- AdaXceed-Dense: https://github.com/wjsghk7664/AdaXceed-Dense
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Herramienta de cuantizacion VTQ: https://github.com/wjsghk7664/VTQ
+- Simulador y guia de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- README en coreano: https://huggingface.co/karwin7664/BX-Muse-Glimmer-1.5-30B-Win12G-NVFP4-VTQ/blob/main/README.ko.md (referencia en la model card)

@@ -2,54 +2,56 @@
 
 ## Resumen
 
-Xylolabs/phi-4-GGUF es una distribucion cuantizada en formato GGUF del modelo microsoft/phi-4, un transformer denso de 14.659.507.200 parametros (aproximadamente 14,7 mil millones) desarrollado originalmente por Microsoft Research. Xylolabs se encarga unicamente de la conversion de los pesos a GGUF y de su cuantizacion con llama.cpp, usando una matriz de importancia (imatrix) propia de 10,70 MB para mejorar la fidelidad de las cuantizaciones de 4 bits.
+Xylolabs/phi-4-GGUF es una coleccion de pesos cuantizados en formato GGUF del modelo microsoft/phi-4, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base phi-4 es un transformer denso de 14.659.507.200 parametros desarrollado por Microsoft, orientado a generacion de texto, razonamiento y codigo, con enfasis en calidad por parametro y eficiencia en contextos de investigacion y despliegue local.
 
-El modelo resuelve el problema de ejecutar un LLM de ~14,7B en hardware de consumo: los ficheros cuantizados van desde 8,187 GB (IQ4_XS-imat) hasta 10.500 GB (Q5_K_M), lo que permite inferencia en GPUs de 16 GB o superiores y en Macs con Apple Silicon, con contexto de hasta 16K tokens segun la model card. La relevancia practica esta en que ofrece una alternativa local, con licencia MIT, a modelos de tamano similar servidos por API.
+Esta publicacion no entrena un modelo nuevo: convierte los pesos originales de Microsoft a GGUF y aplica cuantizacion con tecnicas de imatrix, ofreciendo variantes Q5_K_M, Q4_K_M e IQ4_XS (con y sin imatrix) que reducen el peso de 10.500 GB a 8.187 GB. La relevancia actual radica en que permite ejecutar phi-4 en GPUs de consumo de 16 GB o superiores y en Apple Silicon, con contextos de hasta 16K, manteniendo una fidelidad medida frente a BF16 mediante divergencia KL y acuerdo top-1.
 
-La model card reporta metricas de fidelidad frente a BF16 (KL de WikiText-2 y held-out, y acuerdo top-1), no benchmarks de tareas. El repo ocupa 36,0 GB y acumula 8.713 descargas.
+El repositorio ocupa 36.0 GB, incluye el sidecar `phi-4.imatrix` (10.70 MB), esta etiquetado con licencia MIT y declara soporte para ingles (y coreano en los metadatos del Hub). La model card documenta metricas de precision por cuantizacion, lo que facilita elegir el compromiso entre tamano y calidad para despliegues en produccion o entornos de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base microsoft/phi-4); no disponible mas detalle en la informacion proporcionada |
-| Parametros totales | 14.659.507.200 (~14,7B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 16K tokens segun la model card (ejemplo de ejecucion con `-c 8192`); contexto nativo del modelo base: no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q5_K_M, Q4_K_M, IQ4_XS, IQ4_XS-imat (con imatrix propia de 10,70 MB) |
-| Idiomas soportados | Ingles (en) y coreano (ko) declarados en la model card |
+| Arquitectura | Transformer denso (modelo base microsoft/phi-4) |
+| Parametros totales | 14.659.507.200 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 16K segun la model card (ejemplo de ejecucion con `-c 8192`) |
+| Tipos de cuantizacion | Q5_K_M, Q4_K_M, IQ4_XS, IQ4_XS-imat |
+| Idiomas soportados | ingles (metadatos del Hub: en, ko) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (libreria `gguf`, ejecutable con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Esta ficha corresponde a una conversion, no a un entrenamiento. Xylolabs toma los pesos de microsoft/phi-4, los convierte a GGUF y los cuantiza con llama.cpp; la model card indica explicitamente que ellos solo convirtieron y cuantizaron los pesos, y remite a la release original de Microsoft para la citation. Los detalles de arquitectura interna, composicion del dataset, numero de tokens de entrenamiento y si hubo RLHF o DPO no aparecen en la informacion proporcionada y deben consultarse en la model card de microsoft/phi-4.
+El modelo base es microsoft/phi-4, un transformer denso de aproximadamente 14.66 mil millones de parametros. Esta ficha corresponde a una conversion a GGUF y cuantizacion de esos pesos, no a un entrenamiento nuevo; por tanto, la arquitectura, los datos de entrenamiento y el proceso de alineacion (RLHF/DPO, si lo hubo) son los del modelo original de Microsoft y no se detallan en la informacion proporcionada.
 
-La innovacion tecnica destacable de esta distribucion es el uso de una imatrix propia (`phi-4.imatrix`, 10,70 MB) para las cuantizaciones IQ4_XS, junto con la publicacion de curvas de divergencia KL frente a BF16 por tamano de fichero. La model card indica que la referencia de precision es BF16 y que el fichero Q4_K_M fue reemplazado el 2026-12-07.
+La innovacion tecnica de esta publicacion es la cuantizacion con imatrix: el sidecar `phi-4.imatrix` (10.70 MB) se usa para guiar la asignacion de bits por capa y reducir la perdida de calidad. La model card reporta fidelidad frente a BF16 mediante divergencia KL y acuerdo top-1 en WikiText-2 y en un conjunto held-out, lo que permite comparar variantes de cuantizacion de forma cuantitativa. La ejecucion se recomienda con llama.cpp a partir del commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior, con soporte para `--jinja` y offload de capas a GPU (`-ngl 99`).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano (idiomas declarados en la model card).
-- Razonamiento y matematicas: capacidades heredadas de phi-4; no se detallan en la informacion proporcionada.
-- Generacion de codigo: no se detalla en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la model card; el ejemplo de ejecucion usa `--jinja`, lo que sugiere soporte de plantillas de chat compatibles con llama.cpp, pero no se confirma tool calling.
-- Agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
-- Capacidades multilingues: limitadas a en y ko segun los metadatos.
-- Capacidades especiales: no se documentan vision, audio ni modo de razonamiento extendido en la informacion proporcionada.
-- Compatibilidad: `endpoints_compatible` en los tags del Hub; ejecutable en CUDA, Metal y CPU via llama.cpp.
+- Generacion de texto conversacional en ingles, con soporte declarado de coreano en los metadatos del Hub.
+- Razonamiento y resolucion de problemas de tipo matematico y logico, heredados del modelo base phi-4.
+- Generacion de codigo y asistencia de programacion.
+- Uso mediante `llama-cli` y `llama-server`, con plantilla de chat aplicada con `--jinja`.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Ejecucion en CUDA, Metal y CPU mediante llama.cpp.
+- Contexto de hasta 16K en configuraciones de 16 GB o mas.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling explicito ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo: con 8,2-10,5 GB de pesos cuantizados cabe en una GPU de 16 GB, lo que permite desplegar un chatbot de uso interno sin depender de APIs externas; el ejemplo de la model card usa `llama-server` con `-c 8192` y `-ngl 99` para descargar todas las capas en GPU.
-- Generacion de texto en portatiles con Apple Silicon: la model card confirma que los ficheros caben en Macs con Apple Silicon hasta 16K de contexto con Q5_K_M, adecuado para resumen y redaccion offline en movilidad.
-- Prototipado rapido de aplicaciones de texto: el formato GGUF y la libreria `llama-cpp` permiten integrar el modelo en scripts y servicios con `llama-cli` o `llama-server`, sin infraestructura de servidor de inferencia dedicada.
-- Evaluacion comparativa de cuantizaciones: las tablas de KL y top-1 frente a BF16 permiten elegir el compromiso tamano/precision (por ejemplo, IQ4_XS-imat de 8,187 GB frente a Q5_K_M de 10,500 GB) segun el presupuesto de VRAM disponible.
-- Despliegue en CPU para entornos sin GPU: llama.cpp soporta ejecucion en CPU, util para tareas por lotes de baja concurrencia donde no hay acelerador disponible.
-- Base para fine-tuning o destilacion sobre pesos cuantizados: los ficheros GGUF y la imatrix publicada sirven como referencia de fidelidad al convertir a otros formatos o al validar una cuantizacion propia frente a la de Xylolabs.
+- Asistente de codigo local: ejecutar `llama-server` con Q5_K_M en una GPU de 16 GB permite integrar phi-4 en un IDE o en un pipeline de revision de codigo sin depender de APIs externas, aprovechando el contexto de hasta 16K para incluir varios ficheros.
+- Chatbot de atencion al cliente en ingles: con Q4_K_M (9.059 GB) se puede desplegar en una RTX 4090 o en un Mac con Apple Silicon, gestionando conversaciones multi-turno con historial extenso gracias a la ventana de contexto.
+- Generacion de documentacion tecnica: el modelo puede redactar README, comentarios y guias a partir de fragmentos de codigo, con la ventaja de que los pesos cuantizados caben en hardware de consumo.
+- Analisis de textos largos en investigacion: con contexto de 16K y Q5_K_M en un equipo de 16 GB se pueden resumir articulos o extraer entidades de documentos extensos sin servicios en la nube.
+- Prototipado de agentes conversacionales: usar `llama-server` con `--jinja` para exponer una API compatible con endpoints y conectar el modelo a flujos de razonamiento multi-paso en entornos de desarrollo.
+- Evaluacion comparativa de cuantizaciones: las metricas KL y top-1 publicadas permiten seleccionar IQ4_XS-imat (8.187 GB) para entornos con VRAM limitada o Q5_K_M (10.500 GB) cuando prima la fidelidad frente a BF16.
+- Despliegue en Apple Silicon: la model card indica compatibilidad con Macs de Apple Silicon hasta 16K de contexto, adecuado para equipos de desarrollo sin GPU dedicada.
+- Educacion y experimentacion: al ser MIT y ejecutable en CPU, sirve para laboratorios docentes donde no hay acceso a GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Publica metricas de fidelidad de cuantizacion frente a BF16:
+La model card publica metricas de fidelidad de cuantizacion frente a BF16 (divergencia KL y acuerdo top-1):
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
@@ -58,42 +60,43 @@ La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Pu
 | Xylolabs IQ4_XS | 8.253 GB | 0.017707 | 93.613% | 0.012055 | 94.549% |
 | Xylolabs IQ4_XS-imat | 8.187 GB | 0.017889 | 93.598% | 0.012414 | 94.471% |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible. La model card remite a `BENCHMARKS.md` del repositorio para el resto de ficheros y rivales.
+No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) para esta conversion; las cifras anteriores miden fidelidad de la cuantizacion, no capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,2 GB para IQ4_XS-imat, 8,25 GB para IQ4_XS, 9,06 GB para Q4_K_M y 10,5 GB para Q5_K_M, solo en pesos; hay que sumar la cache KV para el contexto elegido.
-- GPU recomendadas: la model card indica que cabe en GPUs de 16 GB o superiores; no se enumeran modelos concretos (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
-- Consumer GPU: si, en tarjetas de 16 GB o mas con Q5_K_M, y en tarjetas de 12 GB con IQ4_XS-imat si se limita el contexto; la model card no detalla el impacto de la cache KV por token.
-- Apple Silicon: soportado via Metal, hasta 16K de contexto con Q5_K_M segun la model card.
-- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`) con CUDA, Metal o CPU; se requiere llama.cpp en el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: Q5_K_M requiere unos 10.5 GB de pesos, Q4_K_M 9.059 GB, IQ4_XS 8.253 GB e IQ4_XS-imat 8.187 GB; a esto se suman KV cache y overhead de llama.cpp.
+- GPU recomendadas: la model card indica que cabe en GPUs de 16 GB o superiores; encajan RTX 4090 (24 GB), RTX 4080 (16 GB), A100 y H100, asi como Apple Silicon Macs.
+- GPU de consumo: si, en tarjetas de 16 GB o mas con Q5_K_M, y en tarjetas de 12 GB con IQ4_XS-imat segun el margen disponible para KV cache.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) con CUDA, Metal o CPU; el repositorio esta etiquetado como `endpoints_compatible`. No se documentan vLLM, TGI, Ollama ni otros runners en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Contexto: hasta 16K segun la model card; el ejemplo de arranque usa `-c 8192`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/phi-4-GGUF | 14,7B (denso) | hasta 16K segun model card | GGUF cuantizado | MIT | Hugging Face, 8.713 descargas |
-| microsoft/phi-4 (base) | 14,7B (denso) | no disponible en la informacion proporcionada | safetensors | MIT | Hugging Face (release original) |
+| Xylolabs/phi-4-GGUF | 14.66B | hasta 16K | GGUF cuantizado | MIT | Hugging Face, llama.cpp |
+| microsoft/phi-4 | 14.66B | no disponible en esta ficha | safetensors (BF16) | MIT | Hugging Face |
+| Otras cuantizaciones GGUF de phi-4 | 14.66B | segun configuracion | GGUF | MIT | Hugging Face (no detalladas aqui) |
 
-La model card menciona que existen "rivals" comparados en `BENCHMARKS.md`, pero no se identifican en la informacion proporcionada. No se dispone de datos de otros modelos comparables (por ejemplo, cuantizaciones GGUF de terceros de phi-4) para construir una comparativa mas amplia.
+La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada; la referencia directa es el modelo base microsoft/phi-4 en BF16, frente al cual esta publicacion reporta las metricas KL y top-1 de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al heredar los pesos de microsoft/phi-4, los sesgos del modelo base aplican sin cambios.
-- Riesgo de alucinacion: no cuantificado en la model card; las metricas KL/top-1 miden fidelidad frente a BF16, no veracidad.
-- Limitaciones de idioma: solo ingles y coreano declarados; el rendimiento en castellano no esta documentado.
-- Restricciones de licencia: MIT, con el fichero `LICENSE` incluido en el repo; permite uso comercial segun los terminos MIT, pero conviene verificar la licencia del modelo base en microsoft/phi-4.
-- Caveat de cuantizacion: IQ4_XS-imat tiene un KL ligeramente peor que IQ4_XS pese a ser mas pequeno (0.017889 frente a 0.017707 en WikiText-2), por lo que la imatrix no garantiza mejora en todas las metricas.
-- Caveat de version: el fichero Q4_K_M fue reemplazado el 2026-12-07; descargas anteriores pueden no coincidir con las metricas publicadas.
-- Dependencia de version de llama.cpp: se exige el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior; versiones antiguas pueden no cargar correctamente los ficheros.
-- Contexto: el limite de 16K procede de la model card de esta conversion; no se confirma en la informacion proporcionada cual es el contexto nativo del modelo base.
-- Tool calling y modo agente: no documentados; no asumir su disponibilidad en produccion sin validacion previa.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al heredar el modelo base, arrastra los sesgos de su entrenamiento original.
+- Alucinacion: como todo modelo generativo, puede producir contenido incorrecto; la cuantizacion IQ4_XS reduce el acuerdo top-1 hasta 93.598% en WikiText-2, lo que puede aumentar errores frente a BF16.
+- Idioma: la model card declara ingles; los metadatos del Hub anaden coreano, pero no hay evaluacion multilingue publicada.
+- Contexto: la ventana maxima documentada es 16K; superarla puede degradar la calidad o provocar fallos en llama.cpp.
+- Licencia: MIT, permisiva para uso comercial; el repositorio incluye el fichero `LICENSE`.
+- Caveat de produccion: la model card indica que el fichero Q4_K_M fue reemplazado el 2026-12-07; conviene verificar la version descargada.
+- Dependencia de version: se recomienda llama.cpp en el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior; versiones antiguas pueden no soportar el formato o la plantilla.
+- No se documentan capacidades de tool calling, vision ni modo de razonamiento explicito; no asumirlas en produccion sin validacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/phi-4-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/phi-4-GGUF
 - Modelo base: https://huggingface.co/microsoft/phi-4
-- Guia de ejecucion de Xylolabs: https://modelzoo.xylolabs.com/m/phi-4-gguf/
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/phi-4-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks completos: https://huggingface.co/Xylolabs/phi-4-GGUF/blob/main/BENCHMARKS.md

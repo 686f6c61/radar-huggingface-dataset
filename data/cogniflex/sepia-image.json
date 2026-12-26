@@ -5,7 +5,7 @@
   "author": "cogniflex",
   "url": "https://huggingface.co/cogniflex/sepia-image",
   "created_at": "2026-12-25T12:06:20.000Z",
-  "updated_at": "2026-12-25T12:06:31.000Z",
+  "updated_at": "2026-12-25T13:22:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",

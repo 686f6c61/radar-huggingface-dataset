@@ -2,108 +2,129 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-5bit es una cuantización en 5 bits del modelo Qwen4-35B-A3B (arquitectura MoE, 35.000 millones de parámetros totales y 3.000 millones activos) a la que se ha fusionado el adaptador OpenCode de Harness Hub. El resultado es un modelo orientado a agentes de programación que funciona como motor de OpenCode en todos sus niveles de esfuerzo de razonamiento (low, high y xhigh). Lo publica NetProjects el 22 de diciembre de 2026 en formato MLX, pensado para Apple Silicon.
+Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-5bit es una cuantización de 5 bits en formato MLX del modelo Qwen4-35B-A3B al que se le ha fusionado el adaptador OpenCode de Harness Hub, pensada para ejecutarse en Apple Silicon. Lo publica NetProjects el 23 de diciembre de 2026 y el repositorio ocupa 41,9 GB. Al llevar el adaptador ya integrado en los pesos, no hace falta cargar un adaptador separado.
 
-La relevancia de esta build es doble: por un lado, integra el adaptador sin necesidad de cargarlo por separado (los pesos ya lo incluyen); por otro, aplica la receta de cuantización LayerFit de NetProjects, que asigna 8 bits a las rutas siempre activas (atención, atención lineal, expertos compartidos, hiperconexiones) y 5 bits a los expertos enrutados, con una tabla n-gram de 12,8 GB en 4 bits mapeable en memoria. Según el autor, la build conserva un 92,5 % de acuerdo top-1 con el modelo BF16 fusionado en texto y código, y un 94,0 % en respuestas de chat.
+El adaptador OpenCode ajusta el modelo base para funcionar como motor del agente de programación OpenCode en los tres niveles de esfuerzo de razonamiento (`low`, `high` y `xhigh`). La cuantización emplea la receta LayerFit de NetProjects, que asigna más bits a las capas sensibles y menos a las que no lo son: las rutas siempre activas (atención, atención lineal, expertos compartidos y hiperconexiones) se mantienen en 8 bits, los expertos enrutados en 5 bits y la tabla n-gram de 12,8 GB en 4 bits con posibilidad de mapeo en memoria.
 
-El modelo incluye entrada de imagen, tool calling y la cabeza MTP. La licencia es Apache 2.0, la misma que Qwen4 y el adaptador.
+Su relevancia radica en que permite ejecutar localmente en Mac un modelo MoE de 35B con adaptación específica para agentes de código, manteniendo una alta fidelidad respecto al modelo BF16 fusionado: un 92,5% de coincidencia top-1 en texto y código (7.488 posiciones) y un 94,0% en respuestas de chat (451 posiciones), con KL medio top-64 de 0,027 y 0,041 respectivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe) con atención y atención lineal; cabeza MTP |
-| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (según nombre del modelo; recuento no verificado) |
+| Arquitectura | Qwen4 MoE (`qwen4_moe`); incluye atención, atención lineal, expertos compartidos, expertos enrutados e hiperconexiones; cabecera MTP incluida |
+| Parametros totales | 35B según la denominación del modelo; recuento sin verificar (no se infiere del tamaño del repo) |
+| Parametros activos | 3B según la denominación del modelo (no disponible el detalle verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5-bit LayerFit MLX (rutas siempre activas a 8-bit, expertos enrutados a 5-bit, tabla n-gram a 4-bit) |
+| Tipos de cuantizacion | LayerFit mixta: 8 bits en rutas siempre activas, 5 bits en expertos enrutados, 4 bits en tabla n-gram de 12,8 GB; build de 5 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (41,9 GB) |
+| Formato de pesos | MLX safetensors (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer MoE de la familia Qwen4 con atención lineal combinada con atención estándar, expertos compartidos y hiperconexiones. La build parte de los pesos BF16 de Qwen4 (revisión `e45bb952`, con los pesos MTP actualizados) y fusiona el adaptador OpenCode de Harness Hub (revisión `2061455f`) mediante W + (alpha/r)·B·A en float32 sobre las 40 proyecciones de atención que entrena el adaptador. Después se aplica la cuantización LayerFit, que mantiene en 8 bits las rutas siempre activas y baja a 5 bits los expertos enrutados; la tabla n-gram de 12,8 GB queda en 4 bits y es mapeable en memoria.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de la familia Qwen4 del equipo Qwen. La model card menciona explícitamente atención lineal, expertos compartidos, hiperconexiones y una cabecera MTP (multi-token prediction). Sobre los pesos BF16 de Qwen4 (revisión `e45bb952`, con los pesos MTP actualizados) se fusionó el adaptador de Harness Hub (revisión `2061455f`) mediante la operación W + (alpha/r)·B·A en float32 sobre las 40 proyecciones de atención que entrena el adaptador.
 
-No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset de Qwen4 ni del adaptador. Harness Hub reporta, medido sobre el modelo sin cuantizar bajo OpenCode, una reducción del 24-34 % de tokens de salida por intento resuelto en SWE-bench Pro (cambio de precisión de −2,6 / −2,6 / +1,3 puntos en low / high / xhigh) y del 30-45 % en Terminal-Bench 2.1 (−3,0 / −1,4 / +2,4 puntos). Son cifras del autor del adaptador; NetProjects no ha evaluado la build cuantizada.
+Posteriormente NetProjects aplicó su receta LayerFit, que mide la sensibilidad de cada capa y reparte los bits en consecuencia, usando los mismos ajustes que su build Qwen4-35B-A3B-LayerFit-MLX-5bit. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base. El adaptador de Harness Hub está orientado a mejorar la eficiencia del agente OpenCode: según sus mediciones sobre el modelo sin cuantizar, entre un 24 y un 34% menos de tokens de salida por intento resuelto en SWE-bench Pro y entre un 30 y un 45% menos en Terminal-Bench 2.1.
 
 ## Capacidades
 
-- Generación de texto y código, con modo de razonamiento configurable en tres niveles (low, high, xhigh).
-- Entrada de imagen (pipeline image-text-to-text).
-- Tool calling y function calling estructurado; la build pasó una prueba de llamada estructurada a herramienta y uso del resultado.
-- Uso como agente de programación multi-paso bajo OpenCode.
-- Cabeza MTP (multi-token prediction) incluida en los pesos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y código; el modelo está adaptado específicamente al agente de programación OpenCode.
+- Entrada de imagen (pipeline `image-text-to-text`); la model card indica que la entrada de imagen está incluida.
+- Llamada a herramientas (tool calling), con soporte de esquemas estructurados (la guía de ejecución menciona `xgrammar` para gramáticas de salida estructurada).
+- Uso de agentes y razonamiento multi-paso, con tres niveles de esfuerzo de razonamiento (`low`, `high`, `xhigh`).
+- Cabecera MTP (multi-token prediction) incluida en los pesos.
+- Capacidades multilingües: no disponibles.
+- Modos especiales (thinking, audio, visión más allá de la entrada de imagen): no disponibles.
 
 ## Casos de uso
 
-- Agente de programación en OpenCode: el modelo está ajustado específicamente para actuar como motor de OpenCode en los tres niveles de esfuerzo, con reducción de tokens de salida reportada por Harness Hub en SWE-bench Pro y Terminal-Bench 2.1.
-- Automatización de tareas de terminal: el adaptador reduce un 30-45 % los tokens de salida en Terminal-Bench 2.1, lo que lo hace adecuado para agentes que ejecutan comandos y leen sus resultados en bucles largos.
-- Asistente de código en Mac con Apple Silicon: al estar en formato MLX y usar el runtime Qwen4 de oMLX 0.8.5, se puede servir localmente en un Mac sin GPU dedicada.
-- Revisión de código con capturas de pantalla: la entrada de imagen permite pasar diagramas, errores de UI o capturas de terminal junto con el código para diagnóstico.
-- Pipelines de tool calling estructurado: la build pasó una prueba de llamada a herramienta estructurada con xgrammar, por lo que es apta para integraciones que requieren salidas JSON conformes a esquema.
-- Despliegue en Macs con poca memoria: las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX permiten descargar parte de los pesos a SSD para equipos más pequeños.
-- Evaluación de cuantizaciones: útil como referencia para comparar la fidelidad de LayerFit 5-bit frente al BF16 fusionado (92,5 % top-1 en texto y código, 94,0 % en chat).
+- Agente de código local en macOS: ejecutar OpenCode con el modelo servido en local mediante oMLX 0.8.5, aprovechando el adaptador integrado para reducir tokens de salida en tareas de resolución de incidencias y edición de repositorios.
+- Automatización de tareas de terminal: el adaptador está evaluado en Terminal-Bench 2.1, por lo que resulta adecuado para agentes que interpretan comandos y resultados de shell en entornos controlados.
+- Asistencia de programación en portátil con Apple Silicon: al usar MLX y permitir mapeo en memoria de la tabla n-gram, puede ejecutarse en Macs con memoria unificada limitada valiéndose de las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX.
+- Análisis de capturas y diagramas con texto asociado: con entrada de imagen y salida de texto puede describir pantallas de error, diagramas de arquitectura o documentación escaneada.
+- Llamadas a herramientas con salida estructurada: usar el soporte de tool calling y gramáticas para integrar el modelo en flujos que consultan APIs o sistemas internos.
+- Prototipado de agentes multi-paso en investigación: el modelo permite experimentar con distintos niveles de esfuerzo de razonamiento y medir coste en tokens frente a precisión sin depender de servicios en la nube.
+- Inferencia offline: el repositorio incluye un ejecutor offline `run_qwen4.py` que permite su uso sin conexión con `HF_HUB_OFFLINE=1`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks propios de esta build cuantizada. Los únicos datos disponibles son del adaptador sobre el modelo sin cuantizar (cifras de Harness Hub) y las métricas de fidelidad de la cuantización frente al BF16 fusionado:
+Los datos de la model card corresponden al adaptador medido sobre el modelo sin cuantizar (no se han publicado benchmarks del build cuantizado):
 
-| Test set | Posiciones | Acuerdo top-1 | KL media (top-64) |
+| Benchmark | Nivel de esfuerzo | Cambio de precisión | Reducción de tokens de salida |
 |---|---|---|---|
-| Texto y código (24 ventanas) | 7.488 | 92,5 % | 0,027 |
-| Respuestas de chat (12 prompts) | 451 | 94,0 % | 0,041 |
+| SWE-bench Pro | low | −2,6 puntos | 24-34% |
+| SWE-bench Pro | high | −2,6 puntos | 24-34% |
+| SWE-bench Pro | xhigh | +1,3 puntos | 24-34% |
+| Terminal-Bench 2.1 | low | −3,0 puntos | 30-45% |
+| Terminal-Bench 2.1 | high | −1,4 puntos | 30-45% |
+| Terminal-Bench 2.1 | xhigh | +2,4 puntos | 30-45% |
 
-| Benchmark (modelo sin cuantizar, bajo OpenCode) | Cambio de precisión (low / high / xhigh) | Reducción de tokens de salida |
-|---|---|---|
-| SWE-bench Pro | −2,6 / −2,6 / +1,3 puntos | 24-34 % |
-| Terminal-Bench 2.1 | −3,0 / −1,4 / +2,4 puntos | 30-45 % |
+Fidelidad de la cuantización frente al modelo BF16 fusionado (mismos token ids en ambos lados):
+
+| Conjunto de prueba | Posiciones | Coincidencia top-1 | KL medio (top-64) |
+|---|---|---|---|
+| Texto y código (24 ventanas) | 7.488 | 92,5% | 0,027 |
+| Respuestas de chat (12 prompts) | 451 | 94,0% | 0,041 |
+
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: 41,9 GB en disco (formato MLX safetensors, 5-bit LayerFit).
-- Plataforma: Apple Silicon exclusivamente; requiere el runtime Qwen4 de oMLX 0.8.5 instalado vía Homebrew.
-- Memoria: no se indica la VRAM/unified memory mínima. Las opciones `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled` de oMLX permiten ejecutarlo en Macs más pequeños descargando parte de los pesos a SSD.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el formato MLX está pensado para Apple Silicon.
-- Despliegue: oMLX 0.8.5 o el runner offline incluido `run_qwen4.py`, con dependencias `transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0` y `torchvision==0.29.2`.
+- Peso del repositorio: 41,9 GB. La model card no infiere tamaño de pesos ni VRAM a partir del recuento de parámetros; la memoria necesaria debe calcularse a partir de los ficheros reales.
+- Plataforma objetivo: Apple Silicon (formato MLX). No se indica compatibilidad con CUDA.
+- Opciones de despliegue: runtime Qwen4 de oMLX 0.8.5 (instalación vía Homebrew `jundot/omlx/omlx`), ya sea sirviendo el modelo con oMLX o mediante el ejecutor offline `run_qwen4.py` incluido. Para llama.cpp existe una build GGUF separada del mismo modelo (`netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF`).
+- Dependencias declaradas en la guía de ejecución: `transformers==5.25.1`, `xgrammar==0.2.9`, `torch==2.15.0`, `torchvision==0.29.2`.
+- Para Macs con menos memoria unificada, oMLX ofrece `qwen4_ple_ssd_offload` y `moe_expert_offload_enabled`, y la tabla n-gram de 12,8 GB puede mapearse en memoria.
 - Latencia y throughput: no disponibles.
+- GPU compatibles (A100, H100, RTX 4090, etc.): no disponibles para este build; las build GGUF publicadas por el mismo autor están orientadas a llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Este modelo (OpenCode adapted LayerFit MLX 5-bit) | 35B totales / 3B activos (no verificado) | no disponible | MLX 5-bit | Apache 2.0 | Adaptador OpenCode fusionado; 41,9 GB |
-| Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit | 35B / 3B | no disponible | MLX 4-bit | Apache 2.0 | Misma receta LayerFit, menos bits |
-| Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-2.5bit | 35B / 3B | no disponible | MLX 2,5-bit | Apache 2.0 | Misma receta LayerFit, cuantización más agresiva |
-| Qwen4-35B-A3B-opencode-adapted-GGUF | 35B / 3B | no disponible | GGUF | Apache 2.0 | Para llama.cpp, con archivo de imagen |
-| Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit | 35B / 3B | no disponible | MLX 4-bit | Apache 2.0 | Mismo modelo base con adaptador Hermes |
-| Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit | 35B / 3B | no disponible | MLX 4-bit | Apache 2.0 | Mismo modelo base con adaptador pi |
+| Build | Cuantización | Formato / runtime | Tamaño del repo | Licencia |
+|---|---|---|---|---|
+| netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-5bit | 5 bits LayerFit | MLX (Apple Silicon) | 41,9 GB | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-2.5bit | 2,5 bits LayerFit | MLX | no disponible | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-3bit | 3 bits LayerFit | MLX | no disponible | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit | 4 bits LayerFit | MLX | no disponible | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-6bit | 6 bits LayerFit | MLX | no disponible | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-8bit | 8 bits LayerFit | MLX | no disponible | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF | no disponible | GGUF / llama.cpp | no disponible | Apache 2.0 |
+| harness-hub/Qwen4-35B-A3B-opencode-adapted | BF16 (sin cuantizar) | no disponible | no disponible | Apache 2.0 |
+| netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit | 5 bits LayerFit | MLX | no disponible | Apache 2.0 |
+
+Diferencias: los builds GGUF están orientados a llama.cpp y el resto usa MLX. Las variantes 2,5/3/4/6/8 bits permiten ajustar el equilibrio memoria-fidelidad. Los builds con adaptador `pi` y `hermes` en lugar de `opencode` existen en MLX 4-bit y GGUF. No se dispone de datos comparativos de rendimiento entre builds.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros (35B totales / 3B activos) procede del nombre del modelo y no está verificado; no debe usarse para inferir tamaño de pesos ni VRAM.
-- La build cuantizada no ha sido evaluada por NetProjects en los benchmarks del adaptador; las cifras de SWE-bench Pro y Terminal-Bench 2.1 corresponden al modelo sin cuantizar.
-- La cuantización introduce pérdida de fidelidad: 92,5 % de acuerdo top-1 en texto y código y 94,0 % en chat frente al BF16 fusionado, con KL media de 0,027 y 0,041.
-- Requiere Apple Silicon y un runtime específico (Qwen4 en oMLX 0.8.5); no es desplegable en GPUs NVIDIA ni en servidores x86 sin conversión.
-- No se especifican los idiomas soportados ni la longitud de contexto.
-- El modelo está ajustado para OpenCode; su comportamiento fuera de ese entorno de agente no está documentado.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero NetProjects aclara que no está afiliado a Alibaba Group, al equipo Qwen, a Harness Hub ni al proyecto OpenCode. LayerFit es marca registrada de NetProjects.
+- No se han publicado benchmarks del build cuantizado; las cifras de SWE-bench Pro y Terminal-Bench 2.1 son mediciones de Harness Hub sobre el modelo sin cuantizar. La fidelidad medida (92,5% y 94,0% de coincidencia top-1) implica una pérdida frente al BF16, mayor en tareas largas o sensibles.
+- El campo de idiomas no está disponible; no se puede asumir cobertura multilingüe sin comprobación.
+- Solo hay soporte MLX; no se indica compatibilidad con CUDA ni con GPUs NVIDIA en este repositorio. Para llama.cpp debe usarse la build GGUF.
+- La longitud de contexto no está publicada en la información disponible.
+- Riesgo de alucinación y sesgos: no hay informes específicos para este modelo; se recomienda evaluación propia antes de usarlo en producción.
+- Licencia Apache 2.0 igual que Qwen4 y el adaptador; no se detallan restricciones adicionales de uso comercial.
+- El recuento de parámetros figura sin verificar; el tamaño del repo (41,9 GB) no debe usarse como estimación directa de peso o VRAM.
+- NetProjects no está afiliado a Alibaba Group, el equipo Qwen, Harness Hub ni el proyecto OpenCode. LayerFit es una marca registrada de NetProjects.
+- Los requisitos de la guía de ejecución fijan versiones concretas de `transformers` (5.25.1) y `xgrammar` (0.2.9); otras versiones no están verificadas por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-5bit
-- Modelo base del adaptador: https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted
-- Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio HF: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-5bit
+- Modelo base (adaptado): https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted
+- Modelo Qwen4 original: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - OpenCode: https://opencode.ai
-- Repositorio LayerFit: https://github.com/internet-projects/layerfit
-- Guía de ejecución de Qwen4: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
-- Build LayerFit MLX 5-bit sin adaptador: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit
-- Build OpenCode adapted LayerFit MLX 2.5-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-2.5bit
-- Build OpenCode adapted LayerFit MLX 3-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-3bit
-- Build OpenCode adapted LayerFit MLX 4-bit: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit
-- Build OpenCode adapted GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF
-- Build Hermes adapted: https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit
-- Build pi adapted: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit
+- Guía de ejecución Qwen4: https://huggingface.co/spaces/netprojects/README/blob/main/guides/qwen4.md
+- Receta LayerFit: https://github.com/internet-projects/layerfit
 - NetProjects: https://netprojects.com
+- Builds alternativos del mismo autor:
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-2.5bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-3bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-4bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-6bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-LayerFit-MLX-8bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-opencode-adapted-GGUF
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-5bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-LayerFit-MLX-4bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-LayerFit-MLX-4bit
+  - https://huggingface.co/netprojects/Qwen4-35B-A3B-hermes-adapted-GGUF

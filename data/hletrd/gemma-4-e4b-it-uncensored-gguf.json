@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/gemma-4-E4B-it-Uncensored-GGUF",
   "created_at": "2026-12-18T14:53:10.000Z",
-  "updated_at": "2026-12-24T09:17:27.000Z",
+  "updated_at": "2026-12-26T08:16:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 9013,
+  "downloads_30d": 9990,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

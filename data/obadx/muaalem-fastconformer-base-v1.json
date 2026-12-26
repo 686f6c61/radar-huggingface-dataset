@@ -5,7 +5,7 @@
   "author": "obadx",
   "url": "https://huggingface.co/obadx/muaalem-fastconformer-base-v1",
   "created_at": "2026-09-01T17:39:48.000Z",
-  "updated_at": "2026-12-07T19:12:46.000Z",
+  "updated_at": "2026-12-25T22:44:27.000Z",
   "license": "qml-1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 3662,
+  "downloads_30d": 4051,
   "trending_score": 0,
   "parameters": 110179670,
   "parameters_human": "110.2M",

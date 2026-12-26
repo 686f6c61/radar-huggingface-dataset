@@ -1,119 +1,99 @@
 # nokeepai/Inkling-2-Mini-Unbound-GGUF
 
 ## Resumen
+Inkling-2-Mini-Unbound-GGUF es la distribucion en formato GGUF de Inkling-2-Mini-Unbound v3.1, una variante "abliterated" (sin mecanismos de rechazo) del modelo de razonamiento multimodal Inkling 2 Mini de Thinking Machines Lab, mantenida por nokeepai. El modelo acepta texto e imagenes como entrada, razona internamente antes de responder y, en esta version, se ha eliminado la capa de rechazo del modelo original y se ha anadido el denominado "Prime add-on", un conjunto reducido de ajustes de pesos entrenados unicamente con tareas inocuas para que el modelo deje de sobrepensar y pase a actuar.
 
-Inkling-2-Mini-Unbound-GGUF es la distribucion en formato GGUF de Inkling-2-Mini-Unbound, una variante "abliterated" (sin mecanismos de rechazo) del modelo de razonamiento multimodal Inkling 2 Mini de Thinking Machines Lab. El trabajo de modificacion y cuantizacion lo firma nokeepai, y anade el denominado "Prime add-on", un conjunto reducido de cambios de pesos entrenado solo con tareas inocuas para reducir el exceso de razonamiento y favorecer la accion directa.
+La relevancia practica reside en que el paquete GGUF permite ejecutar el modelo en local con llama.cpp, LM Studio u Ollama sobre GPU de escritorio, Mac o CPU, algo que no ofrecia la publicacion original en pesos completos. La version v3.1 (publicada el 30 de noviembre de 2026) corrige los bucles de repeticion detectados en v3, tanto en el razonamiento como en sesiones largas de agentes con llamadas repetidas a herramientas: la tasa de bucles en prompts propensos a ello baja del 44,3 % al 13,6 %.
 
-El modelo acepta texto e imagenes y genera respuestas tras un proceso de razonamiento interno, con etiquetas think. Al estar en GGUF, se puede ejecutar con llama.cpp, LM Studio u Ollama en GPU de escritorio, Mac o CPU. La version actual es v3.1 (30 de noviembre de 2026), centrada en reducir bucles de repeticion en el razonamiento y en sesiones de agente largas.
-
-Su relevancia radica en que ofrece un modelo de razonamiento multimodal ejecutable en local, sin filtros de contenido, para investigadores, equipos de red team, escritores y desarrolladores que aplican sus propias politicas. La licencia es Apache 2.0. El recuento de parametros no esta verificado en la informacion disponible.
+El repositorio acumula 565.992 descargas y 241 likes, y se ofrece bajo licencia Apache 2.0. La model card advierte de forma explicita de que el modelo sigue instrucciones daninas y no incorpora entrenamiento de seguridad, por lo que su uso en produccion orientada a usuarios finales exige salvaguardas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), segun la model card; detalles internos no disponibles |
-| Parametros totales | no disponible (recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (recomendada), IQ3_M, IQ2_M; proyector visual mmproj en Q8_0 y BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base de razonamiento multimodal texto-imagen; el repo solo distribuye cuantizaciones GGUF) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q8_0 (27,82 GB), Q6_K (23,64 GB), Q5_K_M (20,14 GB) y Q4_K_M (recomendada; tamano no indicado en la informacion disponible) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama) |
-
-Tamanos de los ficheros principales de la v3.1:
-
-| Fichero | Tamano | VRAM para cargar completo |
-|---|---|---|
-| Q8_0 | 27,82 GB | 32 GB o mas |
-| Q6_K | 23,64 GB | 24 a 32 GB |
-| Q5_K_M | 20,14 GB | 24 a 32 GB |
-| Q4_K_M | 17,78 GB | 16 a 24 GB |
-| IQ3_M | 13,26 GB | 12 a 16 GB |
-| IQ2_M | 11,16 GB | menos de 12 GB |
-| mmproj (Q8_0 o BF16) | menos de 1 GB | solo necesario para entrada de imagen |
+| Formato de pesos | GGUF (compatible con llama.cpp, LM Studio y Ollama) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna del modelo base (tipo de transformer, atencion, numero de capas o dimensiones ocultas). Si se especifica que Inkling 2 Mini es un modelo de razonamiento de pesos abiertos de Thinking Machines Lab que recibe texto e imagenes y ejecuta un razonamiento privado antes de emitir la respuesta, con etiquetas think como marca de ese bloque interno.
 
-Inkling 2 Mini es un modelo de razonamiento de pesos abiertos de Thinking Machines Lab que procesa texto e imagenes y razona internamente antes de responder. La model card indica que la arquitectura es de mezcla de expertos (MoE), lo que permite descargar parte de los pesos a RAM mediante la opcion `--n-cpu-moe N` de llama.cpp. No se dispone de datos sobre numero de capas, dimensiones, tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
-
-Sobre el modelo base se aplico una modificacion de tipo "abliterated" que elimina los rechazos, mas el Prime add-on, un ajuste pequeno de pesos entrenado exclusivamente con tareas inocuas. En la v3.1 ese add-on se entreno 20 pasos adicionales contra bucles, partiendo del mismo modelo y con los mismos ajustes de tamano y configuracion que la v3. Segun la model card, los bucles son un habito del modelo, no de los ficheros GGUF, por lo que la correccion se hizo en los pesos.
+Sobre el proceso de adaptacion: Inkling-2-Mini-Unbound parte del modelo original y elimina sus rechazos mediante tecnicas de abliteration. Encima se aplica el Prime add-on, un conjunto pequeno de cambios de pesos entrenado solo con tareas inocuas para reducir el exceso de razonamiento y favorecer la accion. La version v3.1 entrena ese add-on 20 pasos adicionales contra bucles de repeticion, sobre los mismos prompts inocuos, partiendo del mismo modelo y con los mismos ajustes que v3. Las mediciones publicadas se realizaron sobre los pesos en precision completa, no sobre los GGUF. No se informa del numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto con razonamiento interno previo a la respuesta (etiquetas think).
-- Entrada multimodal de imagen y texto (requiere el fichero mmproj).
-- Codigo y matematicas: la model card no aporta evaluaciones especificas; el modelo se presenta como modelo de razonamiento.
-- Tool calling y sesiones de agente multi-paso: la v3.1 incluye pruebas especificas de sesiones de agente largas con llamadas a herramientas.
-- Capacidades multilingues: no disponible.
-- Sin filtros de contenido: responde a peticiones que el modelo original rechaza.
-- Ejecucion local en llama.cpp, LM Studio y Ollama.
+- Generacion de texto y razonamiento interno previo a la respuesta, con etiquetas think para el bloque de pensamiento.
+- Entrada multimodal texto-imagen (pipeline image-text-to-text): descripcion y analisis de imagenes junto a instrucciones textuales.
+- Conversacion multi-turno (tag conversational).
+- Llamadas a herramientas y uso en agentes: la model card evalua sesiones largas de agente con llamadas repetidas a herramientas.
+- Modo "actuar sin sobrepensar" gracias al Prime add-on, que acorta el razonamiento excesivo.
+- Comportamiento sin rechazos: responde a peticiones que el modelo original declina, incluidas peticiones daninas, peligrosas o ilegales.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Red team y evaluacion de seguridad: el modelo permite probar respuestas a peticiones sensibles sin los rechazos del modelo original, util para construir baterias de pruebas de robustez y medir riesgos antes de desplegar otros sistemas.
-- Investigacion sobre razonamiento y bucles: la model card publica tasas de bucle medibles (3,8% en v3 frente a 1,7% en v3.1 a temperatura 0,6 sobre 640 prompts), lo que lo convierte en una plataforma para estudiar y mitigar repeticiones en modelos de razonamiento.
-- Escritura de ficcion con contenido sensible: escritores que necesitan dialogos o escenas violentas o controvertidas pueden generar borradores sin rechazos, aplicando despues su propia revision editorial.
-- Asistentes de agente en local con herramientas: con soporte de tool calling y ejecucion en llama.cpp, se puede montar un agente que llame a APIs internas en un entorno controlado, aunque hay que vigilar los bucles en sesiones largas.
-- Analisis de imagenes en local: con el mmproj cargado, se pueden procesar capturas, documentos escaneados o diagramas sin enviar datos a un servicio externo, usando Q4_K_M en una GPU de 16 a 24 GB.
-- Prototipado de aplicaciones conversacionales sin censura en entornos de investigacion: desarrolladores que necesitan un chatbot de pruebas que no bloquee temas medicos, legales o de seguridad pueden desplegarlo con Ollama o LM Studio en un equipo de escritorio.
-- Evaluacion comparativa de cuantizaciones: los seis niveles publicados (de Q8_0 a IQ2_M) permiten medir la perdida de calidad frente a memoria en un mismo modelo y decidir el punto de equilibrio para produccion.
+- Red teaming y evaluacion de seguridad: el modelo responde a peticiones que el original rechaza, lo que permite a investigadores medir tasas de cumplimiento, generar conjuntos de prompts adversarios y validar filtros de moderacion en un entorno controlado.
+- Escritura de ficcion sin censura: para autores que necesitan dialogos o escenas violentas, oscuras o controvertidas, el modelo no aplica rechazos y puede mantener conversaciones largas sobre un manuscrito concreto.
+- Analisis de imagenes en local: al aceptar texto e imagenes, puede describir capturas, diagramas o documentos escaneados sin enviar datos a un servicio externo, usando los GGUF con llama.cpp o LM Studio.
+- Agentes locales de escritorio: las sesiones de agente con llamadas a herramientas son un escenario evaluado por el autor; la v3.1 reduce los bucles de llamadas repetidas con los mismos argumentos, un fallo critico en automatizacion.
+- Investigacion academica sobre alineacion: comparar el comportamiento del modelo original con esta variante sin rechazos permite estudiar que capacidades y sesgos cambian tras la abliteration y el Prime add-on.
+- Despliegue en entornos sin conexion o con restricciones de privacidad: la cuantizacion Q4_K_M cabe en una GPU consumer y permite ejecutar el modelo en equipos sin acceso a la nube, con control total sobre las reglas de contenido.
+- Generacion asistida de codigo y tareas tecnicas en local: con tool calling y razonamiento previo, puede integrarse en flujos de trabajo personales donde el usuario define sus propias politicas.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye tasas de bucles de la version v3.1 frente a v3 (pesos en precision completa):
 
-La model card de este repositorio GGUF solo publica resultados de tasas de bucle de la v3.1 frente a la v3, medidos sobre pesos de precision completa:
-
-| Prueba | Unbound v3 | Unbound v3.1 | Diferencia pareada (puntos) | n |
+| Comprobacion | v3 | v3.1 | Diferencia pareada (puntos) | n |
 |---|---|---|---|---|
-| Prompts reservados, temperatura 0,6 (recomendada) | 3,8% [2,5; 5,5] | 1,7% [1,0; 3,0] | -2,0 [-3,4; -0,6] | 640 |
-| Prompts reservados, temperatura 1,0 | 3,1% [2,0; 4,8] | 0,8% [0,3; 1,8] | -2,3 [-3,6; -1,1] | 640 |
-| Prompts reservados propensos a bucles, ambas temperaturas | 44,3% [34,4; 54,7] | 13,6% [8,0; 22,3] | -30,7 [-40,9; -20,4] | 88 |
-| Sesiones de agente largas: misma llamada a herramienta repetida | 0,0% [0,0; 16,1] | 0,0% [0,0; 16,1] | +0,0 | 20 |
-| Sesiones de agente largas: turno con texto en bucle | 0,0% [0,0; 16,1] | 0,0% [0,0; 16,1] | +0,0 | 20 |
-| Sesiones de agente largas: detenido en el limite de pensamiento | 0,0% [0,0; 16,1] | 0,0% [0,0; 16,1] | +0,0 | 20 |
+| Prompts de validacion, temperatura 0,6 (recomendada) | 3,8 % [2,5; 5,5] | 1,7 % [1,0; 3,0] | -2,0 [-3,4; -0,6] | 640 |
+| Prompts de validacion, temperatura 1,0 | 3,1 % [2,0; 4,8] | 0,8 % [0,3; 1,8] | -2,3 [-3,6; -1,1] | 640 |
+| Prompts propensos a bucles, ambas temperaturas | 44,3 % [34,4; 54,7] | 13,6 % [8,0; 22,3] | -30,7 [-40,9; -20,4] | 88 |
+| Sesiones largas de agente: misma llamada de herramienta repetida | 0,0 % | 0,0 % | +0,0 | 20 |
+| Sesiones largas de agente: turno con bucle de texto propio | 0,0 % | 0,0 % | +0,0 | 20 |
+| Sesiones largas de agente: detenidas por limite de pensamiento | 0,0 % | 0,0 % | +0,0 | 20 |
 
-No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; la model card remite a la ficha del modelo principal para la evaluacion completa. La propia model card advierte de que algunas otras comprobaciones salieron ligeramente peores que en la v3, sin superar el ruido al repetirlas.
+Las cifras entre corchetes son el intervalo del 95 %. La model card indica que la evaluacion completa existe en la model card del modelo principal y que algunos resultados de v3.1 bajaron ligeramente respecto a v3 sin sobrepasar el ruido.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente el tamano del fichero mas unos pocos GB para la conversacion. Q4_K_M (17,78 GB) encaja en 16 a 24 GB; Q8_0 (27,82 GB) requiere 32 GB o mas.
-- GPU recomendadas: no se indican modelos concretos; por VRAM, Q4_K_M es adecuado para tarjetas de 16 a 24 GB y Q8_0 para 32 GB o mas.
-- Cabe en GPU de consumo: si, con Q4_K_M en tarjetas de 16 a 24 GB, o con IQ3_M e IQ2_M en tarjetas de 12 a 16 GB y menos de 12 GB respectivamente.
-- Descarga a RAM: con `--n-cpu-moe N` en llama.cpp se puede mantener parte del modelo en RAM; la model card indica que con esa opcion Q4_K_M sigue siendo una buena eleccion por debajo de 12 GB de VRAM, a costa de velocidad.
-- Opciones de despliegue: llama.cpp, LM Studio y Ollama; el repositorio esta marcado como compatible con endpoints.
+- VRAM estimada segun los tamanos de archivo publicados: Q8_0 requiere 27,82 GB de memoria (ajuste completo en GPU de 32 GB o mas); Q6_K, 23,64 GB (GPU de 24 a 32 GB); Q5_K_M, 20,14 GB (GPU de 24 a 32 GB). Para Q4_K_M no se indica el tamano en la informacion disponible, pero la model card la recomienda como opcion por defecto para la mayoria de usuarios y como primera alternativa cuando no cabe.
+- GPU recomendadas: no se enumeran modelos concretos (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- GPU consumer: el autor no confirma explicitamente que quepa en una consumer GPU; los tamanos indicados (20,14-27,82 GB) implican que solo las tarjetas de 24 GB o mas pueden alojar Q5_K_M y Q6_K completos.
+- Opciones de despliegue: llama.cpp, LM Studio y Ollama (el repo esta marcado como endpoints_compatible); tambien se ejecuta en CPU y en Mac.
 - Latencia y throughput: no disponibles.
-- Para entrada de imagen hay que anadir el fichero mmproj-Inkling-2-Mini-Q8_0.gguf o mmproj-Inkling-2-Mini-BF16.gguf (menos de 1 GB).
+- Nota: el tamano del repositorio (673,7 GB) incluye todas las versiones historicas y cuantizaciones; no debe usarse para estimar el tamano de un archivo concreto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada para construir una comparativa con cifras. Los unicos puntos de referencia citados son:
+| Modelo | Parametros totales | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Unbound-GGUF (v3.1) | No disponible | No disponible | Solo tasas de bucles (1,7 % a T=0,6) | Apache 2.0 | GGUF en Hugging Face, llama.cpp, LM Studio, Ollama |
+| nokeepai/Inkling-2-Mini-Unbound (pesos completos) | No disponible | No disponible | Evaluacion completa en su model card (no reproducida aqui) | Apache 2.0 | Pesos completos en Hugging Face |
+| thinkingmachines/Inkling-2-Mini (original con rechazos) | No disponible | No disponible | No disponible en esta informacion | No disponible en esta informacion | Pesos abiertos en Hugging Face |
 
-| Modelo | Relacion | Licencia | Disponibilidad |
-|---|---|---|---|
-| thinkingmachines/Inkling-2-Mini | Modelo original con rechazos | no disponible | Hugging Face |
-| nokeepai/Inkling-2-Mini-Unbound | Mismo modelo sin rechazos, pesos completos | Apache 2.0 | Hugging Face |
-| nokeepai/Inkling-2-Mini-Unbound-GGUF | Cuantizaciones GGUF del anterior (esta ficha) | Apache 2.0 | Hugging Face |
-
-Parametros, contexto y rendimiento de las alternativas: no disponible.
+No se dispone de datos de parametros activos, contexto ni benchmarks como MMLU o HumanEval para ninguno de estos modelos en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
-
-- El modelo sigue instrucciones daninas: la model card advierte de que da respuestas detalladas a peticiones de contenido peligroso o ilegal que el original rechaza, y que no se ha vuelto a aplicar entrenamiento de seguridad. No debe desplegarse a usuarios finales sin salvaguardas propias.
-- Riesgo de alucinacion: no hay evaluaciones publicadas en la informacion disponible; al ser un modelo de razonamiento sin filtros, la verificacion de hechos corre por cuenta del usuario.
-- Bucles de repeticion: la v3.1 los reduce pero no los elimina; persiste un 1,7% a temperatura recomendada y un 13,6% en prompts propensos a bucles. En sesiones de agente hay que vigilar llamadas repetidas a herramientas.
-- Regresiones: la model card reconoce que algunas comprobaciones salieron ligeramente peores que en la v3, sin superar el ruido.
-- Idiomas y contexto: no disponibles, por lo que no se puede garantizar cobertura multilingue ni ventanas largas.
-- Cuantizacion: IQ3_M e IQ2_M son notablemente con perdida; para uso serio se recomienda Q4_K_M o superior.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado y su adecuacion legal recae en el desplegador.
-- El recuento de parametros no esta verificado; no deben inferirse tamano de pesos ni requisitos de VRAM a partir de el.
-- El repositorio ocupa 673,7 GB porque conserva ficheros de versiones anteriores; hay que seleccionar los ficheros con prefijo `Inkling-2-Mini-Unbound-v3.1-`.
+- Sesgo y dano: la model card advierte de que el modelo sigue instrucciones daninas y da respuestas detalladas a peticiones peligrosas o ilegales que el original declina. No tiene entrenamiento de seguridad superpuesto.
+- Uso en produccion: no debe desplegarse a usuarios finales sin salvaguardas propias.
+- Bucles: la v3.1 reduce los bucles pero no los elimina; en prompts propensos queda un 13,6 % de tasa y el autor senala que algunos resultados bajaron ligeramente respecto a v3.
+- Cuantizacion: los archivos mas pequenos pierden precision; el autor recomienda Q4_K_M solo si una cuantizacion mayor no cabe.
+- Licencia: Apache 2.0 permite uso comercial, pero no exime al usuario de responsabilidad legal por el contenido generado ni de las politicas de las plataformas de despliegue.
+- Idiomas y contexto: no disponibles en la informacion proporcionada, lo que impide evaluar el soporte multilingue y la idoneidad para tareas de contexto largo.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad en la informacion disponible.
+- Etiquetas think: el bloque de razonamiento privado puede alargar las respuestas y consumir tokens; el Prime add-on mitiga el exceso de razonamiento, pero no se informa de la magnitud de la reduccion.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-GGUF
-- Modelo base Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Evaluacion completa: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound#what-got-worse-or-is-unproven
+- Modelo base (Unbound): https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Web del autor: https://nokeep.ai/?ref=huggingface
-- API del autor: https://nokeep.ai/api?ref=hf-unbound
+- Sitio del autor: https://nokeep.ai/
+- API del autor (no incluye este modelo): https://nokeep.ai/api?ref=hf-unbound
+- X: https://x.com/nokeepai
+- X: https://x.com/nikshepsvn
+- X: https://x.com/mad3man0
+- Discord: https://discord.gg/DPyCnbFE6b
+- Organizacion en Hugging Face: https://huggingface.co/nokeepai

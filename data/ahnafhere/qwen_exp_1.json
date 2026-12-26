@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "ahnafhere/qwen_exp_1",
+  "slug": "ahnafhere-qwen_exp_1",
+  "author": "ahnafhere",
+  "url": "https://huggingface.co/ahnafhere/qwen_exp_1",
+  "created_at": "2026-12-26T10:46:16.000Z",
+  "updated_at": "2026-12-26T10:46:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 921688,
+  "storage_human": "921688 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

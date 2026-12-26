@@ -2,53 +2,50 @@
 
 ## Resumen
 
-LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all es un espejo de preservación de una conversión del modelo Qwen4-35B-A3B (una variante de tipo Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura del identificador) realizada por WaveCut al formato propietario NInfer v3. El repositorio no contiene pesos en safetensors ni GGUF estándar, sino una tabla PLE cuantizada en IQ4_NL junto con su informe de conversión, orientada al uso dentro de la aplicación LOPATA, un asistente de guionización de vídeos musicales.
+WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all es un espejo de preservación de una conversión a formato NInfer v3 del modelo Qwen4-35B-A3B, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 35 mil millones de parámetros totales y 3 mil millones activos, según la nomenclatura del identificador. El autor original es el equipo Qwen; la conversión a NInfer v3 fue realizada por WaveCut a partir de los pesos GGUF de Unsloth, y LOPATA-AI-Hub publica este snapshot con el único contenido de la tabla PLE cuantizada IQ4_NL y su informe de conversión.
 
-El modelo original fue desarrollado por el equipo de Qwen y posteriormente convertido desde un GGUF de Unsloth al formato NInfer v3 por WaveCut, y finalmente replicado por LOPATA-AI-Hub el 20 de diciembre de 2026. La relevancia de este repositorio es limitada fuera de su ecosistema: se trata de un artefacto de un solo archivo (11.520.262.144 bytes, SHA-256 3e80ff27db61a06ada8e8357b68be81318159396b86e38254c9fa235d56c7c24) pensado para ser consumido por el runtime NInfer-all, no para despliegue general con vLLM, llama.cpp u Ollama.
+El repositorio se distribuye con licencia Apache 2.0 y contiene un único archivo binario de 11.520.262.144 bytes (aproximadamente 11,5 GB) con SHA-256 `3e80ff27db61a06ada8e8357b68be81318159396b86e38254c9fa235d56c7c24`, además de checksums e informe de conversión. Su propósito declarado es servir como respaldo para el escenario de guionista «Песня → клип» del proyecto LOPATA, un flujo de generación de vídeos musicales.
 
-La licencia declarada es Apache 2.0 y el repositorio ocupa 74,2 GB en total, aunque el archivo principal de la tabla PLE ronda los 11,5 GB. No se publican idiomas soportados ni resultados de benchmarks en la información disponible.
+La relevancia de esta ficha es limitada desde el punto de vista de evaluación general: no es un checkpoint original y se ha procesado para una única librería de inferencia (ninfer). No obstante, el modelo subyacente Qwen4-35B-A3B es un MoE compacto que interesa a quien despliega modelos de razonamiento y generación con requisitos de VRAM moderados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card (el identificador sugiere Mixture-of-Experts de tipo Qwen4) |
-| Parametros totales | 35B (según el identificador del modelo) |
-| Parametros activos | 3B (según el identificador del modelo) |
+| Arquitectura | Transformer Mixture-of-Experts (según nomenclatura del base model; no disponible en detalle) |
+| Parametros totales | 35B (inferido del identificador; no confirmado en la model card) |
+| Parametros activos | 3B (inferido del identificador; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL (tabla PLE); el repositorio hermano ofrece IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | NInfer v3 (`.ninfer`), derivado de GGUF de Unsloth |
-| Tamano del repo | 74,2 GB (archivo principal `.ninfer` de 11.520.262.144 bytes) |
-| Runtime | NInfer-all (librería `ninfer`) |
-| Modelo base | WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all |
-| Fecha de creación | 2026-12-19 |
-| Descargas | 44 |
+| Tipos de cuantizacion | IQ4_NL (tabla PLE) y par IQ4_XS en repo separado |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | NInfer v3 ( `.ninfer` ), conversión desde GGUF de Unsloth |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna, los datos de entrenamiento ni si hubo fases de RLHF o DPO. Por el identificador `Qwen4-35B-A3B` se infiere que se trata de un modelo de la familia Qwen4 con arquitectura Mixture-of-Experts de 35.000 millones de parámetros totales y 3.000 millones activos por token, pero esta inferencia no está confirmada por documentación del repositorio.
+No se dispone de información detallada sobre la arquitectura interna en la información proporcionada: la model card de este espejo no incluye descripción de capas, atención, ni parámetros de entrenamiento. Por la convención del identificador, se trataría de un transformer Mixture-of-Experts con 35B parámetros totales y unos 3B activos, lo que encaja con la familia Qwen de la generación «4».
 
-El proceso documentado es una cadena de conversiones: el equipo Qwen creó el modelo original, Unsloth lo distribuyó en GGUF, WaveCut lo convirtió a NInfer v3 y LOPATA-AI-Hub replicó el resultado como espejo de preservación. La conversión conserva el binario, el informe de conversión, la licencia y el aviso de atribución sin cambios. El repositorio incluye un informe `Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer.conversion.json` y un archivo `SHA256SUMS` para verificación de integridad, además de un `NOTICE` con los créditos upstream. La revisión original de WaveCut es `f11ba7adcab2d13907ca6d264c7428484bf76ff3`.
+Tampoco hay datos sobre tokens de entrenamiento, composición del dataset, fases de alineación (RLHF/DPO/RLVR) ni innovaciones técnicas. El proceso documentado en este repo es únicamente de conversión de formato: WaveCut transformó los pesos GGUF de Unsloth a NInfer v3, y LOPATA-AI-Hub sustituyó la model card el 20 de diciembre de 2026 reteniendo solo la tabla IQ4_NL y el informe de conversión. El binario, el informe, la licencia y el aviso de atribución se conservan sin cambios según el texto del autor.
 
 ## Capacidades
 
-- Generación de texto y guionización: el repositorio está destinado a un escenario de "canción → videoclip" dentro de la aplicación LOPATA.
-- Análisis previo de imágenes: según el estudio relacionado enlazado, este conjunto WaveCut se empleó para análisis de referencias visuales; para las pruebas del encoder v5 se usaron pesos W4A8 separados.
+- Generación de texto y continuaciones largas en el flujo de guionización del proyecto LOPATA.
+- Capacidad de razonamiento y de seguimiento de instrucciones según el modelo base Qwen4-35B-A3B (no confirmado con benchmarks en esta información).
+- Uso como guionista en flujos de continuidad narrativa: la model card lo describe como «escritor principal» en experimentos de partitura, verificando anclajes de imágenes, límites de planos y transmisión de acciones entre escenas.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card está redactada en ruso e inglés, pero no declara idiomas del modelo.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Capacidad multimodal: no disponible; se menciona uso para «análisis preliminar de imágenes» en un estudio relacionado, pero no se especifica si esas capacidades corresponden a este modelo o a un encoder distinto.
+- Capacidades multilingües: no disponibles; la documentación está en ruso e inglés, pero no se especifican idiomas soportados por el modelo.
+- Etiquetas think / modo de razonamiento: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Guionización de videoclips musicales dentro de LOPATA: el modelo se integra en el flujo de la aplicación, que verifica el conjunto de archivos y descarga las piezas que falten antes de ejecutar el escenario de guionista.
-- Análisis de referencias visuales en pipelines de preproducción: el estudio relacionado documenta el uso de este conjunto para el análisis preliminar de imágenes de referencia, lo que permite ordenar referencias y evaluar similitud de personajes.
-- Preservación y auditoría de artefactos de modelos: al conservar binario, informe de conversión, licencia, `NOTICE` y `SHA256SUMS`, el repositorio sirve como punto de verificación reproducible de la conversión de WaveCut.
-- Investigación sobre formatos de cuantización no estándar: la comparación entre la tabla PLE IQ4_NL de este repositorio y los pesos IQ4_XS del repositorio hermano permite estudiar el impacto de la cuantización en el runtime NInfer.
-- Despliegue local en Windows con NInfer-all: el enlace a la release `2026-12-19.9` indica que el runtime tiene distribución para Windows, lo que facilita pruebas en estaciones de trabajo sin infraestructura de servidor.
-- Reproducción de estudios de encoder: el dataset `minimax-h3-qwen4-encoder-study` incluye herramientas de verificación y datos que permiten repetir los experimentos descritos en el informe en inglés y ruso.
+- Guionización de vídeos musicales («canción → clip»): el modelo se emplea como planificador de guion en el escenario del proyecto LOPATA, recibiendo la letra o la partitura y produciendo secuencias de planos con instrucciones para un generador de vídeo tipo MiniMax H3.
+- Continuidad narrativa entre escenas: en los experimentos de «screenwriting and continuity», el modelo actúa como escritor principal comprobando anclajes de imagen, límites de planos y consistencia de acciones. Adecuado por el formato NInfer que reduce el coste de inferencia en GPU de consumo.
+- Preparación de instrucciones para modelos de vídeo: las pruebas miden cómo el modelo prepara las instrucciones que consumirá un generador posterior (H3), lo que resulta útil para pipelines multietapa de generación audiovisual.
+- Razonamiento previo en código o tareas agénticas: si el modelo base Qwen4-35B-A3B conserva las capacidades habituales de la familia Qwen, serviría para agentes multi-paso; no obstante, no está verificado en esta ficha y debe validarse empíricamente.
+- Despliegue en entornos con VRAM limitada: al ser un MoE con ~3B activos y estar cuantizado IQ4_NL (~11,5 GB en disco), es candidato para ejecución en una GPU consumer de gama alta (24 GB) con contexto moderado.
+- Reproducibilidad de experimentos de investigación: al incluir informe de conversión, SHA-256 y checksums, es útil para trabajos que necesiten reproducir resultados de LOPATA sobre el análisis de referencias (estudio MiniMax H3 × Qwen4).
+- Archivado y preservación de un checkpoint upstream concreto: el mirror fija una revisión (f11ba7adcab2d13907ca6d264c7428484bf76ff3) por si el repo original cambia.
 
 ## Benchmarks y rendimiento
 
@@ -56,40 +53,46 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo principal `.ninfer` ocupa 11.520.262.144 bytes (aproximadamente 11,5 GB), por lo que la inferencia requiere al menos esa cantidad de memoria más el overhead del runtime; no se especifica el pico real.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del archivo es compatible con GPUs de 16 GB o más, pero no hay confirmación del autor.
-- Opciones de despliegue: exclusivamente NInfer-all (librería `ninfer`, release para Windows `2026-12-19.9`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Tamaño en disco: 11,5 GB para el archivo `.ninfer` IQ4_NL (11.520.262.144 bytes); el repositorio completo ocupa 74,2 GB.
+- VRAM estimada: no disponible de forma oficial. Como referencia de orden de magnitud, un MoE de 35B activando ~3B cuantizado a ~4 bits requiere aproximadamente 12-14 GB para los pesos, más KV cache y buffers de contexto; el total depende de la longitud de contexto, que no está confirmada.
+- GPUs recomendadas: no especificadas por el autor. Por peso, cabría en una RTX 4090 (24 GB) con contextos moderados; para contextos largos se recomendaría A100 40/80 GB o H100 80 GB.
+- ¿Cabe en consumer GPU?: probablemente sí en tarjetas de 24 GB (RTX 4090 / L40S), siempre que el runtime NInfer-all lo permita.
+- Opciones de despliegue: el repo indica usar NInfer-all (release `2026-12-19.9` para Windows, https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-19.9) o la app LOPATA, que verifica el kit y descarga los archivos necesarios. No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI para este formato `.ninfer`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all | 35B totales / 3B activos (según identificador) | no disponible | Apache 2.0 | NInfer v3 (.ninfer) | Hugging Face, 44 descargas |
-| WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all | 35B totales / 3B activos (según identificador) | no disponible | Apache 2.0 | NInfer v3 (.ninfer) | Hugging Face (upstream de este espejo) |
-| LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all | 35B totales / 3B activos (según identificador) | no disponible | Apache 2.0 | NInfer v3 (.ninfer) | Hugging Face (repositorio hermano, pesos IQ4_XS) |
+| WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all (este) | 35B / ~3B activos | no disponible | Apache 2.0 | NInfer v3 (IQ4_NL) | Mirror por LOPATA-AI-Hub |
+| WaveCut Qwen4-35B-A3B (repo original) | 35B / ~3B activos | no disponible | Apache 2.0 | NInfer (IQ4_NL + IQ4_XS) | Fuente del conversion |
+| Unsloth Qwen4-35B-A3B GGUF | 35B / ~3B activos | no disponible | Apache 2.0 (upstream) | GGUF | Formato de origen de la conversión |
+| LOPATA-AI-Hub IQ4_XS (par de pesos) | 35B / ~3B activos | no disponible | Apache 2.0 | NInfer v3 (IQ4_XS) | Repo hermano citado en la model card |
 
-No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento frente a alternativas de la misma categoría.
+No hay datos de rendimiento ni de benchmarks para comparar numéricamente; la comparación se limita a parámetros, formato, licencia y disponibilidad. Otras alternativas MoE (por ejemplo, familias Mixtral, DeepSeek-MoE o modelos Qwen de generaciones anteriores) no están documentadas en la información disponible y no se comparan aquí.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un espejo de preservación con un único artefacto (tabla PLE IQ4_NL) y su informe de conversión; no contiene el conjunto completo de pesos necesarios para ejecutar el modelo por sí solo.
-- El formato NInfer v3 es propietario del runtime NInfer-all; no hay evidencia de compatibilidad con herramientas estándar como vLLM, llama.cpp, Ollama o TGI.
-- La model card no documenta arquitectura, contexto, idiomas, datos de entrenamiento ni benchmarks, lo que impide evaluar el modelo con rigor fuera de su caso de uso previsto.
-- El uso previsto está acoplado a la aplicación LOPATA y a su escenario de guionista; no se documenta su comportamiento en otras tareas.
-- La licencia Apache 2.0 permite uso comercial, pero el `NOTICE` y el informe de conversión deben conservarse según los términos de atribución del proyecto.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- El repositorio tiene 44 descargas y 0 likes, lo que indica una validación comunitaria mínima.
+- No es un modelo original: es un espejo de preservación de una conversión de terceros (WaveCut sobre pesos de Unsloth). Cualquier problema de cuantización o de conversión se hereda del proceso.
+- Formato propietario/experimental: los pesos están en `.ninfer` (NInfer v3), lo que restringe el despliegue a NInfer-all o LOPATA; no hay evidencia de compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Sin benchmarks públicos: no existen cifras de MMLU, HumanEval, GSM8K u otras que permitan medir calidad; se desconoce el impacto de la cuantización IQ4_NL y de la conversión.
+- Contexto desconocido: se desconoce la ventana real de contexto tras la conversión; tareas que requieran documentos largos deben validarse antes de producción.
+- Idiomas desconocidos: no hay declaración oficial de idiomas soportados; el uso principal documentado está en ruso e inglés.
+- Riesgo de alucinación no evaluado: al no haber datos de evaluación, no puede descartarse; debe asumirse en tareas de generación abierta.
+- Licencia Apache 2.0 permite uso comercial con atribución y sin restricciones adicionales sobre el peso redistribuido, pero el usuario debe conservar el NOTICE y la atribución del modelo original Qwen.
+- Sidetone de contexto de aplicación: el repositorio fue creado para un flujo muy concreto (guionista de vídeo en LOPATA); la model card no describe un uso generalista validado.
+- Fecha de snapshot: 20 de diciembre de 2026; conviene verificar si el repo original `WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all` sigue en la misma revisión.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all
-- Repositorio upstream de WaveCut: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all/tree/f11ba7adcab2d13907ca6d264c7428484bf76ff3
-- Repositorio hermano con pesos IQ4_XS: https://huggingface.co/LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
-- Descarga directa de la tabla PLE: https://huggingface.co/LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all/resolve/main/Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer
-- Runtime NInfer-all para Windows: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-19.9
+- Repositorio del modelo base: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all
+- Historial de la revisión original f11ba7adcab2d13907ca6d264c7428484bf76ff3: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all/tree/f11ba7adcab2d13907ca6d264c7428484bf76ff3
+- Descarga directa del binario IQ4_NL: https://huggingface.co/LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-ngram-table-NInfer-all/resolve/main/Qwen4-35B-A3B-ngram-table-IQ4_NL-ninfer-v3.ninfer
+- Repo hermano con pesos IQ4_XS: https://huggingface.co/LOPATA-AI-Hub/WaveCut-Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
+- Releases de NInfer-all (Windows, 2026-12-19.9): https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-19.9
 - Aplicación LOPATA: https://github.com/PiTrolKun/LOPATA
-- Estudio relacionado MiniMax H3 × Qwen4 (ruso): https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-qwen4-encoder-study/blob/main/docs/report.ru.md
-- Estudio relacionado MiniMax H3 × Qwen4 (inglés): https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-qwen4-encoder-study/blob/main/docs/report.en.md
-- Dataset con datos y herramientas de verificación: https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-qwen4-encoder-study
+- Estudio relacionado (MiniMax H3 × Qwen4, informe en inglés): https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-qwen4-encoder-study/blob/main/docs/report.en.md
+- Estudio relacionado (informe en ruso): https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-qwen4-encoder-study/blob/main/docs/report.ru.md
+- Estudio de guionización y continuidad (inglés): https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-screenwriting-study/blob/main/report.en.md
+- Estudio de guionización y continuidad (ruso): https://huggingface.co/datasets/LOPATA-AI-Hub/minimax-h3-screenwriting-study/blob/main/report.ru.md

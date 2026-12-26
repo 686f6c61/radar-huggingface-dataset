@@ -2,47 +2,47 @@
 
 ## Resumen
 
-dc-ae-2.0-f32c256-structured es un autoencoder de imagenes publicado por el usuario dc-ai en Hugging Face, distribuido en el formato nativo PyTorch de DC-Gen 2.0. Se trata de un componente de compresion y reconstruccion de imagenes (encoder y decoder) pensado para integrarse en el ecosistema DC-Gen 2.0, no de un modelo generativo de texto. El nombre del repositorio indica una configuracion en precision FP32 con un factor de compresion o canalizacion de 256 (f32c256) y una variante "structured".
+dc-ae-2.0-f32c256-structured es un checkpoint publicado en Hugging Face por el usuario dc-ai el 23 de diciembre de 2026. Se distribuye con la licencia NSCLv1 de NVIDIA, enlazada desde la propia model card, y el repositorio ocupa 1,9 GB de espacio en disco. La informacion disponible no incluye datos sobre arquitectura, dimension, dominio de aplicacion ni proposito del modelo.
 
-El repositorio ocupa 1,9 GB y contiene un unico checkpoint en PyTorch (.pt) que debe descargarse a la ruta `assets/checkpoints/dc_ae/dc_ae_2.0` de un checkout de DC-Gen. La model card es minima: solo indica el comando de descarga y el nombre con el que referenciar el modelo en la configuracion `projects/DC-Gen-2.0/DC-AE-2.0.md`. No se publican detalles de arquitectura, datos de entrenamiento, licencia ni idiomas.
+La model card publicada no contiene descripcion textual alguna: unicamente el bloque de metadatos YAML con la licencia. No se especifican parametros, ventana de contexto, idiomas ni tarea declarada. El nombre del repositorio sugiere una variante con formato o cuantizacion especifica (posiblemente f32 con bloque c256 y estructura declarada), pero no hay documentacion que confirme esa interpretacion.
 
-Su relevancia es limitada y muy especifica: sirve como pieza de un pipeline de generacion de imagenes basado en autoencoders latentes, pero la ausencia de documentacion tecnica y de licencia explicita impide evaluar su idoneidad para produccion sin consultar el proyecto DC-Gen 2.0.
+Este enumerado debe tratarse por tanto como un registro de inventario sin evaluacion tecnica posible. Aunque el archivo pueda descargarse, no existen garantias publicadas sobre comportamiento, exactitud o idoneidad para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder de imagenes (encoder + decoder), formato nativo PyTorch de DC-Gen 2.0 |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; el checkpoint distribuido es FP32 (f32) |
-| Idiomas soportados | no disponible (modelo de vision, no de texto) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch nativo (.pt), checkpoint `dc_ae_2.0_f32c256_structured.pt` |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | nsclv1 (NVIDIA, https://developer.nvidia.com/downloads/license/nsclv1) |
+| Formato de pesos | no disponible |
+| Tamano del repositorio | 1,9 GB |
+| Fecha de creacion | 2026-12-23 |
+| Ultima actualizacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo indica que se trata de un autoencoder de imagenes (DC-AE, Deep Compression AutoEncoder) en su version 2.0, con pesos de encoder y decoder en FP32 y una configuracion identificada como "c256" y "structured". El formato es el nativo de PyTorch usado por DC-Gen 2.0, y el checkpoint se carga desde el directorio raiz de un checkout de DC-Gen.
-
-No se especifican el numero de capas, la dimension latente, el factor de downsampling, el dataset de entrenamiento, el numero de imagenes o tokens de entrenamiento, ni si se emplearon tecnicas como adversarial training, perceptual loss o destilacion. Tampoco se documenta ninguna innovacion tecnica concreta mas alla de la propia naturaleza de autoencoder de compresion profunda que sugiere el nombre DC-AE.
+No hay informacion disponible. La model card no contiene descripcion de arquitectura, datos de entrenamiento, proceso de alineacion (RLHF/DPO) ni innovaciones tecnicas. El nombre del repositorio incluye los sufijos f32c256 y structured, pero su significado no esta documentado.
 
 ## Capacidades
 
-- Compresion de imagenes a una representacion latente y reconstruccion posterior mediante el decoder.
-- Uso como componente de un pipeline de generacion de imagenes latente (DC-Gen 2.0), no como modelo autonomo de generacion.
-- Integracion con el formato nativo PyTorch de DC-Gen 2.0 mediante el nombre de modelo `dc-ae-2.0-f32c256-structured`.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingues.
-- No se documenta soporte de vision multimodal (entrada de imagen + texto), solo codificacion/decodificacion de imagen.
+- No se han documentado capacidades en la informacion disponible.
+- No consta soporte de tool calling, agentes ni razonamiento multi-paso.
+- No consta soporte multilingue.
+- No consta capacidad de vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Compresion de imagenes en pipelines de difusion latente: el encoder reduce imagenes a un espacio latente de baja dimension y el decoder las reconstruye, lo que permite entrenar o ejecutar modelos generativos sobre representaciones comprimidas en lugar de pixeles.
-- Reconstruccion de imagenes en investigacion sobre autoencoders: util para experimentos que comparan factores de compresion (el sufijo c256 sugiere una configuracion concreta de canalizacion) y variantes estructuradas frente a no estructuradas.
-- Integracion en DC-Gen 2.0: el checkpoint esta pensado para colocarse en `assets/checkpoints/dc_ae/dc_ae_2.0` y referenciarse en `projects/DC-Gen-2.0/DC-AE-2.0.md`, por lo que su caso de uso principal es alimentar ese proyecto.
-- Evaluacion de calidad de reconstruccion: permite medir metricas como PSNR, SSIM o LPIPS entre imagen original y reconstruida para decidir si el factor de compresion es aceptable.
-- Prototipado de codecs neuronales: sirve como base para experimentos de compresion de imagen con perdida en entornos de investigacion con PyTorch.
-- Preprocesado para modelos de vision: codificar grandes colecciones de imagenes a latentes para reducir el coste de almacenamiento y de entrenamiento posterior.
+- Evaluacion exploratoria de checkpoints de terceros: registrarlo en un inventario interno junto con el hash del repositorio para trazabilidad, hasta que el autor publique documentacion.
+- Analisis de formatos de pesos poco comunes: si el sufijo f32c256 corresponde a un formato interno, puede utilizarse para estudiar la compatibilidad con herramientas de carga (transformers, llama.cpp) en un entorno aislado.
+- Auditoria de licencias: el enlace NSCLv1 permite revisar las restricciones de uso comercial antes de permitir su descarga en un entorno corporativo.
+- Pruebas de reproducibilidad: conservar la copia en un almacen de artefactos interno con la fecha de descarga, dado que el autor puede retirar el repositorio en cualquier momento.
+- Pruebas de cadena de suministro de modelos: auditar el origen del evento (autor dc-ai) y el tamano (1,9 GB) para compararlo con los ficheros descargados frente a posibles manipulaciones.
+- No apropiado como base para fine-tuning en produccion hasta que exista documentacion.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +50,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio pesa 1,9 GB en FP32, por lo que la carga completa de pesos requiere del orden de 2 GB de memoria, mas el espacio de activaciones que depende de la resolucion de imagen (no documentada).
-- GPU recomendadas: no disponible. Al ser un autoencoder pequeno en comparacion con modelos de lenguaje, es probable que quepa en GPU consumer, pero no hay datos publicados que lo confirmen.
-- Cabe en GPU consumer: no confirmado; el tamano del checkpoint (1,9 GB) sugiere que si, pero no hay especificaciones de arquitectura para verificar.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`) en el formato nativo de DC-Gen 2.0. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un autoencoder de imagenes).
-- Latencia y throughput: no disponibles.
+- No se puede estimar la VRAM necesaria: el numero de parametros no es conocido y el modelo card no indica la arquitectura.
+- El tamano del repositorio (1,9 GB) permite inferir que, en el peor caso, se trata de un checkpoint en precision f32 de aproximadamente 400-500 millones de parametros, o en cuantizacion mas agresiva, pero esta cifra es especulativa y no debe usarse como estimacion fiable.
+- No consta compatibilidad con vLLM, TGI, llama.cpp, Ollama ni transformers.
+- No hay datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| dc-ae-2.0-f32c256-structured | Autoencoder de imagenes | no disponible | no aplica | no disponible | Hugging Face (dc-ai) |
-| DC-AE (Deep Compression AutoAutoencoder, MIT) | Autoencoder de imagenes | no disponible en esta ficha | no aplica | no disponible en esta ficha | Publicado por el proyecto DC-AE |
-| SD-VAE (Stable Diffusion) | Autoencoder de imagenes | no disponible en esta ficha | no aplica | no disponible en esta ficha | Publicado en repositorios de Stability AI |
-
-La comparativa es limitada porque no se dispone de especificaciones tecnicas del modelo evaluado ni de los alternativos en la informacion proporcionada. No se puede confirmar si dc-ae-2.0-f32c256-structured deriva de DC-AE o de otra arquitectura.
+No disponible. La informacion recibida no permite identificar la categoria del modelo (question answering, generacion de texto, codigo, vision, etc.) y, por tanto, no se puede establecer una comparativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia explicita: no se puede asumir uso comercial permitido; hay que consultar el proyecto DC-Gen 2.0 o contactar con el autor.
-- Model card minima: no hay informacion sobre arquitectura, datos de entrenamiento, sesgos ni evaluacion de calidad de reconstruccion.
-- Sin benchmarks publicados: no se puede comparar objetivamente su calidad frente a otros autoencoders.
-- Dependencia de DC-Gen 2.0: el checkpoint esta disenado para un pipeline concreto y puede no ser directamente utilizable fuera de el sin adaptar la carga de pesos.
-- Riesgo de sobreajuste o artefactos de reconstruccion desconocido: al no haber metricas publicadas, no se puede garantizar fidelidad de reconstruccion en dominios distintos al de entrenamiento.
-- Formato FP32: mayor uso de memoria y ancho de banda que variantes en FP16/BF16, aunque no se documentan cuantizaciones alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: senal de que no ha sido validado por la comunidad.
-- No es un modelo de lenguaje: no debe usarse para tareas de texto, razonamiento, codigo ni agentes.
+- Ausencia total de documentacion: la model card no describe el modelo, con lo que no se puede evaluar su calidad.
+- Riesgo de alucinacion y sesgos: no disponibles; no hay datos que los cuantifiquen.
+- Licencia NSCLv1 de NVIDIA: es una licencia propietaria con condiciones de uso; hay que revisar el enlace para conocer las restricciones comerciales y de redistribucion. La etiqueta de Hugging Face es license:other.
+- Idiomas: sin declarar.
+- Contexto: sin declarar.
+- Repositorio sin descargas ni likes (0 en ambos), creado el 2026-12-23: es un artefacto reciente y sin validacion por parte de la comunidad.
+- Es peligroso cargar los pesos con default trust_remote_code o formatos serializados sin auditar, dado el tamano y la ausencia de documentacion del autor.
+- No se ha verificado el contenido de los ficheros del repositorio mas alla del tamano declarado (1,9 GB).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dc-ai/dc-ae-2.0-f32c256-structured
-- Repositorio del autor en Hugging Face: https://huggingface.co/dc-ai
-- Referencia al proyecto DC-Gen 2.0: no disponible como enlace directo en la informacion proporcionada (la model card menciona `projects/DC-Gen-2.0/DC-AE-2.0.md` dentro de un checkout local de DC-Gen)
+- Licencia NSCLv1: https://developer.nvidia.com/downloads/license/nsclv1

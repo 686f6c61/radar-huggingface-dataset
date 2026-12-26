@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Unnamed-Exp-70b-v0.7.A-GGUF",
+  "slug": "mradermacher-unnamed-exp-70b-v0-7-a-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Unnamed-Exp-70b-v0.7.A-GGUF",
+  "created_at": "2025-04-08T09:14:21.000Z",
+  "updated_at": "2026-12-26T11:08:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:TheSkullery/Unnamed-Exp-70b-v0.7.A",
+    "base_model:quantized:TheSkullery/Unnamed-Exp-70b-v0.7.A",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 157,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481303032352,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "TheSkullery/Unnamed-Exp-70b-v0.7.A",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

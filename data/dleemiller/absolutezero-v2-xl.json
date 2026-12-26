@@ -5,7 +5,7 @@
   "author": "dleemiller",
   "url": "https://huggingface.co/dleemiller/AbsoluteZero-v2-xl",
   "created_at": "2026-12-19T22:11:34.000Z",
-  "updated_at": "2026-12-22T03:06:41.000Z",
+  "updated_at": "2026-12-25T14:21:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -36,12 +36,12 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 102,
+  "downloads_30d": 111,
   "trending_score": 0,
   "parameters": 1031269123,
   "parameters_human": "1.03B",
-  "storage_bytes": 8250189784,
-  "storage_human": "8.3 GB",
+  "storage_bytes": 12375284676,
+  "storage_human": "12.4 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-1b",
   "formats": [
@@ -60,43 +60,43 @@
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index (overall)",
-      "value": 58.7
+      "value": 58.8
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: NLI",
-      "value": 63.7
+      "value": 63.8
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Reasoning",
-      "value": 54.2
+      "value": 54
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Grounding",
-      "value": 54.7
+      "value": 55.1
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Summarization",
-      "value": 56.4
+      "value": 57
     },
     {
       "task": "Natural Language Inference",
       "dataset": "OpenNLI Leaderboard",
       "metric": "Skill Index: Domain",
-      "value": 64.4
+      "value": 64.3
     },
     {
       "task": "Semantic Textual Similarity",
       "dataset": "STS Benchmark",
       "metric": "Pearson",
-      "value": 0.926
+      "value": 0.927
     },
     {
       "task": "Semantic Textual Similarity",
@@ -108,25 +108,25 @@
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Mean accuracy",
-      "value": 54.2
+      "value": 53.9
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Factuality",
-      "value": 40.2
+      "value": 39.8
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Precise IF",
-      "value": 37.5
+      "value": 36.9
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Math",
-      "value": 52.5
+      "value": 51.4
     },
     {
       "task": "Reward Modeling",
@@ -138,85 +138,85 @@
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Focus",
-      "value": 93.7
+      "value": 94.3
     },
     {
       "task": "Reward Modeling",
       "dataset": "RewardBench 2",
       "metric": "Ties",
-      "value": 27.9
+      "value": 27.3
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10 (mean)",
-      "value": 0.693
+      "value": 0.717
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: ClimateFEVER",
-      "value": 0.308
+      "value": 0.344
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: DBPedia",
-      "value": 0.728
+      "value": 0.762
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: FEVER",
-      "value": 0.917
+      "value": 0.943
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: FiQA2018",
-      "value": 0.559
+      "value": 0.612
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: HotpotQA",
-      "value": 0.928
+      "value": 0.97
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: MSMARCO",
-      "value": 0.656
+      "value": 0.661
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: NFCorpus",
-      "value": 0.567
+      "value": 0.554
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: NQ",
-      "value": 0.715
+      "value": 0.774
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: QuoraRetrieval",
-      "value": 0.912
+      "value": 0.923
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: SCIDOCS",
-      "value": 0.518
+      "value": 0.527
     },
     {
       "task": "Reranking",
       "dataset": "NanoBEIR",
       "metric": "nDCG@10: SciFact",
-      "value": 0.812
+      "value": 0.816
     }
   ],
   "sources": []

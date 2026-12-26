@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ledas/bioredirect-biored-pt",
+  "slug": "ledas-bioredirect-biored-pt",
+  "author": "ledas",
+  "url": "https://huggingface.co/ledas/bioredirect-biored-pt",
+  "created_at": "2026-12-26T09:39:08.000Z",
+  "updated_at": "2026-12-26T09:41:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 108269568,
+  "parameters_human": "108.3M",
+  "storage_bytes": 873899406,
+  "storage_human": "874 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

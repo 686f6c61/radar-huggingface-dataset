@@ -2,104 +2,110 @@
 
 ## Resumen
 
-DSI-Policy / CLab KUKA checkpoints (RSS 2027) es una colección de checkpoints publicada por el usuario emopointer en Hugging Face, correspondiente a los experimentos con el robot KUKA iiwa7 del método DSI-Policy y de sus líneas base (baselines) presentados en el paper RSS 2027. No se trata de un modelo de lenguaje, sino de un conjunto de políticas robóticas entrenadas mediante imitation learning con técnicas de sim-to-real, empaquetadas en un repositorio de 305,7 GB con 259 archivos y 300,20 GB de pesos.
+`emopointer/clab-rss27-ckpts` es un repositorio de checkpoints asociado al articulo (RSS 2027) sobre DSI-Policy, una politica de imitacion para robotica manipulativa evaluada sobre un brazo KUKA iiwa7. El autor, `emopointer`, publica en un unico repositorio los pesos del metodo propuesto (DSI-Policy y sus ablaciones), los track transformers (`tt/`), y las lineas base reentrenadas (Diffusion Policy, GreenAug, BEACON, UOT, DANN, MMD, Point Bridge, RCAN, CycleGAN), ademas de ajustes finos derivados de modelos fundacionales como pi05 (PaliGemma/openpi) y NVIDIA Isaac GR00T N1.7 (backbone Cosmos-Reason2-2B).
 
-El repositorio incluye, para cada ejecución, el checkpoint con mejor éxito en el dominio gaussiano, los track transformers (`tt/`) y checkpoints adicionales usados en las ablaciones del paper. La organización es `<suite>/<method_variant>/<file>`, con suites `easy` y `hard` y variantes como DP co-train, DP Target-Only, DSI co-train, DSI source-only, DSI target-only, DSI video-adapt, GreenAug, BEACON, DANN, entre otras. También contiene configuraciones para políticas basadas en modelos fundacionales como π0.5 (openpi) y NVIDIA Isaac GR00T N1.7.
+El objetivo es el aprendizaje por imitacion con transferencia sim-to-real: cada checkpoint corresponde a una ejecucion concreta y se acompana de su tasa de exito media en dos dominios de evaluacion, "sim source" y "Gaussian", sobre un conjunto de cinco tareas con 100 episodios por tarea. El repositorio ocupa 311,2 GB repartidos en 259 archivos, con pesos en safetensors y en checkpoints de PyTorch (`.ckpt`, `.pt`, `.pth`).
 
-Su relevancia radica en que expone de forma reproducible los pesos y configuraciones de un estudio comparativo de políticas de imitación para manipulación robótica con transferencia sim-to-real, incluyendo métricas de éxito por tarea y detalles de selección de checkpoints. La licencia es mixta: los pesos entrenados desde cero por los autores quedan pendientes de anuncio con la publicación del código, mientras que los derivados de π0.5 y GR00T N1.7 heredan las licencias de sus modelos base.
+Su relevancia es de reproducibilidad: incluye la seleccion exacta de epocas usada en el articulo, las tablas md5/sha256 y las instrucciones de servidor de politica (`official_dp_server.py`, `kuka_policy_server.py`) para ejecutar los checkpoints. No es un modelo de lenguaje general: no hay idiomas, contexto textual ni generacion de texto; las entradas son observaciones de robot e instrucciones codificadas como embeddings de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas de imitación para robótica (DSI-Policy, Diffusion Policy y variantes); track transformers (`tt/`) para DSI-Policy; fine-tunes de π0.5 (openpi) y GR00T N1.7 (Cosmos-Reason2-2B) |
-| Parametros totales | No disponible (depende del checkpoint; los checkpoints de DP/DSI pesan entre 0,465 GB y 5,333 GB) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Politicas de robotica (Diffusion Policy y variantes, DSI-Policy con track transformers, VLA derivados de pi05/PaliGemma y GR00T N1.7) |
+| Parametros totales | No disponible (repartidos en 259 checkpoints; los `.ckpt` de DP co-train pesan 2,756 GB y 5,333 GB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se menciona `--weights-dtype fp32` en el servidor de FluxVLA) |
-| Idiomas soportados | No disponible (instrucciones en inglés mediante embeddings CLIP; tabla `clip_lang_emb_easy.npz` para cinco tareas) |
-| Licencia | Mixta (`other` / `mixed`): pesos propios pendientes de anuncio; `*/pi05_*` sujeto a Gemma Terms of Use y openpi; `*/gr00t_*` sujeto a licencia NVIDIA |
-| Formato de pesos | `.pth`, `.ckpt`, `.pt`, `.safetensors`, `.npz`, `config.json`, `dataset_statistics.json` |
+| Tipos de cuantizacion | No disponible (se indica inferencia en `--weights-dtype fp32` para los checkpoints pi05) |
+| Idiomas soportados | No disponible (instrucciones codificadas como embeddings CLIP de 5 tareas; `clip_lang_emb_easy.npz`) |
+| Licencia | Mixta (`other` / `mixed`): pesos propios pendientes de anuncio con la liberacion del codigo; `*/pi05_*` sujeto a Gemma Terms of Use y a la licencia openpi; `*/gr00t_*` sujeto a la licencia de NVIDIA Isaac GR00T N1.7 |
+| Formato de pesos | safetensors, checkpoints de PyTorch (`.ckpt`, `.pt`, `.pth`), configuraciones JSON y tablas de embeddings `.npz` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa políticas de imitación para el robot KUKA iiwa7 entrenadas en dos suites (`easy` y `hard`) con distintos regímenes de entrenamiento: co-train (datos de simulación y de dominio gaussiano), source-only (solo fuente) y target-only (solo objetivo, con 500 episodios gaussianos por tarea). El método principal, DSI-Policy, emplea track transformers (`tt/`) y se compara con líneas base como Diffusion Policy (DP), GreenAug, BEACON, UOT, DANN, MMD, Point Bridge, RCAN y CycleGAN, todas ellas reentrenadas por los autores con el código público de sus respectivos autores.
+El repositorio agrupa familias heterogeneas bajo un mismo layout `<suite>/<method_variant>/<file>`, donde `suite` es `easy` o `hard`. La familia principal, DSI-Policy, se descompone en un track transformer (`tt/`, archivos de 0,465 GB) y una politica; las lineas base de Diffusion Policy usan checkpoints de 2,756 a 5,333 GB. Los ajustes finos sobre modelos fundacionales usan pesos safetensors derivados de pi05 (`pi05_base`, con backbone vision-lenguaje PaliGemma) y de NVIDIA Isaac GR00T N1.7 (backbone Cosmos-Reason2-2B).
 
-Además de los pesos propios, el repositorio incluye fine-tunes de modelos fundacionales: variantes `pi05_*` derivadas de π0.5 (openpi de Physical Intelligence, con backbone vision-language PaliGemma) y variantes `gr00t_*` derivadas de NVIDIA Isaac GR00T N1.7 (backbone Cosmos-Reason2-2B). Los fine-tunes completos de 40k para `easy` y `hard` target-only usan full fine-tuning y el modo de padding por defecto. Las rutas absolutas de las máquinas de entrenamiento fueron eliminadas de las configuraciones de texto (`<root>`) y sustituidas en los pickles por marcadores `<redacted---->` de igual longitud, de modo que el layout de archivos y los bytes de los tensores no cambian. No se proporcionan datos sobre número de tokens, composición del dataset ni uso de RLHF o DPO, al no ser un modelo de lenguaje.
+El entrenamiento es por imitacion, con variantes cooperativas ("co-train"), solo fuente ("source-only"), solo objetivo ("target-only") y adaptacion de video ("video-adapt"). La evaluacion reporta exito medio en porcentaje, escrito como `sim source / Gaussian`, con 100 episodios por tarea en cinco tareas. No se detalla en la informacion disponible el numero de tokens ni la composicion del dataset, ni si hubo RLHF, DPO u otra fase de preferencias; al tratarse de politicas de robotica, dichas fases no son de aplicacion estandar. Se menciona que las rutas absolutas de las maquinas de entrenamiento se sustituyeron por `<root>` en configuraciones de texto y por marcadores `<redacted---->` de igual longitud dentro de los pickles, sin alterar el layout ni los bytes de los tensores.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica para el robot KUKA iiwa7 en tareas de las suites `easy` y `hard`.
-- Políticas de imitación con transferencia sim-to-real, evaluadas en dominio de simulación y en dominio gaussiano.
-- Soporte de instrucciones en lenguaje natural mediante embeddings CLIP (`clip_lang_emb_easy.npz` cubre las cinco tareas `easy`).
-- Track transformers (`tt/`) para el método DSI-Policy.
-- Checkpoints con pesos de modelo y EMA, junto con su configuración de inferencia.
-- Servidores de política listos para ejecutar: `official_dp_server.py` para DP y `scripts/kuka_policy_server.py` para FluxVLA.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni agentes multi-paso.
+- Control de brazo robotico KUKA iiwa7 en manipulacion: generacion de acciones a partir de observaciones, con evaluacion en dominio de simulacion y en dominio "Gaussian".
+- Aprendizaje por imitacion y transferencia sim-to-real, con variantes cooperativas, solo fuente, solo objetivo y adaptacion de video.
+- Condicionamiento por instruccion de tarea mediante embeddings de lenguaje CLIP (cinco tareas "easy" en `clip_lang_emb_easy.npz`).
+- Ejecucion como servidor de politica local: `official_dp_server.py` (familia DP) y `kuka_policy_server.py` (familia pi05/FluxVLA), con fichero de puerto (`--port-file port.txt`).
+- Soporte de pesos EMA junto con los pesos de politica en los checkpoints de inferencia seleccionados.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general ni tool calling; no disponible.
 
 ## Casos de uso
 
-- Evaluación reproducible de políticas de imitación: los checkpoints permiten reproducir los resultados del paper RSS 2027 ejecutando `official_dp_server.py --ckpt epoch=0110.ckpt --lang-emb clip_lang_emb_easy.npz --port-file port.txt` desde `easy/dp_cotrain/`, con 93,0 % de éxito gaussiano y 72,0 % en simulación.
-- Investigación en sim-to-real: comparar regímenes co-train, source-only y target-only con métricas de éxito publicadas por tarea (100 episodios por tarea) para estudiar la brecha entre dominio de simulación y dominio gaussiano.
-- Desarrollo de servidores de política robótica: integrar los checkpoints en un servidor local que expone la política por puerto (`port.txt`), adecuado para entornos de laboratorio con KUKA iiwa7.
-- Ablaciones sobre track transformers: usar los pesos `tt/` y las variantes DSI co-train, source-only, target-only y video-adapt para analizar el efecto de cada componente.
-- Fine-tuning de modelos fundacionales para robótica: partir de los fine-tunes de π0.5 y GR00T N1.7 incluidos, colocando el peso seleccionado en `RUN/checkpoints/` junto con `config.json` y `dataset_statistics.json`.
-- Benchmarking de líneas base: emplear los checkpoints reentrenados de Diffusion Policy, GreenAug, BEACON, UOT, DANN, MMD, Point Bridge, RCAN y CycleGAN como referencia comparativa en nuevos experimentos.
-- Reproducción de selección de checkpoints: replicar la selección por mejor éxito gaussiano (por ejemplo, epoch 110 frente a epoch 120 en DP co-train) para validar protocolos de selección de modelos.
+- Reproduccion del articulo DSI-Policy en RSS 2027: usar los checkpoints seleccionados (ep110 y ep120 en `easy/dp_cotrain/`) para replicar las cifras de exito reportadas (72,0/93,0 en ep110).
+- Reentrenamiento y evaluacion de lineas base: cargar `easy/beacon/model_epoch_300.pth`, `easy/dann_cotrain_w01/model_epoch_540.pth` o las variantes de GreenAug para comparar contra la politica propuesta en la misma suite.
+- Servidor de politica para el brazo KUKA iiwa7: lanzar `official_dp_server.py --ckpt epoch=0110.ckpt --lang-emb clip_lang_emb_easy.npz --port-file port.txt` desde `easy/dp_cotrain/`.
+- Despliegue de un VLA ajustado sobre pi05: colocar el peso seleccionado en `RUN/checkpoints/` junto a `config.json` y `dataset_statistics.json`, instalar `pi05_base` en `checkpoints/pi05_base/` y ejecutar `python scripts/kuka_policy_server.py --config RUN/config.json --ckpt RUN/checkpoints/WEIGHT.safetensors --weights-dtype fp32`.
+- Estudio de seleccion de checkpoint: reproducir la seleccion de epoca 110 tras evaluar 14 checkpoints (72,0 % Sim, 93,0 % Gaussian) frente a la seleccion previa de epoca 120.
+- Analisis de brecha sim-to-real: comparar `easy/dp_tgtonly/epoch=0139.ckpt` (0,0 % Sim, 82,8 % Gaussian; 414/500) con las variantes co-train y source-only para cuantificar el colapso en el dominio de simulacion de origen.
+- Registro de auditoria: usar los hashes md5/sha256 incluidos para integrar los checkpoints en pipelines de verificacion antes de la evaluacion.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card corresponden a porcentaje de éxito medio sobre las tareas de la suite (100 episodios por tarea), expresado como `sim source / Gaussian`:
-
-| Suite | Metodo | Checkpoint | Sim / Gaussian | Tamano (GB) |
+| Suite | Metodo | Checkpoint | Sim / Gaussian | Archivo |
 |---|---|---|---|---|
-| easy | DP co-train | ep110 | 72,0 / 93,0 | 2,756 |
-| easy | DP co-train | ep120 | 72,6 / 91,8 | 5,333 |
-| easy | DP Target-Only (500 Gaussian/task) | ep139 | 0,0 / 82,8 | 2,756 |
-| easy | DP source-only | ep120 | 67,0 / 35,6 | 5,333 |
-| easy | GreenAug (DP) co-train | ep120 | 62,8 / 74,2 | 5,333 |
-| easy | GreenAug (DP) source-only | ep130 | 54,8 / 27,4 | 5,333 |
-| easy | BEACON (real config) | ep300 | 53,0 / 70,2 | 1,830 |
-| easy | DANN co-train (w0.1) | ep540 | 14,0 / 16,8 | 1,823 |
-| easy | DSI co-train (tt3 co-train TT) | ep120 step-83880 | 82,2 / 83,6 | 0,465 |
-| easy | DSI source-only (source-only TT) | ep90 step-57240 | 77,0 / 76,4 | 0,465 |
-| easy | DSI target-only (Gaussian-500, tt3 target-only TT) | ep80 step-50560 | 60,2 / 87,4 | 0,465 |
-| easy | DSI video-adapt (tt3 co-train TT) | ep100 step-63600 | 79,2 / 77,4 | 0,465 |
+| easy | BEACON (config real) | ep300 | 53,0 / 70,2 | `easy/beacon/model_epoch_300.pth` |
+| easy | DANN co-train (w0.1) | ep540 | 14,0 / 16,8 | `easy/dann_cotrain_w01/model_epoch_540.pth` |
+| easy | DP co-train | ep110 | 72,0 / 93,0 | `easy/dp_cotrain/epoch=0110.ckpt` |
+| easy | DP co-train | ep120 | 72,6 / 91,8 | `easy/dp_cotrain/epoch=0120.ckpt` |
+| easy | GreenAug (DP) co-train | ep120 | 62,8 / 74,2 | `easy/dp_greenaug_cotrain/epoch=0120.ckpt` |
+| easy | GreenAug (DP) source-only | ep130 | 54,8 / 27,4 | `easy/dp_greenaug_srconly/epoch=0130.ckpt` |
+| easy | DP Target-Only (500 Gaussian/tarea) | ep139 | 0,0 / 82,8 | `easy/dp_tgtonly/epoch=0139.ckpt` |
+| easy | DP Target-Only | ep120 | no disponible | `easy/dp_tgtonly/` (82,0 Gaussian, 0,0 Sim) |
+| easy | DP Target-Only | ep130 | no disponible | `easy/dp_tgtonly/` (81,2 Gaussian, 0,0 Sim) |
+| easy | DP source-only | ep120 | 67,0 / 35,6 | `easy/dp_srconly/epoch=0120.ckpt` |
+| easy | DSI co-train (tt3 co-train TT) | ep120 step-83880 | 82,2 / 83,6 | `easy/dsi_cotrain_tt3/step-83880.pt` |
+| easy | DSI source-only (TT source-only) | ep90 step-57240 | 77,0 / 76,4 | `easy/dsi_srconly_tt3srconly/step-57240.pt` |
+| easy | DSI target-only (Gaussian-500, TT target-only) | ep80 step-50560 | 60,2 / 87,4 | `easy/dsi_tgtonly/step-50560.pt` |
+| easy | DSI video-adapt (tt3 co-train TT) | ep100 step-63600 | 79,2 / 77,4 | `easy/dsi_videoadapt_tt3/step-63600.pt` |
 
-Datos adicionales de la model card: Easy DP co-train alcanzó 93,0 % de éxito gaussiano medio en las épocas 100 y 110; se seleccionó la época 110 tras evaluar los 14 checkpoints (72,0 % Sim, 93,0 % Gaussian), y la época 120 se conserva para reproducibilidad. Easy DP Target-Only (500 episodios gaussianos por tarea) obtuvo 82,8 % (414/500) en gaussiano y 0,0 % (0/500) en simulación en la época 139, con 82,0 % y 81,2 % en las épocas 120 y 130 respectivamente (0,0 % Sim en ambas). No se han publicado resultados de benchmarks para las suites `hard` ni para los fine-tunes de π0.5 y GR00T N1.7 en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; el articulo se evalua con tasa de exito en tareas de manipulacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los checkpoints de DP y DSI pesan entre 0,465 GB y 5,333 GB, por lo que el consumo de memoria dependerá del checkpoint y del dtype (se menciona `fp32` en el servidor de FluxVLA).
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño de los checkpoints (hasta 5,333 GB), algunos podrían caber en GPU de consumo, pero no se confirma.
-- Opciones de despliegue: servidores propios del proyecto, `official_dp_server.py` para DP y `scripts/kuka_policy_server.py` para FluxVLA; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a políticas robóticas).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; los checkpoints DP oscilan entre 1,8 y 5,3 GB en disco, lo que sugiere requisitos de VRAM del mismo orden mas el estado de inferencia.
+- El checkpoint pi05 evaluado se ejecuta con `--weights-dtype fp32`, lo que aumenta el requisito de memoria frente a la inferencia en media precision.
+- GPU recomendadas: no disponibles; el articulo no especifica modelo de GPU.
+- Cabe en GPU de consumo: no se confirma; el tamano de los checkpoints (hasta 5,333 GB) es compatible con GPU de 8 GB o mas, pero no hay datos de latencia ni de VRAM medida.
+- Opciones de despliegue: servidores propios `official_dp_server.py` (familia DP) y `kuka_policy_server.py` (FluxVLA/pi05); no se documentan vLLM, llama.cpp, Ollama ni TGI, al no ser modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento (easy, Sim/Gaussian) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DSI-Policy (este repo) | Política de imitación con track transformers | No disponible (checkpoint 0,465 GB) | No disponible | 82,2 / 83,6 (co-train) | Pendiente de anuncio | Hugging Face |
-| Diffusion Policy (DP) co-train | Política de imitación | No disponible (checkpoint 2,756–5,333 GB) | No disponible | 72,0 / 93,0 (ep110) | Pendiente de anuncio | Hugging Face |
-| GreenAug (DP) co-train | Política de imitación con aumento de datos | No disponible (checkpoint 5,333 GB) | No disponible | 62,8 / 74,2 (ep120) | Pendiente de anuncio | Hugging Face |
-| BEACON (real config) | Línea base | No disponible (checkpoint 1,830 GB) | No disponible | 53,0 / 70,2 (ep300) | Pendiente de anuncio | Hugging Face |
+| Modelo / variante | Suite | Mejor resultado (Sim / Gaussian) | Checkpoint | Licencia |
+|---|---|---|---|---|
+| DP co-train | easy | 72,0 / 93,0 | ep110 | pendiente de anuncio |
+| DP co-train | easy | 72,6 / 91,8 | ep120 | pendiente de anuncio |
+| DSI co-train | easy | 82,2 / 83,6 | ep120 step-83880 | pendiente de anuncio |
+| DSI target-only | easy | 60,2 / 87,4 | ep80 step-50560 | pendiente de anuncio |
+| DSI video-adapt | easy | 79,2 / 77,4 | ep100 step-63600 | pendiente de anuncio |
+| BEACON (config real) | easy | 53,0 / 70,2 | ep300 | pendiente de anuncio |
+| GreenAug (DP) co-train | easy | 62,8 / 74,2 | ep120 | pendiente de anuncio |
+| DANN co-train (w0.1) | easy | 14,0 / 16,8 | ep540 | pendiente de anuncio |
+| pi05 fine-tunes | easy | no disponible | `*/pi05_*` | Gemma Terms of Use + openpi |
+| GR00T N1.7 (Cosmos-Reason2-2B) | easy | no disponible | `*/gr00t_*` | licencia NVIDIA del modelo base |
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: los pesos entrenados desde cero por los autores tienen licencia pendiente de anuncio con la publicación del código; no se garantiza uso comercial hasta entonces.
-- Los fine-tunes `*/pi05_*` están sujetos a Gemma Terms of Use y Gemma Prohibited Use Policy además de la licencia openpi; los `*/gr00t_*` están sujetos a la licencia NVIDIA de su modelo base.
-- Los checkpoints están especializados en el robot KUKA iiwa7 y en las tareas de las suites `easy` y `hard`; no son modelos de propósito general.
-- Riesgo de brecha sim-to-real: algunos checkpoints muestran 0,0 % de éxito en simulación pese a alto éxito gaussiano (por ejemplo, DP Target-Only ep139), lo que advierte sobre su uso fuera del dominio de evaluación.
-- Las rutas absolutas de entrenamiento fueron redactadas en configuraciones y pickles; puede ser necesario ajustar rutas al reproducir.
-- El repositorio ocupa 305,7 GB (259 archivos), lo que exige almacenamiento considerable.
-- No hay información sobre sesgos, idiomas soportados ni latencia; la evaluación se limita a las métricas publicadas en la model card.
-- La información disponible está parcialmente truncada en la tabla de archivos, por lo que pueden existir checkpoints adicionales no listados aquí.
+- Licencia mixta y no cerrada: los pesos propios tienen licencia "to be announced with the code release"; si se usan comercialmente antes de esa fecha, la situacion legal no esta resuelta.
+- Los checkpoints `*/pi05_*` heredan las Gemma Terms of Use y la Gemma Prohibited Use Policy, ademas de la licencia de openpi; los `*/gr00t_*` heredan la licencia de NVIDIA Isaac GR00T N1.7.
+- Sesgos conocidos: no disponibles; no hay analisis de sesgo publicado en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de fallo de politica; el resultado de `easy/dp_tgtonly/epoch=0139.ckpt` (0,0 % Sim frente a 82,8 % Gaussian) muestra que una seleccion puramente por exito en dominio objetivo puede degradar por completo el rendimiento en simulacion.
+- Alcance limitado: evaluaciones sobre un KUKA iiwa7 y cinco tareas por suite; no se documenta generalizacion a otro hardware, tareas o idiomas.
+- Rutas originales eliminadas: configuraciones de texto muestran `<root>` y los pickles contienen `<redacted---->`; reproducir el entrenamiento tal cual puede requerir reconstruir rutas y datasets.
+- El repo es muy grande (311,2 GB): descargar el conjunto completo no es practico; conviene descargar archivos individuales por md5.
+- Los checkpoints de inferencia seleccionados incluyen pesos modelo y EMA; usar otro checkpoint puede alterar las cifras reportadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/emopointer/clab-rss27-ckpts
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- openpi (Physical Intelligence): no disponible como enlace en la información proporcionada
-- NVIDIA Isaac GR00T N1.7: no disponible como enlace en la información proporcionada
-- Paper RSS 2027: no disponible como enlace en la información proporcionada
+- Modelo base pi05 / openpi (referencia): no disponible en la informacion
+- Modelo base NVIDIA Isaac GR00T N1.7 (referencia): no disponible en la informacion
+- Articulo RSS 2027, repositorio de codigo y demos: no disponibles en la informacion

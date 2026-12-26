@@ -1,108 +1,132 @@
 # ReNothingg/drone-studio
 
 ## Resumen
+Drone Studio es una coleccion de detectores de objetos especializados en drones (UAV) aereos y vehiculos terrestres no tripulados, desarrollada por el usuario ReNothingg y publicada en Hugging Face bajo el identificador `ReNothingg/drone-studio`. El repositorio agrupa diez detectores principales junto con un archivo de 16 experimentos adicionales, clasificadores de fragmentos y paquetes Core ML, con un total de 0,7 GB de pesos.
 
-Drone Studio es una colección de modelos de detección de objetos basados en la familia YOLO (YOLO26 y YOLOv8), desarrollada por el usuario ReNothingg y publicada en Hugging Face bajo el identificador `ReNothingg/drone-studio`. El paquete incluye varias variantes entrenadas para detectar drones aéreos (UAV) y vehículos terrestres no tripulados en imágenes RGB diurnas, vídeo nocturno e imágenes infrarrojas, con especial énfasis en la detección de objetos pequeños y en la reducción de falsos positivos frente a aves.
+La familia principal se apoya en la libreria Ultralytics y combina arquitecturas YOLO26 (variantes n, s y m) y YOLOv8 (n y s), con entradas de 576, 640 y 960 pixeles. Los modelos estan entrenados para trabajar tanto sobre imagen en color (RGB) como en infrarrojo termico, lo que cubre el caso de deteccion de drones de dia y de noche.
 
-La variante principal, denominada «Сокал-2» (Sokal-2), se basa en YOLO26m y es una red de dos clases (dron aéreo y vehículo terrestre no tripulado) entrenada con una mezcla de datasets públicos como DUT Anti-UAV, Anti-UAV300, FRED y Seraphim. Según la model card, alcanza un mAP50 medio del 91,47 % en tres pruebas RGB (DUT clean, Halmstad y Anti-UAV300) y un 90,14 % en infrarrojo sobre Anti-UAV300.
+Su relevancia practica radica en que ofrece variantes con compromisos explicitos de precision y latencia: desde modelos ligeros de unos 12-13 ms por fotograma en Apple M5 hasta modelos de mayor capacidad con 46 ms por fotograma. Segun la model card, la serie ha alcanzado una mAP50 media de 91,47 % en RGB sobre DUT, Halmstad y Anti-UAV300, y 90,14 % en infrarrojo sobre Anti-UAV300.
 
-El repositorio, de 0,3 GB, agrupa tanto modelos de producción como candidatos y variantes experimentales, lo que lo convierte en un recurso práctico para evaluar distintas relaciones entre precisión, tamaño y latencia en tareas de vigilancia aérea y anti-UAV.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO (YOLO26m en la variante principal; también YOLO26n, YOLO26s y YOLOv8s/n en otras variantes) |
-| Parámetros totales | No disponible (no se especifican cifras por variante) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de visión, detección por imagen) |
-| Tipos de cuantización | No disponible (se menciona exportación a CoreML; no se detallan cuantizaciones) |
-| Idiomas soportados | Ruso (etiqueta `ru` del repositorio; relevante para documentación y nombres de clases) |
+| Arquitectura | Detectores YOLO26 (n, s, m) y YOLOv8 (n, s) sobre Ultralytics; versiones con capa P2 para objetos pequenos |
+| Parametros totales | No disponible (el tamano por variante no se detalla; el repo completo ocupa 0,7 GB) |
+| Parametros activos | No aplica (modelos densos, no MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible para PyTorch; se distribuyen paquetes Core ML para despliegue en Apple |
+| Idiomas soportados | Indicado `ru` en los metadatos; no aplica a deteccion visual |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`), CoreML (según etiquetas) |
+| Formato de pesos | PyTorch (`best.pt`) y Core ML |
+
+Datos adicionales por variante (segun la model card):
+
+| Variante | Base | Entrada (px) | Clases | mAP50 (Halmstad) | ms/fotograma (M5, MPS) |
+|---|---|---:|---|---:|---:|
+| Sokal-2 | YOLO26m | 576 | 2 (aereo y terrestre) | 83,31 % | 46,07 |
+| Drozd | YOLO26n | 640 | 2 | 86,14 % | 13,03 |
+| YOLO26s | YOLO26s | 640 | no disponible | 82,30 % | 28,47 |
+| YOLO26s-P2 | YOLO26s con P2 | 640 | no disponible | 81,53 % | 36,34 |
+| Yastreb | YOLOv8s | 640 | dron aereo | 84,10 % | 21,17 |
+| Berkut | YOLOv8s | 960 | dron aereo | 78,53 % | 42,13 |
+| Yastreb Studio | YOLOv8s | 640 | dron aereo | 83,00 % | 26,18 |
+| Sokal | YOLOv8n | 640 | dron aereo | 83,55 % | 12,23 |
+| Student v7 | YOLOv8n | 640 | dron aereo | 83,45 % | 12,24 |
+| Specialist v5 | no disponible | 640 | dron pequeno | 79,46 % | 15,07 |
 
 ## Arquitectura y entrenamiento
+Los detectores pertenecen a la familia YOLO: redes convolucionales de una sola etapa que predicen cajas y clases en una pasada. Las variantes denominadas P2 incorporan una capa de deteccion adicional a mayor resolucion espacial, pensada para objetos pequenos, que es el regimen tipico de un dron a distancia. Los modelos se cargan con la libreria `ultralytics` y se exportan tambien a Core ML para ejecucion en hardware Apple.
 
-Las variantes del paquete son detectores de objetos de una etapa basados en la familia YOLO de Ultralytics. La variante principal, «Сокал-2», emplea YOLO26m con entrada de 576 px y está diseñada para detectar dos clases: drones aéreos y vehículos terrestres no tripulados. Otras variantes usan YOLO26n (Drozd), YOLO26s y YOLO26s-P2 (con capa adicional para objetos pequeños), YOLOv8s (Yastreb) y YOLOv8n (Sokal, primera versión). Algunas variantes se entrenaron o ajustaron con entradas de 960 px (Berkut) o con imágenes de simulador (Yastreb Studio).
-
-El entrenamiento combina datasets públicos de detección de drones: `ReNothingg/Drones`, `aegean-ai/dut-anti-uav`, `VoyageWang/antiuav`, `GabrieleMagrini/FRED` y `lgrzybowski/seraphim-drone-detection-dataset`. La model card indica que se incluyeron fotogramas RGB diurnos y nocturnos, vídeo infrarrojo y ejemplos con aves para reducir falsos positivos. No se detallan el número de tokens, épocas, funciones de pérdida ni si se aplicó algún tipo de ajuste fino con refuerzo (RLHF/DPO), por lo que esos datos se consideran no disponibles.
+Los datos de entrenamiento proceden de cinco conjuntos publicos: `ReNothingg/Drones` (se usa su quinta version para Sokal-2 y Drozd), `aegean-ai/dut-anti-uav`, `VoyageWang/antiuav`, `GabrieleMagrini/FRED` y `lgrzybowski/seraphim-drone-detection-dataset`. La model card menciona entrenamientos separados con imagenes de simulador (Yastreb Studio, Arol Studio) y fases entrenadas en GPU H100 (recogidas en `archive/h100`). No se publica el numero de imagenes, el numero de epocas ni el esquema exacto de aumento de datos, ni si hubo fases de ajuste fino supervisado o preferencias.
 
 ## Capacidades
-
-- Detección de objetos en imágenes RGB diurnas y nocturnas.
-- Detección en vídeo infrarrojo (térmico).
-- Detección de dos clases: drones aéreos (UAV) y vehículos terrestres no tripulados.
-- Detección de objetos pequeños, con variantes específicas como YOLO26s-P2 y «Specialist v5».
-- Discriminación frente a aves, gracias a la inclusión de ejemplos de aves en el entrenamiento.
-- Exportación a CoreML para despliegue en dispositivos Apple (según etiquetas del repositorio).
-- No se documentan capacidades de generación de texto, razonamiento, tool calling, agentes ni multilingüismo más allá de la etiqueta `ru`.
+- Deteccion de drones aereos en imagenes RGB y en infrarrojo termico.
+- Distincion entre drones aereos y vehiculos terrestres no tripulados en las variantes de dos clases (Sokal-2 y Drozd).
+- Deteccion de objetos pequenos mediante versiones con capa P2 (YOLO26s-P2) y entrenamientos especificos con drones pequenos (Specialist v5, `mixed_three_small_v3`, `mixed_three_small_hard_v4`).
+- Deteccion sobre fondos complejos, cubierta por las variantes Student v7 (`observation/student.pt`) y `mixed_three_small_hard_v4`.
+- Entrada configurable a 576, 640 o 960 pixeles segun el equilibrio precision/latencia deseado.
+- Exportacion a Core ML para inferencia nativa en macOS e iOS/visionOS, ademas de los pesos PyTorch.
+- Clasificadores de fragmentos recortados incluidos en el repositorio (segun la model card, sin detalle de arquitectura).
+- No incluye generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente: es exclusivamente un modelo de deteccion de objetos.
 
 ## Casos de uso
-
-- Vigilancia perimetral anti-UAV: el modelo puede procesar flujos de vídeo de cámaras fijas y detectar drones entrantes en tiempo real; la variante Drozd (YOLO26n, 13,03 ms/cuadro en Apple M5) es adecuada para despliegue en dispositivos con recursos limitados.
-- Monitorización nocturna con cámaras térmicas: «Сокал-2» alcanza un 90,14 % de mAP50 en infrarrojo sobre Anti-UAV300, lo que lo hace apto para vigilancia nocturna en infraestructuras críticas.
-- Protección de infraestructuras aeroportuarias: la detección de objetos pequeños y la discriminación frente a aves reducen falsas alarmas en entornos con fauna.
-- Seguimiento de vehículos terrestres no tripulados: la clase terrestre (87,11 % de mAP50 en una validación de 53 cuadros) permite aplicaciones en logística o inspección de terrenos.
-- Integración en sistemas de defensa o seguridad: el paquete incluye variantes de producción (`production/best.pt`, `production/specialist.pt`) listas para pipelines de detección en tiempo real.
-- Evaluación comparativa de modelos YOLO: el repositorio agrupa múltiples variantes con métricas de latencia y mAP50, útil para seleccionar el compromiso precisión/velocidad en un proyecto concreto.
-- Despliegue en dispositivos Apple: la exportación a CoreML permite ejecutar la inferencia en macOS/iOS con aceleración por Neural Engine.
+- Vigilancia perimetral en infraestructura critica: desplegar Sokal-2 o Drozd sobre flujos de camara fija para alertar de intrusiones de UAV; la entrada de 576/640 px y el coste de 13-46 ms por fotograma permiten procesar video en casi tiempo real.
+- Deteccion nocturna con camaras termicas: la variante Sokal-2 alcanza 90,14 % de mAP50 en infrarrojo sobre Anti-UAV300, lo que la hace adecuada para seguridad 24x7 con camaras termograficas.
+- Proteccion de espacios aeroportuarios y penitenciarios: el modelo distingue drones aereos de vehiculos terrestres no tripulados, util para separar amenazas aereas de rovers o coches autonomos en perimetro.
+- Deteccion de drones pequenos y lejanos: usar Specialist v5, YOLO26s-P2 o los modelos `mixed_three_small_*`, entrenados para objetos pequenos, cuando la distancia de observacion reduce al UAV a pocos pixeles.
+- Aplicacion movil o de escritorio para Apple: los paquetes Core ML permiten inferencia local en chip Apple sin servidor; con 12-13 ms por fotograma en M5 el modelo soporta camaras a 30 fps con margen.
+- Analisis forense de video y post-procesado de grabaciones: sobre lotes de imagenes offline, la latencia deja de ser critica y conviene usar Berkut a 960 px o Sokal-2 para maximizar recall en objetos pequenos.
+- Investigacion academica en anti-UAV: los pesos y los conjuntos de datos citados permiten reproducir y comparar metodologias de deteccion de drones en RGB e IR.
 
 ## Benchmarks y rendimiento
+Los datos publicados por el autor se limitan a mAP50 y latencia medida en Apple M5 con backend MPS (mediana de 90 mediciones, excluyendo la lectura del fichero), sobre el conjunto Halmstad de 1.340 imagenes en color:
 
-Los datos disponibles provienen de la model card y se refieren a la prueba Halmstad RGB (1340 cuadros con anotación de clase aérea). La latencia es la mediana de 90 mediciones en Apple M5 (mps).
+| Modelo | mAP50 | ms/fotograma |
+|---|---:|---:|
+| Drozd | 86,14 % | 13,03 |
+| Yastreb | 84,10 % | 21,17 |
+| Sokal | 83,55 % | 12,23 |
+| Student v7 | 83,45 % | 12,24 |
+| Sokal-2 | 83,31 % | 46,07 |
+| Yastreb Studio | 83,00 % | 26,18 |
+| YOLO26s | 82,30 % | 28,47 |
+| YOLO26s-P2 | 81,53 % | 36,34 |
+| Specialist v5 | 79,46 % | 15,07 |
+| Berkut | 78,53 % | 42,13 |
 
-| Modelo | Descripción | Entrada (px) | mAP50 | ms/cuadro |
-|---|---|---:|---:|---:|
-| Сокал-2 | YOLO26m, modelo principal RGB e IR | 576 | 83,31 % | 46,07 |
-| Дрозд | YOLO26n ligera de dos clases | 640 | 86,14 % | 13,03 |
-| YOLO26s | YOLO26 de tamaño intermedio | 640 | 82,30 % | 28,47 |
-| YOLO26s-P2 | YOLO26s con capa adicional para objetos pequeños | 640 | 81,53 % | 36,34 |
-| Ястреб | YOLOv8s base para drones aéreos | 640 | 84,10 % | 21,17 |
-| Беркут | Ястреб ajustado con cuadros de 960 px | 960 | 78,53 % | 42,13 |
-| Ястреб Studio | Ястреб ajustado con cuadros de simulador | 640 | 83,00 % | 26,18 |
-| Сокал | Primera versión basada en YOLOv8n | 640 | 83,55 % | 12,23 |
-| Student v7 | Versión para observación con fondos complejos | 640 | 83,45 % | 12,24 |
-| Specialist v5 | Detector separado de drones pequeños | 640 | 79,46 % | 15,07 |
+Resumen agregado declarado en la model card:
+- Media de mAP50 en RGB de Sokal-2 sobre DUT, Halmstad y Anti-UAV300: 91,47 %.
+- mAP50 en infrarrojo de Sokal-2 sobre Anti-UAV300: 90,14 %.
+- Clase terrestre: 87,11 % sobre 53 imagenes de validacion; la model card aclara que no existe una prueba separada de esta clase en la quinta version del conjunto.
 
-Además, la model card indica un mAP50 medio del 91,47 % para «Сокал-2» en tres pruebas RGB (DUT clean, Halmstad y Anti-UAV300) y un 90,14 % en infrarrojo sobre Anti-UAV300. No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a un detector de objetos) en la información disponible.
+No se publican resultados de MMLU, HumanEval, GSM8K ni metricas propias de modelos de lenguaje, por no ser aplicables. Tampoco se detalla la particion temporal exacta de los conjuntos combinados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,3 GB) y el uso de modelos YOLO de tamaño n/s/m, la inferencia cabe holgadamente en GPU de consumo.
-- GPU recomendadas: no se especifican; la model card reporta latencias en Apple M5 (mps). Por el tipo de modelo, caben en RTX 3060, RTX 4090, A100 o H100 sin problema.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM para las variantes n/s; no se detallan requisitos exactos.
-- Opciones de despliegue: Ultralytics (PyTorch), CoreML (según etiquetas); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a detectores YOLO.
-- Latencia y throughput estimados: según la tabla, entre 12,23 ms/cuadro (Сокал, YOLOv8n) y 46,07 ms/cuadro (Сокал-2, YOLO26m) en Apple M5; no se reportan throughput en GPU.
+- VRAM estimada para inferencia: no disponible de forma explicita. Por arquitectura, las variantes YOLOv8n/YOLO26n a 640 px caben holgadamente en 1-2 GB de VRAM; las variantes s y m a 960 px requieren del orden de 2-4 GB, sin datos medidos por el autor.
+- GPU recomendadas: la model card cita entrenamientos en NVIDIA H100. Para inferencia basta una GPU consumer; el autor aporta tiempos en Apple M5 (MPS).
+- Cabe en GPU consumer: si, las variantes n y s (Sokal, Student v7, Drozd, Yastreb) a 640 px son aptas para RTX de gama media y para chips Apple. La variante Berkut a 960 px exige mas memoria y latencia.
+- Opciones de despliegue: libreria `ultralytics` (PyTorch, incluido backend MPS), exportacion a Core ML para Apple; las exportaciones a ONNX, TensorRT o TensorFlow Lite no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: 12,23 ms por fotograma para Sokal (YOLOv8n) hasta 46,07 ms para Sokal-2 (YOLO26m) en Apple M5; equivalen aproximadamente a 81 y 21 fotogramas por segundo en el caso monohilo de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada (px) | mAP50 (Halmstad) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Сокал-2 (Drone Studio) | YOLO26m | 576 | 83,31 % | AGPL-3.0 | Hugging Face |
-| Дрозд (Drone Studio) | YOLO26n | 640 | 86,14 % | AGPL-3.0 | Hugging Face |
-| Ястреб (Drone Studio) | YOLOv8s | 640 | 84,10 % | AGPL-3.0 | Hugging Face |
-| Сокал (Drone Studio) | YOLOv8n | 640 | 83,55 % | AGPL-3.0 | Hugging Face |
+| Modelo | Familia | Clases | Entrada | mAP50 (Halmstad) | Licencia |
+|---|---|---|---|---:|---|
+| Drozd | YOLO26n | 2 | 640 | 86,14 % | AGPL-3.0 |
+| Sokal-2 | YOLO26m | 2 | 576 | 83,31 % | AGPL-3.0 |
+| Yastreb | YOLOv8s | 1 | 640 | 84,10 % | AGPL-3.0 |
+| Sokal | YOLOv8n | 1 | 640 | 83,55 % | AGPL-3.0 |
+| Berkut | YOLOv8s | 1 | 960 | 78,53 % | AGPL-3.0 |
 
-No se dispone de datos de modelos externos comparables en la información proporcionada; la comparativa se limita a las variantes del propio paquete.
+Los modelos base YOLOv8n, YOLOv8s y YOLO26 son las alternativas naturales, pero no se dispone de sus resultados sobre Halmstad para una comparativa numerica justa. No hay datos en la documentacion sobre otros detectores anti-UAV comparables (por ejemplo, especializaciones de YOLOv7, RT-DETR o DEIM aplicadas a DUT/Anti-UAV), por lo que la comparacion con terceros queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento con datasets públicos puede reflejar sesgos de dominio (condiciones de iluminación, tipos de dron, fondos).
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos en detección (por ejemplo, confundir aves con drones), mitigado parcialmente con ejemplos de aves en el entrenamiento.
-- Limitaciones de contexto o idioma: no aplica contexto textual; la etiqueta de idioma es `ru`, pero el modelo es visual y no procesa lenguaje.
-- Restricciones de licencia: AGPL-3.0 impone obligaciones de copyleft; el uso comercial en productos propietarios puede requerir revisión legal, ya que la AGPL exige liberar el código fuente de las obras derivadas y de los servicios en red que la utilicen.
-- Caveats para producción: las métricas de la clase terrestre provienen de una validación pequeña (53 cuadros), por lo que su generalización es incierta; las latencias se midieron solo en Apple M5 y no en GPU; no se detallan cuantizaciones ni requisitos exactos de VRAM.
+- La licencia AGPL-3.0 impone obligaciones copyleft: si el modelo se integra en un servicio ofrecido por red, el codigo fuente derivado debe liberarse. Para uso comercial cerrado sera necesario contactar con el autor para una licencia alternativa.
+- Los resultados se han medido fundamentalmente sobre un unico conjunto (Halmstad) para la tabla comparativa; la media agregada de 91,47 % de Sokal-2 incluye otros conjuntos, por lo que las cifras no son directamente intercambiables.
+- La prueba de la clase terrestre se hizo sobre solo 53 imagenes y el autor reconoce que la quinta version del conjunto no tiene una prueba separada para esa clase: la precision real en vehiculos terrestres no tripulados esta poco verificada.
+- Berkut a 960 px rinde peor (78,53 %) que Yastreb a 640 px (84,10 %), lo que indica un ajuste fino que reduce la calidad de deteccion; no conviene asumir que mayor resolucion implica mejor rendimiento.
+- Varios modelos declaran Aro y Berkut o versiones de simulador sin evaluacion publicada en la tabla principal, y el archivo incluye ejecuciones incompletas o de prueba que no deben usarse en produccion.
+- No se informa de la composicion de datos de entrenamiento (posibles solapamientos entre conjuntos publicos y pruebas), ni de sesgos por condiciones meteorologicas, distancia o tipo de dron; la deteccion de objetos pequenos sigue siendo el punto debil, como muestra Specialist v5 con 79,46 %.
+- El campo `language: ru` es metadato declarativo y no implica capacidad lingüistica; no hay componente de texto en el modelo.
+- No se detalla el rendimiento en GPU NVIDIA, unicamente en Apple M5, por lo que los tiempos en servidores deben medirse antes de planificar capacidad.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ReNothingg/drone-studio
-- Pesos de Сокал-2: https://huggingface.co/ReNothingg/drone-studio/resolve/main/sokal2/best.pt
-- Pesos de Дрозд: https://huggingface.co/ReNothingg/drone-studio/resolve/main/drozd/best.pt
-- Pesos de YOLO26s: https://huggingface.co/ReNothingg/drone-studio/resolve/main/candidates/yolo26s/best.pt
-- Pesos de YOLO26s-P2: https://huggingface.co/ReNothingg/drone-studio/resolve/main/candidates/yolo26s-p2/best.pt
-- Pesos de Ястреб: https://huggingface.co/ReNothingg/drone-studio/resolve/main/production/best.pt
-- Pesos de Беркут: https://huggingface.co/ReNothingg/drone-studio/resolve/main/berkut/best.pt
-- Pesos de Ястреб Studio: https://huggingface.co/ReNothingg/drone-studio/resolve/main/studio/best.pt
-- Pesos de Сокал: https://huggingface.co/ReNothingg/drone-studio/resolve/main/observation/primary.pt
-- Pesos de Student v7: https://huggingface.co/ReNothingg/drone-studio/resolve/main/observation/student.pt
-- Pesos de Specialist v5: https://huggingface.co/ReNothingg/drone-studio/resolve/main/production/specialist.pt
+- Repositorio en Hugging Face: https://huggingface.co/ReNothingg/drone-studio
+- Sokal-2: https://huggingface.co/ReNothingg/drone-studio/resolve/main/sokal2/best.pt
+- Drozd: https://huggingface.co/ReNothingg/drone-studio/resolve/main/drozd/best.pt
+- YOLO26s: https://huggingface.co/ReNothingg/drone-studio/resolve/main/candidates/yolo26s/best.pt
+- YOLO26s-P2: https://huggingface.co/ReNothingg/drone-studio/resolve/main/candidates/yolo26s-p2/best.pt
+- Yastreb: https://huggingface.co/ReNothingg/drone-studio/resolve/main/production/best.pt
+- Berkut: https://huggingface.co/ReNothingg/drone-studio/resolve/main/berkut/best.pt
+- Yastreb Studio: https://huggingface.co/ReNothingg/drone-studio/resolve/main/studio/best.pt
+- Sokal: https://huggingface.co/ReNothingg/drone-studio/resolve/main/observation/primary.pt
+- Student v7: https://huggingface.co/ReNothingg/drone-studio/resolve/main/observation/student.pt
+- Specialist v5: https://huggingface.co/ReNothingg/drone-studio/resolve/main/production/specialist.pt
+- Archivo de versiones: https://huggingface.co/ReNothingg/drone-studio/tree/main/archive
+- Dataset Drones: https://huggingface.co/datasets/ReNothingg/Drones
+- Dataset DUT Anti-UAV: https://huggingface.co/datasets/aegean-ai/dut-anti-uav
+- Dataset AntiUAV (VoyageWang): https://huggingface.co/datasets/VoyageWang/antiuav
+- Dataset FRED: https://huggingface.co/datasets/GabrieleMagrini/FRED
+- Dataset Seraphim drone detection: https://huggingface.co/datasets/lgrzybowski/seraphim-drone-detection-dataset
+- Libreria Ultralytics: https://github.com/ultralytics/ultralytics

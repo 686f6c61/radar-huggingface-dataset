@@ -2,100 +2,105 @@
 
 ## Resumen
 
-DFlash2-Muse-Glimmer-1.5-30B-LowVRAM es un conjunto de tres tarjetas GGUF de cuantizacion mixta que contienen el modelo borrador (draft model) oficial de decodificacion especulativa DFlash-2 para el modelo denso Muse Glimmer 1.5 30B de meta-models. Lo publica el usuario ARRANCORE en Hugging Face bajo licencia Apache 2.0 y no implica ningun entrenamiento ni ajuste: son los pesos oficiales del drafter re-cuantizados tensor a tensor para reducir su huella de VRAM.
+DFlash2-Muse-Glimmer-1.5-30B-LowVRAM es una recuantización del modelo borrador (draft model) oficial de decodificación especulativa DFlash-2 para el modelo denso Muse Glimmer 1.5 30B, publicada por el usuario ARRANCORE en Hugging Face. No es un modelo entrenado desde cero ni un fine-tuning: los pesos son los del borrador oficial reasignados tensor a tensor con precisión mixta y una matriz de importancia propia para el FFN, orientada a reducir el consumo de VRAM del borrador en tarjetas de 16 GB (tarjeta L3: 849 MiB frente a 1 557 MiB del Q4_K oficial, −45,5 %).
 
-El problema que resuelve es de memoria en tarjetas de 16 GB. Con el tronco Muse Glimmer 1.5 30B en IQ2_S, el drafter oficial Q4_K anade 1 557 MiB de VRAM, cantidad que en este modelo equivale directamente a ventana de contexto (el KV cache solo crece en las 13 capas globales, a 13,3 KiB por token en f16). Las tres variantes publicadas reducen esa huella a 1 285, 1 223 y 986 MiB respectivamente, sacrificando entre 0 % y un 6,9 % de la tasa de aceptacion (tau) del borrador.
+El problema que resuelve es concreto: en un trunk denso de 30B cuantizado a IQ2_S que ya ocupa casi toda una GPU de 16 GB, cada megabyte del borrador es contexto perdido o margen de ejecución. El repositorio incluye cuatro tarjetas GGUF (L3, L1b, L1a, L2b) pensadas para ejecutarse con llama.cpp estándar mediante `--spec-type draft-dflash`.
 
-El repositorio incluye ademas un perfil de inferencia medido sobre el tronco denso: `n_max 4` con muestreo probabilistico resulta entre un 18 % (codigo) y un 45 % (prosa) mas rapido que el valor habitualmente citado de `n_max 15`. El drafter tiene 2,66 B de parametros, de los cuales el 75 % corresponde al FFN de sus cinco bloques, y no dispone de embedding de tokens ni de cabeza de salida propios: los toma prestados del modelo objetivo.
+Es relevante ahora porque muestra una metodología reproducible de cuantización mixta sensible a grupos de tensores (tablas selectoras en Q6_K, atención/fc/conv en Q3_K, FFN calibrado en IQ2_XXS) con mediciones de paridad de tasa de aceptación (tau) frente al borrador oficial. El repo ocupa 4,6 GB y acumula 12 557 descargas en dos días de vida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador (draft model) para decodificacion especulativa DFlash-2; 5 bloques con atencion SWA-2048 y 81 tensores en total |
-| Parametros totales | 2,66 B (drafter) |
+| Arquitectura | Borrador (draft model) para decodificacion especulativa DFlash-2; transformer de 81 tensores, sin embeddings de tokens ni cabeza de salida propios (los toma prestados del modelo objetivo) |
+| Parametros totales | no disponible (el recuento de parametros del Hub no esta verificado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Depende del tronco; el drafter usa SWA 2048. Perfil medido con `-c 32768` y margen para 294 912 tokens con KV f16 y la tarjeta oficial, al menos 327 680 con las variantes LowVRAM |
-| Tipos de cuantizacion | Q4_K oficial; variantes L1b (FFN Q3_K, selectores Q8_0), L1a (FFN Q3_K, selectores Q3_K) y L2b (FFN Q2_K, atencion Q3_K) |
+| Longitud de contexto | Determinada por el trunk; con las tarjetas LowVRAM el autor indica al menos 327 680 tokens con KV f16, 393 216 con `q8_0` y 524 288 con `q4_0` |
+| Tipos de cuantizacion | GGUF con precision mixta: FFN en IQ2_XXS calibrado con matriz de importancia, atencion/fc/conv en Q3_K, tablas selectoras en Q6_K, normas en F32; tarjetas alternativas con FFN Q3_K / Q2_K y selectores Q8_0 / Q3_K |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El drafter DFlash-2 es un modelo auxiliar de decodificacion especulativa de 2,66 B de parametros distribuidos en cinco bloques. Su composicion interna es: 75 % del computo en los FFN de los cinco bloques, 13 % en las proyecciones de atencion, 8 % en la proyeccion de caracteristicas y 4 % en las dos tablas de selectores. No tiene embedding de tokens ni cabeza de salida propios; ambos se reutilizan del modelo objetivo en ejecucion, de modo que el archivo GGUF constituye el coste completo del drafter, mas 45 MiB de su propio KV cache con ventana SWA de 2048.
+El artefacto es un borrador de decodificación especulativa para un trunk denso. Según la model card, el borrador no dispone de embedding de tokens ni de cabeza de salida propios: los reutiliza del modelo objetivo Muse Glimmer 1.5 30B, de modo que el coste completo del borrador es el fichero GGUF más unos 45 MiB de KV cache propia. El trunk declara 13 capas globales con un KV de 13,3 KiB por token en f16.
 
-No hay entrenamiento involucrado en este repositorio: las tres tarjetas son re-cuantizaciones tensor a tensor de los pesos oficiales publicados por meta-models, sin matriz de importancia ni fine-tuning. El autor partio de la asignacion oficial Q4_K (con dos tensores FFN-down y dos atencion-V en Q6_K) y fue modificando un grupo de tensores cada vez para medir hasta donde puede degradarse la precision antes de que el borrador deje de predecir. El resultado son tres compromisos documentados: L1b (FFN Q3_K, selectores Q8_0) con paridad de tau y 1 285 MiB; L1a (FFN Q3_K, selectores Q3_K) con tau -3,7 % y 1 223 MiB; y L2b (FFN Q2_K, atencion Q3_K) con tau -6,9 % y 986 MiB. El tipo de cada uno de los 81 tensores esta documentado en el directorio `tensor-allocation/`.
+No hay entrenamiento: se parte de los pesos publicados del borrador oficial DFlash-2 y se reasigna la precisión por grupos de tensores. Las dos tablas selectoras se mantienen en Q6_K y las normas en F32; atención, fc y conv_proj bajan a Q3_K; el FFN (75 % de los pesos) pasa a IQ2_XXS con una matriz de importancia recogida por el autor sobre prompts propios en una sesión especulativa en vivo, archivo `imatrix-ffn-onpolicy.dat`. El autor compara una cuantización uniforme Q8_0 (2 810 MiB, sin ganancia medible en tau) con la asignación mixta, y señala que un FFN Q2_K sin calibrar pierde un 7–10 % de tau, mientras que el calibrado no pierde nada.
+
+El perfil de ejecución recomendado usa `--spec-type draft-dflash`, `--spec-draft-n-max 4`, `--spec-draft-p-min 0` y muestreo probabilístico; el autor indica que este perfil es entre un 18 % (código) y un 45 % (prosa) más rápido que el `n_max 15` citado en los README del trunk.
 
 ## Capacidades
 
-- Decodificacion especulativa (drafting) para acelerar la generacion del modelo objetivo Muse Glimmer 1.5 30B en llama.cpp.
-- Aceleracion medida del 18 % en codigo y hasta el 45 % en prosa con `n_max 4` y muestreo probabilistico frente a `n_max 15`.
-- No es un modelo autonomo de generacion: no produce respuestas por si mismo, sino propuestas de tokens que el tronco verifica.
-- Reutiliza el embedding de tokens y la cabeza de salida del modelo objetivo, por lo que no anade tablas propias.
-- Compatible con el perfil de inferencia documentado: `--spec-type draft-dflash`, `--spec-draft-n-max 4`, `--spec-draft-p-min 0`, `--spec-draft-sampling probabilistic`.
-- Soporte de contexto largo condicionado al tronco: el autor reporta 294 912 tokens con KV f16 y la tarjeta oficial, al menos 327 680 con las LowVRAM, 393 216 con KV q8_0 y 524 288 o mas con q4_0, manteniendo 4/4 en pruebas de aguja.
-- No dispone de tool calling, capacidades de agente, vision, audio ni modo de razonamiento propios; dependen integramente del modelo objetivo.
+- Generación de texto asistida por decodificación especulativa: acelera la inferencia del trunk Muse Glimmer 1.5 30B con llama.cpp.
+- Reducción de huella de VRAM del borrador (849 MiB en la tarjeta L3) para liberar contexto en GPUs de 16 GB.
+- Compatible con el perfil de ejecución medido por el autor en escenarios de código y prosa.
+- Proporciona soporte de decodificación especulativa con muestreo probabilístico (`--spec-draft-sampling probabilistic`).
+- Preserva el comportamiento en trayectorias de tool calling de agente, según el autor (+1 % / +0,6 % frente al drafter oficial).
+- No es un modelo generativo autónomo: requiere el trunk Muse Glimmer 1.5 30B y una build de llama.cpp que conozca la arquitectura `muse-glimmer`.
 
 ## Casos de uso
 
-- Aceleracion de inferencia local en GPU de 16 GB: sustituir el drafter oficial Q4_K por la variante L1b libera 272 MiB de VRAM a paridad de tasa de aceptacion, lo que permite ampliar la ventana de contexto en unos 20 000 tokens con KV f16 o unos 39 000 con q8_0.
-- Despliegue de contexto largo en una sola tarjeta: con L2b se liberan 571 MiB, equivalentes a unos 43 000 tokens de contexto f16 o 82 000 con q8_0, a cambio de un 6,9 % menos de tau, adecuado para tareas de resumen o recuperacion sobre documentos extensos donde el contexto pesa mas que la velocidad de decodificacion.
-- Servicio de generacion de codigo con llama-server: el perfil medido con `n_max 4` y muestreo probabilistico rinde un 18 % mas que `n_max 15` en codigo, por lo que es la configuracion recomendada para asistentes de programacion autohospedados.
-- Generacion de prosa y chat conversacional: en prosa la mejora del perfil alcanza el 45 %, lo que convierte al drafter en la opcion indicada para bots conversacionales de turnos largos sobre el tronco denso.
-- Ajuste de presupuesto de VRAM en entornos con escritorio activo: las mediciones del autor se tomaron en una RTX 4070 Ti SUPER con aproximadamente 1 GiB ocupado por el escritorio; las variantes LowVRAM dejan 4 271 MiB libres tras la carga con L1b, margen que el autor recomienda mantener en al menos 500 MiB.
-- Evaluacion comparativa de cuantizaciones de drafters: el directorio `tensor-allocation/` documenta los 81 tensores de la tarjeta oficial, cuatro layouts propios y una mezcla comunitaria, util para reproducir el analisis de sensibilidad por grupo de tensores.
+- Aceleración de inferencia en local con 16 GB de VRAM: sirve como borrador de DFlash-2 junto al trunk IQ2_S para obtener ganancias de velocidad manteniendo el contexto en la misma tarjeta, ya que recupera 708 MiB frente al borrador oficial.
+- Servidores de chat en producción con llama-server: el perfil `n_max 4` y muestreo probabilístico reduce la latencia en código (18 %) y prosa (45 %) frente al ajuste `n_max 15` del trunk.
+- Despliegues de contexto muy largo en GPUs de 16 GB: según el autor, el borrador cabe en 849 MiB y permite ventanas de al menos 327 680 tokens con KV f16, 393 216 con `q8_0` y 524 288 con `q4_0`.
+- Agentes con tool calling: el autor reporta que las trayectorias de llamada a herramientas no degradan respecto al borrador oficial (+1 % / +0,6 %), útil para pipelines de agente locales.
+- Evaluación y replicabilidad de cuantización mixta: el repo incluye la matriz de importancia (`imatrix-ffn-onpolicy.dat`) y la asignación de tipos de los 81 tensores (`tensor-allocation/`), permitiendo reconstruir la tarjeta L3.
+- Fallback sin calibración: la tarjeta L1b (1 285 MiB, FFN Q3_K sin matriz de importancia) permite desplegar sin el fichero imatrix cuando no se quiere una tarjeta calibrada.
+- Investigación sobre decodificación especulativa con `n_max` bajo: la tarjeta L2b (986 MiB) y las mediciones de tau sirven para estudiar el compromiso entre tamaño del borrador y tasa de aceptación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta unicamente metricas internas de tasa de aceptacion (tau) y de VRAM:
+| Metrica | Resultado (segun autor) |
+|---|---|
+| VRAM del borrador L3 | 849 MiB (−45,5 % vs Q4_K oficial, 1 557 MiB) |
+| Tau vs borrador oficial | +3,4 % sobre 12 pares (9+/3−, considerado ruido) |
+| Tau vs tarjeta 1.0.0, 1.2 | −1,2 % |
+| Decode | +4,9 % vs borrador oficial |
+| Trayectorias de tool calling de agente | +1 % / +0,6 % |
+| Tarjeta L1b | 1 285 MiB, tau −1,3 % (ruido, 8 pares) |
+| Tarjeta L1a | 1 223 MiB, tau −3,7 % (ruido) |
+| Tarjeta L2b | 986 MiB, tau −6,9 % (tendencia visible) |
+| Ahorro de contexto en 16 GB | ~54 000 tokens de contexto f16 adicionales por 708 MiB liberados |
 
-| Variante | Tamano | VRAM drafter | Ahorro | Tau relativo |
-|---|---:|---:|---:|---:|
-| Oficial Q4_K | no disponible | 1 557 MiB | referencia | referencia |
-| LowVRAM-L1b | 1,36 GB | 1 285 MiB | -17,5 % | paridad |
-| LowVRAM-L1a | 1,30 GB | 1 223 MiB | -21,5 % | -3,7 % |
-| LowVRAM-L2b | 1,05 GB | 986 MiB | -36,6 % | -6,9 % |
-
-Perfil de inferencia medido (tronco denso, `n_max 4` con muestreo probabilistico frente a `n_max 15`): +18 % en codigo y +45 % en prosa.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; las cifras anteriores son mediciones internas del autor sobre la tasa de aceptación (tau) y la velocidad de decodificación.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 1 557 MiB (oficial), 1 285 MiB (L1b), 1 223 MiB (L1a), 986 MiB (L2b), mas 45 MiB de KV cache propio con SWA 2048, independiente del contexto.
-- Presupuesto completo medido en tarjeta de 16 GB con tronco IQ2_S, 32k de contexto, KV f16 y `-ub 256`: pesos del tronco 8 681 MiB, KV de las 13 capas globales 416 MiB por 32k tokens (234 MiB con q8_0, 124 MiB con q4_0), KV de las 39 capas locales SWA-2048 98 MiB constantes, buffers de computo 102 + 239 MiB.
-- VRAM libre tras la carga: 4 271 MiB con L1b, 4 020 MiB con la tarjeta oficial y 4 569 MiB con L2b.
-- GPU de referencia del autor: RTX 4070 Ti SUPER con aproximadamente 1 GiB de escritorio activo. El proyecto esta dimensionado explicitamente para tarjetas de 16 GB; no se proporcionan datos para A100, H100 ni otras GPU de datacenter.
-- Despliegue: llama.cpp con soporte de la arquitectura `muse-glimmer` (builds estandar desde finales de noviembre de 2026; todas las cifras del autor proceden del build 12345), mediante `llama-server` con `--model-draft` y `--n-gpu-layers-draft 99`.
-- Ajustes recomendados: `-ub 256` libera 341 MiB con una diferencia de prefill dentro del ruido entre ejecuciones; `-ub 512` mejora un 2,5 % el prefill a costa de 204 + 478 MiB de buffers; `-t 1` es suficiente porque el tronco corre integramente en GPU.
-- Latencia y throughput absolutos: no disponibles. Solo se publican mejoras relativas del perfil.
+- VRAM del borrador: 849 MiB en L3, 985 MiB en L2b, 1 223 MiB en L1a, 1 285 MiB en L1b, más ~45 MiB de KV cache propia y medio gigabyte libre tras la carga recomendado por el autor.
+- GPU objetivo: configuraciones de 16 GB (caso LowVRAM), con margen para el trunk Muse Glimmer 1.5 30B en IQ2_S; en tarjetas de mayor capacidad (A100, H100) el ahorro se puede dedicar a contexto, batch o un trunk más grande.
+- Cabe en GPU consumer de 16 GB junto al trunk; el autor no detalla modelos concretos de RTX.
+- Opciones de despliegue: llama.cpp estándar (build 12345 probada), `llama-server` con `--spec-type draft-dflash`; requiere una build que conozca la arquitectura `muse-glimmer`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no se reportan cifras absolutas; comparativamente, el perfil medido es 18 % más rápido en código y 45 % más rápido en prosa que el `n_max 15` citado en el trunk.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DFlash2-Muse-Glimmer-1.5-30B-LowVRAM (L1b) | 2,66 B (drafter) | Segun tronco; SWA 2048 propio | Tau en paridad con el oficial; 1 285 MiB | Apache 2.0 | Hugging Face, GGUF |
-| Drafter oficial DFlash-2 de Muse Glimmer 1.5 30B | 2,66 B (drafter) | Segun tronco | Tau de referencia; 1 557 MiB | Apache 2.0 | Hugging Face, Q4_K |
-| Mezcla comunitaria comparada por el autor | no disponible | no disponible | no disponible | no disponible | Documentada en `tensor-allocation/` |
+| Elemento | DFlash2 LowVRAM L3 | Borrador oficial DFlash-2 Q4_K | DFlash2 LowVRAM L1b | LowVRAM L2b |
+|---|---|---|---|---|
+| VRAM del borrador | 849 MiB | 1 557 MiB | 1 285 MiB | 986 MiB |
+| Tipo de FFN | IQ2_XXS calibrado | Q4_K | Q3_K | Q2_K sin calibrar |
+| Tau vs oficial | +3,4 % | referencia | −1,3 % (ruido) | −6,9 % |
+| Licencia | Apache 2.0 | no disponible | Apache 2.0 | Apache 2.0 |
+| Disponibilidad | Hugging Face (repo ARRANCORE) | repo oficial de Muse Glimmer | Hugging Face | Hugging Face |
 
-No se dispone de datos de otros drafters alternativos para el mismo tronco en la informacion proporcionada.
+No se dispone de datos de otros modelos borradores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no es autonomo: sin el tronco Muse Glimmer 1.5 30B y un build de llama.cpp con soporte de `muse-glimmer` no puede ejecutarse.
-- Las variantes L1a y L2b degradan la tasa de aceptacion (-3,7 % y -6,9 %); el autor describe la tendencia de L2b como visiblemente negativa, por lo que L1b es la opcion recomendada para produccion.
-- El perfil de inferencia (`n_max 4`, muestreo probabilistico, `-ub 256`, `-t 1`) procede de mediciones sobre un tronco denso concreto y una GPU concreta; no son valores por defecto y pueden no transferirse a otros troncos o configuraciones.
-- El recuento de parametros del repositorio figura como no verificado en los metadatos de Hugging Face; las cifras de VRAM proceden de las mediciones del autor, no de una validacion independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion por terceros.
-- No se declaran idiomas soportados; las capacidades linguisticas dependen del tronco.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser un drafter, cualquier sesgo del tronco se hereda en la generacion final.
-- Licencia Apache 2.0 en este repositorio, pero el uso del tronco base queda sujeto a los terminos de meta-models/Muse-Glimmer-1.5-30B, que no se detallan aqui.
-- El autor advierte de mantener al menos 500 MiB libres tras la carga para evitar fallos por falta de memoria.
+- No es autónomo: necesita el trunk Muse Glimmer 1.5 30B y una build de llama.cpp que soporte la arquitectura `muse-glimmer` y `--spec-type draft-dflash`.
+- Las causas de mejora en tau están en el rango de ruido según el propio autor (12 pares, 9+/3−); no hay evidencia de mejora real de calidad, solo de VRAM.
+- Las mediciones de tau y velocidad son internas del autor y no están contrastadas con benchmarks estándar publicados.
+- La calibración L3 depende de una matriz de importancia colectada sobre prompts propios del autor; su comportamiento fuera de esa distribución no está medido.
+- No se han publicado idiomas soportados; el borrador hereda el comportamiento lingüístico del trunk.
+- Riesgo de alucinación: no aplica como modelo generativo, pero hereda las limitaciones del trunk en producción.
+- Restricciones de licencia: Apache 2.0, sin restricciones adicionales declaradas; conviene comprobar los términos del trunk Muse Glimmer 1.5 30B para uso comercial combinado.
+- El `n_max` por defecto (15) citado en el README del trunk es más lento que el perfil medido; una configuración incorrecta puede dar rendimientos peores que el borrador oficial.
+- El tamaño del repo (4,6 GB) incluye varias tarjetas y archivos auxiliares; el fichero GGUF concreto descargado no ocupa eso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ARRANCORE/DFlash2-Muse-Glimmer-1.5-30B-LowVRAM
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio del proyecto (licencia): https://github.com/vmfu/DFlash2-Muse-Glimmer-1.5-30B-LowVRAM
-- Perfil de inferencia completo: `profile.md` en el repositorio de Hugging Face
-- Asignacion de tensores: directorio `tensor-allocation/` en el repositorio de Hugging Face
-- Diagrama de VRAM: `diagrams/vram.svg` en el repositorio de Hugging Face
+- Repositorio con licencia (citado en el card): https://github.com/vmfu/DFlash2-Muse-Glimmer-1.5-30B-LowVRAM
+- Archivo de perfil y mediciones: `profile.md` (en el repo)
+- Matriz de importancia para reconstruir L3: `DFlash2-Muse-Glimmer-1.5-30B-LowVRAM-imatrix-ffn-onpolicy.dat` (en el repo)
+- Asignación de tipos de los 81 tensores: carpeta `tensor-allocation/` (en el repo)

@@ -63,7 +63,7 @@
       "task": "Генерация кода на Saltic",
       "dataset": "Saltic bench, ступень 1 (14 задач)",
       "metric": "pass@1, %",
-      "value": 64.3
+      "value": 73.2
     },
     {
       "task": "Генерация кода на Saltic",
@@ -75,7 +75,7 @@
       "task": "Генерация кода на Saltic",
       "dataset": "Saltic bench, ступень 1 (14 задач)",
       "metric": "собирается, %",
-      "value": 82.1
+      "value": 89.3
     }
   ],
   "sources": []

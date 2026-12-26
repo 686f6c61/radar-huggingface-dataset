@@ -27,11 +27,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": 14400493794,
   "parameters_human": "14.40B",
-  "storage_bytes": 8847756474,
+  "storage_bytes": 8847525344,
   "storage_human": "8.8 GB",
   "context_length": null,
   "base_model": "dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED, AngelSlim/DS-V4.1-Flash-DFly2-B6",

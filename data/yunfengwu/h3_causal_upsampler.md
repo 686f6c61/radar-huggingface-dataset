@@ -2,105 +2,90 @@
 
 ## Resumen
 
-H3_Causal_Upsampler es un modelo de superresolucion de video en espacio latente desarrollado por el usuario yunfengWu, presentado como un upsampler generativo plug-and-play para los latentes de video de MiniMax H3. Su funcion es duplicar la anchura y la altura de los latentes de video a medida que llegan, anadiendo detalle fino para un refinador posterior, preservando el numero de fotogramas y utilizando unicamente los fotogramas actuales y pasados.
+H3_Causal_Upsampler es un upsampler generativo de latentes de vídeo desarrollado por yunfengWu (WillWu111) para la libreta `minimax-h3`. Duplica la anchura y la altura de los latentes de vídeo de MiniMax H3 (factor 2x en cada eje, 4x en área) a medida que estos llegan, añadiendo detalle fino para el refinador posterior sin alterar el número de fotogramas. Es un modelo de tipo plug-and-play: se inserta entre el generador de latentes y el refinador, y opera de forma estrictamente causal.
 
-El modelo se apoya en una arquitectura causal y de streaming, con dos modos de procesamiento: frame streaming (chunk_size=1), orientado a previsualizaciones de baja latencia, y chunk streaming (chunk_size=5), que reduce el overhead procesando hasta cinco fotogramas latentes nuevos por llamada. Cada sitio de convolucion temporal cachea cuatro fotogramas de caracteristicas pasados, lo que permite el procesamiento continuo de video sin necesidad de reprocesar el historial completo.
+Su rasgo diferencial es el diseño causal orientado a streaming: cada capa de convolución temporal mantiene una caché de cuatro fotogramas de características pasadas, de modo que la salida en el instante t depende solo de los fotogramas actuales y anteriores. Esto lo hace adecuado para pipelines de vídeo en tiempo real o de baja latencia, donde no se puede esperar a tener el vídeo completo. Con 182,1 millones de parámetros y un repositorio de 2,5 GB en safetensors, es un modelo ligero comparado con los difusores de vídeo a los que acompaña.
 
-Con 182.140.312 parametros y un repositorio de 0,9 GB en formato safetensors, el modelo esta pensado para integrarse en pipelines de generacion de video basados en MiniMax H3. Su relevancia radica en que ofrece un aumento de resolucion de 2x en latente con un coste de memoria muy contenido (1,37 GiB de pico en modo frame), lo que lo hace apto para despliegues en hardware de gama alta pero no excesivamente costoso.
+Se publica bajo licencia Apache 2.0, lo que facilita su integración comercial, y está disponible en Hugging Face, GitHub y ModelScope. La model card incluye comparativas visuales frente a otros tres métodos de upsampling en dos escenarios (guitarra a 4x y trompeta a 2x).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (upsampler generativo causal con convoluciones temporales y cache de 4 fotogramas) |
-| Parametros totales | 182.140.312 |
+| Arquitectura | Red de upsampling latente causal con convoluciones temporales y caché de estado (familia `minimax-h3`); detalles internos no disponibles |
+| Parametros totales | 182.140.312 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesamiento por ventana de chunk_size=1 o 5 fotogramas latentes) |
-| Tipos de cuantizacion | No disponible (entrenado/inferido en BF16 con autocast) |
-| Idiomas soportados | No disponible (modelo de video, no de texto) |
+| Longitud de contexto | No disponible; ventana causal con caché de 4 fotogramas de características por sitio de convolución temporal |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | No disponible (modelo de vídeo, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Formato de pesos | safetensors (config.json + model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe un upsampler generativo causal que opera sobre latentes de video de MiniMax H3. El modelo duplica la resolucion espacial (anchura y altura) de los latentes de entrada y preserva el numero de fotogramas. La naturaleza causal se materializa en que solo utiliza el fotograma actual y los pasados, con una cache de cuatro fotogramas de caracteristicas en cada sitio de convolucion temporal. El modelo se presenta como un finetune del modelo base LBH-123-AI/Minimax_h3_latent_Upscaler.
+La información disponible indica que el modelo es un upsampler generativo de latentes de vídeo con comportamiento causal. Procesa latentes de MiniMax H3 y los amplía un factor 2x en anchura y altura, preservando el recuento de fotogramas. Cada sitio de convolución temporal dispone de una caché de cuatro fotogramas de características pasadas; la caché debe reiniciarse al comenzar un vídeo nuevo. El modelo deriva por ajuste fino (finetune) del modelo base `LBH-123-AI/Minimax_h3_latent_Upscaler`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas adicionales mas alla del streaming causal con cache temporal y los dos modos de chunking (frame y chunk). El modelo se distribuye en formato safetensors con libreria pytorch y pipeline video-to-video.
+Se ofrecen dos modos de streaming: por fotograma (`chunk_size=1`), que procesa cada fotograma latente en cuanto llega para previsualizaciones de baja latencia, y por bloque (`chunk_size=5`), que procesa hasta cinco fotogramas nuevos por llamada para reducir sobrecarga, admitiendo un bloque final más corto sin relleno. No se dispone de datos sobre el número de tokens o fotogramas de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documenta la arquitectura interna (tipo de bloques, normalización, mecanismo de atención) más allá de que se trata de convoluciones temporales con estado.
 
 ## Capacidades
 
-- Superresolucion de video en espacio latente: duplica anchura y altura de los latentes de video de MiniMax H3 (por ejemplo, 672x384 a 1344x768).
-- Procesamiento causal y en streaming: solo emplea fotogramas actuales y pasados, lo que permite procesar video de forma continua sin reprocesar el historial.
-- Dos modos de streaming: frame streaming (chunk_size=1) para baja latencia y chunk streaming (chunk_size=5) para mayor throughput, con soporte de chunks finales mas cortos sin padding.
-- Cache temporal configurable: cuatro fotogramas de caracteristicas por sitio de convolucion temporal, con reinicio de cache al iniciar un nuevo video.
-- Preservacion del numero de fotogramas: no altera la longitud temporal del video.
-- Integracion plug-and-play: pensado para encadenarse antes de un refinador posterior en pipelines de generacion de video.
-- No se han documentado capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes, multilingue, thinking mode, audio ni otras modalidades fuera del video.
+- Upsampling latente de vídeo 2x en anchura y altura a partir de latentes de MiniMax H3.
+- Procesamiento causal en streaming: la salida en cada instante depende solo de fotogramas actuales y pasados.
+- Dos modos de streaming: por fotograma (`chunk_size=1`) y por bloque (`chunk_size=5`), con bloque final más corto sin relleno.
+- Gestión de estado: caché de cuatro fotogramas de características por sitio de convolución temporal, con reinicio manual al iniciar un vídeo.
+- Preservación del número de fotogramas entre entrada y salida.
+- Añade detalle fino destinado a un refinador posterior.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión semántica, tool calling ni agentes.
+- No se documenta soporte multilingüe (no es un modelo de texto).
 
 ## Casos de uso
 
-- Pipeline de generacion de video con MiniMax H3: el modelo se inserta entre el generador de latentes y el refinador para duplicar la resolucion espacial de los latentes antes del refinado, mejorando el detalle fino sin cambiar el numero de fotogramas.
-- Previsualizacion de baja latencia en produccion: con chunk_size=1 el modelo procesa cada fotograma latente al llegar, lo que permite mostrar una vista previa ampliada mientras el video se sigue generando.
-- Procesamiento por lotes de video de alta resolucion: con chunk_size=5 se alcanzan 306,4 FPS en el clip de prueba (672x384 a 1344x768), reduciendo el overhead por llamada en tareas de renderizado offline.
-- Restauracion y mejora de video generado: al anadir detalle fino (pelo, bigotes, ojos en los ejemplos de la model card) sobre latentes de baja resolucion, sirve para mejorar la calidad percibida de videos sinteticos.
-- Integracion en servicios de streaming de video: la naturaleza causal y la cache de cuatro fotogramas permiten procesar flujos de video continuos sin almacenar el historial completo, util en aplicaciones de difusion en directo.
-- Escalado a resoluciones muy altas: el modelo soporta salidas de 2688x1536 con un pico de memoria extra de 2,70 GiB en modo frame y 3,32 GiB en modo chunk, lo que permite generar videos de alta resolucion en una sola GPU de gama alta.
-- Investigacion en upsampling latente causal: como finetune de un upsampler base, sirve de punto de partida para experimentar con tecnicas de superresolucion temporal y espacial en espacio latente.
+- Previsualización en tiempo real de flujos de generación de vídeo: con `chunk_size=1` el upsampler procesa cada fotograma latente en cuanto llega, permitiendo mostrar una vista ampliada antes de completar toda la secuencia.
+- Pipeline generativo de dos etapas (generador + refinador): el upsampler se sitúa entre el generador de latentes MiniMax H3 y el refinador, entregándole latentes de mayor resolución sin cambiar el número de fotogramas.
+- Vídeo en directo o captura de pantalla transmitida: al ser causal y con caché de estado, puede aplicarse a secuencias que llegan de forma continua, reiniciando la caché al comienzo de cada nueva emisión.
+- Renderizado por bloques en producción: `chunk_size=5` reduce la sobrecarga por llamada para lotes con latencia tolerada moderada, manteniendo coherencia temporal con la caché de cuatro fotogramas.
+- Refinamiento de material de archivo: al derivar de un upsampler latente base, permite ampliar latentes existentes antes de aplicar un refiner para mejorar detalle en caras, ojos, pelaje y objetos finos.
+- Integración en entornos de investigación de difusión de vídeo: biblioteca `minimax-h3` y licencia Apache 2.0 permiten experimentar con ablaciones de chunk_size y comparar calidad frente a otros upsamplers, como las comparativas 4x y 2x incluidas en la model card.
+- Despliegue comercial de mejora de vídeo: la licencia Apache 2.0 permite uso comercial sin restricciones adicionales documentadas por el autor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card y se midieron en un clip de guitarra a 672x384 -> 1344x768 sobre una Ascend 910B3 con BF16 autocast. Ambos modos de streaming produjeron latentes de salida identicos en este clip.
-
-| Upsampler | Video FPS | Memoria pico |
-|---|---:|---:|
-| LBH 3D · clip completo | 287,1 | 4,21 GiB |
-| Ours · 1 fotograma latente | 130,6 | 1,37 GiB |
-| Ours · hasta 5 fotogramas latentes | 306,4 | 1,52 GiB |
-
-Memoria extra de dispositivo en pico (por encima de la linea base con modelo y entrada ya cargados):
-
-| Modo de streaming | Salida 1344 x 768 | Salida 2688 x 1536 |
-|---|---:|---:|
-| Frame | 0,69 GiB | 2,70 GiB |
-| Chunk | 0,84 GiB | 3,32 GiB |
-
-Notas metodologicas de la model card: se dividen 345 fotogramas de video (102 fotogramas latentes) entre el tiempo mediano de upsampling de tres ejecuciones tras el warm-up; el tiempo excluye la codificacion y decodificacion VAE y la E/S de ficheros; la memoria pico se midio con cada modelo cargado por separado, incluyendo modelo, entrada, tensores intermedios y salida; los valores de memoria extra son medianas de tres ejecuciones tras warm-up con batch size 1. La demo y las mediciones usan una version anterior de la misma arquitectura.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, dado que el modelo es de video y no de texto.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card incluye únicamente comparativas visuales cualitativas frente a otros tres métodos (guitarra a 4x y trompeta a 2x), sin métricas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,37 GiB de pico en modo frame (1 fotograma latente) y 1,52 GiB en modo chunk (hasta 5 fotogramas latentes) para salida 1344x768, segun mediciones en Ascend 910B3 con BF16. Para salida 2688x1536, la memoria extra es de 2,70 GiB (frame) y 3,32 GiB (chunk) sobre la linea base.
-- GPU recomendadas: la medicion oficial se realizo en Ascend 910B3. No se especifican GPU NVIDIA recomendadas en la informacion disponible; por el perfil de memoria, una GPU con 8-16 GB de VRAM deberia ser suficiente para las resoluciones medidas.
-- Cabe en GPU de consumo: si, dado que el pico de memoria medido (1,37-1,52 GiB para 1344x768) es bajo; no se especifican modelos concretos de GPU de consumo en la informacion disponible.
-- Opciones de despliegue: no se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.) en la informacion disponible; el modelo se distribuye como checkpoint pytorch/safetensors y se integra en pipelines de MiniMax H3.
-- Latencia y throughput estimados: 130,6 FPS en modo frame y 306,4 FPS en modo chunk para el clip de prueba a 672x384 -> 1344x768 en Ascend 910B3 con BF16, excluyendo VAE y E/S.
+- VRAM estimada: no disponible de forma explícita. Con 182,1 millones de parámetros y pesos en safetensors (repo de 2,5 GB), la inferencia en precisión estándar cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no disponibles en la documentación; por tamaño, cualquier GPU con al menos varios GB de VRAM sería suficiente para el modelo, pero el requisito real vendrá marcado por el generador de latentes MiniMax H3 y el refinador asociados.
+- Cabe en consumer GPU: sí, por tamaño del modelo (no se especifica modelo concreto recomendado).
+- Opciones de despliegue: librería `minimax-h3` (según la model card y los metadatos del Hub). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un upsampler de latentes).
+- Latencia y throughput: no disponibles; la model card destaca que `chunk_size=1` ofrece baja latencia y `chunk_size=5` reduce sobrecarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Rendimiento (FPS, 672x384 -> 1344x768) | Memoria pico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| H3_Causal_Upsampler (este) | 182.140.312 | chunk_size=1 o 5 fotogramas latentes | 130,6 (frame) / 306,4 (chunk) | 1,37 / 1,52 GiB | Apache 2.0 | Hugging Face, GitHub, ModelScope |
-| LBH 3D (referencia en la model card) | No disponible | clip completo | 287,1 | 4,21 GiB | No disponible | No disponible |
-| LBH-123-AI/Minimax_h3_latent_Upscaler (modelo base) | No disponible | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Modelo | Parámetros | Tipo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| H3_Causal_Upsampler | 182.140.312 | Upsampler latente causal, streaming | Apache 2.0 | Hugging Face, GitHub, ModelScope | Finetune de `LBH-123-AI/Minimax_h3_latent_Upscaler` |
+| Minimax_h3_latent_Upscaler (base) | No disponible | Upsampler latente | No disponible | Hugging Face | Modelo base del que deriva este ajuste fino |
+| Otros tres upsamplers de la model card | No disponibles | Upsamplers de vídeo | No disponibles | No disponibles | Solo aparecen comparados visualmente, sin nombres ni métricas |
 
-No se dispone de informacion sobre otros upsamplers de latentes de video comparables en la informacion proporcionada.
+No se dispone de suficientes datos públicos en la información proporcionada para construir una comparativa numérica con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo de superresolucion de video, puede heredar sesgos del modelo base y de los datos de entrenamiento no detallados.
-- Riesgo de alucinacion: al ser un modelo generativo de upsampling, puede inventar detalle fino no presente en el latente de entrada; la model card no cuantifica este riesgo.
-- Limitaciones de contexto o idioma: no aplica el concepto de idioma; la ventana de procesamiento esta limitada a chunk_size=1 o 5 fotogramas latentes, con cache de cuatro fotogramas de caracteristicas que debe reiniciarse al iniciar un nuevo video.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no se documentan restricciones adicionales.
-- Caveats para produccion: las mediciones se realizaron en Ascend 910B3 con BF16 y excluyen VAE y E/S; el rendimiento en otras GPU puede variar. La demo y las mediciones usan una version anterior de la misma arquitectura. El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada. No se documentan opciones de cuantizacion ni soporte para frameworks de despliegue estandar.
-- Dependencia del ecosistema MiniMax H3: el modelo opera sobre latentes de MiniMax H3 y esta pensado para encadenarse con un refinador posterior; su utilidad fuera de ese pipeline no esta documentada.
+- No se dispone de información sobre sesgos del modelo; es un upsampler de latentes y no genera contenido semántico por sí mismo, pero puede amplificar artefactos presentes en los latentes de entrada.
+- Riesgo de alucinación: no documentado. El modelo añade detalle generativo; no se especifica cómo gestiona regiones ambiguas o con poco contenido.
+- Limitación de dependencia: requiere latentes de MiniMax H3 y está acoplado a la librería `minimax-h3`; no se documenta compatibilidad con otros formatos de latentes.
+- Gestión manual del estado: es obligatorio reiniciar la caché de cuatro fotogramas al iniciar un vídeo nuevo; no hacerlo puede introducir contaminación temporal.
+- El modo por bloque (`chunk_size=5`) puede introducir mayor latencia que el modo por fotograma, y no se documenta si hay diferencias de calidad entre ambos.
+- No hay métricas cuantitativas publicadas de calidad (PSNR, SSE, LPIPS u otras) frente a alternativas, solo comparativas visuales.
+- Licencia Apache 2.0: no se documentan restricciones de uso comercial, pero conviene verificar los términos del modelo base y del modelo MiniMax H3 al que acompaña.
+- No se documentan cuantizaciones oficiales ni requisitos de precisión (fp16, bf16, fp32).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yunfengWu/H3_Causal_Upsampler
-- GitHub: https://github.com/WillWu111/H3-Causal-Upsampler
+- Modelo en Hugging Face: https://huggingface.co/yunfengWu/H3_Causal_Upsampler
+- Repositorio GitHub: https://github.com/WillWu111/H3-Causal-Upsampler
 - ModelScope: https://www.modelscope.cn/models/WillWu111/H3_Causal_Upsampler
-- Video completo (demo): https://huggingface.co/yunfengWu/H3_Causal_Upsampler/resolve/main/assets/long.mp4
-- Comparativa de detalle (guitarra): https://huggingface.co/yunfengWu/H3_Causal_Upsampler/resolve/main/assets/guitar-face.png
-- Comparativa de detalle (trompeta): https://huggingface.co/yunfengWu/H3_Causal_Upsampler/resolve/main/assets/face.png
+- Vídeo de ejemplo: https://huggingface.co/yunfengWu/H3_Causal_Upsampler/resolve/main/assets/long.mp4
 - Modelo base: https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler
+- Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

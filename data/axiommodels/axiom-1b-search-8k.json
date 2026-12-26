@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "AxiomModels/Axiom-1B-Search-8K",
+  "slug": "axiommodels-axiom-1b-search-8k",
+  "author": "AxiomModels",
+  "url": "https://huggingface.co/AxiomModels/Axiom-1B-Search-8K",
+  "created_at": "2026-12-19T13:05:10.000Z",
+  "updated_at": "2026-12-19T14:07:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "chat",
+    "tool-calling",
+    "web-search",
+    "long-context",
+    "small-language-model",
+    "on-device",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 997545984,
+  "parameters_human": "997.5M",
+  "storage_bytes": 5336167152,
+  "storage_human": "5.3 GB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Images",
+      "url": "https://images.google.fr/",
+      "snippet": "Google Images. The most comprehensive image search on the web."
+    }
+  ]
+}

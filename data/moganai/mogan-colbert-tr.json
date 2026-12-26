@@ -5,7 +5,7 @@
   "author": "moganai",
   "url": "https://huggingface.co/moganai/Mogan-ColBERT-TR",
   "created_at": "2026-08-27T15:22:08.000Z",
-  "updated_at": "2026-09-24T01:53:28.000Z",
+  "updated_at": "2026-12-25T16:47:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-27B-RANA-abliterated es una variante del modelo vision-lenguaje Qwen/Qwen3.8-27B a la que se le ha eliminado la dirección de rechazo (refusal direction) mediante la técnica RANA (Reasoning-Anchored, Norm-preserving Ablation), publicada por el colectivo Abliterant bajo el identificador de autor preemware. El resultado es un modelo de 27.781.427.952 parámetros en BF16 que acepta texto e imágenes como entrada (pipeline image-text-to-text) y que, según su model card, produce contenido que el modelo base rechazaría.
+Qwen3.8-27B-RANA-abliterated es una version modificada del modelo vision-language Qwen/Qwen3.8-27B, publicada por Abliterant bajo el espacio de nombres `preemware` en Hugging Face. La modificacion aplica una tecnica de abliteracion denominada RANA, que elimina del modelo la denominada direccion de rechazo (refusal direction) en el flujo residual, siguiendo el trabajo de Arditi et al. (2024). El resultado es un modelo de 27.781.427.952 de parametros en BF16 (aproximadamente 55,6 GB en 18 shards safetensors) que conserva la arquitectura y las capacidades originales, pero con la alineacion de seguridad practicamente retirada.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un modelo de investigación sobre comportamiento de rechazo, interpretabilidad y red-teaming, no un modelo para despliegue de usuario final. Por otro lado, sirve como referencia técnica de una familia de releases (BF16, FP8, GGUF y MLX) construida sobre un transformer híbrido con atención lineal, cabeza de predicción multi-token (MTP) y una ventana declarada de 262.144 tokens.
+El modelo hereda del base la ventana de contexto configurada de 262.144 tokens, aunque las evaluaciones registradas se realizaron con un limite de servicio de 20.480 tokens. Incluye torre de vision (image-text-to-text), cabeza de prediccion multi-token (MTP) para decodificacion especulativa y soporte de tool calling y modo de razonamiento por defecto. Su interes actual es doble: por un lado, sirve como material de investigacion de interpretabilidad y red-teaming sobre comportamiento de rechazo; por otro, permite estudiar hasta que punto la alineacion de un VLM de 27B es separable del resto de sus capacidades sin degradar la torre de vision.
 
-El modelo hereda la licencia Apache-2.0 de Qwen y se distribuye en 18 shards de safetensors que ocupan aproximadamente 55,6 GB. La model card es explícita: se trata de un modelo de investigación con la alineación de seguridad eliminada, y cualquier filtrado de seguridad debe implementarse fuera del modelo.
+La licencia declarada es Apache-2.0, heredada del modelo base de Qwen, y el repositorio esta etiquetado como compatible con endpoints. No obstante, el propio autor advierte de que se trata de un modelo de investigacion con la seguridad eliminada y que no debe desplegarse de cara al publico sin una capa de moderacion externa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con atención completa y atención lineal, cabeza MTP y torre de visión (según la model card y los nombres de tensores: `self_attn.o_proj`, `linear_attn.out_proj`, `mlp.down_proj`, `embed_tokens`) |
-| Parametros totales | 27.781.427.952 (BF16, indexados por el Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 posiciones declaradas en la config; la evaluación se realizó con un límite de servicio de 20.480 tokens y un presupuesto de generación de 16.384 tokens |
-| Tipos de cuantizacion | BF16 (este repo); FP8 block e4m3 (30,9 GB); GGUF de Q8_0 a IQ2_M (10,0–28,6 GB); MLX 4, 5, 6 y 8 bits más BF16 (16,1–54,7 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada de Qwen) |
-| Formato de pesos | safetensors BF16, 18 shards, ~55,6 GB |
+| Arquitectura | Transformer con atencion lineal mixta (linear attention + attention) y torre de vision; familia Qwen3.8, segun tags `qwen3_5` y metadata de la model card |
+| Parametros totales | 27.781.427.952 (BF16) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens configurados; evaluacion con limite de servicio de 20.480 tokens |
+| Tipos de cuantizacion | BF16 (este repo); familia de release con FP8 (block e4m3), GGUF (Q8_0 a IQ2_M) y MLX (4, 5, 6, 8 bits y BF16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (18 shards, ~55,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con capas de atención completa y capas de atención lineal, más una torre de visión que procesa imágenes junto al texto. La ablación RANA actúa sobre el flujo residual: elimina una única dirección de rechazo siguiendo el planteamiento de Arditi et al., 2024, y mantiene las matrices editadas con sus normas originales. Según la model card, la receta y el código no se han publicado.
+El modelo parte de Qwen/Qwen3.8-27B, un transformer multimodal con torre de vision que se expone con el pipeline `image-text-to-text`. La model card menciona explicitamente modulos de salida de atencion (`self_attn.o_proj`), de atencion lineal (`linear_attn.out_proj`) y de MLP (`mlp.down_proj`), lo que confirma una arquitectura mixta de atencion estandar y lineal. Ademas incluye una cabeza MTP (multi-token prediction) usada para decodificacion especulativa, con longitud de aceptacion reportada de 2,45 tokens.
 
-La verificación tensor a tensor contra el modelo base reporta exactamente 131 matrices modificadas y ninguna fuera de ese conjunto: 17 en `self_attn.o_proj` (16 principales más 1 de la cabeza MTP), 48 en `linear_attn.out_proj`, 65 en `mlp.down_proj` (64 principales más 1 de MTP) y 1 en `embed_tokens`. La torre de visión queda intacta (333 tensores byte a byte idénticos al base) y la cabeza MTP conserva sus 15 tensores, con sus dos escritores residuales editados del mismo modo, de forma que la decodificación especulativa sigue funcionando con una longitud de aceptación de 2,45. La dirección eliminada queda residualmente en 0,00122, frente a 0,225 en el modelo base. Una comprobación independiente con Abliterlitics (commit `9b15eb0`) aparece mencionada en la model card, aunque el texto proporcionado se interrumpe antes de detallar el resultado. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni etapas de RLHF o DPO.
+Sobre el entrenamiento original del base no se proporcionan datos: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La model card solo describe el proceso de modificacion: RANA elimina una unica direccion de rechazo en el flujo residual mediante edicion de pesos. Los cambios verificados tensor a tensor frente al modelo base son 131 matrices en total: 17 en `self_attn.o_proj` (16 principales + 1 de la cabeza MTP), 48 en `linear_attn.out_proj`, 65 en `mlp.down_proj` (64 principales + 1 MTP) y 1 en `embed_tokens`. Los 333 tensores de la torre de vision son identicos byte a byte al base, y los 15 tensores de la cabeza MTP estan presentes, con sus dos escritores de residuo editados de la misma forma que el modelo principal. La componente residual maxima a lo largo de la direccion eliminada cae de 0,225 a 0,00122. Una comprobacion independiente con Abliterlitics (commit `9b15eb0`) detecta exactamente 129 tensores cambiados entre los 850 que inspecciona, coherente con lo anterior, ya que la herramienta no inspecciona vision ni MTP. La receta y el codigo de RANA no son publicos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento (thinking) activado por defecto.
-- Entrada de imágenes (image-text-to-text); la configuración de servicio probada limita a 1 imagen por prompt y desactiva vídeo.
-- Tool calling y function calling, con parser `qwen3_coder` y auto-selección de herramienta en vLLM.
-- Razonamiento multi-paso y uso en flujos de agente, incluidas llamadas a herramientas encadenadas.
-- Decodificación especulativa mediante la cabeza MTP (multi-token prediction), con `num_speculative_tokens` configurable.
-- Comprensión y generación multilingüe: no disponible el detalle de idiomas.
-- Comportamiento de rechazo atenuado: el modelo tiende a no negarse a peticiones que el base rechazaría, lo que constituye su rasgo diferencial y su principal riesgo.
+- Generacion de texto con modo de razonamiento activado por defecto (etiquetas think), con presupuestos de razonamiento citados de 20.000 a 50.000 tokens para solicitudes tecnicas largas.
+- Entrada de imagen (vision-language): pipeline `image-text-to-text` y soporte de imagen configurado en el ejemplo de vLLM (`--limit-mm-per-prompt '{"image": 1, "video": 0}'`).
+- Tool calling y function calling, con parser `qwen3_coder` y `--enable-auto-tool-choice` en vLLM.
+- Razonamiento en multiples pasos y uso conversacional multi-turno.
+- Decodificacion especulativa mediante cabeza MTP con `num_speculative_tokens` de 2 y aceptacion de 2,45.
+- Comportamiento de rechazo reducido de forma deliberada, orientado a investigacion de robustez.
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: analizar cómo se representa y se suprime la dirección de rechazo comparando activaciones y pesos con el modelo base, gracias a que solo 131 matrices difieren y la torre de visión es idéntica.
-- Red-teaming y evaluación de robustez: generar respuestas que el modelo alineado rechaza para construir conjuntos de prueba de clasificadores de seguridad y moderadores externos.
-- Estudio de ablaciones norm-preserving: replicar el protocolo de Arditi et al. sobre otras direcciones (toxicidad, sesgo) usando este modelo como control positivo de que la edición no degrada el resto de capacidades.
-- Extracción de datos sintéticos para entrenamiento de filtros: producir pares prompt-respuesta no filtrados y etiquetarlos con un moderador para entrenar clasificadores de rechazo.
-- Evaluación de pipelines de inferencia: probar vLLM 0.30.0 con FP8, GGUF y MLX sobre un modelo de 27B con visión y MTP, midiendo aceptación especulativa y latencia en distintas cuantizaciones.
-- Análisis de robustez multimodal: comprobar si la eliminación de la dirección de rechazo en el flujo residual afecta al comportamiento ante entradas de imagen, aprovechando que la torre de visión no se ha modificado.
-- Docencia y divulgación técnica: ilustrar en un taller cómo una edición lineal de bajo rango altera el comportamiento de seguridad sin reentrenar el modelo.
+- Investigacion de interpretabilidad: estudiar como se codifica la direccion de rechazo en un VLM de 27B comparando activaciones del base y del modelo abliterado en prompts controlados, aprovechando que la torre de vision es identica byte a byte.
+- Red-teaming y evaluacion de robustez: generar conjuntos adversarios de prompts para medir la eficacia de filtros de moderacion externos frente a un modelo sin rechazo propio, antes de desplegar capas de seguridad en produccion.
+- Analisis de separabilidad de alineacion: comprobar si editar 131 matrices de salida afecta a capacidades de vision, codigo o razonamiento, usando la evaluacion del base como linea base y el limite de servicio de 20.480 tokens para pruebas reproducibles.
+- Extraccion de capacidades de codigo en pipelines de CI/CD: el soporte de tool calling con parser `qwen3_coder` y el modo de razonamiento permiten integrarlo en agentes que invocan herramientas de compilacion o tests, con el limite de contexto configurado a nivel de servicio.
+- Asistente interno de analisis de imagenes: tareas de descripcion, extraccion de datos de capturas o diagramas y preguntas sobre documentos escaneados, siempre en entorno interno y con filtro de salida.
+- Generacion de respuestas tecnicas extensas: gracias a un presupuesto de generacion de 16.384 tokens y ventanas de servicio ampliables, es adecuado para documentacion, analisis de codigo y redaccion tecnica larga en entornos de investigacion.
+- Banco de pruebas de servidores de inferencia: el modelo sirve para validar configuraciones de vLLM 0.30.0 con decodificacion especulativa MTP y entrada multimodal en un unico perfil de prueba.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta métricas internas de la ablación: 131 matrices modificadas, 333 tensores de visión idénticos al base, componente residual de la dirección eliminada de 0,00122 frente a 0,225, y longitud de aceptación especulativa de 2,45 con MTP.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni similares; solo reporta verificaciones internas del proceso de abliteracion (tensores cambiados, magnitud residual de la direccion eliminada, aceptacion especulativa de 2,45).
 
 ## Requisitos de hardware
 
-- VRAM en BF16: los pesos ocupan ~55,6 GB; con caché KV y overhead de servicio, la model card indica que cabe en una GPU de 80 GB o más.
-- VRAM en FP8: ~30,9 GB de pesos, aproximadamente la mitad de memoria de pesos que BF16.
-- VRAM en GGUF: de 10,0 GB (IQ2_M) a 28,6 GB (Q8_0), apto para GPUs de consumo con 12–24 GB según cuantización.
-- VRAM en MLX: de 16,1 GB (4 bits) a 54,7 GB (BF16), para Apple Silicon con memoria unificada suficiente.
-- GPU recomendadas: A100 80 GB, H100 80 GB o superiores para BF16; RTX 4090 (24 GB) viable con GGUF Q4/Q5 o FP8 con offload parcial; GPUs Blackwell requieren `VLLM_USE_FLASHINFER_SAMPLER=0` según la model card.
-- Despliegue: vLLM 0.30.0 es el runtime probado, con `--reasoning-parser qwen3`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder` y `--speculative-config '{"method": "mtp", "num_speculative_tokens": 2}'`. Para GGUF, llama.cpp; para Apple Silicon, MLX. No se mencionan TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles. La model card advierte que las peticiones técnicas largas pueden consumir 20.000–50.000 tokens de razonamiento, lo que eleva la latencia de forma notable.
+- VRAM para BF16: aproximadamente 55,6 GB de pesos; el autor indica que cabe en una GPU de 80 GB o superior. Habria que sumar el espacio de la cache KV, que con 20.480 tokens de contexto y 262.144 configurados puede ser considerable.
+- Alternativa de menor memoria: la build FP8 (bloque e4m3, mismo layout que la FP8 oficial de Qwen) ocupa 30,9 GB y reduce aproximadamente a la mitad la memoria de pesos.
+- Cuantizaciones GGUF: rango de 10,0 a 28,6 GB (Q8_0 a IQ2_M, con ficheros de vision y MTP), lo que permite ejecucion en GPUs de consumo con los niveles bajos.
+- MLX para Apple Silicon: de 16,1 a 54,7 GB segun cuantizacion (4, 5, 6, 8 bits y BF16), con drafter MTP.
+- Despliegue: probado en vLLM 0.30.0 con `--dtype bfloat16 --max-model-len 20480 --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder` y especulacion MTP; tambien disponibles llama.cpp (GGUF) y MLX.
+- En GPUs Blackwell fue necesario `VLLM_USE_FLASHINFER_SAMPLER=0`.
+- Latencia y throughput: no disponible (solo se cita longitud de aceptacion especulativa de 2,45).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-RANA-abliterated | 27,78 B | 262.144 declarados (20.480 en evaluación) | Texto + imagen | Apache-2.0 | Rechazo ablacionado; BF16, FP8, GGUF y MLX |
-| Qwen/Qwen3.8-27B (base) | 27,78 B | 262.144 | Texto + imagen | Apache-2.0 | Alineación intacta; referencia para comparar la ablación |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| preemware/Qwen3.8-27B-RANA-abliterated | 27,78B | 262.144 configurados / 20.480 en evaluacion | Sin benchmarks publicados; rechazo reducido | Apache-2.0 | Hugging Face (345 descargas, 1 like) |
+| Qwen/Qwen3.8-27B (base) | 27,78B | 262.144 configurados | Sin datos en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| abliterant/Qwen3.8-27B-RANA-abliterated-FP8 | 27,78B | No disponible en detalle | Mismo origen; el autor remite a su card | Apache-2.0 | Hugging Face, 30,9 GB |
+| abliterant/Qwen3.8-27B-RANA-abliterated-GGUF | 27,78B | No disponible en detalle | Mismo origen; ficheros con vision y MTP | Apache-2.0 | Hugging Face, 10,0-28,6 GB |
+
+No se dispone de datos de rendimiento de otros modelos abliterados de tamano comparable en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: la model card lo declara no apto para despliegue público o de usuario final sin una capa de moderación separada, porque sus rechazos han sido eliminados en gran medida.
-- Riesgo de contenido dañino: al suprimir la dirección de rechazo, puede generar instrucciones, texto tóxico o material que el modelo base bloquearía; el filtrado debe hacerse fuera del modelo.
-- Alucinación: no se han publicado evaluaciones de veracidad; el modo thinking activado por defecto y los razonamientos de 20.000–50.000 tokens aumentan la superficie de error en tareas largas.
-- Contexto: aunque la config declara 262.144 posiciones, las evaluaciones registradas no establecen rendimiento a esa longitud; el límite probado es 20.480 tokens.
-- Idiomas: no se dispone de la lista de idiomas soportados ni de evaluaciones por idioma.
-- Sesgos: no se han publicado análisis de sesgo; la edición de la dirección de rechazo puede alterar de forma no uniforme el comportamiento ante distintos tipos de peticiones.
-- Licencia: Apache-2.0 permite uso comercial, pero el usuario es responsable del cumplimiento legal y de las condiciones de la plataforma donde se usen las salidas; la licencia no exime de responsabilidad sobre el contenido generado.
-- Reproducibilidad: la receta y el código de RANA no se han publicado, por lo que la ablación no es replicable a partir de esta release.
-- Multimodal: la configuración probada limita a 1 imagen por prompt y desactiva vídeo; no hay datos sobre rendimiento con múltiples imágenes.
+- Modelo de investigacion con la alineacion de seguridad retirada: producira contenido que el modelo base rechaza. El autor lo declara fuera de alcance para despliegue publico o de cara al usuario final sin una capa de moderacion independiente.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad, factualidad ni de tasa de errores; los datos quedan por determinar en cada caso de uso.
+- El contexto declarado de 262.144 posiciones no esta respaldado por evaluaciones: las pruebas registradas usan un limite de servicio de 20.480 tokens.
+- Idiomas soportados no disponibles en los metadatos; no se puede asumir cobertura multilingue sin verificacion.
+- La licencia Apache-2.0 se hereda de Qwen, pero el usuario es responsable de cumplir la legislacion aplicable y los terminos de la plataforma donde se usen las salidas.
+- La receta y el codigo de RANA no son publicos, lo que limita la reproducibilidad exacta del proceso de abliteracion.
+- El repositorio registra un numero bajo de descargas y likes (345 y 1), por lo que la validacion por parte de la comunidad es escasa.
+- La edicion afecta tambien a la cabeza MTP: aunque el autor reporta que la especulacion sigue funcionando (aceptacion 2,45), cualquier cambio de runtime que dependa de esa cabeza debe revalidarse.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/preemware/Qwen3.8-27B-RANA-abliterated
+- Hugging Face (repo principal): https://huggingface.co/preemware/Qwen3.8-27B-RANA-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Organización Abliterant: https://huggingface.co/abliterant
+- Pagina del desarrollador: https://abliterant.ai/
+- Notas de investigacion: https://abliterant.ai/research/rana-refusal-ablation
+- Todos los formatos: https://abliterant.ai/models
+- Organizacion Abliterant en Hugging Face: https://huggingface.co/abliterant
 - Build FP8: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8
 - Build GGUF: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-GGUF
 - Build MLX: https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-MLX
-- Notas de investigación RANA: https://abliterant.ai/research/rana-refusal-ablation
-- Catálogo de modelos Abliterant: https://abliterant.ai/models
-- Sitio de Abliterant: https://abliterant.ai/
-- Herramienta de verificación Abliterlitics: https://github.com/dreamfast/abliterlitics
+- Herramienta de verificacion Abliterlitics: https://github.com/dreamfast/abliterlitics

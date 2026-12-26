@@ -5,7 +5,7 @@
   "author": "cogcore",
   "url": "https://huggingface.co/cogcore/CogCore-1.2-7.2B-Qwen3.5-Compact",
   "created_at": "2026-12-25T00:59:46.000Z",
-  "updated_at": "2026-12-25T01:28:01.000Z",
+  "updated_at": "2026-12-26T01:20:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

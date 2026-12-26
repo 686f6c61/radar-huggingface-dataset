@@ -2,92 +2,98 @@
 
 ## Resumen
 
-SmolLM3-3B-MLX-4bit es una conversion cuantizada a 4 bits en formato MLX del modelo base SmolLM3-3B de HuggingFaceTB, publicada por Outlier-Ai. Se trata de un modelo de generacion de texto de 3.000 millones de parametros, orientado a inferencia local en Apple Silicon (chips M1, M2, M3 y M4) mediante el framework MLX y la libreria mlx-lm. El modelo base SmolLM3-3B es un LLM pequeno de la familia SmolLM de Hugging Face, disenado para ejecucion en dispositivo (edge) con soporte de chat, function calling y uso de herramientas.
+SmolLM3-3B-MLX-4bit es una conversion cuantizada a 4 bits en formato MLX del modelo SmolLM3-3B de Hugging Face TB (HuggingFaceTB), publicada por Outlier-Ai. El modelo base es un LLM pequeno de proposito general orientado a chat, llamada a funciones y despliegue en el borde ("edge"), y esta conversion lo adapta especificamente al ecosistema Apple Silicon (M1, M2, M3, M4), mediante la libreria MLX y el framework MLX-LM.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo instructivo de 3B en Macs con memoria unificada, sin conexion a la nube, con un tamano de repositorio de 1,7 GB. La conversion hereda la licencia Apache 2.0 del modelo original. El autor advierte explicitamente en la model card que esta conversion no se distribuye en su aplicacion Outlier y que las cifras que aparecen en la card proceden de experimentos internos, no de pruebas de release.
+El objetivo de esta version es reducir el peso en disco y la memoria necesaria para ejecutar el modelo en Mac, de modo que pueda correr localmente sin nube. El repositorio ocupa 1,7 GB, y el modelo conserva la licencia Apache 2.0 heredada del modelo base. Incluye etiquetas orientadas a uso conversacional, function calling / tool use, ejecucion offline y privacidad en el dispositivo.
+
+La ficha siguiente recoge unicamente los datos disponibles en la informacion publicada. Conviene tener en cuenta que el autor indica que las cifras internas citadas no provienen de sus pruebas de lanzamiento y que esta conversion no se distribuye dentro de su aplicacion Outlier. Existe tambien un aviso del propio recuento de parametros sin verificar, por lo que el tamano de pesos y la VRAM no se inferiran a partir del identificador del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base SmolLM3-3B) |
-| Parametros totales | no disponible (el recuento de parametros de la ficha de Hugging Face no esta verificado; el nombre del modelo indica 3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit (MLX) |
-| Idiomas soportados | ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato MLX, libreria mlx) |
+| Arquitectura | Transformer (modelo base SmolLM3-3B; no se detalla la configuracion exacta en la informacion disponible) |
+| Parametros totales | Identificador de modelo de 3B; recuento oficial no verificado. No se informa de parametros activos ni de si es MoE |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits (MLX, formato 4-bit) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (formato MLX) |
+
+Otros datos tecnicos: libreria `mlx` / `mlx-lm`; pipeline `text-generation`; tamano del repositorio 1,7 GB; modelo base `HuggingFaceTB/SmolLM3-3B`; relacion con el modelo base: cuantizado.
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base SmolLM3-3B ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo unico documentado es que se trata de una conversion cuantizada a 4 bits del checkpoint HuggingFaceTB/SmolLM3-3B mediante MLX, con relacion `quantized` respecto al modelo base. La model card no describe innovaciones tecnicas del proceso de cuantizacion ni del entrenamiento original.
+La informacion disponible identifica esta publicacion como una conversion a 4 bits en MLX del modelo base SmolLM3-3B de Hugging Face TB. No se detallan en la ficha del autor los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO), ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-El modelo se carga con mlx-lm, por ejemplo con `python -m mlx_lm.generate --model Outlier-Ai/SmolLM3-3B-MLX-4bit --prompt "Hello" --max-tokens 256`. No se dispone de informacion sobre el metodo exacto de cuantizacion (group size, calibracion, etc.).
+El trabajo realizado por Outlier-Ai consiste en cuantizar los pesos originales a 4 bits para su ejecucion en Apple Silicon a traves de MLX y MLX-LM, manteniendo la licencia y los campos del modelo base heredados del original (Apache 2.0). La model card indica que este modelo no se distribuye en la aplicacion Outlier y que las cifras mencionadas internamente no proceden de sus pruebas de lanzamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato conversacional (chat instruct).
-- Soporte de function calling y uso de herramientas, segun las etiquetas de la model card (`function-calling`, `tool-use`).
-- Ejecucion local sin nube (`no-cloud`, `offline`, `on-device`, `private-ai`).
-- Orientado a inferencia en Apple Silicon mediante MLX y Metal (`apple-silicon`, `metal`, `mlx-lm`).
-- Modelo pequeno y eficiente para escenarios edge (`edge-ai`, `small-llm`, `tiny-llm`).
-- No se documentan capacidades de vision, audio, modo de razonamiento extendido ni agentes multi-paso en la informacion disponible.
+- Generacion de texto conversacional en ingles (etiquetas de chat, conversacional, instruct).
+- Soporte indicado para function calling y uso de herramientas (etiquetas `function-calling`, `tool-use`).
+- Uso local en el dispositivo y sin conexion a la nube (etiquetas `on-device`, `offline`, `no-cloud`, `private-ai`).
+- Enfoque en modelos pequenos y despliegue en el borde (edge / edge-ai).
+- Multiples ejemplos publicados: respuestas rapidas, definiciones breves y listas cortas.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido ("thinking") en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones de chat en ingles ejecutandose integramente en el dispositivo con mlx-lm, sin enviar datos a servidores externos, lo que resulta adecuado para usuarios que priorizan privacidad.
-- Automatizacion con function calling en escritorio: gracias a las etiquetas de tool use, puede integrarse en flujos locales que invoquen herramientas (por ejemplo, scripts o APIs locales) desde una aplicacion de escritorio en macOS.
-- Respuestas rapidas y definiciones en aplicaciones de productividad: los ejemplos de la model card (preguntas cortas, definiciones en una frase, listas de tres elementos) indican un uso previsto de asistencia ligera integrada en interfaces de usuario.
-- Prototipado de pipelines de IA en Apple Silicon: desarrolladores que quieran validar prompts y flujos de chat en un MacBook Air o Mac mini antes de desplegar en infraestructura mayor pueden usar esta conversion de 1,7 GB como entorno de pruebas.
-- Procesamiento de texto offline en entornos sin conectividad: al soportar ejecucion sin nube, es apto para entornos air-gapped o con requisitos de confidencialidad donde no se permite enviar texto a servicios externos.
-- Educacion y experimentacion con cuantizacion: sirve como ejemplo practico de conversion MLX 4-bit de un modelo de 3B, util para aprender a cargar y ejecutar modelos cuantizados con mlx-lm.
-- Integracion en aplicaciones de terceros para macOS: al estar disponible como safetensors MLX en Hugging Face, puede embeberse en apps nativas que usen la libreria mlx.
+- Asistente conversacional local en Mac: el modelo esta empaquetado en MLX 4 bits para ejecutarse en Apple Silicon, permitiendo de forma directa un asistente de chat que no envia datos a servidores externos.
+- Automatizacion de herramientas (tool calling): la etiqueta `tool-use` y `function-calling` indica que el modelo esta orientado a invocar funciones en aplicaciones locales, por ejemplo consultar calendarios o ficheros del propio equipo.
+- Respuestas rapidas y definiciones: los ejemplos de la model card muestran el uso para preguntas cortas (capitales, definiciones de una frase, listas de tres elementos), adecuado para integraciones ligeras.
+- Prototipado de agentes en local: al soportar function calling y ejecutarse con MLX-LM, sirve para experimentar con flujos de varios pasos sin costes de API y con privacidad.
+- Educacion y demostraciones offline: al ser un modelo pequeno (4 bits, 1,7 GB de repositorio) y requerir solo MLX, permite demostrar inferencia en portatiles y Mac mini sin conexion.
+- Comparacion de cuantizaciones: util a investigadores que quieren medir el impacto de la cuantizacion a 4 bits frente a la version original de SmolLM3-3B en rendimiento y calidad de respuesta.
+- Generacion de texto en pipelines personales (CLI): la model card incluye un comando `mlx_lm.generate`, lo que facilita incorporarlo a scripts de linea de comandos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card advierte ademas que las cifras mencionadas en ella proceden de experimentos internos del autor y no de pruebas de release.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 1,7 GB en cuantizacion 4-bit; la memoria necesaria para inferencia sera algo superior por el contexto y el overhead de MLX (no se proporciona cifra exacta).
-- GPU recomendadas: chips Apple Silicon M1, M2, M3 y M4, segun las etiquetas de la model card; no se documentan requisitos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon (MacBook Air, MacBook Pro, Mac mini, Mac Studio).
-- Opciones de despliegue: mlx-lm (libreria oficial de carga), y la aplicacion Outlier del autor (outlier.host), aunque la model card indica que esta conversion concreta no se distribuye en dicha aplicacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Orientado a Apple Silicon: M1, M2, M3 y M4 (etiquetas `apple-silicon`, `m1`, `m2`, `m3`, `m4`).
+- Dispositivos indicados: Mac mini, Mac Studio, MacBook Air, MacBook Pro, Mac con macOS y Metal.
+- Tamano del repositorio: 1,7 GB (pesos 4 bits en safetensors MLX). La VRAM exacta no ha sido publicada.
+- Ejecucion mediante `mlx-lm` (instalable con `pip install mlx-lm`); tambien distribuible a traves de la aplicacion Outlier, aunque el autor indica que esta conversion no se distribuye en ella.
+- Latencia y throughput: no disponibles.
+- Rapidas de inferencia: los ejemplos de la model card no incluyen datos de rendimiento medidos por el autor para esta conversion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Outlier-Ai/SmolLM3-3B-MLX-4bit | no disponible (nombre indica 3B) | no disponible | 4-bit MLX | apache-2.0 | Hugging Face (71 descargas) |
-| HuggingFaceTB/SmolLM3-3B (base) | 3B (segun nombre) | no disponible | pesos completos | apache-2.0 | Hugging Face |
-| Outlier-Ai/Outlier-Nano-4B-MLX-4bit | 4B (segun nombre) | no disponible | 4-bit MLX | no disponible | Hugging Face (67 descargas) |
-| Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit | 7B (segun nombre) | no disponible | 4-bit MLX | no disponible | Hugging Face (1.932 descargas) |
+No se dispone de datos comparativos de rendimiento en la informacion proporcionada. Los modelos de referencia que pueden servir como punto de comparacion, segun el propio autor:
 
-La comparativa se limita a datos de nombre y disponibilidad; no hay informacion de rendimiento ni de contexto para establecer comparaciones cuantitativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SmolLM3-3B-MLX-4bit (esta conversion) | ~3B (sin verificar) | No disponible | Apache 2.0 | Hugging Face (MLX) |
+| SmolLM3-3B (original) | ~3B | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Outlier-Nano-4B (MLX 4-bit) | 4B | No disponible | No indicada | Hugging Face |
+| Outlier-Lite-9B (MLX 4-bit) | 9B | No disponible | No indicada | Hugging Face |
+
+No hay marcas de referencia ni contexto oficial en la informacion disponibles para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`en`); no se documenta soporte multilingue.
-- Es una conversion cuantizada a 4 bits: la cuantizacion puede degradar la calidad respecto al modelo base, aunque no se aportan mediciones.
-- La model card indica que las cifras del autor provienen de experimentos internos y no de pruebas de release; no deben tomarse como resultados verificados.
-- El recuento de parametros de la ficha de Hugging Face no esta verificado; no se deben inferir tamano de pesos ni VRAM a partir de el.
-- Riesgo de alucinacion: no se documenta evaluacion especifica; al ser un modelo de 3B, cabe esperar limitaciones propias de su escala.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene revisar la model card de HuggingFaceTB/SmolLM3-3B.
-- La conversion no se distribuye en la aplicacion Outlier; la card incluye promociones de dicha aplicacion que no afectan al uso del modelo.
-- No se dispone de informacion sobre sesgos conocidos, longitud de contexto real ni rendimiento en produccion.
+- Solo idioma ingles declarado; el rendimiento en castellano no esta garantizado.
+- No se han publicado resultados de benchmarks, por lo que no hay evidencia de calidad en tareas concretas.
+- Recuento de parametros sin verificar; el tamano exacto de activos y de memoria puede variar.
+- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base original.
+- Licencia Apache 2.0 (heredada): permite uso comercial, pero conviene comprobar las condiciones del modelo base y del empaquetado.
+- El autor advierte de que esta conversion no se distribuye en su aplicacion Outlier y que las cifras internas no son resultados de sus pruebas de lanzamiento.
+- El modelo esta orientado a entornos de borde; puede presentar limitaciones en tareas complejas o de razonamiento largo.
+- Riesgo de alucinacion: no hay datos evaluados ni publicados para esta conversion.
+- La model card incluye avisos de promocion y servicios externos que no deben interpretarse como recomendaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Outlier-Ai/SmolLM3-3B-MLX-4bit
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
 - Aplicacion Outlier: https://outlier.host/?utm_source=huggingface&utm_medium=modelcard
-- Benchmarks de Outlier: https://outlier.host/data/?utm_source=huggingface&utm_medium=modelcard
-- Outlier-Nano-4B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Outlier-Lite-9B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Outlier-Quick-26B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Outlier-Core-27B-MLX-4bit: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- DeepSeek-R1-Distill-Qwen-7B-MLX-4bit: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
-- Qwen3-Coder-30B-A3B-Instruct-MLX-4bit: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
-- Qwen2.5-Coder-7B-Instruct-MLX-4bit: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit
+- Datos de benchmarks de la aplicacion: https://outlier.host/data/?utm_source=huggingface&utm_medium=modelcard
+- Conversion relacionada: https://huggingface.co/Outlier-Ai/DeepSeek-R1-Distill-Qwen-7B-MLX-4bit
+- Conversion relacionada: https://huggingface.co/Outlier-Ai/Qwen3-Coder-30B-A3B-Instruct-MLX-4bit
+- Conversion relacionada: https://huggingface.co/Outlier-Ai/Qwen2.5-Coder-7B-Instruct-MLX-4bit
+- Conversion relacionada: https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Conversion relacionada: https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit

@@ -2,56 +2,60 @@
 
 ## Resumen
 
-SKILLRET-Edge-22M-int4 es un modelo bi-encoder de 22,7 millones de parámetros especializado en recuperación de habilidades (skill retrieval) para agentes de IA. Lo desarrolla ThakiCloud y su función es seleccionar la habilidad adecuada dentro de un catálogo a partir de una petición en lenguaje natural, una tarea crítica en arquitecturas de agentes que orquestan decenas o cientos de herramientas. Es un destilado del modelo docente ThakiCloud/SKILLRET-Embedding-0.6B, con una ventana de contexto de 512 tokens y una arquitectura BERT base.
+SKILLRET-Edge-22M-int4 es un bi-encoder de 22,7 millones de parametros disenado por ThakiCloud para la recuperacion de habilidades (skill retrieval) en agentes de IA: dado un catalogo de habilidades descritas en lenguaje natural, selecciona la mas adecuada para una peticion del usuario. Deriva por destilacion del modelo docente ThakiCloud/SKILLRET-Embedding-0.6B y esta empaquetado en cuantizacion int4 con granularidad de grupo de 16 pesos, lo que reduce el artefacto distribuido a 17,8 MB descargados y 17,0 MB de pesos en memoria.
 
-La relevancia de esta variante concreta está en su tamaño: el checkpoint empaquetado ocupa 17,0 MB en cuantización int4 con grupo de 16, lo que permite ejecutarlo en CPU junto al propio agente sin depender de GPU. Según la model card, alcanza un NDCG@10 de 75,14 en el split de test público de ThakiCloud/SKILLRET (4.392 consultas y 6.006 habilidades), apenas 0,12 puntos porcentuales por debajo de la versión fp16 y a un 95,7% del rendimiento del modelo docente.
+El modelo esta pensado para ejecutarse en CPU junto al agente, sin GPU, con una latencia media de 22 ms por consulta en Apple M4 Pro con 4 hilos. Su relevancia actual reside en que mantiene un NDCG@10 de 75,14 en el split de test publico de ThakiCloud/SKILLRET (4.392 consultas y 6.006 habilidades), equivalente estadisticamente a la version fp16 (75,26) y al 95,7% del docente, con un coste de almacenamiento 2,7 veces menor y sin dependencias de aceleracion por hardware.
 
-El modelo está pensado para despliegues on-device y entornos con recursos limitados donde la latencia de recuperación debe ser de milisegundos. La licencia Apache 2.0 facilita su integración en productos comerciales.
+La raiz del repositorio paso en diciembre de 2026 a contener unicamente los pesos de bajo bit y un cargador propio (skillret_lowbit.py), por lo que la carga requiere trust_remote_code=True.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (bi-encoder, sentence-transformers) |
-| Parámetros totales | 22.713.216 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (secuencia de entrenamiento e inferencia) |
-| Tipos de cuantización | int4 con grupo de 16 (asimétrica min/max, escalas y zero-points en fp16); también disponible fp16, int8/g16 e int3/g16 en la familia |
-| Idiomas soportados | inglés |
+| Arquitectura | Bi-encoder basado en BERT (sentence-transformers, custom_code) |
+| Parametros totales | 22,7 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens anunciados en tokenizer_config.json; 256 tokens usados en evaluacion (requiere truncation=True y max_length=256) |
+| Tipos de cuantizacion | int4 con grupo de 16 pesos (g16); tambien existen variantes fp16 e int8/g16 del mismo modelo base |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (valores de-cuantizados a fp16) y model-int4-g16.bin (payload empaquetado real de 17,012 MB) |
+| Formato de pesos | Packed int4: model-int4-g16.bin (17,0 MB) + model-side-fp16.safetensors (69 kB) cargados con skillret_lowbit.py; revision fp16-compat con model.safetensors fp16 (45,4 MB) |
+| Bits por peso (archivo completo) | 6,02 |
+| Descarga por defecto (todos los archivos) | 17,8 MB |
+| Pipeline | feature-extraction (embeddings de texto) |
+| Libreria | sentence-transformers, necesita trust_remote_code=True |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder basado en BERT que codifica consultas y descripciones de habilidades en un espacio vectorial compartido, de modo que la similitud coseno entre ambos embeddings ordena las habilidades por relevancia. Se entrenó mediante destilación de conocimiento desde ThakiCloud/SKILLRET-Embedding-0.6B con un peso de destilación (kd_weight) de 0,7, usando una pérdida InfoNCE multi-positivo sobre 1 a 3 habilidades correctas por consulta, 12 épocas y un scheduler coseno. La selección de época se hizo sobre un holdout disjunto de habilidades, sin usar el split de test.
+SKILLRET-Edge-22M es un bi-encoder BERT de 22,7 millones de parametros que produce embeddings independientes para consultas y documentos (descripciones de habilidades), de modo que la similitud coseno entre ambos vectores se usa para ordenar el catalogo. Se obtuvo por destilacion del modelo docente ThakiCloud/SKILLRET-Embedding-0.6B sobre el dataset ThakiCloud/SKILLRET, siguiendo la formulacion del paper de SkillRet. La model card referencia dos articulos en arXiv (2605.05726 y 2609.16391) y detalla que experimentos como la destilacion desde un docente de 8B o el hard-negative mining se probaron en fases previas y no se volvieron a verificar bajo el contrato de evaluacion actual; no se documenta RLHF ni DPO.
 
-La cuantización es group-wise asimétrica min/max con tamaño de grupo 16, con escalas y zero-points almacenados en fp16, una estructura análoga a los bloques Q4_K/Q8_0 de GGUF. El repositorio incluye tanto los pesos de-cuantizados a fp16 en safetensors (para compatibilidad inmediata con transformers y sentence-transformers) como el payload empaquetado real en model-int4-g16.bin. Es importante señalar que la ruta safetensors ejecuta aritmética en fp32, por lo que las latencias publicadas no corresponden a kernels enteros; el archivo quantization.json documenta el layout por tensor para quien quiera implementar dichos kernels.
+La innovacion practica es el empaquetado de bajo bit y su cargador: la cuantizacion int4 con grupo de 16 sobre la base de este checkpoint reduce el consumo a 17,0 MB en memoria (frente a 90,3 MB si se descomprime a fp32), con una perdida de 0,12 puntos porcentuales de NDCG@10 respecto a fp16 (t pareada de 1,15, diferencia no significativa) y concordancia coseno entre embeddings superior a 0,999999. El cargador admite dos modos de residencia, "packed" (17,0 MB de pesos, 22,0 ms por consulta) y "fp32" (90,3 MB, 7,83 ms por consulta), lo que permite intercambiar memoria por latencia.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica (feature-extraction).
-- Recuperación de habilidades de agente: mapea una petición en lenguaje natural a la habilidad más adecuada de un catálogo.
-- Búsqueda y ranking por similitud coseno con embeddings normalizados.
-- Ejecución en CPU con latencias de milisegundos, apta para despliegue on-device.
-- Soporte de lotes (batch) para indexar catálogos completos de habilidades.
-- Compatible con la librería sentence-transformers y con text-embeddings-inference.
-- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento: es exclusivamente un modelo de representación.
+- Recuperacion de habilidades para agentes: ordena un catalogo de habilidades por relevancia ante una peticion en lenguaje natural (tarea principal, evaluada con NDCG@10).
+- Generacion de embeddings de texto para busqueda densa y feature-extraction, compatible con el pipeline feature-extraction y con text-embeddings-inference.
+- Ejecucion completamente en CPU y on-device, sin requisitos de GPU.
+- Entrada solo en ingles.
+- No es un modelo generativo: no produce texto, no soporta tool calling directo ni razonamiento multi-paso, aunque se integra como modulo de seleccion en pipelines de agentes.
+- Entrada acotada a 256 tokens en el contrato de evaluacion, pese a que el tokenizador anuncie 512; los inputs mas largos deben truncarse explicitamente.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en agentes: dado un catálogo de habilidades o funciones disponibles, el modelo selecciona la más apropiada para cada petición del usuario con una latencia de 3 a 7 ms por consulta en CPU, lo que permite integrarlo en el bucle de decisión del agente sin penalizar la respuesta.
-- Asistentes de escritorio y aplicaciones locales: al ocupar 17 MB empaquetados y ejecutarse en CPU, puede embeberse en aplicaciones de escritorio o móviles que necesiten seleccionar acciones sin conexión a servicios en la nube.
-- Indexación de catálogos de plugins o skills: con soporte de batch (1,25 ms por elemento en un EPYC 9355), permite precalcular los embeddings de miles de habilidades y mantener un índice vectorial actualizado.
-- Filtrado previo en pipelines RAG de agentes: actúa como primera etapa de recuperación para reducir el conjunto de habilidades candidatas antes de un reranker más costoso.
-- Servicios de atención al cliente con acciones predefinidas: mapea la intención del usuario a una acción concreta del sistema (por ejemplo, "convertir una hoja de cálculo en un gráfico") a partir de descripciones de habilidades en lenguaje natural.
-- Evaluación y monitorización de agentes: permite medir si la habilidad seleccionada coincide con la esperada en pruebas automatizadas, comparando embeddings de la consulta con el catálogo de referencia.
-- Despliegue en entornos edge con recursos restringidos: al no requerir GPU, encaja en dispositivos con poca memoria y en contenedores ligeros con text-embeddings-inference.
+- Seleccion de habilidades en agentes en produccion: el modelo recibe la peticion del usuario y el catalogo de habilidades disponibles y devuelve las K mas relevantes para que el orquestador las cargue; sus 17 MB y su ejecucion en CPU permiten desplegarlo en el mismo nodo que el agente sin coexistir con una GPU.
+- Agentes en dispositivos de borde y escritorio: con 22 ms por consulta en Apple M4 Pro y 5,745 ms por elemento en lotes de 32 documentos, es viable en portatiles, equipos de desarrollo y entornos sin acelerador.
+- Enrutamiento de peticiones a herramientas internas: indexando las descripciones de las herramientas de una empresa (APIs, scripts, skills de dominio) se obtiene un buscador de herramientas de bajo coste que se actualiza reindexando solo el catalogo, sin reentrenar.
+- Sistemas RAG de bajo presupuesto: como encoder de recuperacion para corpus pequenos o medianos en ingles donde el coste de almacenamiento de vectores y de inferencia en CPU es el factor limitante.
+- Filtrado previo en pipelines multi-etapa: uso como primera etapa de recuperacion a gran escala para reducir candidatos antes de un re-ranker mayor, aprovechando su coste minimo (17,0 MB en memoria y 6,02 bits por peso).
+- Servicios de embeddings compatibles con text-embeddings-inference: con trust_remote_code=True puede servirse mediante TEI o la libreria sentence-transformers para exponer un endpoint de embeddings en un contenedor ligero.
+- Categorizacion y deduplicacion de catalogos: por similitud coseno entre embeddings se pueden agrupar o detectar habilidades redundantes dentro de un catalogo.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test público de ThakiCloud/SKILLRET (4.392 consultas, 6.006 habilidades), métrica NDCG@10:
+Evaluacion sobre el split de test publico de ThakiCloud/SKILLRET (4.392 consultas y 6.006 habilidades), metrica principal NDCG@10:
 
-| Variante | Tamaño en disco | NDCG@10 | Respecto al docente |
+| Variante | Tamano en disco | NDCG@10 | Respecto al docente |
 |---|---|---|---|
 | SKILLRET-Embedding-0.6B (docente) | 1191,6 MB | 78,48 | — |
 | fp16 | 45,4 MB | 75,26 ± 0,45 | 95,9% |
@@ -60,55 +64,54 @@ Resultados en el split de test público de ThakiCloud/SKILLRET (4.392 consultas,
 | int3 / g16 | 14,2 MB | 73,82 ± 0,46 | 94,1% |
 | base sin entrenar | 90,9 MB | 50,07 ± 0,58 | 63,8% |
 
-La diferencia entre int4 y fp16 es de 0,12 puntos porcentuales (t pareada de 1,15), no estadísticamente significativa, con una reducción de tamaño de 2,7 veces.
+La diferencia entre int4/g16 y fp16 es de 0,12 puntos porcentuales, con una t pareada de 1,15, es decir, no significativa. Correccion de septiembre de 2026: las versiones anteriores de la model card citaban 80,82 NDCG@10 para el docente; reevaluado bajo el contrato canonico de prefijos de consulta y la revision a050ad2 del dataset, el valor correcto es 78,48.
 
-Latencia en CPU con PyTorch, aritmética fp32 y 4 hilos:
+Latencia y memoria en CPU (Apple M4 Pro, PyTorch 2.12.0, 4 hilos, proceso limpio por configuracion; la mediana de latencia por consulta se toma sobre 50 consultas del test y la de lote sobre 32 documentos):
 
-| Máquina | Consulta única p50 | Lote de 32 por elemento |
-|---|---|---|
-| Apple M4 Pro, 4 hilos | 6,5 ms | 5,11 ms |
-| AMD EPYC 9355, 4 hilos | 3,1 ms | 1,25 ms |
-
-Como referencia separada y no comparable, el docente de 0,6B exportado a ONNX con pesos INT8 en Apple M4 Pro (ONNX Runtime, hilos por defecto, secuencia 512) presenta p50 de 517,6 ms, p95 de 598,8 ms y p99 de 649,6 ms.
+| Modo de carga | Pesos en memoria | Incremento de RSS tras carga | Pico de RSS | 1 consulta p50 | Lote de 32 por elemento |
+|---|---|---|---|---|---|
+| skillret_lowbit, resident="packed" | 17,0 MB | 53,6 MB | 774,7 MB | 22,0 ms | 5,745 ms |
+| skillret_lowbit, resident="fp32" | 90,3 MB | 289,8 MB | 834,8 MB | 7,83 ms | 4,794 ms |
+| sentence-transformers + trust_remote_code (packed) | 17,0 MB | 45,0 MB | 766,5 MB | 23,34 ms | 5,798 ms |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo empaquetado ocupa 17,0 MB y la versión safetensors en fp16, 45,4 MB.
-- GPU recomendadas: ninguna imprescindible; cualquier GPU consumer (RTX 4090, RTX 3060) puede ejecutarlo, pero el diseño está orientado a CPU.
-- Cabe en cualquier GPU consumer y en CPU de portátil o servidor; el límite práctico es la memoria RAM del sistema, inferior a 100 MB para el modelo.
-- Opciones de despliegue: sentence-transformers, transformers, text-embeddings-inference (el repo incluye endpoints_compatible) y, previa implementación de kernels, llama.cpp u ONNX Runtime a partir del payload int4 y de quantization.json.
-- Latencia: 3,1 ms p50 por consulta en AMD EPYC 9355 y 6,5 ms en Apple M4 Pro con 4 hilos y fp32; en lote de 32, 1,25 ms y 5,11 ms por elemento respectivamente.
-- Throughput: no se publica una cifra agregada de consultas por segundo; puede estimarse a partir de las latencias por elemento en lote.
+- VRAM: no requiere GPU; los pesos empaquetados son 17,0 MB y el pico de RSS medido en CPU es de 774,7 MB con el modo packed (el runtime de Python y PyTorch suma unos 202 MB no contabilizados en el incremento de RSS).
+- GPU recomendadas: no aplica, el caso de uso es CPU; en GPU puede cargarse sin ninguna optimizacion especial por su tamano.
+- Cabe en cualquier GPU de consumo y tambien en CPU; no hay umbral de VRAM relevante.
+- Opciones de despliegue: sentence-transformers con trust_remote_code=True, el cargador propio skillret_lowbit (modos packed y fp32) y text-embeddings-inference; transformers.AutoModel.from_pretrained no funciona sobre la raiz actual al no haber archivos en formato transformers.
+- Latencia y throughput: 22,0 ms por consulta (p50) en modo packed y 7,83 ms en modo fp32 sobre M4 Pro con 4 hilos; 5,745 ms por elemento en lotes de 32 documentos (packed) y 4,794 ms (fp32).
+- Para mantener el comportamiento antiguo hay que fijar la revision fp16-compat (descarga de 46,2 MB, calidad identica).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | NDCG@10 (SKILLRET test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SKILLRET-Edge-22M-int4 | 22,7 M | 512 | 75,14 | Apache 2.0 | Hugging Face |
-| SKILLRET-Edge-22M (fp16) | 22,7 M | 512 | 75,26 | Apache 2.0 | Hugging Face |
-| SKILLRET-Embedding-0.6B (docente) | 0,6 B | no disponible | 78,48 | no disponible | Hugging Face |
-| base sin entrenar (referencia interna) | 22,7 M | 512 | 50,07 | no disponible | no disponible |
+| SKILLRET-Edge-22M-int4 | 22,7 M | 256 tokens en evaluacion (512 anunciados) | NDCG@10 75,14; 17,8 MB de descarga | Apache 2.0 | Hugging Face, requiere trust_remote_code |
+| SKILLRET-Edge-22M (base, fp16) | 22,7 M | 256 tokens en evaluacion | NDCG@10 75,26; 45,4 MB en disco | Apache 2.0 | Hugging Face (revision fp16-compat) |
+| SKILLRET-Embedding-0.6B (docente) | no disponible | no disponible | NDCG@10 78,48; 1191,6 MB en disco | no disponible | Hugging Face |
+| Otros bi-encoders BERT de ~22 M para recuperacion | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de comparaciones con modelos de recuperación de terceros (por ejemplo, familias de embeddings generalistas); por tanto, la comparativa se limita a las variantes de la propia familia SKILLRET.
+La comparativa con modelos externos de la misma categoria no esta respaldada por datos de benchmark en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; las consultas en otros idiomas degradarán la calidad de recuperación.
-- Ventana de contexto de 512 tokens, insuficiente para descripciones de habilidades o consultas muy largas.
-- Es un modelo de embeddings, no generativo: no produce texto, no razona y no ejecuta llamadas a herramientas por sí mismo.
-- El rendimiento está medido en un dominio específico (catálogo de habilidades de ThakiCloud); la generalización a otros catálogos no está documentada.
-- La ruta safetensors ejecuta aritmética fp32, no kernels enteros; las ganancias de velocidad de la cuantización int4 solo se materializan si se implementan kernels INT a partir del payload empaquetado, algo no medido por el autor.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos en el ranking cuando las descripciones de habilidades son ambiguas o muy similares entre sí.
-- Es imprescindible usar el mismo prefijo de consulta en entrenamiento y evaluación; la model card advierte explícitamente de que codificar consultas con prefijo de instrucción altera los resultados (las consultas deben codificarse sin prefijo, según query_prefix.json).
-- La model card incluye correcciones de septiembre y noviembre de 2026 sobre métricas y tamaños publicados anteriormente; conviene citar siempre la versión actual de la tarjeta.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda conservar los avisos de atribución y verificar la licencia del modelo docente base.
+- Modelo no generativo: solo produce embeddings; no responde preguntas ni ejecuta tareas, su utilidad depende de un sistema de recuperacion externo.
+- Solo ingles: el tag de idioma del repositorio es en y no se documenta soporte multilingue.
+- Contrato de longitud de entrada: la evaluacion usa max_length=256 con truncation=True, aunque tokenizer_config.json anuncie 512; no aplicar este truncado altera los embeddings de entradas largas.
+- Ruptura de compatibilidad: desde diciembre de 2026 la raiz solo contiene pesos empaquetados; sin trust_remote_code=True la carga lanza ModuleNotFoundError y AutoModel.from_pretrained lanza OSError. Para el comportamiento anterior hay que fijar la revision fp16-compat.
+- Codigo con dependencia de modulo custom (custom_code): supone ejecutar codigo del autor al cargar el modelo, lo que exige confianza en el repositorio en entornos de produccion.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero la seleccion de habilidades puede fallar si las descripciones del catalogo estan mal redactadas o fuera de dominio; el NDCG@10 de 75,14 implica un margen de error en la ordenacion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales.
+- El pico de RSS medido (774,7 MB) es notablemente mayor que el peso del modelo, por la inicializacion del runtime de PyTorch; en entornos con memoria muy ajustada debe considerarse ese pico, no los 17 MB de pesos.
+- Las cifras de latencia proceden de una unica configuracion de hardware (Apple M4 Pro, 4 hilos) y no hay mediciones publicadas en x86 ni en GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ThakiCloud/SKILLRET-Edge-22M-int4
 - Modelo base: https://huggingface.co/ThakiCloud/SKILLRET-Edge-22M
-- Blog de ingeniería (inglés): https://thakicloud.com/tech-blog/en/llmops/skillret-small-family-cpu-skill-retrieval/
-- Blog de ingeniería (coreano): https://thakicloud.com/tech-blog/ko/llmops/skillret-small-family-cpu-skill-retrieval/
+- Modelo docente: https://huggingface.co/ThakiCloud/SKILLRET-Embedding-0.6B
 - Dataset: https://huggingface.co/datasets/ThakiCloud/SKILLRET
-- Paper de referencia (arXiv 2605.05726): https://arxiv.org/abs/2605.05726
-- Paper de referencia (arXiv 2609.16391): https://arxiv.org/abs/2609.16391
+- Blog tecnico (ingles): https://thakicloud.com/tech-blog/en/llmops/skillret-small-family-cpu-skill-retrieval/
+- Blog tecnico (coreano): https://thakicloud.com/tech-blog/ko/llmops/skillret-small-family-cpu-skill-retrieval/
+- Articulos referenciados: arXiv 2605.05726 y arXiv 2609.16391 (sin URL directa en la informacion disponible)

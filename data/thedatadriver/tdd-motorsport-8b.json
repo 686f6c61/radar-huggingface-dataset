@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "id": "Thedatadriver/tdd-motorsport-8b",
+  "slug": "thedatadriver-tdd-motorsport-8b",
+  "author": "Thedatadriver",
+  "url": "https://huggingface.co/Thedatadriver/tdd-motorsport-8b",
+  "created_at": "2026-12-26T11:47:43.000Z",
+  "updated_at": "2026-12-26T11:50:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "motorsport",
+    "formula-1",
+    "f1",
+    "f2",
+    "wec",
+    "imsa",
+    "fia-regulations",
+    "strategy",
+    "telemetry",
+    "tool-calling",
+    "mcp",
+    "sql",
+    "qwen3",
+    "ollama",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:finetune:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 5027791776,
+  "storage_human": "5.0 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "Overall Pass Rate",
+      "value": 91
+    },
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "MCP Tool Calling",
+      "value": 100
+    },
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "Strict Refusal",
+      "value": 93.3
+    },
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "BigQuery SQL",
+      "value": 90
+    },
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "FIA Regulations",
+      "value": 90
+    },
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "Strategy Physics",
+      "value": 90
+    },
+    {
+      "task": "Motorsport Engineering & Tool Calling",
+      "dataset": "TDD-Motorsport-Bench v1.0 (100 locked cases)",
+      "metric": "Telemetry & Data",
+      "value": 80
+    }
+  ],
+  "sources": []
+}

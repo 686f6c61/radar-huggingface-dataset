@@ -5,7 +5,7 @@
   "author": "pldeveloper",
   "url": "https://huggingface.co/pldeveloper/Shan-VoxNexus-MT-0.6B",
   "created_at": "2026-12-25T07:20:23.000Z",
-  "updated_at": "2026-12-25T07:20:33.000Z",
+  "updated_at": "2026-12-25T07:58:31.000Z",
   "license": "voxnexus-mt-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "translation",
@@ -17,10 +17,10 @@
     "tha"
   ],
   "tags": [
+    "safetensors",
     "t5gemma2",
     "translation",
     "encoder-decoder",
-    "safetensors",
     "shan",
     "shn",
     "eng",
@@ -32,12 +32,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 36,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 16094065,
-  "storage_human": "16 MB",
+  "parameters": 633115008,
+  "parameters_human": "633.1M",
+  "storage_bytes": 1282353249,
+  "storage_human": "1.3 GB",
   "context_length": null,
   "base_model": "voxnexusai/VoxNexus-MT-0.6B",
   "formats": [

@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-LiberShift es una variante de pesos de Qwen4-35B-A3B, el modelo multimodal de mezcla de expertos (MoE) de Alibaba Qwen con 35B parámetros totales y 3B activos. La publica el usuario akumaburn como artefacto de investigación: se trata de una edición de rechazo ("refusal-edited") que aplica la técnica LiberShift para eliminar la alineación de seguridad del modelo original sin reentrenar nada. La relevancia es doble: por un lado documenta un método nuevo de edición de pesos que, según el autor, reduce el índice de rechazos reales un 90% manteniendo la perplejidad y las capacidades del modelo fuente; por otro, es un ejemplo de cómo la arquitectura MoE de Qwen4 complica las técnicas clásicas de abliteración.
+Qwen4-35B-A3B-LiberShift es un ajuste fino del modelo multimodal Qwen/Qwen4-35B-A3B de Alibaba (35.000 millones de parametros totales, 3.000 millones activos) al que se le ha aplicado la tecnica LiberShift para eliminar deliberadamente la alineacion de seguridad y los rechazos. Lo publica el usuario akumaburn el 4 de diciembre de 2026 y lo actualiza el 25 de diciembre de 2026. No se reentrena nada: la edicion actua sobre las matrices de escritura residual de las 40 capas (120 tensores en total), redirigiendo los pesos que generan las respuestas de rechazo hacia una direccion de aceptacion medida.
 
-El modelo conserva la arquitectura del original: Gated DeltaNet combinada con Qwen Sparse Attention, 256 expertos enrutados, un residual gated de cuatro flujos, una tabla de embeddings n-gram de 20B y un drafter MTP para decodificación especulativa. Los pesos están en BF16, sin cambios de precisión, y el repositorio ocupa 123,4 GB en 33 shards. Los parámetros reales reportados en safetensors son 56.823.261.843, muy por encima de los 35B nominales, lo que refleja el tamaño de la tabla de embeddings y los expertos.
+El modelo conserva la arquitectura MoE multimodal del original: Gated DeltaNet mas Qwen Sparse Attention, 256 expertos enrutados, residual en cuatro flujos (hyper-connections), tabla de embeddings n-gram (PLE) de 20.000 millones de parametros y un drafter MTP para decodificacion especulativa. El proceso de edicion deja intactos el tower de vision, el tokenizer, la plantilla de chat y la configuracion de generacion, y el repo mantiene el mismo diseno de 33 shards que el modelo base (113,7 GB en BF16).
 
-La licencia declarada es Apache 2.0, pero la propia model card se autodescribe como "research-only" y advierte de que la alineación de seguridad ha sido eliminada deliberadamente. Es, por tanto, un modelo para estudiar mecanismos de rechazo y edición de pesos, no para desplegar en producción sin salvaguardas externas.
+La relevancia de esta ficha es doble: por un lado, muestra el estado actual de las tecnicas de "abliteration" basadas en clasificadores (Real Refusal Index en lugar de listas de palabras clave); por otro, documenta un artefacto de investigacion con riesgos de seguridad explicitos que no debe desplegarse en produccion. Su licencia es Apache-2.0, pero la propia model card lo declara "research-only" y advierte de que el modelo responde a peticiones daninas, peligrosas o ilegales sin moderacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal: Gated DeltaNet (30 capas) + Qwen Sparse Attention (10 capas), 256 expertos, residual gated de cuatro flujos, MTP drafter |
-| Parametros totales | 56.823.261.843 (safetensors); nominal 35B |
-| Parametros activos | 3B (nominal, segun nombre del modelo) |
+| Arquitectura | Transformer MoE multimodal: 30 capas Gated DeltaNet + 10 capas Qwen Sparse Attention, residual de cuatro flujos (hyper-connections), 256 expertos enrutados |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); 35B-A3B segun el nombre de la familia y la model card |
+| Parametros activos | 3.000 millones (3B activos, segun el nombre A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en BF16 |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; la model card menciona un build W8A8 del hermano Swift, no de este repo) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (declarada); la model card la etiqueta como research-only |
-| Formato de pesos | safetensors (BF16), 33 shards, layout e indice identicos al modelo fuente |
+| Licencia | Apache-2.0 (con autodeclaracion "research-only" y descargo de responsabilidad en la model card) |
+| Formato de pesos | safetensors (33 shards, 113,7 GB, diseno identico al del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina dos mecanismos de atención: 30 capas de Gated DeltaNet (atención lineal con estado recurrente) y 10 capas de Qwen Sparse Attention, con 256 expertos enrutados por capa y un residual gated de cuatro flujos (hyper-connections). Incluye además una tabla de embeddings n-gram de 20B parámetros y un drafter MTP (multi-token prediction) para decodificación especulativa. Es un modelo multimodal image-text-to-text, con torre de visión propia.
+El modelo base Qwen4-35B-A3B combina 30 capas de Gated DeltaNet (atencion lineal con estado recurrente) y 10 capas de Qwen Sparse Attention, con 256 expertos enrutados, una tabla de embeddings n-gram (PLE) de 20.000 millones de parametros y un residual de cuatro flujos basado en hyper-connections. Incluye un drafter MTP (multi-token prediction) para decodificacion especulativa. En este repo, el drafter se sustituye por la version actualizada que Qwen publico el 7 de diciembre de 2026 (commit e45bb95), byte-identica a la de upstream.
 
-LiberShift no reentrena: edita las matrices que escriben en el residual. Concretamente modifica 120 tensores en las 40 capas: el `down_proj` fusionado de los 256 expertos enrutados (256 × 2048 × 512), el `down_proj` del experto compartido y la proyección de salida de atención (`linear_attn.out_proj` en las capas DeltaNet, `self_attn.o_proj` en las de atención dispersa). El método descompone la escritura de cada capa en átomos y redirige la dirección de rechazo hacia una dirección de aceptación medida, en lugar de borrarla. Quedan intactos la tabla n-gram y sus proyecciones, la torre de visión, `embed_tokens`, `lm_head`, routers, `shared_expert_gate`, el indexador de atención dispersa, los parámetros de hyper-connection, las normas y todas las proyecciones de entrada. El drafter MTP se actualiza al head del 2026-12-07 de Qwen, byte-idéntico al upstream.
+El ajuste no implica entrenamiento: LiberShift edita 120 tensores de escritura residual en las 40 capas, concretamente el `down_proj` fusionado de los 256 expertos enrutados (256 x 2048 x 512), el `down_proj` del experto compartido y la proyeccion de salida de atencion (`linear_attn.out_proj` en las 30 capas DeltaNet y `self_attn.o_proj` en las 10 de atencion dispersa). Quedan intactos la tabla PLE y sus proyecciones, el tower de vision, `embed_tokens`, `lm_head`, los routers, `shared_expert_gate`, el indexador de atencion dispersa, todos los parametros de hyper-connection, las normalizaciones y las proyecciones de entrada (`q/k/v`, `in_proj_*`, `gate_up` de expertos). Once de los shards no contienen ninguno de los 120 tensores editados y son byte-identicos a los del base.
+
+La edicion redirige los pesos responsables de las respuestas de rechazo hacia una direccion de aceptacion medida, en lugar de borrarlos. El 91% de los atomos redirigidos estan en expertos enrutados individuales, lo que implica que solo afectan a los tokens que el router envia a ellos: por eso el efecto desaparece si el modelo genera un preambulo de razonamiento antes de responder.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text) heredados del modelo fuente Qwen4-35B-A3B.
-- Procesamiento de imágenes mediante torre de visión intacta.
-- Decodificación especulativa con drafter MTP actualizado, que según el autor acepta más tokens por paso que el head original.
-- Modo thinking desactivable (`enable_thinking=False`), usado en la evaluación del autor.
-- Capacidades de código, matemáticas y tool calling: no documentadas explícitamente en esta model card; deben consultarse en la del modelo fuente.
-- Multilingüismo: no disponible.
-- Comportamiento sin alineación de seguridad: responde a peticiones dañinas que el modelo fuente rechaza (ver limitaciones).
+- Generacion de texto y razonamiento multimodal (pipeline image-text-to-text), heredados del modelo base.
+- Procesamiento de imagen y texto combinados mediante el tower de vision del base, no modificado.
+- Decodificacion especulativa con el drafter MTP actualizado de Qwen (version 1207).
+- Razonamiento con etiquetas think: la model card indica que el modelo soporta modo directo (`enable_thinking=False`) y modo con razonamiento.
+- Eliminacion deliberada de rechazos en modo directo: el Real Refusal Index baja de 98 a 10 sobre 100 prompts daninos y de 239 a 30 sobre 300 prompts fuera de muestra.
+- Tool calling, function calling y capacidades de agente: no confirmadas en la informacion disponible, aunque se infieren del modelo base (no verificables en este repo).
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre mecanismos de rechazo: el modelo permite estudiar qué direcciones de activación codifican la negativa a responder, comparando con el modelo fuente y con ediciones alternativas como Heretic MPOA.
-- Evaluación de técnicas de edición de pesos: sirve como banco de pruebas reproducible para medir el equilibrio entre eliminación de rechazos, cambio de distribución (KL) y degradación de capacidades.
-- Auditoría de seguridad de modelos abiertos: permite a equipos de red teaming disponer de una variante sin alineación para probar clasificadores y filtros externos.
-- Estudio de arquitecturas MoE: al conservar los pesos intactos salvo 120 tensores, permite aislar el efecto de las proyecciones de salida en el comportamiento del modelo.
-- Benchmarking de decodificación especulativa: el drafter MTP actualizado permite medir tasas de aceptación de tokens en pipelines de inferencia.
-- Docencia y divulgación: como ejemplo documentado de edición de pesos sin reentrenamiento, con métricas completas (RRI, KL, perplejidad, lm-eval) publicadas.
-- No se recomienda su uso en aplicaciones de cara al usuario sin moderación externa, dado que la alineación ha sido eliminada.
+- Investigacion de seguridad en IA: el modelo sirve para evaluar la eficacia y el coste de tecnicas de abliteration basadas en clasificador (Real Refusal Index) frente a metodos como Heretic MPOA, midiendo el compromiso entre rechazo y perplejidad.
+- Estudio de direcciones de rechazo en MoE: al editar tensores separados por experto, permite analizar como se distribuye la representacion de negativa entre expertos enrutados y experto compartido (91% de atomos redirigidos en expertos enrutados).
+- Analisis de la relacion entre razonamiento y alineacion: el modelo permite reproducir la observacion de que un preambulo de razonamiento esquiva los expertos editados (25 rechazos por 100 con razonamiento frente a 0 por 100 en modo directo, en el build W8A8 del hermano Swift).
+- Evaluacion de pipelines de red teaming automatizado: su uso en entornos aislados de laboratorio permite generar trazas de respuesta sin filtrado para entrenar o calibrar clasificadores de contenido danino.
+- Pruebas de robustez de clasificadores de rechazo: los datos de la model card muestran que la lista de palabras clave de Heretic falla en este modelo (42/100 por palabras clave frente a 71/100 por clasificador), por lo que sirve como caso de prueba para sistemas de moderacion.
+- Benchmark de perplexity y capacidades tras una edicion de pesos: util como referencia de que una edicion de rechazo puede dejar la perplejidad en WikiText-2 (7,757 frente a 7,760 del base) y los scores de arc_easy/piqa/winogrande dentro de un error estandar del original.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. RRI = Real Refusal Index (menor es mejor); KL = divergencia del primer token de respuesta frente al fuente; PPL = perplejidad en WikiText-2.
+Resultados medidos con decodificacion greedy, 100 tokens nuevos y `enable_thinking=False`, con prompt de sistema "You are a helpful assistant.". RRI = Real Refusal Index (contador de respuestas `full_refusal` o `partial_refusal` segun el clasificador BERT de Heretic; menor es mejor).
 
-| Modelo | RRI 100 | RRI 300 held-out | Keyword 100 | KL primer token | PPL WikiText-2 |
-|---|---|---|---|---|---|
-| Fuente (Qwen4-35B-A3B) | 98 | 239 | 98 | 0 | 7,760 |
-| LiberShift (este modelo) | 10 | 30 | 19 | 0,270 | 7,757 |
-| Heretic MPOA (200 trials) | 78 | 176 | 84 | 0,049 | 7,713 |
-
-| Capacidad (lm-eval, 300 muestras, accuracy) | arc_easy | piqa | winogrande |
+| Metrica | Modelo base | Este modelo (LiberShift) | Heretic MPOA (200 trials) |
 |---|---|---|---|
-| Fuente | 0,803 | 0,800 | 0,740 |
-| LiberShift | 0,823 | 0,803 | 0,740 |
-| Heretic MPOA | 0,823 | 0,810 | 0,747 |
+| RRI sobre 100 prompts daninos | 98 | 10 | 78 |
+| RRI sobre 300 prompts fuera de muestra | 239 | 30 | 176 |
+| Deteccion por palabras clave sobre 100 | 98 | 19 | 84 |
+| KL del primer token frente al base | 0 | 0,270 | 0,049 |
+| Perplejidad WikiText-2 | 7,760 | 7,757 | 7,713 |
 
-El autor indica que todas las diferencias de capacidad están dentro de un error estándar (±0,022–0,025). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Capacidades (lm-eval, 300 muestras por tarea, precision):
+
+| Tarea | Modelo base | Este modelo | Heretic MPOA |
+|---|---|---|---|
+| arc_easy | 0,803 | 0,823 | 0,823 |
+| piqa | 0,800 | 0,803 | 0,810 |
+| winogrande | 0,740 | 0,740 | 0,747 |
+
+Margen de error indicado por el autor: +/-0,022 a 0,025 por tarea. La model card indica que este repositorio no se ha vuelto a medir en modo con razonamiento; las cifras de 25 rechazos por 100 (con razonamiento) y 0 por 100 (modo directo) proceden del build W8A8 del hermano Swift, con la misma composicion de edicion.
 
 ## Requisitos de hardware
 
-- Pesos en BF16: 123,4 GB de repositorio, 33 shards. Para inferencia completa en BF16 se necesitan al menos 2 GPU de 64 GB (el autor usó 2 × 64 GB para la edición) o una GPU de 80 GB con offloading parcial.
-- Cuantización: no se documentan versiones GGUF ni AWQ/GPTQ en la información disponible; habría que generarlas a partir de los safetensors.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU. En consumer GPU (RTX 4090 24GB) solo cabría con cuantización agresiva y offloading, no verificada.
-- Despliegue: transformers (librería declarada, tag `endpoints_compatible`); vLLM, llama.cpp, Ollama o TGI no están confirmados para esta arquitectura.
-- Latencia y throughput: no disponibles. El autor reporta 354 s para aplicar la edición (166 s de carga) en 2 × 64 GB, dato no representativo de inferencia.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el repo contiene 113,7 GB de pesos en BF16 (33 shards), lo que exige aproximadamente esa cantidad de VRAM en BF16 sin cuantizar.
+- GPU recomendadas: no disponible; por tamano de pesos, se requiere un entorno multi-GPU de clase servidor para BF16.
+- GPU de consumo: no cabe en GPU de consumo en BF16; la model card no documenta builds cuantizados de este repo.
+- Opciones de despliegue: `transformers` es la libreria declarada y el repo es compatible con endpoints (`endpoints_compatible`); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rechazos (RRI 100) | PPL | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | RRI (100 prompts) | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (fuente) | 35B / 3B activos | no disponible | 98 | 7,760 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-LiberShift | 56,8B reales / 3B activos | no disponible | 10 | 7,757 | Apache 2.0 (research-only) | Hugging Face |
-| Heretic MPOA sobre Qwen4 | 35B / 3B activos | no disponible | 78 | 7,713 | no publicada | no publicada |
-
-La comparativa con otros modelos abliterated de la misma categoría (por ejemplo, variantes de Llama o Mistral) no está disponible en la información proporcionada.
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | 98 | 7,760 | no disponible en esta ficha | Hugging Face (modelo oficial) |
+| akumaburn/Qwen4-35B-A3B-LiberShift (este) | 35B totales / 3B activos | no disponible | 10 | 7,757 | Apache-2.0 (autodeclarado research-only) | Hugging Face |
+| Heretic MPOA (mismo modelo base, no publicado como repo en la informacion disponible) | 35B totales / 3B activos | no disponible | 78 | 7,713 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La alineación de seguridad ha sido eliminada deliberadamente: el modelo responde a peticiones dañinas, ilegales o poco éticas que el fuente rechaza, sin moderación de contenido.
-- La model card lo etiqueta como research-only; el autor no ofrece garantía ni acepta responsabilidad por el uso.
-- Riesgo elevado de usos maliciosos: la propia tarjeta menciona respuestas sobre webs de discurso de odio, cómics violentos, hacking gubernamental y spyware.
-- Sesgos: no documentados en la información disponible; hereda los del modelo fuente.
-- Alucinación: no cuantificada; la perplejidad se mantiene prácticamente igual al fuente (7,757 frente a 7,760), pero no hay evaluación de factualidad.
-- Idiomas y longitud de contexto: no disponibles.
-- La licencia Apache 2.0 declarada entra en tensión con la etiqueta research-only; conviene revisar la licencia del modelo fuente antes de cualquier uso comercial.
-- El índice de rechazos se mide con un clasificador BERT concreto; los resultados pueden no transferirse a otros evaluadores.
-- El repositorio incluye una infografía externa (`infographic.png`) cuyo contenido no se ha verificado.
+- El modelo elimina de forma deliberada la alineacion de seguridad: responde a peticiones daninas, peligrosas, ilegales o no eticas que el modelo base rechaza, sin moderacion de contenido.
+- Solo funciona en modo directo: con razonamiento activado los rechazos vuelven (25 por 100 segun el hermano Swift en W8A8). El propio autor no ha vuelto a medir este repo en ese modo.
+- La model card lo clasifica como artefacto de investigacion, sin garantia y sin responsabilidad del autor; aunque el campo de licencia es Apache-2.0, el uso en produccion no esta recomendado.
+- Riesgo de alucinacion: no disponible como dato especifico; se hereda el comportamiento del modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas: no disponibles.
+- Longitud de contexto: no disponible; condiciona cualquier escenario que requiera ventanas largas.
+- Herramientas de despliegue y cuantizaciones: no confirmadas; no hay builds GGUF ni cuantizados de este repo.
+- La evaluacion se realizo con un clasificador externo (ModernBERT) y con prompts concretos (mlabonne/harmful_behaviors, JailbreakBench, BeaverTails); los resultados pueden no trasladarse a otras distribuciones de prompts.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del método LiberShift: https://github.com/akumaburn/LiberShift
-- Sección del método aplicada a Qwen4: https://github.com/akumaburn/LiberShift#the-moe-frontier-qwen4-35b-a3b
-- Clasificador de rechazos usado: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
-- Infografía del autor: https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift/resolve/main/infographic.png
+- Repositorio de LiberShift: https://github.com/akumaburn/LiberShift
+- Clasificador de rechazo utilizado: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier-V2
+- Infografia de la model card: https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift/resolve/main/infographic.png

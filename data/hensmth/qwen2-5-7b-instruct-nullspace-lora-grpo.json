@@ -5,7 +5,7 @@
   "author": "hensmth",
   "url": "https://huggingface.co/hensmth/Qwen2.5-7B-Instruct-NullSpace-LoRA-GRPO",
   "created_at": "2026-12-24T19:24:56.000Z",
-  "updated_at": "2026-12-24T19:25:53.000Z",
+  "updated_at": "2026-12-26T05:33:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

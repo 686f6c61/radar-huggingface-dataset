@@ -2,50 +2,64 @@
 
 ## Resumen
 
-Qwen3.8-27B-ROCm-FAQ-v3 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.8-27B, publicado por el usuario katangllama en Hugging Face. El modelo está orientado a tareas de pregunta-respuesta (FAQ) sobre ROCm, la plataforma de computación GPU de AMD, y se distribuye con soporte declarado para generación de texto e imagen-texto (pipeline image-text-to-text), así como formatos safetensors y GGUF para su uso con transformers y llama.cpp.
+Qwen3.8-27B-ROCm-FAQ-v3 es un ajuste fino (fine-tune) publicado por el usuario katangllama sobre el modelo base Qwen/Qwen3.8-27B. La nomenclatura y las etiquetas indican una especialización en preguntas frecuentes (FAQ) y generación aumentada por recuperación (RAG) orientada al ecosistema ROCm de AMD, con soporte declarado para image-text-to-text, por lo que el pipeline del repositorio es multimodal.
 
-El modelo se publica bajo licencia Apache 2.0, con acceso restringido (gated) en Hugging Face, lo que obliga a aceptar las condiciones de uso antes de descargarlo. Su relevancia radica en que combina un modelo base de 27B parámetros de la familia Qwen con un ajuste especializado en documentación técnica de ROCm, un nicho con poca cobertura en modelos open source, y ofrece compatibilidad con el ecosistema de inferencia local (llama.cpp, transformers) y con endpoints compatibles.
+El modelo se distribuye en formato transformers con pesos safetensors y también en GGUF para llama.cpp, con licencia Apache 2.0 y acceso restringido (gated) en Hugging Face. Está etiquetado para los idiomas chino (zh) e inglés (en), y declara compatibilidad con endpoints. El repositorio ocupa 72,4 GB, lo que sugiere pesos sin cuantizar junto a variantes cuantizadas adicionales.
 
-No se dispone de información detallada sobre la arquitectura interna, el proceso de entrenamiento ni resultados de benchmarks en la información proporcionada; los datos que figuran a continuación se limitan a los metadatos de la model card y del repositorio.
+Su relevancia es acotada pero concreta: es un experimento de especialización vertical sobre un modelo base relativamente grande, empaquetado para despliegue en GPUs AMD mediante ROCm y para inferencia local con llama.cpp. No obstante, el repositorio tiene un volumen de uso mínimo (5 descargas, 1 like) y no incluye documentación técnica detallada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag qwen3_5 sugiere familia Qwen3.5, sin detalle de arquitectura) |
-| Parametros totales | no disponible (el ID indica 27B, dato no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos GGUF, sin detalle de cuantizaciones) |
-| Idiomas soportados | zh (chino), en (inglés) |
-| Licencia | apache-2.0 |
+| Arquitectura | No disponible (el nombre indica Qwen3.8-27B; el tag de familia es `qwen3_5`, sin detalle de arquitectura) |
+| Parametros totales | No disponible (el identificador sugiere 27B; no verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (según el tag `gguf` y la nomenclatura; variantes concretas no disponibles) |
+| Idiomas soportados | Chino (zh), inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
+
+| Otro parametro | Valor |
+|---|---|
+| Modelo base | Qwen/Qwen3.8-27B |
+| Tipo de ajuste | finetune |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Tamano del repositorio | 72,4 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Descargas | 5 |
+| Likes | 1 |
+| Fecha de creacion | 2026-12-23 |
+| Ultima actualizacion | 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la documentación disponible. Los metadatos indican que pertenece a la familia qwen3_5 y que deriva del modelo base Qwen/Qwen3.8-27B mediante un ajuste fino (tag base_model:finetune). El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada imagen y texto, aunque no se detalla el mecanismo de integración visual.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. El identificador y el campo `base_model` apuntan a Qwen/Qwen3.8-27B como punto de partida, y el tag de familia `qwen3_5` sugiere que el modelo base pertenece a la familia técnica Qwen3.5. Tampoco se documenta si el ajuste empleó SFT, DPO, RLHF u otro procedimiento, ni el número de tokens de entrenamiento o la composición del corpus.
 
-Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. El nombre del repositorio (ROCm-FAQ-v3) indica que el ajuste se ha orientado a preguntas frecuentes sobre ROCm, pero no se especifica el volumen ni la procedencia de los datos de ajuste. El tamaño del repositorio es de 72,4 GB, coherente con un modelo de gran tamaño en múltiples formatos de pesos.
+La especialización aparente (FAQ y RAG para ROCm) se infiere únicamente de la nomenclatura del repositorio y de los tags `rocm`, `amd`, `rag` y `llama.cpp`; no hay model card que describa el proceso. El pipeline `image-text-to-text` indica que el base y el ajuste conservan capacidad de entrada de imágenes junto con texto, pero se desconoce el mecanismo de codificación visual o si el ajuste afecta al adaptador multimodal.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag conversational).
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text), con capacidades multimodales declaradas pero no detalladas.
-- Pregunta-respuesta especializada en ROCm y documentación técnica de AMD (según el nombre y los tags rocm, amd, rag).
-- Soporte de integración con pipelines RAG (tag rag).
-- Compatibilidad con llama.cpp y con endpoints compatibles (tags llama.cpp, endpoints_compatible).
-- Capacidades multilingües limitadas a chino e inglés (tags zh, en).
-- No se documenta soporte explícito de tool calling, function calling, agentes o modo de razonamiento extendido.
+- Generación de texto conversacional en chino e inglés.
+- Entrada multimodal image-text-to-text según el pipeline declarado (sin detalle de granularidad ni de tareas de visión soportadas).
+- Orientación a preguntas frecuentes y a flujos de recuperación aumentada (tags `rag`, `faq` en la nomenclatura).
+- Compatibilidad declarada con endpoints.
+- Compatibilidad con llama.cpp y GGUF para ejecución local.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso o modo de pensamiento: no disponible (no se documenta si conserva etiquetas think heredadas del modelo base).
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de documentación de ROCm: el modelo puede responder preguntas frecuentes sobre instalación, configuración y uso de ROCm en GPUs AMD, aprovechando el ajuste específico sobre este dominio.
-- Integración en pipelines RAG: al estar etiquetado con rag, puede combinarse con un sistema de recuperación documental para responder consultas técnicas con contexto recuperado de la documentación oficial de ROCm.
-- Atención al cliente técnica para usuarios de AMD: conversaciones multi-turno en inglés o chino sobre problemas de compatibilidad, drivers y entornos de ejecución en GPUs AMD.
-- Generación de guías y tutoriales: redacción de pasos de instalación y ejemplos de configuración de ROCm a partir de consultas del usuario.
-- Despliegue local con llama.cpp: al distribuir pesos GGUF, puede ejecutarse en entornos locales para consultas técnicas sin depender de servicios en la nube.
-- Análisis de capturas o diagramas técnicos: gracias al pipeline image-text-to-text, puede recibir imágenes (por ejemplo, mensajes de error o diagramas de configuración) junto con texto para asistir en la resolución de problemas.
-- Base para ajustes adicionales: al estar bajo licencia Apache 2.0 y derivar de un modelo base abierto, puede servir como punto de partida para fine-tunes en otros dominios técnicos.
+- **Asistente de FAQ sobre ROCm para desarrollo**: un servidor de preguntas y respuestas que responde consultas sobre instalación, compatibilidad de GPUs AMD y configuración de entornos ROCm, con contexto recuperado por RAG y generación en inglés o chino.
+- **Chat de soporte técnico de un blog o comunidad de desarrolladores**: uso del modelo como backend de un chat multi-turno en plataformas con API compatible con OpenAI, aprovechando la etiqueta `endpoints_compatible` para integrarlo sin adaptadores.
+- **Generación de respuestas sobre documentación técnica propia**: integración en un pipeline RAG donde los documentos internos (guías, release notes, manuales) se recuperan y el modelo redacta respuestas coherentes.
+- **Despliegue local en estaciones de trabajo con GPU AMD**: ejecución mediante llama.cpp con pesos GGUF en equipos con tarjetas Radeon o Instinct bajo ROCm, evitando dependencias de CUDA.
+- **Evaluación y triaje de consultas con imagen**: al tratarse de un modelo image-text-to-text, puede recibir capturas de pantalla de errores o de interfaces para acompañar una consulta de soporte.
+- **Prototipado de asistentes bilingües zh/en**: útil para equipos que atienden comunidades chinas e internacionales en paralelo, dado el soporte de ambos idiomas en los tags.
+- **Generación de borradores de artículos de base de conocimiento**: el modelo puede reescribir y expandir preguntas resueltas por el equipo para publicar entradas de FAQ revisadas posteriormente por humanos.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +67,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (72,4 GB) incluye múltiples formatos de pesos y no permite inferir de forma fiable el requisito de VRAM para una cuantización concreta.
-- GPU recomendadas: no disponible. El ajuste está orientado a ROCm (AMD), pero no se especifican modelos de GPU concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: transformers (librería declarada), llama.cpp (tag explícito) y endpoints compatibles (tag endpoints_compatible). No se documenta soporte de vLLM, TGI u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible oficialmente. Con aproximadamente 27B de parámetros sugeridos por el nombre, un cálculo orientativo en cargas cuantizadas sitúa el consumo en el rango de decenas de GB en FP16/BF16 y notoriamente inferior en cuantizaciones de 4 bits en GGUF; estos valores no están confirmados por el autor.
+- GPUs recomendadas: no disponible. Los tags (`rocm`, `amd`) apuntan a tarjetas AMD con soporte ROCm (Radeon o Instinct), pero no se especifican modelos.
+- Cabeza en GPU de consumo: no disponible; depende de las cuantizaciones GGUF realmente incluidas, no listadas.
+- Opciones de despliegue: llama.cpp con GGUF, transformers, y endpoints compatibles según los tags. vLLM, Ollama o TGI no se mencionan en la información.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas de la misma categoría, ya que no hay información sobre arquitectura, contexto, benchmarks ni requisitos de hardware del modelo. Como referencia estructural, se indica el modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B-ROCm-FAQ-v3 | no disponible (ID indica 27B) | no disponible | apache-2.0 | gated en Hugging Face |
-| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| katangllama/Qwen3.8-27B-ROCm-FAQ-v3 | no disponible (nombre sugiere 27B) | no disponible | zh, en | Apache 2.0 | Fine-tune específico para FAQ/ROCm; acceso gated; 5 descargas |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | no disponible | no disponible | Modelo base declarado; su licencia y contexto no figuran en la información |
+| Otros modelos de 27B de la misma familia | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluado en la información proporcionada; al ser un ajuste sobre FAQ de ROCm, existe riesgo de respuestas incorrectas fuera del dominio de entrenamiento.
-- Limitaciones de idioma: solo se declaran chino e inglés; no hay soporte documentado de español.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- No se documentan detalles de cuantizaciones GGUF disponibles ni de la arquitectura, lo que dificulta planificar el despliegue en producción.
-- El pipeline declarado (image-text-to-text) no está respaldado por documentación sobre el codificador visual ni sobre el formato de entrada esperado.
-- No se ha verificado el recuento de parámetros ni el tamaño real de los pesos; el dato de 27B procede únicamente del nombre del modelo.
+- **Acceso restringido**: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargarlo, lo que condiciona cualquier uso automatizado.
+- **Documentación ausente**: no hay model card detallada, por lo que no se puede confirmar el proceso de ajuste, la composición del dataset ni las tareas de visión soportadas.
+- **Idiomas limitados**: solo chino e inglés según los tags; no se declara soporte para castellano, lo que limita su uso directo en aplicaciones en español.
+- **Riesgo de alucinación**: sin datos de evaluación ni de filtrado posterior al ajuste, no hay evidencia sobre la fiabilidad factual en dominios sensibles como comandos de instalación o configuración de GPU.
+- **Especialización estrecha**: el fine-tune está orientado a FAQ de ROCm; fuera de ese dominio es previsible que el rendimiento sea equivalente o inferior al del modelo base, sin datos que lo confirmen.
+- **Licencia**: Apache 2.0 sobre este repositorio, pero las condiciones del modelo base y del acceso gated deben verificarse antes de uso comercial.
+- **Repositorio sin tracción**: 5 descargas y 1 like significan que no existe evidencia comunitaria de estabilidad o calidad; no debería desplegarse en producción sin evaluación propia.
+- **Formato y tamaño**: 72,4 GB de repositorio con safetensors y GGUF indican requisitos de almacenamiento y anchos de banda importantes para descarga y carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/katangllama/Qwen3.8-27B-ROCm-FAQ-v3
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio en Hugging Face: https://huggingface.co/katangllama/Qwen3.8-27B-ROCm-FAQ-v3
+- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B
+- Documentación de ROCm (conocida): https://rocm.docs.amd.com/
+- Proyecto llama.cpp (conocido): https://github.com/ggml-org/llama.cpp

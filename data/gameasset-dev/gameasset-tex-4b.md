@@ -2,102 +2,109 @@
 
 ## Resumen
 
-GameAsset-Tex-4B es un adaptador LoRA de texturizado 3D multi-vista a 2K desarrollado por GameAsset.dev (Studie-Tech ApS) sobre el modelo de difusion `black-forest-labs/FLUX.2-klein-base-4B`. Su proposito es generar texturas de alta resolucion (hasta 1536 px por vista, con bake final a 2048x2048) para mallas 3D a partir de una referencia visual, orientado a la produccion de assets para videojuegos. El adaptador tiene rango 256 y cubre 80 pares de capas double+single del transformer de difusion.
+GameAsset-Tex-4B es un adaptador LoRA de texturización 3D multi-vista para mallas, desarrollado por GameAsset.dev (Studie-Tech ApS) sobre el modelo de difusión `black-forest-labs/FLUX.2-klein-base-4B`. El modelo toma una malla 3D y una referencia en PNG con transparencia, genera vistas multi-vista a 1536 px y produce un atlas de textura horneado de 2048x2048, orientado a la creación de assets de videojuego.
 
-El paquete incluye tres componentes adicionales: un decoder VAE de primer plano a 1536 px afinado sobre 8.000 tiles CC0 de albedo, una condicion vacia precomputada de `Qwen3-4B` que evita cargar el codificador de texto en memoria (ahorro de unos 8 GB de VRAM) y un workflow listo para arrastrar en ComfyUI. Todo el pipeline esta entrenado exclusivamente con componentes permisivos (Apache-2.0 y CC0-1.0), sin usar pesos del modelo 9B ni checkpoints no comerciales.
+El adaptador tiene rango 256 con 80 pares de capas (double y single block) y se distribuye en formato PEFT y como LoRA nativo de ComfyUI, junto con un decodificador VAE foreground CC0 de 1536 px y una condicional vacía precomputada de Qwen3-4B que evita cargar ese codificador (ahorro de ~8 GB de VRAM). El modelo base es un transformer de difusión de 4B de parámetros con contexto multimodal; el LoRA añade ~1,48 GB de pesos adicionales.
 
-Su relevancia practica reside en el coste: funciona en cualquier GPU NVIDIA con 12 GB o mas (series RTX 30, 40 y 50) en ComfyUI estandar, con un pico de 8,29 GB en `fp8_e4m3fn` y 11,90 GB en BF16. El repo pesa 3,1 GB y la licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
+Es relevante ahora porque permite ejecutar texturización 3D de calidad 2K en GPUs NVIDIA de 12 GB (8,29 GB de pico en `fp8_e4m3fn`, 11,90 GB en BF16), algo que habitualmente requiere GPUs de 24 GB o superiores, y porque emplea únicamente componentes con licencia permisiva (Apache-2.0 y CC0-1.0), lo que elimina las restricciones habituales de los modelos de texturización 3D comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer de difusion FLUX.2-klein-base-4B; rango 256, alpha 256, 80 pares de capas double+single |
-| Parametros totales | No disponible (adaptador LoRA de 1,48 GB; modelo base de 4B) |
+| Arquitectura | LoRA (PEFT) sobre transformer de difusión FLUX.2-klein-base-4B; rank 256, alpha 256, 80 pares de capas |
+| Parametros totales | Modelo base 4B; adaptador LoRA ~1,48 GB en safetensors (parametros efectivos del adaptador no disponibles) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | BF16 (pesos por defecto) y fp8_e4m3fn; kernels Triton FP8 opcionales |
-| Idiomas soportados | No disponible (condicionamiento vacio precomputado; no procesa texto libre) |
+| Longitud de contexto | No aplica / no disponible (modelo de difusión, no de texto) |
+| Tipos de cuantizacion | BF16 (`default`) y `fp8_e4m3fn`; kernels Triton FP8-TW opcionales para Blackwell |
+| Idiomas soportados | No disponible (modelo de imagen/3D; la condicional de texto usa Qwen3-4B) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LoRA PEFT y ComfyUI), .pt (decoder VAE y condicionamiento vacio), .json (workflow) |
+| Formato de pesos | safetensors (LoRA PEFT y ComfyUI), `.pt` (decodificador VAE y condicional vacía), JSON de workflow |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 256 (alpha 256) aplicado sobre 80 pares de capas double y single del transformer de difusion `FLUX.2-klein-base-4B`, con `hidden_size=3072`. El pipeline completo consta de: generacion multi-vista a 1536 px (10 vistas en los benchmarks), un decoder VAE de primer plano afinado sobre 8.000 tiles CC0 de 1536x1536 con funcion de perdida `L2 + 0.25*L1 + 0.5*border + 0.15*edge + 0.08*LPIPS`, y un bake final a 2048x2048 con el algoritmo `sharp_anchor_v2`. La condicion de texto se precomputa con `Qwen3-4B` en un tensor `empty_pos_4b.pt` de 15,7 MB, lo que elimina la necesidad de cargar el codificador de texto en inferencia.
+El modelo es un adaptador LoRA de rango 256 (`alpha=256`) aplicado sobre 80 pares de capas (bloques double y single) de `black-forest-labs/FLUX.2-klein-base-4B`, un transformer de difusión de 4B de parámetros. El pipeline es de tipo `image-to-3d`: recibe una malla 3D y una imagen de referencia con transparencia, genera 10 vistas a 1536 px mediante el decodificador VAE foreground incluido (`140` tensores en bf16, CC0), y hornea un atlas de 2048x2048 con el método `sharp_anchor_v2`. La condicional de texto se precomputa con Qwen3-4B y se distribuye como `empty_pos_4b.pt`, de modo que en inferencia no es necesario cargar dicho codificador.
 
-El entrenamiento se realizo sobre los 32 shards (43.869 objetos) del dataset CC0 `YiboZhang2001/G-buffer-TexVerse`, en dos etapas con DDP y FlashAttention cuDNN denso: primera etapa a 1024 px con 32.000 vistas, segunda a 1536 px con 9.600 vistas ponderadas por riqueza. Se aplico una perdida normalizada por vista con pesos por angulo (`F=0.70, L=1.30, Bk=1.40, R=1.30, Top=1.60, Bot=1.10`) y una perdida de borde basada en gradiente espacial 2D sobre `x1_hat`. No se emplearon pesos del modelo 9B ni destilacion de 9B. El repositorio incluye kernels Triton FP8 y entrenadores DDP bajo licencia MIT.
+El entrenamiento se realizó desde cero únicamente con componentes permisivos, sobre el dataset CC0-1.0 `YiboZhang2001/G-buffer-TexVerse`. La model card menciona la disponibilidad de documentación de entrenamiento y de resultados negativos en `docs/training.md` del repositorio GitHub, pero no detalla en la información disponible el número de tokens, la composición exacta del dataset, ni si se aplicaron fases de RLHF o DPO (no disponible). Tampoco se especifica en la información proporcionada el uso de decodificación especulativa ni mecanismos de atención lineal; el modelo incorpora kernels Triton FP8-TW y SageSLA como opción de aceleración en GPUs Blackwell.
 
 ## Capacidades
 
-- Texturizado 3D multi-vista a partir de una malla y una imagen de referencia transparente (pipeline `image-to-3d`).
-- Generacion de texturas a 1536 px por vista con bake final a 2048x2048.
-- Integracion nativa en ComfyUI mediante un workflow listo para arrastrar y un nodo `GameAssetTex4BEmptyConditioning`.
-- Compatibilidad con formato LoRA PEFT y formato LoRA nativo de ComfyUI (bit-exactos entre si).
-- Ejecucion local en GPU consumer de 12 GB o mas, con modo `fp8_e4m3fn` para reducir VRAM.
-- Aceleracion opcional con kernels Triton FP8-TW y SageSLA en arquitecturas Blackwell.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo de difusion de imagen condicionado.
+- Texturización 3D multi-vista de mallas: genera vistas consistentes a 1536 px a partir de una malla y una referencia PNG con transparencia.
+- Horneado de atlas de textura a 2048x2048 mediante `sharp_anchor_v2`.
+- Generación de assets de videojuego: el autor lo emplea para producir assets 3D para TheNinja-RPG.
+- Integración con ComfyUI mediante nodos personalizados (`GameAssetTex4BEmptyConditioning`) y parcheo automático de `UltraTex-ComfyUI-nodes` para `hidden_size=3072`.
+- Compatibilidad con formatos PEFT y LoRA nativo de ComfyUI (bit-exactos entre sí).
+- Condicional vacía precomputada para reducir el pico de VRAM (~8 GB de ahorro al evitar Qwen3-4B).
+- Inferencia local en GPUs NVIDIA de 12 GB o más (RTX 30, 40 y 50 series).
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Produccion de assets para videojuegos: generar texturas 2K para mallas de 45k triangulos (como el caso de benchmark `Crimson Kitsune Shinobi`) en menos de dos minutos en una RTX A6000, lo que permite iterar sobre variantes de personaje sin salir del estudio.
-- Prototipado rapido en estudios pequenos: con 12 GB de VRAM y `fp8_e4m3fn` se puede texturizar en una RTX 3060 o 4070, reduciendo la dependencia de granjas de render o servicios en la nube.
-- Integracion en pipelines de ComfyUI: el workflow incluido y el nodo personalizado permiten encadenar texturizado con otros nodos de postproceso (bake, normal maps, exportacion) sin escribir codigo.
-- Generacion de variantes de textura para un mismo mesh: al usar una referencia PNG transparente como condicion, se pueden producir multiples albedos coherentes con la misma malla para A/B testing artistico.
-- Entrenamiento y ajuste fino propio: el repositorio MIT incluye entrenadores DDP y scripts, por lo que un equipo puede reentrenar el LoRA sobre su propio dataset CC0 o propietario respetando la licencia Apache-2.0.
-- Despliegue en DGX Spark / GB10: con los kernels Triton FP8-TW y SageSLA el pipeline completo cabe en unos 13,8 GB y completa 10 vistas mas bake 2K en 44,3 s, adecuado para estaciones de trabajo locales de un solo equipo.
-- Investigacion en texturizado 3D: el modelo sirve como baseline reproducible (seed 42, malla y receta publicadas) para comparar tecnicas de difusion multi-vista frente a UltraTex 9B.
+- Producción de assets para videojuegos indie: el flujo ComfyUI incluido permite texturizar mallas de ~45k triángulos con un atlas 2K en GPUs de 12 GB, lo que hace viable un pipeline de assets dentro de un estudio pequeño sin GPUs de datacenter.
+- Prototipado rápido de personajes y props: a partir de una malla base y una referencia 2D, se obtiene una textura final en menos de dos minutos en una RTX 6000 Ada (78,7 s en BF16) o en ~50 s en una A100.
+- Integración en pipelines de CI/CD de contenido: el workflow JSON y los nodos de ComfyUI permiten automatizar la generación de texturas con semilla fija (`seed=42` en los ejemplos) para reproducibilidad entre builds.
+- Texturización por lotes en servidores con A100/H100: el modo BF16 ofrece 50,6 s totales por asset en A100-SXM4-80GB, adecuado para procesar catálogos completos de mallas.
+- Exploración interactiva y revisión de arte: el Space con visor 3D interactivo permite comparar el resultado del LoRA de 4B frente a UltraTex 9B sobre las mismas mallas y semilla.
+- Educación y experimentación con difusión aplicada a 3D: al ser Apache-2.0 y estar entrenado solo con datos CC0, es apto para cursos, trabajos académicos y publicación de resultados sin restricciones de licencia.
+- Despliegue en estaciones de trabajo con DGX Spark (GB10): con los kernels Triton FP8-TW y SageSLA se alcanzan 44,3 s por asset con ~13,8 GB de pico en el pipeline completo.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido sobre la malla `Crimson Kitsune Shinobi` (45k triangulos, `seed=42`, 10 vistas a 1536 px, bake 2048x2048 `sharp_anchor_v2`, `empty_pos_4b.pt`, `tiled_decode=false`):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es de lenguaje. Sí se publican mediciones de tiempo y VRAM por GPU sobre la malla `Crimson Kitsune Shinobi` (45k triángulos, 10 vistas a 1536 px, horneado 2048x2048, `empty_pos_4b.pt`, `tiled_decode=false`):
 
-| GPU | Arquitectura | Modo | View Gen | 2K Bake | Total | Peak VRAM |
+| GPU | Arquitectura | Modo | Generación de vistas | Horneado 2K | Total | VRAM pico |
 |---|---|---|---:|---:|---:|---:|
-| NVIDIA RTX A6000 | Ampere (SM 8.6) | ComfyUI BF16 | 86,2 s | 16,1 s | 102,3 s | 11,90 GB |
-| NVIDIA RTX A6000 | Ampere (SM 8.6) | ComfyUI fp8_e4m3fn | 122,9 s | 18,2 s | 141,1 s | 8,29 GB |
-| NVIDIA RTX 6000 Ada | Ada (SM 8.9) | ComfyUI BF16 | 71,1 s | 7,7 s | 78,7 s | 11,90 GB |
-| NVIDIA RTX 6000 Ada | Ada (SM 8.9) | ComfyUI fp8_e4m3fn | 85,4 s | 8,8 s | 94,2 s | 8,29 GB |
-| NVIDIA A100-SXM4-80GB | Ampere (SM 8.0) | ComfyUI BF16 | 44,8 s | 5,8 s | 50,6 s | 11,90 GB |
-| NVIDIA A100-SXM4-80GB | Ampere (SM 8.0) | ComfyUI fp8_e4m3fn | 63,1 s | 6,7 s | 69,8 s | 8,29 GB |
+| NVIDIA RTX A6000 | Ampere (SM 8.6) | BF16 | 86,2 s | 16,1 s | 102,3 s | 11,90 GB |
+| NVIDIA RTX A6000 | Ampere (SM 8.6) | fp8_e4m3fn | 122,9 s | 18,2 s | 141,1 s | 8,29 GB |
+| NVIDIA RTX 6000 Ada | Ada (SM 8.9) | BF16 | 71,1 s | 7,7 s | 78,7 s | 11,90 GB |
+| NVIDIA RTX 6000 Ada | Ada (SM 8.9) | fp8_e4m3fn | 85,4 s | 8,8 s | 94,2 s | 8,29 GB |
+| NVIDIA A100-SXM4-80GB | Ampere (SM 8.0) | BF16 | 44,8 s | 5,8 s | 50,6 s | 11,90 GB |
+| NVIDIA A100-SXM4-80GB | Ampere (SM 8.0) | fp8_e4m3fn | 63,1 s | 6,7 s | 69,8 s | 8,29 GB |
 | NVIDIA GB10 (DGX Spark) | Blackwell (SM 12.1) | Triton FP8-TW + SageSLA | 39,9 s | 4,4 s | 44,3 s | ~13,8 GB (pipeline completo) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje. La comparativa cualitativa frente a UltraTex 9B esta en la imagen `assets/showcase_grid.jpg` del repo y en `docs/benchmarks.md`.
+En esta tabla se observa que BF16 es 20-40 % más rápido que `fp8_e4m3fn` en ComfyUI estándar, pero consume 11,90 GB frente a 8,29 GB. El autor menciona una comparación completa entre las variantes de 9B y 4B en `docs/benchmarks.md` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,29 GB en `fp8_e4m3fn` y 11,90 GB en BF16 para el pipeline de generacion de vistas; unos 13,8 GB para el pipeline completo con kernels Triton FP8-TW y SageSLA en GB10.
-- GPU recomendadas: RTX A6000, RTX 6000 Ada, A100-SXM4-80GB y GB10 (DGX Spark) para produccion; cualquier RTX 30, 40 o 50 con 12 GB o mas para uso local.
-- Cabe en GPU consumer: si, en RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090 y equivalentes con 12 GB o mas, usando `fp8_e4m3fn` y `tiled_decode=true`.
-- Despliegue: ComfyUI estandar con el nodo personalizado `GameAsset-Tex-4B` y `UltraTex-ComfyUI-nodes`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
-- Latencia y throughput: entre 44,3 s (GB10 con kernels Triton) y 141,1 s (RTX A6000 en fp8) para 10 vistas mas bake 2K; el modo BF16 es entre un 20 % y un 40 % mas rapido que fp8 en ComfyUI estandar.
+- VRAM mínima: 12 GB con `weight_dtype=fp8_e4m3fn` (8,29 GB de pico) y `tiled_decode=true`.
+- VRAM recomendada: 16 GB o más con BF16 (`weight_dtype=default`), 11,90 GB de pico y un 20-40 % más rápido en ComfyUI estándar.
+- GPUs probadas: RTX A6000, RTX 6000 Ada, A100-SXM4-80GB y NVIDIA GB10 (DGX Spark).
+- GPUs de consumo compatibles: el autor indica funcionamiento en cualquier GPU NVIDIA de 12 GB o más, incluyendo series RTX 30, 40 y 50.
+- Opción de cuantización agresiva: kernels Triton FP8-TW y SageSLA opcionales para Blackwell (GB10).
+- Despliegue: ComfyUI con el pack de nodos personalizados `studie-tech/GameAsset-Tex-4B` y `UltraTex-ComfyUI-nodes`; el repositorio incluye workflow JSON listo para arrastrar. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de difusión).
+- Latencia: entre 44,3 s (GB10) y 141,1 s (A6000 en fp8) por asset en el escenario de benchmark; el horneado de 2K supone entre 4,4 s y 18,2 s del total.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (10 vistas + bake 2K) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolución | Licencia | Rendimiento / disponibilidad |
 |---|---|---|---|---|---|
-| GameAsset-Tex-4B | LoRA 1,48 GB sobre base 4B | No aplica | 44,3 s (GB10) a 141,1 s (A6000 fp8) | Apache-2.0 | Hugging Face + ComfyUI + codigo MIT |
-| UltraTex 9B | 9B | No aplica | Comparativa cualitativa en `showcase_grid.jpg`; tiempos no disponibles | No disponible | Nodo ComfyUI `UltraTex-ComfyUI-nodes` |
-| FLUX.2-klein-base-4B (sin LoRA) | 4B | No aplica | No disponible (modelo base de imagen, no texturizado 3D) | Apache-2.0 | Hugging Face |
-
-La comparativa cuantitativa frente a UltraTex 9B no esta publicada en la informacion disponible; el autor remite a `docs/benchmarks.md` para la comparacion completa 9B frente a 4B y a los resultados negativos del entrenamiento.
+| GameAsset-Tex-4B | LoRA sobre difusión 4B para texturización 3D | Base 4B + LoRA ~1,48 GB | 10 vistas a 1536 px, atlas 2K | Apache-2.0 | 44-141 s por asset; caben en 12 GB |
+| UltraTex 9B | Texturización 3D multi-vista (referencia del autor) | ~9B | Multivista (resolución no disponible) | No disponible en la información | Usado como referencia de comparación visual; tiempos no disponibles |
+| FLUX.2-klein-base-4B | Modelo base de difusión sin LoRA | 4B | No disponible | Apache-2.0 | Sin capacidades de texturización 3D sin adaptador |
+| YiboZhang2001/G-buffer-TexVerse | Dataset CC0 (no modelo) | No aplica | No aplica | CC0-1.0 | Usado para entrenamiento |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el dataset de entrenamiento es CC0 (`YiboZhang2001/G-buffer-TexVerse`) y no se documenta un analisis de sesgos.
-- Riesgo de alucinacion: no aplica en el sentido de texto, pero el modelo puede generar texturas inconsistentes entre vistas o artefactos en zonas no visibles de la malla; el bake `sharp_anchor_v2` mitiga pero no elimina este problema.
-- Limitaciones de contexto o idioma: no procesa texto libre; la condicion se precomputa con `Qwen3-4B` en `empty_pos_4b.pt`, por lo que no se puede condicionar con prompts textuales sin reentrenar o sustituir ese tensor.
-- Restricciones de licencia: Apache-2.0 en los pesos del LoRA y del decoder VAE; el codigo, nodos ComfyUI, kernels Triton y entrenadores estan bajo MIT. El modelo base `FLUX.2-klein-base-4B` y `Qwen3-4B` son Apache-2.0, por lo que el pipeline completo es comercialmente usable.
-- Caveats para produccion: el modo `fp8_e4m3fn` es entre un 20 % y un 40 % mas lento que BF16 en ComfyUI estandar; en GPUs de 12 GB es obligatorio usar `tiled_decode=true`; el nodo personalizado parchea `UltraTex-ComfyUI-nodes` para `hidden_size=3072`, lo que puede romper si esa libreria cambia de version; el repo tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es practicamente nula.
-- El modelo no incluye pesos del 9B ni destilacion de 9B, por lo que la calidad frente a UltraTex 9B no esta garantizada mas alla de la comparativa visual publicada.
+- El modelo es un adaptador LoRA: sin el modelo base `black-forest-labs/FLUX.2-klein-base-4B` y el VAE `flux2-vae.safetensors` no es funcional.
+- El rendimiento en GPUs de 12 GB obliga a `fp8_e4m3fn` y `tiled_decode=true`, lo que penaliza la latencia (el caso A6000 pasa de 102,3 s a 141,1 s).
+- Dependencia de ComfyUI y de un pack de nodos personalizados que parchea `UltraTex-ComfyUI-nodes`; cambios en esos nodos pueden romper el workflow.
+- Los datos de calidad se presentan como comparaciones visuales y tiempos de ejecución; no hay métricas cuantitativas publicadas de fidelidad de textura (PSNR, LPIPS, CLIP score) ni evaluación perceptual formal.
+- No se especifican restricciones de idioma ni sesgos del modelo base de difusión; el modelo hereda los sesgos y riesgos de alucinación visual de FLUX.2-klein-base-4B, que no están documentados en la información disponible.
+- Los resultados se han medido con una única malla y semilla (`seed=42`, `Crimson Kitsune Shinobi`); no hay evidencia publicada de generalización a otros estilos o geometrías complejas.
+- El aviso de licencia Apache-2.0 del LoRA no cubre necesariamente el uso comercial de pesos derivados si el modelo base tuviera condiciones adicionales; conviene verificar la licencia de FLUX.2-klein-base-4B antes de producción (la información disponible solo lista Apache-2.0 para el adaptador).
+- El modelo fue creado y actualizado el 2026-12-23; las descargas son 0 en el momento de la consulta, por lo que la comunidad de usuarios es todavía incipiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GameAsset-dev/GameAsset-Tex-4B
+- Modelo en Hugging Face: https://huggingface.co/GameAsset-dev/GameAsset-Tex-4B
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Dataset: https://huggingface.co/datasets/YiboZhang2001/G-buffer-TexVerse
-- Codigo, nodos ComfyUI y entrenadores (MIT): https://github.com/studie-tech/GameAsset-Tex-4B
-- Benchmarks completos: https://github.com/studie-tech/GameAsset-Tex-4B/blob/main/docs/benchmarks.md
-- Documentacion de entrenamiento: https://github.com/studie-tech/GameAsset-Tex-4B/blob/main/docs/training.md
-- Nodos ComfyUI de UltraTex: https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes
-- Pipeline alojado: https://www.gameasset.dev
-- Juego del autor: https://www.theninja-rpg.com
+- Dataset de entrenamiento: https://huggingface.co/datasets/YiboZhang2001/G-buffer-TexVerse
+- Demo ZeroGPU: https://huggingface.co/spaces/NanoMathias/GameAsset-Tex-4B
+- Visor 3D interactivo (4B frente a 9B): https://huggingface.co/spaces/GameAsset-dev/GameAsset-Tex-4B-Viewer
+- Repositorio GitHub (nodos ComfyUI, código, workflows, kernels Triton FP8, entrenadores DDP): https://github.com/studie-tech/GameAsset-Tex-4B
+- Documentación de benchmarks: https://github.com/studie-tech/GameAsset-Tex-4B/blob/main/docs/benchmarks.md
+- Documentación de entrenamiento y resultados negativos: https://github.com/studie-tech/GameAsset-Tex-4B/blob/main/docs/training.md
+- Pipeline 3D completo alojado: https://www.gameasset.dev
+- Nodos ComfyUI de UltraTex (dependencia): https://github.com/Mstafa-awad/UltraTex-ComfyUI-nodes
+- Juego del autor (TheNinja-RPG): https://www.theninja-rpg.com

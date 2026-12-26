@@ -23,12 +23,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 46,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": 12443729,
   "parameters_human": "12.4M",
-  "storage_bytes": 49809620,
-  "storage_human": "50 MB",
+  "storage_bytes": 99619240,
+  "storage_human": "100 MB",
   "context_length": null,
   "base_model": "ETH-CVG/lightglue_superpoint",
   "formats": [

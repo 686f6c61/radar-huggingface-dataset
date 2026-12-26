@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-flash-next-nowag-2bit es un checkpoint de servicio de texto publicado por el usuario Samfisheryu sobre el modelo base RadixArk/Qwen3.8-Flash-Next-NVFP4, que a su vez deriva del modelo original Qwen/Qwen3.8-Flash-Next. Se trata de una cuantización extrema a aproximadamente 2 bits por peso de los expertos enrutados (NoWAG) de una arquitectura Mixture-of-Experts de 59.204.026.259 parámetros totales, empaquetada como un checkpoint completo y autónomo de unos 91,6 GiB para el motor de inferencia BigRabbit.
+Qwen3.8-flash-next-nowag-2bit es un checkpoint de inferencia en texto cuantizado a aproximadamente 2 bits por peso de experto mediante la técnica NoWAG, derivado de RadixArk/Qwen3.8-Flash-Next-NVFP4, a su vez basado en Qwen/Qwen3.8-Flash-Next. Lo publica el usuario Samfisheryu y está empaquetado para el motor de servicio BigRabbit (Proyecto ProjectDMX), no para `AutoModel` de Transformers. El paquete incluye los expertos enrutados NoWAG entrenados, los pesos no experto sin modificar, todos los tensores MTP y las tablas PLE, con un tamaño de descarga de aproximadamente 91,6 GiB.
 
-El modelo resuelve el problema de servir un MoE de gran tamaño con un coste de memoria drásticamente reducido: los 48 expertos por capa (512 expertos por capa) se almacenan con una asignación empaquetada de 12 bits y un codebook compartido en BF16, mientras que el resto de pesos no experto, las tablas PLE y todos los tensores MTP se mantienen sin cambios respecto al base NVFP4. La parte de expertos NoWAG ocupa unos 29 GiB, pero las tablas PLE por sí solas suman aproximadamente 47,7 GiB, lo que condiciona los requisitos de RAM del host.
+El modelo emplea arquitectura MoE con 48 capas de mezcla de expertos y 512 expertos por capa (D=6, asignaciones empaquetadas en 12 bits, un codebook BF16 compartido y normalizadores BF16 entrenados). Su relevancia actual reside en que reduce el coste de memoria de los expertos a unos 2 bits por peso (unos 29 GiB para la porción NoWAG), aunque las tablas PLE ocupan por sí solas unos 47,7 GiB y condicionan el requisito real de RAM o VRAM. El proyecto BigRabbit aún no está abierto al público según la model card, por lo que la disponibilidad práctica del motor está pendiente.
 
-Es relevante ahora porque demuestra una vía práctica de despliegue de un MoE de casi 60.000 millones de parámetros en configuraciones de dos GPU mediante tensor parallelism, con decodificación especulativa nativa (MTP) y la posibilidad de mantener las tablas PLE en disco. No obstante, el checkpoint no es cargable directamente con Transformers AutoModel y depende de un motor específico (BigRabbit) y de una revisión concreta de su soporte de modelos completos.
+El modelo solo admite inglés y chino (`en`, `zh`), con licencia Qwen Community License 1.0, y su uso está condicionado por las restricciones de esa licencia comunitaria. No hay datos de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (48 capas MoE, 512 expertos por capa) con MTP y tablas PLE |
-| Parametros totales | 59.204.026.259 |
+| Arquitectura | MoE (48 capas MoE, 512 expertos por capa, D=6); MTP y tablas PLE incluidas |
+| Parametros totales | no disponible (el recuento no está verificado; no se infiere del tamaño de pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos NoWAG a ~2 bits por peso (asignaciones empaquetadas de 12 bits, D=6, codebook compartido BF16, normalizadores BF16 entrenados); pesos no experto, PLE y MTP en el formato del base NVFP4 |
-| Idiomas soportados | en, zh |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | safetensors (checkpoint completo con índice; no cargable por Transformers AutoModel) |
+| Tipos de cuantizacion | NoWAG a ~2 bits por peso de experto (asignaciones empaquetadas en 12 bits, codebook BF16 compartido, normalizadores BF16); pesos no experto heredados del base en NVFP4/BF16 según corresponda |
+| Idiomas soportados | inglés (`en`), chino (`zh`) |
+| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`, licencia `other`) |
+| Formato de pesos | safetensors (raíz e índice) más directorio `nowag/` con pesos de expertos NoWAG; no directamente cargable por Transformers `AutoModel` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer Mixture-of-Experts con 48 capas MoE y 512 expertos por capa. Los expertos enrutados han sido sustituidos por el export NoWAG "Paper2", que codifica cada peso de experto con una asignación empaquetada de 12 bits y dimensión D=6 sobre un codebook compartido en BF16, con normalizadores BF16 entrenados, resultando en aproximadamente 2 bits por peso de experto excluyendo los normalizadores. El resto del modelo (pesos no experto, tablas PLE y todos los tensores MTP) se conserva sin cambios respecto a RadixArk/Qwen3.8-Flash-Next-NVFP4 en la revisión 7b719225; los expertos FP4 originales del modelo principal se omiten.
+El checkpoint parte de RadixArk/Qwen3.8-Flash-Next-NVFP4 (revisión 7b719225242aacd3dbd3f9407468c2ee9a9d2594) y sustituye únicamente los expertos enrutados FP4 del modelo principal por expertos NoWAG entrenados. La arquitectura es de mezcla de expertos: 48 capas MoE con 512 expertos por capa, factor de reducción D=6, asignaciones empaquetadas en 12 bits, un codebook BF16 compartido y normalizadores BF16 entrenados, lo que da aproximadamente 2 bits por peso de experto excluyendo normalizadores. Los pesos no experto, las tablas PLE y todos los tensores MTP del modelo base se conservan sin cambios. El empaquetado no reentrena ni recuantiza los expertos: los tensores de experto son idénticos a los de la revisión original solo-expertos del repositorio.
 
-El empaquetado no reentrena ni recuantiza los expertos: los tensores son idénticos a la revisión original Paper2 del repositorio, y solo se ha reorganizado el layout (directorio `nowag/`) y eliminado rutas históricas de la máquina de entrenamiento del manifiesto de expertos. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La innovación técnica destacable es la cuantización NoWAG de expertos con codebook compartido, junto con el soporte de decodificación especulativa nativa mediante MTP en el motor BigRabbit.
+El modelo base incluye MTP (multi-token prediction), que el motor BigRabbit aprovecha para decodificación especulativa nativa activada por defecto. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en este checkpoint derivado. La model card indica explícitamente que esta actualización de empaquetado no reclama nuevos resultados de benchmarks ni garantías de precisión.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general en inglés y chino.
-- Razonamiento y respuesta multi-turno, según el pipeline declarado de text-generation y conversational.
-- Soporte de decodificación especulativa mediante MTP (`--speculative-method mtp`), que acelera la generación.
-- Despliegue con tensor parallelism en múltiples GPU (`--tp-size`, `--gpu`).
-- Gestión de tablas PLE en disco mediante `--host-table-backend disk` para reducir la presión de RAM.
-- Capacidades de tool calling, function calling, agentes, matemáticas, código o visión: no disponibles en la información proporcionada.
+- Generación de texto en inglés y chino.
+- Conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Inferencia con decodificación especulativa mediante MTP nativo en el motor BigRabbit.
+- Mezcla de expertos con 512 expertos por capa y 48 capas MoE, con enrutamiento cuantizado NoWAG.
+- Pesos de expertos a ~2 bits por peso que reducen la huella de los expertos a unos 29 GiB.
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
+- Etiquetas think: no se mencionan en la model card; no confirmadas.
 
 ## Casos de uso
 
-- Servicio de chat multi-turno en inglés y chino: el modelo puede mantener conversaciones conversacionales en producción sobre el motor BigRabbit, con decodificación especulativa MTP activada para reducir la latencia por token en cargas interactivas.
-- Despliegue en dos GPU con tensor parallelism: usando `br serve --model ... --tp-size 2 --gpu 0,1`, se puede repartir un MoE de 59.200 millones de parámetros entre dos aceleradores, lo que resulta adecuado para entornos con presupuesto de VRAM limitado.
-- Evaluación de cuantización extrema en investigación: el checkpoint permite medir empíricamente la degradación de calidad de expertos a ~2 bits frente al base NVFP4, comparando salidas sobre el mismo conjunto de prompts.
-- Servicio con almacenamiento en disco de tablas PLE: en hosts con RAM insuficiente para los ~47,7 GiB de tablas PLE, `--host-table-backend disk` permite arrancar el servidor manteniendo las tablas en disco, adecuado para entornos de pruebas o baja concurrencia.
-- Generación de texto por lotes en pipelines internos: al ser un checkpoint completo y autónomo (sin descarga separada del modelo base ni argumento de ruta de expertos), simplifica la integración en pipelines de procesamiento de texto en inglés y chino.
-- Reproducción de resultados del export Paper2: al conservar los tensores de expertos idénticos a la revisión original, sirve para validar que el reempaquetado no altera las salidas del modelo, útil en auditorías de artefactos cuantizados.
+- Servicio de chat multilingüe en inglés y chino: despliegue con BigRabbit mediante `br serve` para atender conversaciones multi-turno con el template de chat incluido en el repo.
+- Inferencia con presupuesto de memoria ajustado por expertos: el formato NoWAG de ~2 bits reduce la porción de expertos a unos 29 GiB, adecuado para entornos donde los pesos FP4 de expertos no caben.
+- Despliegue con tablas PLE en disco: usando `--host-table-backend disk` se pueden mantener las tablas PLE (unos 47,7 GiB) fuera de RAM/VRAM y liberar recursos para los expertos.
+- Evaluación comparativa de cuantización: el paquete permite medir el impacto de NoWAG frente al base NVFP4 en el mismo entorno BigRabbit, sin necesidad de descargar ni configurar el modelo base por separado.
+- Inferencia paralela en dos GPU: con `--tp-size 2 --gpu 0,1` se puede repartir la carga entre dos aceleradores para servir el checkpoint.
+- Pipeline de generación de texto en producción con decodificación especulativa: MTP nativo activado por defecto para reducir latencia de generación en el motor BigRabbit.
+- Alojamiento de modelos derivados de Qwen bajo licencia comunitaria: uso en entornos que ya cumplen la Qwen Community License 1.0 para el modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que esta actualización de empaquetado no reclama ningún resultado de benchmark nuevo ni garantía de precisión.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica de forma explícita que esta actualización de empaquetado no reclama nuevos resultados de benchmarks ni garantías de precisión.
 
 ## Requisitos de hardware
 
-- Descarga total: aproximadamente 91,6 GiB (tamaño del repo en Hugging Face: 98,3 GB).
-- Porción de expertos NoWAG: aproximadamente 29 GiB; no representa el total de descarga ni de memoria necesaria.
-- Tablas PLE: aproximadamente 47,7 GiB por sí solas; pueden mantenerse en disco con `--host-table-backend disk`.
-- RAM del host: debe reservarse suficiente para los pesos y el runtime; el requisito real supera ampliamente los 29 GiB de expertos.
-- GPU: se documenta el despliegue en dos GPU con `--tp-size 2 --gpu 0,1`; no se especifican modelos concretos de GPU (A100, H100, RTX 4090) ni VRAM mínima por GPU.
-- Viabilidad en GPU de consumo: no disponible en la información proporcionada.
-- Motor de despliegue: exclusivamente BigRabbit (https://github.com/ServeBig-project/Big-Rabbit), con soporte de modelo completo desde el PR #82 (rama `release/open-source` mientras el PR esté abierto). No es compatible con Transformers AutoModel; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se indica que MTP habilita decodificación especulativa nativa.
+- Descarga total: aproximadamente 91,6 GiB (tamaño del repo 98,3 GB).
+- Expertos NoWAG: unos 29 GiB; no es el único requisito de memoria.
+- Tablas PLE: unos 47,7 GiB adicionales; pueden mantenerse en disco con `--host-table-backend disk`.
+- RAM de host: la model card advierte de que hay que reservar RAM de host suficiente para los pesos y el runtime.
+- Dos GPU: soportado con `--tp-size 2 --gpu 0,1`.
+- GPU concretas recomendadas (A100, H100, RTX 4090, etc.): no disponible.
+- Encaje en GPU de consumo: no disponible; no se infiere del tamaño de pesos ni del recuento de parámetros.
+- Opciones de despliegue: motor BigRabbit (`br serve`); no compatible directamente con Transformers `AutoModel`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; se cita decodificación especulativa MTP activada por defecto, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Cuantizacion | Licencia | Motor de despliegue |
+| Modelo | Relación | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Samfisheryu/Qwen3.8-flash-next-nowag-2bit | 59.204.026.259 | no disponible | Expertos ~2 bits NoWAG + resto NVFP4 | qwen-community-1.0 | BigRabbit |
-| RadixArk/Qwen3.8-Flash-Next-NVFP4 (base) | no disponible | no disponible | NVFP4 | no disponible | no disponible |
-| Qwen/Qwen3.8-Flash-Next (original) | no disponible | no disponible | BF16 (presumible, no confirmado) | Qwen Community License 1.0 | Transformers y otros |
+| Samfisheryu/Qwen3.8-flash-next-nowag-2bit | objetivo | no disponible | no disponible | Qwen Community 1.0 | pesos públicos; motor BigRabbit pendiente de apertura |
+| RadixArk/Qwen3.8-Flash-Next-NVFP4 | modelo base | no disponible | no disponible | no disponible en la información | referencia de origen |
+| Qwen/Qwen3.8-Flash-Next | modelo original | no disponible | no disponible | Qwen Community 1.0 | modelo original citado |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El checkpoint no es cargable directamente por Transformers AutoModel; requiere el motor BigRabbit y, mientras el PR #82 esté abierto, la rama `release/open-source`.
-- La cuantización a ~2 bits por peso de experto puede degradar la calidad frente al base NVFP4; el autor no aporta benchmarks ni garantía de precisión.
-- Los requisitos reales de memoria son elevados: las tablas PLE (~47,7 GiB) dominan el consumo y pueden obligar a usar backend de disco, con impacto en latencia.
-- Idiomas limitados a inglés y chino; no se documenta soporte multilingüe adicional.
-- Longitud de contexto no disponible; no se puede garantizar el comportamiento en ventanas largas.
-- Licencia Qwen Community License 1.0: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar (MIT/Apache).
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; aplican los del modelo base Qwen3.8-Flash-Next.
-- Repositorio con 0 likes y 193 descargas: ecosistema de validación muy limitado; conviene auditar las salidas antes de usarlo en producción.
-- El autor no reclama ningún resultado de benchmark nuevo para esta revisión de empaquetado.
+- El motor BigRabbit es el único soporte declarado; según la model card, el repositorio `ProjectDMX/BigRabbit` aún no está abierto al público, por lo que no se puede ejecutar el modelo hasta su publicación.
+- Los pesos no son cargables directamente con Transformers `AutoModel`; requieren el motor BigRabbit o el interfaz de override de expertos.
+- Idiomas limitados a inglés y chino; no se declara soporte para castellano.
+- Longitud de contexto no disponible; no se puede evaluar su idoneidad para contextos largos.
+- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada.
+- Licencia Qwen Community License 1.0: impone restricciones de uso comunitario que deben revisarse antes de un despliegue comercial.
+- La cuantización NoWAG a ~2 bits puede degradar la precisión frente al base NVFP4; la model card no ofrece garantías ni métricas.
+- El requisito de RAM/VRAM real es mucho mayor que los ~29 GiB de expertos, por las tablas PLE (~47,7 GiB) y el runtime; conviene planificar en consecuencia.
+- No se han publicado benchmarks para este checkpoint.
+- El recuento de parámetros no está verificado; no debe inferirse del tamaño de pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Samfisheryu/Qwen3.8-flash-next-nowag-2bit
-- Revisión original Paper2 (expertos): https://huggingface.co/Samfisheryu/Qwen3.8-flash-next-nowag-2bit/tree/b06a52c505efce0b6ec7689057b15304fdeee048
-- Modelo base cuantizado: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4/tree/7b719225242aacd3dbd3f9407468c2ee9a9d2594
+- Revisión original solo-expertos: https://huggingface.co/Samfisheryu/Qwen3.8-flash-next-nowag-2bit/tree/b06a52c505efce0b6ec7689057b15304fdeee048
+- Modelo base cuantizado: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4
+- Revisión del modelo base: https://huggingface.co/RadixArk/Qwen3.8-Flash-Next-NVFP4/tree/7b719225242aacd3dbd3f9407468c2ee9a9d2594
 - Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Motor BigRabbit: https://github.com/ServeBig-project/Big-Rabbit
-- PR de soporte de modelo completo: https://github.com/ServeBig-project/Big-Rabbit/pull/82
-- Licencia: LICENSE (incluida en el repositorio de Hugging Face)
+- Guía de instalación de BigRabbit: https://github.com/ProjectDMX/BigRabbit/blob/main/docs/install.md#install-from-source
+- Licencia: https://huggingface.co/Samfisheryu/Qwen3.8-flash-next-nowag-2bit/blob/main/LICENSE

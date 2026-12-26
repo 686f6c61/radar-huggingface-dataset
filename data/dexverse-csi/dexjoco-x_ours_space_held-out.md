@@ -1,76 +1,66 @@
 # Dexverse-CSI/DexJoCo-X_Ours_space_held-out
 
 ## Resumen
+DexJoCo-X_Ours_space_held-out es un repositorio de política robótica diestra publicado por Dexverse-CSI, orientado a la manipulación de una sola mano derecha en el benchmark DexJoCo-X. No es un modelo de lenguaje: se distribuye con el tag de pipeline `robotics` y las etiquetas `dexterous-manipulation` y `cross-embodiment`, lo que lo sitúa en la categoría de políticas de control (habitualmente redes neuronales pequeñas) que mapean observaciones de manipuladores y manos diestras a acciones.
 
-DexJoCo-X_Ours_space_held-out es un artefacto de investigación publicado por Dexverse-CSI dentro del proyecto DexJoCo-X, orientado a manipulación diestra (dexterous manipulation) y aprendizaje entre morfologías (cross-embodiment) en robótica. No es un modelo de lenguaje, sino un conjunto de pesos y ficheros de configuración que definen un espacio latente jerárquico de dedos de 32 dimensiones (`hier_codec.pt`, `morph.json`, `hands.json`, `settings.json`) para una mano derecha en tareas de un solo brazo.
+La model card describe un espacio de acciones jerárquico para dedos de 32 dimensiones, marcado explícitamente como versión de desarrollo cuya estructura final aún no está fijada. El entrenamiento cubre 18 celdas y deja tres celdas fuera para evaluación: `hammer_nail` con mano XHand, `pick_bucket` con Allegro y `single_hand_hanoi` con Wuji. Su relevancia para desarrolladores e investigadores radica precisamente en esa configuración: permite evaluar generalización entre encarnaciones (cross-embodiment) y transferencia a manos no vistas durante el entrenamiento, aunque el repositorio está inactivo en la fecha de consulta (0 descargas, 0 likes) y el tamaño de repo figura en 0.0 GB.
 
-Su relevancia radica en que propone una representación compacta y compartida del espacio de dedos que permite transferir control entre manos con distinta morfología. El repositorio se publica como versión de desarrollo con celdas *held-out* (hammer_nail con xhand, pick_bucket con allegro y single_hand_hanoi con wuji) que no se usaron durante el entrenamiento, lo que sugiere que su función principal es servir como banco de evaluación de generalización entre morfologías.
-
-El repositorio tiene un tamaño de 0.0 GB, 0 descargas y 0 likes en el momento de la consulta, y no incluye información sobre licencia, idiomas ni parámetros del modelo. La model card advierte explícitamente de que la estructura final del artefacto no está fijada.
+Conviene señalar que la información disponible sobre pesos, arquitectura de red y configuración de entrenamiento más allá de `settings.json` es inexistente en los datos proporcionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto de robótica; espacio latente jerárquico de dedos de 32 dimensiones) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`hier_codec.pt`) junto con ficheros JSON de configuración (`morph.json`, `hands.json`, `settings.json`) |
+| Arquitectura | Política robótica para manipulación diestra; la arquitectura de red no está disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica / no disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (el tamaño del repo figura como 0.0 GB) |
 
 ## Arquitectura y entrenamiento
+La model card no documenta la arquitectura de la red neuronal. Lo único descrito es el espacio de acciones: un espacio jerárquico de dedos de 32 dimensiones denominado "Ours", que el autor etiqueta como versión de desarrollo y no definitiva. El alcance está restringido a políticas de un solo brazo, concretamente con la mano derecha.
 
-La información disponible describe un *codec* jerárquico de espacio de dedos (`hier_codec.pt`) que proyecta el control de la mano en un espacio latente de 32 dimensiones. El artefacto se organiza en la carpeta `right_single/`, correspondiente a mano derecha y tareas de un solo brazo, con 18 celdas de entrenamiento según la tabla de la model card.
-
-Las celdas *held-out* empleadas para evaluación son tres combinaciones mano-tarea: `hammer_nail:xhand`, `pick_bucket:allegro` y `single_hand_hanoi:wuji`. No se proporcionan datos sobre el número de tokens, la composición del dataset, el algoritmo de entrenamiento ni si hubo fases de ajuste por refuerzo o preferencias. La model card indica que se trata de una versión de desarrollo y que la estructura final no está fijada, por lo que la arquitectura concreta del codec (tipo de red, capas, dimensionalidad interna) no está documentada.
+El entrenamiento, según los datos disponibles, emplea 18 celdas de tarea-mano y deja tres celdas fuera del entrenamiento para evaluación: `hammer_nail:xhand`, `pick_bucket:allegro` y `single_hand_hanoi:wuji`. No se indican el número de demostraciones, el algoritmo de imitación o refuerzo, la composición del dataset ni si hubo fases de ajuste adicionales. Los ajustes concretos de entrenamiento se remiten a un archivo `settings.json` del repositorio, cuyo contenido no está incluido en la información proporcionada.
 
 ## Capacidades
-
-- Representación latente jerárquica del espacio de dedos en 32 dimensiones para control de manos diestras.
-- Transferencia entre morfologías (cross-embodiment) entre distintas manos robóticas, con celdas de evaluación que cubren xhand, allegro y wuji.
-- Soporte de tareas de manipulación de un solo brazo con mano derecha (`right_single/`).
-- Evaluación de generalización mediante celdas *held-out* no vistas en entrenamiento.
-- No disponible: generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes, capacidades multilingües, modo de razonamiento o audio.
+- Control de manipulación diestra con una sola mano, concretamente la derecha, en tareas del benchmark DexJoCo-X de una sola extremidad.
+- Representación jerárquica de la configuración de los dedos mediante un espacio de 32 dimensiones, pensada para facilitar la transferencia entre morfologías de mano.
+- Generalización entre encarnaciones (cross-embodiment), evaluable mediante las tres celdas retenidas que utilizan las manos XHand, Allegro y Wuji.
+- No consta soporte de tool calling, agentes, generación de texto, visión ni capacidades multilingües, al no tratarse de un modelo de lenguaje.
+- No consta ningún modo especial (thinking, audio u otras modalidades).
 
 ## Casos de uso
-
-- Evaluación de generalización entre morfologías: usar las tres celdas *held-out* (`hammer_nail:xhand`, `pick_bucket:allegro`, `single_hand_hanoi:wuji`) para medir cuánto degrada el codec cuando cambia la mano o la tarea respecto a las 18 celdas de entrenamiento.
-- Control de mano derecha en tareas de un solo brazo: cargar `right_single/` junto con `morph.json` y `hands.json` para mapear acciones de alto nivel al espacio de dedos de la mano objetivo en un pipeline de simulación.
-- Base para investigación en representaciones compartidas de manos: el espacio latente de 32 dimensiones sirve como interfaz común entre políticas entrenadas para manos distintas, reduciendo el coste de reentrenar por morfología.
-- Punto de partida para ablaciones de estructura: al declararse versión de desarrollo con estructura no fijada, es adecuado para comparar variantes del codec jerárquico frente a representaciones planas del espacio de dedos.
-- Integración en bancos de pruebas de manipulación diestra: los ficheros JSON de morfología y manos permiten reproducir la configuración de cada celda de evaluación en un entorno simulado tipo MuJoCo.
-- Referencia para comparativas de cross-embodiment: sirve como línea base "Ours" frente a otros métodos del proyecto DexJoCo-X en las mismas celdas *held-out*.
+- Entrenamiento de políticas de agarre para brazos robóticos de un solo brazo con mano derecha: el modelo se utiliza como política base en tareas de pick-and-place y manipulación de objetos, aprovechando que el espacio de 32 dimensiones reduce la complejidad del control de dedos.
+- Investigación en transferencia entre encarnaciones: las celdas retenidas (`hammer_nail` con XHand, `pick_bucket` con Allegro y `single_hand_hanoi` con Wuji) permiten medir, de forma controlada, cuánto se degrada el rendimiento al cambiar la mano sin reentrenar.
+- Desarrollo de pipelines de aprendizaje por imitación: el espacio jerárquico de dedos puede servir como capa intermedia entre las trayectorias de demostración y las consignas de bajo nivel del actuador.
+- Evaluación comparativa de espacios de acción: al declararse "Ours" como una alternativa a otros espacios, el repositorio se presta a comparar su estructura de 32 dimensiones frente a espacios de posición articular o de punto de agarre.
+- Prototipado en simulación antes de despliegue real: las políticas de un solo brazo entrenadas en DexJoCo-X son adecuadas para validar tareas como clavar un martillo, recoger un cubo o resolver la Torre de Hanói con una sola mano.
+- Reproducción de experimentos: el archivo `settings.json` asociado permite replicar las condiciones de las 18 celdas de entrenamiento y las tres celdas retenidas, siempre que el contenido esté efectivamente disponible en el repositorio.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB, lo que sugiere un artefacto muy pequeño, pero no se documenta el número de parámetros de `hier_codec.pt`.
+- VRAM estimada: no disponible; el tamaño del repositorio figura como 0.0 GB, por lo que no hay base para estimar memoria de inferencia.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible (no se especifica el tamaño del codec).
-- Opciones de despliegue: no disponible; el formato de pesos es PyTorch (`.pt`), por lo que la carga se haría con PyTorch, pero no se documenta ningún servidor de inferencia compatible.
+- Cabeza en GPU de consumo: no determinable con los datos disponibles.
+- Opciones de despliegue: no disponible; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. La información proporcionada no incluye modelos comparables ni resultados numéricos frente a alternativas del mismo proyecto o de la literatura de cross-embodiment.
+No disponible. La información proporcionada no incluye modelos comparables del benchmark DexJoCo-X ni referencias a otras políticas de espacio de acción jerárquico.
 
 ## Limitaciones y advertencias
-
-- Versión de desarrollo: la model card advierte de que la estructura final no está fijada, por lo que la interfaz y los ficheros pueden cambiar sin aviso.
-- Licencia no disponible: no se especifica licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier uso en producción.
-- Cobertura limitada: solo se publica la carpeta `right_single/` (mano derecha, tareas de un solo brazo, 18 celdas de entrenamiento); no hay artefactos para mano izquierda ni tareas bimanuales en la información disponible.
-- Sin documentación de arquitectura ni de entrenamiento: no se detallan capas, datos, ni procedimiento de ajuste, lo que dificulta reproducir o auditar el artefacto.
-- Sin métricas publicadas: no hay benchmarks ni curvas de aprendizaje que permitan estimar el rendimiento real en las celdas *held-out*.
-- Riesgo de sobreajuste a las 18 celdas de entrenamiento: al ser un conjunto reducido de celdas, la generalización a morfologías o tareas nuevas no está cuantificada.
-- Repositorio sin tracción: 0 descargas y 0 likes, sin señales de uso o validación por parte de la comunidad.
+- La licencia no está disponible, lo que impide confirmar si se permite el uso comercial o la redistribución de derivados; hay que verificar este extremo antes de cualquier despliegue en producción.
+- El espacio de acciones se describe explícitamente como una versión de desarrollo cuya estructura final no está fijada: los resultados obtenidos con esta versión podrían no ser comparables con los de versiones posteriores.
+- La política está restringida a manipulación con una sola mano, y concretamente la derecha, por lo que no debe aplicarse a tareas bimanuales ni a manos izquierdas.
+- No se documentan sesgos, límites de contexto ni idiomas al tratarse de un modelo robótico, no de lenguaje.
+- No consta riesgo de alucinación en el sentido lingüístico, pero sí el riesgo propio de las políticas aprendidas: fallos de generalización fuera de la distribución de las 18 celdas de entrenamiento.
+- El repositorio no registra descargas ni likes y tiene un tamaño de 0.0 GB en la fecha consultada, lo que sugiere que los pesos podrían no estar cargados; conviene comprobar la disponibilidad real de artefactos antes de planificar su uso.
+- No hay información sobre el contenido de `settings.json`, por lo que no se puede verificar la configuración exacta de entrenamiento.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_Ours_space_held-out
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- https://huggingface.co/Dexverse-CSI/DexJoCo-X_Ours_space_held-out

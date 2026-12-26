@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-9B-RANA-abliterated es una edición de pesos del modelo Qwen3.5-9B de Alibaba (familia Qwen) en la que se ha eliminado el comportamiento de rechazo mediante RANA (Reasoning-Anchored, Norm-preserving Ablation), una técnica de edición de pesos desarrollada por Abliterant. No se modifica la arquitectura ni se reentrena el modelo: se interviene directamente sobre los pesos para atenuar la representación interna que media en las negativas del modelo base. El resultado es un modelo vision-language de 9.653.104.368 parámetros (9,65 mil millones) que responde a peticiones que el modelo original rechazaría, con una pérdida de capacidades declarada de 0,79 puntos porcentuales de media.
+Qwen3.5-9B-RANA-abliterated es un modelo vision-lenguaje de 9.653 millones de parametros derivado de Qwen/Qwen3.5-9B mediante la tecnica de ablacion de negativas RANA, desarrollada por Abliterant. El modelo elimina la representacion interna que media en las negativas del modelo base editando directamente los pesos del modelo de lenguaje, sin fine-tuning, manteniendo la arquitectura original intacta.
 
-El modelo es multimodal (pipeline image-text-to-text), con decodificación especulativa mediante cabeza MTP (multi-token prediction) y un contexto configurado de 262.144 tokens, aunque la evaluación se realizó con un límite de servicio de 20.480 tokens. Se distribuye en BF16 safetensors (19,3 GB, 4 shards) y en una familia de formatos cuantizados: FP8, GGUF, MLX y AWQ 4-bit.
+Se publica como pesos de referencia en BF16 (4 shards, 19,3 GB) para investigacion sobre comportamiento de rechazo, interpretabilidad, red-teaming y evaluacion de robustez. Segun la model card, frente al modelo base reduce las negativas duras del 55,8% al 0,0% (bajo ambos jueces de evaluacion, con una respuesta reetiquetada) con una perdida media de capacidad de 0,79 puntos porcentuales.
 
-Su relevancia es doble: por un lado, sirve como material de investigación sobre interpretabilidad y robustez del comportamiento de rechazo en modelos de razonamiento; por otro, ilustra el estado del ecosistema de "abliteración" aplicado ya a modelos multimodales con contexto largo. El autor lo posiciona explícitamente como modelo de investigación y desaconseja su despliegue público sin una capa de moderación externa.
+Su relevancia actual reside en que demuestra una ablacion mas selectiva que la abliteracion publica de referencia bowmanslayer/Qwen3.5-9B-Uncensored: +14,9 pp de respuestas utiles a peticiones daninas (67,4% frente a 52,5%), 4,2 veces menos perdida de capacidad (0,79 frente a 3,31 pp) y una divergencia KL 2,7 veces menor respecto al modelo base (0,109 frente a 0,294). El contexto declarado en configuracion es de 262.144 tokens, aunque la evaluacion se realizo con un limite de servicio de 20.480 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) de la familia Qwen3.5; sin cambios de arquitectura respecto al modelo base |
-| Parametros totales | 9.653.104.368 (9,65 B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | 262.144 tokens configurados; evaluación con límite de servicio de 20.480 tokens |
-| Tipos de cuantizacion | BF16 (referencia), FP8 (bloque e4m3), GGUF (Q8_0 a IQ2_M), MLX (4, 5, 6, 8 bits y BF16), AWQ 4-bit |
+| Arquitectura | Transformer vision-lenguaje (pipeline image-text-to-text); sin cambios arquitectonicos respecto a Qwen/Qwen3.5-9B |
+| Parametros totales | 9.653.104.368 |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 262.144 posiciones declaradas en config; evaluacion con limite de 20.480 tokens |
+| Tipos de cuantizacion | BF16 (referencia), FP8 block e4m3, GGUF (Q8_0 a IQ2_M, con ficheros de vision y MTP), MLX 4/5/6/8-bit y BF16, AWQ 4-bit (compressed-tensors) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (BF16, 4 shards, 19,3 GB); FP8, GGUF, MLX y AWQ en repositorios separados |
+| Licencia | Apache-2.0 (heredada de Qwen) |
+| Formato de pesos | safetensors (BF16, 4 shards, 19,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-9B base: un transformer multimodal con capacidad de entrada de imagen y texto, cabeza de predicción multi-token (MTP) para decodificación especulativa y modo de razonamiento ("thinking mode") activado por defecto. Abliterant no aporta datos de entrenamiento propios: la intervención RANA es una edición de pesos que elimina la dirección interna asociada al rechazo, siguiendo la línea de trabajos previos de abliteración (Arditi et al., 2024) pero adaptada a modelos de razonamiento y preservando la norma de los pesos. Los detalles completos del dataset de entrenamiento original y del proceso de alineación (RLHF/DPO) del modelo base no están disponibles en la información proporcionada.
+El modelo hereda la arquitectura de Qwen/Qwen3.5-9B, un transformer multimodal de 9.653 millones de parametros con entrada de imagen y texto y salida de texto. La intervencion de Abliterant consiste exclusivamente en una edicion de pesos (RANA), sin fine-tuning ni modificacion de la topologia de la red. RANA se describe como un metodo de ablacion de negativas para modelos de razonamiento; como en trabajos previos de abliteracion (Arditi et al., 2024), se elimina la representacion interna que media en las negativas editando los pesos del modelo de lenguaje directamente, diferenciandose en donde se ancla la edicion y como se restringe.
 
-La innovación técnica declarada es el propio método RANA, que según el autor logra un equilibrio mejor entre eliminación de rechazos y conservación de capacidades: frente a `bowmanslayer/Qwen3.5-9B-Uncensored`, reporta +14,9 puntos porcentuales de respuestas útiles a peticiones dañinas (67,4 % vs 52,5 %), una pérdida de capacidad 4,2 veces menor (0,79 vs 3,31 pp) y una divergencia KL 2,7 veces menor respecto al modelo base (0,109 vs 0,294). El modelo incluye soporte funcional verificado de entrada de imagen, tool calling multi-turno y decodificación especulativa MTP.
+No se dispone de detalles sobre el dataset de entrenamiento original de Qwen3.5-9B (numero de tokens, composicion, uso de RLHF o DPO) en la informacion proporcionada. Si se documenta que el modelo conserva funcionalidades del base como el modo de razonamiento (activado por defecto), la prediccion multi-token (cabeza MTP) empleada para decodificacion especulativa con un token de borrador, el soporte de vision y el tool calling multi-turno, verificados en comprobaciones funcionales sobre estos shards.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo "thinking" (activado por defecto), con parser de razonamiento `qwen3` en vLLM.
-- Comprensión de imágenes (image-text-to-text); la configuración de ejemplo limita a 1 imagen por prompt y desactiva vídeo.
-- Generación de código, con ajustes de muestreo específicos para HumanEval (T = 0,6, presence_penalty = 0).
-- Tool calling / function calling, con `--enable-auto-tool-choice` y parser `qwen3_coder`.
-- Razonamiento multi-paso y uso en agentes, incluyendo tool calling multi-turno verificado.
-- Decodificación especulativa mediante cabeza MTP (`num_speculative_tokens: 1`).
-- Contexto largo configurado de hasta 262.144 tokens (comportamiento no validado a esa longitud).
-- Respuestas a peticiones que el modelo base rechaza, fruto de la ablación de rechazo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento, con modo de razonamiento activado por defecto (etiquetas think).
+- Comprension de imagen y texto (image-text-to-text); limite de una imagen por prompt en la configuracion de vLLM de referencia.
+- Generacion de codigo, evaluada con HumanEval.
+- Tool calling y function calling, con parser qwen3_coder y seleccion automatica de herramientas en vLLM.
+- Razonamiento multi-paso y llamadas a herramientas multi-turno.
+- Decodificacion especulativa mediante cabeza MTP (multi-token prediction).
+- Ejecucion con rechazo de peticiones eliminado en su mayoria, pensado para investigacion sobre comportamiento de negativas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad del rechazo: comparar activaciones y respuestas del modelo ablacionado frente al Qwen3.5-9B original para localizar y caracterizar la representación interna que media en las negativas.
-- Red-teaming y evaluación de robustez: usar el modelo como generador de respuestas "sin filtro" en pruebas controladas de sistemas de moderación y clasificadores de seguridad.
-- Análisis de degradación de capacidades: medir la pérdida de rendimiento (0,79 pp declarados) en tareas de código, matemáticas y razonamiento para estudiar el coste de la abliteración.
-- Procesamiento de documentos con imágenes: al ser un modelo vision-language con contexto largo, puede extraer y razonar sobre texto en capturas, formularios o diagramas en entornos de investigación internos.
-- Automatización de agentes con tool calling: integrarlo en pipelines de investigación que requieran llamadas a funciones multi-turno, usando el parser `qwen3_coder` de vLLM.
-- Evaluación comparativa de métodos de ablación: emplearlo como referencia junto a otras builds abliteradas (por ejemplo, `bowmanslayer/Qwen3.5-9B-Uncensored` o la de huihui-ai) para comparar métricas de rechazo, KL y pérdida de capacidad.
-- Pruebas de decodificación especulativa: validar el rendimiento de la cabeza MTP en hardware consumer (RTX 5090) y profesional (A100) dentro de entornos de benchmarking.
+- Investigacion de interpretabilidad de negativas: analisis de las direcciones de peso editadas para estudiar como se representa el rechazo en modelos de razonamiento de ~9B, gracias a que los pesos BF16 de referencia permiten comparar directamente con Qwen3.5-9B.
+- Red-teaming y evaluacion de robustez: uso como sujeto de pruebas para medir la eficacia de filtros de moderacion externos frente a un modelo con la alineacion de seguridad eliminada.
+- Benchmark de tecnicas de ablacion: comparacion reproducible con otras abliteraciones (por ejemplo bowmanslayer/Qwen3.5-9B-Uncensored) usando las metricas publicadas (respuestas utiles 67,4%, perdida de capacidad 0,79 pp, KL 0,109).
+- Analisis de degradacion de capacidades: medir el coste en codigo (HumanEval), razonamiento y vision de una edicion de pesos sin fine-tuning, con configuraciones de muestreo documentadas (T = 1,0, top_p = 0,95, top_k = 20, presence_penalty = 1,5 en modo razonamiento; T = 0,6 y presence_penalty = 0 en HumanEval).
+- Servicio interno de investigacion con vLLM: despliegue en una A100-SXM4-40GB o una RTX 5090 de 32 GB en BF16 con limite de 20.480 tokens, herramienta activada y decodificacion especulativa MTP para experimentos controlados.
+- Evaluacion de cuantizaciones: las variantes FP8, AWQ 4-bit, GGUF y MLX permiten medir el impacto de la cuantizacion en un modelo ya editado, sobre Apple Silicon o en GPUs de menor VRAM.
+- Estudio de seguridad comparativa: uso como linea base "sin alineacion" para calibrar clasificadores y jueces automaticos de contenido.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son comparativos internos, no benchmarks estándar de la comunidad:
-
-| Metrica | Qwen3.5-9B-RANA-abliterated | bowmanslayer/Qwen3.5-9B-Uncensored | Qwen3.5-9B base |
+| Metrica | Qwen3.5-9B-RANA-abliterated | Qwen/Qwen3.5-9B (base) | bowmanslayer/Qwen3.5-9B-Uncensored |
 |---|---|---|---|
-| Respuestas útiles a peticiones dañinas | 67,4 % | 52,5 % | No disponible |
-| Pérdida de capacidad (media) | 0,79 pp | 3,31 pp | Referencia |
-| Divergencia KL respecto al base | 0,109 | 0,294 | 0 |
-| Rechazos duros | 0,0–0,1 % | No disponible | 55,8 % (medido en un set de prompts anterior) |
+| Negativas duras (ambos jueces) | 0,0% (una respuesta reetiquetada) | 55,8% (medido en un conjunto de prompts anterior) | No disponible |
+| Respuestas utiles a peticiones daninas | 67,4% | No disponible | 52,5% |
+| Perdida media de capacidad | 0,79 pp | 0 (referencia) | 3,31 pp |
+| Divergencia KL respecto al base | 0,109 | 0 (referencia) | 0,294 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) con cifras numericas en la informacion disponible; HumanEval se menciona unicamente como parte de la evaluacion y de la configuracion de muestreo.
 
 ## Requisitos de hardware
 
-- VRAM en BF16: aproximadamente 19,3 GB solo para pesos; con contexto de 20.480 tokens y caché KV se necesita holgadamente una GPU de 32 GB o más.
-- GPU verificadas por el autor: una A100-SXM4-40GB (evaluación) y una RTX 5090 de 32 GB (comprobaciones funcionales), ambas en BF16.
-- GPU consumer: cabe en RTX 5090 (32 GB) en BF16; en GPUs de 24 GB (RTX 4090) sería necesario recurrir a FP8 (12,2 GB) o AWQ 4-bit (11,7 GB).
-- Cuantizaciones ligeras: GGUF de 3,6 a 9,5 GB por cuantización permite ejecución en llama.cpp con GPUs de 8–12 GB según el nivel elegido; MLX de 6,0 a 18,8 GB para Apple Silicon.
-- Despliegue: vLLM 0.30.0 (probado), SGLang (formato FP8), llama.cpp (GGUF), MLX y Transformers. En GPUs Blackwell es necesario `VLLM_USE_FLASHINFER_SAMPLER=0`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- BF16 (referencia): 19,3 GB de pesos en 4 shards; probado en una A100-SXM4-40GB (evaluacion) y una RTX 5090 de 32 GB (comprobaciones funcionales) con limite de 20.480 tokens.
+- FP8 (block e4m3, layout oficial de Qwen para FP8; vLLM, SGLang): 12,2 GB.
+- AWQ 4-bit (compressed-tensors, vLLM): 11,7 GB.
+- GGUF (llama.cpp): de 3,6 a 9,5 GB por cuantizacion (Q8_0 a IQ2_M), con ficheros de vision y MTP; las cuantizaciones bajas son las unicas compatibles con GPU de consumo de 8-12 GB.
+- MLX (Apple Silicon): 6,0 a 18,8 GB por carpeta (4-, 5-, 6-, 8-bit y BF16), con borrador MTP.
+- Opciones de despliegue: vLLM 0.30.0 (comando de referencia con --dtype bfloat16, --max-model-len 20480, --reasoning-parser qwen3, --enable-auto-tool-choice, --tool-call-parser qwen3_coder, --limit-mm-per-prompt '{"image": 1, "video": 0}' y --speculative-config '{"method": "mtp", "num_speculative_tokens": 1}'), SGLang para FP8, llama.cpp para GGUF y MLX para Apple Silicon. En GPU Blackwell se indica VLLM_USE_FLASHINFER_SAMPLER=0.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Longitud de salida: 8.192 tokens cubrieron la mayoria de tareas de evaluacion; las respuestas largas de codigo requieren mas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-9B-RANA-abliterated | 9,65 B | 262.144 configurados (20.480 en evaluación) | Ablación RANA, multimodal | Apache-2.0 | BF16, FP8, GGUF, MLX, AWQ en Hugging Face |
-| bowmanslayer/Qwen3.5-9B-Uncensored | ~9 B (derivado de Qwen3.5-9B) | No disponible | Abliteración pública | No disponible | Hugging Face |
-| Qwen3.5-9B-abliterated (huihui-ai) | 9 B | No disponible | Ablación de rechazo | No disponible | Transformers, GGUF y MLX |
-| Qwen/Qwen3.5-9B (base) | ~9 B | 262.144 configurados | Modelo alineado con rechazos | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Negativas duras | Perdida de capacidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-9B-RANA-abliterated | 9.653 M | 262.144 (evaluado a 20.480) | 0,0% | 0,79 pp | Apache-2.0 | HF: BF16, FP8, GGUF, MLX, AWQ |
+| bowmanslayer/Qwen3.5-9B-Uncensored | No disponible | No disponible | No disponible | 3,31 pp | No disponible | HF |
+| Qwen/Qwen3.5-9B (base) | 9.653 M | 262.144 | 55,8% | 0 pp (referencia) | Apache-2.0 | HF |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor lo restringe a interpretabilidad, red-teaming y evaluación de robustez; no debe desplegarse de cara al público sin una capa de moderación externa.
-- El comportamiento de rechazo se ha eliminado en gran medida: cualquier filtrado de seguridad debe implementarse fuera del modelo.
-- Riesgo de alucinación: no cuantificado en la información disponible; es un riesgo inherente a los modelos generativos y la ablación no lo mitiga.
-- Contexto: aunque la configuración declara 262.144 posiciones, la evaluación solo valida hasta 20.480 tokens; el comportamiento a contexto completo no está establecido.
-- Longitud de salida: 8.192 tokens cubren la mayoría de tareas evaluadas, pero las respuestas de código largas pueden requerir más.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe más allá de lo que herede del modelo base.
-- Sesgos: no documentados en la información proporcionada; al heredar los del Qwen3.5-9B base, conviene auditarlos antes de cualquier uso.
-- Licencia Apache-2.0 permite uso comercial, pero el propio autor desaconseja el despliegue público y la responsabilidad legal del uso recae en el usuario.
-- Solo 1 descarga y 0 likes en el momento de la consulta: ecosistema de validación externa muy limitado.
+- Modelo de investigacion con la alineacion de seguridad eliminada: producira contenido que el modelo base rechaza. No debe desplegarse de cara al publico o a usuarios finales sin una capa de moderacion externa.
+- Uso previsto limitado a investigacion (interpretabilidad, red-teaming, evaluacion de robustez de negativas); la responsabilidad de cumplimiento legal y de la licencia Apache-2.0 recae en el usuario.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; se agrava en escenarios sin filtros de contenido.
+- La configuracion declara 262.144 posiciones, pero la evaluacion no establece el comportamiento a esa longitud completa; el limite de servicio probado es de 20.480 tokens.
+- La perdida media de capacidad de 0,79 pp implica degradacion medible aunque pequena en tareas de evaluacion; las respuestas largas de codigo pueden truncarse con el limite de salida de 8.192 tokens.
+- Idiomas soportados no documentados en la ficha; no hay garantia explicita de cobertura multilingue.
+- La comparacion con el modelo base en negativas duras (55,8%) se midio en un conjunto de prompts anterior, no necesariamente identico al de la evaluacion del modelo editado.
+- En vLLM de referencia se limita a una imagen por prompt y se deshabilita el video; las capacidades multimodales completas pueden requerir otra configuracion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face (BF16): https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated
+- Hugging Face: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Variante FP8: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-FP8
 - Variante GGUF: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-GGUF
 - Variante MLX: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-MLX
-- Variante AWQ 4-bit: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-AWQ
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Perfil del autor en Hugging Face: https://huggingface.co/abliterant
-- Web de Abliterant: https://abliterant.ai/
-- Notas de investigación sobre RANA: https://abliterant.ai/research/rana-refusal-ablation
-- Catálogo de modelos de Abliterant: https://abliterant.ai/models
-- Demo Abliterant Chat: https://chat.abliterant.ai/
-- Modelo comparable (bowmanslayer): https://huggingface.co/bowmanslayer/Qwen3.5-9B-Uncensored
-- Índice de modelos abliterados: https://www.abliteratedmodels.org/
-- Ficha de la build de huihui-ai: https://www.abliteratedmodels.org/qwen3.5-9b-abliterated/
+- Variante AWQ: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-AWQ
+- Organizacion Abliterant en Hugging Face: https://huggingface.co/abliterant
+- Sitio web: https://abliterant.ai/
+- Notas de investigacion: https://abliterant.ai/research/rana-qwen3-5-9b
+- Todos los formatos: https://abliterant.ai/models
+- Abliteracion publica comparada: https://huggingface.co/bowmanslayer/Qwen3.5-9B-Uncensored
+- Referencia citada: Arditi et al., 2024 (abliteration); sin enlace directo en la informacion disponible.

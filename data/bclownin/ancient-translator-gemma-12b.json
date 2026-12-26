@@ -5,7 +5,7 @@
   "author": "bclownin",
   "url": "https://huggingface.co/bclownin/ancient-translator-gemma-12b",
   "created_at": "2026-12-01T17:09:55.000Z",
-  "updated_at": "2026-12-01T17:10:03.000Z",
+  "updated_at": "2026-12-21T01:19:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,104 +2,91 @@
 
 ## Resumen
 
-Fock-G1 es un checkpoint de investigación de 26,6 millones de parámetros desarrollado por dimitarpg13 dentro del marco Semantic Simulation. Se trata de un modelo de lenguaje no-transformer, sin atención, que sustituye el mecanismo de self-attention por una dinámica de flujo de gradiente sobre un potencial escalar aprendido V_theta, con forma de mezcla gaussiana anisotrópica condicionada por profundidad y regularización de acoplamiento de Fock. El modelo se presenta como la ablación de primer orden del checkpoint "segundo orden" del mismo autor: misma arquitectura, mismos datos, misma semilla y mismo presupuesto de entrenamiento, pero con el término de memoria de velocidad forzado a cero en cada capa.
+Fock-G1 es un modelo de lenguaje de investigación de 26,6 millones de parámetros desarrollado por dimitarpg13 dentro del marco Semantic Simulation (SemSimula). Se trata de un PARFLM (potential-assisted reservoir-free language model) alternativo a la arquitectura transformer: no usa bloques de atención, sino un potencial escalar aprendido V_theta con estructura de gaussiana anisotrópica multicanal y regularización de acoplamiento tipo Fock, sobre el que se define una dinámica de gradiente que actualiza los estados ocultos capa a capa.
 
-El resultado principal declarado es una perplejidad de validación de 8,95 en TinyStories, ligeramente mejor que el 9,04 del ancla de segundo orden, dentro de la banda de ruido pre-registrada de 1,00 PPL. El autor sostiene además que los potenciales V_theta aprendidos por ambos checkpoints son más parecidos entre sí que dos checkpoints de segundo orden entrenados con distintos coeficientes de amortiguamiento, lo que sugiere que, a esta escala y corpus, el término inercial no altera sustancialmente la solución aprendida.
+El checkpoint es una ablación de primer orden del modelo ancla de segundo orden (semsimula-fock-parflm-anisogaussian-vtheta): misma arquitectura, mismos datos, misma semilla y mismo presupuesto de entrenamiento, pero con el término de memoria de velocidad (delta = h - h_prev) forzado a cero en todas las capas. El resultado principal es una perplejidad de validación de 8,95 en TinyStories, ligeramente mejor que el ancla (9,04).
 
-Su relevancia es fundamentalmente metodológica: explora si las arquitecturas de lenguaje basadas en energía y mecánica lagrangiana pueden competir con transformers a pequeña escala, y publica una ablación controlada del orden de la dinámica. No es un modelo listo para producción: está entrenado solo con TinyStories, en inglés, y el propio autor advierte que los resultados no se generalizan automáticamente a otros corpus ni a escala OpenWebText.
+Su relevancia es fundamentalmente científica: sirve para estudiar si la dinámica inercial de segundo orden aporta algo real en modelos de lenguaje conservativos pequeños, y si la forma del potencial aprendido cambia al eliminar el término de velocidad. No está validado a escala OpenWebText ni en dominios generales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No-transformer, sin atención; lenguaje conservativo con potencial escalar V_theta (mezcla gaussiana anisotrópica multi-contexto condicionada por profundidad), integrador de flujo de gradiente de primer orden, acoplamiento de Fock |
-| Parámetros totales | 26,6M |
-| Parámetros activos | No aplica (no es MoE; el autor menciona enrutamiento disperso entre las etiquetas, sin cifras) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch; no se especifican safetensors ni GGUF) |
+| Arquitectura | PARFLM no transformer (sin bloques de atención): potencial escalar V_theta gaussiano anisotrópico multicanal con estructura de baja precisión (precisión de rango bajo), condicionado a profundidad, con regularización de acoplamiento Fock; dinámica de flujo de gradiente de primer orden |
+| Parametros totales | 26,6 M |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint en PyTorch; el repo no documenta cuantizaciones GGUF u otras) |
+| Idiomas soportados | inglés (en) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | PyTorch (repo de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo abandona el transformer y la atención. Cada capa actualiza el estado oculto mediante una regla de primer orden del tipo `h_new = LN(h + beta*f)`, donde la fuerza `f` deriva analíticamente del gradiente de un potencial escalar V_theta. Ese potencial se parametriza como una mezcla gaussiana anisotrópica con precisión de bajo rango, condicionada por la profundidad de la capa y por múltiples contextos, lo que produce un potencial acotado y estructurado con gradiente analítico. El acoplamiento de Fock introduce un término de regularización entre canales. La inferencia es de memoria constante y el autor reivindica interpretabilidad mediante "registros virtuales" y geodesias riemannianas.
+Fock-G1 sustituye el bloque de atención por una dinámica conservativa definida sobre un potencial escalar V_theta. El potencial tiene forma analítica de gaussiana anisotrópica multicanal, con precisión de rango bajo, condicionada por profundidad (depth-conditioned) y con múltiples contextos (multi-context), y se le añade un término de regularización de acoplamiento Fock (Fock-G1). El gradiente de V_theta es analítico, lo que permite actualizar los estados ocultos capa a capa mediante un paso de flujo de gradiente puro: h_new = LN(h + beta * f). En el ancla de segundo orden ese paso incluye memoria de velocidad implícita (delta = h - h_prev) con integración de Störmer-Verlet amortiguada; aquí delta se fuerza a cero en todas las capas, de modo que no hay buffer de velocidad ni coeficiente de amortiguamiento en inferencia.
 
-El checkpoint es la ablación de primer orden del ancla de segundo orden: se elimina la memoria de velocidad `delta = h - h_prev` que alimenta la integración amortiguada de Störmer–Verlet, de modo que no hay búfer de velocidad ni coeficiente de amortiguamiento en inferencia. Arquitectura, datos, semilla, presupuesto y hiperparámetros son idénticos al ancla. El entrenamiento se realizó sobre el dataset TinyStories (roneneldan/TinyStories) y, según la model card, se entrenó desde el paso 0 con `prefix_causal_registers=True`, sin reentrenamiento posterior para corregir fugas causales, y superó las pruebas de perturbación futura bit-exacta y de comparación de PPL honesta frente a estándar. No se detallan el número de tokens, la composición exacta del dataset ni si hubo RLHF o DPO.
+El modelo se entrenó sobre el dataset roneneldan/TinyStories, con registros causales prefijados (prefix_causal_registers=True) desde el paso 0, de modo que no requirió reentrenamiento para evitar fugas causales; la model card indica que las pruebas de perturbación de futuro bit a bit y las comprobaciones de PPL honesta frente a estándar pasan limpiamente durante todo el entrenamiento. Se mantienen constantes la arquitectura, los datos, la semilla, el presupuesto y los hiperparámetros respecto al ancla, cambiando únicamente el orden de la dinámica. No se detallan el número de tokens de entrenamiento, la composición del corpus ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés a escala TinyStories: el modelo está entrenado para producir narrativas cortas y simples.
-- Modelado de lenguaje autorregresivo con cálculo de perplejidad.
-- Inferencia con memoria constante respecto a la longitud de secuencia, gracias a la ausencia de atención y a la dinámica de potencial.
-- Gradiente analítico del potencial, lo que facilita el análisis interpretativo de la dinámica interna.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; solo inglés.
-- Capacidades especiales: modo de pensamiento, visión o audio no disponibles. El autor documenta registros virtuales, enrutamiento disperso y control de conservatividad como propiedades de investigación, no como funcionalidades de producto.
+- Generación de texto en inglés, orientada a historias infantiles del dominio TinyStories.
+- Modelo de lenguaje conservativo con potencial escalar interpretable: los estados evolucionan por gradiente de V_theta, lo que permite inspeccionar curvatura, anisotropía de pozos y espaciado de atractores.
+- Condicionamiento por profundidad y multi-contexto en el potencial (depth-conditioned, multi-context V_theta).
+- Gradiente analítico estructurado, que hace el cálculo diferenciable y trazable capa a capa.
+- Enrutamiento disperso (sparse routing) y registros virtuales (virtual registers).
+- Conservatividad controlada y capacidad de ablación de orden de dinámica (primer orden frente a segundo orden).
+- No documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: sirve como punto de comparación controlado frente al ancla de segundo orden para estudiar si el término inercial aporta ventaja a pequeña escala. Es adecuado porque ambos checkpoints comparten arquitectura, datos y semilla.
-- Ablaciones de orden de dinámica: el modelo permite aislar el efecto del integrador (primer orden frente a Störmer–Verlet amortiguado) sobre la pérdida y sobre la forma del potencial aprendido, sin confundirlo con cambios de datos o hiperparámetros.
-- Estudio de interpretabilidad de potenciales aprendidos: el gradiente analítico de V_theta permite inspeccionar espectros de curvatura, anisotropía de pozos, entropía de pesos de mezcla y espaciado de atractores, útil para analizar qué representa internamente el modelo.
-- Experimentos de memoria constante en inferencia: al no usar atención, el coste de memoria no crece con la longitud de contexto, lo que lo hace útil para prototipos de generación de secuencias largas en entornos con VRAM limitada.
-- Docencia y divulgación sobre modelos basados en energía: un modelo de 26,6M de parámetros y 0,3 GB de repositorio es viable para demostrar mecánica lagrangiana aplicada a lenguaje en un portátil.
-- Reproducción de resultados de investigación: el checkpoint publicado permite verificar la afirmación de PPL 8,95 y las comparaciones de potenciales descritas en la model card.
-- Generación de cuentos sintéticos simples para aumentar datasets de juguete: dado su entrenamiento en TinyStories, puede producir narrativas infantiles breves, aunque con calidad y diversidad limitadas.
+- Investigación sobre dinámica conservativa en modelos de lenguaje: comparar el entrenamiento de primer orden con el de segundo orden manteniendo arquitectura, datos y presupuesto, como hace este checkpoint frente a su ancla.
+- Estudio de interpretabilidad del potencial aprendido: analizar el espectro de curvatura, la anisotropía de pozos, la entropía de los pesos de mezcla y la forma del código de profundidad de V_theta.
+- Reproducción de experimentos de ablación: al ser idéntico al ancla salvo en el integrador, sirve como control en experimentos controlados de dinámica.
+- Validación de proxies de fuga causal: sus comprobaciones de perturbación de futuro bit a bit y de PPL honesta frente a estándar permiten auditar metodologías de evaluación en modelos pequeños.
+- Generación de texto en el dominio TinyStories para prototipado de modelos de lenguaje de escala reducida (26,6 M de parámetros, 0,3 GB de repo), desplegables en entornos de laboratorio con recursos muy limitados.
+- Docencia y experimentación en arquitecturas no transformer: permite estudiar de forma práctica una alternativa sin bloques de atención basada en mecánica lagrangiana y geometría riemanniana.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados):
 
-| Benchmark | Métrica | Valor | Verificado |
-|---|---|---|---|
-| TinyStories (validation) | Perplejidad | 8,95 | No |
+| Tarea | Dataset | Metrica | Valor | Notas |
+|---|---|---|---|---|
+| Generación de texto | TinyStories (validation) | Perplejidad | 8,95 | Flujo de gradiente de primer orden, Fock-G1; frente a 9,04 del ancla de segundo orden (diferencia dentro de la banda de ruido pre-registrada de 1,00 PPL con una sola semilla) |
 
-Comparación interna con el ancla de segundo orden del mismo autor, según la model card:
-
-| Modelo | Orden de dinámica | Perplejidad (TinyStories validation) |
-|---|---|---|
-| Fock-G1 (este modelo) | Primer orden (flujo de gradiente) | 8,95 |
-| Ancla Fock de segundo orden | Störmer–Verlet amortiguado | 9,04 |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26,6M de parámetros, en fp32 serían aproximadamente 0,11 GB de pesos; en fp16, unos 0,05 GB. El repositorio completo ocupa 0,3 GB. La memoria de activaciones es constante respecto a la longitud de secuencia según el autor.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 o incluso en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre, y previsiblemente en CPU para inferencia de baja latencia.
-- Opciones de despliegue: al ser un modelo PyTorch con arquitectura personalizada y sin atención, no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin implementación propia del integrador y del potencial. El despliegue requiere cargar el código del autor en PyTorch.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 26,6 M de parámetros y un repo de 0,3 GB, la inferencia en precisión completa cabe holgadamente en cualquier GPU consumer (por debajo de 1 GB en fp32 para pesos).
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es más que suficiente; en CPU también es viable.
+- Cabe en GPU consumer: sí, en todas las GPU consumer actuales.
+- Opciones de despliegue: el repo es PyTorch (library_name: pytorch); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad TinyStories | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | PPL TinyStories (val) | Dinamica | Licencia |
 |---|---|---|---|---|---|
-| Fock-G1 (este modelo) | 26,6M | No disponible | 8,95 | CC-BY-4.0 | Hugging Face |
-| Ancla Fock de segundo orden (dimitarpg13) | 26,6M | No disponible | 9,04 | No disponible en la información | Hugging Face |
-| Transformers pequeños tipo GPT-2 small | 124M | 1024 tokens | No disponible en la información | MIT (GPT-2) | Hugging Face |
+| dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta (ancla) | 26,6 M | no disponible | 9,04 | Segundo orden (Störmer-Verlet amortiguado) | CC BY 4.0 |
+| dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta-fock-g1 (este) | 26,6 M | no disponible | 8,95 | Primer orden (flujo de gradiente) | CC BY 4.0 |
 
-La comparación con modelos convencionales de tamaño similar no está disponible en la información proporcionada; el autor solo publica la comparación interna con su ancla de segundo orden.
+No se dispone de datos de otros modelos comparables de la misma familia o categoría en la información proporcionada; el resto de la comparativa es "no disponible".
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para uso en producción ni para tareas generales de lenguaje.
-- Entrenado exclusivamente con TinyStories, un corpus de narrativas infantiles simples; el vocabulario, la sintaxis y los temas están severamente acotados.
-- Solo inglés; no hay soporte multilingüe declarado.
-- Los resultados de perplejidad no están verificados de forma independiente (`verified: false`) y provienen de una única semilla.
-- El propio autor advierte que los resultados no se generalizan automáticamente a otros corpus ni a escala OpenWebText; la equivalencia entre primer y segundo orden es dependiente de corpus y escala.
-- Riesgo de alucinación: no evaluado en la información disponible; en un modelo de 26,6M entrenado con cuentos, la generación de hechos es irrelevante y poco fiable.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse con TinyStories, hereda los sesgos de ese corpus sintético.
-- Longitud de contexto: no especificada, lo que impide planificar despliegues con secuencias largas.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero la falta de soporte en runtimes estándar limita su aplicabilidad práctica.
-- Sin compatibilidad con herramientas de despliegue habituales (vLLM, llama.cpp, Ollama, TGI); requiere código propio.
-- No se documentan cuantizaciones ni formatos GGUF, lo que dificulta el despliegue en entornos de bajos recursos pese al pequeño tamaño.
+- Entrenado exclusivamente en TinyStories (inglés); su dominio es muy acotado y no está validado a escala OpenWebText ni en texto general.
+- Resultado de una sola semilla; la ventaja de 0,09 PPL frente al ancla está dentro de la banda de ruido pre-registrada de 1,00 PPL, por lo que no debe interpretarse como superioridad robusta.
+- La model card advierte explícitamente de que la conclusión sobre la dispensabilidad del término inercial es dependiente del corpus y de la escala, y no se generaliza automáticamente a otros datos.
+- Riesgo de alucinación no caracterizado fuera de TinyStories; al ser un modelo de 26,6 M de parámetros, la coherencia en texto abierto será limitada.
+- Sesgos conocidos: no documentados; al entrenarse en TinyStories, hereda las limitaciones de ese corpus (sintaxis y vocabulario infantiles).
+- Licencia CC BY 4.0: permite uso comercial y derivados con atribución; no obstante, no hay validación de calidad en aplicaciones reales.
+- No dispone de cuantizaciones documentadas ni de soporte confirmado de despliegue en servidores de inferencia (vLLM, TGI, etc.).
+- Longitud de contexto no documentada: no debe asumirse una ventana estándar de varios miles de tokens.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta-fock-g1
-- Ancla de segundo orden: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta
-- Marco Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
-- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta-fock-g1
+- Modelo ancla (segundo orden): https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta
+- Framework Semantic Simulation: https://doi.org/10.5281/zenodo.19712427
+- Dataset TinyStories: roneneldan/TinyStories (en Hugging Face)

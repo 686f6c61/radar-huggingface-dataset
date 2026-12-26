@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Outlier-Compact-14B-GGUF es una cuantizacion en formato GGUF del modelo Qwen2.5-14B-Instruct, publicada por Outlier-Ai para su uso en inferencia local con llama.cpp, Ollama, LM Studio y Jan. El modelo base es un transformer denso de 14.770.033.664 parametros (aproximadamente 14,8 mil millones), desarrollado originalmente por Alibaba Qwen, con licencia Apache 2.0 y soporte para 15 idiomas.
+Outlier-Compact-14B-GGUF es una cuantizacion en formato GGUF de Qwen/Qwen2.5-14B-Instruct (14.770.033.664 parametros), publicada por Outlier-Ai bajo licencia Apache 2.0. El repositorio contiene versiones de 4, 5 y 8 bits pensadas para inferencia local con llama.cpp, Ollama, LM Studio y Jan en Windows, Linux y macOS, incluyendo ejecucion en CPU. No es un modelo entrenado desde cero: es una redistribucion cuantizada del modelo instruct de Qwen2.5, con los pesos originales como base.
 
-El problema que resuelve es llevar un modelo de 14B a hardware de consumo (CPU y GPU de gama media) mediante cuantizacion de 4, 5 y 8 bits, manteniendo capacidades de generacion de texto, conversacion, function calling y razonamiento multilingue. Es relevante para desarrolladores que necesitan ejecutar un LLM de calidad media-alta de forma offline, sin depender de APIs en la nube.
+El autor la etiqueta explicitamente como "research checkpoint" (punto de control de investigacion) y como artefacto superado: la model card indica que no se distribuye en la aplicacion Outlier, que ya no es la descarga recomendada y que el linaje actual del proyecto se ofrece en outlier.host (Nano 4B, Lite 9B, Quick 26B, Core 27B). Por tanto, su interes actual es de reproducibilidad y como opcion de inferencia local de Qwen2.5-14B-Instruct, no como propuesta de un modelo nuevo.
 
-Sin embargo, la propia model card del autor indica que este repositorio es un artefacto de investigacion obsoleto ("superseded"), no recomendado para produccion, y que ha sido sustituido por la linea v1.8 de Outlier (Nano 4B, Lite 9B, Quick 26B, Core 27B). El repositorio se conserva por reproducibilidad e interes historico.
+El repositorio ocupa 19,5 GB, tiene 1.233 descargas y 1 "like", se creo el 18 de abril de 2026 y se actualizo por ultima vez el 25 de diciembre de 2026. La model card no documenta datos de arquitectura, entrenamiento, contexto ni benchmarks: esas especificaciones solo pueden atribuirse al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen2.5-14B-Instruct) |
-| Parametros totales | 14.770.033.664 (aprox. 14,8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-14B-Instruct) |
-| Tipos de cuantizacion | 4-bit, 5-bit, 8-bit (GGUF) |
-| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 19,5 GB |
-| Modelo base | Qwen/Qwen2.5-14B-Instruct |
-| Cuantizado por | Outlier-Ai |
-| Libreria | gguf |
+| Arquitectura | no disponible en la model card; heredada de Qwen/Qwen2.5-14B-Instruct (transformer decoder-only con atencion de consulta agrupada, segun el modelo base) |
+| Parametros totales | 14.770.033.664 (metadatos del Hub) |
+| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-14B-Instruct declara 131.072 tokens; no verificado en esta ficha) |
+| Tipos de cuantizacion | 4 bits, 5 bits y 8 bits (etiquetas del repositorio: quantized, 4bit, 4-bit, 5-bit, 8-bit) |
+| Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl (15 idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (libreria: gguf; llama-cpp, llama.cpp, ollama, lm-studio, jan) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del Qwen2.5-14B-Instruct, un transformer denso de la familia Qwen2.5 de Alibaba. Al tratarse de una cuantizacion y no de un modelo entrenado desde cero por Outlier-Ai, la arquitectura, los datos de entrenamiento y las innovaciones tecnicas corresponden al modelo base original; la model card de este repositorio no documenta detalles de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
+La model card de este repositorio no describe la arquitectura, los datos de entrenamiento ni el procedimiento de cuantizacion. El unico dato estructural fiable es el numero de parametros (14.770.033.664) y el hecho de que se trata de una cuantizacion del modelo base Qwen/Qwen2.5-14B-Instruct, con relacion "quantized". No se indica la profundidad de bits exacta de cada archivo GGUF, ni el metodo de cuantizacion empleado (por ejemplo, variantes tipo Q4_K_M o Q8_0), ni si se anadieron adaptadores, "overlays" u otras modificaciones.
 
-La model card advierte que este fue un artefacto de investigacion o preview y que "puede contener adaptadores experimentales, overlays o variantes de cuantizacion que no llegaron al producto final", por lo que cualquier afirmacion tecnica de revisiones anteriores de la card debe considerarse provisional. No se documentan innovaciones tecnicas propias de Outlier-Ai en la informacion disponible.
+La propia model card advierte de que el artefacto "puede contener adaptadores experimentales, superposiciones o variantes de cuantizacion que no llegaron al producto final" y de que cualquier afirmacion tecnica de revisiones anteriores de la ficha debe tratarse como provisional. No hay informacion sobre RLHF, DPO, numero de tokens de entrenamiento ni innovaciones tecnicas del autor. Los ejemplos de la seccion widget (conocimiento general, motivaciones para ejecutar LLM en local y comparativa de cuantizacion 4 bits frente a 8 bits) son demonstraciones conversacionales, no resultados de evaluacion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en modo instruct/chat.
-- Razonamiento y conocimiento general (heredados del modelo base Qwen2.5-14B-Instruct).
-- Soporte de function calling / tool calling (etiqueta `function-calling` en los metadatos).
-- Capacidades multilingues en 15 idiomas: ingles, chino, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, arabe, vietnamita, tailandes, neerlandes y polaco.
-- Ejecucion local y offline en Windows, Linux y macOS (etiquetas `offline`, `on-device`, `cpu`, `edge-ai`).
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking) en la informacion disponible.
+- Generacion de texto y conversacion instructiva (pipeline: text-generation; etiquetas: conversational, chat, instruct).
+- Soporte de function calling / tool calling, segun la etiqueta "function-calling" del repositorio y la del modelo base.
+- Capacidad multilingue en 15 idiomas: ingles, chino, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, arabe, vietnamita, tailandes, neerlandes y polaco.
+- Ejecucion local y offline en CPU, con etiquetas "on-device", "edge-ai" y "offline".
+- Compatibilidad con los clientes llama.cpp, Ollama, LM Studio y Jan en Windows, Linux y macOS.
+- Endpoints compatibles ("endpoints_compatible" en las etiquetas del Hub).
+- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Asistente de chat local offline: el modelo puede gestionar conversaciones multi-turno en el escritorio del usuario sin conexion a internet, usando llama.cpp, Ollama o LM Studio, lo que resulta adecuado para escenarios de privacidad donde no se quieren enviar datos a la nube.
-- Generacion de codigo asistida en el IDE: al soportar function calling y estar disponible en GGUF, puede integrarse en herramientas locales de autocompletado o agentes de codigo que invocan funciones del entorno.
-- Automatizacion de tareas con tool calling: en un pipeline local, el modelo puede decidir que funcion invocar (consulta a base de datos, llamada a API interna) y formatear la respuesta, aprovechando la etiqueta `function-calling`.
-- Procesamiento multilingue de documentos: con soporte para 15 idiomas, puede resumir, traducir o clasificar textos en espanol, chino, arabe o tailandes en un entorno on-premise.
-- Prototipado e investigacion reproducible: al ser un artefacto de investigacion preservado, sirve para reproducir experimentos de cuantizacion 4/5/8 bits y comparar calidad frente al modelo base.
-- Atencion al cliente en entornos air-gapped: en organizaciones con requisitos de aislamiento de red, el modelo puede desplegarse en CPU o GPU de gama media para responder consultas frecuentes sin salida a internet.
-- Educacion y demostraciones: por su tamano manejable en cuantizacion 4-bit, es util para ensenar conceptos de LLM local en portatiles o equipos sin GPU dedicada.
+- Inferencia local sin conexion en estaciones de trabajo: usar los archivos de 4 bits con llama.cpp u Ollama para ejecutar Qwen2.5-14B-Instruct en un portatil o en un equipo sin acceso a internet, evitando enviar datos a la nube.
+- Asistente de codigo en el editor: integrar el GGUF a traves de llama.cpp o LM Studio como backend de autocompletado y explicacion de codigo, aprovechando el soporte de function calling del modelo base.
+- Automatizacion de tareas con llamada a funciones: el modelo puede emitir llamadas estructuradas a herramientas, lo que permite encadenar consultas a APIs internas en un flujo de agentes de varios pasos.
+- Atencion al cliente y soporte en varios idiomas: la cobertura de 15 idiomas permite gestionar conversaciones en espanol, portugues, frances, aleman, arabe o chino con el mismo archivo de pesos.
+- Resumen y clasificacion de documentos privados: procesar contratos, informes o expedientes en local cuando no se permite salida de datos a terceros; los archivos de 8 bits ofrecen mayor fidelidad a cambio de mas memoria.
+- Prototipado y reproducibilidad de investigacion: el repositorio se conserva como artefacto de investigacion para reproducir experimentos de cuantizacion o comparar 4, 5 y 8 bits en el mismo hardware.
+- Asistente de escritorio en aplicaciones de terceros: cliente de escritorio compatible con endpoints, distribuible en windows, linux y mac con un solo formato de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los numeros de sus experimentos internos no corresponden a tests de release, y no incluye tablas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica ademas que "los numeros citados provienen de experimentos internos, no de nuestras pruebas de lanzamiento", y no aporta esos numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia orientativa por tamano del modelo base (14,8B) y cuantizacion GGUF, los pesos en 4-bit rondarian los 8-9 GB, en 5-bit unos 10-11 GB y en 8-bit unos 15-16 GB, mas overhead de contexto KV cache (estimacion, no dato del autor).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria en GPU consumer de 12-16 GB (por ejemplo RTX 3060 12GB, RTX 4070 Ti, RTX 4080) en cuantizacion 4-bit, y en GPU de datacenter (A100, H100) sin problema.
-- Cabe en consumer GPU: si, previsiblemente en cuantizacion 4-bit y 5-bit en GPU de 12 GB o mas; en 8-bit requeriria 16 GB o mas. No confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan (todas citadas en las etiquetas del repositorio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa por el numero de pesos en 14 bits: aproximadamente 9-10 GB en 4 bits, unos 11-12 GB en 5 bits y unos 15-16 GB en 8 bits, mas la memoria adicional para la clave-valor y el contexto. Son estimaciones no verificadas por el autor.
+- GPU recomendadas: no disponibles. El repositorio esta orientado a ejecucion en CPU y no declara GPU validadas; por el tamano, 4 y 5 bits caben en GPUs de consumo con 12-16 GB y los 8 bits requieren 16-24 GB.
+- Cabe en GPU de consumo: probablemente en tarjetas de 12 GB o mas para las variantes de 4 y 5 bits; no hay tabla oficial de compatibilidad.
+- Opciones de despliegue: llama.cpp, llama-cpp, Ollama, LM Studio, Jan; endpoints compatibles.
+- Latencia y throughput estimados: no disponible. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Outlier-Compact-14B-GGUF | 14,8B | no disponible | Apache 2.0 | GGUF | Cuantizacion de Qwen2.5-14B-Instruct, obsoleto segun el autor |
-| Qwen2.5-14B-Instruct | 14,8B | no disponible en la informacion | Apache 2.0 | safetensors | Modelo base original, sin cuantizar |
-| Outlier Lite 9B (MLX-4bit) | 9B (aprox.) | no disponible | no disponible | MLX 4-bit | Tier actual gratuito de Outlier para Mac |
-| Outlier Quick 26B (MLX-4bit) | 26B (aprox.) | no disponible | no disponible | MLX 4-bit | Tier Pro actual de Outlier para Mac |
+| Outlier-Compact-14B-GGUF (esta ficha) | 14,77 B | no disponible | sin benchmarks publicados | apache-2.0 | GGUF, 19,5 GB de repo |
+| Qwen/Qwen2.5-14B-Instruct (modelo base) | 14,77 B | 131.072 tokens (segun documentacion del base) | el base publica resultados; no reproducidos aqui | apache-2.0 (inherited) | safetensors originales |
+| Outlier-Lite-9B-MLX-4bit (sucesor del mismo autor) | 9 B aprox. | no disponible | no disponible | no disponible | MLX 4 bits, formato para Mac |
+| Outlier-Quick-26B-MLX-4bit (sucesor del mismo autor) | 26 B aprox. | no disponible | no disponible | no disponible | MLX 4 bits, edicion Pro |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
+Esta comparativa se limita a los datos disponibles: la model card no incluye benchmarks ni especificaciones de los sucesores, y los enlaces a outlier.ai y afines hallados en la busqueda web pertenecen a una red de expertos y a una plataforma educativa sin relacion comprobada con este repositorio.
 
 ## Limitaciones y advertencias
 
-- Modelo obsoleto: la model card lo declara explicitamente "superseded" y no recomendado para produccion; se conserva solo por reproducibilidad e interes historico.
-- Artefacto de investigacion: puede contener adaptadores, overlays o variantes de cuantizacion experimentales que no llegaron al producto final.
-- Riesgo de alucinacion: inherente a los LLM del tipo instruct; no se documentan mitigaciones especificas en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; dependen del modelo base Qwen2.5-14B-Instruct.
-- Limitaciones de contexto e idioma: la longitud de contexto no se documenta en esta ficha; el soporte multilingue cubre 15 idiomas, pero no se detalla el rendimiento por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card remite a los terminos de licencia originales del modelo base; conviene verificar la licencia de Qwen2.5-14B-Instruct antes de uso comercial.
-- Caveat de produccion: al ser un checkpoint de investigacion sin benchmarks de release, no debe usarse como base para decisiones de despliegue sin validacion propia.
-- La model card incluye contenido promocional de la app Outlier (precios, enlaces con parametros UTM); ese contenido no debe interpretarse como especificacion tecnica del modelo.
+- Artefacto superado: el autor recomienda explicitamente no descargarlo como opcion de produccion y lo describe como "punto de control de investigacion" no distribuido en su aplicacion.
+- Poscuracion y modificaciones no documentadas: la ficha advierte de posibles adaptadores o superposiciones experimentales en los archivos, sin listarlos.
+- Sin benchmarks propios: no hay datos de precision o degradacion por cuantizacion, por lo que el impacto real de 4, 5 u 8 bits respecto al base no esta medido.
+- Riesgo de alucinacion: no cuantificado por el autor; es inherente a un modelo instruct de 14 B sin verificacion adicional.
+- Sesgos: no documentados; no hay evaluacion de sesgos ni de seguridad del modelo base en el repositorio.
+- Ventana de contexto: no declarada en la ficha; si se depende del base, debe confirmarse antes de usarlo en produccion con entradas largas.
+- Idioma: aunque se listan 15 idiomas, no hay evaluacion de calidad por idioma y las cuantizaciones de 4 bits suelen degradar mas los idiomas de pocos recursos.
+- Licencia Apache 2.0 sin restricciones adicionales documentadas, pero se debe revisar que los archivos derivados mantengan el aviso de licencia del base.
+- El repositorio ocupa 19,5 GB por contener varias cuantizaciones; no se recomienda descargarlo completo si solo se necesita una variante.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-Compact-14B-GGUF
+- Repositorio GGUF: https://huggingface.co/Outlier-Ai/Outlier-Compact-14B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Outlier Nano 4B (MLX-4bit): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Outlier Lite 9B (MLX-4bit): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Outlier Quick 26B (MLX-4bit): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Outlier Core 27B (MLX-4bit): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier Vision 3.8 27B (MLX-4bit): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
-- Sitio del autor: https://outlier.host/
-- Resultados de busqueda web no relacionados con el modelo (red de expertos y juego de palabras "Outlier"): https://outlier.ai/ , https://app.outlier.ai/login , https://playoutlier.com/
+- Outlier Nano 4B (MLX 4 bits): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+- Outlier Lite 9B (MLX 4 bits): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+- Outlier Quick 26B (MLX 4 bits): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+- Outlier Core 27B (MLX 4 bits): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+- Outlier Vision 3.8 27B (4 bits, mlx-community): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Sitio del proyecto: https://outlier.host/

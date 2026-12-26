@@ -2,89 +2,107 @@
 
 ## Resumen
 
-`Hy4-Flash-Natural-Chinese-Control-Vector` es un vector de direccion de activacion (control vector) en formato GGUF, publicado por el usuario cytmo, disenado para modificar el estilo de generacion en chino moderno del modelo Hy4-Flash. No es un modelo de lenguaje autonomo: es un fichero de 505.792 bytes (0,48 MB) que se aplica en tiempo de inferencia sumando una direccion de 3072 dimensiones a las activaciones ocultas de las capas 16 a 33, sin alterar los pesos del modelo base.
+Hy4-Flash-Natural-Chinese-Control-Vector es un vector de control (control vector) publicado por el usuario cytmo para el modelo Hy4-Flash (Hy4F). No es un modelo de lenguaje completo, sino un fichero GGUF de 505.792 bytes que se aplica en tiempo de inferencia sobre las representaciones internas del modelo anfitrion para modificar el estilo de generacion en chino moderno.
 
-El problema que aborda es un patron de expresiones poco naturales en chino generado por Hy4-Flash: omision de particulas gramaticales necesarias, compresion de sintagmas verbales en caracteres sueltos y fragmentacion de una misma accion en varias oraciones breves. El vector se extrae con un metodo propio denominado Mean + Anchors a partir de 22 pares de textos (original frente a revision humana) y 1.033 anclas de tokens alineadas por subsecuencia comun mas larga.
+El vector actua sobre las capas 16 a 33 del modelo (18 capas de 42) y su objetivo es corregir patrones de escritura considerados poco naturales: omision de particulas funcionales, compresion de sintagmas verbales en caracteres sueltos y fragmentacion de una misma accion en varias oraciones cortas. Se aplica mediante las opciones `--control-vector-scaled` y `--control-vector-layer-range` de llama.cpp, sin modificar los pesos del modelo base.
 
-Es relevante para desarrolladores que despliegan Hy4-Flash en llama.cpp y necesitan ajustar el registro del chino sin reentrenar ni recuantizar el modelo. Su aplicacion es opcional y reversible: basta con anadir dos parametros a la linea de comandos de `llama-server` o eliminarlos para volver al comportamiento original.
+Es relevante por su enfoque metodologico: un pipeline de extraccion reproducible denominado Mean + Anchors, basado en 22 pares de textos alineados por token ID y promediados por capas. La documentacion es inusualmente detallada para un artefacto de este tipo, e incluye pruebas ciegas del propio autor, ejemplos antes/despues y advertencias explicitas de compatibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vector de control (activation steering) para el modelo base Hy4-Flash, arquitectura `hy_v4_flash` |
-| Parametros totales | No aplica al vector; el modelo base Hy4-Flash figura con 125.952 parametros en los metadatos del Hub |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica al vector; los ejemplos de uso emplean `-c 131072` en el modelo base |
-| Tipos de cuantizacion | No aplica; el vector se almacena en FP32 (3072 dimensiones por capa) |
-| Idiomas soportados | Chino (`zh`) |
+| Arquitectura | Vector de control (activation steering) sobre un transformer; se aplica sobre el modelo anfitrion Hy4-Flash, de arquitectura `hy_v4_flash` |
+| Parametros totales | No aplica: el fichero pesa 505.792 bytes y contiene vectores de direccion por capa |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible para el vector; depende del modelo anfitrion (el ejemplo de la documentacion usa 131.072 tokens) |
+| Tipos de cuantizacion | El vector se exporta en FP32 (vectores de 3072 dimensiones); se usa con el modelo anfitrion en cualquier cuantizacion, aunque solo se verifico con IQ2_S |
+| Idiomas soportados | zh (chino) |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (`mean_anchors.gguf`, 505.792 bytes, SHA-256 `b016e8153b3b6068176242573c424234965e1824d7c42933735cffb6bc2f65ca`) |
+| Formato de pesos | GGUF (`mean_anchors.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El fichero contiene direcciones de activacion por capa, almacenadas con la convencion de numeracion de llama.cpp como `direction.1` hasta `direction.41` en un modelo base de 42 capas. Cada direccion es un vector FP32 de 3072 dimensiones, normalizado individualmente con norma L2. En inferencia, llama.cpp suma el vector escalado a los estados ocultos de las capas indicadas por `--control-vector-layer-range`; el rango recomendado y evaluado es 16-33 (18 capas activas).
+El artefacto es un vector de direccion por capa derivado de activaciones del modelo Hy4-Flash, que segun los metadatos del Hub tiene 125.952 parametros de pesos completos y una dimension de oculto de 3072. El modelo anfitrion tiene 42 capas; el fichero contiene `direction.1` hasta `direction.41` siguiendo la convencion de numeracion de llama.cpp.
 
-La extraccion sigue el metodo Mean + Anchors en cinco pasos: (1) recoleccion de texto generado por Hy4-Flash con muestreo normal, sin forzar estilo telegrafico ni penalizaciones de repeticion altas; (2) revision humana local de los fragmentos rigidos para construir 22 pares negativo/positivo, con dos rondas de revision; (3) alineacion por LCS de identificadores de token, excluyendo posiciones iniciales, particulas frecuentes, pronombres y parte de la puntuacion, hasta 1.033 anclas (11-76 por par); (4) calculo de la diferencia "revision menos original" en los estados ocultos de las cuatro corrientes residuales tras la salida de la red feed-forward de cada capa, con media interna por par y media equiponderada entre los 22 pares; (5) normalizacion L2 por capa y exportacion a GGUF. El generador estandar `llama-cvector-generator` de llama.cpp no reproduce automaticamente esta alineacion y agregacion; se uso un programa de captura de estados ocultos a medida.
+El metodo de extraccion, llamado Mean + Anchors, consta de cinco pasos documentados: recopilacion de texto generado por el modelo en muestreo normal y seleccion manual de fragmentos de expresion torpe; revision humana en pares (texto original como negativo, revision local como positivo), con dos rondas de revision que dejan 22 pares; alineacion de tokens mediante subsecuencia comun mas larga por token ID, excluyendo posiciones iniciales, particulas y pronombres frecuentes, lo que produce 1.033 anclas (entre 11 y 76 por par); calculo de la diferencia de estado oculto "revision menos original" en las cuatro corrientes residuales tras la salida de la red feed-forward, promediando dentro de cada par y luego de forma equiponderada entre los 22 pares; y normalizacion L2 por capa.
+
+La extraccion requirio un programa de captura de estados ocultos a medida; segun la documentacion, ejecutar `llama-cvector-generator` por defecto no reproduce este pipeline de alineacion y agregacion. No se documenta proceso de RLHF, DPO ni entrenamiento adicional: el vector se obtiene por diferencia de activaciones, no por ajuste de pesos.
 
 ## Capacidades
 
-- Ajuste del registro y el ritmo del chino moderno generado por Hy4-Flash: introduce particulas gramaticales omitidas, evita compresiones verbales en un solo caracter y reduce la fragmentacion en oraciones cortas.
-- Control escalar de intensidad mediante `--control-vector-scaled mean_anchors.gguf:<valor>`, con valores evaluados de 0.4, 0.7, 1.0 y 1.3 (0.7 recomendado como punto de partida).
-- Aplicacion restringida a un rango de capas configurable (`--control-vector-layer-range 16 33`).
-- Desactivacion inmediata: eliminando los dos parametros y reiniciando, el modelo base recupera su comportamiento original sin cambios en los pesos.
-- No proporciona capacidades generativas propias: no hay tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento en el vector; todas esas capacidades dependen del modelo base Hy4-Flash.
-- No soporta otros idiomas distintos del chino en la practica, ya que el vector se extrajo exclusivamente de pares en `zh`.
+- Control de estilo de escritura en chino moderno: ajusta tono, ritmo de prosa y naturalidad de particulas funcionales.
+- Modificacion de la generacion en tiempo de inferencia sin reentrenar ni reemplazar los pesos del modelo anfitrion.
+- Aplicacion selectiva por rango de capas (verificado en las capas 16 a 33) y con intensidad graduable (0.4, 0.7, 1.0, 1.3 en las pruebas).
+- Efecto desactivable eliminando los dos parametros de llama.cpp y reiniciando.
+- Integracion con llama.cpp y `llama-server`, incluido el modo servidor compatible con API HTTP local.
+- No aporta herramientas propias: hereda las capacidades del modelo anfitrion (tool calling, razonamiento, etc.), que no se documentan para este vector.
 
 ## Casos de uso
 
-- Ajuste de estilo en asistentes conversacionales en chino: en un despliegue de `llama-server` con Hy4-Flash, anadir el vector con intensidad 0.7 mejora la naturalidad de respuestas de atencion al cliente, donde la omision de particulas y las frases telegraficas resultan especialmente visibles.
-- Generacion de dialogo para narrativa y guiones: los ejemplos de la model card muestran que el vector convierte resumenes en dialogo con vocativos y explicaciones causales ("奶奶，番茄都熟透了..."), util para producir guiones de cuatro lineas o escenas breves.
-- Redaccion de correos y mensajes profesionales en chino: el caso del companero que envio una tabla erronea muestra un cambio de "explicar por que actue" a "tranquilizar al interlocutor", adecuado para comunicaciones internas donde prima la cordialidad.
-- Control de tono en productos de escritura asistida: el parametro de intensidad permite ofrecer al usuario un deslizador de formalidad/naturalidad entre 0.4 y 1.0 sin reentrenar ni mantener varios checkpoints.
-- Evaluacion comparativa A/B de calidad linguistica: al ser un fichero de 0,48 MB y activable por parametro, permite lanzar dos instancias de llama.cpp (con y sin vector) sobre el mismo modelo y medir preferencias con evaluadores humanos.
-- Despliegue en local con llama.cpp: integrable en el mismo comando que ya se usa para Hy4-Flash-Maya-S IQ2_S, incluida la configuracion de 131.072 tokens de contexto, sin coste adicional de VRAM apreciable (el vector ocupa menos de 1 MB).
+- Escritura creativa y roleplay con modelo local: aplicar el vector a intensidad 0.7 en las capas 16-33 sobre Hy4-Flash para obtener dialogos con mas particulas modales y menos frases telegraficas; la documentacion muestra el caso de un dialogo entre abuela y nieto donde el texto pasa de una explicacion resumida a una conversacion plausible.
+- Generacion de narrativa breve y microrelatos: los ejemplos de la ficha muestran relatos de 80-100 caracteres de longitud en chino; util para pipelines que producen piezas cortas de prosa.
+- Correccion estilistica en asistencia de escritura: el vector reduce la omision de particulas y la fragmentacion, dos fenomenos que la documentacion identifica como problemas recurrentes del modelo base en muestreo normal.
+- Investigacion sobre activation steering: el fichero sirve como caso practico reproducible de extraccion de vectores de control con alineacion por anclas, util para quien estudie tecnicas de steerabilidad en modelos locales.
+- Evaluacion comparativa de estilo en experimentation con llama.cpp: permite comparar generaciones con vector desactivado y con intensidades distintas (0.4 frente a 0.7 frente a 1.0) manteniendo constantes `seed`, `temperature`, `top_k`, `top_p` y `min_p`.
+- Ajuste de asistente conversacional local en chino: en un servidor `llama-server` con contexto de 131.072 tokens, aplicar el vector para que las respuestas no caigan en registro de informe punto por punto.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion ciega del autor con dos rondas de 6 preguntas cada una, una generacion por pregunta y configuracion, puntuadas de 1 a 5 por el propio autor sin conocer los parametros:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares). La informacion disponible incluye unicamente una prueba ciega del autor con escala de 1 a 5, dos rondas de 6 preguntas, una generacion por pregunta y ajuste:
 
-| Configuracion | Ronda 1 (media) | Ronda 2 (media) |
+| Ajuste | Ronda 1 (media) | Ronda 2 (media) |
 |---|---:|---:|
-| Sin vector | 1,33 | 1,33 |
+| Vector desactivado | 1,33 | 1,33 |
 | Mean + Anchors 0.4 | No medido | 1,67 |
 | Mean + Anchors 0.7 | 3,50 | 2,83 |
 | Mean + Anchors 1.0 | No medido | 3,17 |
 | Mean + Anchors 1.3 | No medido | 2,17 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las puntuaciones anteriores reflejan unicamente la preferencia personal del autor sobre la expresion en chino y no miden exactitud factual ni estabilidad en contexto largo.
+La propia documentacion advierte de que estas puntuaciones reflejan unicamente la preferencia personal del autor sobre expresion en chino, que un mayor valor de intensidad no produce siempre mejores resultados y que las pruebas no validan estabilidad en contexto largo ni precision factual.
 
 ## Requisitos de hardware
 
-- VRAM adicional por el vector: despreciable, menos de 1 MB (505.792 bytes en disco, 18 capas x 3072 dimensiones x 4 bytes).
-- Requisitos de VRAM, GPU recomendadas y encaje en GPU de consumo vienen determinados integramente por el modelo base Hy4-Flash en su cuantizacion concreta (los ejemplos usan Hy4-Flash-Maya-S IQ2_S); la model card no publica cifras de VRAM ni de latencia.
-- Opciones de despliegue: llama.cpp, concretamente `llama-server` con los parametros `--control-vector-scaled` y `--control-vector-layer-range`. Se requiere una compilacion basada en el snapshot `30b3543c9` del repositorio, con soporte para `per_layer_token_embd.weight` sin tensor de escala independiente (tablas de embedding FP8) y con ejecucion efectiva de la suma del vector en el grafo de computo de `hy_v4_flash`.
-- No hay datos publicados sobre compatibilidad con vLLM, TGI, Ollama u otros motores, ni sobre latencia o throughput.
+- El vector en si es despreciable: 505.792 bytes, sin requisito de VRAM adicional relevante.
+- Los requisitos reales los determina el modelo anfitrion Hy4-Flash, con 125.952 parametros de pesos completos segun metadatos del Hub; no hay datos publicados en la informacion disponible sobre VRAM necesaria por cuantizacion.
+- La combinacion verificada es Hy4-Flash-Maya-S IQ2_S, cuantizacion agresiva que reduce la huella frente a pesos completos.
+- No se especifican GPU recomendadas ni si cabe en GPU de consumo; el ejemplo de la documentacion usa hasta 131.072 tokens de contexto, lo que en la practica exige memoria proporcional a KV cache mas pesos.
+- Opciones de despliegue: llama.cpp y su servidor (`llama-server`) con los parametros `--control-vector-scaled` y `--control-vector-layer-range`. Se recomienda ruta relativa del fichero en Windows para evitar conflictos con el separador de intensidad (dos puntos).
+- Se requiere una version de llama.cpp que ejecute la suma del vector de control dentro del grafo de calculo de Hy4-Flash; las pruebas usaron un snapshot con hash `30b3543c9`, con soporte para `per_layer_token_embd.weight` en FP8 sin tensor de escala independiente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros vectores de control ni modelos comparables con los que establecer una tabla de parametros, contexto, rendimiento y licencia. El propio autor advierte que el vector solo se ha validado con Hy4-Flash-Maya-S IQ2_S y que otros modelos Hy4F, cuantizaciones, ajustes finos o pesos oficiales sin modificar no han sido verificados, incluso si comparten dimension oculta de 3072.
+No hay comparativa de rendimiento publicada frente a otros modelos. A modo de contexto de categoria, se indican alternativas funcionales al mismo problema:
+
+| Alternativa | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4-Flash-Natural-Chinese-Control-Vector | Vector de control GGUF | 505.792 bytes | No aplica (hereda del anfitrion) | No disponible | Hugging Face, 74 descargas |
+| `llama-cvector-generator` (llama.cpp) | Herramienta de extraccion de vectores | No aplica | No aplica | MIT (llama.cpp) | Repositorio de llama.cpp |
+| Ajuste fino supervisado o DPO sobre el modelo base | Metodo de alineamiento | No aplica | Depende del modelo | Depende del modelo | Requiere pesos completos |
+| System prompts con instrucciones de estilo | Intervencion a nivel de prompt | No aplica | Depende del modelo | No aplica | Inmediata, sin ficheros extra |
+
+La diferencia operativa principal del vector frente a un prompt es que actua sobre estados ocultos en capas intermedias sin consumir presupuesto de contexto, mientras que su limitacion es la estricta dependencia de la arquitectura y de la cuantizacion concretas del modelo anfitrion.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad muy restringida: solo se ha probado con Hy4-Flash-Maya-S IQ2_S (arquitectura `hy_v4_flash`) y con pesos base a los que se aplico una ablacion de la direccion de rechazo. No se ha validado con otras cuantizaciones, ajustes finos ni pesos oficiales de Hy4-Flash.
-- Requiere una compilacion especifica de llama.cpp (snapshot `30b3543c9` o posterior con soporte FP8 de embeddings y suma de vectores en el grafo de `hy_v4_flash`); en versiones sin ese soporte el vector se ignora o el modelo falla al cargar.
-- La intensidad no es monotona: 1.3 rinde peor que 0.7 y 1.0 en la evaluacion del autor, y en 0.7 ya aparecen casos de exceso de particulas ("了", "呢", "吧") y acciones inverosimiles.
-- Riesgo de deriva de contenido: en los ejemplos publicados el vector transforma hechos concretos (un "硬纸盒" pasa a ser "tomates de piel gruesa"), por lo que no debe usarse cuando la fidelidad al contenido sea critica.
-- En el ejemplo de estilo de vida (autobus pasado de parada) el vector empeora el resultado con compresiones tipo "晨起乘车犯困"; el autor recomienda comparar con el vector desactivado antes de fijar una configuracion.
-- Evaluacion sesgada y de muestra minima: dos rondas de 6 preguntas, una generacion por ajuste, puntuadas por el propio autor sin cegado respecto a la hipotesis; no hay validacion independiente.
-- No se ha verificado la estabilidad en contexto largo (los ejemplos usan 131.072 tokens de ventana) ni se ha medido si mejora la exactitud factual.
-- Licencia no especificada en el Hub: no hay autorizacion explicita para uso comercial; debe consultarse al autor antes de integrarlo en produccion.
-- Solo chino: aplicado a otros idiomas o a texto mixto su comportamiento es impredecible y no esta documentado.
-- En Windows se recomienda ruta relativa para el fichero del vector, porque el separador de intensidad y el de unidad de disco usan ambos dos puntos.
+- Compatibilidad muy restrictiva: solo verificado en Hy4-Flash-Maya-S IQ2_S con arquitectura `hy_v4_flash`. Otras cuantizaciones, ajustes finos o pesos oficiales sin modificar no han sido probados, y coincidir en dimension de oculto (3072) no implica compatibilidad.
+- El vector no incluye el modelo base ni los pesos con ablacion de direccion de rechazo que se usaron en la extraccion y evaluacion.
+- Ejemplos sesgados por seleccion: los cuatro casos mostrados se escogieron por magnitud de diferencia y no sirven para estimar la tasa de mejora real.
+- Efectos no deseados documentados: en un ejemplo de prosa personal el vector empeoro el inicio ("晨起乘车犯困") y produjo expresiones comprimidas; en pruebas se observaron incoherencias logicas en un ejemplo tecnico, exceso de particulas modales y acciones ilogicas.
+- La intensidad no es monotona: 1.3 puntuo peor que 0.7 y 1.0 en la segunda ronda.
+- Las pruebas son unicamente del autor, con 6 preguntas por ronda y una generacion por pregunta; no hay validacion independiente ni evaluacion de estabilidad en contexto largo.
+- No hay evidencia de mejora en precision factual ni en robustez ante alucinaciones.
+- Idioma: solo documentado para chino; el comportamiento en otros idiomas no se ha probado.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial; conviene consultar con el autor antes de integrarlo en produccion.
+- Requiere un build de llama.cpp con ejecucion efectiva del vector de control en la arquitectura Hy4-Flash; si el modelo no carga sin vector por falta de `per_layer_token_embd.scale`, el problema es del anfitrion, no del vector.
+- El uso y los terminos dependen tambien del modelo Hy4-Flash y de su propio regimen de licencia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/cytmo/Hy4-Flash-Natural-Chinese-Control-Vector
-- Documentacion de `llama-server` en llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+- Documentacion de `llama-server` y de los parametros de control vector: https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
 - Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Fichero de referencia: `mean_anchors.gguf` (SHA-256 b016e8153b3b6068176242573c424234965e1824d7c42933735cffb6bc2f65ca)
+- Version en ingles del README: `./README.en.md` del repositorio del modelo
+- Paper, blog o demo: no disponibles

@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Sora-Sink-Identity-GGUF es un modelo derivado de Qwen3-0.6B, afinado y convertido al formato GGUF por el usuario bhavesh122 mediante Unsloth. Se distribuye como un unico archivo cuantizado en Q4_K_M, pensado para su uso directo con llama.cpp y Ollama, con un total de 596.049.920 parametros de pesos segun los metadatos del Hub y un tamano de repositorio de aproximadamente 0,4 GB.
+Sora-Sink-Identity-GGUF es un modelo de identidad conversacional de 0,6 mil millones de parametros derivado de Qwen3-0.6B, publicado por el autor bhavesh122 bajo la marca SoraionAI. Se trata de un ajuste fino (fine-tuning) sobre la base Qwen3-0.6B (licencia Apache 2.0) que despues se convirtio a formato GGUF con Unsloth para su ejecucion local con llama.cpp, Ollama o LM Studio. Su proposito no es competir en razonamiento general, sino fijar una identidad concreta: el asistente se presenta como "Sora" y atiende conversaciones en Hinglish (hindi-ingles) y en ingles.
 
-El modelo se presenta como una variante conversacional de la familia Qwen3, orientada a despliegues ligeros en local. Su relevancia practica radica en que ocupa menos de 0,5 GB en disco y puede ejecutarse en CPU o GPUs de gama baja, lo que facilita prototipado rapido de asistentes conversacionales y pruebas de integracion con llama.cpp sin requerir infraestructura dedicada.
+El modelo ocupa un nicho muy especifico: asistentes conversacionales locales de bajo coste computacional que deben mantener una persona definida y responder en dos idiomas. Con unos 596 millones de parametros en los pesos completos y un repositorio de 0,4 GB (que incluye la cuantizacion Q4_K_M), cabe en practicamente cualquier equipo de desarrollo, incluso en CPU.
 
-La informacion publicada es muy escasa: no se documentan datos de entrenamiento, licencia, idiomas ni resultados de evaluacion. La ficha refleja fielmente esa situacion y marca como "no disponible" todo lo que el autor no ha especificado.
+Su relevancia actual es limitada pero clara para cierto perfil de usuario: sirve como punto de partida para despliegues totalmente locales de un asistente con marca propia, y muestra un flujo de trabajo reproducible (fine-tuning sobre Qwen3-0.6B con Unsloth y conversion a GGUF) que otros pueden replicar. No hay datos publicados sobre evaluacion en benchmarks ni sobre el dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3, segun los tags del repositorio) |
-| Parametros totales | 596.049.920 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-0.6B; Qwen3 combina attention clasica y linear attention, aunque la model card no lo detalla) |
+| Parametros totales | 596.049.920 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no especificada en la model card; la base Qwen3-0.6B admite hasta 32.768 tokens, pero el autor no lo confirma para este ajuste) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado: `Qwen3-0.6B.Q4_K_M.gguf`) |
+| Idiomas soportados | Ingles y hindi (etiquetas `en`, `hi`; el autor describe un asistente Hinglish + English) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF; se incluye un Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, una arquitectura transformer de tipo decoder-only de la familia Qwen3. Segun la model card, el afinado y la conversion a GGUF se realizaron con Unsloth, una libreria de entrenamiento optimizada para modelos de lenguaje que acelera el proceso de fine-tuning. El unico archivo publicado es `Qwen3-0.6B.Q4_K_M.gguf`, cuantizado en Q4_K_M, un esquema de cuantizacion de 4 bits con mezcla de precisiones que reduce el tamano del modelo manteniendo un compromiso razonable entre calidad y consumo de memoria.
+El modelo parte de Qwen3-0.6B, un transformer causal decoder-only con aproximadamente 600 millones de parametros y licencia Apache 2.0. El autor realizo un ajuste fino sobre esa base para inculcar una identidad ("Sora", creada por SoraionAI) y reforzar el comportamiento conversacional en Hinglish e ingles. La conversion a GGUF se realizo con Unsloth, que produce pesos cuantizados a Q4_K_M listos para llama.cpp.
 
-No hay informacion publicada sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla del proceso de cuantizacion y del uso de Unsloth para el afinado.
+No se publica informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF, DPO ni tecnicas de alineacion, ni si se utilizo un modo de razonamiento con etiquetas think. Tampoco se indica si el ajuste afecto a la ventana de contexto efectiva o a las capacidades de tool calling de la base. La model card se limita a indicar la base, la herramienta de conversion y los archivos entregados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un unico turno o en conversaciones multi-turno, segun el tag `conversational`.
-- Integracion con llama.cpp y llama-cpp, con soporte de plantilla Jinja mediante la opcion `--jinja`.
-- Compatibilidad con Ollama, ya que el repositorio incluye un Modelfile para despliegue.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Afinado especifico (fine-tuning) sobre Qwen3-0.6B, aunque no se detalla la tarea concreta ni el proposito del ajuste.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no documentadas en la informacion disponible.
+- Generacion de texto conversacional en ingles y hindi/Hinglish, con persona "Sora" y referencias a SoraionAI como creador.
+- Capacidad multilingue limitada a dos idiomas: ingles y hindi (con mezcla libre Hinglish).
+- Identidad fija: el asistente se presenta como Sora, describe su origen y su proposito sin depender de un prompt de sistema externo.
+- Hereda capacidades generales de Qwen3-0.6B (generacion, resumen basico, respuesta a instrucciones), aunque no se documenta su nivel de conservacion tras el ajuste.
+- Soporte de tool calling / function calling: no documentado para este ajuste; la plantilla Jinja de la base (`--jinja`) se usa en el ejemplo de llama-cli, pero no hay evidencia publicada de funcionamiento.
+- Modo de razonamiento (etiquetas think): no documentado.
+- Capacidades de vision o audio: no soportadas.
+- Soporte de agentes o razonamiento multi-paso: no documentado.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en local: el modelo cabe en menos de 0,5 GB y puede ejecutarse con `llama-cli -hf bhavesh122/Sora-Sink-Identity-GGUF --jinja`, lo que permite probar flujos conversacionales en portatiles o estaciones de trabajo sin GPU dedicada.
-- Despliegue rapido con Ollama: el Modelfile incluido facilita levantar un servidor local de inferencia para pruebas de integracion con aplicaciones cliente.
-- Evaluacion de fine-tunings sobre Qwen3-0.6B: util como base para comparar el efecto de ajustes especificos frente al modelo original en tareas de conversacion.
-- Integracion en pipelines de CI/CD para pruebas de humo: el bajo peso del modelo permite incluirlo en entornos de integracion continua para validar que una aplicacion cliente habla correctamente con un backend GGUF.
-- Educacion y aprendizaje de llama.cpp: el modelo sirve como ejemplo minimo reproducible para entender el flujo de conversion a GGUF, la carga con Jinja y el despliegue con Ollama.
-- Experimentacion con cuantizacion Q4_K_M: permite medir el impacto de la cuantizacion de 4 bits en calidad y velocidad sobre un modelo pequeno antes de aplicar la misma configuracion a modelos mayores.
+- Asistente conversacional local con marca propia: el modelo mantiene una identidad fija ("Sora") en un despliegue de una sola GPU o incluso CPU, lo que lo hace util para prototipos de productos de chat sin costes de API ni limites de cuota.
+- Atencion a usuarios hindiparlantes: responde en Hinglish o hindi dado que el ajuste prioriza esos idiomas, adecuado para demos de soporte bilingue con equipos de bajo presupuesto.
+- Desarrollo de pipelines de personalizacion: sirve como ejemplo reproducible de fine-tuning sobre Qwen3-0.6B con Unsloth y exportacion a GGUF, util para articular un flujo de trabajo de modelos conversacionales propios.
+- Pruebas de integracion con llama.cpp y Ollama: el repositorio incluye un Modelfile y un ejemplo de `llama-cli -hf ... --jinja`, por lo que funciona como caso de laboratorio para validar herramientas de inferencia local.
+- Evaluacion de cuantizacion: el unico archivo publicado es Q4_K_M, y el modelo sirve para medir la degradacion de calidad de ese nivel de cuantizacion en tareas de dialogo breve.
+- Educacion y divulgacion sobre LLM pequeños: con 0,6B de parametros y 0,4 GB de repositorio, es asequible para talleres o entornos de formacion donde se busca un asistente con identidad definida en lugar de un modelo generalista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, ni evaluaciones especificas de calidad de conversacion o de fidelidad de la identidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB para el archivo Q4_K_M, mas overhead de contexto y runtime; en la practica cabe en cualquier GPU con 1 GB o mas de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) o incluso iGPU; tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`), llama-cpp-python, Ollama (Modelfile incluido) y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 0,3-0,5 GB con la cuantizacion Q4_K_M publicada (unos 596 millones de parametros en 4 bits, aproximadamente 300-400 MB de pesos). El repositorio completo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; en la practica funciona en GPU integradas, RTX 3060/4060, y tambien en CPU.
+- Cabe en GPU de consumo: si, en practicamente todas (RTX 40xx, 30xx, incluso dedicadas antiguas y Apple Silicon).
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (Modelfile incluido), LM Studio, y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles (no hay datos publicados); con 0,6B de parametros en Q4_K_M se espera una generacion por encima de las decenas de tokens por segundo en GPU de consumo y de un orden similar en CPU moderno, aunque el autor no aporta mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Sora-Sink-Identity-GGUF | 596 M | No disponible | No disponible | GGUF (Q4_K_M) | Hugging Face |
-| Qwen3-0.6B (original) | 0,6 B | No disponible en esta ficha | No disponible en esta ficha | Safetensors, GGUF | Hugging Face |
-| Otros fine-tunings GGUF de Qwen3-0.6B | ~0,6 B | No disponible | Variable | GGUF | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|---|
+| Sora-Sink-Identity-GGUF (bhavesh122) | ~596M | no disponible | en, hi (Hinglish) | Apache 2.0 | GGUF (Q4_K_M) | Ajuste de identidad sobre Qwen3-0.6B |
+| Qwen3-0.6B (base) | ~600M | hasta 32.768 tokens segun documentacion de la base | multilingue (incluye en, zh, etc.) | Apache 2.0 | safetensors, GGUF | Modelo generalista sin persona fija |
+| Qwen3-1.7B | ~1.700M | hasta 32.768 tokens segun documentacion de la base | multilingue | Apache 2.0 | safetensors, GGUF | Mas capacidad con ~3x parametros |
+| Llama 3.2 1B | ~1.200M | 128.000 tokens | multilingue | Llama 3.2 Community License | safetensors, GGUF | Requiere comprobar terminos para uso comercial |
 
-La comparativa se limita a senalar que el modelo es un derivado afinado de Qwen3-0.6B; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas.
+La comparativa se limita a modelos de la misma clase (pequeños de 0,6-1,7B) porque no hay otros ajustes de identidad publicados comparables en la informacion disponible. El valor diferencial de Sora-Sink-Identity-GGUF frente a Qwen3-0.6B es unicamente la identidad y el enfoque Hinglish; frente al resto, el menor tamano.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada en la informacion disponible, por lo que no puede confirmarse si se permite uso comercial.
-- No se documentan los idiomas soportados; el comportamiento multilingue no puede garantizarse.
-- Al ser un modelo de 0,6 B de parametros, la capacidad de razonamiento complejo, codigo y conocimiento factual es limitada en comparacion con modelos de mayor tamano.
-- Riesgo de alucinacion inherente a modelos pequenos y a fine-tunings sin documentacion de evaluacion.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo en punto flotante original.
-- No se documentan datos de entrenamiento ni sesgos conocidos; el autor no publica informacion sobre la composicion del dataset de ajuste.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- No se proporcionan resultados de benchmarks que permitan estimar la calidad real del fine-tuning.
+- Riesgo de alucinacion: al ser un ajuste sobre 0,6B de parametros, la fiabilidad factual es baja y no hay evaluaciones que la acoten.
+- Sesgos conocidos: no documentados; el entrenamiento en Hinglish puede introducir sesgos linguisticos y culturales propios de los datos utilizados, que no se publican.
+- Contexto: no se especifica la ventana efectiva tras el ajuste; si el autor no verifico la conservacion de la ventana heredada de Qwen3-0.6B, puede ser menor de lo esperado.
+- Idiomas: fuera de ingles e hindi/Hinglish no hay garantia de calidad.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, siempre que se conserve el aviso de licencia; la base Qwen3-0.6B tambien es Apache 2.0, pero conviene revisar las condiciones de la marca "SoraionAI" si se reutiliza la identidad.
+- Caveats para produccion: el modelo tiene 60 descargas y 0 likes, sin evaluaciones independientes ni datos de entrenamiento publicos; no debe usarse como componente critico sin validacion propia.
+- El ejemplo de `llama-cli` apunta a un repositorio `SoraionAI/...` distinto del repositorio real (`bhavesh122/...`), por lo que la ruta del comando puede no funcionar tal cual.
+- Solo se publica una cuantizacion (Q4_K_M); no hay FP16 ni otras variantes para comparar calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bhavesh122/Sora-Sink-Identity-GGUF
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Repositorio Hugging Face: https://huggingface.co/bhavesh122/Sora-Sink-Identity-GGUF
+- Sitio web del autor/marca: https://www.soraionai.in
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Unsloth: https://github.com/unslothai/unsloth
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

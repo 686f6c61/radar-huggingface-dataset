@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors es una variante sin censura del modelo multimodal Qwen4-35B-A3B, publicada por el usuario LuffyTheFox sobre el fine-tune de HauhauCS. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros nominales y 3.000 millones activos por token, en precision completa BF16 y con capacidad de procesar imagen y texto (pipeline image-text-to-text). El autor aplica "Genesis", un algoritmo propio de reconstruccion de pesos que actua sobre los tensores del archivo safetensors sin reentrenar, corrigiendo bloques corruptos, desajustes de escala y saturacion de activaciones.
+Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors es una variante modificada del modelo multimodal Qwen4-35B-A3B en su version "Uncensored" de HauhauCS, publicada por el usuario LuffyTheFox en Hugging Face el 25 de diciembre de 2026. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) con un total de 56.823.261.843 parametros segun los metadatos del Hub, pipeline image-text-to-text y capacidad de vision, disenado para tareas agenticas, programacion, razonamiento y conversacion multilingue (ingles y chino).
 
-El modelo es relevante porque combina tres caracteristicas poco frecuentes en un mismo artefacto: multimodalidad (vision), arquitectura MoE con atencion lineal hibrida y un ajuste de alineacion orientado a roleplay y uso sin filtros. La publicacion incluye un registro detallado de las 13 correcciones aplicadas sobre tensores concretos (hiperconexiones de MLP y atencion, convoluciones de atencion lineal), con metricas de numero de condicion y norma de Frobenius antes y despues. La licencia es "other", bajo el nombre apache-2.0-with-hauhaucs-attribution, lo que exige atribucion a HauhauCS.
+La particularidad de esta publicacion no es el entrenamiento, sino un post-procesado numerico propietario denominado "Genesis", descrito por el autor como un algoritmo de reconstruccion de datos basado en estadistica matematica que actua sobre los tensores en formato safetensors BF16 sin reentrenar: normaliza la escala de pesos, corrige bloques corruptos o saturados, ajusta la deriva de medias y estabiliza el espectro de pesos para operaciones matriciales en base tensor `normalized-sylvester-walsh-hadamard`, con un presupuesto declarado de "strict 1% of the Frobenius norm" para preservar el conocimiento aprendido.
+
+Es relevante ahora porque combina dos tendencias de 2026: los modelos MoE multimodales con modo de razonamiento controlable (`reasoning_effort`) y las ediciones comunitarias "uncensored" distribuidas en BF16 para servidores vLLM. El repositorio ocupa 113,7 GB y cuenta con 331 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion lineal y atencion completa; soporta multimodalidad (vision) y MTP (multi-token prediction) |
-| Parametros totales | 56.823.261.843 segun metadatos del Hub (nombre comercial 35B-A3B) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos completos). El autor indica que no publica cuantizaciones; el modelo base y sus derivados son compatibles con cuantizacion posterior |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
-| Licencia | other (apache-2.0-with-hauhaucs-attribution) |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con atencion lineal en algunas capas (`linear_attn`), "hyper connect" y soporte de vision; etiqueta `qwen4_moe` |
+| Parametros totales | 56.823.261.843 (metadatos del Hub; el nombre comercial indica 35B) |
+| Parametros activos | 3B segun la nomenclatura A3B del nombre del modelo (dato no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos publicados en BF16; el autor enlaza una version GGUF aparte (Qwen4-35B-A3B-Genesis-BF16-GGUF). No se listan otras cuantizaciones en esta ficha |
+| Idiomas soportados | Ingles (`en`), chino (`zh`) y multilingue (sin listado completo de idiomas) |
+| Licencia | `apache-2.0-with-hauhaucs-attribution` (campo `license: other` en el frontmatter) |
+| Formato de pesos | Safetensors (BF16), libreria `transformers`, compatible con `vllm` |
+| Parametro `reasoning_effort` | Niveles `xhigh`, `high` (por defecto), `low`, `off`; `preserve_thinking` y `enable_thinking` disponibles |
 | Tamano del repositorio | 113,7 GB |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
+| Modelo base | HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen4-35B-A3B, un transformer con capas de mezcla de expertos y mecanismos de atencion lineal (se observan tensores `linear_attn.conv1` y bloques `mlp_hyper_connect` / `attn_hyper_connec` en el registro de reparacion). La nomenclatura A3B indica 3.000 millones de parametros activos por token, lo que reduce el coste de inferencia frente a un modelo denso de tamano equivalente. El pipeline image-text-to-text y las etiquetas "vision" y "mtp" confirman soporte multimodal y multi-token prediction, y el modelo base de HauhauCS es un fine-tune agresivo orientado a eliminar rechazos y restricciones de alineacion.
+El modelo hereda la arquitectura del Qwen4-35B-A3B base: un transformer MoE con capas de atencion lineal (`linear_attn`) intercaladas, componentes denominados `mlp_hyper_connect` y `attn_hyper_connec`, y un cabezal multimodal que permite entrada de imagen y texto (`image-text-to-text`). La model card menciona tambien un componente MTP (multi-token prediction) en las etiquetas, lo que sugiere prediccion de multiples tokens por paso para acelerar la decodificacion. No se documentan en la informacion disponible el numero de expertos, la dimension de la ventana de contexto ni el volumen o composicion del dataset de entrenamiento del modelo base.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion no esta publicada en la model card. La innovacion tecnica destacable es el algoritmo Genesis: una intervencion numerica sobre los bytes de los tensores que recalcula el numero de condicion, ajusta escalas (`alpha` en rango [0,01, 100]) y corrige bloques de ceros, con un presupuesto maximo de cambio del 1 % en la norma de Frobenius. El registro muestra 13 tensores reparados, todos de categoria C2, con saturacion sigmoide (`S_b->S_a`) y deriva de CDF de Wasserstein (`W1_b->W1_a`) reducidas tras la intervencion. El autor cita como referencia parcial el articulo arXiv:2605.29843.
+No hay reentrenamiento en esta ficha: el autor declara explicitamente que no aporta conocimiento nuevo al modelo y que el proceso Genesis consiste en "pure numerical surgery on the raw bytes" de los safetensors ya existentes. El algoritmo aplica factores de escala (`α`, recortados al intervalo [0,01, 100]), desplazamientos aditivos (`δ`), normalizacion de saturacion sigmoidea (`S_b→S_a`) y reduccion de deriva CDF 1-Wasserstein respecto a tensores pares (`W1_b→W1_a`). El registro de reparacion incluido lista 13 tensores modificados, todos BF16, distribuidos entre capas 0 y 36, con factores α entre 0,51680 y 1,29335. El autor cita como referencia parcial el paper arXiv:2605.29843 y enlaza un registro completo en el propio repositorio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking y non-thinking, con niveles de `reasoning_effort` configurables: xhigh, high (por defecto), low y off.
-- Comprension de imagenes y texto combinados (image-text-to-text), con soporte de vision.
-- Generacion de codigo y tareas analiticas, con parametros de muestreo recomendados especificos para coding.
-- Soporte de tool calling y function calling, segun la model card oficial de Qwen4-35B-A3B.
-- Capacidades agenticas y razonamiento multi-paso (etiquetas agentic, mtp).
-- Conversacion multi-turno y roleplay sin restricciones de contenido (uncensored).
-- Multilingue: ingles, chino y otros idiomas.
-- Multi-token prediction (MTP) para acelerar la decodificacion.
-- Preservacion de thinking activada por defecto.
+- Generacion de texto conversacional en ingles y chino, con soporte declarado multilingue.
+- Razonamiento en modo "thinking" configurable mediante `reasoning_effort` (`xhigh`, `high`, `low`, `off`) y `preserve_thinking`.
+- Capacidad multimodal de entrada: imagenes junto con texto (pipeline `image-text-to-text`).
+- Programacion y generacion de codigo (etiquetas `coding` y `agentic`).
+- Comportamiento agentico y de multiples pasos (etiquetas `agentic`, `roleplay`, `rp`).
+- Roleplay y conversacion de rol sin filtrado "uncensored" segun la nomenclatura del autor.
+- Decodificacion acelerada mediante MTP, segun la etiqueta `mtp`.
+- Despliegue en vLLM y transformadores estandar; los endpoints son compatibles segun los metadatos del Hub.
+- El autor aporta plantillas de system prompt ("System_Prompt_Base.txt" y "System_Prompt_Deep.txt") para controlar el comportamiento del modelo.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva: el modelo ha sido ajustado especificamente para conversacion sin filtros (etiquetas rp, roleplay, uncensored), con ventana de contexto suficiente para mantener personajes y tramas en conversaciones largas. Es adecuado cuando se requiere creatividad sin rechazos.
-- Atencion al cliente automatizada: la combinacion de multimodalidad (vision) y tool calling permite gestionar conversaciones multi-turno con imagenes adjuntas (capturas, documentos) e invocar APIs de backend para consultas de pedidos o incidencias.
-- Generacion de codigo en produccion: el modo thinking con parametros `temperature=0.7, top_p=0.95, top_k=20` esta recomendado para tareas analiticas y de codigo; el soporte de tool calling permite integrarlo en pipelines de CI/CD para revision de cambios, generacion de tests o analisis de errores.
-- Agentes autonomos multi-paso: las capacidades agenticas, MTP y el razonamiento con `reasoning_effort` configurable permiten construir agentes que planifican, invocan herramientas y verifican resultados con menor coste por token gracias a los 3.000 millones de parametros activos.
-- Analisis de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o formularios y combinarla con texto para resumenes o extraccion estructurada.
-- Investigacion sobre alineacion y seguridad: al ser una variante sin censura y con un registro detallado de intervenciones sobre pesos, es un objeto de estudio util para analizar como los ajustes numericos afectan a la adherencia a instrucciones del system prompt.
-- Asistente multilingue: soporte de ingles, chino y otros idiomas para traduccion, resumen y atencion en mercados internacionales.
+- Asistentes conversacionales multi-turno en ingles o chino: el modelo soporta modo de razonamiento ajustable y etiquetas de roleplay, adecuado para productos de chat con personalidad definida por system prompt.
+- Analisis de imagenes combinado con texto: el pipeline `image-text-to-text` permite describir capturas, extraer texto de interfaces o responder preguntas sobre graficos en un flujo textual.
+- Agentes de programacion: las etiquetas `agentic` y `coding` y el soporte de vLLM permiten integrarlo como generador de codigo en pipelines automatizados con llamadas a herramientas.
+- Investigacion sobre edicion de pesos: el registro de reparacion y la metodologia Genesis sirven como caso practico para estudiar tecnicas de estabilizacion numerica de tensores BF16 sin reentrenamiento.
+- Prototipos de roleplay y escritura creativa sin censura: la edicion "uncensored" evita las negativas tipicas de modelos alineados, aunque conviene evaluar el riesgo de contenido no seguro.
+- Evaluacion de despliegue MoE en infraestructura propia: al ser BF16 y con pesos safetensors de 113,7 GB, sirve para medir rendimiento de un MoE de ~57B totales con ~3B activos en vLLM.
+- Comparativa de prompts: las dos plantillas de system prompt publicadas permiten comparar el efecto de instrucciones de sistema en el comportamiento del modelo, objetivo declarado del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas numericas con otros modelos; solo presenta el registro de reparacion de tensores con metricas internas (numero de condicion, norma de Frobenius, saturacion sigmoide y deriva de Wasserstein) que no son comparables con benchmarks estandar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 113,7 GB de pesos, por lo que se necesitan al menos 120-140 GB de VRAM para cargar el modelo completo sin cuantizar, mas espacio para KV cache y activaciones.
-- GPU recomendadas para BF16: configuraciones multi-GPU como 2x H100 80 GB, 2x A100 80 GB o 4x A100 40 GB. Una sola H100 80 GB no es suficiente en BF16.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 en BF16. Requiere cuantizacion (no publicada por el autor) para reducir a 4-8 bits y acercarse a 20-40 GB.
-- Opciones de despliegue: vLLM (etiqueta vllm en la model card), transformers, y teoricamente llama.cpp/Ollama si se generan cuantizaciones GGUF a partir del safetensors.
-- Latencia y throughput: no disponibles. El uso de MoE con 3.000 millones de parametros activos y MTP deberia reducir el coste por token frente a un denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en BF16: unos 113,7 GB de pesos mas memoria para KV cache y activaciones; se necesitan al menos dos GPU de 80 GB (A100/H100) para servirlo en una sola instancia.
+- GPU recomendadas: A100 80 GB x2, H100 80 GB x2, H200 o configuraciones con mas memoria para contextos largos; el modelo tambien requiere VRAM adicional si se procesan imagenes.
+- En GPU de consumo: no cabe en BF16 en una RTX 4090 (24 GB) ni en una RTX 5090; seria necesario usar la version GGUF enlazada por el autor con cuantizaciones agresivas, que no se detallan en esta ficha.
+- Opciones de despliegue: `vllm` (recomendado por el autor, con etiqueta `vllm`), `transformers` y la version GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles; con 3B parametros activos y MTP se espera una velocidad de decodificacion notablemente superior a la de un modelo denso de 57B, pero no hay cifras publicadas.
+- Parametros de muestreo recomendados por el autor (citando a Unsloth): en modo thinking `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`; en modo no thinking `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Genesis-BF16 | 56,8B totales / 3B activos | no disponible | Si (vision) | other (apache-2.0-with-hauhaucs-attribution) | Hugging Face, 49 descargas |
-| HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16 | 35B-A3B (nominal) | no disponible | Si (hereda de Qwen4) | no disponible | Hugging Face (modelo base) |
-| Qwen/Qwen4-35B-A3B | 35B-A3B (nominal) | no disponible | Si | no disponible | Hugging Face (modelo oficial) |
+| LuffyTheFox/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors | 56.823.261.843 totales (3B activos segun el nombre) | No disponible | apache-2.0-with-hauhaucs-attribution | Hugging Face, safetensors BF16 y GGUF | Edicion "uncensored" con post-procesado Genesis; multimodal |
+| HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16 | Mismo modelo base | No disponible | No disponible | Hugging Face, BF16 | Modelo base directo, sin post-procesado Genesis |
+| Qwen4-35B-A3B (modelo original, edicion oficial) | 35B A3B | No disponible | No disponible en esta busqueda | Hugging Face | Version estandar con alineacion y filtros de seguridad |
 
-La comparativa se limita a la familia Qwen4-35B-A3B porque no se dispone de datos de benchmarks ni de especificaciones completas de alternativas de otros fabricantes en la informacion proporcionada. La diferencia clave frente al modelo oficial es la eliminacion de restricciones de alineacion y la reparacion de tensores Genesis; frente al fine-tune de HauhauCS, anade la intervencion numerica sobre 13 tensores y el registro detallado.
+Los datos de rendimiento de los tres modelos no estan disponibles en la informacion proporcionada; la comparativa se limita a parametros, licencia y origen.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser un modelo "uncensored" ajustado para eliminar rechazos, puede generar contenido inapropiado, ofensivo o inseguro sin filtros; no es apto para despliegues publicos sin moderacion adicional.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad; el ajuste agresivo y la reparacion numerica de pesos pueden afectar a la calibracion.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el soporte multilingue se declara para en, zh y multilingue, sin garantias para otros idiomas.
-- Restricciones de licencia: licencia "other" bajo apache-2.0-with-hauhaucs-attribution; el uso comercial exige atribucion a HauhauCS y cumplimiento de los terminos del modelo base. No es una licencia Apache 2.0 estandar.
-- Caveats para produccion: el modelo pesa 113,7 GB en BF16 y no hay cuantizaciones oficiales, lo que dificulta el despliegue en infraestructura estandar. El algoritmo Genesis no ha sido validado de forma independiente ni con benchmarks publicos; su eficacia se basa en las metricas internas del autor. El numero de descargas (49) y likes (2) es muy bajo, por lo que no hay evidencia comunitaria de estabilidad en produccion.
-- El registro de reparacion muestra cambios en tensores de hiperconexion y atencion lineal; cualquier efecto sobre capacidades especificas (vision, tool calling) no esta medido.
+- La edicion "uncensored" elimina o debilita las barreras de seguridad del modelo base, por lo que su uso en produccion exige filtros propios y revision de contenido generado.
+- El autor no aporta evaluaciones independientes del efecto real de Genesis; las mejoras de "estabilidad" y "obediencia al system prompt" son afirmaciones del propio autor sin benchmarks publicados.
+- El procedimiento de "surgery" sobre pesos puede introducir degradaciones no detectadas en tareas fuera de las evaluadas por el autor; se desconoce si ha habido validacion externa.
+- No hay datos sobre longitud de contexto efectiva, cobertura de idiomas mas alla de ingles y chino, ni tasas de alucinacion.
+- La licencia combina Apache 2.0 con una clausula de atribucion a HauhauCS; conviene revisar el archivo `LICENSE` antes de uso comercial o redistribucion.
+- El modelo es multimodal y requiere VRAM adicional cuando se procesan imagenes; no hay cifras estimadas de consumo por imagen.
+- La version BF16 ocupa 113,7 GB, lo que dificulta su despliegue en infraestructura pequeña; las cuantizaciones solo existen en el repositorio GGUF enlazado.
+- El nombre del autor y el contenido de la model card (contacto por email y Telegram, log de reparacion sin verificacion) implican un nivel de confianza inferior al de una publicacion oficial de Qwen.
+- El modelo base es de diciembre de 2026 y la comunidad puede no haber auditado aun su comportamiento en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors
-- Modelo base (HauhauCS): https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16
-- Modelo oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Registro de reparacion Genesis: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors/raw/main/GENESIS-Qwen4-35B-A3B-Uncensored.log
-- Articulo de referencia: https://arxiv.org/pdf/2605.29843
+- Modelo base: https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16
+- Version GGUF del autor: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF
+- Plantilla System_Prompt_Base: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Base.txt
+- Plantilla System_Prompt_Deep: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Deep.txt
+- Registro completo de reparacion: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors/raw/main/Qwen4-35B-A3B_Uncensored_Genesis_safetensors.log
+- Paper de referencia: https://arxiv.org/pdf/2605.29843
 - Discord del autor: https://discord.gg/SZ5vacTXYf
-- Perfil del autor: https://huggingface.co/LuffyTheFox

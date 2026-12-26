@@ -5,7 +5,7 @@
   "author": "levossadtchi",
   "url": "https://huggingface.co/levossadtchi/HTLM-B-Base-8K-Fork",
   "created_at": "2026-12-23T07:40:41.000Z",
-  "updated_at": "2026-12-23T20:58:53.000Z",
+  "updated_at": "2026-12-25T16:07:02.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "transformers",
+    "safetensors",
     "base-model",
     "midtraining",
     "fork",
@@ -26,11 +27,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 51206663065,
-  "storage_human": "51.2 GB",
+  "storage_bytes": 70060450333,
+  "storage_human": "70.1 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

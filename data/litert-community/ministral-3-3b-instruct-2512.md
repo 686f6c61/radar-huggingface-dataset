@@ -2,94 +2,106 @@
 
 ## Resumen
 
-Ministral-3-3B-Instruct-2512 en formato LiteRT-LM es una conversion cuantizada del modelo Mistral AI `mistralai/Ministral-3-3B-Instruct-2512`, publicada por la comunidad `litert-community` para inferencia en dispositivo (on-device) con el runtime LiteRT-LM de Google (el motor que sucede a TensorFlow Lite). El paquete incluye el decodificador de texto del modelo Ministral-3 (3.000 millones de parametros) con cuantizacion int4 por bloques de 32, pensada para ejecutarse en moviles Android, portatiles con GPU y equipos de escritorio mediante WebGPU.
+Ministral-3-3B-Instruct-2512 es la conversion al formato LiteRT-LM (.litertlm) del modelo mistralai/Ministral-3-3B-Instruct-2512, publicada por la comunidad litert-community para ejecucion en dispositivo (on-device) mediante el runtime LiteRT-LM de Google, el motor que da soporte a los modelos oficiales litert-community/*. Se trata de una conversion solo de texto: se conserva el decodificador de texto de Ministral-3 y se descarta la torre de vision Pixtral del modelo original.
 
-La relevancia de esta ficha radica en que expone un LLM de 3B en un formato de despliegue ligero (~2,34 GB) con mediciones reales de latencia y throughput en varios dispositivos, algo poco habitual en la documentacion de modelos abiertos. El contexto efectivo esta limitado a 4096 tokens (system prompt, prompt y respuesta incluidos), lo que condiciona sus casos de uso a interacciones cortas y tareas acotadas.
-
-Se trata de una variante cuantizada y text-only: el torre de vision Pixtral del modelo base se ha eliminado en la conversion, y la licencia Apache-2.0 se mantiene desde el modelo original.
+El paquete se distribuye en tres variantes cuantizadas en int4 blockwise de 2,34 GB cada una, orientadas a GPU de Mac, GPU de movil o PC y CPU de Mac o movil, respectivamente. Todas comparten pesos, plantilla de chat, token de parada y tokenizador, con una ventana maxima de 4.096 tokens para texto de sistema, prompt y respuesta combinados (el texto de sistema por defecto consume 523 tokens, dejando unos 3.570 utiles). La relevancia actual radica en que permite ejecutar un modelo de 3B parametros en telefonos, portatiles y navegadores con WebGPU y latencias de decodificacion de decenas a centenares de tokens por segundo, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (decodificador de texto de Ministral-3; sin torre de vision) |
-| Parametros totales | 3B (aproximado, segun el nombre del modelo; no se detalla en la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens de KV cache (system + prompt + respuesta); el system prompt por defecto consume 523 tokens |
-| Tipos de cuantizacion | int4 por bloques (block 32), simetrica, con clipping OCTAV; tabla de embeddings en INT8; matriz de salida en int4; activaciones en float16 por defecto (32-bit disponible en LiteRT-LM 0.21.0) |
-| Idiomas soportados | No disponible (la model card no los enumera) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros de 2,34 GB: `q4_block32_ekv4096` y `q4_gpu_composite_v0200` |
+| Arquitectura | Transformer (decodificador de texto de Ministral-3; sin torre de vision Pixtral) |
+| Parametros totales | 3B (segun nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (texto de sistema + prompt + respuesta; 523 tokens del sistema por defecto) |
+| Tipos de cuantizacion | int4 blockwise (block32 en la variante CPU); tres ficheros .litertlm de 2,34 GB |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | .litertlm (LiteRT-LM); tres variantes: q4_mac_gpu_v0200, q4_gpu_composite_v0200 y q4_block32_ekv4096 |
+| Libreria | litert-lm |
+| Modelo base | mistralai/Ministral-3-3B-Instruct-2512 |
+| Tamano del repo | 16,4 GB |
+| Descargas / likes | 5.288 / 3 |
 
 ## Arquitectura y entrenamiento
 
-La ficha no documenta detalles del entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO). Lo que si se describe es la conversion: el modelo Mistral AI se transforma a LiteRT-LM mediante `litert-torch` (antes `ai-edge-torch`), con cuantizacion int4 por bloques de 32 y clipping OCTAV. La tabla de embeddings se externaliza para que cada seccion del fichero quede por debajo de 2 GiB, requisito para cargar en iOS.
+La conversion emplea los pesos cuantizados del decodificador de texto de Ministral-3-3B-Instruct-2512 y los empaqueta en el formato .litertlm para el runtime LiteRT-LM. La cuantizacion es int4 blockwise, con dos grafos alternativos: `q4_gpu_composite_v0200` (para GPU de movil, PC y Mac) y `q4_mac_gpu_v0200` (mismo contenido de pesos en un grafo con menos pasos por token, para GPU de Mac). La variante `q4_block32_ekv4096` esta pensada para CPU y para versiones de LiteRT-LM anteriores a 0.20.0.
 
-El fichero `q4_gpu_composite_v0200` (publicado el 2026-12-23) incorpora una reescritura del grafo para GPU: el fichero anterior escribia la KV cache con dos operaciones `DYNAMIC_UPDATE_SLICE` por capa y ejecutaba la atencion con `BATCH` (el texto de la model card se corta en ese punto). Segun las pruebas del autor, el fichero composite copia correctamente numeros largos en prompts de 2.300 a 3.600 tokens, mientras que el fichero block32 solo acerto 3 de 12 casos en esa prueba. Ambos ficheros comparten pesos, plantilla de chat, token de parada y tokenizador.
+No se proporcionan datos de entrenamiento del modelo original (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible. El modelo original es multimodal (incluye torre de vision Pixtral), pero esta conversion descarta esa torre y solo incluye el decodificador de texto. LiteRT es el nuevo nombre de TensorFlow Lite y `litert-torch` (antes `ai-edge-torch`) es su convertidor de PyTorch; segun la model card, una conversion sin modificar con `litert_torch.convert` coincidio con el original con un error de 4e-7 en un Galaxy S26 (LiteRT 2.2.0, Android 16, 2026-09-05).
 
 ## Capacidades
 
-- Generacion de texto en modo chat con plantilla de conversacion y token de parada incluidos en el paquete.
-- Razonamiento aritmetico basico: en las pruebas del autor sobre GSM8K, el modelo acerto 90 de las primeras 100 preguntas con el fichero composite y 92 con el block32 (maximo 1.024 tokens nuevos por respuesta), sin diferencia significativa entre ambos.
-- Copia fiable de cadenas numericas largas (48 digitos) en prompts de hasta ~3.600 tokens con el fichero `q4_gpu_composite_v0200` en GPU.
-- Conversaciones multi-turno cortas: se verifico una conversacion de tres turnos en Mac y Windows.
-- Recuperacion de hechos al inicio de un prompt de ~2.070 tokens (system prompt por defecto incluido).
-- Ejecucion en navegador mediante WebGPU (demo oficial de LiteRT-LM).
-- No dispone de vision: la torre Pixtral del modelo base se elimino en la conversion.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generacion de texto en modo chat con plantilla integrada y token de parada.
+- Copia fiel de numeros largos con la variante `q4_gpu_composite_v0200` (validado hasta prompts de 2.300-3.600 tokens en una prueba de 12 prompts).
+- Ejecucion on-device en Android, iOS, macOS, Windows y Linux via LiteRT-LM, con delegacion de operaciones a GPU (todos los operadores delegados: 1.210 en GPU de Galaxy S26 y Mac M4 Max; 1.187 en Pixel 8a).
+- Ejecucion en navegador con WebGPU mediante la demo web de LiteRT-LM.
+- Backend CPU disponible (`--backend cpu`) para PC con LiteRT-LM 0.21.0.
+- Capacidades de vision: no disponibles (la torre Pixtral fue descartada en la conversion).
+- Tool calling, agentes, razonamiento multi-paso y modo pensamiento: no disponible en la informacion proporcionada.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Asistentes en movil Android sin conexion: el fichero `q4_block32_ekv4096` (2,34 GB) se ejecuta en GPU movil con LiteRT-LM 0.19.0 o posterior; en un Galaxy S26 alcanza 22,1 tok/s de decodificacion y 338 tok/s de prefill con TTFT de 3,07 s, suficiente para respuestas conversacionales breves.
-- Chat web local en el navegador: la demo oficial carga el modelo con WebGPU y permite probar el asistente sin instalacion, util para prototipado y para entornos donde no se pueden instalar binarios.
-- Automatizacion de calculos sencillos y extraccion de datos: con un 90-92 % de acierto en las primeras 100 preguntas de GSM8K, es adecuado para tareas aritmeticas de pocos pasos dentro de un flujo con contexto corto (menos de 4.096 tokens).
-- Procesamiento de documentos cortos con copia literal de identificadores: el fichero composite en GPU copia numeros de 48 digitos en prompts de hasta ~3.600 tokens, lo que sirve para extraer referencias, codigos o importes de fragmentos de texto.
-- Despliegue en portatiles con GPU consumer: verificado en un GeForce RTX 5080 Laptop GPU con LiteRT-LM 0.20.0-0.21.0; permite un asistente local para consultas rapidas y conversaciones de tres turnos.
-- Inferencia en Apple Silicon: en un Mac Studio M4 Max con LiteRT-LM 0.17.1 se midieron 129,5 tok/s de decodificacion, 1.340 tok/s de prefill y TTFT de 201 ms, apto para aplicaciones interactivas de escritorio.
-- Evaluacion comparativa de runtimes en edge: el paquete forma parte del proyecto edge-compat, que publica mediciones por dispositivo y runtime, util para decidir entre LiteRT-LM y alternativas en un parque de dispositivos concreto.
+- Asistente de chat embebido en aplicaciones moviles Android/iOS: el modelo corre en la GPU del telefono via LiteRT-LM (22,1 tok/s de decodificacion en Galaxy S26) sin enviar datos a la nube, con 4.096 tokens de contexto compartido entre sistema, prompt y respuesta.
+- Chat en navegador sin backend: la demo WebGPU carga `q4_block32_ekv4096.litertlm` (2,34 GB) y genera texto localmente en el cliente, util para prototipos y demos sin infraestructura.
+- Procesamiento local en portatiles: en una Mac Studio M4 Max la variante GPU alcanza 129,5 tok/s de decodificacion, 1.340 tok/s de prefill y 201 ms de TTFT, adecuado para asistencia de escritura offline.
+- Transcripcion y extraccion de numeros o identificadores desde prompts largos: la variante `q4_gpu_composite_v0200` copia correctamente numeros de 48 digitos y cadenas largas en prompts de hasta 3.600 tokens, donde la variante `block32` falla (con prompts por encima de ~2.048 tokens en GPU).
+- Clasificacion y generacion de texto en PC sin GPU dedicada: con `--backend cpu` y 4 hilos alcanza 17,9 tok/s en Ryzen 7 5800X y 18,7 tok/s en Core Ultra 9 386H, suficiente para tareas de baja concurrencia.
+- Integracion en pipelines de CI/CD o herramientas de desarrollador offline: al ser un fichero autonomo de 2,34 GB con pesos, plantilla y tokenizador, se puede versionar y distribuir sin dependencias de red; util para resumenes o generacion de texto en entornos aislados.
+- Prototipado de aplicaciones edge con presupuesto de memoria reducido: el fichero ocupa 3,4 GB de memoria en CPU (con `--cache no` sube a 15,1 GB), apto para dispositivos con 8 GB o menos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos (MMLU, HumanEval, etc.) en la informacion disponible. Los unicos datos de rendimiento son mediciones de dispositivo y una prueba parcial de GSM8K:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Se incluyen mediciones de rendimiento en dispositivo de la model card:
 
-| Metrica | Galaxy S26 (LiteRT-LM prebuilt-adac974b, GPU) | Pixel 8a (LiteRT-LM 0.16.0, GPU) | Mac Studio M4 Max (LiteRT-LM 0.17.1, GPU) |
-|---|---|---|---|
-| Decode (tok/s) | 22,1 | 6,8 | 129,5 |
-| Prefill (tok/s) | 338 | 8 | 1.340 |
-| TTFT | 3,07 s | 1,68 s | 201 ms |
-| Operaciones delegadas | 1210/1210 | 1187/1187 | 1210/1210 |
+| Dispositivo / runtime | Backend | Decode | Prefill | TTFT | Fecha |
+|---|---|---|---|---|---|
+| Galaxy S26 (SM8850), LiteRT-LM prebuilt-adac974b | GPU (1.210 ops delegadas) | 22,1 tok/s | 338 tok/s | 3,07 s | 2026-10-05 |
+| Mac Studio M4 Max, LiteRT-LM 0.17.1 | GPU (1.210 ops delegadas) | 129,5 tok/s | 1.340 tok/s | 201 ms | 2026-10-05 |
+| Pixel 8a, LiteRT-LM 0.16.0 | GPU (1.187 ops delegadas) | no disponible | no disponible | no disponible | 2026-08-17 |
+| Linux PC Ryzen 7 5800X, 4 hilos, LiteRT-LM 0.21.0 | CPU, prompt 128 tokens | 17,9 tok/s | no disponible | no disponible | no disponible |
+| Windows PC Core Ultra 9 386H, 4 hilos, LiteRT-LM 0.21.0 | CPU, prompt 1.024 tokens | 18,7 tok/s | no disponible | no disponible | no disponible |
 
-Prueba GSM8K (Windows PC, GeForce RTX 5080 Laptop GPU, LiteRT-LM 0.21.0, maximo 1.024 tokens nuevos): 90/100 con `q4_gpu_composite_v0200` y 92/100 con `q4_block32_ekv4096`, sin diferencia significativa.
+Comparativa relativa entre variantes: en Mac M4 Max, `q4_mac_gpu_v0200` genero respuestas 1,04 veces mas rapido que `q4_gpu_composite_v0200` (contexto 4.096); en iPhone 18 Pro, `q4_gpu_composite_v0200` leyo un prompt de 1.024 tokens 1,54 veces mas rapido y genero 1,03 veces mas rapido que `q4_block32_ekv4096`; en CPU, `q4_gpu_composite_v0200` genero 17,9/18,7 tok/s frente a 9,6/12,6 de `q4_block32_ekv4096` (Linux/Windows), y 13,4 frente a 10,0 tras un prompt de 3.000 tokens en Linux.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero pesa 2,34 GB; con activaciones float16 y KV cache de 4.096 tokens, el consumo total queda en el entorno de 3-4 GB, aunque la model card no publica una cifra exacta.
-- GPU recomendadas: Apple M4 Max (Mac Studio), GeForce RTX 5080 Laptop GPU y GPU integradas de Galaxy S26 y Pixel 8a, todas verificadas. No se han probado otras GPU ni Raspberry Pi.
-- Cabe en GPU consumer: si, en portatiles con GPU dedicada (RTX 5080 Laptop verificado) y en Apple Silicon; en moviles Android con GPU compatible con LiteRT-LM 0.19.0 o posterior.
-- Opciones de despliegue: LiteRT-LM (runtime oficial, versiones 0.17.1 a 0.21.0 verificadas), API `litert-lm-api`, WebGPU en navegador y el runtime Android `com.google.ai.edge.litert:litert`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: ver tabla de benchmarks; el mejor caso medido es 129,5 tok/s de decode en M4 Max y el peor 6,8 tok/s en Pixel 8a.
-- Almacenamiento: 2,34 GB por fichero; el repo completo ocupa 14,1 GB.
+- VRAM/memoria: los ficheros pesan 2,34 GB; en CPU el uso medido es de 3,4 GB (15,1 GB si se usa `--cache no`, que no debe añadirse).
+- GPU compatibles: Galaxy S26 (Snapdragon SM8850), Pixel 8a, iPhone 18 Pro, Mac Studio M4 Max, Windows PC con GeForce RTX 5080 Laptop GPU; todas con delegacion de operadores a GPU en LiteRT-LM 0.20.0 o posterior.
+- CPU: Ryzen 7 5800X, Core Ultra 9 386H y CPUs de Mac, telefono y PC con LiteRT-LM 0.21.0 o anterior (variante `q4_block32_ekv4096`).
+- Navegador: WebGPU para la demo web (descarga de 2,34 GB).
+- Runtime: LiteRT-LM 0.20.0 o posterior obligatorio para los ficheros `v0200`; Android GPU requiere 0.19.0+; para CPU con versiones anteriores usar `q4_block32_ekv4096`.
+- Latencia/throughput: ver tabla de benchmarks (TTFT de 201 ms en M4 Max; 3,07 s en Galaxy S26; decode de 17,9-18,7 tok/s en CPU con 4 hilos).
+- Arranque en CPU Windows: primer inicio 46 s; posteriores 4-5 s mas lentos que con `q4_block32_ekv4096`; ~710 lineas `ERROR: allow_blockwise was not true` al inicio que no impiden el funcionamiento.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el propio modelo base `mistralai/Ministral-3-3B-Instruct-2512` (Apache-2.0) es la alternativa directa en formato original, con torre de vision Pixtral incluida y sin la restriccion de contexto de 4.096 tokens impuesta por el KV cache de esta conversion; no se dispone de cifras de rendimiento del modelo base en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| litert-community/Ministral-3-3B-Instruct-2512 | 3B | 4.096 tokens | Apache 2.0 | LiteRT-LM (.litertlm), 2,34 GB por variante | Conversion solo texto, cuantizada int4, on-device |
+| mistralai/Ministral-3-3B-Instruct-2512 | 3B | no disponible | Apache 2.0 | Hugging Face (modelo base) | Modelo original multimodal (incluye torre Pixtral) |
+| Alternativas edge comparables | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos |
 
 ## Limitaciones y advertencias
 
-- Contexto muy limitado: 4.096 tokens en total (system, prompt y respuesta); el system prompt por defecto consume 523, dejando unos 3.570 tokens utiles.
-- Problema conocido en GPU con el fichero `q4_block32_ekv4096`: copia mal numeros largos cuando el prompt completo supera ~2.048 tokens (observado en Mac y Windows, no probado en moviles). Para GPU de escritorio se recomienda el fichero `q4_gpu_composite_v0200` con LiteRT-LM 0.20.0 o posterior.
-- El fichero composite no se ha probado en GPU Android ni en iPhone; su velocidad no se ha medido.
-- Las respuestas con activaciones float16 pueden diferir entre los dos ficheros; con activaciones de 32 bits coinciden letra por letra.
-- Sin vision: la torre Pixtral se elimino, por lo que no admite imagenes.
-- No se documentan idiomas soportados ni sesgos conocidos; el riesgo de alucinacion es el habitual en un modelo de 3B cuantizado a int4.
-- Licencia Apache-2.0: permite uso comercial, pero conviene conservar los avisos de licencia del modelo base Mistral AI.
-- La model card contiene texto truncado en la seccion de problemas conocidos; no se dispone de la lista completa de incidencias del runtime.
+- Contexto limitado a 4.096 tokens para sistema + prompt + respuesta; el texto de sistema por defecto consume 523 tokens, dejando ~3.570 utiles.
+- La torre de vision Pixtral se descarta: el modelo es solo de texto.
+- En GPU, la variante `q4_block32_ekv4096` copia mal numeros largos cuando el prompt completo (incluido el sistema) supera ~2.048 tokens (observado en Mac, Windows PC y Galaxy S26); usar `q4_gpu_composite_v0200`.
+- No añadir `--cache no`: el consumo de memoria sube de 3,4 GB a 15,1 GB.
+- En Android con la variante `q4_mac_gpu_v0200` las respuestas no fueron mas rapidas que con `q4_gpu_composite_v0200`; la card recomienda cronometrar ambos ficheros con versiones posteriores.
+- Mediciones anteriores al 2026-10-30 corresponden a versiones previas de los ficheros.
+- Las cuantizaciones int4 blockwise pueden degradar la precision numerica; no hay datos de sesgos ni de tasa de alucinacion en la informacion disponible.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano ni en otros idiomas.
+- Licencia Apache 2.0 del fichero de conversion; verificar los terminos del modelo base mistralai/Ministral-3-3B-Instruct-2512 antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Ministral-3-3B-Instruct-2512
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Ficha edge-compat del modelo: https://github.com/john-rocky/edge-compat/blob/main/cards/ministral3-3b/CARD.md
-- Mediciones Android (tres runtimes): https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Fichero para GPU de Mac: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512/blob/main/Ministral-3-3B-Instruct-2512_q4_mac_gpu_v0200.litertlm
+- Fichero para GPU de movil o PC: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512/blob/main/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm
+- Fichero para CPU de Mac o movil: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512/blob/main/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- Demo web (WebGPU): https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Ministral-3-3B-Instruct-2512
+- Mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/ministral3-3b/CARD.md
+- Mediciones de conversion LiteRT: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

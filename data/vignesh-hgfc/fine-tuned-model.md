@@ -2,85 +2,87 @@
 
 ## Resumen
 
-`Vignesh-hgfc/fine-tuned-model` es un ajuste fino (SFT) del modelo multimodal Qwen/Qwen3-VL-8B-Instruct, publicado por el usuario Vignesh-hgfc en Hugging Face. Se trata de un derivado de 8.000 millones de parametros con capacidad de vision y lenguaje, entrenado mediante la libreria TRL (Supervised Fine-Tuning) sobre el checkpoint instructivo original de Qwen.
+`fine-tuned-model` es un ajuste fino por supervisión (SFT) del modelo multimodal Qwen/Qwen3-VL-8B-Instruct, publicado por el usuario Vignesh-hgfc en Hugging Face. El modelo base es un transformer multimodal de 8.000 millones de parámetros con capacidad de procesar imágenes y texto, y este ajuste se orienta a una tarea concreta de identificación visual: el ejemplo de la model card pide detectar la marca y el modelo de una moto a partir de una imagen.
 
-El modelo hereda la arquitectura y el contexto del Qwen3-VL-8B-Instruct, pero la model card no documenta el dataset de ajuste, el numero de pasos, la tasa de aprendizaje ni los hiperparametros empleados. El repositorio ocupa 0,1 GB, lo que sugiere que los pesos publicados no corresponden al modelo completo en precision nativa (un 8B en bf16 rondaria los 16 GB), sino probablemente a un adaptador o a pesos parciales; esta circunstancia no se aclara en la informacion disponible.
+El repositorio se generó con la librería TRL (versión 1.20.0) y Transformers 5.27.1, y el autor lo etiqueta como compatible con endpoints y con el flujo `generated_from_trainer`. No obstante, el contenido publicado es mínimo: el repo ocupa 0,1 GB (lo que sugiere adaptadores LoRA/PEFT más que pesos completos en fp16, que rondarían los 16 GB), no declara licencia, idiomas ni pipeline, y el único dato de entrenamiento es que se usó SFT.
 
-Su relevancia es limitada: se trata de un experimento personal con 0 descargas y 0 likes, sin licencia declarada, sin idiomas declarados y sin resultados de evaluacion. Es util como ejemplo de flujo de trabajo SFT con TRL sobre un modelo base multimodal, no como candidato para produccion.
+Su relevancia es limitada pero ilustrativa: sirve como ejemplo de fine-tuning ligero de un VLM de 8B con TRL/PEFT para una tarea de clasificación visual vertical, y permite evaluar el flujo completo de adaptación de Qwen3-VL-8B-Instruct. Para producción, sin embargo, la falta de licencia explícita, de métricas y de documentación del dataset lo convierte en un artefacto experimental.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), heredada de Qwen3-VL-8B-Instruct; detalles internos no disponibles |
-| Parametros totales | 8B (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (solo se indica formato safetensors) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (la model card incluye el campo `licence: license` sin concretar) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal (base: Qwen/Qwen3-VL-8B-Instruct, visión-lenguaje) |
+| Parámetros totales | 8.000 millones (heredados del modelo base) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | no disponible (repo en safetensors; el autor sugiere cargar adaptadores LoRA) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card incluye un campo `licence: license` sin especificar) |
+| Formato de pesos | safetensors (repo de 0,1 GB, compatible con PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-VL-8B-Instruct, un modelo multimodal de 8.000 millones de parametros que procesa texto e imagenes. Sobre ese checkpoint se aplico un ajuste supervisado (SFT) con TRL 1.20.0, Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3, segun las versiones declaradas en la model card.
+El modelo parte de Qwen3-VL-8B-Instruct, un transformer multimodal de 8.000 millones de parámetros que acepta entradas de texto e imagen y genera texto. Sobre esa base se aplicó un ajuste fino supervisado (SFT) mediante TRL 1.20.0, con Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3, según las versiones declaradas en la model card.
 
-No se especifica la composicion del dataset de entrenamiento, el numero de tokens vistos, la longitud maxima de secuencia, ni si hubo etapas adicionales de preferencia (DPO, RLHF). Tampoco se documenta si el ajuste fue completo o mediante LoRA/QLoRA, ni que parametros se congelaron. El tamano del repositorio (0,1 GB) es incompatible con un checkpoint completo de 8B en bf16, por lo que la naturaleza exacta de los artefactos publicados queda sin confirmar.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF/DPO ni hiperparámetros. El tamaño del repositorio (0,1 GB) y el ejemplo de código de la model card —que carga un procesador y un adaptador LoRA desde repositorios separados (`Vignesh-hgfc/qwen-lora-adaptor-bikes-processor` y `Vignesh-hgfc/qwen-lora-adaptor-bikes`)— apuntan a que el artefacto publicado son adaptadores ligeros más que pesos completos. El caso de uso ejemplificado en la tarjeta es la identificación de marca y modelo de motocicletas en imágenes.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con plantilla de mensajes (`role`/`content`) tal como muestra el ejemplo de la model card.
-- Procesamiento de imagenes y entrada multimodal, heredado del modelo base Qwen3-VL-8B-Instruct.
-- Razonamiento y respuesta a preguntas de proposito general, segun el ejemplo de uso incluido por el autor.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (aunque el modelo base lo soporta, no se confirma que el ajuste lo preserve).
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+- Procesamiento conjunto de imagen y texto (visión-lenguaje), heredado del modelo base Qwen3-VL-8B-Instruct.
+- Generación de texto condicionada por imagen, con el prompt de ejemplo orientado a extraer atributos visuales (marca y modelo de una moto).
+- Ajuste específico para una tarea visual vertical mediante SFT.
+- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags).
+- Carga mediante Transformers y PEFT (adaptadores LoRA).
+- Capacidades de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponibles en la información proporcionada.
+- Soporte multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado de ajustes finos multimodales: el modelo sirve como referencia para reproducir un pipeline SFT con TRL sobre Qwen3-VL-8B-Instruct, incluyendo la configuracion de versiones de librerias documentada.
-- Evaluacion de tecnicas de fine-tuning: util para comparar el efecto de un SFT ligero frente al checkpoint instructivo original en tareas concretas del autor.
-- Experimentacion academica con modelos vision-lenguaje: permite estudiar el comportamiento de un 8B multimodal tras un ajuste supervisado en un dominio especifico, siempre que se documente el dataset (no disponible aqui).
-- Generacion de texto en cuadernos de investigacion: el ejemplo de la model card (pregunta abierta de razonamiento) ilustra un uso de chat generico con `pipeline("text-generation")`.
-- Base para pruebas de regresion de infraestructura: al ser un checkpoint pequeno en disco (0,1 GB), puede usarse para validar cargas con Transformers 5.x y PyTorch 2.14 en entornos de prueba.
-- Docencia sobre Hugging Face Hub: ejemplo de model card generada automaticamente por `generated_from_trainer` y de publicacion de derivados de un modelo base.
+- Identificación de marca y modelo de vehículos en imágenes: es el escenario explícito de la model card; el modelo recibe una foto de una moto y devuelve la marca y el modelo. Adecuado porque el ajuste SFT se ha orientado a esa tarea concreta.
+- Clasificación automática de inventario visual: en un catálogo de vehículos o piezas, el modelo puede etiquetar imágenes con marca y modelo para poblar bases de datos de producto; la ventana multimodal del base permite pasar imagen y texto en la misma llamada.
+- Moderación o verificación de anuncios de segunda mano: comprobar si la imagen de una moto coincide con la descripción textual del anuncio, usando la capacidad VLM del modelo base.
+- Asistencia a peritajes o seguros: extraer atributos visuales de imágenes de vehículos para preclasificar siniestros antes de la revisión humana.
+- Prototipado de pipelines VLM con PEFT: el repo sirve como referencia para cargar un adaptador LoRA sobre Qwen3-VL-8B-Instruct y evaluar el flujo `apply_chat_template` + `generate` en entornos de investigación.
+- Generación de etiquetas para datasets de visión: usar el modelo ajustado para preanotar imágenes de motos y acelerar el etiquetado humano en un pipeline de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia del modelo base de 8B, en bf16 se requeririan aproximadamente 16 GB de VRAM para pesos, mas memoria para el procesador de vision y la cache KV; en cuantizacion de 4 bits, alrededor de 5-6 GB. Estos calculos son estimaciones generales para un 8B, no datos publicados del modelo.
-- GPU recomendadas: no disponibles. Para el modelo base de 8B, una RTX 4090 (24 GB) o una A100/H100 permitirian inferencia en bf16; una GPU consumer de 8-12 GB solo con cuantizacion.
-- Cabe en GPU consumer: probablemente si, con cuantizacion, segun el tamano del modelo base; no confirmado para este checkpoint.
-- Opciones de despliegue: Transformers con `pipeline("text-generation", device_map="auto")` segun la model card. vLLM, llama.cpp, Ollama y TGI: no disponibles en la informacion proporcionada (no se publican pesos GGUF).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible para el adaptador (0,1 GB en disco); para el modelo base Qwen3-VL-8B-Instruct en fp16 se requieren aproximadamente 16 GB de VRAM, y en cuantización de 8 bits alrededor de 8-10 GB (estimación estándar para 8B, no confirmada en la información proporcionada).
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño del base, encaja en A100 40/80 GB, H100 y, en cuantización, en RTX 4090 (24 GB).
+- Cabe en GPU de consumo: probablemente en RTX 4090 con cuantización; no confirmado en la información proporcionada.
+- Opciones de despliegue: Transformers + PEFT (flujo documentado en la model card); vLLM, llama.cpp, Ollama o TGI no están confirmados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vignesh-hgfc/fine-tuned-model | 8B (heredados) | no disponible | sin benchmarks | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-VL-8B-Instruct | 8B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (modelo base) |
-| Otros derivados SFT de Qwen3-VL-8B | 8B | no disponible | no disponible | variable | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vignesh-hgfc/fine-tuned-model | 8B (base) | no disponible | no disponible | Hugging Face, repo de 0,1 GB |
+| Qwen/Qwen3-VL-8B-Instruct | 8B | no disponible | no disponible en esta ficha | Hugging Face (modelo base) |
+| Otros VLM de ~8B (p. ej. familia Llama Vision) | ~8-11B | no disponible | no disponible | no verificado en la información proporcionada |
 
-La comparativa se limita al modelo base declarado, ya que no se dispone de datos de rendimiento ni de licencia del derivado. Cualquier comparacion cuantitativa con alternativas requeriria evaluaciones que no se han publicado.
+La comparativa se limita al modelo base porque no se dispone de datos de licencia, contexto ni benchmarks de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion del dataset de entrenamiento: no se puede evaluar que sesgos o comportamientos especificos ha introducido el ajuste.
-- Sin licencia declarada de forma explicita: el campo `licence: license` de la model card no identifica un termino legal concreto, lo que impide determinar si el uso comercial esta permitido. Habria que consultar la licencia del modelo base Qwen3-VL-8B-Instruct.
-- Sin idiomas declarados: no se garantiza un soporte multilingue fiable mas alla del comportamiento heredado del modelo base.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de 8B; no se han publicado evaluaciones de fidelidad ni de tasas de error.
-- Tamano del repositorio (0,1 GB) incompatible con un checkpoint completo de 8B: es posible que los pesos publicados esten incompletos o sean un adaptador, lo que impediria cargar el modelo tal como sugiere el ejemplo de la model card.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- No se confirma que el ajuste preserve las capacidades de tool calling, vision o modo de razonamiento del modelo base.
-- Fechas de creacion y actualizacion (2026-12-23) posteriores a la mayoria de referencias publicas: conviene verificar la integridad del repositorio antes de usarlo.
+- Licencia no especificada: la model card incluye `licence: license` sin concretar; no se puede asumir uso comercial sin consultar al autor y la licencia del modelo base.
+- Sin métricas ni benchmarks publicados: no hay evidencia cuantitativa de la calidad del ajuste.
+- Dataset de entrenamiento no documentado: se desconoce la composición, el tamaño y los posibles sesgos.
+- Riesgo de alucinación inherente a modelos generativos: puede inventar marcas o modelos de moto si la imagen es ambigua.
+- El ejemplo de código de la model card contiene errores (uso de `AutoModel` donde se esperaría `AutoProcessor`/`PeftModel`, variable `message` frente a `messages`, cadena `license: license`); conviene verificar el flujo antes de usarlo en producción.
+- El repo es de 0,1 GB, por lo que no contiene los pesos completos del modelo base: es necesario descargar Qwen/Qwen3-VL-8B-Instruct por separado.
+- Sin información sobre idiomas soportados ni longitud de contexto efectiva tras el ajuste.
+- Cero descargas y cero likes en el momento de la consulta: artefacto sin validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Vignesh-hgfc/fine-tuned-model
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Adaptador LoRA citado en la model card: https://huggingface.co/Vignesh-hgfc/qwen-lora-adaptor-bikes
+- Procesador citado en la model card: https://huggingface.co/Vignesh-hgfc/qwen-lora-adaptor-bikes-processor
 - Repositorio TRL: https://github.com/huggingface/trl

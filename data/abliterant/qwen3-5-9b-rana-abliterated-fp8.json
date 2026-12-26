@@ -5,7 +5,7 @@
   "author": "abliterant",
   "url": "https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated-FP8",
   "created_at": "2026-11-06T12:05:00.000Z",
-  "updated_at": "2026-11-06T12:05:38.000Z",
+  "updated_at": "2026-12-26T02:07:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "abliterant/Qwen3.8-27B-RANA-abliterated-FP8 · Hugging Face",
-      "url": "https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated-FP8",
-      "snippet": "An Abliterant FP8 release of abliterant/Qwen3.8-27B-RANA-abliterated, a refusal-ablated Qwen/Qwen3.8-27B for research use. It uses the same FP8 format as Qwen's official Qwen3.8-27B-FP8, at about half the size of the BF16 build; recorded capability comparisons are reported below."
-    },
-    {
-      "title": "abliterant/Qwen3.8-27B-RANA-abliterated · Hugging Face",
-      "url": "https://huggingface.co/abliterant/Qwen3.8-27B-RANA-abliterated",
-      "snippet": "Compared with the base model and the orcarouter/Qwen3.8-27B-Uncensored reference, all run through the same evaluation harness. Where two numbers are given, they are from the two judges (gpt-oss / Mistral)."
-    }
-  ]
+  "sources": []
 }

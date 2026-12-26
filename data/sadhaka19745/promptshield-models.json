@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "sadhaka19745/promptshield-models",
+  "slug": "sadhaka19745-promptshield-models",
+  "author": "sadhaka19745",
+  "url": "https://huggingface.co/sadhaka19745/promptshield-models",
+  "created_at": "2026-10-31T11:44:17.000Z",
+  "updated_at": "2026-12-26T06:55:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "joblib",
+    "safetensors",
+    "prompt-injection",
+    "llm-security",
+    "deberta-v3",
+    "text-classification",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1477734314,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

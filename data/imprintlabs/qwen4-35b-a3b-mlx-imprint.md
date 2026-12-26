@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX-Imprint es una cuantizacion mixta de precision calibrada del modelo Qwen/Qwen4-35B-A3B, publicada por imprintlabs en formato MLX para Apple Silicon. El modelo emplea una arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun se deduce de la nomenclatura del modelo base. El repositorio ocupa 27,0 GB en disco, distribuidos en 10 shards en formato safetensors.
+Qwen4-35B-A3B-MLX-Imprint (variante 3-bit) es una cuantización mixta de precisión en formato MLX del modelo mixto de mezcla de expertos Qwen/Qwen4-35B-A3B, publicada por imprintlabs el 13 de diciembre de 2026. Su objetivo es hacer viable la ejecución de un MoE de 35B parámetros totales con contexto largo en equipos Apple Silicon con 32 GB de memoria unificada, empleando calibración por imatrix para decidir qué capas mantienen 4 bits y cuáles bajan a 3 bits.
 
-El objetivo de esta build es resolver un compromiso habitual en Macs de 32 GB de RAM: las cuantizaciones GGUF de 4 bits ofrecen buena calidad pero ralentizan las GPU de Apple Silicon por el uso de tablas de busqueda, mientras que las cuantizaciones MLX oficiales de 4 bits (34,8-35,2 GB) no caben completamente en memoria con contexto largo. Imprint aplica 4 bits donde el modelo es sensible y 3 bits calibrados donde no lo es, logrando una calidad comparable a UD-IQ4_XS con un rendimiento superior y 548K de contexto en RAM (434K con vision) en un Mac de 32 GB.
+El resultado declarado por el autor es un repositorio de 27,0 GB que iguala la perplejidad de una referencia GGUF de 4 bits (PPL 1,551 frente a 1,553) y, según sus mediciones, ofrece un 19,5 % más de velocidad en modo estándar y un 22,1 % más en modo razonamiento respecto a esa misma alternativa, además de multiplicar por 1,9 el contexto residente en RAM. La etiqueta de pipeline es `image-text-to-text`, por lo que el modelo base contempla entradas de imagen y texto, si bien la configuración de ejemplo del autor desactiva la visión para maximizar el contexto.
 
-Es relevante porque demuestra que una cuantizacion calibrada con imatrix y asignacion selectiva de precision puede igualar la fidelidad de una cuantizacion de 4 bits con un 20-25% menos de peso, habilitando contexto muy largo en hardware consumer de Apple Silicon mediante el motor de inferencia Splash.
+Es relevante para desarrolladores que trabajan en local sobre macOS: la cuantización está pensada para el motor Splash (Metal 4, decodificación especulativa DFlash2 y streaming de la tabla PLE desde SSD), y el autor advierte de que otros motores MLX aún no soportan el formato `qwen4_moe` con grupos de tamaños mixtos por capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe), transformer con Per-Layer Embedding (PLE) y atencion GDN/QSA |
-| Parametros totales | 35B (segun nomenclatura del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (segun nomenclatura del modelo base Qwen4-35B-A3B) |
-| Longitud de contexto | 548K en RAM (language-only); 434K con vision, en Mac de 32 GB con Splash 1.8.0 |
-| Tipos de cuantizacion | Mixta: af3g64 (3-bit MLX affine, grupo 64), af4g64 (4-bit MLX affine, grupo 64), af4g32 (4-bit MLX affine, grupo 32), y BF16/FP32 sin cuantizar para routers, gates, indexer, normas y vision tower |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (tipo `qwen4_moe`), con tabla Per-Layer Embedding (PLE) y torre de visión para entradas de imagen |
+| Parametros totales | 35B (según el nombre del modelo base; recuento de parámetros sin verificar por el autor) |
+| Parametros activos | No disponible (denominación A3B en el nombre del repositorio, sin cifra confirmada en la información disponible) |
+| Longitud de contexto | 548K en RAM con `--language-only`; 434K con visión activada (Mac de 32 GB, Splash 1.9.2) |
+| Tipos de cuantizacion | 3 bits calibrada con imatrix y precisión mixta (capas sensibles en 4 bits); etiqueta `3-bit` |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 10 shards, 27,0 GB en disco (25,1 GiB) |
+| Formato de pesos | `safetensors` (formato MLX); tamaño del repositorio 27,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35B de parametros totales y 3B activos, que incluye una tabla de Per-Layer Embedding (PLE) de 8,5 GiB que Splash transmite bajo demanda desde SSD. La arquitectura incorpora atencion GDN (Gated Delta Net) y QSA (Query-Selective Attention), routers, hyper-connection gates e injectors, y una torre de vision para entradas image-text-to-text.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos con decodificación por capas que combina pesos ruteados con una tabla Per-Layer Embedding (PLE) de 8,5 GiB, que en esta cuantización se mantiene fuera de la RAM y se transfiere bajo demanda desde SSD en el motor Splash. De los 27,0 GB del repositorio, aproximadamente 16,5 GiB acaban cargados en memoria (de ellos 14,7 GiB corresponden a expertos ruteados 100 % residentes), lo que libera más de 10 GiB para caché KV en `int8` y permite sostener el contexto de 548K dentro de 32 GB.
 
-La cuantizacion Imprint asigna precision de forma selectiva: los expertos enrutados `gate_proj` y `up_proj` se cuantizan a 3 bits (af3g64) con calibracion GPU weighted-MSE (imatrix-OPT); los `down_proj` de expertos enrutados, las proyecciones densas de atencion, GDN, experto compartido y PLE se cuantizan a 4 bits (af4g64) con la misma calibracion; `lm_head` usa 4 bits con grupo 32 (af4g32) mediante RTN; `embed_tokens` usa 4 bits grupo 64 con RTN; y routers, gates, indexer, normas y la torre de vision permanecen en BF16/FP32 sin cuantizar. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La aportación de imprintlabs no es un reentrenamiento, sino una cuantización calibrada: la relación de pesos entre 3 y 4 bits se decide por sensibilidad de capa medida con una matriz de importancia (imatrix), unida a una cuantización de precisión mixta. El autor reporta que la cuantización estándar a 3 bits sin calibrar provoca una deriva de logits 12 veces mayor que la de este build. No se dispone de datos de entrenamiento del modelo base (tokens, composición del corpus, uso de RLHF o DPO) en la información proporcionada, más allá de que existe una variante aparte orientada a razonamiento conciso denominada Swift-Imprint, lo que sugiere una post-sintonización específica para ese comportamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con modo thinking configurable (high).
-- Generacion de codigo y matematicas, con benchmarks propios del autor sobre prompts de codigo y matematicas.
-- Soporte de tool calling y salida JSON estructurada (el benchmark del autor incluye JSON tool calling).
-- Capacidades multimodales image-text-to-text: acepta entradas de imagen y texto (pipeline image-text-to-text), con 434K de contexto en RAM con vision activada.
-- Contexto muy largo: 548K tokens en RAM en modo language-only sobre un Mac de 32 GB.
-- Decodificacion especulativa mediante el modelo draft incoai/Qwen4-35B-A3B-DFlash2 en Splash 1.8.0.
-- Sesiones multi-turno aceleradas con cache persistente y estados exactos (19,5x mas rapido en turnos repetidos de 20K, con salidas bit-identicas).
-- Capacidades multilingues: no disponible.
+- Generación de texto en modo conversacional, con modo de razonamiento activable por nivel (`high`), gestionado mediante etiquetas think.
+- Entrada de imagen junto con texto (pipeline `image-text-to-text`), verificada en funcionamiento sobre Splash 1.8.0 según el autor.
+- Llamada a herramientas y salida en JSON para tool calling, uno de los seis ámbitos de la batería de evaluación empleada.
+- Generación de código y matemáticas, presentes en los seis prompts de referencia (codificación, prosa/matemáticas, tool calling en JSON y contexto de 4K).
+- Contexto largo efectivo de hasta 548K tokens residentes en RAM (434K con visión) sobre un equipo de 32 GB.
+- Caché persistente entre turnos con `--persistent-cache --cached-states exact`, con salidas declaradas idénticas bit a bit y aceleración de 19,5x en turnos repetidos de 20K (de 261 s a 13,4 s).
+- Hasta 4 peticiones concurrentes según la receta recomendada (`--max-concurrent-requests 4`).
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Desarrollo de codigo en local sobre Mac: el modelo soporta tool calling y JSON estructurado, y con 548K de contexto en RAM puede mantener repositorios o sesiones de codigo extensas en un Mac de 32 GB sin depender de la nube.
-- Asistentes conversacionales multi-turno con contexto largo: la cache persistente con estados exactos reduce el tiempo de turnos repetidos de 20K de 261 s a 13,4 s con salidas bit-identicas, adecuado para sesiones de trabajo prolongadas.
-- Analisis de documentos extensos: los 548K tokens de contexto en RAM permiten procesar libros, informes o bases de codigo completas en una sola pasada sin fragmentacion.
-- Procesamiento de imagenes y texto combinados: el pipeline image-text-to-text con 434K de contexto permite tareas de descripcion, extraccion de informacion o pregunta-respuesta sobre imagenes y documentos escaneados.
-- Razonamiento con modo thinking en local: el modo thinking high alcanza 76,1 tok/s en un M4 MacBook Air de 32 GB, util para tareas de matematicas y logica que requieren cadena de razonamiento.
-- Despliegue en estaciones de trabajo Apple Silicon sin GPU dedicada: con Splash 1.8.0 sobre M3 o superior y macOS 26.4+, el modelo cabe completamente en 32 GB de RAM con contexto largo, evitando costes de infraestructura cloud.
-- Generacion de codigo en pipelines de CI/CD: la salida JSON y el tool calling permiten integrar el modelo en automatizaciones de revision o generacion de codigo ejecutadas en runners Mac.
+- Programación asistida en local sobre macOS: con contexto de 548K en RAM, el modelo puede cargar un repositorio mediano entero y responder sobre él sin salir del portátil; la caché persistente evita recalcular turnos previos en sesiones de codificación de 20K tokens.
+- Revisión de código y análisis de documentación extensa: la ventana de contexto permiten pasar informes técnicos o especificaciones completas junto con el código a auditar, algo imposible en un GGUF de este tamaño limitado a 16K en el mismo equipo.
+- Agentes y flujos multi-paso con tool calling: el modelo genera JSON para invocar herramientas, y la receta de 4 peticiones concurrentes admite orquestar subagentes; el autor recomienda en cambio la variante Swift-Imprint para tareas delegadas con especificación cerrada.
+- Asistencia con imágenes en local: al retirar `--language-only` el modelo procesa capturas de pantalla o diagramas junto a texto, útil para explicar interfaces o extraer datos de figuras sin enviar material a servicios en la nube.
+- Prototipado de asistentes conversacionales con privacidad estricta: inferencia totalmente local en Apple Silicon con licencia Apache 2.0, apta para entornos donde no se permite sacar datos del dispositivo.
+- Investigación sobre cuantización MLX: el repositorio sirve como referencia reproducible de cuantización mixta calibrada con imatrix, con métricas de perplejidad y recetas comparadas frente a GGUF y a las variantes 4-bit y Swift del mismo autor.
+- Evaluación de rendimiento en hardware Apple: el autor invita explícitamente a aportar mediciones en M3, M4 Pro/Max y M5/M6, por lo que el caso de uso de benchmarking comparado de motores es directo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en un M4 MacBook Air de 32 GB (sin ventilador, con corriente), benchmark de 6 prompts (codigo, prosa/matematicas, JSON tool calling y contexto de 4K), 5 ejecuciones en orden aleatorio, con Splash 1.8.0 y draft model incoai/Qwen4-35B-A3B-DFlash2:
+Los datos proceden del propio autor, medidos en un MacBook Air M4 de 32 GB sin ventilador, con batería conectada, cinco repeticiones en orden aleatorio de un mismo conjunto de 6 prompts (30 prompts por categoría, media geométrica de igual peso). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Configuracion | Velocidad estandar (N=5) | Velocidad thinking (N=5, high) | Contexto en RAM | Fidelidad (PPL) |
-|---|---:|---:|---:|---:|
-| llama.cpp + unsloth/UD-IQ4_XS | 21,4 tok/s (n=1) | no disponible | 16K | 1,553 |
-| Splash + unsloth/UD-IQ4_XS | 72,6 tok/s | 64,0 tok/s | 295K | 1,553 |
-| Splash + Imprint (este repo) | 83,7 tok/s | 76,1 tok/s | 548K | 1,551 |
-| Splash + Swift-Imprint | 85,8 tok/s | 77,4 tok/s | 548K | 1,541 |
+| Configuracion | Velocidad estandar (N=5) | Velocidad con razonamiento (N=5, `high`) | Contexto en RAM | Perplejidad (PPL) |
+|---|---|---|---|---|
+| `llama.cpp` + `unsloth/UD-IQ4_XS` | 21,4 tok/s (n=1) | No disponible | 16K (slot de prueba) | 1,553 |
+| `Splash` + `unsloth/UD-IQ4_XS` | 73,5 tok/s | 66,6 tok/s | 295K | 1,553 |
+| `Splash` + Imprint-3bit (este repositorio) | 87,9 tok/s | 81,4 tok/s | 548K | 1,551 |
+| `Splash` + Imprint-4bit | 79,6 tok/s | 78,6 tok/s | 245K-278K | 1,533 |
+| `Splash` + Swift-Imprint | 86,7 tok/s | 78,5 tok/s | 548K | 1,541 |
 
-La perplejidad (PPL) se mide en fp64 con teacher-forcing sobre 257 posiciones mixtas; menor es mejor. El autor indica que Imprint mejora un 15,3% en velocidad estandar y un 18,9% en thinking respecto a GGUF, con 1,9x mas contexto en RAM y perplejidad comparable a UD-IQ4_XS. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La perplejidad se calcula con teacher forcing en fp64 sobre 257 posiciones mixtas. Las cifras de Splash usan el motor 1.9.2 sin modificaciones con `--activations bf16 --cached-states exact --state-format bf16 --max-cache-disk 8G --persistent-cache --max-context 512K --max-concurrent-requests 4` y el modelo borrador `incoai/Qwen4-35B-A3B-DFlash2`.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 27,0 GB en disco (25,1 GiB); en RAM quedan aproximadamente 16,5 GiB de pesos con la tabla PLE de 8,5 GiB transmitida desde SSD, y unos 10+ GiB libres para cache KV int8 en un Mac de 32 GB.
-- GPU recomendadas: Apple Silicon M3 o superior (requisito de Splash 1.8.0); M1 y M2 no estan soportados por Splash. Probado en M4 MacBook Air de 32 GB.
-- Cabe en GPU consumer: si, en Macs Apple Silicon de 32 GB con Splash; no aplica a GPU NVIDIA/AMD.
-- Opciones de despliegue: Splash 1.8.0 (motor Metal 4 para M3+ con decodificacion especulativa DFlash2 y streaming PLE desde SSD); otros motores MLX requieren soporte de qwen4_moe y group-size mixto por capa, no disponible en mlx-lm 0.31.3; oMLX sin probar.
-- Latencia y throughput: 83,7 tok/s en estandar y 76,1 tok/s en thinking high en M4 MacBook Air de 32 GB; turnos repetidos de 20K acelerados 19,5x con cache persistente (261 s a 13,4 s).
-- Sistema operativo: macOS 26.4 o superior.
+- Memoria: el repositorio ocupa 27,0 GB en disco, pero en ejecución cargan en RAM unos 16,5 GiB de pesos (14,7 GiB de expertos ruteados residentes), con la tabla PLE de 8,5 GiB en streaming desde SSD; el resto de los 32 GB queda para caché KV en `int8`.
+- Hardware verificado: MacBook Air M4 de 32 GB; el motor Splash requiere Apple Silicon M3 o posterior y macOS 26.4 o superior, por lo que M1 y M2 quedan fuera.
+- GPU dedicadas (A100, H100, RTX 4090): no disponible; el formato es MLX y la receta es específica de Apple Silicon con Metal 4.
+- Motores de despliegue: Splash 1.9.2 o superior (recomendado por el autor). `mlx-lm 0.31.3` no soporta aún `qwen4_moe` con grupos de tamaños mixtos por capa; oMLX no ha sido probado.
+- Latencia y rendimiento: 87,9 tok/s en modo estándar y 81,4 tok/s con razonamiento `high` (medias de 5 repeticiones en M4 de 32 GB); `llama.cpp` con GGUF IQ4_XS en el mismo equipo rinde 21,4 tok/s en una única medida.
+- Aceleración de sesiones multi-turno: con caché persistente y estados exactos, turnos repetidos de 20K pasan de 261 s a 13,4 s.
+- Decodificación especulativa: requiere el borrador `incoai/Qwen4-35B-A3B-DFlash2`.
+- Nota del autor: `--activations auto` en Splash 1.9.2 activa prefill INT8 en M5 y posteriores; no hay más detalle en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto en RAM | Velocidad estandar | PPL | Licencia | Disponibilidad |
+| Modelo | Formato | Tamano | Contexto en RAM (32 GB) | Velocidad estandar | PPL | Licencia |
 |---|---|---|---|---|---|---|
-| llama.cpp + unsloth/UD-IQ4_XS | 35B MoE (3B activos) | 16K | 21,4 tok/s (n=1) | 1,553 | Apache 2.0 (base) | GGUF |
-| Splash + unsloth/UD-IQ4_XS | 35B MoE (3B activos) | 295K | 72,6 tok/s | 1,553 | Apache 2.0 (base) | GGUF |
-| Splash + Imprint (este repo) | 35B MoE (3B activos) | 548K | 83,7 tok/s | 1,551 | Apache 2.0 | MLX safetensors |
-| Splash + Swift-Imprint | 35B MoE (3B activos) | 548K | 85,8 tok/s | 1,541 | Apache 2.0 | MLX safetensors |
+| Imprint-3bit (este) | MLX 3-bit mixto | 27,0 GB | 548K (434K con visión) | 87,9 tok/s | 1,551 | Apache 2.0 |
+| Imprint-4bit | MLX 4-bit | No disponible | 245K-278K | 79,6 tok/s | 1,533 | Apache 2.0 |
+| Swift-Imprint | MLX 3-bit mixto | No disponible | 548K | 86,7 tok/s | 1,541 | Apache 2.0 |
+| `unsloth/UD-IQ4_XS` con Splash | GGUF IQ4_XS | 32,9 GB | 295K | 73,5 tok/s | 1,553 | No disponible |
+| `unsloth/UD-IQ4_XS` con llama.cpp | GGUF IQ4_XS | 32,9 GB | 16K (slot de prueba) | 21,4 tok/s | 1,553 | No disponible |
+| MLX 4-bit oficial | MLX 4-bit | 34,8-35,2 GB | No disponible | No disponible | No disponible | Apache 2.0 |
 
-Todas las alternativas comparadas son cuantizaciones del mismo modelo base Qwen4-35B-A3B; no se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+Según el autor, este build iguala a `UD-IQ4_XS` en perplejidad y precisión de tareas completadas, con 1,9 veces más contexto residente; la variante Imprint-4bit ofrece la menor perplejidad de la familia (1,533) a cambio de aproximadamente la mitad de contexto, y Swift-Imprint reduce un 68,5 % la longitud de las etiquetas think y elimina los bucles observados en contexto de 55K (0/8 bucles, 11/12 aciertos en `high`, medido sobre Splash 1.8.2).
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Apple Silicon M3 o superior con macOS 26.4+ mediante Splash 1.8.0; M1 y M2 no estan soportados por Splash.
-- Otros motores MLX requieren soporte de qwen4_moe y group-size mixto por capa; mlx-lm 0.31.3 no lo soporta y oMLX no ha sido probado.
-- La cuantizacion de 3 bits en expertos enrutados puede introducir perdida de calidad silenciosa si no se usa la calibracion imatrix-OPT; el autor reporta 12x peor deriva de logits en 3-bit MLX estandar sin calibrar.
-- El contexto de 548K depende de que la tabla PLE de 8,5 GiB se transmita desde SSD; el rendimiento puede degradarse si el almacenamiento es lento.
-- El contexto con vision se reduce a 434K en RAM en un Mac de 32 GB.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B.
-- Los benchmarks publicados son del autor y se limitan a un unico hardware (M4 MacBook Air de 32 GB) y a un benchmark propio de 6 prompts; no hay resultados de benchmarks academicos estandar.
-- El modelo es una cuantizacion, no un modelo entrenado desde cero; su comportamiento depende del modelo base y de la calibracion aplicada.
+- Recuento de parámetros sin verificar: Hugging Face advierte de que el alcance del recuento no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Idiomas soportados no disponibles: no se documenta cobertura multilingüe ni calidad por idioma, lo que impide garantizar un uso en castellano sin evaluación previa.
+- Todos los datos de rendimiento proceden del autor y de un único equipo (MacBook Air M4 de 32 GB); no hay mediciones independientes ni en M3, M4 Pro/Max, M5 o M6.
+- Dependencia fuerte del ecosistema: requiere Splash 1.9.2+, Apple Silicon M3 o posterior y macOS 26.4+; `mlx-lm` y otros motores MLX no soportan el formato, de modo que la portabilidad es nula fuera de esa combinación.
+- El contexto anunciado presupone streaming de la tabla PLE desde SSD y un disco con capacidad y latencia suficientes (8 GB de caché en disco en la receta); un SSD lento o con poco espacio libre degradará el comportamiento.
+- Con visión activada el contexto en RAM baja a 434K; si se necesita el máximo de ventana hay que ejecutar `--language-only` y renunciar a las entradas de imagen.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; el autor menciona bucles de razonamiento en contexto de 55K en builds anteriores, mitigados en la variante Swift, lo que sugiere vigilancia en cadenas de razonamiento muy largas.
+- La variante Imprint-3bit preserva el comportamiento del modelo base sin ajuste específico de razonamiento: para planificación abierta y multi-paso el autor recomienda la variante 4-bit en lugar de esta.
+- Licencia Apache 2.0 sin restricciones conocidas para uso comercial, aunque se debe verificar que las dependencias del motor (Splash) y el borrador especulativo (`incoai/Qwen4-35B-A3B-DFlash2`) presenten compatibilidad de licencia para el caso de uso previsto.
+- No hay resultados publicados en benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que la comparación con modelos competidores de la misma categoría no puede hacerse con datos de la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/imprintlabs/Qwen4-35B-A3B-MLX-Imprint
+- Repositorio del modelo: https://huggingface.co/imprintlabs/Qwen4-35B-A3B-MLX-Imprint
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build Swift-Imprint: https://huggingface.co/imprintlabs/Swift-Qwen4-35B-A3B-MLX-Imprint
-- Motor Splash: https://github.com/incoai/splash
-- Draft model: incoai/Qwen4-35B-A3B-DFlash2 (referenciado en la model card, sin URL directa en la informacion disponible)
-- Cuantizacion GGUF comparada: unsloth/UD-IQ4_XS (referenciada en la model card, sin URL directa en la informacion disponible)
+- Variante 4-bit: https://huggingface.co/imprintlabs/Qwen4-35B-A3B-MLX-Imprint-4bit
+- Variante Swift-Imprint: https://huggingface.co/imprintlabs/Swift-Qwen4-35B-A3B-MLX-Imprint
+- Modelo borrador especulativo: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Motor Splash (Metal 4): https://github.com/incoai/splash
+- Googlear alternativas GGUF citadas: `unsloth/UD-IQ4_XS` (no se proporciona URL directa en la información disponible)

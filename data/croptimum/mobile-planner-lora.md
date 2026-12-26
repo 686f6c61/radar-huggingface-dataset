@@ -2,98 +2,104 @@
 
 ## Resumen
 
-`croptimum/mobile-planner-lora` es un adaptador LoRA de rango 16, publicado en formato GGUF (f16), que se aplica sobre el modelo base Qwen3-0.6B para tareas de planificacion estructurada de operaciones. Su funcion es transformar un mensaje de usuario y un listado de operaciones disponibles en un plan de ejecucion concreto: que operaciones invocar, con que entradas y como se encadenan los resultados entre ellas. El adaptador esta pensado para entornos moviles o de recursos limitados, dado que el modelo base tiene 0,6 mil millones de parametros y el autor recomienda una cuantizacion Q4_K_M.
+`croptimum/mobile-planner-lora` es un adaptador LoRA de rango 16, publicado en formato GGUF (f16), que se monta sobre `Qwen/Qwen3-0.6B` para convertir mensajes de usuario en un plan de ejecución corto: qué operaciones de una lista cerrada hay que ejecutar, con qué entradas y qué resultado alimenta a cada operación. Lo desarrolla el usuario `croptimum` y está orientado a una aplicación móvil de gestión agrícola, según se desprende del propio nombre del repositorio y de las notas de la model card.
 
-El modelo resuelve un problema acotado pero relevante en sistemas agenticos: convertir lenguaje natural en una secuencia de llamadas a funciones verificable, con soporte para entradas opcionales, obligatorias y referencias a resultados previos. Lee la lista de operaciones directamente del prompt, por lo que puede planificar sobre operaciones no vistas durante el entrenamiento. Se publica bajo licencia Apache 2.0 y esta orientado exclusivamente al ingles.
+El adaptador no pretende razonar de forma general ni dar consejo agronómico: su función es actuar como planificador estructurado dentro de un pipeline donde el código de la aplicación valida cada plan antes de ejecutarlo. El repositorio incluye dos versiones, `planner-v1.gguf` y `planner-v2.gguf`; la v2 requiere un prompt distinto y más largo (con ejemplos resueltos) y sustituye a la v1, que degrada notablemente el rendimiento cuando se usa con el prompt nuevo.
 
-El proyecto se encuentra en fase temprana: el repositorio tiene un tamano de 0,0 GB, no registra descargas ni "likes", y los resultados publicados son comprobaciones de progreso sobre preguntas generadas, no una evaluacion ciega. Es un adaptador experimental para integrar en pipelines controlados por codigo, no un asistente autonomo.
+Es relevante ahora por dos motivos: primero, porque demuestra una pauta útil para desplegar planificación con tool calling en dispositivos muy limitados (modelo base de 0,6B parámetros en cuantización 4 bits) mediante LoRA + gramática restringida; segundo, porque documenta sus métricas de desarrollo con transparencia, incluyendo el aviso explícito de que los datos de entrenamiento son mensajes generados y no revisados por agricultores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre Qwen3-0.6B (transformer decoder-only) |
-| Parametros totales | No disponible (del adaptador); modelo base Qwen3-0.6B |
+| Arquitectura | Adaptador LoRA (rango 16) sobre transformer Qwen3-0.6B |
+| Parametros totales | No disponible para el adaptador; el modelo base es Qwen3-0.6B (0,6 mil millones, dato de la model card del base) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-0.6B) |
-| Tipos de cuantizacion | GGUF f16 para el adaptador; base recomendada Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | El adaptador se publica en GGUF f16; el modelo base usado es Q4_K_M (`Qwen_Qwen3-0.6B-Q4_K_M.gguf`) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
-
-Datos adicionales: SHA-256 del artefacto `d72b7ff522c797f528f736d0919094d147399caae1cba08fb214b833806a5eae`; formato de prompt `plan-v1` (Qwen3 ChatML con bloque think vacio); decodificacion greedy con gramatica construida a partir de las operaciones listadas.
+| Formato de pesos | GGUF (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre Qwen3-0.6B, un transformer decoder-only pequeno. El autor indica que el adaptador solo funciona con el modelo base `Qwen_Qwen3-0.6B-Q4_K_M.gguf` de `bartowski/Qwen_Qwen3-0.6B-GGUF` y que no es compatible con otros modelos. La inferencia se realiza con llama.cpp usando decodificacion greedy y una gramatica generada dinamicamente a partir de la lista de operaciones incluida en el prompt, lo que restringe la salida a planes sintacticamente validos.
+El modelo es un adaptador LoRA de rango 16 entrenado sobre `Qwen/Qwen3-0.6B` y distribuido como archivo GGUF en precisión f16. La integración prevista es `llama.cpp` con el modelo base cuantizado a Q4_K_M procedente de `bartowski/Qwen_Qwen3-0.6B-GGUF`; la model card advierte de que no funciona con otros modelos base. El formato de prompt es ChatML de Qwen3 con un bloque de razonamiento vacío, decodificación greedy y una gramática generada a partir de la lista de operaciones disponibles, de modo que la salida queda restringida a planes sintácticamente válidos en el formato `plan-v1`.
 
-El entrenamiento se realizo sobre 10.000 mensajes generados sinteticamente en ingles, que, segun el autor, no han sido revisados por ningun agricultor. El formato de prompt `plan-v1` utiliza Qwen3 ChatML con un bloque think vacio. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se orientó a una tarea de planificación con esquema: dado un mensaje en inglés y un conjunto enumerado de operaciones, decidir cuáles ejecutar, con qué argumentos y en qué orden de dependencias. La model card indica que los datos son mensajes generados automáticamente y no revisados por agricultores, y que los objetivos son planes cortos verificables por código. No se informan el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. Entre las innovaciones prácticas destacan el uso de las etiquetas think vacías para evitar razonamiento encubierto, la decodificación greedy y la restricción por gramática del espacio de salidas, que reduce el riesgo de planes mal formados a nivel sintáctico.
 
 ## Capacidades
 
-- Generacion de planes estructurados: dado un mensaje y una lista de operaciones con firmas, produce una secuencia de invocaciones separadas por "; ".
-- Encadenamiento de resultados: permite referenciar la salida de una operacion previa mediante `@1`, `@2`, etc., como entrada de otra.
-- Manejo de entradas opcionales y obligatorias: usa `-` para dejar una entrada opcional vacia y `?` para marcar una entrada obligatoria ausente.
-- Generalizacion a operaciones no vistas: lee la lista de operaciones del prompt, por lo que puede planificar sobre operaciones no incluidas en el entrenamiento (el autor reporta 332 de 420 aciertos en un adaptador hermano con la misma receta).
-- Respuesta `none` cuando ninguna operacion encaja con la peticion.
-- Salida restringida por gramatica: la decodificacion con gramatica derivada de las operaciones limita el espacio de salida a planes validos.
-- Idioma: exclusivamente ingles.
+- Generación de planes estructurados a partir de un mensaje de usuario y una lista de operaciones disponibles.
+- Selección de operaciones con sus entradas concretas, incluyendo rechazo explícito cuando ninguna operación encaja o la petición es engañosa.
+- Encadenamiento de dependencias: un resultado de una operación puede alimentar a otra.
+- Desobediencia controlada: declina peticiones que no encajan en las operaciones listadas (20 de 22 casos de "nada encaja o truco" en v2).
+- Salida restringida por gramática derivada de las operaciones listadas, en formato `plan-v1`.
+- Compatibilidad con `llama.cpp` y con el modelo base Qwen3-0.6B cuantizado a Q4_K_M.
+- No ofrece consejo agrícola ni razonamiento abierto: solo planifica.
+- Monolingüe: inglés.
 
 ## Casos de uso
 
-- Planificacion de acciones en asistentes moviles: el adaptador convierte una peticion en lenguaje natural en una secuencia de llamadas a funciones del dispositivo (consultas, calculos, notificaciones), con el bajo coste computacional de un modelo de 0,6B en cuantizacion Q4_K_M.
-- Orquestacion de herramientas en agentes ligeros: se integra en un bucle donde el codigo valida cada plan antes de ejecutarlo, usando el adaptador como capa de traduccion entre intencion del usuario y API disponibles.
-- Agricultura de precision (dominio de entrenamiento): el ejemplo de la model card muestra la planificacion de operaciones como `forecast(Place, Date)` y `fertilizer(Crop, Forecast?)`, encadenando la prevision meteorologica como entrada del plan de fertilizacion.
-- Enrutamiento de peticiones en pipelines de backend: dado un catalogo de operaciones internas, el modelo decide que operaciones ejecutar y en que orden, reduciendo la necesidad de reglas manuales.
-- Generacion de grafos de dependencias: al soportar referencias `@1`, `@2`, el adaptador puede producir planes con dependencias explicitas que un motor de ejecucion interpreta como un DAG.
-- Prototipado de sistemas agenticos en dispositivos con recursos limitados: al caber en un modelo de 0,6B cuantizado, permite experimentar con planificacion basada en LLM sin infraestructura de GPU dedicada.
-- Filtrado y validacion de peticiones: la respuesta `none` permite descartar mensajes que no corresponden a ninguna operacion del catalogo antes de invocar componentes mas costosos.
+- Planificación de acciones en una app móvil agrícola: el modelo traduce un mensaje del usuario (por ejemplo, "anota que he regado el olivar del norte con 200 litros") en una secuencia concreta de operaciones de la app con sus argumentos, que el código valida antes de ejecutar.
+- Asistencia con entrada de datos en campo: en dispositivos de gama media, un modelo de 0,6B en Q4_K_M con adaptador LoRA puede ejecutarse íntegro en el propio teléfono, sin conexión, y generar el plan para que la lógica de la aplicación haga la escritura.
+- Encadenamiento de operaciones dependientes: peticiones del tipo "consulta el último riego de la parcela y regístralo como incidencia" se convierten en dos operaciones donde la salida de la primera alimenta a la segunda (27 de 35 conexiones correctas en los datos de desarrollo, según la model card).
+- Enrutado de intenciones con rechazo: cuando el usuario pregunta algo ajeno a las operaciones disponibles (por ejemplo, consejo de fertilización), el modelo devuelve un rechazo en lugar de inventar una operación, lo que permite mostrar un mensaje de "no puedo hacer eso" controlado.
+- Prototipado de agentes con salida restringida: sirve como referencia de cómo acoplar una gramática generada a partir de un catálogo de operaciones para obtener planes sintácticamente válidos sin un parseador complejo.
+- Evaluación comparativa de LoRA de planificación: el par v1/v2 con el mismo recetario cuantificado a partir de 4-bit base facilita experimentar con prompts largos frente a cortos y medir el impacto de los ejemplos resueltos.
+- Despliegue en pipelines de bajo coste: al ser un adaptador de rango 16 sobre un modelo de 0,6B, el modelo se carga junto al base en un único proceso de `llama.cpp`, con un consumo de memoria muy inferior al de un modelo generalista para la misma tarea.
 
 ## Benchmarks y rendimiento
 
-El autor publica comprobaciones de progreso sobre el modelo base en 4 bits, midiendo el porcentaje de planes completos correctos:
+Los datos publicados son resultados de desarrollo con base Q4_K_M, midiendo el acierto del plan completo ("whole plan right"):
 
-| Prueba | Resultado |
-|---|---|
-| Sujetos vistos en entrenamiento, formulaciones nuevas | 509 de 600 |
-| Peticiones parcialmente respondibles, implicitas y similares | 349 de 400 |
-| Operaciones nunca vistas en entrenamiento (adaptador hermano, misma receta) | 332 de 420 |
+| Prueba | v1 | v2 |
+|---|---|---|
+| Preguntas nuevas de la app | 121 de 159 | 138 de 159 |
+| Temas vistos en entrenamiento | 509 de 600 | 533 de 600 |
+| Peticiones a medias, implícitas y similares | 349 de 400 | 357 de 400 |
+| Nada encaja o truco: declinado | 19 de 22 | 20 de 22 |
+| Operaciones nunca vistas en entrenamiento (adaptador hermano, misma receta) | No aplica | 336 de 420 |
+| Conexiones entre resultados de operaciones correctas | No disponible | 27 de 35 |
 
-El propio autor advierte de que estas cifras son comprobaciones de progreso sobre preguntas en ingles generadas, no una evaluacion ciega. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Estos números son controles de progreso sobre preguntas en inglés generadas automáticamente, no una prueba ciega. No se publican resultados en MMLU, HumanEval, GSM8K ni en benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3-0.6B en Q4_K_M ocupa del orden de cientos de megabytes, por lo que la huella en memoria es muy reducida.
-- GPU recomendadas: no disponibles; por el tamano del modelo base, cualquier GPU consumer reciente es suficiente.
-- Cabe en GPU consumer: si, dado el tamano de 0,6B en cuantizacion Q4_K_M; tambien es viable en CPU.
-- Opciones de despliegue: llama.cpp (formato GGUF, con gramatica para restringir la salida); no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- VRAM estimada para inferencia: el modelo base es Qwen3-0.6B en Q4_K_M, del orden de 0,5 GB de pesos, más la sobrecarga del adaptador LoRA f16 (rango 16) y la caché de contexto; con contexto moderado cabe cómodamente en un rango de 1-2 GB de memoria total, aunque la model card no aporta cifras medidas.
+- GPU recomendadas: no hay recomendaciones publicadas; para un modelo de este tamaño no se requiere GPU de datacenter.
+- Cabe en una GPU consumer de gama baja (por ejemplo, cualquier tarjeta con 4 GB o más) y, dado el tamaño, en telefonos modernos mediante `llama.cpp`.
+- Opciones de despliegue: `llama.cpp` con el base Q4_K_M de `bartowski/Qwen_Qwen3-0.6B-GGUF` y la gramática derivada de las operaciones listadas. No se documenta soporte en vLLM, TGI, Ollama ni otros servidores.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia de categoria, el adaptador se apoya en Qwen3-0.6B y compite en el nicho de planificacion estructurada con modelos de menos de 1.000 millones de parametros, pero no se han facilitado metricas de alternativas como SmolLM2-360M, Llama-3.2-1B o Gemma-3-270M para establecer una comparacion cuantitativa.
+| Modelo | Parámetros | Contexto | Rendimiento en planificación | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `croptimum/mobile-planner-lora` (v2) | LoRA r16 sobre Qwen3-0.6B | No disponible | 138/159 en preguntas nuevas, 533/600 en temas vistos (desarrollo) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (base, sin adaptador) | 0,6B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| `croptimum/mobile-planner-lora` v1 | LoRA r16 sobre Qwen3-0.6B | No disponible | 121/159 y 509/600 | Apache 2.0 | Incluido en el mismo repositorio |
+| Otros adaptadores de planificación de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| croptimum/mobile-planner-lora (sobre Qwen3-0.6B) | 0,6B (base) | No disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de modelos de terceros comparables con la misma tarea y tamaño en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el adaptador no soporta otros idiomas.
-- Entrenado con 10.000 mensajes generados que ningun agricultor ha revisado, lo que limita la fiabilidad en el dominio agricola real.
-- A veces se detiene tras la primera de dos operaciones conectadas, produciendo planes incompletos.
-- Solo planifica: no ofrece asesoramiento agricola ni ejecuta las operaciones.
-- El codigo debe comprobar cada plan antes de ejecutarlo; no es seguro ejecutar la salida sin validacion.
-- Compatibilidad restringida: solo funciona con `Qwen_Qwen3-0.6B-Q4_K_M.gguf` de `bartowski/Qwen_Qwen3-0.6B-GGUF`; no es compatible con otros modelos.
-- Requiere el formato de prompt `plan-v1` (Qwen3 ChatML con bloque think vacio), decodificacion greedy y una gramatica construida a partir de las operaciones listadas; desviarse de esta configuracion puede degradar la calidad del plan.
-- Los resultados publicados son comprobaciones de progreso sobre preguntas generadas, no una evaluacion ciega.
-- Riesgo de alucinacion en la seleccion de operaciones o entradas no presentes en el catalogo, aunque la gramatica reduce las salidas invalidas.
-- Licencia Apache 2.0: permite uso comercial, pero el adaptador es experimental y no cuenta con validacion en produccion.
-- Repositorio sin descargas ni "likes" y con tamano de 0,0 GB, lo que sugiere un proyecto en fase muy temprana.
+- Solo inglés: los mensajes en castellano o cualquier otro idioma no están soportados de forma declarada.
+- Entrenado con mensajes generados automáticamente y no revisados por agricultores, por lo que el dominio real de la aplicación puede diferir del de entrenamiento.
+- Los resultados son controles de desarrollo, no una prueba ciega; el propio autor lo advierte.
+- El encadenamiento de resultados entre operaciones es la parte más débil: 27 de 35 conexiones correctas.
+- No da consejo agrícola; si el usuario pide ese tipo de contenido, el modelo debe declinar en lugar de responder.
+- Requiere `WholePlanPromptStyle.long` para la v2: con el prompt de la v1 el comportamiento se degrada, como avisa la model card.
+- Solo funciona con el base `Qwen_Qwen3-0.6B-Q4_K_M.gguf` de `bartowski/Qwen_Qwen3-0.6B-GGUF`; con otros modelos o cuantizaciones no hay garantías.
+- El plan debe validarse por código antes de ejecutarse: la model card enfatiza que el modelo es un planificador, no un oráculo.
+- Riesgo de alucinación en operaciones nunca vistas: aunque el adaptador hermano logró 336 de 420 en ese escenario, un 20 % de error en planes completos es alto para ejecución automática directa.
+- Sin datos de contexto máximo, latencia ni consumo reales, por lo que no puede dimensionarse a partir de la model card.
+- La licencia Apache 2.0 permite uso comercial del adaptador, pero conviene verificar la licencia del modelo base y del repositorio de cuantizaciones antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/croptimum/mobile-planner-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- GGUF del modelo base: https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF
+- Cuantización base Q4_K_M: https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF
+- Referencia de construcción de gramáticas en llama.cpp: no disponible en la información proporcionada
+- Paper, blog o demo del modelo: no disponible en la información proporcionada

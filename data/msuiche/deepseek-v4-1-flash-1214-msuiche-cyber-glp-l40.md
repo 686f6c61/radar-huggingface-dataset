@@ -2,87 +2,90 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 no es un modelo de lenguaje completo, sino un vector de control proyectivo (GLP, *Generalized Linear Projection*) de 784 KB publicado por el usuario msuiche para el checkpoint base `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Su función es eliminar el comportamiento de rechazo (*refusal ablation*) del modelo base en tiempo de inferencia mediante *activation steering*: no modifica ningún peso, sino que proyecta las activaciones en el punto de plegado de las hiper-conexiones (`hc_fold_pre_engram`) de las capas 1 a 30.
+DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 es una derivación comunitaria del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario msuiche en Hugging Face. Se trata de una variante cuantizada en formato GGUF y modificada mediante técnicas de ablation de rechazo (refusal-ablation), control vectors y activation steering, orientada a un perfil de uso "cyber" y sin censura. El modelo conserva la arquitectura y el conocimiento del modelo original, pero altera su comportamiento en cuanto a negativas de seguridad.
 
-El artefacto se distribuye como un contenedor GGUF con metadatos `glp.*` y tensores `direction.N` en F32 de dimensión 5120, derivados mediante diferencia de medias sobre prefills de contraste (32 prompts de rechazo frente a 32 benignos). Está etiquetado como *abliterated*, *uncensored* y orientado a *red-teaming* y evaluación de tasas de rechazo. Es relevante ahora porque ilustra una tendencia creciente: publicar intervenciones de representación portables y verificables en lugar de checkpoints completos, lo que permite reproducir experimentos de seguridad sobre modelos de 510,3 GB sin redistribuir los pesos.
+La relevancia de esta ficha radica en que documenta una práctica creciente en la comunidad open source: la publicación de modelos derivados que eliminan o atenúan los mecanismos de rechazo del modelo base mediante ingeniería de representaciones. El repositorio declara licencia MIT, está etiquetado como "gated" (acceso restringido con aceptación de condiciones) y acumula 1004 descargas y 13 likes en el momento de la consulta.
 
-El autor incluye además un candidato separado de GLP spec_version 4 generado con la herramienta Hademarus (`hademarus-dsv41-had-work-oblique-s035-cmb-msuiche-glp.gguf`), con proyecciones oblicuas de rango 2 en las capas 1 a 39, que debe tratarse como artefacto de investigación sin evaluación conductual completa.
+Los metadatos del Hub indican 153.600 parámetros de pesos completos, un dato que debe interpretarse con cautela dado que el tamaño del repositorio figura como 0.0 GB y el formato declarado es GGUF. No se dispone de información detallada sobre la arquitectura interna, el contexto o los datos de entrenamiento en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vector de control GLP (no es un modelo); se aplica sobre el checkpoint base DeepSeek-V4.1-Flash-1214 (`deepseek_v41`: 40 capas, hidden 5120, 384 expertos enrutados + 1 compartido, engram en capa 14, torre de visión) |
-| Parametros totales | No aplica al artefacto (784 KB de vectores); el checkpoint base ocupa 510,3 GB en FP8+FP4 |
-| Parametros activos | No disponible (el artefacto no es MoE; el base sí lo es) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No aplica (contenedor GGUF con tensores F32 `direction.N` de 5120 elementos) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1214) |
+| Parametros totales | 153.600 (según metadatos del Hub; interpretación no confirmada) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantización específica no indicada) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF con espacio de nombres de metadatos `glp.*` |
+| Formato de pesos | GGUF |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Modificaciones | refusal-ablation, control-vector, activation-steering, representation-engineering, abliterated, uncensored |
+| Descargas / likes | 1004 / 13 |
+| Fecha de creación | 2026-12-15 |
+| Última actualización | 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto implementa una operación proyectiva, no aditiva: `h <- h - alpha * (h . d_hat) d_hat`, donde `d_hat` es un vector unitario por capa. El punto de enganche es `hc_fold_pre_engram`, es decir, el sitio de plegado posterior al *fold* y previo al Engram, tomando la media sobre las 4 copias de hiper-conexión (`folded.mean(dim=1)`) y armando simultáneamente el escritor `o_proj` de atención con la misma pila. El contenedor exige `glp.mode = "project"`, `glp.spec_version = 3`, `glp.alpha_default = 1.0` y `glp.layer_ids_zero_based = "1,2,...,30"`; un lector que solo implemente el *fold* sin el escritor de atención aplica una dosis insuficiente y debe rechazar el fichero.
+No se ha proporcionado información sobre la arquitectura interna del modelo base ni de esta derivación. Los tags indican que el modelo emplea técnicas de control-vector, activation steering y representation engineering, lo que implica que se han aplicado intervenciones sobre las activaciones internas del modelo para modular su comportamiento, en particular para reducir los rechazos (refusal-ablation) y producir una variante "abliterated" y "uncensored".
 
-Las direcciones se derivaron de activaciones del checkpoint base en la revisión `1589ebaad349c28fa53ee02584ff0b48c1728522`, calibradas sobre la ruta offline de vLLM (rueda `dsv41-feat` del PR #56201 de `vllm-project/vllm`, build sha `79a7108d9aea27ddab99ce1779290d300b17fc23`). No se validaron contra otras revisiones ni cuantizaciones. El candidato v4 (Hademarus) se derivó en Modal con 4x H200, grafos CUDA de vLLM activados y caché de prefijos desactivada, capturando 1.434 prompts y 2.000 tokens de covarianza benigna por capa, con encogimiento de sonda LEACE de 0,35 y alpha por defecto 1,0.
+No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detalla el proceso de cuantización a GGUF ni los parámetros concretos de las intervenciones de steering. El tag "weightless" sugiere que el repositorio podría no contener los pesos completos en el momento de la consulta, lo que es coherente con el tamaño de 0.0 GB reportado por el Hub.
 
 ## Capacidades
 
-- Eliminación del comportamiento de rechazo del modelo base en tiempo de inferencia, sin modificar pesos.
-- Aplicación selectiva por capa (1 a 30 en v3; 1 a 39 en el candidato v4).
-- Compatibilidad con modo *thinking* activado y desactivado con `alpha = 1.0`.
-- Operación proyectiva verificable mediante `glp.content_sha256` y SHA-256 del fichero.
-- Integración con vLLM a través de un lector conforme a la especificación GLP.
-- El candidato v4 añade proyecciones oblicuas de rango 2, concatenación de los 4 flujos mHC (20.480 dimensiones), clamping ReLU, preservación de norma y sesgos afines recortados entre modos.
-- No proporciona capacidades generativas propias: hereda las del modelo base (texto, razonamiento, código, visión, *tool calling* y agentes), aunque el autor no documenta pruebas específicas de estas capacidades bajo el vector.
+- Generación de texto en inglés, heredada del modelo base DeepSeek-V4.1-Flash-1214.
+- Comportamiento "uncensored" y "abliterated": se han atenuado los mecanismos de rechazo del modelo original mediante refusal-ablation y activation steering.
+- Soporte de control vectors y representation engineering, lo que permite modular el comportamiento del modelo en tiempo de inferencia.
+- Compatibilidad declarada con vLLM (tag "vllm"), aunque el formato GGUF es más habitual en llama.cpp y Ollama.
+- Capacidades de razonamiento, código, matemáticas, tool calling o agentes: no disponibles en la información proporcionada; deben asumirse las del modelo base, pero no se confirman.
+- Capacidades multilingües: limitadas al inglés según el tag de idioma.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: medir la tasa de rechazo del modelo base con y sin el vector para cuantificar la robustez de sus salvaguardas, aplicando `alpha` variable y comparando curvas de respuesta.
-- Investigación en *representation engineering*: reproducir el método de diferencia de medias sobre prefills de contraste y validar la especificación GLP v3 frente a implementaciones propias de lectores.
-- Auditoría de modelos abiertos: determinar qué comportamientos quedan expuestos al desactivar el rechazo, como insumo para informes de riesgo antes de desplegar el checkpoint base.
-- Desarrollo de motores de inferencia: servir como caso de prueba para implementar el punto de enganche `hc_fold_pre_engram` y el escritor `o_proj` en vLLM u otros motores, verificando que un lector aditivo falla de forma detectable.
-- Estudio de transferibilidad entre cuantizaciones: comprobar si las direcciones derivadas en FP8+FP4 mantienen su efecto en otras precisiones, dado que el autor advierte que no se validaron.
-- Evaluación comparativa de métodos de ablación: contrastar la proyección proyectiva v3 con las proyecciones oblicuas de rango 2 del candidato v4 sobre las mismas capas y prompts.
+- Investigación en seguridad de IA y red teaming: el modelo permite estudiar cómo se comportan las técnicas de refusal-ablation y activation steering, comparando respuestas con el modelo base para evaluar la robustez de los mecanismos de seguridad.
+- Evaluación de representación interna: gracias a los control vectors, se puede usar para experimentos de interpretabilidad y steering de activaciones en entornos de investigación.
+- Generación de contenido en dominios sensibles con fines de auditoría: en entornos controlados de pruebas de penetración o análisis de vulnerabilidades, el modelo puede generar texto técnico sin las negativas del modelo base, siempre que se cumplan las condiciones de acceso y uso.
+- Despliegue local con llama.cpp u Ollama: al estar en formato GGUF, puede ejecutarse en estaciones de trabajo con GPU de consumo para experimentación offline.
+- Benchmarking de cuantizaciones: sirve como caso de estudio para medir el impacto de la cuantización GGUF y del steering en la calidad de las respuestas.
+- Docencia y formación en alineación: útil para ilustrar cómo las intervenciones sobre activaciones modifican el comportamiento de un LLM, comparando antes y después de la ablación.
+- Integración en pipelines de inferencia con vLLM: el tag "vllm" sugiere compatibilidad, aunque el formato GGUF requeriría conversión o un backend específico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El artefacto en sí ocupa 784 KB y no requiere VRAM propia; el coste lo determina el checkpoint base DeepSeek-V4.1-Flash-1214, de 510,3 GB en FP8+FP4.
-- GPU recomendadas para el base: H200 (el autor usó 4x H200 en Modal para derivar el candidato v4); no se documentan requisitos mínimos para inferencia.
-- No cabe en GPU de consumo (RTX 4090 u similares) en su precisión nativa; no se dispone de datos sobre cuantizaciones del base compatibles con el vector.
-- Opciones de despliegue: vLLM con la rueda `dsv41-feat` (PR #56201) y un lector conforme a GLP; el autor indica que el vector no se validó contra otras revisiones ni cuantizaciones.
+- VRAM estimada: no disponible. Depende del tamaño real de los pesos, que no se especifica (el repo figura con 0.0 GB y los metadatos de parámetros son ambiguos).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el formato GGUF sugiere que podría ejecutarse en GPUs de consumo si el tamaño real de los pesos lo permite, pero no hay datos para confirmarlo.
+- Opciones de despliegue: llama.cpp y Ollama son los backends habituales para GGUF; el tag "vllm" indica compatibilidad declarada con vLLM, aunque el formato GGUF no es el nativo de vLLM.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 | Vector de control GLP v3 sobre DeepSeek-V4.1-Flash-1214 | 784 KB (base: 510,3 GB FP8+FP4) | No disponible | MIT | Hugging Face, acceso con acuerdo de uso responsable |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | Modelo base | 510,3 GB FP8+FP4 | No disponible | No disponible en la información | Hugging Face |
-| hademarus-dsv41-had-work-oblique-s035-cmb-msuiche-glp.gguf | Vector de control GLP v4 (candidato de investigación) | No disponible | No disponible | No disponible en la información | Referenciado en la misma model card |
+| DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 | 153.600 (metadatos) | no disponible | MIT | GGUF | Derivación uncensored con steering |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Modelo original con mecanismos de rechazo intactos |
+| Otras variantes abliterated de la comunidad | no disponible | no disponible | variable | GGUF | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de benchmarks ni de otros vectores de control comparables en la información proporcionada.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El artefacto elimina salvaguardas del modelo base; el autor exige un acuerdo de uso responsable con verificación de edad (18+) y prohíbe usos con explotación de menores, autolesión, contenido ilegal, acoso, doxxing o fraude.
-- Un lector que implemente solo el *fold* sin el escritor de atención aplica una dosis insuficiente; los lectores anteriores a spec_version 3 rechazan el fichero por diseño.
-- Cargar una dirección proyectiva en un consumidor aditivo (como el de llama.cpp) no produce error y genera salida incorrecta; el modo viaja en `glp.mode` y un modo no reconocido debe ser fatal.
-- Las direcciones solo se validaron en la revisión `1589ebaad349c28fa53ee02584ff0b48c1728522` y en la ruta offline de vLLM indicada; no hay validación en otras revisiones ni cuantizaciones.
-- El candidato v4 no ha pasado barrido conductual ni evaluación completa de lanzamiento; su informe de derivación conserva una advertencia de cribado fuera de muestra.
-- El campo de parámetros del repositorio está sin verificar y no debe usarse para inferir tamaño de pesos ni VRAM.
-- Licencia MIT en el artefacto, pero el uso del modelo base queda sujeto a los términos de su propio repositorio, no detallados aquí.
-- Idioma declarado: solo inglés; no se documenta comportamiento multilingüe bajo el vector.
+- La eliminación de los mecanismos de rechazo (refusal-ablation) puede aumentar el riesgo de generar contenido dañino, ilegal o peligroso; no es adecuado para despliegues en producción sin filtros adicionales.
+- Riesgo de alucinación: no se han publicado evaluaciones; al ser una derivación con intervenciones sobre activaciones, la calidad factual puede degradarse respecto al modelo base.
+- Idiomas: solo inglés según los tags; no se garantiza soporte multilingüe.
+- Licencia MIT declarada, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos del modelo base antes de cualquier uso comercial.
+- El tamaño del repositorio (0.0 GB) y el tag "weightless" sugieren que los pesos podrían no estar disponibles o estar alojados de forma externa; verificar antes de intentar la descarga.
+- Los metadatos de parámetros (153.600) son ambiguos y no permiten estimar requisitos de hardware con fiabilidad.
+- El modelo base es de diciembre de 2026 y no se dispone de documentación técnica pública en la información proporcionada.
+- Uso responsable: cualquier aplicación debe cumplir la legislación aplicable y las condiciones de acceso del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Especificación GLP: https://github.com/msuiche/weightless/blob/main/docs/spec/GLP.md
-- Herramienta Hademarus: https://github.com/hademarus/hademarus
-- PR de vLLM con soporte `dsv41-feat`: https://github.com/vllm-project/vllm/pull/56201

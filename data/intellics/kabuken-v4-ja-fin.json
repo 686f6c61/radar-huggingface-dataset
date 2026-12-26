@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "intellics/kabuken-v4-ja-fin",
+  "slug": "intellics-kabuken-v4-ja-fin",
+  "author": "intellics",
+  "url": "https://huggingface.co/intellics/kabuken-v4-ja-fin",
+  "created_at": "2026-12-26T10:37:42.000Z",
+  "updated_at": "2026-12-26T10:39:02.000Z",
+  "license": "kabuken-model-license-v1",
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "japanese",
+    "finance",
+    "edinet",
+    "xbrl",
+    "retrieval",
+    "feature-extraction",
+    "ja",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 294397076,
+  "storage_human": "294 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

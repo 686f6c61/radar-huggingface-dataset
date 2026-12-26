@@ -1,91 +1,73 @@
 # prismdata/Perdix-Coder-1.5B
 
 ## Resumen
+Perdix-Coder-1.5B es un modelo de lenguaje de aproximadamente 1.593 millones de parámetros desarrollado por prismdata, construido mediante un ajuste fino parcial sobre el modelo base zai-org/glm-edge-1.5b-chat. Se presenta como un modelo experimental orientado a conversación y generación de código sencillo, con especial énfasis en la consistencia de su autoidentificación multilingüe (nombre y creador) cuando se le pregunta en distintos idiomas. La arquitectura es un transformer de tipo decoder de 28 bloques, con dimensión oculta de 2.048, atención con GQA (16 cabezas de query y 4 de clave/valor) y ventana máxima documentada de 8.192 tokens combinando entrada y generación. El repositorio ocupa 3,2 GB y se distribuye en formato BF16 Safetensors sin adaptadores externos, ejecutable directamente con Hugging Face Transformers. Su relevancia es limitada: es un modelo muy pequeño y poco descargado (53 descargas, 0 likes en el momento de la consulta), útil como banco de pruebas de ajustes fino experimentales y de autoidentificación consistente, no como alternativa generalista a modelos mayores.
 
-Perdix-Coder-1.5B es un modelo de lenguaje de aproximadamente 1.593 millones de parámetros desarrollado por prismdata, construido como ajuste fino parcial sobre GLM-Edge 1.5B Chat de Z.ai (zai-org). Está orientado a conversación y generación de código sencillo, con un enfoque experimental más que de producción: el propio autor lo describe como un modelo de investigación de ~1,5B de parámetros capaz de conversar en coreano e inglés y escribir código simple.
+## Especificaciones tecnicas
 
-La arquitectura es un decoder transformer de tipo GlmForCausalLM con 28 bloques, dimensión oculta de 2.048 y atención con GQA (16 cabezas de consulta y 4 de clave/valor). El ajuste se realizó actualizando únicamente algunos pesos de salida de las capas MLP, lo que lo convierte en un fine-tuning muy ligero que no altera sustancialmente las capacidades del modelo base. Su relevancia es limitada: se trata de un experimento de identidad y consistencia multilingüe en las respuestas de auto-presentación, no de una mejora verificada de razonamiento o programación.
-
-El contexto declarado es de 8.192 tokens (entrada más generación) y los pesos se distribuyen en formato BF16 Safetensors con licencia GLM-Edge.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GlmForCausalLM (decoder transformer), 28 bloques, dimensión oculta 2.048, GQA con 16 cabezas de consulta y 4 de clave/valor |
-| Parámetros totales | 1.593.427.968 (~1,5B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (entrada + generación) |
-| Tipos de cuantización | no disponible de forma explícita; pesos publicados en BF16 (cuantizaciones GGUF/INT8 no documentadas) |
-| Idiomas soportados | ko, en, de, ja, zh, fr, es, ru, pt, it, ar, vi |
-| Licencia | GLM-Edge (licencia "other", con fichero LICENSE propio) |
-| Formato de pesos | Safetensors (BF16); tamaño de repo 3,2 GB |
-| Modelo base | zai-org/glm-edge-1.5b-chat |
-| Librería | transformers (verificado con Python 3.12 y Transformers 4.57.3) |
+| Arquitectura | GlmForCausalLM, transformer decoder, 28 bloques, dimensión oculta 2.048 |
+| Parametros totales | 1.593.427.968 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (entrada + generación, según la model card) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ko, en, de, ja, zh, fr, es, ru, pt, it, ar, vi (12 idiomas declarados en metadatos) |
+| Licencia | glm-edge (other, con enlace a LICENSE) |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
-
-El modelo hereda la arquitectura de GLM-Edge 1.5B Chat: un transformer decoder con 28 bloques, dimensión oculta de 2.048 y atención con Grouped Query Attention (16 cabezas de consulta frente a 4 de clave/valor), lo que reduce el coste de memoria del KV cache frente a una atención multi-cabeza completa. La inferencia se ejecuta con `AutoModelForCausalLM` de Transformers y un chat template estándar (`apply_chat_template`).
-
-El entrenamiento consistió en un ajuste fino parcial que actualiza solo algunos pesos de salida de las capas MLP. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La única innovación declarada es la consistencia de la auto-presentación: el modelo responde con la identidad "Perdix-Coder, creado por Perdix" cuando se le pregunta por su nombre o desarrollador, en los 12 idiomas listados. El autor advierte explícitamente que esta identidad es un comportamiento aprendido y puede diferir del historial real del modelo base.
+El modelo es un transformer decoder de la familia GLM, con 28 bloques y dimensión oculta de 2.048, usando atención GQA con 16 cabezas de query y 4 cabezas de clave/valor. Los pesos se publican en BF16 en formato Safetensors, sin LoRA ni adaptadores: el repositorio incluye pesos completos y tokenizador, y el ejemplo de la model card funciona con `AutoModelForCausalLM` y `AutoTokenizer` de Transformers 4.57.3 en Python 3.12, incluso en CPU. La técnica de entrenamiento declarada es un ajuste fino parcial que actualiza únicamente algunas matrices de salida de las capas MLP. La model card no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF, DPO o rejection sampling. El objetivo explícito del ajuste parece ser la autoidentificación consistente en varios idiomas (responder "Perdix-Coder, creado por Perdix" en el idioma de la pregunta) y el mantenimiento de respuestas básicas de código, como una función Python que suma dos números.
 
 ## Capacidades
-
-- Generación de texto conversacional multilingüe (12 idiomas en la etiqueta del modelo).
-- Generación de código sencillo: el ejemplo de la model card muestra una función Python básica (`add_numbers`), pero el autor indica que no se ha validado si el ajuste mejora la capacidad de programación.
-- Auto-presentación consistente en múltiples idiomas, preguntando por nombre o desarrollador.
-- Modo conversacional con chat template, ejecutable en CPU.
-- No se documenta soporte de tool calling / function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
+- Generación de texto conversacional en formato multi-turno mediante `apply_chat_template`.
+- Generación de código sencillo (el autor muestra una función Python de suma).
+- Autoidentificación consistente en distintos idiomas, con respuestas como "I am Perdix-Coder, created by Perdix" o su equivalente en coreano.
+- Cobertura lingüística declarada en 12 idiomas (ko, en, de, ja, zh, fr, es, ru, pt, it, ar, vi).
+- Razonamiento básico y respuesta a preguntas cortas con `max_new_tokens` de 72 en decodificación greedy.
+- No se documenta soporte de tool calling, function calling, uso de agentes, modo de razonamiento extendido, visión, audio ni integración con motores de búsqueda.
 
 ## Casos de uso
-
-- Prototipado de chatbots conversacionales ligeros: el modelo cabe en CPU y en GPU de consumo, lo que permite montar un asistente de chat de bajo coste para pruebas de concepto, con la ventana de 8.192 tokens como límite de contexto.
-- Evaluación de identidad y coherencia multilingüe: útil como banco de pruebas para estudiar cómo un fine-tuning mínimo cambia las respuestas de auto-presentación en 12 idiomas, comparando antes y después frente a GLM-Edge 1.5B Chat.
-- Generación de fragmentos de código simples en entornos de demostración: puede producir funciones cortas en Python como la del ejemplo, aunque el resultado debe revisarse y testearse antes de usarlo.
-- Educación y ejemplos didácticos de fine-tuning parcial: sirve como caso práctico para explicar cómo actualizar solo ciertas capas (MLP output) y publicar el modelo resultante en Hugging Face.
-- Asistente de chat embebido en aplicaciones de escritorio o móviles con recursos limitados: al ejecutarse en CPU con ~3,19 GB de pesos BF16, es viable en equipos sin GPU dedicada.
-- Pruebas de regresión de prompts multilingües: permite verificar que un mismo prompt en coreano, inglés, español, etc. produce respuestas coherentes en el idioma de la pregunta, dentro de las limitaciones declaradas.
+- Banco de pruebas de autoidentificación y personalidad: el ajuste parcial sobre matrices MLP permite validar hipótesis de modificación de comportamiento conversacional en modelos pequeños con coste de entrenamiento reducido.
+- Pruebas unitarias de pipelines de Transformers en entornos sin GPU: con 3,19 GB de pesos en BF16 y ejecución en CPU documentada, sirve para validar integraciones de tokenizador, chat template y generación en CI.
+- Prototipado de asistentes de código triviales: generación de funciones cortas (por ejemplo, operaciones aritméticas o utilidades de una línea) en prototipos internos con requisitos mínimos de infraestructura.
+- Evaluación académica de ajustes fino parciales frente a ajustes completos: comparar la retención de capacidad del modelo base frente a la modificación de comportamiento deseada.
+- Experimentos multilingües de consistencia de rol: comprobar si un ajuste pequeño mantiene la misma identidad del asistente en 12 idiomas declarados.
+- Investigación de mitigación de riesgo en modelos pequeños: analizar cuánto de la información del modelo base pervive tras un ajuste de bajo coste, útil en estudios de linaje y procedencia de pesos.
+- Limitation práctica: con una ventana de 8.192 tokens, un modelo de 1,5B y una model card que lo describe como experimental en generación de código y conversación, no es adecuado como backend principal de asistencia al cliente, automatización de tareas agentivas ni generación de código en producción sin evaluación específica previa.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El autor no reporta métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto estándar, y advierte que el ejemplo de código de la model card es una única ejecución y no evidencia una mejora de capacidad de programación.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye ejemplos cualitativos de preguntas y respuestas (autoidentificación y una función Python de suma); no hay puntuaciones de MMLU, HumanEval, GSM8K ni de otras evaluaciones.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en BF16: en torno a 3,2 GB de pesos más overhead de activaciones y KV cache; el autor indica una descarga de ~3,19 GB de pesos.
-- Ejecutable en CPU: la model card confirma ejecución local en CPU con Python 3.12 y Transformers 4.57.3.
-- GPU de consumo: cabe holgadamente en tarjetas con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070 o superiores) en BF16; con cuantización a 8 bits o 4 bits sería aún más ligero, aunque no se documentan ficheros cuantizados.
-- GPU de datacenter: no requiere A100 ni H100; sería sobredimensionado para este tamaño.
-- Opciones de despliegue: Transformers (verificado por el autor). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible, aunque el formato Safetensors y la arquitectura GLM son compatibles con varios de estos motores.
+- VRAM/Fichero: el autor indica que la primera ejecución descarga aproximadamente 3,19 GB de pesos (BF16). En consecuencia, la inferencia completa en BF16 requiere del orden de 3-4 GB de memoria considerando la caché KV para contexto de 8.192 tokens.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de pesos, cabría en GPU consumer con 6-8 GB o más de VRAM, aunque no está verificado por el autor.
+- Ejecución en CPU: documentada por el autor en la model card (ejemplo ejecutado con Python 3.12 y Transformers 4.57.3), sin métricas de latencia ni throughput.
+- Opciones de despliegue: Hugging Face Transformers con `AutoModelForCausalLM`; el tag `endpoints_compatible` sugiere compatibilidad con la inferencia de endpoints del Hub. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni existen variantes GGUF publicadas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Perdix-Coder-1.5B | ~1,59B | 8.192 tokens | GLM-Edge | Hugging Face (prismdata) | Fine-tuning parcial de GLM-Edge 1.5B Chat; 0 descargas, 0 likes en el momento de la consulta |
-| GLM-Edge 1.5B Chat (modelo base) | ~1,5B | no disponible en la información | GLM-Edge | Hugging Face (zai-org) | Base oficial de Z.ai; capacidades de partida |
-| Alternativas de ~1,5B (Qwen2.5-1.5B, SmolLM2-1.7B, Llama-3.2-1B) | 1-2B | 32K-128K en algunos casos | Apache 2.0 / Llama Community | Hugging Face | No se dispone de datos comparativos verificados en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Objetivo |
+|---|---|---|---|---|
+| prismdata/Perdix-Coder-1.5B | 1.593.427.968 | 8.192 tokens | glm-edge (otra) | Chat y código básico experimental |
+| zai-org/glm-edge-1.5b-chat (base) | aproximadamente 1,5B | no disponible en la información | glm-edge (otra) | Chat generalista, base del ajuste |
+| Alternativas de 1,5B: no disponible en la información proporcionada | - | - | - | - |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a parámetros, contexto y licencia cuando están documentados.
+La comparación con el modelo base es la única que puede establecerse con datos de la consulta: Perdix-Coder deriva directamente de zai-org/glm-edge-1.5b-chat mediante ajuste fino parcial, por lo que comparte arquitectura y contexto pero modifica selectivamente la autoidentificación y añade comportamiento orientado a código sencillo. No se dispone de resultados cuantitativos que permitan un veredicto objetivo frente al base. No hay datos en la información proporcionada para construir una comparación con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- La identidad declarada ("Perdix-Coder, creado por Perdix") es un comportamiento aprendido y puede no coincidir con el historial real del modelo base.
-- El autor advierte que, según cómo se formule la pregunta, el modelo puede mezclar idiomas o dar información incorrecta sobre el desarrollador.
-- La calidad de conversación general y de explicación de código varía por idioma; solo la auto-presentación está entrenada de forma consistente en los 12 idiomas.
-- No se ha verificado que el ajuste mejore la capacidad de programación; el código generado debe revisarse y ejecutarse bajo pruebas antes de usarlo.
-- Riesgo de alucinación propio de un modelo de ~1,5B con ajuste mínimo; no hay datos de evaluación que acoten este riesgo.
-- Ventana de contexto de 8.192 tokens (entrada + salida), insuficiente para documentos largos o pipelines de agente con historial extenso.
-- Licencia GLM-Edge ("other"): es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial o redistribución.
-- Modelo experimental con 0 descargas y 0 likes en el momento de la consulta; sin evidencia de uso en producción ni mantenimiento continuado.
-- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no es adecuado para flujos que las requieran.
+- Modelo experimental: la model card lo describe como "experimental" orientado a conversación y código simple; no hay evaluación de calidad más allá de ejemplos aislados.
+- Riesgo de alucinación: no se documentan mitigaciones; con 1,5B de parámetros y un ajuste parcial de matrices MLP, la retención de conocimiento factual del base no está verificada.
+- Sesgos: no disponibles; no se publica ninguna evaluación de sesgos, toxicidad o seguridad.
+- Longitud de contexto: el autor recomienda no superar los 8.192 tokens combinando entrada y generación; el ejemplo usa `max_new_tokens=72`, por lo que el comportamiento en ventanas largas no está validado.
+- Idiomas: se declaran 12, pero la model card solo demuestra coreano e inglés; el rendimiento en el resto no está acreditado.
+- Licencia: "glm-edge" (otra), con condiciones en LICENSE; hay que revisar los términos del modelo base GLM-Edge antes de uso comercial o redistribución, y la información disponible no concreta esas condiciones.
+- Uso en producción: con 53 descargas y 0 likes, no hay evidencias de despliegue real; el comportamiento fuera de los ejemplos de la card es desconocido.
+- Sin soporte documentado de tool calling, agentes ni cuantización, lo que limita su integración en stacks de inferencia habituales como vLLM o llama.cpp.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/prismdata/Perdix-Coder-1.5B
+- Repositorio Hugging Face: https://huggingface.co/prismdata/Perdix-Coder-1.5B
 - Modelo base: https://huggingface.co/zai-org/glm-edge-1.5b-chat
-- Licencia GLM-Edge: fichero LICENSE del repositorio (https://huggingface.co/prismdata/Perdix-Coder-1.5B/blob/main/LICENSE)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Licencia GLM-Edge (CLM/GLM-Edge License): referenciada como LICENSE en el repositorio, https://huggingface.co/prismdata/Perdix-Coder-1.5B/blob/main/LICENSE
+- No se han encontrado papers, blogs, repos instrumentales ni demos adicionales en la información disponible.

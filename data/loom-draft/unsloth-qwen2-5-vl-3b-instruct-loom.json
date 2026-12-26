@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/unsloth-Qwen2.5-VL-3B-Instruct-loom",
   "created_at": "2026-12-25T05:57:35.000Z",
-  "updated_at": "2026-12-25T05:57:37.000Z",
+  "updated_at": "2026-12-25T06:53:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

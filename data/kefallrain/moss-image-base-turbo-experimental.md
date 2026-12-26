@@ -2,91 +2,94 @@
 
 ## Resumen
 
-`kefallrain/moss-image-base-turbo-experimental` es un repositorio experimental de adaptadores LoRA y checkpoints destilados para el modelo de generacion de imagenes MOSS-Image-Base, desarrollado por el usuario kefallrain sobre el modelo base de OpenMOSS-Team. Su proposito es acelerar la inferencia del modelo original: en lugar de requerir 50 pasos de denoising con CFG 3.0, permite generar imagenes en 6, 8 o 10 pasos con CFG 1.0, reduciendo el tiempo de computo del transformer (DiT) hasta un 32% en el modo de 6 pasos.
+MOSS-Image-Base Turbo (Experimental) es un conjunto de checkpoints de destilación publicados por kefallrain como adaptadores LoRA y ficheros INT8 para el modelo de difusión texto-a-imagen OpenMOSS-Team/MOSS-Image-Base. Su objetivo es reducir el coste de inferencia del modelo base, pasando de un muestreo de 50 pasos con CFG 3.0 a entre 6 y 10 pasos con CFG 1.0, manteniendo la fidelidad estructural del resultado.
 
-La destilacion se ha realizado mediante DMD (Distribution Matching Distillation) con flow matching y un esquema de scheduling "tail-dense" (power = 1.4) con shift = 5.0. El repositorio ocupa 22.1 GB e incluye varios checkpoints intermedios y finales, con adaptadores LoRA en formato fused QKV (para ComfyUI) y split QKV (para Diffusers), ademas de un checkpoint INT8 pre-mergeado para entornos con VRAM limitada.
+La destilación se basa en flow matching con supervisión multi-paso y un schedule "tail-dense" (potencia 1.4) con flow shift 5.0. El repositorio está marcado como experimental y pre-release: los archivos, schedules y variantes recomendadas pueden cambiar entre revisiones, y el propio autor redirige a repositorios más recientes (`kefallrain/moss-turbo-z3` para base y `kefallrain/moss-sft-turbo-v1` para la variante SFT).
 
-Es relevante ahora porque ofrece una via practica para desplegar generacion text-to-image de alta fidelidad en hardware consumer, manteniendo la compatibilidad con el ecosistema ComfyUI y Diffusers, aunque se trata de una pre-release experimental cuyos archivos y schedules pueden cambiar entre revisiones.
+Los pesos se distribuyen como ficheros individuales `safetensors` de entre 1,11 GiB y 5,06 GiB, con variantes para ComfyUI (`comfy_fused_qkv`), para Diffusers o cargadores de LoRA cuantizados (`split_qkv`) y una versión INT8 autocontenida. La licencia es Apache-2.0 y el repositorio completo ocupa 22,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) con flow matching, 42 bloques de transformer; destilacion DMD sobre MOSS-Image-Base |
-| Parametros totales | No disponible (el modelo base no reporta cifra en la informacion; el LoRA fused QKV pesa 1.48 GiB y el split QKV 1.11 GiB) |
+| Arquitectura | Difusión texto-a-imagen con flow matching (base OpenMOSS-Team/MOSS-Image-Base, DiT); checkpoints de destilación tipo LoRA/adaptador EMA |
+| Parametros totales | No disponible (los adaptadores LoRA pesan entre 1,11 GiB y 1,48 GiB en `safetensors`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; el text encoder es qwen3.5_9b) |
-| Tipos de cuantizacion | INT8 ConvRot (H256, capas de frontera en BF16); LoRA en FP32/BF16; soporte de quantized LoRA delivery |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (LoRA adapters y checkpoint INT8 pre-mergeado) |
+| Longitud de contexto | No aplica (modelo de generación de imagen; el texto lo procesa el encoder Qwen3.5 9B) |
+| Tipos de cuantizacion | INT8 (`int8_convrot`, fichero único de 5,06 GiB); adaptadores BF16/FP16 en `safetensors`; compatibilidad con cargadores de LoRA cuantizados |
+| Idiomas soportados | No disponible (el encoder de texto es `qwen3.5_9b`, pero la model card no declara lista de idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `safetensors` (single-file diffusion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en MOSS-Image-Base, un transformer de difusion (DiT) con flow matching compuesto por 42 bloques de transformer. La destilacion se aplica como adaptadores LoRA sobre las 256 proyecciones lineales del transformer mas 4 proyecciones de tiempo/modulacion, con rangos de 768 en QKV, 256 en bloque y 64 en modulacion. El delta de pesos medio relativo L2 frente al modelo base es de 0.001626, lo que indica una modificacion pequena y localizada.
+El modelo base es MOSS-Image-Base, un modelo de difusión texto-a-imagen con backbone tipo DiT y formulación de flow matching. Los checkpoints de este repositorio no son un modelo completo: son adaptadores destilados obtenidos por fine-tuning del base. La inferencia recomendada acopla el base (`UNETLoader`) con el adaptador LoRA (`LoraLoaderModelOnly`, fuerza 1.0), un nodo `ModelSamplingAuraFlow` con shift 5.0, un `BasicGuider` con CFG 1.0 y un `SamplerCustomAdvanced` con sampler Euler y sigmas manuales. El VAE es `flux2-vae_small.safetensors` y el encoder de texto `qwen3.5_9b`, en BF16 o cuantizado.
 
-El entrenamiento emplea DMD (Distribution Matching Distillation) con supervision conjunta de rollouts de 6, 8 y 10 pasos y un scheduling nativo tail-dense con power = 1.4. El checkpoint `v2-fast/step_001250` se entreno desde el checkpoint v1 (step 950 a 1250) y se archivan checkpoints intermedios (step 1050 a 1200) para inspeccion de trayectoria. La innovacion principal es la reduccion de NFE (number of function evaluations) de 50 pasos con CFG 3.0 a 6-10 pasos con CFG 1.0, manteniendo fidelidad estructural y alineacion de sombras, con especial enfasis en tipografia limpia y rotulos con ortografia precisa.
+La destilación emplea DMD (Distribution Matching Distillation) con supervisión conjunta de rollouts a 6, 8 y 10 pasos y un schedule tail-dense de potencia 1.4. La variante `v2-fast/step_001250` se entrenó a partir del checkpoint v1 (pasos 950 a 1250). La variante `v1.1-s1150` se obtiene del adaptador EMA del paso 1150 y está pensada para 10 pasos. El autor publica sigmas manuales explícitas para ambos casos y compara contra un profesor de 50 pasos (CFG 3.0 + SLG bloque 22) a 1024×1024.
 
 ## Capacidades
 
-- Generacion text-to-image de alta fidelidad a 1024x1024.
-- Inferencia acelerada en 6, 8 o 10 pasos (frente a 50 pasos del teacher).
-- Compatibilidad con LoRA de estilo (style-LoRA) con buena compatibilidad en el modo de 8 pasos.
-- Tipografia y rotulos con ortografia precisa (destacado en el modo de 8-10 pasos).
-- Soporte de ComfyUI mediante adaptadores LoRA fused QKV y grafo de nodos documentado.
-- Soporte de Diffusers mediante adaptadores LoRA split QKV y pipelines personalizados.
-- Delivery de LoRA cuantizado sobre MOSS-Image-Base INT8.
-- Checkpoint INT8 pre-mergeado para entornos con VRAM limitada.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni thinking mode (es un modelo text-to-image).
+- Generación de imágenes texto-a-imagen a 1024×1024 con 6, 8 o 10 pasos de inferencia (frente a 50 del profesor).
+- Tipografía y rótulos: el autor reporta "typography limpia" y "signage ortográficamente correcto" en las variantes v1.1 y v2-fast.
+- Compatibilidad con LoRAs de estilo: el autor señala fuerte compatibilidad de style-LoRAs en `v2-fast`.
+- Sampler Euler con CFG 1.0 (sin prompt negativo, sin Skip-Layer Guidance), lo que reduce el número de evaluaciones de red por paso.
+- Carga opcional en ComfyUI mediante grafos de nodos con LoRA adjuntable o fichero INT8 en `UNETLoader`.
+- Soporte para Diffusers o cargadores de LoRA cuantizados mediante las variantes `split_qkv`.
+- Control de detalle estructural y sombras mediante schedules "tail-dense" manuales.
 
 ## Casos de uso
 
-- Generacion rapida de imagenes en produccion: con 8 pasos y CFG 1.0 se obtiene un borrador de alta calidad en aproximadamente el 84% del tiempo del DiT del modo de 10 pasos, adecuado para pipelines donde la latencia es critica.
-- Previsualizacion de estilos con LoRA: el modo de 6 pasos (aproximadamente 68% del tiempo del DiT) permite iterar rapidamente sobre composicion y estilo antes de renderizar la version final a 10 pasos.
-- Diseno de carteles y rotulos: el modo de 10 pasos ofrece la mayor fidelidad estructural y tipografia limpia, util para piezas con texto legible.
-- Despliegue en hardware consumer: el checkpoint INT8 pre-mergeado (5.06 GiB) permite cargar el modelo en GPUs con VRAM limitada mediante `UNETLoader` en ComfyUI.
-- Integracion en flujos ComfyUI existentes: el grafo de nodos documentado (UNETLoader, LoraLoaderModelOnly, ModelSamplingAuraFlow, BasicGuider, SamplerCustomAdvanced, VAEDecode) permite incorporar el turbo a workflows ya establecidos.
-- Experimentacion e inspeccion de trayectoria: los checkpoints intermedios (step 1050 a 1200) permiten analizar la evolucion de la destilacion y comparar schedules.
-- Generacion con text encoder cuantizado: el uso de qwen3.5_9b en BF16 o variantes cuantizadas reduce el consumo de memoria del pipeline completo.
+- Generación rápida de borradores visuales: con 6 pasos (`v2-fast/step_001250`) se obtiene una composición y un estilo aproximados en ~0,68× del tiempo del DiT frente al schedule de 10 pasos, útil para iteración de ideas antes de un render de mayor fidelidad.
+- Producción diaria con 8 pasos: la variante `v2-fast` a 8 pasos ofrece detalle de alta frecuencia y compatibilidad con LoRAs de estilo, con ~16% menos tiempo de DiT que el schedule de 10 pasos; adecuada para lotes de imágenes publicables.
+- Escenas con texto en la imagen: el schedule de 10 pasos (`v1.1-s1150`) mantiene tipografía y alineación de sombras más limpias, lo que permite generar carteles, rótulos y mockups con texto legible.
+- Flujos en ComfyUI: el fichero `comfy_fused_qkv.safetensors` se enchufa como LoRA sobre MOSS-Image-Base con `ModelSamplingAuraFlow` y sigmas manuales, integrándose en pipelines visuales existentes sin cambiar el grafo base.
+- Despliegue con un único fichero INT8: `moss_base_turbo_v11_s1150_int8_convrot.safetensors` (5,06 GiB) permite inferencia sin adaptador separado en ComfyUI, simplificando el empaquetado cuando no se dispone de cargador de LoRA cuantizado.
+- Exploración de estilos con LoRAs: al ser adaptadores LoRA, se pueden combinar con style-LoRAs sobre el base y validar resultados a 6-8 pasos antes de integrarlos en un pipeline definitivo.
+- Investigación en destilación de difusión: los pesos por paso (step 1150, step 1250) y los schedules publicados permiten reproducir la curva calidad-pasos frente al profesor de 50 pasos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion observada a 1024x1024 frente al teacher de 50 pasos con CFG 3.0, pero los datos numericos de esa comparacion no aparecen en la informacion proporcionada.
+No se han publicado resultados de benchmarks estandar en la información disponible. El autor reporta métricas internas comparando contra el profesor de 50 pasos (CFG 3.0 + SLG bloque 22) a 1024×1024 sobre prompts no vistos:
+
+| Variante | Pasos | Tiempo relativo DiT | SSIM | Correlación HF alineada en fase | Deriva mediana de luminosidad (q50 ΔL) |
+|---|---|---|---|---|---|
+| `v1.1-s1150` | 10 | 1,00× | 0,541–0,568 | 0,155–0,180 | +0,34 |
+| `v2-fast/step_001250` | 8 | ~0,84× | 0,516–0,546 | 0,147–0,177 | +0,52 |
+| `v2-fast/step_001250` | 6 | ~0,68× | No disponible | No disponible | No disponible |
+
+En `v2-fast` a 8 pasos el autor reporta además energía de alta frecuencia `r_high` de 0,786.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint INT8 pre-mergeado pesa 5.06 GiB y los LoRA entre 1.11 y 1.48 GiB, a lo que hay que sumar el text encoder qwen3.5_9b y el VAE flux2-vae_small.
-- GPU recomendadas: no disponible en la informacion; el uso de INT8 y LoRA sugiere orientacion a GPUs consumer con VRAM limitada.
-- Cabe en consumer GPU: si, segun la model card el checkpoint INT8 esta pensado para "constrained VRAM setups"; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: ComfyUI (grafo de nodos documentado con UNETLoader, LoraLoaderModelOnly, ModelSamplingAuraFlow, BasicGuider, SamplerCustomAdvanced, VAEDecode) y Diffusers (adaptadores split QKV).
-- Latencia y throughput estimados: el tiempo relativo del DiT es 1.00x en 10 pasos, aproximadamente 0.84x en 8 pasos y aproximadamente 0.68x en 6 pasos; no se dan valores absolutos de latencia ni throughput.
+- VRAM estimada: no disponible de forma explícita en la información proporcionada. El fichero INT8 único ocupa 5,06 GiB en disco; los adaptadores LoRA ocupan 1,11–1,48 GiB. A ello hay que sumar el modelo base MOSS-Image-Base, el VAE `flux2-vae_small.safetensors` y el encoder de texto `qwen3.5_9b` (BF16 o cuantizado), lo que condiciona el consumo total.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Encaje en GPU de consumo: no disponible; depende del tamaño del modelo base y del encoder de texto, no declarados en la model card.
+- Opciones de despliegue: ComfyUI (grafo indicado por el autor con `UNETLoader`, `LoraLoaderModelOnly`, `ModelSamplingAuraFlow`, `BasicGuider`, `SamplerCustomAdvanced` y `VAEDecode`), Diffusers o cargadores de LoRA cuantizados mediante las variantes `split_qkv`, y carga directa del fichero INT8 en `UNETLoader`.
+- Latencia y throughput: el autor indica tiempo relativo del DiT de 0,68× (6 pasos), ~0,84× (8 pasos) y 1,00× (10 pasos) frente al schedule de 10 pasos; no se publican latencias absolutas ni throughput en imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Pasos | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| kefallrain/moss-image-base-turbo-experimental | No disponible | No aplica (text-to-image) | 6/8/10 pasos, CFG 1.0; tiempo DiT 0.68x-1.00x | Apache 2.0 | Hugging Face, experimental |
-| OpenMOSS-Team/MOSS-Image-Base | No disponible | No aplica | Teacher de 50 pasos, CFG 3.0 | No disponible | Hugging Face |
-| kefallrain/moss-turbo-z3 | No disponible | No aplica | Release v1 estable | No disponible | Hugging Face |
-| kefallrain/moss-sft-turbo-v1 | No disponible | No aplica | Turbo para MOSS-Image-SFT | No disponible | Hugging Face |
-
-No se dispone de datos de benchmarks ni de parametros para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| `kefallrain/moss-image-base-turbo-experimental` (este) | Adaptadores LoRA / INT8 para MOSS-Image-Base | 6 / 8 / 10 | Apache-2.0 | Hugging Face (experimental, pre-release) | Repositorio sucesor recomendado: `kefallrain/moss-turbo-z3` |
+| `kefallrain/moss-turbo-z3` | Adaptadores LoRA para MOSS-Image-Base | v1.1 y v1.1-Fast | No disponible en la información proporcionada | Hugging Face | Repositorio recomendado por el autor para base |
+| `kefallrain/moss-sft-turbo-v1` | Adaptadores para MOSS-Image-SFT | No disponible | No disponible | Hugging Face | Recomendado por el autor para la variante SFT |
+| `OpenMOSS-Team/MOSS-Image-Base` | Modelo base completo | 50 con CFG 3.0 + SLG | No disponible en la información proporcionada | Hugging Face | Profesor de referencia; no debe mezclarse con los adaptadores de este repo |
 
 ## Limitaciones y advertencias
 
-- Repositorio experimental pre-release: los archivos, schedules y variantes recomendadas pueden cambiar entre revisiones.
-- No mezclar con MOSS-Image-SFT: el modelo base recomendado es OpenMOSS-Team/MOSS-Image-Base.
-- En el modo de 6 pasos, el texto pequeno de fondo puede perder nitidez respecto a 8-10 pasos.
-- El checkpoint INT8 pre-mergeado introduce ruido de cuantizacion; la model card recomienda usar el LoRA separado sobre el modelo base para mayor fidelidad estructural.
-- La cuantizacion INT8 reporta 0.875% de error relativo medio y 0.942% maximo en 166 lineales cuantizadas, con 2 proyecciones de frontera en BF16.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible.
-- Idiomas soportados: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el text encoder pueden tener condiciones propias no detalladas aqui.
-- Requiere verificar los archivos descargados contra `SHA256SUMS.json` en cada directorio de checkpoint.
+- Repositorio experimental: los archivos, schedules y variantes recomendadas pueden cambiar entre revisiones; el autor recomienda usar `moss-turbo-z3` y `moss-sft-turbo-v1`.
+- A 6 pasos, los subtítulos pequeños y las texturas ultrafinas pueden perder nitidez frente a 8-10 pasos; para escenas con mucho texto o detalle conviene usar 8 o 10 pasos.
+- En `v2-fast/step_001250`, las sombras profundas (cuantil `q05`) pueden levantarse ligeramente frente a `v1.1-s1150`; en escenas oscuras el autor recomienda el schedule `ManualSigmas` tail-dense en lugar del `simple` por defecto.
+- Los pesos no deben mezclarse con MOSS-Image-SFT ni con LoRAs entrenadas sobre SFT.
+- El fichero INT8 único es, según el autor, "ligeramente más granulado" que el LoRA sobre el base; el punto de partida recomendado es el LoRA.
+- No se declara la lista de idiomas soportados ni sesgos conocidos.
+- Riesgo de alucinación visual y de artefactos en texto no cuantificado en la model card; no hay evaluación independiente publicada.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base subyacente y el encoder de texto tienen sus propias condiciones que deben verificarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kefallrain/moss-image-base-turbo-experimental
+- Repositorio en Hugging Face: https://huggingface.co/kefallrain/moss-image-base-turbo-experimental
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Release v1 estable: https://huggingface.co/kefallrain/moss-turbo-z3
-- Turbo para MOSS-Image-SFT: https://huggingface.co/kefallrain/moss-sft-turbo-v1
+- Repositorio recomendado (base): https://huggingface.co/kefallrain/moss-turbo-z3
+- Repositorio recomendado (SFT): https://huggingface.co/kefallrain/moss-sft-turbo-v1

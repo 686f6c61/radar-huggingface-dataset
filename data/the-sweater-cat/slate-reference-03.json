@@ -1,0 +1,44 @@
+{
+  "schema": 2,
+  "id": "the-sweater-cat/slate-reference-03",
+  "slug": "the-sweater-cat-slate-reference-03",
+  "author": "the-sweater-cat",
+  "url": "https://huggingface.co/the-sweater-cat/slate-reference-03",
+  "created_at": "2026-12-26T05:56:19.000Z",
+  "updated_at": "2026-12-26T06:00:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 155259156480,
+  "storage_human": "155.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The definite article: 'the' | LearnEnglish - British Council",
+      "url": "https://learnenglish.britishcouncil.org/free-resources/grammar/english-grammar-reference/definite-article",
+      "snippet": "Level: beginner The definite article the is the most frequent word in English. We use the definite article in front of a noun when we …Read more"
+    }
+  ]
+}

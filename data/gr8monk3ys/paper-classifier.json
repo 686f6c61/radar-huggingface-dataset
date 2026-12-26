@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "gr8monk3ys/paper-classifier",
+  "slug": "gr8monk3ys-paper-classifier",
+  "author": "gr8monk3ys",
+  "url": "https://huggingface.co/gr8monk3ys/paper-classifier",
+  "created_at": "2026-01-25T22:56:34.000Z",
+  "updated_at": "2026-12-26T11:00:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "arxiv",
+    "academic-papers",
+    "research",
+    "paper-classification",
+    "en",
+    "dataset:ccdv/arxiv-classification",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 66961931,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267865453,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

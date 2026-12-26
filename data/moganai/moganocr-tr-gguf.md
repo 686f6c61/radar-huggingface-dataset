@@ -2,90 +2,88 @@
 
 ## Resumen
 
-MoganOCR-TR-GGUF es la versión cuantizada en formato GGUF de MoganOCR-TR, un modelo de visión-lenguaje (VLM) de aproximadamente 1.880 millones de parámetros especializado en OCR de documentos en turco. Lo desarrolla el usuario moganai y está pensado para su uso con llama.cpp, lo que permite ejecutar la inferencia en hardware de consumo sin necesidad de GPUs de datacenter. El modelo recibe una imagen de una página y devuelve el contenido completo en orden de lectura como Markdown, con las tablas convertidas a HTML y las fórmulas a LaTeX.
+MoganOCR-TR-GGUF es la distribucion en formato GGUF de MoganOCR-TR, un modelo de vision-lenguaje (VLM) de 1.881.825.088 parametros (aproximadamente 1.900 millones) especializado en OCR y parsing de documentos en turco. Lo desarrolla moganai y esta pensado para convertir una imagen de pagina completa en Markdown respetando el orden de lectura, con tablas exportadas como HTML y formulas como LaTeX. La version GGUF esta empaquetada para su uso con llama.cpp, lo que permite ejecutar la inferencia en hardware local sin depender de frameworks de servidor pesados.
 
-La relevancia del modelo radica en su especialización: frente a VLMs generalistas, MoganOCR-TR está afinado específicamente para el parsing de documentos turcos, un idioma con relativamente pocos recursos en el ecosistema OCR open source. La publicación en GGUF facilita el despliegue local y en entornos con recursos limitados, y su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El modelo resuelve un problema concreto: la digitalizacion de documentos turcos escaneados o fotografados en un formato estructurado y legible por maquinas. Frente a pipelines clasicos de OCR basados en deteccion de regiones y reconocimiento por lineas, un VLM de este tipo preserva la estructura de la pagina (orden de lectura, tablas, formulas) de forma end-to-end con una sola peticion por imagen. Es relevante ahora porque el turco cuenta con menos herramientas de parsing documental que el ingles, y porque la cuantizacion GGUF reduce el requisito de VRAM a alrededor de 2-3 GB, haciendolo desplegable en GPU de consumo.
 
-El repositorio incluye varias cuantizaciones (Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16) junto con el codificador visual en un archivo separado `mmproj-MoganOCR-TR-F16.gguf`, que es obligatorio para el funcionamiento del modelo.
+Los pesos se publican en cinco cuantizaciones de 8 bits a BF16, junto con un codificador visual en un archivo separado (`mmproj`) obligatorio para la inferencia. El modelo esta licenciado bajo Apache 2.0 y soporta turco e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (image-text-to-text) basada en transformer; detalles internos no disponibles |
-| Parametros totales | 1.881.825.088 (~1,88 B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible de forma explicita; el ejemplo de uso de llama-server emplea `-c 16384` |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (GGUF) |
+| Arquitectura | no disponible (VLM, pipeline image-text-to-text) |
+| Parametros totales | 1.881.825.088 (aprox. 1,9 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de ejecucion usa `-c 16384` |
+| Tipos de cuantizacion | Q8_0 (recomendada), Q6_K, Q5_K_M, Q4_K_M, BF16 |
 | Idiomas soportados | turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp); pesos originales del modelo base en safetensors |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card disponible no detalla la arquitectura interna del modelo base MoganOCR-TR más allá de identificarlo como un VLM de tipo image-text-to-text. Por el tamaño (1,88 B de parámetros) y la tarea, se trata de un modelo compacto que combina un codificador visual con un decodificador de lenguaje; el codificador se distribuye por separado en el archivo `mmproj-MoganOCR-TR-F16.gguf` (0,67 GB), lo que es habitual en los despliegues GGUF multimodales de llama.cpp.
+No se han publicado detalles sobre la arquitectura interna en la model card de la version GGUF: no se especifica si el backbone de lenguaje es un transformer denso ni que codificador visual utiliza. Si se indica que el modelo es un VLM de 2B parametros y que la inferencia requiere dos archivos: el modelo de lenguaje cuantizado y el codificador visual `mmproj-MoganOCR-TR-F16.gguf`.
 
-No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. El modelo está diseñado para generar salida estructurada en Markdown, con tablas en HTML y fórmulas en LaTeX, lo que sugiere un entrenamiento orientado a la preservación de estructura de documentos.
+Tampoco hay informacion sobre los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO. El modelo base es `moganai/MoganOCR-TR`, del que esta version es una cuantizacion (`base_model_relation: quantized`), por lo que los detalles de entrenamiento residen en la model card del modelo original. La model card incluye un aviso de que cada peticion debe contener una sola imagen de pagina y que la generacion debe realizarse con temperatura 0, y la ejecucion de llama-server recomienda `--image-max-tokens 4096`, lo que indica un presupuesto fijo de tokens de imagen por pagina.
 
 ## Capacidades
 
-- OCR de documentos: extrae el texto de una imagen de página completa en orden de lectura.
-- Conversión a Markdown: la salida se estructura como Markdown, lo que facilita su uso en pipelines de documentación.
-- Tablas: las tablas del documento se emiten como HTML dentro del Markdown.
-- Fórmulas matemáticas: las expresiones se emiten en LaTeX.
-- Multilingüe limitado: soporta turco e inglés según los metadatos del modelo.
-- Entrada de imagen: pipeline image-text-to-text, una imagen por petición.
-- Compatible con llama.cpp y llama-server, incluyendo endpoints compatibles con la API de OpenAI (`endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling, agentes o modos de razonamiento extendido en la información disponible.
+- Conversion de una imagen de pagina completa a Markdown en orden de lectura.
+- Exportacion de tablas con estructura HTML y de formulas matematicas como LaTeX.
+- OCR de documentos turcos, tanto texto sin estructura como tablas susceptibles de MoganOCR-TR-Q8_0.gguf `MoganOCR-TR-Q6_K.gguf` y `mmproj-MoganOCR-TR-F16.gguf`.
+- Procesamiento de una pagina completa por peticion en lugar de recortes por lineas o bloques.
+- Capacidad multilingue limitada al turco y al ingles.
+- Inferencia compatible con llama.cpp en local o servidor, incluyendo el modo conversacional del pipeline `image-text-to-text`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision de video ni audio: la model card se centra en la funcion de parsing documental.
 
 ## Casos de uso
 
-- Digitalización de archivos turcos: procesar lotes de documentos escaneados en turco y obtener Markdown listo para indexar en un sistema de búsqueda o base de conocimiento, aprovechando la preservación de orden de lectura.
-- Extracción de tablas financieras: convertir tablas de informes, facturas o estados contables a HTML dentro del Markdown, lo que permite un post-procesado estructurado con parsers HTML estándar.
-- Procesamiento de documentación técnica con fórmulas: capturar ecuaciones en LaTeX para su reutilización en documentación científica o manuales técnicos.
-- Pipelines RAG sobre PDFs: integrar el modelo como etapa de extracción previa a la fragmentación y embedding, ejecutándolo localmente con llama.cpp para evitar enviar documentos sensibles a servicios externos.
-- Despliegue en hardware de consumo: usar la cuantización Q4_K_M (1,44 GB) o Q5_K_M (1,56 GB) en estaciones de trabajo con GPU modesta o incluso CPU, gracias al formato GGUF.
-- Servicio OCR autoalojado: levantar `llama-server` con el endpoint compatible con OpenAI y ofrecer OCR como servicio interno para aplicaciones de gestión documental.
-- Preprocesado en flujos de accesibilidad: generar versiones Markdown navegables de documentos escaneados en turco para lectores de pantalla u otras herramientas de accesibilidad.
+- Digitalizacion de archivo administrativo turco: convertir facturas, boletas y expedientes escaneados en Markdown estructurado, manteniendo el orden de lectura y las tablas, con un unico modelo en lugar de una cadena OCR + clasificador de layout.
+- Extraccion de tablas de informes financieros: al exportar las tablas como HTML, un pipeline posterior puede parsearlas con librerias estandar como BeautifulSoup o pandas sin heuristica basada en coordenadas.
+- Conversion de documentos tecnicos con formulas: articulos y libros tecnicos con formulas matematicas se transforman en Markdown con LaTeX embebido, apto para alimentar sistemas de documentacion o bases de conocimiento.
+- Alimentacion de RAG sobre corpus turco: el Markdown resultante con encabezados, listas y tablas preserva la jerarquia semantica, lo que mejora el chunking y las citas estructuradas en un indice vectorial.
+- Digitalizacion de formularios y actas con tablas: actas de consejo o formularios con secciones tabuladas se convierten en texto estructurado que puede validarse automaticamente.
+- Procesamiento local con privacidad: con `llama-server` y mutuamente en un portatil o equipo sin GPU dedicada, gracias a las cuantizaciones de 1,44-1,70 GB.
+- Automatizacion de corridos OCR en CI o servidor: la ejecucion con `llama-server -hf moganai/MoganOCR-TR-GGUF:Q8_0 --image-max-tokens 4096 -c 16384` permite exponer el modelo como servicio de parsing para un sistema de captura documental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card enlaza a un Space llamado TurkishOCR-Bench (`moganai/TurkishOCR-Bench`), pero no se incluyen cifras en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un Space externo llamado TurkishOCR-Bench, pero no incluye metricas numericas ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5 GB con Q4_K_M, 1,6 GB con Q5_K_M, 1,7 GB con Q6_K y 2,0 GB con Q8_0 para los pesos del modelo; hay que sumar el codificador visual `mmproj-MoganOCR-TR-F16.gguf` (0,67 GB) y el espacio de contexto y caché KV.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM debería poder ejecutar las cuantizaciones pequeñas; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4-8 GB de VRAM (por ejemplo, gamas RTX xx60/xx70), aunque no se confirma con datos oficiales.
-- Opciones de despliegue: llama.cpp y llama-server; el ejemplo de la model card es `llama-server -hf moganai/MoganOCR-TR-GGUF:Q8_0 --image-max-tokens 4096 -c 16384`. No se documenta soporte de vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 1,44 GB (Q4_K_M), 1,56 GB (Q5_K_M), 1,70 GB (Q6_K), 2,01 GB (Q8_0) o 3,78 GB (BF16), a los que hay que sumar el codificador visual `mmproj` de 0,67 GB y el espacio del contexto KV; con `-c 16384` el total real esta por encima de esos valores.
+- GPU recomendadas: modelos customer como RTX 3060/4060 (8 GB) o superiores ejecutan Q8_0 con holgura; GPUs de datacenter (A10G, L4, A100, H100) no son necesarias pero sirven para servir varias peticiones en paralelo.
+- GPU de consumo: si, el modelo cabe en cualquier GPU con 8 GB para la cuantizacion Q8_0 y en GPUs de 4-6 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp y llama-server (documentado en la model card), ademas de cualquier otra. El archivo `mmproj` es obligatorio y debe pasarse junto al modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles. Para controlar el coste de imagen, la model card recomienda `--image-max-tokens 4096` y una peticion de una pagina por llamada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de comparaciones oficiales en la información proporcionada. A continuación se indican alternativas de la misma categoría (OCR/VLM para documentos) sin cifras comparativas verificadas:
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formatos |
 |---|---|---|---|---|---|
-| MoganOCR-TR-GGUF | ~1,88 B | no disponible | tr, en | Apache 2.0 | GGUF |
-| Alternativas OCR/VLM de proposito general | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MoganOCR-TR-GGUF | 1,88 B | no disponible | tr, en | Apache 2.0 | GGUF |
+| MoganOCR-TR (base) | no disponible | no disponible | tr, en | Apache 2.0 | no disponible |
+| Alternativas OCR turco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han podido establecer comparaciones cuantitativas con modelos concretos por falta de datos en la información disponible.
+No hay comparativa publicada con otros modelos de OCR turco en la informacion disponible, y no se han indicado modelos comparables con metricas en el Space TurkishOCR-Bench.
 
 ## Limitaciones y advertencias
 
-- Especialización lingüística: el modelo está orientado a turco e inglés; su rendimiento en otros idiomas no está garantizado ni documentado.
-- Una imagen por petición: el flujo de uso descrito procesa una página por solicitud, lo que limita el procesamiento por lotes dentro de una misma llamada.
-- Dependencia del codificador visual: es obligatorio cargar `mmproj-MoganOCR-TR-F16.gguf` junto con el archivo del modelo; omitirlo impide la inferencia multimodal.
-- Parámetros de inferencia sensibles: la model card recomienda temperatura 0 y el prompt exacto `Sayfayı markdown olarak yaz.`; desviarse de esta configuración puede degradar la calidad de la salida.
-- Riesgo de alucinación: como todo modelo generativo, puede inventar contenido en documentos con baja calidad de escaneo, tipografías poco habituales o tablas complejas; no se documentan tasas de error.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base MoganOCR-TR por si hubiera requisitos adicionales no reflejados aquí.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y se creó el 12 de noviembre de 2026; no hay evidencia de uso en producción ni validación independiente.
+- La model card no documenta sesgos conocidos; al ser un modelo especializado en turco, cabe esperar un comportamiento peor con documentos de otros idiomas o alfabetos no latinos.
+- Riesgo de alucinacion no cuantificado: en OCR generativo, el modelo puede producir texto plausible donde la imagen es ilegible. La recomendacion de temperatura 0 reduce la variabilidad pero no elimina el riesgo.
+- Restriccion de uso: una sola imagen de pagina por peticion. Los documentos multipagina requieren orquestacion externa.
+- La context length real no esta especificada en la model card, solo el `-c 16384` del ejemplo de ejecucion. Paginas muy densas pueden exceder el presupuesto de `--image-max-tokens 4096`.
+- Licencia Apache 2.0: uso comercial permitido con atribucion y conservacion del aviso de licencia, sin restricciones de campo de uso documentadas.
+- Dependencia de dos archivos: si se omite `mmproj-MoganOCR-TR-F16.gguf`, la inferencia multimodal no funciona. Convocar el archivo equivocado produce errores de carga.
+- El modelo no se describe como generalista: las capacidades conversacionales del pipeline `image-text-to-text` son residuales y no sustituyen a un VLM de proposito general.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/moganai/MoganOCR-TR-GGUF
+- Hugging Face (GGUF): https://huggingface.co/moganai/MoganOCR-TR-GGUF
 - Modelo base: https://huggingface.co/moganai/MoganOCR-TR
-- Benchmark TurkishOCR-Bench: https://huggingface.co/spaces/moganai/TurkishOCR-Bench
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Apoyo al autor: https://buymeacoffee.com/moganai
+- Pagina del modelo en moganai.com: https://moganai.com/en/models/moganocr-tr
+- Space de benchmarks: https://huggingface.co/spaces/moganai/TurkishOCR-Bench
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Donaciones del autor: https://buymeacoffee.com/moganai

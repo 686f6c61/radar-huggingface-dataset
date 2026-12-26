@@ -2,98 +2,101 @@
 
 ## Resumen
 
-`vehicle_reid_siglip2_naflex_512d` es un modelo de re-identificación de vehículos (vehicle re-ID) desarrollado por apatc, que convierte recortes de imágenes de vehículos en vectores de 512 dimensiones con norma unitaria. La comparación entre embeddings se realiza mediante producto escalar (similitud coseno), lo que permite indexar y recuperar vehículos en grandes bases de datos de imágenes.
+`apatc/vehicle_reid_siglip2_naflex_512d` es un modelo de reidentificación visual de vehículos (*vehicle re-ID*) desarrollado por el usuario apatc. Su función es convertir un recorte (*crop*) de vehículo en un vector de 512 dimensiones con norma unitaria, de modo que la similitud entre dos recortes se calcula con un simple producto escalar (similitud coseno). El problema que resuelve es la recuperación de la misma identidad de vehículo entre cámaras, días y condiciones de iluminación distintas, algo relevante en videovigilancia, control de tráfico y análisis forense.
 
-El modelo se construye sobre el encoder de visión-lenguaje SigLIP 2 de Google, concretamente sobre la variante NaFlex (native aspect ratio flexible), que procesa las imágenes a su proporción de aspecto natural sin forzar un reescalado cuadrado. Esta característica es especialmente relevante para escenarios de videovigilancia real, donde los recortes de vehículos presentan proporciones muy variables y la distorsión de aspecto degrada el rendimiento.
+La arquitectura deriva del codificador visual de `google/siglip2-base-patch16-naflex`, un transformer de visión con *NaFlex* (resolución flexible que respeta la relación de aspecto original en lugar de reescalar a un cuadrado fijo). El modelo toma las imágenes como secuencias de hasta 256 parches de 16×16 píxeles, admite rejillas de parches heterogéneas dentro del mismo lote y añade una proyección a 512 dimensiones que conserva el 99,8 % de la varianza del embedding nativo de 768 dimensiones.
 
-La relevancia de este modelo radica en su enfoque práctico para entornos de despliegue: ofrece una proyección a 512 dimensiones que retiene el 99,8% de la varianza del embedding nativo de 768 dimensiones, con una pérdida de aproximadamente un punto en rank-1. Además, se distribuye en formato ONNX, listo para inferencia en producción, y en formato PyTorch para integración en pipelines de investigación.
+Su interés actual reside en que se distribuye en ONNX (opset 17) con tres entradas y una salida L2-normalizada, lo que simplifica el despliegue en producción, y en que supera con claridad a CLIP-ReID ViT-B/16 en los conjuntos de cámaras reales evaluados, aunque sigue por detrás en el benchmark VeRi-776 para el que CLIP-ReID fue ajustado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP2 NaFlex base patch16 con cuello de re-ID y proyeccion lineal a 512 dimensiones |
-| Parametros totales | no disponible (repositorio de 0,8 GB) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 256 parches de imagen (16x16) |
-| Tipos de cuantizacion | no disponible (formato ONNX y PyTorch nativos) |
-| Idiomas soportados | no disponible (modelo de vision, sin texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17) y PyTorch (torch bundle) |
+| Arquitectura | Transformer de visión SigLIP 2 base (NaFlex, patch 16) con cuello de proyección a 512 dimensiones |
+| Parametros totales | no disponible (backbone base de SigLIP 2; dimensión de embedding 768 reducida a 512) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; secuencia de hasta 256 parches de 16×16 por imagen |
+| Tipos de cuantizacion | no disponible (pesos ONNX float32 y bundle `.pth` en torch) |
+| Idiomas soportados | no disponible (modelo de visión sin componente textual) |
+| Licencia | CC BY-NC 4.0 (uso no comercial); backbone original bajo Apache 2.0 |
+| Formato de pesos | ONNX (opset 17) y `.pth` (bundle de torch con `config`, `backbone`, `neck_scale`, `neck_shift`, `proj_weight`, `proj_bias`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en el encoder SigLIP 2 en su variante NaFlex, que permite procesar imágenes a su proporción de aspecto natural sin reescalado cuadrado. La tokenización se realiza con parches de 16x16 píxeles, hasta un máximo de 256 parches por imagen. El backbone de SigLIP 2 fue preentrenado con un objetivo de contraste imagen-texto (similar a SigLIP original), enriquecido con técnicas como destilación auto-supervisada y predicción enmascarada, según el paper original.
+El modelo parte del codificador visual de `google/siglip2-base-patch16-naflex`, un transformer de visión con tokenización en parches de 16×16 píxeles y codificación posicional interpolada por imagen, lo que permite procesar rejillas de parches de tamaños diversos en un mismo lote. Sobre ese backbone se añadió un *neck* con parámetros `neck_scale` y `neck_shift` y una proyección lineal (`proj_weight`, `proj_bias`) que reduce de 768 a 512 dimensiones. La salida se normaliza L2 dentro del grafo ONNX.
 
-Para la tarea de re-ID de vehículos, el modelo añade un cuello (neck) con parámetros de escala y desplazamiento (`neck_scale` y `neck_shift`) y una proyección lineal que reduce la dimensión del embedding de 768 a 512. Los pesos se distribuyen en un bundle de PyTorch que incluye configuración, backbone y los componentes del cuello y proyección. El entrenamiento específico para re-ID no está documentado en la información disponible, pero el rendimiento en benchmarks sugiere un ajuste fino con un protocolo de pérdida de clasificación o tripletes sobre datos de vigilancia y conjuntos públicos como VeRi-776 y VERI-Wild.
-
-La interfaz ONNX acepta tres entradas: `pixel_values` (secuencia de parches de imagen, con forma (B, 256, 768)), `pixel_attention_mask` (máscara de parches reales vs. padding) y `spatial_shapes` (dimensiones del grid de parches por imagen). La salida es un vector de 512 dimensiones L2-normalizado dentro del grafo.
+El backbone fue reentrenado para la tarea de reidentificación de vehículos con imágenes consumidas a su relación de aspecto natural y sin redimensionado fijo a cuadrado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo puramente visual). El protocolo de evaluación emplea la regla estándar de descarte de entradas de galería que comparten identidad y cámara con la consulta, desactivada deliberadamente en el conjunto de cámaras real B para medir la invariancia temporal.
 
 ## Capacidades
 
-- Extracción de características para re-identificación de vehículos: genera un embedding unitario de 512 dimensiones a partir de un recorte de imagen.
-- Similitud por producto escalar: los vectores normalizados permiten comparar directamente mediante coseno.
-- Procesamiento de proporción de aspecto nativa: no requiere reescalado cuadrado, evitando distorsiones en recortes de vigilancia.
-- Inferencia con ONNX Runtime: lista para producción con opset 17.
-- Soporte de resolución flexible: la variante NaFlex permite procesar imágenes de distintas resoluciones con un solo checkpoint.
-- Sin dependencia de texto: el modelo es puramente visual, no requiere prompts ni texto para la extracción de características.
+- Extracción de características de imagen para reidentificación de vehículos: convierte un recorte en un vector de 512 dimensiones normalizado.
+- Recuperación imagen-a-imagen mediante similitud coseno (producto escalar) sobre los embeddings.
+- Procesamiento a relación de aspecto natural, sin reescalado forzado a cuadrado, mediante tokenización NaFlex en parches de 16×16.
+- Manejo de rejillas de parches heterogéneas dentro de un mismo lote, gracias al redimensionado posicional en grafo por imagen.
+- Invariancia temporal y de condiciones: el conjunto de cámaras real B mide coincidencias separadas de mediana 24,8 horas entre consulta y coincidencia real.
+- No dispone de generación de texto, razonamiento, tool calling, capacidades de agente ni procesamiento multimodal de audio o texto.
 
 ## Casos de uso
 
-- **Videovigilancia en tiempo real**: el modelo puede procesar recortes de vehículos provenientes de cámaras fijas con proporciones variables, generando embeddings que permiten hacer seguimiento de un vehículo a través de múltiples cámaras. El rendimiento en el set de cámaras reales (mAP 0,666, rank-1 0,833) lo hace adecuado para este escenario.
-- **Búsqueda de vehículos por imagen**: en un sistema de tráfico, un operador puede subir una imagen de un vehículo y recuperar todas las apariciones del mismo vehículo en una base de datos de imágenes de cámaras, mediante similitud coseno.
-- **Análisis de flujo de tráfico**: agrupación de imágenes de vehículos por identidad para contar vehículos únicos en un período, sin depender de matrículas.
-- **Integración en pipelines de computer vision**: como módulo de extracción de características dentro de sistemas más amplios que requieran seguimiento multi-cámara o clustering de vehículos.
-- **Sistemas de seguridad en aparcamientos**: detectar si un vehículo está presente en el aparcamiento comparando embeddings de imágenes de entrada y salida.
-- **Aplicaciones de búsqueda visual inversa**: en plataformas de venta de vehículos, permitir buscar coches similares por imagen, usando el embedding de 512 como clave de indexado.
+- Videovigilancia urbana y control de tráfico: indexar los recortes de vehículos detectados en múltiples cámaras en una base vectorial yconsultar por similitud coseno para localizar el rastro de un vehículo entre tomas separadas por horas o días, aprovechando la invariancia temporal medida en el conjunto de cámaras real B.
+- Búsqueda forense de vehículos: dado un recorte de un vehículo obtenido de una grabación, recuperar coincidencias en archivos históricos de otras cámaras; los embeddings de 512 dimensiones permiten almacenar millones de vectores con huella reducida.
+- Gestión de acceso a flotas o parkings: identificar un vehículo por su apariencia visual como complemento a la lectura de matrículas cuando esta falla por suciedad, ángulo u oclusión.
+- Deduplicación y agrupación de recortes: agrupar automáticamente detecciones del mismo vehículo en un dataset de anotación para reducir el trabajo manual, comparando embeddings y usando umbrales de similitud coseno.
+- Análisis de afluencia y reaparición de vehículos en campañas de aforo: medir cuántos vehículos vuelven a una misma cámara en días distintos, tarea para la que la regla de descarte estándar se desactiva y que el modelo aborda sin coincidencias triviales.
+- Despliegue en servidores de inferencia sin GPU dedicada o con ONNX Runtime: la interfaz de tres entradas (`pixel_values`, `pixel_attention_mask`, `spatial_shapes`) y salida normalizada en grafo facilita integrar el modelo en servicios de recuperación vectorial existentes.
+- Como encoder visual de referencia en investigación sobre re-ID: la evaluación publicada en cuatro benchmarks (dos conjuntos propios de cámaras reales, VeRi-776 y VERI-Wild) permite medir variantes de cuantización, retroproyección o ajuste fino contra cifras de referencia.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados bajo el protocolo estándar de re-ID (se eliminan las entradas de la galería que comparten identidad y cámara con la consulta, y se omiten consultas sin coincidencia real). Se compara con CLIP-ReID ViT-B/16 usando los pesos y preprocesamiento publicados por ese modelo.
+Datos publicados por el autor (mAP / rank-1), con los pesos de 512 dimensiones, comparados con la versión anterior y con CLIP-ReID ViT-B/16. Mejor resultado por fila en negrita:
 
-| benchmark | este modelo | CLIP-ReID ViT-B/16 |
-|---|---|---|
-| Set de vigilancia real (480q / 1.243g) | **0,6660 / 0,8333** | 0,2550 / 0,5729 |
-| VeRi-776 | 0,5801 / 0,8045 | **0,7100 / 0,9321** |
-| VERI-Wild (test-3000) | **0,4158 / 0,5365** | 0,2274 / 0,4548 |
+| Benchmark | Este modelo | Versión anterior | CLIP-ReID ViT-B/16 |
+|---|---|---|---|
+| Conjunto de cámaras real A (480 consultas / 1.243 galería) | **0,6674 / 0,8042** | 0,6660 / **0,8333** | 0,2550 / 0,5729 |
+| Conjunto de cámaras real B (296 consultas / 3.927 galería) | **0,7470 / 0,8209** | 0,7263 / 0,8074 | 0,2647 / 0,4155 |
+| VeRi-776 | 0,6451 / 0,8439 | 0,5801 / 0,8045 | **0,7100 / 0,9321** |
+| VERI-Wild (test-3000) | **0,4474 / 0,5763** | 0,4158 / 0,5365 | 0,2274 / 0,4548 |
 
-Notas del autor:
-- El set de cámaras reales es un benchmark propio con 290 identidades, 1.243 imágenes verificadas y 480 consultas, el más cercano a condiciones de despliegue. El margen es de +0,41 mAP y +26,0 puntos de rank-1.
-- CLIP-ReID lidera en VeRi-776, el benchmark para el que fue ajustado. La diferencia es real y se reporta explícitamente.
-- Los resultados de CLIP-ReID se midieron con sus pesos y preprocesamiento publicados, no una reimplementación.
-- Las cifras se miden con el embedding nativo de 768-d. La proyección publicada de 512-d retiene el 99,8% de la varianza y cuesta aproximadamente un punto de rank-1: 0,6621 / 0,8229 en el set de cámaras reales.
+Notas publicadas:
+
+- El conjunto de cámaras real A es un benchmark interno de capturas de cámara fija: 290 identidades, 1.243 imágenes verificadas por anotadores y 480 consultas.
+- El conjunto de cámaras real B se construyó con etiquetas de coincidencia temporal y fusión de identidades confirmada por humanos; la mediana entre consulta y coincidencia más cercana es de 24,8 horas, y la regla estándar de descarte de coincidencias triviales se desactiva allí porque descartaría el 92 % de sus positivos.
+- CLIP-ReID todavía lidera en VeRi-776 (brecha reducida de 0,130 a 0,065 mAP), pero queda 0,41–0,48 mAP por detrás en ambos conjuntos de cámaras reales. Las cifras de CLIP-ReID se midieron con sus pesos publicados usando normalización CLIP, necesaria para reproducir su puntuación publicada en VeRi-776 (0,7100 / 0,9321).
+- Esta versión mejora a la anterior en mAP en los cuatro benchmarks; su única regresión es rank-1 en el conjunto real A (0,8042 frente a 0,8333).
+- La proyección a 512 dimensiones retiene el 99,8 % de la varianza del embedding de 768 y se mantiene dentro de ±0,004 mAP en todos los benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene un tamaño de repositorio de 0,8 GB; con el formato ONNX, la inferencia puede requerir entre 1-2 GB de VRAM en precisión FP32, y menos de 1 GB en FP16 (no disponible el detalle exacto).
-- GPUs recomendadas: cualquier GPU con soporte CUDA (GTX 1060 6GB o superior, RTX 2060 en adelante) puede ejecutarlo en FP16. Para CPU, la inferencia es viable con ONNX Runtime en equipos con 16 GB de RAM.
-- En GPU consumer: sí, es un modelo de tamaño moderado (el backbone SigLIP2 base tiene alrededor de 400 M de parámetros, pero no se ha confirmado para este modelo concreto).
-- Opciones de despliegue: ONNX Runtime (C++/Python), PyTorch con torch bundle, o integración en servicios como Triton Inference Server. También puede convertirse a formatos como TensorRT o OpenVINO para optimizar latencia.
-- Latencia y throughput: no disponibles en la información proporcionada. Se estima que en una RTX 3090, una inferencia de una imagen individual tomaría unos pocos milisegundos, pero no hay datos medidos publicados.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información publicada; el repositorio ocupa 1,5 GB, por lo que el conjunto de pesos en float32 ronda ese orden de magnitud.
+- GPU recomendadas: no disponibles en la documentación; por tamaño de backbone (SigLIP 2 base) es esperable que funcione en GPU de consumo, aunque no se ofrecen cifras verificadas.
+- Cabe en GPU de consumo: no disponible (sin datos de VRAM medidos que lo confirmen).
+- Opciones de despliegue: ONNX Runtime (opset 17) con los tres tensores de entrada documentados, o carga del bundle `.pth` de torch con `config`, `backbone`, `neck_scale`, `neck_shift`, `proj_weight` y `proj_bias`.
+- Latencia y throughput: no disponibles.
+- Nota de preprocesado: RGB, relación de aspecto natural, tokenización patch-16 hasta un máximo de 256 parches, media y desviación 0,5, interpolación bilineal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Dimensiones de embedding | Contexto | mAP (VeRi-776) | Licencia |
-|---|---|---|---|---|---|
-| `apatc/vehicle_reid_siglip2_naflex_512d` | SigLIP2 NaFlex base + proyección | 512 (768 nativo) | 256 parches | 0,5801 | Apache 2.0 |
-| CLIP-ReID ViT-B/16 | CLIP ViT-B/16 + head de re-ID | 512 | 224x224 | 0,7100 | no disponible |
-| TransReID (basado en ViT) | ViT-Base | 768 | 224x224 | 0,8360 (referencia) | no disponible |
-
-Nota: los datos de CLIP-ReID provienen de la propia medición del autor en la model card. El rendimiento de TransReID es un valor de referencia de la literatura, no se ha verificado en este contexto. La comparación principal se limita a CLIP-ReID, ya que es el único modelo contrastado en la información proporcionada.
+| Modelo | Tipo | Embedding | Licencia | Rendimiento destacado |
+|---|---|---|---|---|
+| `apatc/vehicle_reid_siglip2_naflex_512d` | Re-ID de vehículos sobre SigLIP 2 base NaFlex | 512 d, L2-normalizado | CC BY-NC 4.0 | 0,6674 / 0,7470 mAP en cámaras reales A/B; 0,4474 en VERI-Wild |
+| Versión anterior de apatc (mismo backbone, 768 d) | Re-ID de vehículos | 768 d | no disponible | 0,6660 / 0,7263 mAP en cámaras reales A/B; 0,4158 en VERI-Wild |
+| CLIP-ReID ViT-B/16 | Re-ID genérico de personas y vehículos | no disponible en la ficha | no disponible en la información proporcionada | 0,7100 / 0,9321 en VeRi-776; 0,2550 y 0,2647 mAP en cámaras reales A/B |
+| `google/siglip2-base-patch16-naflex` | Encoder de visión multimodal (base del modelo) | 768 d | Apache 2.0 | No especializado en re-ID; usado como inicialización del backbone |
 
 ## Limitaciones y advertencias
 
-- El modelo está orientado exclusivamente a la re-identificación de vehículos; no puede procesar texto ni realizar tareas de visión general como clasificación de escenas o detección.
-- No se dispone de información sobre sesgos del modelo, pero es probable que el rendimiento dependa de la distribución de las cámaras de entrenamiento (por ejemplo, ángulos, condiciones de iluminación) y pueda degradarse en entornos con condiciones meteorológicas extremas.
-- Riesgo de alucinación no aplica (es un modelo de visión puro), pero sí existe riesgo de falsos positivos en la comparación de embeddings si las imágenes de vehículos de distintos modelos son muy similares.
-- La licencia Apache 2.0 permite uso comercial, pero es recomendable revisar los términos de la licencia del modelo base SigLIP 2 (Apache 2.0 también, según su página de Hugging Face).
-- El modelo está diseñado para recortes de vehículos, no para imágenes completas de escenas; si se usa con imágenes de escena completa, el rendimiento será subóptimo.
-- La ventana de contexto de 256 parches limita la resolución máxima de entrada: imágenes con mayor resolución que 256 parches (por ejemplo, 16x16 = 256) deben ser reescaladas o recortadas, lo que puede perder información de detalles finos.
+- Licencia CC BY-NC 4.0: el uso comercial está prohibido; solo se permite uso, compartición y modificación no comercial con atribución. El backbone original de Google es Apache 2.0, pero el modelo derivado no lo es.
+- No es un modelo generalista: solo produce embeddings visuales de vehículos; no genera texto ni responde preguntas.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el rendimiento depende de las condiciones de captura (cámaras reales, iluminación, clima) representadas en los conjuntos usados.
+- Riesgo de falsos positivos en recuperación: con similitud coseno y umbrales mal calibrados, vehículos del mismo modelo y color pueden confundirse; se recomienda calibrar el umbral con un conjunto propio.
+- Limitación de idioma: no aplica al ser un modelo visual; no se listan idiomas soportados.
+- Limitación de contexto visual: máximo de 256 parches por recorte, lo que limita la resolución efectiva del detalle de matrícula o de motivos pequeños en recortes grandes.
+- Caveat de producción: en el conjunto real A regresa el top-1 frente a la versión anterior (0,8042 frente a 0,8333) aunque mejore el mAP; considerar ambos indicadores según el caso.
+- Los benchmarks incluyen dos conjuntos internos del autor, no públicos, por lo que la comparabilidad con otros modelos en esas filas es limitada.
+- El modelo no especifica cuantización; si se convierte a formatos de menor precisión, no hay cifras publicadas del impacto en mAP.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/apatc/vehicle_reid_siglip2_naflex_512d
-- Modelo base SigLIP2 NaFlex: https://huggingface.co/google/siglip2-base-patch16-naflex
-- Paper de SigLIP 2: https://arxiv.org/abs/2502.14786
-- Documentación de SigLIP 2 en Transformers: https://huggingface.co/docs/transformers/model_doc/siglip2
-- Notebook de inferencia SigLIP2: https://colab.research.google.com/github/qubvel/transformers-notebooks/blob/main/notebooks/SigLIP2_inference.ipynb
+- Hugging Face: https://huggingface.co/apatc/vehicle_reid_siglip2_naflex_512d
+- Modelo base: https://huggingface.co/google/siglip2-base-patch16-naflex
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

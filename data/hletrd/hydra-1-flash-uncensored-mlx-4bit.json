@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/hydra-1-flash-Uncensored-MLX-4bit",
   "created_at": "2026-12-20T22:33:13.000Z",
-  "updated_at": "2026-12-24T16:09:29.000Z",
+  "updated_at": "2026-12-26T04:14:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 62,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 313890438974,
   "parameters_human": "313.89B",

@@ -2,80 +2,88 @@
 
 ## Resumen
 
-DexJoCo-X_XL-VLA_space_held-out es un conjunto de pesos de política de visión-lenguaje-acción (VLA) para manipulación diestra robótica, publicado por Dexverse-CSI bajo el marco DexJoCo-X. El modelo aprende un espacio latente compartido de 32 dimensiones por mano ("shared hand spaces") que permite transferir políticas entre distintas manos robóticas (allegro, inspire, leap, linkerhand_l20, sharpa_wave, wuji y xhand), lo que responde al problema de la fragmentación entre morfologías de mano en robótica.
+DexJoCo-X_XL-VLA_space_held-out es un policy de vision-lenguaje-accion (VLA) para manipulacion diestra en robotica, publicado por Dexverse-CSI. El modelo se entrena para tareas de un solo brazo con mano derecha dentro del benchmark DexJoCo-X y emplea un espacio latente de 32 dimensiones etiquetado como XL-VLA hand latent, orientado a transferencia entre morfologias (cross-embodiment).
 
-La relevancia de esta publicación es que separa explícitamente celdas de entrenamiento y celdas *held-out*: las celdas retenidas no se usaron durante el entrenamiento, lo que permite medir la generalización del espacio latente a manos y tareas no vistas. Se distribuye en tres carpetas (`right_single/`, `right_bimanual/` y `left_bimanual/`), cada una con `model.pt`, `hands.json` y `settings.json`.
+La variante "held-out" documenta explicitamente el comportamiento sobre celdas no vistas durante el entrenamiento, lo que la convierte en una referencia util para evaluar generalizacion a manos y tareas nuevas en lugar de solo el rendimiento en distribucion. El entrenamiento cubre 18 celdas y deja fuera tres combinaciones tarea-mano: hammer_nail con xhand, pick_bucket con allegro y single_hand_hanoi con wuji.
 
-No se dispone de información sobre la arquitectura interna completa, el número de parámetros, la longitud de contexto ni la licencia; el repo ocupa 0.0 GB según los metadatos de Hugging Face.
+El repositorio se creo el 23 de diciembre de 2026, no tiene descargas ni likes, y su tamano reportado es de 0.0 GB, por lo que a fecha de esta ficha no hay pesos ni configuracion completos accesibles en Hugging Face. La relevancia es limitada pero especifica: aporta metricas de error de codificacion-decodificacion en el espacio latente que sirven para analizar la fidelidad de la representacion de manos en politicas cross-embodiment.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (visión-lenguaje-acción) con espacio latente compartido de mano de 32 dimensiones; estructura y pesos de pérdida según XL-VLA (detalle interno no disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | VLA (vision-lenguaje-accion) con espacio latente de mano XL-VLA de 32 dimensiones; detalles de backbone no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se reporta como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en `model.pt`, formato PyTorch) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt`), acompañado de `hands.json` y `settings.json` |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en XL-VLA con un espacio latente compartido de 32 dimensiones por lado de mano, entrenado de forma independiente para mano derecha (tareas de un brazo y bimanuales) y mano izquierda (tareas bimanuales). Cada carpeta contiene 18 celdas de entrenamiento (combinaciones tarea × mano) y 3 celdas *held-out* no vistas durante el entrenamiento.
+El modelo se presenta como un policy VLA para tareas de manipulacion de un solo brazo con mano derecha. La pieza tecnica clave es un espacio latente de mano de 32 dimensiones ("XL-VLA hand latent") que codifica la configuracion de la mano y permite intercambiar morfologias (cross-embodiment) entre distintos disenos de mano robotica. No se detalla el backbone visual, el modelo de lenguaje subyacente ni el numero de parametros.
 
-El entrenamiento usó las demos 0-49 de cada celda de entrenamiento, con cada batch compuesto al 50 % por poses de demostración y al 50 % por poses articulares aleatorias. Se ejecutaron 30000 pasos con batch de 1024 y tasa de aprendizaje 3e-4 (AdamW, OneCycle, 5 % de warmup), tomando el último paso. Las manos cubiertas son allegro, inspire, leap, linkerhand_l20, sharpa_wave, wuji y xhand. Las políticas bimanuales usan `right_bimanual/` para la mano derecha y `left_bimanual/` para la izquierda; las de un solo brazo usan `right_single/`.
+El entrenamiento cubre 18 celdas del benchmark DexJoCo-X en tareas single-arm. Tres celdas quedan retenidas para evaluacion: hammer_nail con mano xhand, pick_bucket con mano allegro y single_hand_hanoi con mano wuji. Los ajustes de entrenamiento se remiten a un archivo `settings.json` no incluido en la informacion disponible. La fidelidad del espacio latente se mide mediante error de codificacion-decodificacion angular en grados.
 
 ## Capacidades
 
-- Generación de acciones articulares para manos robóticas diestras a partir de observaciones visuales y de tarea (política VLA).
-- Transferencia entre morfologías de mano mediante el espacio latente compartido de 32 dimensiones.
-- Soporte de tareas de un solo brazo (`right_single/`) y bimanuales (`right_bimanual/`, `left_bimanual/`).
-- Generalización a combinaciones tarea × mano no vistas (celdas *held-out*), con errores de codificación-decodificación medidos en grados.
-- No se documentan capacidades de tool calling, agentes multi-paso, multilingüismo ni modo de razonamiento.
+- Generacion de acciones de manipulacion diestra para politicas de un solo brazo (mano derecha).
+- Representacion latente de configuracion de mano en 32 dimensiones, con codificacion y decodificacion a angulos articulares.
+- Transferencia cross-embodiment entre distintas manos roboticas mediante el espacio latente compartido.
+- Evaluacion de generalizacion a celdas tarea-mano no vistas durante el entrenamiento.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes, multilingue, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluación de transferencia entre manos: usar las celdas *held-out* (por ejemplo `hammer_nail:xhand`, `pick_bucket:allegro`, `single_hand_hanoi:wuji`) para medir cuánto generaliza el espacio latente a una mano no vista en entrenamiento, comparando el error de encode-decode frente a las celdas de entrenamiento (0.41° de media en `right_single/` frente a 3.18°, 0.88° y 4.49° en las retenidas).
-- Control bimanual en simulación: cargar `right_bimanual/` y `left_bimanual/` conjuntamente para tareas como `bimanual_microwave_cook`, `bimanual_photograph` o `bimanual_unlock_ipad`, usando `hands.json` para respetar el orden y los límites articulares de cada mano.
-- Integración en pipelines de robótica diestra: como política de referencia en entornos tipo DexJoCo-X para comparar contra políticas entrenadas específicamente para una sola mano.
-- Investigación en representaciones cross-embodiment: reutilizar el espacio latente de 32-D como capa de abstracción entre manos distintas (allegro, wuji, xhand, etc.) en nuevos experimentos.
-- Selección de configuración de mano para una tarea: consultar los errores de encode-decode por celda para decidir qué mano (xhand, allegro, wuji) ofrece mejor fidelidad en una tarea concreta antes de desplegar.
-- Análisis de degradación bimanual izquierda/derecha: comparar los errores de `right_bimanual/` (0.31° de media en entrenamiento) con `left_bimanual/` (0.38°) y sus celdas retenidas (hasta 11.12° en `bimanual_microwave_cook:xhand`) para diagnosticar asimetrías.
+- Control de manipulacion con mano derecha en tareas single-arm: el policy se usaria para generar acciones articulares en tareas como pick_bucket o single_hand_hanoi con la mano derecha, dentro del benchmark DexJoCo-X.
+- Transferencia entre manos roboticas: el espacio latente de 32 dimensiones permitiria adaptar un policy entrenado con una mano a otra (xhand, allegro, wuji) sin reentrenar todo el pipeline de accion, reduciendo el coste de portar politicas entre plataformas.
+- Analisis de fidelidad de representacion: con errores de codificacion-decodificacion de 0.41 grados de media (peor caso 0.77 grados) en celdas de entrenamiento, el modelo sirve como referencia para validar cuan fiel es el latente de mano antes de desplegarlo.
+- Evaluacion de generalizacion a morfologias no vistas: las tres celdas retenidas (errores de 3.18, 0.88 y 4.49 grados) permiten medir la degradacion al cambiar de mano y decidir si hace falta ajuste fino.
+- Seleccion de morfologia para una tarea: comparando los errores por celda retenida, un equipo puede estimar en que combinaciones tarea-mano el latente transfiere mejor (pick_bucket:allegro, 0.88 grados) y en cuales falla (single_hand_hanoi:wuji, 4.49 grados).
+- Investigacion academica en políticas cross-embodiment: el repositorio documenta un protocolo de evaluacion con celdas held-out explicitas, util como punto de comparacion en estudios de transferencia entre manos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento es el error de encode-decode sobre acciones de demostración (error articular medio, en grados):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta unicamente errores de codificacion-decodificacion en el espacio latente:
 
-| Carpeta | Celdas de entrenamiento, media | Celdas de entrenamiento, peor | Celdas *held-out* |
-|---|---|---|---|
-| `right_single/` | 0.41 | 0.77 | hammer_nail:xhand 3.18; pick_bucket:allegro 0.88; single_hand_hanoi:wuji 4.49 |
-| `right_bimanual/` | 0.31 | 0.62 | bimanual_microwave_cook:xhand 3.19; bimanual_photograph:allegro 1.32; bimanual_unlock_ipad:wuji 0.93 |
-| `left_bimanual/` | 0.38 | 0.78 | bimanual_microwave_cook:xhand 11.12; bimanual_photograph:allegro 4.09; bimanual_unlock_ipad:wuji 2.54 |
+| Celda | Estado | Error de codificacion-decodificacion |
+|---|---|---|
+| Celdas de entrenamiento (conjunto, 18 celdas) | Entrenamiento | Media 0.41 grados; peor caso 0.77 grados |
+| hammer_nail:xhand | Held-out | 3.18 grados |
+| pick_bucket:allegro | Held-out | 0.88 grados |
+| single_hand_hanoi:wuji | Held-out | 4.49 grados |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño de parámetros no se publica y el repo figura con 0.0 GB).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: los pesos están en `model.pt` (PyTorch), por lo que el despliegue requiere cargar el estado del modelo en PyTorch junto con `hands.json` y `settings.json`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamano del repo es 0.0 GB y no se publican parametros ni pesos).
+- GPU recomendadas: no disponibles.
+- Cabe en GPU consumer: no determinable con la informacion disponible.
+- Opciones de despliegue: no disponibles; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de robotica concretos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas VLA para manipulación diestra.
+| Modelo | Categoria | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DexJoCo-X_XL-VLA_space_held-out | VLA para manipulacion diestra single-arm, cross-embodiment | no disponible | no disponible | Error latente: 0.41 grados en entrenamiento; 0.88-4.49 grados en held-out | no disponible | repo de 0.0 GB, sin pesos aparentes |
+| Alternativas de la misma categoria | VLA / policies de manipulacion | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables en la informacion proporcionada, por lo que no se establece una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No se especifica licencia: no hay autorización explícita para uso comercial ni para redistribución de los pesos.
-- El error de encode-decode se degrada notablemente en celdas *held-out*, especialmente en `left_bimanual/` (`bimanual_microwave_cook:xhand` alcanza 11.12°), lo que indica generalización limitada a combinaciones tarea × mano no vistas.
-- El entrenamiento usa únicamente las demos 0-49 de cada celda y el último paso del entrenamiento (sin validación de checkpoint), lo que puede implicar sobreajuste a las demostraciones.
-- No hay información sobre sesgos, idiomas, contexto ni comportamiento fuera de las tareas y manos documentadas.
-- El modelo está orientado a simulación (DexJoCo-X); no se documenta transferencia a robots reales ni calibración de dominio real.
-- Los archivos `hands.json` y `settings.json` son obligatorios para interpretar correctamente las acciones; ignorarlos puede producir comandos articulares inválidos.
+- Variables y siguientes no se documentan sesgos conocidos; no hay informacion sobre composicion de datos ni demografia de los entornos de entrenamiento.
+- Riesgo de alucinacion: en un policy VLA la fidelidad se mide por el error de codificacion-decodificacion; el salto de 0.41 grados de media en entrenamiento a 4.49 grados en single_hand_hanoi:wuji indica degradacion marcada en celdas no vistas y riesgo de acciones imprecisas al cambiar de combinacion tarea-mano.
+- El modelo esta restringido a politicas de un solo brazo y mano derecha; no cubre bimanual ni mano izquierda.
+- Solo se cubren tareas del benchmark DexJoCo-X; no hay evidencia de generalizacion a tareas, objetos o sensores fuera de ese conjunto.
+- Idiomas soportados: no disponible; no hay informacion sobre instrucciones en lenguaje natural.
+- Licencia no disponible: sin terminos explicitos no se puede asumir uso comercial permitido.
+- Tamano del repo de 0.0 GB y ausencia de archivos de pesos y de `settings.json` en la informacion disponible: imposibilita reproducir el entrenamiento o desplegar el modelo tal cual.
+- Sin datos de contexto, cuantizacion ni requisitos de hardware: la viabilidad de despliegue en produccion no puede evaluarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_XL-VLA_space_held-out
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

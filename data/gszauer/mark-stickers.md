@@ -2,107 +2,83 @@
 
 ## Resumen
 
-Mark-Stickers es un clasificador de texto de etiqueta unica desarrollado por gszauer que asigna una de 32 pegatinas (stickers) mas una clase explicita "none" a cada peticion completada de un usuario. El modelo parte de BERT-Tiny (google/bert_uncased_L-2_H-128_A-2) y se ha afinado para leer las primeras 33 coordenadas del vector CLS final como logits de clase, sin anadir una cabeza de clasificacion adicional. Con 4.369.408 parametros totales, es un modelo extremadamente ligero pensado para ejecucion local.
+Mark-Stickers es un clasificador de texto de etiqueta unica desarrollado por el usuario gszauer para seleccionar uno de 32 stickers o la clase explicita "none" asociados a las peticiones completadas del asistente Mark. El modelo parte de BERT-Tiny (`google/bert_uncased_L-2-H-128-A-2`) y se ha afinado en Hugging Face para clasificar trazas de conversacion que incluyen razonamiento, llamadas a herramientas y resultados.
 
-El modelo resuelve un problema muy concreto: dada una traza de conversacion de un asistente llamado Mark (incluyendo razonamiento, llamadas a herramientas y resultados), predecir que sticker representa mejor la accion completada. No es un modelo generativo ni de proposito general, sino un componente especializado dentro de un pipeline mayor. Su relevancia radica en su eficiencia: con una ventana de 512 tokens y un encoder de solo 128 dimensiones, puede desplegarse en CPU o en dispositivos con recursos muy limitados.
+Con 4.369.408 parametros totales y un encoder de anchura 128, la arquitectura es un transformer BERT de 2 capas que lee las 33 primeras coordenadas del vector CLS final como logits de clase, sin cabeza de clasificacion adicional. La longitud de secuencia esta limitada a 512 tokens (incluyendo CLS y SEP), con un truncado especifico que conserva hasta 254 WordPieces iniciales y 255 finales. Se distribuye en safetensors y ONNX, con una version int8 para CPU.
 
-La licencia Apache 2.0 y la disponibilidad de pesos en safetensors y ONNX (incluida una version INT8) lo hacen directamente integrable en produccion. El modelo solo soporta ingles y su rendimiento debe interpretarse como acuerdo con un profesor automatico (GPT-6.2 Sol) sobre un corpus nativo concreto, no como precision en transcripciones arbitrarias.
+Es relevante por su enfoque de despliegue local y ligero: el modelo clasifica peticiones completas de un asistente conversacional con un coste computacional minimo, y la revision de diciembre de 2026 actualiza la seleccion de stickers para peticiones recientes de Mark manteniendo los 33 IDs de etiqueta y el tokenizer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT-Tiny (transformer encoder, 2 capas, hidden 128) |
+| Arquitectura | BERT-Tiny (transformer encoder de 2 capas, anchura 128), sin cabeza de clasificacion adicional |
 | Parametros totales | 4.369.408 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (incluyendo CLS y SEP) |
-| Tipos de cuantizacion | FP32 (safetensors/ONNX) e INT8 (ONNX) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (incluyendo CLS y SEP); truncado especifico: hasta 254 WordPieces iniciales y 255 finales |
+| Tipos de cuantizacion | ONNX full precision y ONNX int8 (8 bits, CPU) |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (model.onnx, model_int8.onnx) |
+| Formato de pesos | safetensors y ONNX (`onnx/model.onnx`, `onnx/model_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder BERT-Tiny con 2 capas y dimension oculta de 128. La innovacion arquitectonica principal es la ausencia de cabeza de clasificacion: se leen directamente las primeras 33 coordenadas del vector CLS final como logits de las 33 clases (0 = none, 1-32 = stickers). Todos los pesos del encoder fueron entrenables. El archivo de modelado personalizado implementa esta lectura sin parametros adicionales, y los grafos ONNX funcionan sin la clase Python.
+El modelo es un BERT-Tiny con encoder de anchura 128 y dos capas, derivado de `google/bert_uncased_L-2-H-128-A-2`. A diferencia de un clasificador convencional, no anade cabeza de clasificacion: usa un readout sin parametros que lee las 33 primeras coordenadas del vector CLS final como logits de clase (ID 0 = none, IDs 1-32 = stickers). Todos los pesos del encoder fueron entrenables.
 
-El entrenamiento se realizo sobre el dataset gszauer/Mark-Sticker-Classifier (revision 68ddf3185ff3323aa0590e6c03638ed47d2146c3), con etiquetas fuente generadas por GPT-6.2 Sol. Los splits contienen 149.462 turnos de entrenamiento, 8.303 de validacion y 8.303 de test, manteniendo conversaciones y entradas tokenizadas compartidas juntas para evitar fugas. La validacion selecciono la epoca 5. El preprocesado (implementado en sticker_text.py) toma el texto entre el primer marcador de asistente y el marcador de eco, conserva hasta 254 WordPieces iniciales y 255 finales ajustados a limites de palabra, con un [SEP] interno. Se uso el tokenizador uncased incluido.
+El reentrenamiento reanudo desde un checkpoint previo de stickers. Se incorporaron 14.000 turnos procedentes de un corpus privado de Mark, cada uno de una conversacion distinta, excluyendo IDs de conversacion e inputs ya presentes en el dataset original. Las etiquetas fueron asignadas por GPT-6.2 Sol con las reglas originales. Se realizaron dos ajustes: uno con 10.000 ejemplos nuevos y 12.000 ejemplos originales muestreados aleatoriamente, y otro similar con 2.000 muestras adicionales de rondas recientes de registro y correccion. Cada ajuste se ejecuto durante 4 epocas con AdamW; el primero con LR pico de 0,00005 y el segundo con 0,00003. La validacion combinaba 1.500 turnos nuevos y 8.303 turnos originales, ponderando el score (media de accuracy y macro F1) al 75% para los nuevos y 25% para los originales. Gano la epoca 3 del primer ajuste.
 
 ## Capacidades
 
-- Clasificacion de texto de etiqueta unica en 33 clases (32 stickers mas "none").
-- Procesamiento de trazas de conversacion que incluyen razonamiento, llamadas a herramientas y resultados de herramientas.
-- Manejo de secuencias largas mediante truncamiento asimetrico (254 tokens iniciales + 255 finales).
-- Inferencia en CPU mediante ONNX Runtime, incluida una version INT8.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio.
-- Capacidad multilingue limitada al ingles.
+- Clasificacion de texto de etiqueta unica en 33 clases: 32 stickers y una clase "none".
+- Procesamiento de trazas de conversacion completas: razonamiento, llamadas a herramientas, resultados de herramientas y marcadores de asistente.
+- Preprocesado determinista incluido (`sticker_text.py`) que replica exactamente el tratamiento de entrenamiento.
+- Salida de logits [batch, 33] con softmax disponible (calibracion no medida independientemente).
+- Ejecucion local sin dependencia de servicios externos.
+- Exportacion ONNX para inferencia en CPU sin la clase Python del modelo.
+- Compatibilidad con text-embeddings-inference y endpoints.
+- Soporte de tokenizer uncased incluido en el repositorio.
+- No soporta vision, audio, tool calling ni generacion de texto (es un clasificador).
 
 ## Casos de uso
 
-- Asistente personal local: clasificar cada peticion completada de un asistente para mostrar el sticker adecuado en la interfaz, aprovechando su bajo coste computacional y ejecucion en CPU.
-- Etiquetado automatico de interacciones: procesar transcripciones de un asistente para categorizar acciones (notas, calendario, archivos) en paneles de analitica o registros de actividad.
-- Enrutamiento ligero de flujos: usar la clase predicha para decidir que vista o componente mostrar tras una accion (por ejemplo, "calendar" frente a "notes"), con latencia minima al ser un modelo de 4,3 M de parametros.
-- Despliegue en dispositivos de borde: integrar la version ONNX INT8 en navegador o movil para clasificar localmente sin enviar trazas a un servidor, aunque el autor no ha medido rendimiento en esos entornos.
-- Filtrado de ruido en pipelines: identificar la clase "none" para descartar peticiones que no merecen un sticker, reduciendo llamadas a componentes posteriores.
-- Prototipado rapido de interfaces conversacionales: validar el diseno de un sistema de feedback visual basado en stickers antes de invertir en un modelo mayor.
-- Investigacion sobre clasificacion de trazas: servir como baseline ligero para experimentos de clasificacion de conversaciones con herramientas, gracias a su licencia permisiva y su reducido tamano.
+- Seleccion de stickers en un asistente conversacional: dado un turno completo de Mark con su razonamiento y llamadas a herramientas, el modelo devuelve el ID del sticker apropiado (o none) en una sola pasada, con coste minimo.
+- Enrutamiento de respuestas en produccion: integrar el clasificador tras la generacion de la respuesta visible para decidir si se adjunta un sticker y cual, usando la traza completa como entrada.
+- Clasificacion de peticiones en pipelines de agentes: al finalizar una cadena multi-paso con llamadas a herramientas, usar el modelo para categorizar el resultado en una de 33 clases operativas.
+- Procesado por lotes en CPU: con la exportacion ONNX int8, clasificar grandes volumenes de trazas historicas sin GPU, util para analisis retroactivo de conversaciones.
+- Filtrado y moderacion ligera: identificar rapidamente peticiones que no corresponden a ninguna categoria ("none") para descartarlas o derivarlas.
+- Evaluacion offline de reglas de etiquetado: comparar las predicciones del modelo con las reglas originales para auditar la calidad del dataset `gszauer/Mark-Sticker-Classifier`.
+- Despliegue embebido en entornos con recursos limitados: 4,3 millones de parametros permiten ejecutar el modelo en dispositivos sin GPU, con el tokenizer y el helper de preprocesado incluidos en el repo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test retenido (acuerdo con el profesor GPT-6.2 Sol en el corpus nativo de Mark):
-
-| Metrica de test | Checkpoint float | ONNX INT8 |
-|---|---:|---:|
-| Accuracy | 94,70% | 94,59% |
-| Macro F1 (clases soportadas) | 92,97% | 92,83% |
-
-F1 por clase (checkpoint float), seleccion de las clases con mas soporte y mas debiles:
-
-| ID | Sticker | Soporte test | F1 float |
-|---:|---|---:|---:|
-| 0 | none | 207 | 0,742 |
-| 17 | found it | 1405 | 0,960 |
-| 19 | fixed it | 918 | 0,954 |
-| 21 | removed | 695 | 0,986 |
-| 23 | files | 174 | 0,751 |
-| 24 | tidied | 275 | 0,998 |
-| 25 | added up | 563 | 0,979 |
-| 26 | counting days | 396 | 0,959 |
-
-Las clases con menor F1 son "none" (0,742) y "files" (0,751). No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona metricas de validacion interna (accuracy y macro F1 ponderados) pero no proporciona valores numericos concretos. La velocidad en dispositivo no fue medida; solo se verifico la carga de los grafos ONNX en ONNX Runtime.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en FP32 (4,3 M de parametros) y aproximadamente 4-5 MB en INT8.
-- GPU recomendadas: cualquier GPU moderna; el modelo cabe holgadamente en RTX 4090, A100, H100 y en GPUs de gama baja.
-- Cabe en cualquier GPU de consumo e incluso en CPU; no requiere acelerador dedicado.
-- Opciones de despliegue: transformers (con trust_remote_code), ONNX Runtime (model.onnx o model_int8.onnx), text-embeddings-inference y endpoints compatibles.
-- Latencia y throughput: no disponibles; el autor no ha medido rendimiento en navegador ni en movil.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (4,3 M de parametros, repo de 0,1 GB); aun menor con ONNX int8.
+- GPU recomendadas: cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) es sobrada; tambien puede ejecutarse en CPU.
+- Cabe en cualquier GPU consumer y en CPU sin aceleracion.
+- Opciones de despliegue: transformers con `trust_remote_code=True`, ONNX Runtime (full precision o int8), text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles (no se benchmarkeo la velocidad en dispositivo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Mark-Stickers | 4,37 M | 512 | Clasificacion 33 clases | Apache 2.0 | HF (safetensors, ONNX) |
-| BERT-Tiny (base) | ~4,4 M | 512 | Encoder generico | Apache 2.0 | HF |
-| DistilBERT | ~66 M | 512 | Clasificacion/generico | Apache 2.0 | HF |
-
-No se dispone de datos de rendimiento de modelos comparables en la misma tarea especifica de clasificacion de stickers, por lo que la comparativa se limita a tamano, contexto y licencia.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia del modelo base, BERT-Tiny (`google/bert_uncased_L-2-H-128-A-2`) es un transformer de 2 capas y 128 de anchura con ~4,4 M de parametros y licencia Apache 2.0; Mark-Stickers lo reutiliza y afina para clasificacion en 33 clases. No se han encontrado comparativas publicadas con otros clasificadores de stickers.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha evaluado en otros idiomas.
-- El rendimiento reportado mide acuerdo con un profesor automatico (GPT-6.2 Sol) sobre un corpus nativo concreto, no preferencia humana ni precision en transcripciones no relacionadas.
-- La calibracion de las puntuaciones softmax no se ha medido de forma independiente.
-- Las clases "none" y "files" presentan F1 notablemente inferior (0,742 y 0,751), lo que puede generar confusiones en produccion.
-- Requiere un preprocesado especifico (sticker_text.py) y un formato de entrada concreto; usarlo con otro formato degradara los resultados.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificaciones erroneas en entradas fuera de distribucion.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de un ecosistema y formato de asistente concretos (Mark).
-- El modelo se creo en diciembre de 2026 y no tiene descargas ni likes, por lo que carece de validacion externa de la comunidad.
+- Entrenado exclusivamente en ingles; no hay soporte para otros idiomas.
+- La calibracion de las probabilidades de salida (softmax) no se ha medido de forma independiente.
+- El truncado a 512 tokens puede perder informacion en trazas muy largas, aunque se conservan inicio y final.
+- Requiere un preprocesado estricto (`sticker_text.py`): usar el tokenizer y el recorte correctos es imprescindible para reproducir el comportamiento de entrenamiento.
+- El corpus de entrenamiento es privado y las etiquetas fueron generadas por GPT-6.2 Sol, lo que puede introducir sesgos del etiquetador.
+- Las peticiones programadas solo de harness fueron excluidas del entrenamiento; el modelo puede comportarse de forma no esperada con ese tipo de entradas.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion.
+- Al ser un clasificador de 33 clases, no genera texto ni razona; su uso en produccion debe limitarse a la tarea de seleccion de sticker.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gszauer/Mark-Stickers
-- Dataset de stickers: https://huggingface.co/datasets/gszauer/Mark-Sticker-Classifier
-- Modelo base: https://huggingface.co/google/bert_uncased_L-2_H-128_A-2
-- Registro de entrenamiento y evaluacion: evaluation.json (en el repositorio del modelo)
+- Dataset: https://huggingface.co/datasets/gszauer/Mark-Sticker-Classifier
+- Modelo base: https://huggingface.co/google/bert_uncased_L-2-H-128-A-2
+- Checkpoint previo: https://huggingface.co/gszauer/Mark-Stickers/tree/f9196eea0d03c84708b90feb70c598193e3f30bd

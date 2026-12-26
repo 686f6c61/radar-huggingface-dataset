@@ -2,93 +2,87 @@
 
 ## Resumen
 
-DualRead-MedGemma-1.5-4B es un ajuste fino (fine-tune) del modelo multimodal médico google/medgemma-1.5-4b-it, publicado por el usuario loliiipop en Hugging Face. El modelo está orientado a visual question answering (VQA) en el dominio médico, es decir, responder preguntas sobre imágenes clínicas, y añade una técnica propia denominada "DualRead" junto con entrenamiento mediante GRPO (Group Relative Policy Optimization) y un enfoque explícito de calibración de las respuestas.
+DualRead-MedGemma-1.5-4B es un ajuste fino (fine-tune) del modelo multimodal medico google/medgemma-1.5-4b-it, publicado por el usuario loliiipop en Hugging Face. El modelo esta orientado a visual question answering (VQA) en el ambito medico, es decir, responder preguntas sobre imagenes clinicas, con un enfoque particular en calibracion mediante una tecnica denominada dualread y un proceso de optimizacion por refuerzo con GRPO.
 
-El modelo hereda la arquitectura y el tamaño de su base (4B parámetros, multimodal, con codificador de visión), por lo que su relevancia radica en la especialización médica y en la metodología de ajuste (DualRead + GRPO + calibración) más que en una arquitectura novedosa. Es un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, lo que indica que se trata de una publicación reciente y sin validación comunitaria todavía.
+El modelo hereda la arquitectura multimodal de MedGemma 1.5 4B, con aproximadamente 4.000 millones de parametros, y se distribuye en formato safetensors con un tamano de repositorio de 29,9 GB. Su relevancia radica en la combinacion de un ajuste especifico para VQA medica con tecnicas de calibracion y RL, un nicho con pocas alternativas abiertas y con creciente demanda en herramientas de apoyo diagnostico.
 
-Su acceso está restringido (gated) y la licencia es health-ai-developer-foundations, lo que condiciona su uso a la aceptación de términos específicos para aplicaciones sanitarias.
+La ficha se elabora con la informacion disponible en la model card de Hugging Face; no hay datos publicados de benchmarks ni de configuracion de entrenamiento detallada, por lo que multiples campos se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal (hereda la de google/medgemma-1.5-4b-it: transformer con codificador de visión) |
-| Parametros totales | 4B (según el nombre del modelo y el modelo base) |
+| Arquitectura | Multimodal basada en MedGemma 1.5 4B (transformer con codificador visual y decodificador de lenguaje); detalles internos no disponibles |
+| Parametros totales | Aproximadamente 4.000 millones (heredados del modelo base MedGemma 1.5 4B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | health-ai-developer-foundations (acceso restringido, gated) |
+| Tipos de cuantizacion | No disponible (el repo se distribuye en safetensors; no se listan cuantizaciones oficiales) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Health AI Developer Foundations (health-ai-developer-foundations) |
 | Formato de pesos | safetensors |
 | Pipeline | visual-question-answering |
-| Tamano del repo | 29.9 GB |
-| Modelo base | google/medgemma-1.5-4b-it |
-| Metodo de ajuste | GRPO + DualRead + calibración |
+| Tamano del repositorio | 29,9 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/medgemma-1.5-4b-it, un modelo multimodal de 4B parámetros de la familia MedGemma de Google, diseñado para tareas médicas con imágenes y texto. Sobre esa base, el autor aplica un ajuste fino específico para VQA médica, incorporando tres elementos que aparecen en las etiquetas del repositorio: "DualRead" (una estrategia de lectura doble, presumiblemente consistente en procesar la entrada o generar la respuesta por dos vías y contrastarlas), "calibration" (calibración de la confianza de las respuestas) y "grpo" (Group Relative Policy Optimization, una variante de RL para alinear la generación).
+DualRead-MedGemma-1.5-4B es un fine-tune sobre google/medgemma-1.5-4b-it, un modelo multimodal de aproximadamente 4.000 millones de parametros que procesa imagenes y texto para tareas medicas. Las etiquetas del repositorio indican que el ajuste se orienta a visual-question-answering con un componente de calibracion llamado dualread y un proceso de GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que ajusta las respuestas usando recompensas comparativas entre muestras generadas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni detalles técnicos concretos de cómo se implementa DualRead o la calibración. Tampoco se especifica si hubo fases adicionales de SFT, DPO o RLHF más allá del GRPO mencionado. La innovación destacable, según las etiquetas, es la combinación de DualRead con GRPO y calibración orientada a reducir la sobreconfianza en respuestas médicas, un problema conocido en modelos clínicos.
+No se dispone de informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO adicional ni innovaciones tecnicas concretas en la decodificacion. Tampoco se especifica como se integra exactamente el mecanismo dualread en el pipeline de inferencia mas alla de las etiquetas del repositorio.
 
 ## Capacidades
 
-- Visual question answering (VQA) en dominio médico: responder preguntas sobre imágenes clínicas (radiografías, histología, dermatología, etc., según lo que soporte MedGemma).
-- Generación de texto y razonamiento multimodal a partir de imagen + pregunta.
-- Calibración de respuestas: el modelo está ajustado para que su confianza esté mejor alineada con la corrección, según la etiqueta "calibration".
-- Razonamiento multi-paso orientado a preguntas médicas (heredado de la base y reforzado con GRPO).
-- Soporte multilingüe: limitado a inglés (en).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Modo "thinking": no disponible en la información proporcionada.
-- Visión: sí (pipeline visual-question-answering).
+- Visual question answering en imagenes medicas: responde preguntas sobre radiografias, fotografias clinicas u otras imagenes proporcionadas junto con texto.
+- Calibracion de respuestas: el ajuste incorpora tecnicas de dualread y GRPO orientadas a mejorar la calibracion (es decir, la coherencia entre la confianza y la correccion de la respuesta).
+- Razonamiento multimodal en un unico turno: procesa imagen y texto como entrada y genera una respuesta textual.
+- Generacion de texto en ingles.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo de razonamiento extendido ni capacidades de audio.
 
 ## Casos de uso
 
-- Triaje asistido de imágenes clínicas: el modelo puede recibir una radiografía o una imagen dermatológica y responder preguntas estructuradas sobre hallazgos, ayudando a priorizar casos en un flujo de revisión humana. Su ajuste en calibración es útil aquí porque permite umbralizar la confianza de la respuesta.
-- Segunda lectura automatizada (dual-read): el enfoque DualRead encaja con escenarios de doble lectura en radiología, donde se contrastan dos interpretaciones para detectar discrepancias antes de la revisión del especialista.
-- Generación de informes preliminares: a partir de una imagen y una plantilla de preguntas, el modelo produce descripciones preliminares que el clínico revisa y edita, reduciendo tiempo de documentación.
-- Formación médica y simulación: preguntas y respuestas sobre imágenes de atlas médicos para estudiantes, con la ventaja de que el modelo está ajustado para no sobreconfiar en respuestas inciertas.
-- Investigación en VQA médica: como baseline especializado para comparar técnicas de calibración y RL (GRPO) frente a MedGemma base en benchmarks de VQA clínica.
-- Control de calidad de datasets: usar el modelo para etiquetar o filtrar pares imagen-pregunta-respuesta en la construcción de conjuntos de datos médicos, aprovechando su calibración para descartar casos de baja confianza.
-- Integración en pipelines de revisión con abstención: gracias a la calibración, el modelo puede configurarse para abstenerse cuando la confianza es baja y derivar el caso a un humano, un patrón habitual en despliegues clínicos regulados.
+- Apoyo a la lectura de radiografias: el modelo puede recibir una radiografia y una pregunta abierta o cerrada del radiologo y devolver una respuesta textual, util como segunda opinion o herramienta de triaje preliminar.
+- Formacion medica interactiva: permite a estudiantes de medicina plantear preguntas sobre casos con imagenes y obtener explicaciones textuales en ingles, aprovechando el ajuste especifico en VQA medica.
+- Sistemas de ayuda al diagnostico en entornos de investigacion: puede integrarse en pipelines de evaluacion de modelos y analisis de errores gracias a su enfoque en calibracion.
+- Generacion de informes preliminares a partir de imagenes: el modelo puede servir de base para un sistema que redacte descripciones estructuradas de hallazgos visuales, sujeto a validacion clinica.
+- Evaluacion de la incertidumbre en VQA medica: las etiquetas de calibracion y dualread apuntan a escenarios donde es importante que el modelo no sobreconfie en respuestas erroneas, por ejemplo, en sistemas de alerta.
+- Prototipado de asistentes clinicos con imagenes: como fine-tune abierto sobre MedGemma, permite experimentar y comparar con el modelo base en tareas de VQA sin reentrenar desde cero.
+- Investigacion en aprendizaje por refuerzo aplicado a dominios medicos: el uso de GRPO en un modelo multimodal de 4B puede servir como referencia metodologica reproduciendo el ajuste con otros datasets.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 4B parámetros en safetensors (repo de 29.9 GB, lo que sugiere pesos en precisión alta y posiblemente múltiples checkpoints o estados del optimizador), la inferencia en bf16 requiere aproximadamente 8-10 GB de VRAM, más el coste del codificador de visión y del KV cache.
-- GPU recomendadas: A100 40GB, H100 80GB o L40S para despliegue en producción con lotes; RTX 4090 (24 GB) para inferencia en bf16 con margen.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en bf16; en GPUs de 16 GB (RTX 4080, A4000) sería necesario cuantizar a 8 bits o 4 bits, aunque no se listan cuantizaciones oficiales en el repo.
-- Opciones de despliegue: vLLM, TGI o transformers para servidor; llama.cpp/Ollama solo si se generan cuantizaciones GGUF (no disponibles en el repo). El pipeline es visual-question-answering, por lo que el servidor debe soportar entrada multimodal.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo tiene aproximadamente 4.000 millones de parametros; en precision 16 bits (fp16/bf16) los pesos ocupan unos 8-8,5 GB, mas la sobrecarga del codificador visual y del cache de activaciones. En cuantizacion de 8 bits se estiman unos 4-5 GB; en 4 bits, unos 2,5-3,5 GB. Estas cifras son estimaciones tecnicas, ya que no se publican requisitos oficiales.
+- GPU recomendadas: A100, H100, L40S y GPU con 16-24 GB de VRAM o mas para fp16. El modelo puede ejecutarse en RTX 4090, RTX 3090 y GPU consumer con 24 GB para precision completa en 16 bits; en consumer con 8-12 GB se necesitaria cuantizacion.
+- Cabe en consumer GPU: si, con cuantizacion en GPU de 8-12 GB y en 16 bits en GPU de 24 GB.
+- Opciones de despliegue: Transformers (requiere aceptar la licencia y la condicion de acceso restringido); vLLM, llama.cpp, Ollama y TGI solo si existen conversiones o soporte multimodal del modelo base MedGemma 1.5 4B; no se confirma en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DualRead-MedGemma-1.5-4B | 4B | No disponible | VQA médica + calibración | health-ai-developer-foundations (gated) | Hugging Face, acceso restringido |
-| google/medgemma-1.5-4b-it | 4B | No disponible | Multimodal médico general | Health AI Developer Foundations (gated) | Hugging Face, acceso restringido |
-| MedGemma 4B (versión base) | 4B | No disponible | Multimodal médico | Health AI Developer Foundations | Hugging Face |
-| Modelos VQA médicos genéricos (p. ej. LLaVA-Med) | 7B-13B | No disponible | VQA biomédica | Varía (MIT/Apache en algunos) | Hugging Face |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Acceso | Rendimiento |
+|---|---|---|---|---|---|---|
+| DualRead-MedGemma-1.5-4B | ~4B | No disponible | VQA medica, calibracion | Health AI Developer Foundations | Gated | No disponible |
+| google/medgemma-1.5-4b-it (modelo base) | ~4B | No disponible | Multimodal medico general | Health AI Developer Foundations | Gated | No disponible |
+| Otros fine-tunes de MedGemma | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a la familia MedGemma porque no se dispone de datos de benchmarks del modelo ajustado ni de sus competidores directos en la información proporcionada. La principal diferencia frente a MedGemma base es el ajuste con GRPO, DualRead y calibración, orientado a reducir sobreconfianza; frente a LLaVA-Med, el modelo es más pequeño (4B) pero con licencia más restrictiva.
+La unica comparacion directa con informacion factual es con el modelo base google/medgemma-1.5-4b-it, del que hereda arquitectura, tamano y licencia. No se dispone de datos para comparar metricas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: hereda los sesgos de los datos de entrenamiento de MedGemma, que no se detallan en la información disponible; en dominio médico esto puede traducirse en sesgos demográficos o de tipo de imagen.
-- Riesgo de alucinación: presente como en cualquier modelo generativo; el ajuste en calibración busca mitigarlo, pero no se han publicado métricas que lo cuantifiquen.
-- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto no está documentada.
-- Restricciones de licencia: licencia health-ai-developer-foundations con acceso gated; el uso comercial y clínico está sujeto a los términos de Google para Health AI Developer Foundations, que deben revisarse antes de cualquier despliegue.
-- Caveat para producción: el modelo no debe usarse como dispositivo médico ni para diagnóstico autónomo sin validación regulatoria; es un modelo de investigación con 0 descargas y sin validación comunitaria.
-- El repo ocupa 29.9 GB para un modelo de 4B, lo que sugiere artefactos adicionales (checkpoints, estados de entrenamiento) y no solo pesos de inferencia; conviene revisar qué ficheros son necesarios.
-- No se dispone de información sobre tool calling, agentes ni modo de razonamiento explícito, por lo que no debe asumirse su soporte.
+- No es un dispositivo medico ni debe utilizarse como unico medio de diagnostico o decision clinica; cualquier uso en produccion requiere validacion clinica y regulacion aplicable.
+- Riesgo de alucinacion: como todo modelo multimodal de este tamano, puede generar hallazgos inexistentes o descripciones erroneas de imagenes, especialmente con imagenes fuera de distribucion.
+- Sesgos conocidos: no documentados; el modelo base MedGemma puede heredar sesgos de datos medicos y de idioma.
+- Limitacion de idioma: solo se declara ingles; no hay soporte documentado de castellano.
+- Longitud de contexto no disponible, lo que limita el diseno de aplicaciones con conversaciones o informes extensos.
+- Licencia Health AI Developer Foundations: acceso restringido y uso sujeto a condiciones de aceptacion; revisar restricciones especificas para uso comercial, despliegue sanitario y transferencia a terceros antes de adoptarlo.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de consulta, sin comunidad ni mantenimiento verificable; el autor (loliiipop) no presenta informacion de afiliacion en los datos disponibles.
+- No se publican datos de entrenamiento, evaluacion ni evaluaciones de seguridad, lo que dificulta juzgar la calidad y reproducibilidad del fine-tune.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loliiipop/DualRead-MedGemma-1.5-4B
+- Modelo en Hugging Face: https://huggingface.co/loliiipop/DualRead-MedGemma-1.5-4B
 - Modelo base: https://huggingface.co/google/medgemma-1.5-4b-it
-- Licencia Health AI Developer Foundations: no disponible en la información proporcionada
-- Paper, blog o demo del ajuste DualRead: no disponible en la información proporcionada
+- Etiquetas de licencia Health AI Developer Foundations: no disponibles en forma de enlace en la informacion proporcionada.

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Einstein-v6.1-LLama3-8B-Instruct-Ties-GGUF",
+  "slug": "mradermacher-einstein-v6-1-llama3-8b-instruct-ties-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Einstein-v6.1-LLama3-8B-Instruct-Ties-GGUF",
+  "created_at": "2025-01-04T06:40:37.000Z",
+  "updated_at": "2026-12-26T08:56:44.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:Weyaxi/Einstein-v6.1-LLama3-8B-Instruct-Ties",
+    "base_model:quantized:Weyaxi/Einstein-v6.1-LLama3-8B-Instruct-Ties",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 394,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820230784,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "Weyaxi/Einstein-v6.1-LLama3-8B-Instruct-Ties",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,108 +2,114 @@
 
 ## Resumen
 
-`csv-header-detector-xl` es un modelo de clasificación tabular desarrollado por lovetech-ai que determina si la primera fila de un fichero CSV contiene cabeceras (nombres de columna) o datos, y realiza inferencia de esquema asociada. Es el miembro de mayor precisión de la familia `csv-header-detector-*`, pensado para pipelines de ingesta de datos en servidor o GPU donde priman la exactitud absoluta y la calibración.
+`lovetech-ai/csv-header-detector-xl` es un modelo de clasificación tabular especializado en detectar si la primera fila de un CSV es una cabecera y en inferir el esquema de tablas. Lo desarrolla el usuario lovetech-ai y se publica bajo licencia Apache 2.0 con pesos en formato ONNX (FP32 e INT8) más un artefacto auxiliar de proyección PCA.
 
-Técnicamente combina representaciones contextuales de celda multilingües mediante `intfloat/multilingual-e5-large` (1024 dimensiones, proyectadas a 384 con una matriz PCA entrenada) con una cabeza ONNX 2D Axial-Relational calibrada (7,92 MB en INT8 por defecto, 29,63 MB en FP32). El resultado es un detector con 99,69 % de precisión en su suite de estrés de 33 idiomas, 99,40 % en escrituras no latinas y 99,02 % en tablas reales all-string de WikiTableQuestions en régimen zero-shot.
+El modelo combina representaciones contextuales de celdas obtenidas con `intfloat/multilingual-e5-large` (proyectadas de 1024 a 384 dimensiones mediante `pca_384.npz`) con una cabeza ONNX 2D denominada Axial-Relational, calibrada para clasificación tabular. La propuesta resuelve un problema clásico de ingesta de datos: decidir automáticamente si un fichero delimitado tiene cabecera y qué estructura tiene, en tablas multilingües y con esquemas no vistos durante el entrenamiento.
 
-Su relevancia radica en cubrir un problema clásico y mal resuelto de la ingesta de datos (detección de cabeceras en CSV heterogéneos, multilingües y con esquemas no vistos) con una calibración muy ajustada (ECE de 0,0011) y cobertura de 23 idiomas, bajo licencia Apache 2.0.
+Es relevante porque declara métricas altas en condiciones estrictamente zero-shot: 99,69 % de exactitud en su suite de estrés de 33 idiomas (99,93 % pairwise, ECE 0,0011) y 99,02 % en el subconjunto All-String de WikiTableQuestions. El repositorio ocupa 0,0 GB según Hugging Face y la model card indica un tamaño conjunto de aproximadamente 570 MB contando el encoder contextual. El modelo tiene 12 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza 2D Axial-Relational ONNX sobre representaciones contextuales de `intfloat/multilingual-e5-large` + proyección PCA 1024→384 |
-| Parámetros totales | No disponible (el repo pesa 0,0 GB y la cabeza ONNX ocupa 7,92 MB INT8 / 29,63 MB FP32; el encoder E5-large se carga aparte) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Encoder contextual multilingüe (`intfloat/multilingual-e5-large`) con proyección PCA 1024→384 + cabeza ONNX 2D Axial-Relational |
+| Parametros totales | No disponible (la model card no declara recuento de parámetros; indica ~570 MB de artefactos conjuntos) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 calibrado (por defecto) y FP32 |
+| Tipos de cuantizacion | FP32 (`model_fp32.onnx`, 29,63 MB) e INT8 (`model_int8.onnx`, 7,92 MB) de la cabeza; el encoder se ejecuta en BF16 en CUDA, MPS o CPU |
 | Idiomas soportados | Multilingüe: en, de, fr, es, pt, it, nl, sv, pl, tr, hu, ru, uk, bg, el, ar, he, hi, th, zh, ja, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model_int8.onnx`, `model_fp32.onnx`), matriz PCA en `pca_384.npz`, script `predictor.py` |
+| Formato de pesos | ONNX (`model_fp32.onnx`, `model_int8.onnx`) + `pca_384.npz` + `predictor.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer monolítico: es un pipeline de dos etapas. Primero, cada celda del CSV se codifica con `intfloat/multilingual-e5-large` (encoder multilingüe de 1024 dimensiones) y se proyecta a 384 dimensiones mediante una matriz PCA entrenada, incluida en el repositorio como `pca_384.npz` (1,50 MB). Después, esas representaciones se organizan en una rejilla 2D (filas × columnas) y se procesan con una cabeza Axial-Relational en ONNX que aplica atención axial sobre filas y columnas para capturar dependencias tanto horizontales como verticales dentro de la tabla.
+La arquitectura es un pipeline en dos etapas. Primero, cada celda de la tabla se codifica con el encoder multilingüe `intfloat/multilingual-e5-large`, que se ejecuta automáticamente en CUDA BF16, MPS o CPU. Después, las representaciones de 1024 dimensiones se reducen a 384 mediante la matriz PCA entrenada `pca_384.npz` (1,50 MB). Sobre esas representaciones actúa una cabeza de clasificación ONNX 2D Axial-Relational calibrada, con dos variantes: FP32 (29,63 MB, selección automática en GPU vía `CUDAExecutionProvider`, ROCm, DirectML o CoreML) e INT8 (7,92 MB, selección automática en CPU). La extracción de características 2D se implementa en `predictor.py` (v3.0), con funciones `predict_rows` y `predict_rows_batch`.
 
-La cabeza se distribuye en dos precisiones: `model_int8.onnx` (7,92 MB, calibrado, 9,75 ms en CPU de 1 hilo para una tabla 16×8) y `model_fp32.onnx` (29,63 MB, 16,68 ms en las mismas condiciones). El encoder E5-large se carga automáticamente vía `transformers` en GPU BF16 o CPU FP32. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO; sí se menciona una fase de calibración para el INT8 y una suite de estrés de 33 idiomas con 90.174 vistas.
+La model card no detalla el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO. Sí menciona que la cabeza está calibrada (ECE de 0,0011 en la suite de estrés) y que los benchmarks presentados son estrictamente held-out, sin contacto con entrenamiento, validación ni calibración. El autor también indica que el modelo pertenece a una familia de cuatro variantes (tiny, small, large y xl) que comparten el mismo esquema de despliegue ONNX en GPU y CPU.
 
 ## Capacidades
 
-- Detección binaria de cabecera en CSV: decide si la primera fila es cabecera o dato.
-- Inferencia de esquema (schema inference) asociada a la detección.
-- Clasificación tabular 2D con atención axial sobre filas y columnas, no solo por celda aislada.
-- Multilingüe real: 23 idiomas declarados, con evaluación específica en lenguas no vistas (`sv`, `hu`, `ko`, `th`) y escrituras no latinas (`bg`, `uk`, `he`, `ko`, `th`).
-- Manejo de tablas cortas (2–4 filas), anchas (64+ columnas), cabeceras numéricas (años, bins) y tablas all-string.
-- Calibración de probabilidades (ECE de 0,0011 en la suite principal), útil para umbrales y bandas de confianza.
-- Ejecución vía ONNX Runtime, con opción INT8 o FP32.
-- No se documentan tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Detección de cabecera en CSV: decide si la primera fila es cabecera o dato, incluyendo ficheros nativos sin cabecera.
+- Inferencia de esquema tabular: clasificación pairwise entre filas para determinar la estructura de la tabla.
+- Procesamiento multilingüe en 22 idiomas declarados, con soporte explícito de escrituras no latinas (búlgaro, ucraniano, hebreo, coreano, tailandés) y de idiomas no vistos durante el entrenamiento (sueco, húngaro, coreano, tailandés).
+- Manejo de tablas cortas (2–4 filas) y tablas anchas (64 o más columnas), con 100 % de exactitud declarada en el régimen ancho.
+- Cabeceras numéricas (años, bins, ejes numéricos) con 99,10 % de exactitud en el benchmark correspondiente.
+- Inferencia por lotes en GPU y CPU mediante ONNX Runtime, con selección automática de proveedor de ejecución.
+- Salida calibrada: la model card reporta ECE de 0,0011 en la suite de estrés y umbrales de cobertura (99,77 % de exactitud al 99,85 % de cobertura en la banda [0,35, 0,65]).
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso. Es un clasificador tabular.
 
 ## Casos de uso
 
-- Ingesta automatizada de datos en servidor: el modelo decide si la primera fila de cada CSV es cabecera antes de cargarlo en un data lake o warehouse, con 99,69 % de precisión en la suite de estrés de 33 idiomas y ECE de 0,0011 para fijar umbrales de confianza.
-- Pipelines ETL multilingües: al cubrir 23 idiomas y obtener 98,93 % en lenguas no vistas, es adecuado para ingesta de ficheros procedentes de mercados europeos, árabes y asiáticos sin reglas por idioma.
-- Validación de esquemas en sistemas de integración: con 99,33 % en cabeceras nunca vistas y 98,74 % en esquemas OOD reales, sirve para comprobar si un CSV entrante respeta el esquema esperado antes de procesarlo.
-- Limpieza de datos científicos y open data: con 100 % en Rdatasets (400/400) y 100 % en Pollock Wild (52/52), es apto para ingesta de repositorios académicos y portales de datos abiertos con ficheros heterogéneos y sin cabecera.
-- Procesamiento batch en GPU: al combinar E5-large en BF16 con una cabeza ONNX de 7,92 MB, encaja en procesos de servidor que ingieren miles de tablas por lote y priorizan exactitud sobre latencia.
-- Detección en tablas anchas y cortas: 100 % en tablas de 64+ columnas y 99,42 % en tablas de 2–4 filas, útil en exportaciones de sistemas empresariales con esquemas muy anchos o extractos mínimos.
-- Normalización previa a motores de consulta: al inferir cabeceras en tablas all-string (99,53 % en el slice All-String), permite generar nombres de columna antes de cargar en motores SQL o motores de búsqueda.
+- Ingesta automatizada de ficheros CSV en pipelines ETL: el modelo decide si la primera fila es cabecera antes de cargar los datos en un data warehouse, evitando que nombres de columna se traten como registros y que registros se traten como columnas.
+- Limpieza de datos abiertos multilingües: con 99,40 % de exactitud en escrituras no latinas y 98,93 % en idiomas no vistos, es adecuado para catalogar ficheros de portales open data de distintos países sin reglas específicas por idioma.
+- Detección de cabeceras numéricas en series temporales: para ficheros donde la cabecera son años o bins (99,10 % de exactitud declarada), un caso frecuente en datasets estadísticos y financieros.
+- Procesamiento de tablas científicas de Rdatasets: con 100 % de exactitud declarada en 400 vistas de 200 CSV científicos, sirve para normalizar repositorios de datos académicos antes de su análisis.
+- Enriquecimiento de catálogos de datos empresariales: con 98,74 % en dominios empresariales/SQL/open data con esquemas no vistos, permite inferir la estructura de tablas internas desconocidas antes de asignar metadatos.
+- Despliegue en servidores con GPU para ingesta por lotes: la cabeza FP32 procesa 0,74 ms por tabla en lotes sobre RTX 3090 y 6,20 ms para lotes 16×64, lo que permite procesar miles de tablas por segundo en pipelines de gran volumen.
+- Ejecución en CPU sin GPU: la variante INT8 tarda 9,75 ms por tabla 16×8 en un solo hilo de CPU, adecuada para servicios ligeros o entornos sin acelerador.
+- Clasificación de ficheros delimitados en herramientas de BI y notebooks: el artefacto `predictor.py` expone `predict_rows` y `predict_rows_batch` para integrarse en código Python sin dependencias de PyTorch en la cabeza.
 
 ## Benchmarks y rendimiento
 
-Todos los benchmarks son zero-shot estricto según la model card.
+Todos los resultados son zero-shot estrictamente held-out según la model card.
 
-| Benchmark | Vistas | Accuracy | Pairwise Acc | ECE |
+| Benchmark | Vistas | Exactitud | Pairwise | ECE |
 |---|---:|---:|---:|---:|
-| Phase 2 Stress Suite (33 idiomas) | 90.174 | 99,69 % | 99,93 % | 0,0011 |
+| Suite de estrés Phase 2 (33 idiomas) | 90.174 | 99,69 % | 99,93 % | 0,0011 |
 | All-String Test Slice | 52.641 | 99,53 % | — | — |
-| Unseen Headers Only | 31.003 | 99,33 % | — | — |
-| Numeric Headers | 7.570 | 99,10 % | — | — |
-| Short Tables (2–4 filas) | 32.438 | 99,42 % | — | — |
-| Wide Tables (64+ columnas) | 2.984 | 100,00 % | — | — |
-| Unseen Languages (`sv`, `hu`, `ko`, `th`) | 3.736 | 98,93 % | — | — |
-| Non-Latin Scripts (`bg`, `uk`, `he`, `ko`, `th`) | 4.686 | 99,40 % | — | — |
-| WTQ All-String (zero-shot real) | 2.442 | 99,02 % | 99,47 % | 0,0088 |
-| WTQ Full / Short (2–4 filas) | 4.216 | 98,39 % | 99,15 % / 98,67 % | 0,0148 |
+| Cabeceras no vistas | 31.003 | 99,33 % | — | — |
+| Cabeceras numéricas | 7.570 | 99,10 % | — | — |
+| Tablas cortas (2–4 filas) | 32.438 | 99,42 % | — | — |
+| Tablas anchas (64+ columnas) | 2.984 | 100,00 % | — | — |
+| Idiomas no vistos (sv, hu, ko, th) | 3.736 | 98,93 % | — | — |
+| Escrituras no latinas (bg, uk, he, ko, th) | 4.686 | 99,40 % | — | — |
+| WTQ All-String | 2.442 | 99,02 % | 99,47 % | 0,0088 |
+| WTQ Full / Short | 4.216 | 98,39 % | 99,15 % / 98,67 % | 0,0148 |
 | Pollock Wild | 52 | 100,00 % | 100,00 % | 0,0026 |
 | Rdatasets Full | 400 | 100,00 % | 100,00 % | 0,0018 |
 | Rdatasets All-String | 218 | 99,08 % | 100,00 % | 0,0099 |
 | Real Clean OOD (esquemas no vistos) | 3.004 | 98,74 % | 99,40 % | 0,0070 |
 | Real Clean All-String (esquemas no vistos) | 1.370 | 98,98 % | 99,85 % | 0,0067 |
 
-La model card reporta además mejoras de +10,36 % en lenguas no vistas y +11,35 % en escrituras no latinas frente a un baseline 1D DistilBERT (88,57 % y 88,05 % respectivamente).
+Comparación declarada en la model card: +10,36 % sobre un 1D DistilBERT (88,57 %) en idiomas no vistos y +11,35 % sobre el mismo baseline (88,05 %) en escrituras no latinas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica cifra exacta. El encoder `intfloat/multilingual-e5-large` se carga en GPU BF16 (o CPU FP32), y la cabeza ONNX ocupa 7,92 MB (INT8) o 29,63 MB (FP32). Como referencia, un encoder E5-large en BF16 suele requerir del orden de 1–2 GB de VRAM, aunque este dato no está confirmado en la información disponible.
-- GPU recomendadas: la model card indica "GPU / Server" y "GPU + ONNX" como entorno objetivo; no especifica modelos concretos (A100, H100, RTX 4090, etc.).
-- Consumer GPU: no se indica compatibilidad explícita; al ser un pipeline con encoder de ~560 M de parámetros más una cabeza pequeña, es plausible en GPUs de consumo con suficiente VRAM, pero no está confirmado.
-- Despliegue: ONNX Runtime para la cabeza, `transformers` para el encoder, y `predictor.py` como script autónomo de extremo a extremo (codificación de celdas + extracción de características 2D v3.0 + inferencia ONNX).
-- Latencia: 9,75 ms en CPU de 1 hilo para tabla 16×8 con INT8; 16,68 ms con FP32. No se publican cifras de throughput en GPU.
+- VRAM estimada: no disponible de forma explícita. La model card indica ~570 MB de artefactos conjuntos; la cabeza ONNX ocupa 29,63 MB en FP32 y 7,92 MB en INT8, y el encoder `intfloat/multilingual-e5-large` añade la mayor parte del consumo.
+- GPU recomendadas: la model card reporta latencias sobre RTX 3090 (0,74 ms/tabla en lotes 16×8 y 6,20 ms para 16×64). No especifica H100, A100 ni otras.
+- Cabe en GPU de consumo: sí, RTX 3090 está documentada; no se indican otras tarjetas de consumo.
+- Opciones de despliegue: ONNX Runtime con `CUDAExecutionProvider`, ROCm, DirectML o CoreML en GPU, y `CoreMLExecutionProvider`/CPU con la variante INT8; el encoder puede ejecutarse en CUDA BF16, MPS o CPU. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput: cabeza FP32 en RTX 3090 a 0,74 ms/tabla (lote 16×8); cabeza INT8 en CPU de un hilo a 9,75 ms/tabla (16×8); 16,68 ms en CPU de un hilo para FP32 en 16×8. La familia small alcanza ~4.100 tablas/s en GPU según la tabla comparativa del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño INT8 por defecto | CPU 1 hilo (16×8 / 16×64) | Runtime | Test Acc (Pairwise) | WTQ All-Str | Non-Latin | Enfoque |
-|---|---:|---:|---|---:|---:|---:|---|
-| `csv-header-detector-tiny` | 6,80 MB | 3,98 / 27,2 ms | CPU puro | 99,22 % (99,68 %) | 98,61 % | 95,86 % | Huella mínima, CLI, WASM, inglés/occidental |
-| `csv-header-detector-small` | 17,85 MB | 2,51 / 10,7 ms | CPU puro | 99,29 % (99,77 %) | 98,61 % | 97,65 % | Opción por defecto, más rápida y fuerte en tablas anchas |
-| `csv-header-detector-large` | 148,73 MB | 9,10 / 65,4 ms | CPU puro | 99,55 % (99,90 %) | 98,98 % | 99,00 % | Máxima precisión en CPU pura y cargas no latinas |
-| `csv-header-detector-xl` (este) | ~570 MB (repo) | GPU / servidor | GPU + ONNX | 99,69 % (99,93 %) | 99,02 % | 99,40 % | Techo de precisión para ingesta batch/servidor |
+| Modelo | Tamano INT8 / FP32 | Exactitud test (pairwise) | WTQ All-Str | No latino | Despliegue |
+|---|---:|---:|---:|---:|---|
+| `csv-header-detector-tiny` | 6,80 MB / 23,5 MB | 99,22 % (99,68 %) | 98,61 % | 95,86 % | GPU + CPU ONNX |
+| `csv-header-detector-small` | 17,85 MB / 63,3 MB | 99,29 % (99,77 %) | 98,61 % | 97,65 % | GPU + CPU ONNX |
+| `csv-header-detector-large` | 148,7 MB / 291,4 MB | 99,55 % (99,90 %) | 98,98 % | 99,00 % | GPU + CPU ONNX |
+| `csv-header-detector-xl` (este) | ~570 MB | 99,69 % (99,93 %) | 99,02 % | 99,40 % | GPU + CPU (PyTorch + ONNX) |
+| 1D DistilBERT (baseline del autor) | No disponible | 88,05 % (no latino) / 88,57 % (idiomas no vistos) | No disponible | 88,05 % | No disponible |
+
+Las tres variantes pequeñas de la familia están disponibles en Hugging Face y comparten licencia Apache 2.0. Todas ejecutan en GPU y CPU con pesos FP32 e INT8.
 
 ## Limitaciones y advertencias
 
-- La información disponible no detalla sesgos conocidos ni composición del dataset de entrenamiento, por lo que no se puede evaluar el sesgo por dominio o idioma más allá de las métricas publicadas.
-- El riesgo de alucinación no aplica en el sentido generativo (es un clasificador), pero sí existe riesgo de clasificación errónea en tablas con esquemas muy atípicos; la propia model card reporta un 98,74 % en OOD real y 98,39 % en WTQ Full/Short, es decir, hay errores residuales.
-- La cobertura de idiomas es amplia (23) pero no universal; lenguas fuera de esa lista no están evaluadas.
-- Requiere cargar `intfloat/multilingual-e5-large` vía `transformers`, lo que implica dependencia de PyTorch/Transformers además de ONNX Runtime; no es un despliegue puro de ONNX como las variantes `tiny`, `small` y `large`.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar las condiciones de la licencia del encoder base `intfloat/multilingual-e5-large` (no detalladas en la información disponible).
-- El repositorio figura con 0 descargas y 0 likes y tamaño 0,0 GB, lo que sugiere un modelo muy reciente o poco validado por la comunidad; conviene verificar la reproducibilidad de los benchmarks antes de adoptarlo en producción.
-- No se publican detalles sobre latencia en GPU ni sobre requisitos de memoria exactos, lo que dificulta dimensionar despliegues de servidor.
+- La model card no documenta sesgos por idioma, dominio o tipo de tabla más allá de las métricas agregadas.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos/negativos en la decisión de cabecera; las métricas declaradas no son del 100 % en tablas cortas, idiomas no vistos ni esquemas desconocidos (98,39 %–99,10 % en esos regímenes).
+- Longitud de contexto no declarada; el número máximo de filas o columnas procesables no está especificado en la información disponible.
+- El modelo depende de `intfloat/multilingual-e5-large`, cuyos términos y licencia deben verificarse por separado; el repo de `xl` declara Apache 2.0 pero la licencia del encoder aguas arriba no se detalla en la model card.
+- El repositorio de Hugging Face ocupa 0,0 GB, mientras la model card menciona ~570 MB de artefactos; conviene verificar los ficheros realmente publicados antes de asumir el tamaño.
+- Solo 12 descargas y 0 likes: no hay evidencia comunitaria de validación independiente de las métricas declaradas.
+- No es un modelo generativo ni soporta tool calling, agentes o razonamiento multi-paso; cualquier uso que requiera esas capacidades debe combinarse con otro modelo.
+- La model card está parcialmente truncada en la información proporcionada (la línea final sobre latencias de la cabeza ONNX queda cortada), por lo que algunos datos de rendimiento de la tabla de familia pueden estar incompletos.
+- Las métricas proceden únicamente del autor; no se han reproducido de forma independiente en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lovetech-ai/csv-header-detector-xl
-- `csv-header-detector-tiny`: https://huggingface.co/lovetech-ai/csv-header-detector-tiny
-- `csv-header-detector-small`: https://huggingface.co/lovetech-ai/csv-header-detector-small
-- `csv-header-detector-large`: https://huggingface.co/lovetech-ai/csv-header-detector-large
-- Encoder base: `intfloat/multilingual-e5-large` (referenciado en la model card; no se proporciona URL directa en la información disponible)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Variante tiny: https://huggingface.co/lovetech-ai/csv-header-detector-tiny
+- Variante small: https://huggingface.co/lovetech-ai/csv-header-detector-small
+- Variante large: https://huggingface.co/lovetech-ai/csv-header-detector-large
+- Encoder base: `intfloat/multilingual-e5-large` (referenciado en la model card, sin URL explícita en la información disponible)
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

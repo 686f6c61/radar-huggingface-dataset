@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Smaug-Qwen4-35B-A3B-Multilingual-Dial-i1-GGUF es una coleccion de cuantizaciones GGUF (con ficheros imatrix) del modelo abacusai/Smaug-Qwen4-35B-A3B-Multilingual-Dial, publicada por el usuario mradermacher. El modelo base es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de la familia Qwen4, con 35B parametros totales y 3B parametros activos (segun la nomenclatura "35B-A3B"), afinado por Abacus.AI con el objetivo declarado de corregir la confusion de idiomas ("language-confusion") en entornos multilingues y conversacionales ("Dial").
+Smaug-Qwen4-35B-A3B-Multilingual-Dial-i1-GGUF es una coleccion de cuantizaciones GGUF (con metodo imatrix) del modelo abacusai/Smaug-Qwen4-35B-A3B-Multilingual-Dial, publicada por mradermacher. El modelo base es un MoE de la familia Qwen4 afinado por Abacus.AI con un enfoque especifico: corregir la confusion de idiomas en conversaciones multilingues (etiquetas language-confusion y multilingual-fix) y anadir capacidades de vision. La nomenclatura 35B-A3B indica 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token.
 
-La relevancia de esta publicacion es practica: ofrece versiones cuantizadas de baja precision (desde Q2_K hasta Q6_K, incluyendo variantes IQ) que permiten ejecutar un MoE de 35B parametros en hardware de consumo, aprovechando que solo se activan 3B parametros por token. El repositorio incluye tambien un fichero imatrix (0,5 GB) para generar cuantizaciones propias y, segun la model card, el modelo base es multimodal (vision), aunque los ficheros mmproj se distribuyen en el repositorio estatico separado.
+El modelo resuelve un problema concreto y frecuente en modelos MoE multilingues: la mezcla involuntaria de idiomas en respuestas largas o conversaciones multi-turno. Los tags del repositorio indican soporte para cinco idiomas (ingles, aleman, japones, polaco y ruso) y una variante "Dial" orientada a dialogo. La relevancia actual radica en que permite ejecutar un modelo MoE de 35B en hardware de consumo gracias a los 3B parametros activos, con cuantizaciones desde 20,1 GB (IQ1_S) hasta 40,8 GB (Q5_K_S).
 
-Los metadatos del Hub indican 56.376.690.560 parametros de pesos completos, un tamano de repositorio de 89,3 GB y licencia Apache 2.0. Los idiomas declarados son ingles, aleman, japones, polaco y ruso. El modelo fue creado el 23 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+El repositorio lo forman exclusivamente los ficheros GGUF y el fichero imatrix; los pesos originales en safetensors residen en el repositorio del modelo base. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en Qwen4 (segun tags: qwen4, moe); detalles de capas y atencion no disponibles |
-| Parametros totales | 35B (nomenclatura del modelo); 56.376.690.560 parametros de pesos completos segun metadatos del Hub |
-| Parametros activos | 3B (segun nomenclatura "A3B") |
+| Arquitectura | MoE transformer (familia Qwen4), con modulo de vision |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B |
+| Parametros activos | ~3.000 millones (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (variantes i1/imatrix) |
-| Idiomas soportados | Ingles (en), aleman (de), japones (ja), polaco (pl), ruso (ru) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S; versiones estaticas en repositorio aparte |
+| Idiomas soportados | en, de, ja, pl, ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); modelo base en formato transformers |
+| Formato de pesos | GGUF (imatrix/i1); pesos originales en safetensors en el modelo base |
+
+Tamano del repositorio: 687,6 GB. Descargas: 4.026. Likes: 0.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts de la familia Qwen4, con 35B parametros totales y 3B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso de tamano equivalente. Los tags del repositorio indican capacidades de vision ("vision"), aunque la model card no detalla el codificador visual ni la resolucion de imagen soportada. El afinado realizado por Abacus.AI se orienta a dos problemas concretos: la confusion de idiomas en modelos multilingues ("language-confusion", "multilingual-fix") y el uso conversacional ("dial", "conversational").
+El modelo base es un Mixture-of-Experts de la familia Qwen4 con 35B parametros totales y ~3B activos. Los tags indican que es un modelo con vision (mmproj), por lo que el modelo base incorpora un codificador visual; en este repositorio los ficheros mmproj, si existen, se distribuyen en el repositorio de cuantizaciones estaticas. El ajuste realizado por Abacus.AI se orienta a corregir la confusion de idiomas en dialogo multilingue, presumiblemente mediante datos de conversacion multilingue, aunque la composicion exacta del dataset de entrenamiento, el numero de tokens y el uso de RLHF/DPO no estan disponibles en la informacion proporcionada.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La cuantizacion ha sido realizada por mradermacher con metodo i1 (imatrix ponderada), lo que segun la model card suele ofrecer mejor calidad que cuantizaciones estaticas de tamano similar.
+Las cuantizaciones de este repositorio emplean el metodo imatrix de mradermacher (sufijo i1), que calcula una matriz de importancia a partir de datos de calibracion: el fichero imatrix.gguf de 0,5 GB se incluye para quien quiera generar sus propias cuantizaciones. Segun las notas del autor, IQ3_S supera a Q3_K*, e IQ4_XS/IQ4_NL son preferibles a cuantizaciones de tamano similar sin formato IQ.
 
 ## Capacidades
 
-- Generacion de texto conversacional en cinco idiomas (en, de, ja, pl, ru), con un afinado especifico para mitigar la mezcla de idiomas en respuestas multilingues.
-- Razonamiento y generacion de codigo: capacidades inferidas de la familia Qwen4, no verificadas en la informacion disponible.
-- Capacidades de vision: el modelo esta etiquetado como modelo de vision; los ficheros mmproj necesarios para el proyector multimodal se encuentran en el repositorio estatico (Smaug-Qwen4-35B-A3B-Multilingual-Dial-GGUF).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: declaradas para en, de, ja, pl y ru; el castellano no figura entre los idiomas soportados.
-- Modo de razonamiento extendido ("thinking"): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, aleman, japones, polaco y ruso.
+- Mitigacion de confusion de idiomas entre turnos (objetivo declarado del ajuste).
+- Capacidades de vision segun los tags del modelo base (requiere fichero mmproj del repositorio estatico).
+- Conversacion multi-turno (tag conversational).
+- Compatible con endpoints (endpoints_compatible).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking o razonamiento explicito: no disponible.
+- Generacion de codigo y matematicas: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue en Europa del Este y Asia: el afinado "Multilingual-Dial" reduce la confusion de idiomas, por lo que el modelo es adecuado para conversaciones multi-turno en aleman, polaco, ruso y japones sin que las respuestas deriven a otro idioma. La ventana de contexto no esta documentada, por lo que habria que validarla antes de desplegar.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (35,3 GB) e IQ3_M (28,2 GB) permiten ejecutar el MoE en una GPU de 48 GB o en configuraciones multi-GPU de consumo, aprovechando que solo se activan 3B parametros por token para obtener un throughput alto.
-- Traduccion y localizacion asistida: el modelo puede usarse para traducir contenido entre los cinco idiomas soportados y el ingles, con especial utilidad en pares de idiomas poco cubiertos como polaco-ruso o aleman-japones.
-- Procesamiento de documentos con imagenes: al ser un modelo de vision (con mmproj del repositorio estatico), puede emplearse para extraer informacion de capturas, formularios o documentos escaneados en los idiomas soportados.
-- Generacion de codigo en pipelines internos: si se confirman las capacidades de codigo de la familia Qwen4, el modelo puede integrarse en asistentes de desarrollo para autocompletado y revision de codigo en equipos multilingues.
-- Prototipado de agentes conversacionales: el formato GGUF es compatible con llama.cpp y Ollama, lo que facilita pruebas locales de asistentes conversacionales antes de pasar a un despliegue en servidor con vLLM o TGI (si el modelo base lo soporta).
-- Investigacion sobre confusion de idiomas: el modelo sirve como referencia para estudiar tecnicas de mitigacion de mezcla de idiomas en MoE multilingues, comparando su comportamiento con el modelo base sin afinar.
+- Atencion al cliente multilingue en Europa del Este y Japon: el modelo esta afinado especificamente para evitar mezclas de idiomas en respuestas largas, lo que lo hace adecuado para soporte en ruso, polaco, aleman, ingles y japones desde una unica instancia.
+- Despliegue en servidores con GPU de una sola tarjeta: al tener ~3B parametros activos, la cuantizacion i1-Q4_K_M (36,7 GB) permite inferencia con latencia propia de un modelo mucho menor en una A6000/RTX 6000 Ada (48 GB) o en dos RTX 4090.
+- Ejecucion local en estaciones de trabajo con GGUF: con i1-Q2_K o IQ3_M (25-28 GB) cabe en una RTX 4090 de 24 GB ajustando capas en CPU, o en Mac con 32-64 GB de memoria unificada via llama.cpp/Ollama.
+- Chat de vision para documentacion tecnica: los modelos Qwen4 con vision permiten integrar imagenes (capturas, diagramas) mediante el mmproj del repositorio estatico en pipelines de soporte interno.
+- Ajuste fino posterior sobre GGUF: el fichero imatrix incluido permite regenerar cuantizaciones con calibracion propia para dominios especificos (por ejemplo, terminos legales en polaco o japones).
+- Prototipado de agentes conversacionales en investigacion: el tamano activo reducido hace viable experimentar con varios checkpoints en una misma maquina, comparando confusion de idiomas con cuantizaciones Q4_K_M frente a Q5_K_S.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun tamano de fichero GGUF):
-  - i1-Q2_K: 25,7 GB
-  - i1-IQ3_M: 28,2 GB
-  - i1-Q4_K_S: 35,3 GB (recomendada por el autor como optima en relacion tamano/velocidad/calidad)
-  - Otras cuantizaciones del listado (IQ2, Q3, Q4_K_M, Q5, Q6_K) no tienen tamano publicado en la model card; el repositorio completo ocupa 89,3 GB.
-- GPU recomendadas: no disponibles de forma explicita. Por tamano de pesos, las cuantizaciones Q2/Q3 caben en una GPU de 32-48 GB (A6000, L40S, A100 40GB); las Q4_K_S requieren al menos 48 GB (A6000, L40S, A100 80GB, H100) o reparto entre dos GPU de 24 GB.
-- GPU de consumo: las cuantizaciones Q2_K (25,7 GB) e IQ3_M (28,2 GB) pueden caber en una RTX 4090 de 24 GB solo con offload parcial de capas a CPU; no caben completas en 24 GB. En configuracion dual-GPU (2x RTX 4090) caben las Q4_K_S.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el modelo base (transformers) puede servirse con vLLM o TGI si la arquitectura Qwen4 MoE esta soportada por esas herramientas (no confirmado en la informacion disponible).
-- Latencia y throughput estimados: no disponibles. Al ser MoE con 3B parametros activos, el throughput por token deberia ser sustancialmente mayor que el de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada en inferencia (segue el tamano del GGUF mas overhead de contexto KV): 20-22 GB para IQ1/IQ2, 25-31 GB para Q2_K/IQ3, 32-37 GB para IQ4_XS/Q4_K_M, 41 GB para Q5_K_S.
+- Para el uso recomendado (i1-Q4_K_M, 36,7 GB), GPU recomendadas: A100 40/80 GB, H100, RTX 6000 Ada 48 GB, L40S; en dos RTX 4090 de 24 GB es viable con tensor parallelism (vLLM no soporta GGUF de forma estandar, requeriria conversiones).
+- Consumer GPU: cabe en una sola RTX 4090 (24 GB) solo con cuantizaciones Q2/IQ2 o IQ3_XXS, con calidad degradada; es mejor opcion en Mac con 32 GB o mas de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio (formato GGUF); TGI y vLLM requieren pesos safetensors del modelo base; los ficheros mmproj estan en el repositorio estatico para uso multimodal.
+- Latencia y throughput: no disponibles. La arquitectura MoE (3B activos) apunta a throughput alto por token generado, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de contexto del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Las alternativas de la misma categoria (MoE de ~30-35B totales con ~3B activos, multilingues, licencia permisiva) no estan identificadas en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Smaug-Qwen4-35B-A3B-Multilingual-Dial (i1-GGUF) | ~35B totales / ~3B activos | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF en HF; base en abacusai |
+| Smaug-Qwen4-35B-A3B-Multilingual-Dial-GGUF (estatico) | ~35B / ~3B activos | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF estatico + mmproj en HF |
+| Qwen4 base (familia) | variedad de tamanos | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Otros MoE ~35B (no identificados en la informacion) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato disponible |
-|---|---|---|---|---|
-| Smaug-Qwen4-35B-A3B-Multilingual-Dial (i1-GGUF) | 35B / 3B | no disponible | Apache 2.0 | GGUF (i1/imatrix) y transformers (base) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No hay mas modelos comparables identificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible. Al estar afinado sobre datos multilingues de cinco idiomas, es previsible un sesgo hacia el ingles y los idiomas europeos/asiaticos cubiertos, con menor calidad en otros.
-- Riesgo de alucinacion: no cuantificado; no hay benchmarks ni evaluaciones publicadas.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada. El castellano no figura entre los idiomas declarados (en, de, ja, pl, ru), por lo que su uso en espanol no esta garantizado y podria degradar la calidad o provocar mezcla de idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; conviene verificar que la licencia del modelo base (abacusai/Smaug-Qwen4-35B-A3B-Multilingual-Dial) sea compatible, ya que el repositorio declara Apache 2.0 pero no se detalla la licencia del afinado original.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, sin validacion comunitaria; los ficheros mmproj para vision estan en un repositorio separado (el estatico), por lo que un despliegue multimodal requiere descargar ambos; las cuantizaciones de baja precision (Q2, IQ2) degradan la calidad y el autor recomienda IQ3_XXS sobre Q2_K; no hay datos de latencia ni de soporte en vLLM/TGI para la arquitectura Qwen4 MoE.
-- La model card no documenta el pipeline de inferencia ni la plantilla de chat, lo que puede requerir consultar la model card del modelo base.
+- Las cuantizaciones IQ1/Q2/IQ3 tienen calidad notablemente inferior; el propio autor las etiqueta como "for the desperate" (IQ1) o "very low quality" (Q2_K_S). Para produccion, i1-Q4_K_M o superior.
+- El modelo base no publica benchmarks ni evaluaciones de alucinacion en la informacion disponible; debe validarse en el dominio de uso antes de produccion.
+- La confusion de idiomas se mitiga pero no se garantiza eliminada; los cinco idiomas soportados (en, de, ja, pl, ru) no incluyen el espanol, por lo que el rendimiento en castellano es desconocido.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base de Abacus.AI por si anaden restricciones adicionales no reflejadas en los metadatos.
+- El repositorio ocupa 687,6 GB; la descarga selectiva de un unico fichero es obligatoria.
+- Las capacidades de vision requieren descargar el mmproj del repositorio estatico, no del i1-GGUF.
+- No hay informacion sobre tool calling, modo thinking ni longitud de contexto; no asumir estas capacidades en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones i1/imatrix): https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Multilingual-Dial-i1-GGUF
-- Repositorio de cuantizaciones estaticas (incluye mmproj para vision): https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Multilingual-Dial-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Multilingual-Dial-i1-GGUF
+- Repositorio GGUF estatico (incluye mmproj): https://huggingface.co/mradermacher/Smaug-Qwen4-35B-A3B-Multilingual-Dial-GGUF
 - Modelo base: https://huggingface.co/abacusai/Smaug-Qwen4-35B-A3B-Multilingual-Dial
-- Pagina de descargas del autor: https://hf.tst.eu/model#Smaug-Qwen4-35B-A3B-Multilingual-Dial-i1-GGUF
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Pagina de vista general del autor: https://hf.tst.eu/model#Smaug-Qwen4-35B-A3B-Multilingual-Dial-i1-GGUF

@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-27B es un modelo de lenguaje causal denso de 27.000 millones de parametros desarrollado por el equipo Qwen (Alibaba), presentado como la generacion mas capaz de la familia open-model Qwen hasta la fecha. Se construye sobre la base arquitectonica de Qwen3.5 y anade mejoras en programacion, trabajo profesional, investigacion y tareas agenticas de largo horizonte. Es un modelo nativo de vision-lenguaje (comprende imagenes y videos) con control flexible del modo de razonamiento.
+Qwen3.8-27B-GGUF-Text-Only-MTP es una cuantizacion en formato GGUF, generada por el usuario fermentedDairy, del modelo Qwen3.8-27B publicado por Qwen. Se trata de una variante "text only" derivada de la cuantizacion de unsloth (unsloth/Qwen3.8-27B-GGUF), pensada para ejecutar el modelo en local con motores compatibles con GGUF (llama.cpp, Ollama, y variantes). El repositorio emplea etiquetas de tipo "imatrix" y "MTP" en la nomenclatura, lo que sugiere cuantizacion guiada por matriz de importancia y, presumiblemente, soporte de decodificacion multi-token especulativa, aunque el autor no detalla su funcionamiento en la model card.
 
-La ficha que nos ocupa, `fermentedDairy/Qwen3.8-27B-GGUF-Text-Only-MTP`, es una cuantizacion GGUF derivada del modelo base `Qwen/Qwen3.8-27B`, publicada por un tercero (fermentedDairy) usando la metodologia de cuantizacion dinamica de Unsloth (Dynamic 3.1) con ficheros imatrix. La variante es "Text-Only" (se descarta la parte de vision) y conserva el cabezal MTP (Multi-Token Prediction) entrenado en el modelo original, lo que permite decodificacion especulativa.
+El modelo base cuenta con 27.320.697.856 parametros (unos 27,3 mil millones), lo que lo situa en la categoria de 27B, un rango adecuado para despliegue local en GPUs de consumo de gama alta con cuantizaciones de 4 bits y en GPUs profesionales para cuantizaciones de mayor calidad. La licencia Apache 2.0 es permisiva para uso comercial.
 
-Su relevancia actual radica en que ofrece un modelo de 27B con ventana de contexto nativa de 262.144 tokens (extensible hasta 1.000.000), arquitectura hibrida con atencion lineal (Gated DeltaNet) y atencion completa (Gated Attention), y un formato GGUF optimizado para ejecucion local en GPU de consumo y servidores con llama.cpp/Ollama.
+La relevancia actual radica en que las cuantizaciones GGUF permiten ejecutar modelos de 27B en hardware modesto sin depender de la nube, manteniendo un equilibrio entre calidad y consumo de memoria. No obstante, la informacion publicada sobre esta variante es limitada: el autor no aporta detalles sobre arquitectura, contexto, idiomas ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal hibrido: 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), con MTP |
-| Parametros totales | 27.320.697.856 (27B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
-| Tipos de cuantizacion | GGUF (Dynamic 3.1 de Unsloth, con imatrix); niveles concretos no disponibles en la informacion |
+| Arquitectura | Transformer (familia Qwen3.8, no detallada en la informacion disponible) |
+| Parametros totales | 27.320.697.856 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con etiqueta "imatrix"; niveles concretos no detallados |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 480,4 GB con multiples ficheros) |
-
-Otros datos tecnicos del modelo base: dimension oculta 5120, 64 capas, embedding de tokens 248.320 (padded), FFN con dimension intermedia 17.408, Gated DeltaNet con 48 cabezas lineales para V y 16 para QK (dimension 128), Gated Attention con 24 cabezas Q y 4 KV (dimension 256, RoPE 64).
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Qwen3.8-27B emplea una arquitectura hibrida que combina capas de atencion lineal (Gated DeltaNet) con capas de atencion completa (Gated Attention) en un patron de 3:1 repetido 16 veces. Esta disposicion reduce el coste computacional en contextos largos manteniendo la capacidad de recuperacion de informacion de la atencion estandar. Incluye un cabezal MTP (Multi-Token Prediction) entrenado con multiples pasos, que habilita decodificacion especulativa y mejora el throughput de generacion.
+La informacion disponible no describe la arquitectura interna del modelo base mas alla de su identificacion como modelo de la familia Qwen3.8 con 27,3 mil millones de parametros. Se desconoce si emplea atencion estandar, atencion lineal, mezcla de expertos (MoE) o algun mecanismo hibrido, ya que la model card de esta variante solo indica que es una "Text only variant" de la cuantizacion de unsloth, sin especificar parametros activos, numero de capas ni dimensiones de atencion.
 
-El modelo pasa por fases de pre-entrenamiento y post-entrenamiento (la model card no detalla numero de tokens, composicion del dataset ni si se uso RLHF o DPO). Dispone de un codificador de vision nativo para imagenes y videos, aunque esta cuantizacion concreta es text-only y omite esa parte. El control de razonamiento es flexible: el modo thinking esta activado por defecto, puede desactivarse por peticion, la profundidad se ajusta con `reasoning_effort` y el contexto de razonamiento historico se conserva con `preserve_thinking`.
+Respecto al entrenamiento, tampoco hay informacion sobre datos utilizados, numero de tokens, composicion del dataset ni si hubo ajuste por refuerzo (RLHF/DPO). La nomenclatura "imatrix" indica el uso de calibracion por matriz de importancia en el proceso de cuantizacion, una tecnica orientada a mejorar la precision de los pesos cuantizados minimizando la perdida en capas sensibles. La etiqueta "MTP" en el nombre sugiere decodificacion multi-token (multi-token prediction), aunque su implementacion concreta no esta documentada.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y matematicas con modo thinking configurable (etiquetas think).
-- Programacion y tareas de ingenieria de software (la model card cita mejoras en coding y benchmarks como Terminal Bench, DeepSWE y LiveCodeBench para la cuantizacion Dynamic 3.1).
-- Planificacion autonoma y ejecucion de tareas agenticas de largo horizonte, con manejo de feedback del entorno.
-- Soporte de tool calling / function calling y compatibilidad con harnesses y herramientas de desarrollo populares.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision-lenguaje nativa en el modelo base (imagenes y videos, incluidos diagramas STEM, documentos y videos de hasta una hora), NO incluida en esta variante text-only.
-- Decodificacion especulativa mediante el cabezal MTP entrenado.
-- Contexto ultra-largo de 262.144 tokens (hasta 1.000.000 extensible), adecuado para tareas de horizonte largo.
+- Generacion de texto conversacional, segun la etiqueta "conversational".
+- Se desconoce si la variante "Text only" conserva capacidades de razonamiento avanzado, codigo o matematicas del modelo base; la informacion no las confirma.
+- Capacidades multimodales: presumiblemente eliminadas o no presentes, al ser una variante text-only.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no documentados).
+- Modo thinking o razonamiento extendido: no disponible.
+- Compatibilidad con endpoints: el repositorio figura como "endpoints_compatible" en las etiquetas del Hub.
 
 ## Casos de uso
 
-- Agentes autonomos de largo horizonte: el modelo puede planificar y ejecutar tareas multi-paso con feedback del entorno, con hasta 262.144 tokens de razonamiento y 131.072 de respuesta final, lo que permite completar flujos complejos sin truncar el contexto.
-- Asistentes de programacion en produccion: integrable en pipelines de CI/CD y editores mediante tool calling; la cuantizacion GGUF permite desplegarlo en servidores propios con llama.cpp u Ollama.
-- Analisis de documentacion tecnica extensa: la ventana de 262K tokens permite procesar manuales, bases de codigo o expedientes completos en una sola pasada sin troceado agresivo.
-- Atencion al cliente automatizada multi-turno: conversaciones largas con historial completo gracias al contexto extendido y al control de `presence_penalty` para evitar repeticiones.
-- Generacion de codigo y revision en local: la variante text-only y GGUF permite ejecutar el modelo en estaciones de trabajo con GPU de consumo, sin depender de la nube.
-- Investigacion y sintesis profesional: redaccion de informes, resumenes de literatura y analisis de datos textuales con profundidad de razonamiento ajustable por peticion.
-- Evaluacion de modelos y benchmarking interno: al ser un GGUF con imatrix y MTP, es util para comparar tecnicas de cuantizacion (Dynamic 3.1 frente a otras) en entornos reproducibles.
+- Ejecucion local en estaciones de trabajo: el modelo en GGUF puede desplegarse con llama.cpp u Ollama en GPUs con 16-24 GB de VRAM, permitiendo desarrollo y pruebas offline sin enviar datos a servicios en la nube.
+- Prototipado de asistentes de texto internos: para pruebas experimentales de aplicaciones conversacionales en entornos corporativos con requisitos de confidencialidad, siempre que se validen previamente las capacidades reales del modelo.
+- Aplicaciones de chat en dispositivos de consumo: con cuantizaciones de 4 bits, encaja en GPUs de consumo de gama alta (por ejemplo, RTX 4090) y permitiria experimentar con un modelo de parametros medios.
+- Evaluacion comparativa de cuantizaciones: dado su origen ("imatrix", textual-only), puede usarse en estudios sobre perdida de calidad entre cuantizaciones GGUF del mismo modelo base.
+- Punto de partida para ajuste fino mediante llama.cpp o herramientas compatibles: los pesos GGUF derivados pueden servir de base para experimentos de fine-tuning cuantizado (QLoRA y similares).
+- Integracion en pipelines locales de generacion de contenido: mediante la libreria llama-cpp-python o endpoints compatibles con la API de OpenAI, aunque sin garantias sobre tool calling.
+- Nota: los casos anteriores asumen capacidades de la familia Qwen3.8 que no vienen documentadas especificamente para esta variante; se recomienda validar el comportamiento real antes de su uso en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks especificos de esta cuantizacion en la informacion disponible. La model card menciona cualitativamente que la cuantizacion Dynamic 3.1 de Unsloth logra "5-10% mas de precision media que otros quants frontier" y cita los benchmarks Terminal Bench, DeepSWE y LiveCodeBench, pero sin cifras en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el repo GGUF ocupa 480,4 GB en total (suma de todas las cuantizaciones). Para un modelo denso de 27B, las cuantizaciones Q4 rondarian ~16-18 GB y Q8 ~29 GB, pero no se confirman niveles concretos en la informacion.
-- GPU recomendadas: no disponible en la informacion; por tamano, cabe en RTX 4090 (24 GB) en cuantizacion 4-bit y en A100/H100 para cuantizaciones mayores o contextos largos.
-- Cabe en GPU de consumo: previsiblemente si en cuantizaciones 4-bit (RTX 3090/4090), aunque no se confirma en la informacion.
-- Opciones de despliegue: llama.cpp, Ollama, y frameworks compatibles con GGUF; la model card enlaza a Unsloth Desktop y a la guia de ejecucion de Qwen3.8.
-- Latencia y throughput: no disponibles; el cabezal MTP habilita decodificacion especulativa que reduce la latencia de generacion.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de 27,3 mil millones de parametros en GGUF, las cuantizaciones de 4 bits suelen rondar unos 15-17 GB de pesos, y las de 8 bits alrededor de 28-30 GB; el repositorio ocupa 19,0 GB en total, por lo que puede contener una o varias cuantizaciones. Es una estimacion, no un dato confirmado por el autor.
+- GPUs recomendadas: no disponible. Para cuantizaciones de 4 bits, una GPU con 24 GB de VRAM (RTX 4090, A5000) seria el minimo practico; para 8 bits, GPUs profesionales (A6000, A100 40/80 GB, H100). No hay confirmacion en la documentacion.
+- Cabe en GPU de consumo: no confirmado; previsiblemente si con cuantizaciones de 4 bits en GPUs de gama alta con 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y otros motores compatibles con GGUF; el repositorio aparece como "endpoints_compatible". vLLM y TGI no son compatibles de forma nativa con GGUF (requieren conversion previa a safetensors).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (esta cuantizacion, text-only) | 27B | 262K (ext. 1M) | Apache 2.0 | GGUF en HF | Sin vision, con MTP |
-| Qwen/Qwen3.8-27B (base) | 27B | 262K (ext. 1M) | Apache 2.0 | Pesos completos en HF | Incluye vision-lenguaje |
-| Qwen3.5 (familia anterior) | no disponible | no disponible | Apache 2.0 | HF | Generacion previa, base arquitectonica de Qwen3.8 |
+| Qwen3.8-27B-GGUF-Text-Only-MTP (este) | 27,3 B | no disponible | GGUF | Apache 2.0 | Variante text-only derivada de unsloth |
+| unsloth/Qwen3.8-27B-GGUF | 27,3 B (modelo base) | no disponible | GGUF | Apache 2.0 (presumible) | Modelo de origen de esta variante |
+| Qwen/Qwen3.8-27B | 27,3 B | no disponible | safetensors (presumible) | Apache 2.0 | Modelo base original |
+| Alternativas de ~27B en GGUF (otras familias) | no disponible | no disponible | GGUF | no disponible | Sin informacion recolectada en esta busqueda |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas.
+La comparativa detallada con modelos de otras familias no esta disponible, ya que la busqueda web no proporciono resultados tecnicos relevantes.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion de terceros (fermentedDairy), no oficial de Qwen; la fidelidad respecto al modelo base depende de la metodologia de cuantizacion y no esta verificada en la informacion.
-- Variante text-only: no soporta imagenes ni videos, a diferencia del modelo base.
-- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan tasas en la informacion.
-- Sesgos conocidos: no disponibles en la informacion.
-- Idiomas soportados: no disponibles; la model card advierte que un `presence_penalty` alto puede provocar mezcla de idiomas y ligera perdida de rendimiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de la cuantizacion.
-- En produccion, el modo thinking por defecto consume muchos tokens de razonamiento; se recomienda configurar limites separados (262.144 para razonamiento y 131.072 para respuesta final) y desactivar thinking por peticion cuando no sea necesario.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del artefacto.
+- Informacion muy escasa: el autor no detalla arquitectura, contexto, idiomas, cuantizaciones concretas ni resultados de evaluacion; cualquier uso en produccion exige validacion propia.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de evaluacion no puede caracterizarse su tasa concreta.
+- Sesgos conocidos: no disponibles; dependeran del modelo base Qwen3.8-27B.
+- Limitaciones de contexto o idioma: no disponibles; se desconocen el maximo de tokens y los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con las obligaciones habituales (incluir aviso de licencia y atribucion). No consta ninguna clausula adicional del autor de la cuantizacion.
+- La etiqueta "Text only" implica que no se debe esperar capacidad multimodal, aunque no hay confirmacion explicita.
+- Variante no oficial: es una cuantizacion de terceros (fermentedDairy), no distribuida por Qwen; la calidad de la cuantizacion no esta certificada por el equipo original.
+- El nombre incluye "MTP"; si no se dispone de motor compatible con decodificacion especulativa, el beneficio de latencia puede no materializarse.
+- Likes: 0; descargas: 2118 en el momento de la consulta, lo que indica adopcion moderada pero escasa validacion por la comunidad.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/fermentedDairy/Qwen3.8-27B-GGUF-Text-Only-MTP
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Guia de ejecucion de Qwen3.8 (Unsloth): https://unsloth.ai/docs/models/qwen3.8
-- Cuantizaciones dinamicas Unsloth: https://unsloth.ai/docs/basics/dynamic-3.0-ggufs
-- Repositorio Unsloth en GitHub: https://github.com/unslothai/unsloth/
-- Unsloth Desktop: https://unsloth.ai/docs/new/desktop
-- Discord de Unsloth: https://discord.gg/unsloth
+- Repositorio Hugging Face: https://huggingface.co/fermentedDairy/Qwen3.8-27B-GGUF-Text-Only-MTP
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen3.8-27B
+- Cuantizacion de origen (unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF

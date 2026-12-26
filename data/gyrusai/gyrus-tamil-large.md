@@ -2,60 +2,59 @@
 
 ## Resumen
 
-gyrus-tamil-large es un modelo de reconocimiento automático del habla (ASR) para tamil, desarrollado por GyrusAI mediante ajuste fino de openai/whisper-large-v3. Se trata de un modelo encoder-decoder transformer de 1.556 millones de parametros con 32 capas de encoder y 32 de decoder, derivado de la arquitectura Whisper large-v3, al que se han anadido 10.000 tokens especificos de tamil al vocabulario original (61.866 entradas totales).
+gyrus-tamil-large es un modelo de reconocimiento automático del habla (ASR) para tamil desarrollado por GyrusAI, obtenido mediante ajuste fino de openai/whisper-large-v3. Mantiene la arquitectura encoder-decoder de Whisper con 32 capas en el encoder y 32 en el decoder, 1.556 millones de parámetros y una longitud de contexto de 30 segundos de audio (ventana estándar de Whisper, con encoder de 1.500 posiciones). Su principal innovación es la ampliación del vocabulario de Whisper con 10.000 tokens específicos de tamil, lo que reduce de forma drástica la tokenización fragmentada característica de Whisper en este idioma.
 
-El problema que resuelve es la baja eficiencia y precision de Whisper en tamil: el tokenizador original escribe aproximadamente un caracter por token (unos 8 tokens por palabra), mientras que con los tokens anadidos necesita unos 2 tokens por palabra, lo que reduce unas 4 veces los pasos de decodificacion y permite tratar palabras y sufijos tamil como unidades completas. Segun los datos del autor, el ajuste reduce el WER en FLEURS (tamil) del 44,27 % de Whisper large-v3 original al 15,32 % en modo "best" con normalizacion tamil.
+Con el tokenizador original de Whisper, el tamil se codifica aproximadamente a un carácter por token (unas 8 tokens por palabra); con los tokens añadidos, el modelo necesita unas 2 tokens por palabra, lo que reduce unas 4 veces el número de pasos de decodificación y permite tratar palabras y sufijos tamil como unidades completas. Esta combinación de vocabulario ampliado y ajuste fino produce mejoras muy notables frente al Whisper large-v3 original: en FLEURS tamil, el WER baja de 44,27 % a 15,32 % (mejor decodificación) con la normalización tamil de Gyrus, y de 18,31 % a 7,00 % con la normalización básica de Whisper.
 
-El repositorio incluye el modelo, los modelos de lenguaje n-grama usados en el modo de decodificacion mas preciso y un script `infer.py` para ejecutar ambos modos. El autor advierte explicitamente de que no debe usarse `pipeline()` ni `model.generate()` estandar, porque los ids de los tokens tamil anadidos quedan por encima de los ids de timestamps de Whisper y la decodificacion estandar de transformers trunca el texto.
+El modelo forma parte de una familia de tres variantes (large, large-turbo y medium) centrada en ASR tamil de alta precisión. Es relevante ahora porque ofrece una alternativa especializada y de licencia permisiva (Apache 2.0) para un idioma con escasa cobertura de calidad en modelos ASR multilingües generalistas, aunque su uso práctico exige emplear el script infer.py incluido en el repositorio en lugar de las funciones estándar de transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder-decoder transformer), 32 capas de encoder / 32 de decoder |
-| Parametros totales | 1.556.290.560 (1,55 B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | no disponible (mediciones del autor en FP32) |
-| Idiomas soportados | tamil (ta) |
+| Arquitectura | Transformer encoder-decoder (Whisper, 32 capas encoder / 32 capas decoder) |
+| Parametros totales | 1.556.290.560 (~1,55 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Audio de 30 segundos por ventana (configuración estándar de Whisper) |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | Tamil (ta) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Vocabulario | 61.866 tokens (10.000 tokens tamil anadidos) |
-| Modelo base | openai/whisper-large-v3 (fine-tune) |
-| Tamano del repositorio | 9,2 GB |
+| Formato de pesos | safetensors (biblioteca transformers) |
+
+Otros datos del repositorio: vocabulario de 61.866 tokens (con 10.000 tokens tamil añadidos), tamaño del repositorio de 9,2 GB, creado el 23 de diciembre de 2026. El repositorio incluye el modelo, los modelos de lenguaje n-gram utilizados en el modo de decodificación "best" y un script de inferencia.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openai/whisper-large-v3, un transformer encoder-decoder con 32 capas en cada bloque, y le anade 10.000 tokens tamil al vocabulario, pasando a 61.866 entradas. Este cambio de tokenizacion es la innovacion tecnica principal: frente a la tokenizacion original de Whisper, que fragmenta el tamil a nivel de caracter (unos 8 tokens por palabra), el vocabulario ampliado requiere alrededor de 2 tokens por palabra, lo que reduce aproximadamente 4 veces el numero de pasos del decoder y permite representar palabras y sufijos completos como unidades.
+El modelo parte de openai/whisper-large-v3, un transformer encoder-decoder de 32+32 capas. El encoder procesa espectrogramas de audio y el decoder genera texto autorregresivamente con atención cruzada. La adaptación consiste en dos elementos: la ampliación del vocabulario con 10.000 tokens tamil (hasta 61.866) y el ajuste fino en datos de habla tamil. No se detalla en la información proporcionada el volumen de datos de entrenamiento ni si se emplearon técnicas como RLHF o DPO (irrelevantes o no documentadas para un modelo ASR de este tipo).
 
-El ajuste fino se realizo sobre datos tamil y el autor indica que los conjuntos de test (FLEURS y Common Voice) nunca se usaron para entrenamiento y que todos los ajustes de decodificacion se eligieron en conjuntos de desarrollo separados. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El repositorio incluye modelos de lenguaje n-grama empleados en el modo de decodificacion "best": beam search de amplitud 8, fusion de LM a nivel de token y rescoring con LM.
+Un aspecto técnico crítico: los identificadores de los tokens tamil añadidos quedan por encima de los identificadores de timestamps de Whisper, de modo que la decodificación estándar de transformers —incluido el fragmento de ejemplo de la model card— trunca el texto generado. El autor indica explícitamente que debe usarse el script infer.py del repositorio, no pipeline() ni model.generate(). El modo "best" de decodificación combina beam search (tamaño 8), fusión de un modelo de lenguaje a nivel de token y rescoring con LM; el modo "greedy" es búsqueda voraz simple. Los conjuntos de test no se usaron en entrenamiento y las configuraciones de decodificación se eligieron sobre conjuntos de desarrollo separados.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en tamil (transcripcion de audio a texto).
-- Dos modos de decodificacion: greedy (busqueda voraz) y "best" (beam search 8 + fusion de LM a nivel de token + rescoring con LM).
-- Tokenizacion optimizada para tamil con 10.000 tokens adicionales, que reduce el numero de pasos del decoder.
-- Normalizacion de texto tamil propia ("Gyrus Tamil normaliser") para la evaluacion.
-- No se documentan en la informacion disponible capacidades de traduccion, identificacion de idioma, deteccion de marcas temporales ni tool calling.
-- El modelo esta especializado exclusivamente en tamil; no se indica soporte multilingue.
+- Reconocimiento automático del habla exclusivamente en tamil (transcripción de audio a texto en escritura tamil).
+- Decodificación en dos modos: greedy (más rápido) y best (beam search 8 + fusión de LM n-gram + rescoring, más preciso).
+- Tokenización eficiente de tamil: ~2 tokens por palabra frente a ~8 del Whisper original, con tratamiento de palabras y sufijos como unidades completas.
+- Ventana de audio estándar de Whisper (30 segundos por segmento), apta para audio largo mediante segmentación.
+- No se documentan capacidades de traducción, diarización de hablantes, marcas de tiempo fiables con la decodificación estándar ni soporte multilingüe más allá del tamil.
+- No se documenta tool calling, capacidades de agente ni razonamiento multi-paso (no aplicables a un ASR).
 
 ## Casos de uso
 
-- Transcripcion de audio en tamil para subtitulado y accesibilidad: el modelo convierte grabaciones en tamil a texto con un WER del 15,32 % en FLEURS, adecuado para generar subtitulos de videos o contenido divulgativo con revision humana posterior.
-- Atencion al cliente en tamil: transcripcion de llamadas o mensajes de voz de usuarios tamil para alimentar sistemas de gestion de tickets o analitica de conversaciones, aprovechando el modo "best" cuando la precision prima sobre la latencia.
-- Actas y notas de reuniones en tamil: el script `infer.py` permite procesar grabaciones completas por lotes (batch 16 en modo greedy) para generar transcripciones de reuniones o entrevistas.
-- Investigacion linguistica y creacion de corpus: el modelo sirve para transcribir grabaciones de campo en tamil y construir corpus etiquetados, con la normalizacion tamil del autor para evaluar calidad.
-- Integracion en pipelines de ASR en produccion: al ser un fine-tune de Whisper con licencia Apache 2.0 y pesos safetensors compatibles con transformers, puede desplegarse en infraestructura propia sin restricciones de licencia comercial, siempre usando `infer.py` en lugar de `pipeline()`.
-- Evaluacion comparativa de ASR en tamil: los resultados publicados en FLEURS y Common Voice con dos normalizadores distintos permiten usarlo como referencia o linea base para modelos tamil propios.
-- Transcripcion de contenido audiovisual tamil a gran escala: con mediciones de velocidad en una RTX 3090 (el modo greedy procesa audio a multiples de tiempo real), es viable transcribir horas de audio en hardware consumer.
+- Transcripción de audio en tamil para medios y archivos: uso de infer.py en modo "best" para maximizar exactitud en grabaciones de noticias, entrevistas o podcasts; el CER de 3,17 % en FLEURS indica alta fidelidad a nivel de carácter, útil cuando la recuperación de texto exacto importa.
+- Subtitulado y accesibilidad: segmentación de audio en ventanas de 30 segundos y transcripción encadenada para generar subtítulos tamil de vídeo; el modo greedy ofrece menor coste de decodificación.
+- Atención al cliente por voz en tamil: integración del modelo en pipelines de ASR que convierten llamadas o mensajes de voz en texto para su posterior análisis o enrutado; la normalización tamil propia del modelo evita errores de normalización con signos vocálicos y pulli.
+- Procesado de corpus de investigación en lingüística tamil: transcripción de entrevistas o grabaciones de campo con el modo "best" y LM n-gram para obtener transcripciones fiables a nivel de morfema, aprovechando la tokenización por palabras y sufijos.
+- Evaluación comparativa de sistemas ASR para tamil: uso de la familia gyrus (large, turbo, medium) como referencia reproducible con métricas publicadas en FLEURS y Common Voice y normalizadores documentados.
+- Integración en aplicaciones móviles o de borde vía API compatible con endpoints: el tag endpoints_compatible permite servirlo con infraestructura estándar de inferencia transformers; el requisito de infer.py limita el despliegue a servidores personalizados que ejecuten esa lógica de decodificación.
+- Transcripción de contenidos educativos o administrativos en tamil: dictado de notas, documentación hablada o formularios por voz, donde el WER de 22,89 % en Common Voice (habla espontánea más ruidosa) marca un límite realista de calidad para revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (WER / CER en %, con normalizacion de texto tamil de Gyrus; menor es mejor; medidos en FP32 en una RTX 3090):
+Resultados declarados por el autor (WER / CER en %, menor es mejor; FP32 en una RTX 3090; normalización tamil de Gyrus):
 
-| Modelo | Decodificacion | FLEURS (tamil test, 582 clips) | Common Voice (tamil test, 500 clips) |
+| Modelo | Decodificación | FLEURS (test tamil) | Common Voice (test tamil) |
 |---|---|---|---|
-| Whisper large-v3 (original, referencia) | greedy | 44,27 / 10,56 | 49,72 / 11,26 |
+| Whisper large-v3 (original) | greedy | 44,27 / 10,56 | 49,72 / 11,26 |
 | gyrus-tamil-large | greedy | 16,07 / 3,34 | 23,50 / 3,95 |
 | gyrus-tamil-large | best | 15,32 / 3,17 | 22,89 / 3,79 |
 | gyrus-tamil-large-turbo | greedy | 18,37 / 4,27 | 26,52 / 4,69 |
@@ -63,11 +62,11 @@ Resultados declarados por el autor en la model card (WER / CER en %, con normali
 | gyrus-tamil-medium | greedy | 17,83 / 4,33 | 24,34 / 4,00 |
 | gyrus-tamil-medium | best | 16,36 / 3,66 | 24,34 / 4,10 |
 
-Mismos resultados puntuados con el normalizador de Whisper (`BasicTextNormalizer`), para comparar con resultados publicados de esa forma:
+Con la normalización BasicTextNormalizer de Whisper (elimina signos vocálicos y pulli y corta palabras en ellos; solo comparable con otros resultados que usen esa normalización):
 
-| Modelo | Decodificacion | FLEURS (tamil test) | Common Voice (tamil test) |
+| Modelo | Decodificación | FLEURS (test tamil) | Common Voice (test tamil) |
 |---|---|---|---|
-| Whisper large-v3 (original, referencia) | greedy | 18,31 / 10,47 | 17,93 / 9,59 |
+| Whisper large-v3 (original) | greedy | 18,31 / 10,47 | 17,93 / 9,59 |
 | gyrus-tamil-large | greedy | 7,28 / 5,03 | 6,61 / 3,78 |
 | gyrus-tamil-large | best | 7,00 / 4,88 | 6,47 / 3,71 |
 | gyrus-tamil-large-turbo | greedy | 8,57 / 6,02 | 7,89 / 4,38 |
@@ -75,44 +74,46 @@ Mismos resultados puntuados con el normalizador de Whisper (`BasicTextNormalizer
 | gyrus-tamil-medium | greedy | 8,43 / 6,04 | 7,13 / 3,96 |
 | gyrus-tamil-medium | best | 7,56 / 5,35 | 7,13 / 4,06 |
 
-Nota del autor: el normalizador de Whisper elimina los signos vocalicos tamil y el pulli (்) y divide palabras en ellos, por lo que esos numeros son mucho menores y solo deben compararse con otros resultados que usen ese mismo normalizador. Los datos de velocidad completos estan en RESULTS.md del repositorio (medidos en una RTX 3090 en FP32, en multiples de tiempo real, con batch 16 en greedy y batch 6 en best).
+Nota: todas las métricas del model-index aparecen con `verified: false` (no verificadas de forma independiente). Los tamaños de los conjuntos de test citados son 582 clips en FLEURS y 500 clips en Common Voice. Los datos completos de velocidad y longitud de decodificación se remiten a RESULTS.md del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se proporciona una cifra explicita; con 1,55 B de parametros en FP32 el modelo requiere aproximadamente 6,2 GB solo para pesos, mas memoria para activaciones y decodificacion por lotes. En FP16/BF16 serian unos 3,1 GB de pesos.
-- GPU recomendadas: el autor midio en una RTX 3090; por tamano, el modelo cabe en GPUs consumer de gama alta con 12-24 GB de VRAM (RTX 3090, RTX 4090) y tambien en A100, H100 o L40S para despliegue con lotes mayores.
-- Cabe en GPU consumer: si, en tarjetas con suficiente VRAM (el autor lo ejecuto en una RTX 3090 en FP32).
-- Opciones de despliegue: transformers con el script `infer.py` incluido en el repositorio (obligatorio, porque `pipeline()` y `model.generate()` estandar truncan el texto con este tokenizador ampliado). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor publica mediciones en multiples de tiempo real en RESULTS.md (por ejemplo, "100x" significa que 1 hora de audio se transcribe en unos 36 segundos), con batch 16 en modo greedy y batch 6 en modo best; los valores concretos para este modelo no aparecen completos en la informacion disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia, un modelo Whisper large de ~1,55 B parámetros en FP32 ocupa aproximadamente 6,2 GB solo de pesos, más memoria para el encoder/decoder y el KV cache. El autor midió los resultados en una RTX 3090 en FP32.
+- GPU recomendadas: RTX 3090 es la GPU de referencia usada por el autor; no se documentan recomendaciones adicionales.
+- Cabe en GPU de consumo: sí, según la medición del autor en RTX 3090; no hay datos para tarjetas con menos VRAM.
+- Opciones de despliegue: biblioteca transformers con el script infer.py del repositorio (obligatorio, no pipeline() ni model.generate()); tag endpoints_compatible para endpoints estándar. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no disponible).
+- Latencia y throughput: no disponibles; la model card menciona que la decodificación "best" usa beam search 8 + fusión de LM + rescoring, lo que implica mayor coste que greedy, pero no se proporcionan cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER FLEURS tamil (normalizador Whisper) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento tamil (FLEURS, norm. Gyrus) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gyrus-tamil-large | 1,55 B | audio 30 s (Whisper) | 7,00 (best) / 7,28 (greedy) | Apache 2.0 | Hugging Face (GyrusAI) |
-| gyrus-tamil-large-turbo | no disponible | audio 30 s (Whisper) | 8,18 (best) / 8,57 (greedy) | Apache 2.0 | Hugging Face (GyrusAI) |
-| gyrus-tamil-medium | no disponible (base Whisper medium) | audio 30 s (Whisper) | 7,56 (best) / 8,43 (greedy) | Apache 2.0 | Hugging Face (GyrusAI) |
-| Whisper large-v3 (original) | 1,55 B | audio 30 s (Whisper) | 18,31 (greedy) | Apache 2.0 | Hugging Face (openai) |
+| gyrus-tamil-large | 1,55 B | 30 s audio | 15,32 % WER (best) | Apache 2.0 | Hugging Face (32 descargas) |
+| gyrus-tamil-large-turbo | no disponible | 30 s audio (Whisper) | 17,04 % WER (best) | Apache 2.0 (según familia) | Hugging Face |
+| gyrus-tamil-medium | no disponible | 30 s audio (Whisper) | 16,36 % WER (best) | Apache 2.0 (según familia) | Hugging Face |
+| Whisper large-v3 original | ~1,55 B | 30 s audio | 44,27 % WER (greedy) | MIT (según repositorio OpenAI) | Hugging Face / OpenAI |
+| openai/whisper-large-v3-turbo | no disponible | 30 s audio | no disponible para tamil | MIT (según repositorio OpenAI) | Hugging Face |
 
-Dentro de la familia Gyrus, gyrus-tamil-large es la variante mas precisa; gyrus-tamil-large-turbo es la mas rapida y gyrus-tamil-medium esta basada en Whisper medium. Frente a Whisper large-v3 original, el ajuste reduce el WER a menos de la mitad en FLEURS con el normalizador de Whisper (18,31 a 7,00) y de forma aun mas marcada con la normalizacion tamil (44,27 a 15,32).
+La comparativa interna de la familia gyrus muestra que large es la variante más precisa (15,32 % en FLEURS) frente a medium (16,36 %) y turbo (17,04 %). Frente al Whisper large-v3 original, la mejora es de casi 29 puntos de WER absoluto con normalización tamil y de más de 11 puntos con normalización básica de Whisper.
 
 ## Limitaciones y advertencias
 
-- Solo soporta tamil; no hay evidencia de capacidades multilingues en la informacion disponible.
-- Riesgo de alucinacion: como todo modelo basado en Whisper, puede generar texto plausible en segmentos de audio ambiguos o con ruido; no se documentan mitigaciones especificas.
-- La decodificacion estandar de transformers (`pipeline()`, `model.generate()`) trunca el texto porque los ids de los tokens tamil anadidos quedan por encima de los ids de timestamps de Whisper; es obligatorio usar `infer.py`.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (campo `verified: false` en el model-index).
-- El normalizador de Whisper elimina signos vocalicos tamil y el pulli, por lo que los WER con ese normalizador no son comparables con los de la normalizacion tamil propia; hay que prestar atencion a que normalizador se usa al comparar cifras.
-- No se detallan sesgos conocidos, composicion del dataset de entrenamiento ni datos de calibracion en dominios especificos (acentos, ruido, audio telefonico).
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base (openai/whisper-large-v3, tambien Apache 2.0).
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- La decodificación estándar de transformers (pipeline() y model.generate()) trunca el texto porque los IDs de los tokens tamil añadidos quedan por encima de los IDs de timestamp de Whisper; es obligatorio usar infer.py.
+- El modelo solo está entrenado y documentado para tamil; no debe esperarse un rendimiento correcto en otros idiomas.
+- Los resultados incluyen decodificación con LM n-gram y rescoring ("best"); usar greedy sin esos componentes reduce la precisión (16,07 % frente a 15,32 % en FLEURS).
+- Las métricas son declaradas por el autor con verified: false; no hay verificación independiente.
+- Comparar cifras entre normalizadores (Gyrus frente a BasicTextNormalizer) no es válido: la normalización básica de Whisper elimina signos vocálicos y pulli, inflando artificialmente la aparente calidad.
+- El WER en Common Voice (22,89 %) es notablemente superior al de FLEURS (15,32 %), reflejando la dificultad del habla espontánea y ruidosa; para producción en ese dominio puede requerirse revisión humana.
+- Riesgo de alucinación propio de Whisper: en segmentos de silencio, ruido o audio muy degradado, los modelos derivados de Whisper pueden generar texto improcedente; no se documentan mitigaciones en la información disponible.
+- Con 32 descargas y 0 likes, el modelo tiene muy poca adopción pública; el soporte y la evolución futura son inciertos.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de la licencia base de Whisper.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GyrusAI/gyrus-tamil-large
-- Variante turbo: https://huggingface.co/GyrusAI/gyrus-tamil-large-turbo
-- Variante medium: https://huggingface.co/GyrusAI/gyrus-tamil-medium
+- Blog y model card en Hugging Face: https://huggingface.co/GyrusAI/gyrus-tamil-large
+- Variante rápida: https://huggingface.co/GyrusAI/gyrus-tamil-large-turbo
+- Variante media: https://huggingface.co/GyrusAI/gyrus-tamil-medium
+- Guía, instalación y uso de la familia: https://github.com/gyrusai/gyrus-tamil-asr
+- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Repositorio de OpenAI Whisper: https://github.com/openai/whisper
-- Paper de Whisper (arXiv:2212.04356): https://arxiv.org/abs/2212.04356
-- Resultados completos (RESULTS.md): incluido en el repositorio del modelo en Hugging Face
+- Artículo de referencia (arXiv): https://arxiv.org/abs/2212.04356

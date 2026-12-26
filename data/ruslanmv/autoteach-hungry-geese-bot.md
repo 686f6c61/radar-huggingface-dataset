@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`ruslanmv/autoteach-hungry-geese-bot` es un bot jugable para el entorno Hungry Geese de Kaggle Environments, publicado dentro del proyecto AutoTeach / BOT-MMORPG-AI de Ruslan Magana Vsevolodovna. No es una red neuronal entrenada ni un modelo de lenguaje: es un bot escrito a mano basado en reglas y busqueda (flood fill para maximizar espacio libre, evitacion de cabezas rivales y control deliberado de la longitud de la serpiente). El repositorio de Hugging Face tiene un tamano de 0.0 GB y no contiene pesos de modelo, solo codigo congelado (`bot.zip`), manifiestos de partidas y evidencia en video.
+AutoTeach Hungry Geese Bot es un bot ejecutable para el entorno de competicion Hungry Geese, desarrollado por Ruslan Magana Vsevolodovna (ruslanmv) dentro del proyecto BOT-MMORPG-AI. No es un modelo neuronal entrenado, sino una heuristica escrita a mano que combina reglas y busqueda para jugar partidas multijugador en Kaggle Environments.
 
-Su relevancia es acotada y experimental: se etiqueta explicitamente como "test world" y "not yet a recommended model". Sirve como referencia reproducible de evaluacion de agentes en un entorno de juego (con un protocolo de test fijado antes de ejecutar las partidas), no como componente para aplicaciones de produccion. No se declara una arquitectura de modelo, parametros, contexto ni idiomas; la ficha refleja esa ausencia de datos tecnicos de red neuronal.
+El bot prioriza la supervivencia mediante flood fill (maximizacion del espacio abierto accesible), evita las cabezas de las serpientes rivales y mantiene su propia longitud corta de forma intencionada. El paquete publicado incluye el codigo congelado (`bot.zip`), un manifiesto de partidas y los resultados del test final contra bots integrados.
+
+Su relevancia es metodologica: documenta un protocolo de evaluacion reproducible con umbrales fijados antes de ejecutar la prueba (victoria en al menos el 50 % de 200 partidas nuevas contra 3 bots greedy y al menos el 90 % contra 3 bots random), lo que permite auditar el rendimiento del bot sin depender de infraestructura de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (bot basado en reglas y busqueda; no es una red neuronal) |
-| Parametros totales | no disponible (no aplica) |
+| Arquitectura | Heuristica basada en reglas y busqueda (bot escrito a mano, no red neuronal) |
+| Parametros totales | no disponible (no es un modelo de pesos) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
+| Longitud de contexto | no disponible (no aplica; estado del entorno Hungry Geese) |
+| Tipos de cuantizacion | no disponible (no aplica) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible; artefactos en `bot.zip` (codigo Python congelado) y `play_manifest.json` / `final-test/*.jsonl` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Codigo Python empaquetado en `bot.zip` (sha256 `5b9b67dfb41182a232fcbc9888071f67e79c3e38862a4753886301ad8241fdb7`); manifiesto `play_manifest.json` (play-package.v1) y trazas JSONL |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento con datos. El bot es codigo escrito a mano que decide acciones mediante reglas y busqueda: calcula el area alcanzable con flood fill para mantener espacio abierto, penaliza movimientos cercanos a cabezas rivales y controla la longitud propia de forma intencionada para reducir riesgos de colision. No se documentan fases de RLHF, DPO, preentrenamiento ni ajuste fino.
+El bot no presenta fase de entrenamiento con descenso de gradiente ni pesos aprendidos. Su logica combina flood fill para estimar el espacio libre alcanzable, una regla de avoidance frente a las cabezas de los rivales y una politica deliberada de mantener la longitud corta, lo que reduce la exposicion a colisiones del propio cuerpo y conserva movilidad en el tablero.
 
-La innovacion metodologica del repositorio no esta en el modelo sino en el protocolo de evaluacion: antes de ejecutar las partidas se fija un criterio de exito (ganar al menos el 50 % de 200 partidas nuevas contra 3 bots greedy y al menos el 90 % contra 3 bots random, con las semillas 4001-4050 y el bot en cada asiento). El codigo del bot se publica congelado con hash sha256 `5b9b67dfb41182a232fcbc9888071f67e79c3e38862a4753886301ad8241fdb7`, junto con el manifiesto de partidas y un video de evidencia.
+No se indica en la informacion disponible el uso de RLHF, DPO, datasets de partidas ni tecnicas como decodificacion especulativa o attention lineal, por no tratarse de un transformer. La innovacion tecnica destacable es el protocolo de validacion: semillas 4001-4050, bot colocado en cada asiento, y umbrales definidos por escrito antes de la prueba.
 
 ## Capacidades
 
-- Juego autonomo de Hungry Geese en el motor `kaggle-environments` (version 1.33.3), sin intervencion humana.
-- Planificacion basada en flood fill para conservar espacio libre y evitar encierros.
-- Evitacion de colisiones con cabezas rivales mediante reglas de seguridad de movimiento.
-- Gestion de la longitud propia (permanecer corto de forma deliberada) para reducir exposicion.
-- Ejecucion reproducible: script `devtools/geese/duel.py` con semillas fijas para repetir el test final.
-- No dispone de generacion de texto, razonamiento simbolico general, codigo, matematicas, vision, tool calling, soporte de agentes multi-paso ni capacidades multilingues.
+- Juego autonomo en el entorno Hungry Geese de Kaggle Environments (kaggle-environments 1.33.3).
+- Evaluacion de espacio libre accesible mediante flood fill.
+- Esquiva de cabezas rivales y gestion de colisiones en partidas de 4 jugadores.
+- Control de longitud para maximizar la supervivencia y el espacio de maniobra.
+- Ejecucion determinista y reproducible a partir de las semillas del test final.
+- Reproduccion de partidas verificables mediante `final-test/*.jsonl` y `evidence.mp4`.
+- Soporte de tool calling, function calling, agentes multi-paso, vision, audio y capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de agentes en entornos de juego: usar el bot como linea base reproducible en Hungry Geese para medir a otros agentes bajo el mismo protocolo de semillas y criterios de exito.
-- Docencia y experimentacion en IA para juegos: ilustra como un agente de reglas con flood fill compite frente a bots greedy y random sin entrenamiento.
-- Pruebas de integracion del motor `kaggle-environments`: el paquete `play_manifest.json` y los ficheros `final-test/*.jsonl` permiten validar que una instalacion del motor reproduce las partidas registradas.
-- Verificacion de reproducibilidad de resultados: el hash sha256 del `bot.zip` y las semillas fijas permiten auditar que un resultado se obtuvo con el codigo exacto publicado.
-- Generacion de datos de partidas para investigacion: los JSONL por partida sirven como corpus de trayectorias para analizar heuristicas de supervivencia en juegos multijugador.
-- Base para bots mas avanzados: el codigo puede extenderse con busqueda mas profunda o aprendizaje por refuerzo manteniendo el mismo arnes de evaluacion y los mismos criterios de aceptacion.
+- Benchmark de bots en Kaggle Environments: el paquete permite reproducir el duelo con `python devtools/geese/duel.py --b greedy --seeds 4001-4050` y comparar heuristicas propias bajo el mismo protocolo.
+- Sanidad de pipelines de evaluacion: al no requerir GPU ni pesos, sirve como test de integracion de entornos de juego y de generacion de trazas JSONL en CI.
+- Investigacion en agentes por reglas: punto de partida para estudiar el efecto de cada heuristica (flood fill, avoidance de cabezas, control de longitud) mediante ablaciones sobre las mismas semillas.
+- Generacion de baselines para modelos aprendidos: ofrece una referencia medible (141/200 contra greedy, 200/200 contra random) con la que comparar agentes entrenados por refuerzo.
+- Docencia en IA de juegos: el proyecto incluye un tutorial en video en la libreria de juegos de BOT-MMORPG-AI, adecuado para explicar busqueda y heuristicas sin dependencias de hardware.
+- Verificacion de integridad: el hash sha256 publicado permiten asegurar que el binario de codigo ejecutado coincide con el evaluado.
 
 ## Benchmarks y rendimiento
 
-Resultados del test final declarados en la model card (200 partidas nuevas por oponente, semillas 4001-4050, el bot ocupando cada asiento):
-
-| Oponente | Partidas ganadas | Umbral requerido | Veredicto |
+| Prueba final (200 partidas, semillas 4001-4050) | Partidas ganadas | Umbral exigido | Resultado |
 |---|---|---|---|
-| greedy (3 bots greedy) | 141 / 200 (70,5 %) | 50 % | PASS |
-| random (3 bots random) | 200 / 200 (100 %) | 90 % | PASS |
+| 3 bots greedy (bot en cada asiento) | 141 / 200 (70,5 %) | 50 % | PASS |
+| 3 bots random | 200 / 200 (100 %) | 90 % | PASS |
 
-Advertencia del propio autor: los oponentes son los bots simples incluidos en el entorno, no jugadores fuertes. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks de modelos de lenguaje en la informacion disponible. Nota del autor: los rivales son los bots integrados simples, no jugadores fuertes.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no hay pesos de red neuronal que cargar en GPU.
-- GPU recomendadas: no disponible; la ejecucion es de CPU sobre el motor `kaggle-environments`.
-- GPU de consumo: no aplica.
-- Despliegue: no se usa vLLM, llama.cpp, Ollama ni TGI. La ejecucion se realiza descomprimiendo `bot.zip` y lanzandolo con el motor, previa instalacion de `kaggle-environments==1.33.3` (`pip install kaggle-environments==1.33.3`).
-- Latencia y throughput: no disponibles. El coste depende del motor de simulacion y del numero de partidas; el test final comprende 200 partidas por oponente con semillas fijas.
+- VRAM para inferencia: no aplica; el bot es codigo Python sin pesos ni acelerador.
+- GPU recomendadas: no disponible (no requiere GPU).
+- Cabe en hardware consumer: si, ejecuta en CPU; el requisito es el entorno `kaggle-environments==1.33.3`.
+- Opciones de despliegue: descomprimir `bot.zip` y ejecutarlo con el motor de Kaggle Environments; duelo mediante `devtools/geese/duel.py`. vLLM, llama.cpp, Ollama y TGI no resultan aplicables.
+- Latencia y throughput: no disponible en la informacion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ruslanmv/autoteach-hungry-geese-bot | Bot de reglas y busqueda | no aplica | no aplica | 141/200 vs greedy; 200/200 vs random | apache-2.0 | Hugging Face (repo de 0.0 GB) |
-| Bots greedy integrados en kaggle-environments | Bot heuristico del entorno | no aplica | no aplica | linea base del entorno | Apache-2.0 (kaggle-environments) | GitHub de Kaggle |
-| Bots random integrados en kaggle-environments | Bot aleatorio del entorno | no aplica | no aplica | linea base del entorno | Apache-2.0 (kaggle-environments) | GitHub de Kaggle |
-
-No se dispone de comparativas con otros agentes entrenados para Hungry Geese en la informacion proporcionada.
+| Bot | Tipo | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AutoTeach Hungry Geese Bot | Heuristica a mano (reglas + busqueda) | 141/200 vs greedy; 200/200 vs random | Apache-2.0 | Repo HF con bot.zip, manifiesto y trazas |
+| Bot greedy de kaggle-environments | Integrado en el entorno | Referencia usada como rival (perdio 141/200) | Apache-2.0 (kaggle-environments) | github.com/Kaggle/kaggle-environments |
+| Bot random de kaggle-environments | Integrado en el entorno | Referencia usada como rival (perdio 200/200) | Apache-2.0 (kaggle-environments) | github.com/Kaggle/kaggle-environments |
+| BOT-MMORPG-AI | Framework del mismo autor | No comparable (marco de generacion de bots) | no disponible | github.com/ruslanmv/BOT-MMORPG-AI |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni una red neuronal: no debe evaluarse con metricas de LLM (MMLU, HumanEval, GSM8K) ni desplegarse como servicio de inferencia de texto.
-- Los oponentes del test final son bots simples (greedy y random), no jugadores fuertes; el rendimiento frente a agentes competitivos no esta medido.
-- El propio autor lo etiqueta como "test world" y "not yet a recommended model": no es un artefacto recomendado para produccion.
-- El juego no se incluye en el repositorio; hay que obtenerlo de `kaggle-environments`, y la version del motor esta fijada a 1.33.3 para reproducir el test.
-- No se declaran idiomas soportados ni sesgos conocidos; al no haber datos de entrenamiento, no hay analisis de sesgo aplicable.
-- Riesgo de alucinacion: no aplica, al no generar texto.
-- Restricciones de licencia: el codigo del bot es Apache-2.0; el uso de `kaggle-environments` queda sujeto a su propia licencia Apache-2.0.
-- Repositorio sin descargas ni likes y con tamano de 0.0 GB: no hay evidencia de adopcion ni de mantenimiento continuado.
+- Los resultados solo se miden contra bots integrados debiles (greedy y random); no hay datos frente a rivales fuertes ni frente a otros agentes entrenados.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni idiomas; la ausencia de datos de idioma es sustancial, no un hueco documental.
+- El repositorio declara un tamano de 0.0 GB y 0 descargas, por lo que `bot.zip`, `play_manifest.json` y `evidence.mp4` podrian no estar materializados o ser muy pequenos; conviene verificar antes de reproducir.
+- La licencia Apache-2.0 no incluye el juego Hungry Geese, que debe obtenerse de su pagina oficial bajo su propia licencia.
+- El rendimiento depende de la version exacta del motor (`kaggle-environments==1.33.3`); otras versiones pueden invalidar las trazas generadas.
+- Al ser una heuristica, no existe ajuste por degradacion de datos ni garantia de generalizacion a variantes del entorno con reglas distintas.
+- Riesgo de sesgo y de alucinacion: no aplica en sentido estadistico, pero la politica deliberada de "mantenerse corto" puede penalizar escenarios donde acumular puntuacion sea prioritario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruslanmv/autoteach-hungry-geese-bot
 - Proyecto BOT-MMORPG-AI: https://github.com/ruslanmv/BOT-MMORPG-AI
-- Sitio del autor: https://ruslanmv.com
+- Web del autor: https://ruslanmv.com
 - Entorno Hungry Geese (Kaggle Environments): https://github.com/Kaggle/kaggle-environments

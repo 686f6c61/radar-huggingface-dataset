@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Lumine2-PV-MACaQ-4bit-Affine-MLX es una cuantizacion en formato MLX del modelo LumineResearch/Lumine2, publicada por el usuario goodmai. Se trata de un checkpoint de 9.410.895.088 parametros (aproximadamente 9,4 mil millones) convertido a 4 bits mediante la tecnica PV-MACaQ, una variante de cuantizacion por bloques con rotacion Hadamard, orientada especificamente a la inferencia en Apple Silicon a traves del framework MLX. El resultado es un repositorio de 6,5 GB que puede ejecutarse en equipos Mac con memoria unificada.
+Lumine2-PV-MACaQ-4bit-Affine-MLX es un checkpoint cuantizado en formato MLX del modelo base LumineResearch/Lumine2, preparado por el usuario goodmai para su ejecución en Apple Silicon. La cuantización aplica PV-MACaQ con 4 bits en expertos y en capas densas, con group_size=64 y hadamard_block=64, y se distribuye a través de la librería mlx con pesos en safetensors.
 
-El modelo base pertenece a la familia Qwen3.5 segun las etiquetas del repositorio, y ha sido afinado por LumineResearch bajo el nombre Lumine2. La contribucion de esta publicacion no es el modelo en si, sino el proceso de cuantizacion: reduce el peso de los pesos de aproximadamente 18,8 GB en precision de 16 bits a 6,47 GB, manteniendo una relacion senal-ruido de cuantizacion (SQNR) media de 21,64 dB medida sobre 200 modulos PV-MACaQ.
+El paquete ocupa 6,47 GB en el repositorio de Hugging Face y el autor reporta un SQNR medio de 21,64 dB medido sobre 200 módulos PV-MACaQ. Está pensado para servirse con la herramienta Basalt (Swift 6.4 / MLX), que expone endpoints compatibles con OpenAI, Anthropic y MCP. La etiqueta qwen3_5 en los metadatos sugiere que el modelo base pertenece a la familia Qwen 3.5, pero no hay datos confirmados sobre arquitectura, parámetros o contexto en la información disponible.
 
-La relevancia de esta ficha es practica: permite a desarrolladores que trabajan en macOS evaluar si un modelo de casi 10.000 millones de parametros cuantizado a 4 bits es viable en su hardware. No obstante, la informacion publicada es muy limitada: no hay model card del modelo base incluida, no se declaran idiomas, licencia ni resultados de benchmarks, y el repositorio no registra descargas ni interacciones en el momento de la consulta.
+Su relevancia es práctica: permite ejecutar en Mac con Apple Silicon una versión de 4 bits de Lumine2 con un tamaño de checkpoint manejable y con integración directa en flujos de agentes mediante MCP. No obstante, la licencia del modelo no está especificada, lo que limita su uso en producción sin verificación previa.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5, segun etiquetas del repo); detalles no disponibles |
-| Parametros totales | 9.410.895.088 (aproximadamente 9,4 mil millones) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits en expertos y en capas densas, group_size=64, hadamard_block=64 (PV-MACaQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
-| Tamano del checkpoint | 6,47 GB |
-| SQNR medio | 21,64 dB sobre 200 modulos PV-MACaQ |
-| Modelo base | LumineResearch/Lumine2 |
+| Arquitectura | no disponible (etiqueta qwen3_5 en metadatos) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4 bits en expertos y capas densas, group_size=64, hadamard_block=64 (PV-MACaQ) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Lumine2 en la documentacion proporcionada. Las etiquetas del repositorio indican la familia qwen3_5, lo que sugiere una arquitectura transformer densa derivada de Qwen3.5, con aproximadamente 9,4 mil millones de parametros. No se especifican el numero de capas, dimensiones ocultas, cabezas de atencion ni el mecanismo exacto de atencion empleado.
+No se dispone de información detallada sobre la arquitectura del modelo base LumineResearch/Lumine2 en la documentación proporcionada. La presencia de cuantización diferenciada para "expertos" y capas densas sugiere una arquitectura de mezcla de expertos (MoE), y la etiqueta qwen3_5 apunta a la familia Qwen 3.5 como origen estructural, pero ninguno de estos puntos está confirmado.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica documentada corresponde exclusivamente a la cuantizacion: PV-MACaQ combina cuantizacion por grupos (group_size=64) con una rotacion Hadamard por bloques (hadamard_block=64), una tecnica que redistribuye la energia de los pesos para reducir el error de cuantizacion en modelos con valores atipicos. El autor reporta un SQNR medio de 21,64 dB, metrica que mide la fidelidad de la reconstruccion tras cuantizar; valores en torno a 20-25 dB son habituales en cuantizaciones de 4 bits de calidad media-alta, aunque la interpretacion depende de la distribucion de pesos del modelo concreto.
+El proceso de cuantización se realizó con el método PV-MACaQ, que combina cuantización de 4 bits con transformadas de Hadamard por bloques de 64 elementos y grupos de 64 parámetros. El autor reporta un SQNR medio de 21,64 dB sobre 200 módulos evaluados. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación (RLHF, DPO u otros).
 
 ## Capacidades
 
-- Generacion de texto: el modelo base es un modelo de lenguaje de ~9,4B parametros, por lo que se espera capacidad de generacion coherente en conversacion y redaccion, aunque no hay evaluacion publicada que lo confirme.
-- Razonamiento y matematicas: no hay datos especificos del modelo base; la familia Qwen3.5 suele incluir capacidades de razonamiento, pero no se puede confirmar para Lumine2.
-- Generacion de codigo: no confirmado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en el repositorio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto: capacidad esperada por ser un modelo de lenguaje, aunque no está documentada explícitamente.
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: no disponible.
+- Soporte de tool calling: no documentado a nivel de modelo, si bien Basalt expone compatibilidad con APIs de OpenAI y Anthropic que pueden incluir herramientas.
+- Soporte de agentes: sí, a través de la integración MCP de Basalt (`basalt serve --mcp`).
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponible.
+- Modo de razonamiento extendido: no disponible.
 
 ## Casos de uso
 
-- Prototipado local en macOS: el checkpoint MLX de 6,47 GB permite ejecutar un modelo de ~9,4B parametros en un Mac con memoria unificada de 16 GB o superior, ideal para desarrollar y probar aplicaciones de IA generativa sin depender de la nube.
-- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar la calidad de PV-MACaQ frente a otras cuantizaciones de 4 bits (GPTQ, AWQ, MLX nativo) usando el SQNR reportado y pruebas cualitativas propias.
-- Asistentes de escritorio offline: al ejecutarse con MLX en Apple Silicon, encaja en aplicaciones de escritorio que requieren privacidad y no pueden enviar datos a servidores externos.
-- Generacion de texto en pipelines de edicion: con 6,47 GB de pesos, se puede cargar en memoria junto con otras herramientas en equipos de 32 GB o mas, sirviendo para tareas de resumen, reescritura o clasificacion.
-- Fine-tuning ligero sobre MLX: el formato safetensors MLX permite adaptar el modelo con LoRA en hardware Apple, aunque el soporte depende del ecosistema MLX y no esta documentado por el autor.
-- Benchmarking de hardware Apple: util para medir throughput y latencia de un modelo de ~9,4B en chips M1/M2/M3/M4 con distintas configuraciones de memoria, como referencia para decisiones de infraestructura.
+- Asistente local en Mac con Apple Silicon: el checkpoint de 6,47 GB cabe en la memoria unificada de la mayoría de equipos Apple Silicon recientes y se sirve con `basalt serve --rest`, lo que permite consumo desde clientes compatibles con OpenAI sin depender de la nube.
+- Flujos de agentes con herramientas: mediante MCP, el modelo puede integrarse en pipelines que expongan herramientas externas a través de servidores MCP locales, manteniendo los datos en el equipo.
+- Desarrollo y experimentación offline: útil para probar cuantización de 4 bits de Lumine2 en entornos sin GPU NVIDIA, con pesos listos para MLX.
+- Compatibilidad con clientes OpenAI y Anthropic: los endpoints `/v1/*` y `/v1/messages` permiten conectar el modelo a aplicaciones existentes que ya hablan estos protocolos sin reescribir el cliente.
+- Pruebas de calidad de cuantización: con un SQNR medio reportado de 21,64 dB, el checkpoint sirve para evaluar la degradación introducida por PV-MACaQ a 4 bits frente al modelo base.
+- Despliegue en entornos con restricciones de conectividad: al ejecutarse localmente con Basalt y MLX, el modelo puede operar sin acceso a internet, lo que resulta adecuado para prototipos en redes internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es el SQNR medio de 21,64 dB sobre 200 modulos PV-MACaQ, que mide la fidelidad de la cuantizacion, no la calidad de la tarea.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de calidad de cuantización reportado por el autor es un SQNR medio de 21,64 dB sobre 200 módulos PV-MACaQ.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint ocupa 6,47 GB; para inferencia con cache KV y overhead del runtime MLX se recomienda un minimo de 10-12 GB de memoria unificada, y 16 GB para trabajar con comodidad.
-- GPU recomendadas: Apple Silicon con memoria unificada de 16 GB o mas (M1 Pro/Max, M2 Pro/Max/Ultra, M3 Pro/Max/Ultra, M4 Pro/Max). No esta pensado para GPU NVIDIA o AMD, ya que el formato es MLX.
-- Cabe en consumer GPU: si, en Mac con 16 GB o mas de memoria unificada. En GPUs de consumo NVIDIA no es directamente compatible sin conversion a otro formato.
-- Opciones de despliegue: MLX (libreria nativa), mlx-lm para generacion, y herramientas del ecosistema Apple Silicon. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en este repositorio.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada: no disponible. El tamaño del repositorio es de 6,47 GB y el checkpoint se carga en memoria unificada en Apple Silicon, pero no se especifica el pico de memoria necesario durante la inferencia.
+- GPU recomendadas: Apple Silicon (Mac con chip M-series), según las etiquetas apple-silicon y la librería mlx. No se mencionan GPU NVIDIA.
+- ¿Cabe en consumer GPU? El modelo está orientado a Apple Silicon, no a GPU NVIDIA de consumo. No hay datos para afirmar compatibilidad con RTX 4090 u otras.
+- Opciones de despliegue: Basalt (Swift 6.4 / MLX), con comandos `basalt serve --model goodmai/Lumine2-PV-MACaQ-4bit-Affine-MLX --rest` y `basalt serve --mcp`. No se indican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lumine2-PV-MACaQ-4bit-Affine-MLX | ~9,4B | No disponible | 4 bits PV-MACaQ | No disponible | MLX safetensors |
-| LumineResearch/Lumine2 (base) | ~9,4B | No disponible | Sin cuantizar (presumiblemente 16 bits) | No disponible | No disponible |
-| Qwen3.5 (familia de referencia) | Variable | No disponible | Multiples | No disponible | Multiples |
+| Lumine2-PV-MACaQ-4bit-Affine-MLX | no disponible | no disponible | MLX safetensors 4 bits | no disponible | Hugging Face (59 descargas) |
+| LumineResearch/Lumine2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparativa se limita a parametros y formato.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría. La única referencia es el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce perdida de calidad respecto al modelo base; el SQNR de 21,64 dB indica una fidelidad moderada, pero no se ha evaluado el impacto en tareas concretas.
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido. Es imprescindible contactar con el autor o consultar el repositorio del modelo base antes de usarlo en produccion.
-- No se declaran idiomas soportados; no se puede asumir un buen rendimiento en castellano sin evaluacion previa.
-- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto del modelo base.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPU NVIDIA sin conversion.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- El modelo base Lumine2 no incluye model card detallada en la informacion disponible, por lo que se desconoce su procedencia de datos y proceso de entrenamiento.
-- La fecha de creacion del repositorio (2026-12-11) es posterior a la fecha actual en muchos entornos, lo que puede indicar un error de metadatos o un repositorio de prueba.
+- Licencia no especificada: el autor advierte explícitamente que cada repositorio de modelo tiene su propia licencia de pesos, por lo que es imprescindible verificar la licencia de LumineResearch/Lumine2 antes de cualquier uso comercial.
+- Datos incompletos: no se documentan parámetros, contexto, idiomas ni benchmarks, lo que dificulta evaluar su idoneidad para tareas específicas.
+- Cuantización agresiva: los 4 bits en expertos y capas densas introducen degradación medida como SQNR de 21,64 dB; la pérdida real en tareas cognitivas no está cuantificada.
+- Riesgo de alucinación: no documentado, aunque es inherente a los modelos de lenguaje; sin benchmarks no se puede estimar su magnitud.
+- Sesgos: no disponibles.
+- Compatibilidad limitada: depende de MLX y Basalt en Apple Silicon; no hay rutas de despliegue alternativas documentadas.
+- Recuento de parámetros sin verificar: el autor no confirma cifras de parámetros, y no debe inferirse tamaño de pesos o VRAM a partir de ellas.
+- Pipeline y alcance de uso: el campo pipeline no está definido, por lo que no se garantiza una tarea concreta de la librería Transformers.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/Lumine2-PV-MACaQ-4bit-Affine-MLX
+- Modelo en Hugging Face: https://huggingface.co/goodmai/Lumine2-PV-MACaQ-4bit-Affine-MLX
 - Modelo base: https://huggingface.co/LumineResearch/Lumine2
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Herramienta basalt (mencionada en la model card): no se proporciona enlace directo en la informacion disponible.
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

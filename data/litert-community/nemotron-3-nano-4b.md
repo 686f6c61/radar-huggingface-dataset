@@ -1,125 +1,103 @@
 # litert-community/Nemotron-3-Nano-4B
 
 ## Resumen
+Nemotron-3-Nano-4B (LiteRT-LM) es la conversion a formato `.litertlm` del modelo `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`, publicada por la comunidad `litert-community` para ejecucion en dispositivo con el runtime LiteRT-LM de Google. Se trata de un modelo de razonamiento de 4.000 millones de parametros con arquitectura hibrida de tres tipos de capa (Mamba2, MLP y atencion agrupada), pensado para inferencia local en moviles, portatiles y equipos de sobremesa sin GPU de datacenter.
 
-Nemotron-3-Nano-4B en formato LiteRT-LM es la conversion del modelo NVIDIA-Nemotron-3-Nano-4B-BF16 de NVIDIA a `.litertlm`, el formato de inferencia en dispositivo de Google LiteRT-LM. Lo publica la comunidad `litert-community` y esta pensado para ejecucion en edge (moviles, portatiles, equipos de escritorio) sin depender de GPU de centro de datos. Es, segun el autor de la conversion, la primera variante de Nemotron-3-Nano disponible en LiteRT.
+El problema que resuelve es llevar un modelo con razonamiento explicito (etiquetas think) a entornos de borde manteniendo una huella de memoria casi constante respecto a la longitud de contexto: solo 4 de las 42 capas almacenan KV cache, mientras que las capas Mamba2 mantienen estado convolucional y SSM de tamano fijo. Segun la model card, es la primera conversion conocida de un Nemotron-3-Nano a LiteRT-LM.
 
-El modelo emplea una arquitectura hibrida de tres tipos de capa: 21 capas Mamba2 de escaneo selectivo, 17 capas MLP y 4 capas de atencion con grouped-query attention (42 en total). Solo las 4 capas de atencion mantienen cache KV (presupuesto de 4096 tokens); las capas Mamba2 llevan un estado conv + SSM de tamano constante y las MLP no llevan estado. El resultado son 50 buffers de estado (42 de mamba y 8 de KV), de modo que el consumo de memoria crece muy poco con la longitud de contexto: es la caracteristica que lo hace viable en dispositivo.
-
-La relevancia practica es doble: por un lado demuestra que un modelo de razonamiento de 4B con arquitectura hibrida Mamba2/atencion puede empaquetarse en un unico fichero int8 de 4,13 GB con tokenizador y plantilla de chat; por otro, publica mediciones reales de rendimiento en Apple M4 Max y Galaxy S26, incluyendo fallos conocidos del backend GPU.
+Su relevancia actual radica en la disponibilidad de dos ficheros cuantizados: uno int8 de 4,13 GB, compatible con CPU y versiones antiguas del runtime, y uno int4 orientado a GPU de 2,62 GB, publicado en diciembre de 2026, que en un Mac Studio M4 Max decodifica 1,51 veces mas rapido y consume aproximadamente la mitad de memoria pico.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 21 capas Mamba2 (selective scan) + 17 capas MLP + 4 capas de atencion GQA |
-| Parametros totales | 4B (modelo base NVIDIA-Nemotron-3-Nano-4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (presupuesto de cache KV de las 4 capas de atencion) |
-| Tipos de cuantizacion | int8 dinamico en lineales y embedding; convoluciones y scan en float; activaciones declaradas fp32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Hibrida: 21 capas Mamba2 selective-scan + 17 capas MLP + 4 capas de atencion grouped-query (42 capas en total) |
+| Parametros totales | 4B (segun nombre del modelo; el desglose exacto no esta disponible) |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | 4096 tokens (presupuesto de KV en las 4 capas de atencion) |
+| Tipos de cuantizacion | int8 dinamico en lineales y embedding (convs y scan en float); int4 en lineales por bloques de 32 con int8 en capa de salida y embedding |
+| Idiomas soportados | no disponibles en los metadatos; la model card solo verifica texto en ingles en sus pruebas |
 | Licencia | nvidia-nemotron-open-model-license |
-| Formato de pesos | LiteRT-LM (`.litertlm`), fichero unico `Nemotron-3-Nano-4B_int8.litertlm` de 4,13 GB |
-| Dimension oculta | 3136 |
-| Cabezas de atencion | 40 query / 8 KV |
-| Cabezas Mamba | 96 cabezas x 80 dim (estado 128, conv 4, 8 grupos) |
-| Vocabulario | 131.072 tokens, embeddings no atados (untied) |
-| Firma de ejecucion | 7 firmas exportadas: prefill 1024/256/64/16/4/1 y decode |
+| Formato de pesos | LiteRT-LM (`.litertlm`) |
+
+Datos adicionales de geometria: hidden 3136, 40 cabezas de query y 8 de KV, Mamba con 96 cabezas de dimension 80 (estado 128, conv 4, 8 grupos), vocabulario 131.072 y embeddings no atados. El repo ocupa 23,2 GB (incluye varias versiones del fichero).
 
 ## Arquitectura y entrenamiento
+La arquitectura combina tres tipos de capa en un apilado de 42: 21 capas Mamba2 de scan selectivo, 17 MLP simples y 4 de atencion con query grouping. Solo las capas de atencion conservan KV cache (con un presupuesto de 4096 tokens); las capas Mamba2 mantienen estado conv y SSM de tamano constante y las MLP no mantienen estado. En total hay 50 buffers de estado (42 de mamba, 8 de KV), lo que hace que la memoria crezca muy poco con la longitud de contexto. Es un modelo disenado para razonamiento, con etiquetas think y turnos en formato ChatML.
 
-La arquitectura es un stack hibrido de tres tipos de capa, no un transformer puro. Las 21 capas Mamba2 de escaneo selectivo mantienen un estado conv + SSM de tamano constante; las 17 capas MLP no mantienen estado; y solo las 4 capas de atencion con grouped-query attention (40 cabezas de consulta y 8 de clave/valor) conservan cache KV con un presupuesto de 4096 tokens. En total, 50 buffers de estado (42 de mamba y 8 de KV), lo que mantiene la memoria casi plana al crecer el contexto. La geometria es: dimension oculta 3136, 96 cabezas Mamba de 80 dimensiones con estado 128, convolucion 4 y 8 grupos, vocabulario de 131.072 tokens con embeddings no atados.
-
-El modelo base es un modelo de razonamiento: la model card menciona etiquetas think y turnos en formato ChatML. Los detalles de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF/DPO) no estan disponibles en la informacion proporcionada: esta ficha describe unicamente la conversion a LiteRT-LM, no el entrenamiento original de NVIDIA. La conversion preserva el tokenizador y la plantilla de chat del repositorio fuente; se actualizo la plantilla el 2026-09-21 para aceptar la forma de content-parts de la version 0.18 (la forma de cadena no cambia) y el 2026-10-13, sin modificar pesos, tokenizador ni metadatos del ejecutor. Los tokens de fin de turno son `<|im_end|>` (id 11) ademas del id 2 exportado. No se antepone BOS: el tokenizador fuente fija `add_bos_token: False` y la plantilla no renderiza BOS inicial, por lo que se descarta el `<s>` que el empaquetado anadiria; segun la model card, el modelo es robusto en ambos casos (7/8 con y sin el token), asi que se trata de una correccion de convencion.
+La model card de esta conversion no detalla el dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO; esos datos corresponden al modelo base de NVIDIA y no estan disponibles en la informacion proporcionada. La aportacion tecnica de esta ficha es la conversion y empaquetado para LiteRT-LM: cuantizacion int8 dinamica y una variante int4 para GPU con un grafo nuevo que actualiza en el propio dispositivo los estados Mamba, convolucionales y la cache de atencion en vez de escribir una copia nueva en cada paso. Tambien se corrigio el flujo de tokens eliminando el BOS inicial para alinear la inferencia en dispositivo con el flujo de entrenamiento, y se anadio `<|im_end|>` (id 11) como stop token junto al id 2 exportado.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento: modelo de razonamiento con etiquetas think; la model card describe turnos ChatML y modo de pensamiento.
-- Aritmetica y hechos: en la comprobacion de 8 preguntas del autor, todos los items de aritmetica, factuales y de traduccion son correctos en CPU y GPU.
-- Traduccion: verificada dentro de la comprobacion de 8 preguntas.
-- Codigo: no disponible (no se documentan resultados de codigo).
+- Generacion de texto con modo de razonamiento explicito mediante etiquetas think y plantilla ChatML.
+- Razonamiento aritmetico y de sentido comun: 97/100 en GSM8K (int4 con thinking) y 98/100 (int8).
+- Conocimiento general medido en MMLU sin few-shot y sin thinking: 631/1000 (int4) y 646/1000 (int8).
+- Traduccion en pares verificados por la prueba de sanity check de 8 preguntas.
+- Copia fiel de cadenas largas: 48 digitos reproducidos correctamente 12 de 12 veces tras hasta 3676 tokens de contexto.
+- Conversaciones multiturno: 3 de 3 correctas en el fichero int4 y 2 de 3 en el int8 en la prueba realizada.
+- Inferencia en dispositivo en CPU y GPU, con presupuesto de contexto de 4096 tokens.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
-- Agentes y razonamiento multi-paso: no disponible; el modelo es de razonamiento, pero no se documenta soporte de agentes.
-- Multilingue: no disponible (idiomas no declarados).
-- Inferencia en dispositivo: soporte de backend CPU y GPU (WebGPU) en LiteRT-LM; requiere litert-lm >= 0.15.
-- Plantilla de chat y tokenizador embebidos en el fichero `.litertlm`.
-- Siete firmas de prefill (1024/256/64/16/4/1) y decode para que el runtime elija chunks ajustados.
+- Capacidades de agente o multi-step reasoning: no disponibles en la informacion proporcionada.
+- Vision y audio: no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
-
-- Asistente de razonamiento en movil sin conexion: el fichero int8 de 4,13 GB corre en CPU de un Galaxy S26 con prefill de 52,9-64,0 tok/s y decode de 11,85-12,87 tok/s, con pico de 4726-4884 MiB. Sirve para consultas de aritmetica, hechos y traduccion en local sin enviar datos a la nube.
-- Aplicaciones de escritorio en Apple Silicon: en un Mac Studio M4 Max el backend GPU con `--cache no` alcanza 803/792 tok/s de prefill, 83,3/82,4 tok/s de decode y TTFT de 0,33 s, suficiente para asistentes interactivos con respuestas de varios cientos de tokens.
-- Razonamiento con contexto moderado en edge: la arquitectura hibrida mantiene 50 buffers de estado y solo 4096 tokens de cache KV, de modo que el uso de memoria no crece con el contexto; adecuado para tareas de varios pasos con prompts de hasta 4K tokens en dispositivos con memoria limitada.
-- Traduccion y respuesta factual en dispositivos empotrados: la comprobacion de 8 preguntas del autor acierta todos los items factuales y de traduccion en CPU y GPU, lo que respalda su uso en utilidades de traduccion offline.
-- Prototipado de pipelines LiteRT-LM: el fichero incluye tokenizador, plantilla de chat y siete firmas de prefill, lo que permite integrarlo en aplicaciones Android/desktop mediante la libreria `litert-lm` sin gestionar tokenizacion por separado.
-- Evaluacion comparativa de arquitecturas hibridas: util para investigadores que quieran medir el coste real de Mamba2 + atencion dispersa frente a transformers puros en hardware de consumo, con cifras publicadas de prefill, decode y TTFT en dos backends.
-- Generacion de respuestas largas en streaming: la model card recomienda `send_message_async` para respuestas largas (especialmente con razonamiento extenso), ya que `send_message` bloqueante falla con `DEADLINE_EXCEEDED` a los 10 minutos en litert-lm 0.18.x y 0.19.0.
+- Asistente de razonamiento sin conexion en moviles de gama alta: con el fichero int8 en CPU, en un Galaxy S26 la model card midio 12,9 tok/s de decodificacion y 4,06 s de TTFT, suficiente para consultas puntuales con respuesta razonada.
+- Copiloto local en un Mac con GPU: el fichero int4 en un Mac Studio M4 Max alcanza 128,36 tok/s de decode y 4,14 GB de memoria pico, lo que permite usarlo como asistente interactivo en escritorio sin red.
+- Procesado de documentos largos con memoria acotada: los 50 buffers de estado (42 de mamba y 8 de KV) mantienen la memoria casi constante hasta los 4096 tokens, adecuado para extraer respuestas de informes o contratos de hasta ese tamano.
+- Verificacion de fidelidad de datos en el borde: la prueba de copia de un numero de 48 digitos a hasta 3676 tokens de contexto sobre un 12/12 lo hace util para transcribir identificadores, importes o codigos de barras textuales en flujos offline.
+- Aplicaciones de razonamiento matematico embebidas: con 97/100 en GSM8K con thinking (int4), es usable en asistentes educativos o validadores aritmeticos que funcionen sin servidor.
+- Prototipado y evaluacion en borde sin GPU de datacenter: la disponibilidad de un `.litertlm` int8 compatible desde LiteRT-LM 0.19.0 permite empaquetar el modelo en apps Android, iOS o Windows para pruebas offline.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks completos comparables con la literatura en la informacion disponible. La model card aporta pruebas propias de calidad y rendimiento con los dos ficheros cuantizados, ejecutadas en un Mac Studio M4 Max con LiteRT-LM 0.21.0, greedy, contexto 2048 y cache desactivada:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo aporta una comprobacion de 8 preguntas y mediciones de rendimiento:
+| Prueba | Fichero int4 GPU | Fichero int8 |
+|---|---|---|
+| Ocho preguntas cortas de verificacion | 7/8 | 8/8 |
+| Detalle en texto de 1548 tokens | correcto | correcto |
+| Conversacion de tres turnos | 3/3 | 2/3 |
+| Copia de numero de 48 digitos | 12/12 | 12/12 |
+| MMLU sin ejemplos, thinking off | 631/1000 | 646/1000 |
+| GSM8K, preguntas 0-99, thinking on, max 2048 tokens nuevos | 97/100 | 98/100 |
 
-| Prueba | Resultado |
-|---|---|
-| Comprobacion de 8 preguntas, CPU | 7/8 (falla la rima: responde "violets are purple" en lugar de "blue") |
-| Comprobacion de 8 preguntas, GPU | 8/8 |
-| Comprobacion de 8 preguntas, GPU con cache de grafo compilado | 0/8 (salida degenerada) |
+Rendimiento medido (Mac Studio M4 Max, GPU, LiteRT-LM 0.21.0, prefill 1024 y decode 256):
 
-Rendimiento medido con `litert-lm benchmark <file> -p 256 -d 256 --runs 3 --cache no`, litert-lm 0.16.0, Apple M4 Max (dos ejecuciones independientes):
-
-| Backend | Prefill (256) | Decode | TTFT |
+| Fichero | Prefill (tok/s) | Decode (tok/s) | Memoria pico |
 |---|---|---|---|
-| GPU (`--cache no`) | 803 / 792 tok/s | 83,3 / 82,4 tok/s | 0,33 s |
-| CPU | 99,6 / 113,3 tok/s | 22,7 / 22,5 tok/s | 2,64 / 2,30 s |
+| int4 GPU | 1616,11 | 128,36 | 4,14 GB |
+| int8 | 1029,73 | 84,48 | 8,02 GB |
 
-Rendimiento en Galaxy S26 (SM-S942Q, Qualcomm SM8850, Adreno), CPU, prompt de 211 tokens, dos ejecuciones en frio, litert_lm_advanced_main v0.16.0:
-
-| Metrica | Valor |
-|---|---|
-| Prefill | 52,9-64,0 tok/s |
-| Decode | 11,85-12,87 tok/s |
-| Memoria pico | 4726-4884 MiB |
-| Inicializacion del motor | 9,0-11,5 s |
-
-Notas del autor sobre las mediciones: las repeticiones en GPU varian un ~1,4 %; el prefill en CPU tiene una dispersion del ~13 % porque la maquina no estaba ociosa durante las pruebas, por lo que esa columna debe leerse como orden de magnitud. Con la cache de grafo compilado el benchmark reporta un prefill en CPU mucho mas rapido porque no hace el mismo trabajo.
+En un Galaxy S26 (LiteRT-LM 0.16.0, CPU) con el fichero int8 se midio decode 12,9 tok/s, prefill 53 tok/s y TTFT 4,06 s. Con GPU en el mismo Galaxy S26, la ejecucion fallo con `run_error` (2026-09-05). En un Mac Studio M4 Max con la version 0.16.0 y fichero int8 se midio decode 83,3 tok/s, prefill 803 tok/s y TTFT 331 ms.
 
 ## Requisitos de hardware
-
-- Tamano del fichero: 4,13 GB (`Nemotron-3-Nano-4B_int8.litertlm`); el repositorio completo ocupa 20,6 GB.
-- Memoria pico medida en movil (Galaxy S26, CPU): 4726-4884 MiB.
-- GPU de escritorio recomendada: Apple Silicon (medido en Mac Studio M4 Max); no se documentan mediciones en NVIDIA ni AMD.
-- GPU de movil: el backend GPU falla en Galaxy S26 (SIGSEGV, codigo 139, durante la inicializacion de kernels OpenCL del delegado para prefill_1024 tras aceptar 2827 operaciones); no se ha probado ningun telefono con Mali.
-- Cabe en GPU de consumo: si, en Apple Silicon; en moviles, solo por CPU segun lo medido.
-- Despliegue: runtime LiteRT-LM (`litert-lm run`, `litert-lm benchmark`), version >= 0.15. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: ver tabla de benchmarks (TTFT 0,33 s en GPU de M4 Max; 2,30-2,64 s en CPU de M4 Max; 4,06 s en CPU de Galaxy S26).
-- Requisito operativo: en GPU hay que pasar `--cache no`; con la cache de grafo compilado habilitada, `litert-lm run --backend gpu` falla con errores de validacion WebGPU `Invalid BindGroup` y la comprobacion de 8 preguntas devuelve 0/8.
+- VRAM/RAM estimada: el fichero int4 ocupa 2,62 GB en disco y la memoria pico medida del proceso fue de 4,14 GB; el int8 ocupa 4,13 GB en disco y 8,02 GB de memoria pico.
+- GPU recomendadas: GPU integradas de Apple Silicon (M4 Max como referencia de la model card); GPU de movil modernas (snapdragon de Galaxy S26), con la advertencia de que el run en GPU en el Galaxy S26 fallo.
+- Caben en consumer GPU y en dispositivo: el int8 corre en CPU de telefonia de gama alta y el int4 esta pensado para GPU de Mac; no hay datos de NVIDIA consumer.
+- Opciones de despliegue: LiteRT-LM (runtime de Google AI Edge). El fichero int4 requiere LiteRT-LM 0.20.0 o superior; el int8 funciona desde 0.19.0. No se ha verificado en Windows, Linux ni en LiteRT-LM 0.20.2.
+- Latencia y throughput: segun las mediciones anteriores; en GPU de Mac, 1616 tok/s de prefill y 128 tok/s de decode con int4; en CPU de movil, 12,9 tok/s de decode y TTFT de 4,06 s con int8.
+- Nota de contexto: la ejecucion en el dispositivo limita el contexto a 4096 tokens.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica comparacion documentada es contra el modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| litert-community/Nemotron-3-Nano-4B | 4B | 4096 tokens (cache KV) | LiteRT-LM int8, 4,13 GB | nvidia-nemotron-open-model-license | 83,3 tok/s decode en M4 Max GPU; 12,9 tok/s en Galaxy S26 CPU |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | 4B | no disponible | BF16 (safetensors, segun el repo base) | nvidia-nemotron-open-model-license | no disponible en la informacion proporcionada |
+| Nemotron-3-Nano-4B LiteRT-LM int4 | 4B | 4096 | `.litertlm` | nvidia-nemotron-open-model-license | 2,62 GB, 128,36 tok/s de decode en M4 Max |
+| Nemotron-3-Nano-4B LiteRT-LM int8 | 4B | 4096 | `.litertlm` | nvidia-nemotron-open-model-license | 4,13 GB, 84,48 tok/s de decode en M4 Max |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | 4B | no disponible | safetensors BF16 | nvidia-nemotron-open-model-license | Modelo base original; contexto y requisitos no disponibles en la informacion |
+| Otras alternativas de 4B para borde | no disponible | no disponible | no disponible | no disponible | No se han encontrado comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Backend GPU roto con cache de grafo compilado: con la cache activada se producen errores `Invalid BindGroup` y salida degenerada (0/8); la causa raiz no se ha aislado. Usar `--cache no` en GPU.
-- Backend GPU no funcional en Galaxy S26 (SIGSEGV al inicializar kernels OpenCL); en Android solo esta medido el camino CPU.
-- Timeout de 10 minutos: en litert-lm 0.18.x y 0.19.0, `send_message` bloqueante falla con `DEADLINE_EXCEEDED` si sigue generando a los 10 minutos, y la generacion huerfana puede tumbar el proceso; usar `send_message_async` o reducir `max_output_tokens`.
-- Ventana de contexto limitada a 4096 tokens para la cache KV de las 4 capas de atencion; no se documenta extension de contexto.
-- Fiabilidad imperfecta: 7/8 en la comprobacion de 8 preguntas en CPU (falla una rima); no hay evaluaciones mas amplias publicadas, por lo que el riesgo de alucinacion en uso abierto no esta cuantificado.
-- Idiomas no declarados: no se puede asumir cobertura multilingue mas alla de la traduccion observada en la comprobacion.
-- Licencia `nvidia-nemotron-open-model-license` (categoria "other"): no es una licencia open source estandar; hay que revisar los terminos del enlace de NVIDIA antes de uso comercial.
-- Mediciones de CPU con dispersion del ~13 % por carga de la maquina; no tomar esas cifras como valores precisos.
-- La model card no documenta soporte de tool calling, agentes ni capacidades de vision o audio.
-- Repositorio de 20,6 GB aunque el fichero de inferencia sea de 4,13 GB: prever espacio en disco.
+- La ventana de contexto de inferencia esta limitada a 4096 tokens en esta conversion, aunque el modelo base pueda soportar mas.
+- El fichero int4 ofrece peor calidad que el int8 en las pruebas realizadas: 631 frente a 646 en MMLU, 7/8 frente a 8/8 en preguntas cortas y 2/3 frente a 3/3 en conversacion multiturno; las respuestas pueden diferir entre ficheros.
+- En la prueba de conversacion de tres turnos, el fichero int8 calculo la respuesta 84 dentro de su bloque de razonamiento pero no emitio respuesta visible.
+- El fallo de la ejecucion en GPU en el Galaxy S26 (run_error) indica que en moviles conviene usar la ruta CPU con el fichero int8.
+- No hay datos sobre sesgos, idiomas soportados ni calidad fuera del ingles; las pruebas documentadas son en ingles.
+- La licencia `nvidia-nemotron-open-model-license` es una licencia de NVIDIA para modelos abiertos con condiciones propias; deben revisarse antes de uso comercial o redistribucion.
+- El fichero int4 no se ha probado en moviles ni en Windows, y no se ha verificado en LiteRT-LM 0.20.2 ni en versiones anteriores a 0.20.0.
+- La model card advierte de que las mediciones de diferentes secciones se obtuvieron con ficheros y versiones del runtime distintos (0.16.0 frente a 0.21.0), por lo que no son estrictamente comparables.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modelo es de razonamiento a pequena escala (4B), con las limitaciones tipicas de ese tamano.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/litert-community/Nemotron-3-Nano-4B
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Nemotron-3-Nano-4B
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Ficha de compatibilidad edge: https://github.com/john-rocky/edge-compat/blob/main/cards/nemotron-3-nano-4b-int8/CARD.md
 - Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- CARD de edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/nemotron-3-nano-4b-int8/CARD.md
+- Script de verificacion de calidad: https://github.com/john-rocky/hf-to-litertlm/blob/main/scripts/verify_quality.py

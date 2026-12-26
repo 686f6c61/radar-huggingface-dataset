@@ -2,105 +2,111 @@
 
 ## Resumen
 
-SEE YOU COMING es un conjunto de dos redes neuronales publicadas en formato ONNX por Kartikeya Anirudh Pisipati (Universidad de Florida) como parte de un proyecto de simulacion de conduccion autonoma. El paquete incluye un predictor de trayectorias peatonales basado en LSTM (`lstm_v3.onnx`) y un detector de personas derivado de YOLO11n (`yolo11n_sim_960_night.onnx`) afinado sobre imagenes de un simulador PyBullet. El objetivo es predecir donde caminara un peaton en los proximos 3,2 segundos a partir de su historial de 2,8 segundos y 33 caracteristicas de contexto (bordillo, paso de cebra, coches cercanos, otras personas).
+SEE YOU COMING es un paquete de dos modelos ONNX desarrollado por Kartikeya Anirudh Pisipati (University of Florida) como parte de un proyecto de coche autónomo simulado: un predictor de trayectorias peatonales basado en LSTM y un detector de personas basado en YOLO11n. El primero recibe 2,8 s de historial de un peatón (8 puntos a 0,4 s) junto con 33 características de contexto de la escena (aceras, pasos de cebra, semáforos, coches y los 3 peatones más cercanos) y predice su posición en los 3,2 s siguientes como una corrección a la estimación de velocidad constante.
 
-La relevancia del paquete es practica: ambos modelos se exportan a ONNX y funcionan solo con ONNX Runtime, sin PyTorch ni GPU, lo que facilita su despliegue en servicios ligeros y en el navegador (existe una demo en Hugging Face Spaces). El LSTM no predice posiciones absolutas sino una correccion sobre la hipotesis de velocidad constante, entrenada con pistas filtradas por Kalman y ruido de camara de 0 a 0,3 m.
+El modelo se justifica como pieza de un simulador de conducción escrito en PyBullet y está pensado para ejecutarse en CPU con ONNX Runtime, sin PyTorch ni GPU. La parte de detección usa YOLO11n afinado sobre 2.717 imágenes sintéticas de simulador, con una variante día/noche a 960 px.
 
-Es importante subrayar que todo el desarrollo se ha realizado en simulacion: un unico pueblo, una unica camara (1,3 m de altura, 90 grados) y ningun conjunto de datos publico real como ETH/UCY. El propio autor lo etiqueta como material de investigacion y docencia, no como componente certificado de seguridad.
+Es relevante como ejemplo de ingeniería de sistemas de IA de extremo a extremo (dataset, entrenamiento, exportación a ONNX, servicio Docker con Prometheus y Grafana), pero su alcance es exclusivamente de investigación y docencia: los resultados son de simulación y no hay validación en calles reales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LSTM (predictor de trayectorias) + YOLO11n (detector de personas) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Historial de 2,8 s (8 puntos, 0,4 s de separacion) y horizonte de prediccion de 3,2 s (8 puntos); entrada LSTM (personas, 7, 35) |
-| Tipos de cuantizacion | no disponible (exportado en ONNX float32) |
-| Idiomas soportados | no aplica (modelos de vision y trayectoria, sin capacidades linguisticas) |
+| Longitud de contexto | No es un modelo de lenguaje: entrada de 7 pasos (2,8 s) de historial y salida de 8 pasos (3,2 s) |
+| Tipos de cuantizacion | no disponible (exportación en float32 a ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de texto) |
 | Licencia | no disponible |
 | Formato de pesos | ONNX (`lstm_v3.onnx`, `yolo11n_sim_960_night.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El predictor de trayectorias es una LSTM que recibe dos tensores: `x` de forma (personas, 7, 35), que contiene los 7 desplazamientos entre los 8 puntos de historial normalizados por `scale` mas 33 caracteristicas de contexto normalizadas (bordillo, paso de cebra y su semaforo, coche mas cercano, coche robot y las 3 personas mas cercanas), y `cv` de forma (personas, 8, 2), la estimacion por velocidad constante. La salida `offsets` de forma (personas, 8, 2) expresa en metros la correccion respecto a la ultima posicion observada. Se entreno sobre pistas ruidosas filtradas con Kalman, con ruido de camara simulado de 0 a 0,3 m. El wrapper `code/predictor.py` incluye ademas una puerta de movimiento y un indicador de oscilacion.
+El componente de predicción es una LSTM que toma dos entradas: `x` de forma `(personas, 7, 35)` —los 7 intervalos entre 8 puntos de historial separados 0,4 s, más 33 características de contexto normalizadas— y `cv` de forma `(personas, 8, 2)` con la trayectoria de velocidad constante. La salida son `offsets` de forma `(personas, 8, 2)` en metros, es decir, posiciones futuras relativas al último punto observado. El modelo aprende una corrección sobre la hipótesis de velocidad constante y se entrenó con pistas ruidosas filtradas con Kalman y ruido de cámara de 0 a 0,3 m. La validación offline usó 56.021 ejemplos.
 
-El detector de personas es un YOLO11n afinado en dos fases: primero sobre 2.717 imagenes autoetiquetadas del simulador y despues sobre imagenes de dia, noche, sombra y ropa oscura. La entrada es una imagen RGB con letterbox a un multiplo de 32 (forma dinamica, 960 px en la version publicada). El pre y postprocesado (letterbox y NMS) estan implementados en `code/yolo_onnx.py` usando solo ONNX Runtime. El repositorio incluye un `export_report.txt` que verifica que las salidas ONNX coinciden con los originales de PyTorch.
+El detector es un YOLO11n entrenado con 2.717 imágenes autoetiquetadas del simulador y afinado después con imágenes de día, noche, sombras y ropa oscura. La entrada es una imagen RGB con letterbox a múltiplo de 32 y tamaño de 960 px. El repositorio incluye `export_report.txt`, que documenta que las salidas ONNX coinciden con los originales de PyTorch. No se indica el número de tokens, el uso de RLHF/DPO ni la composición detallada del dataset más allá de lo anterior.
 
 ## Capacidades
 
-- Prediccion de trayectorias peatonales a 3,2 s vista con 8 puntos de salida a intervalos de 0,4 s.
-- Deteccion de personas en imagenes RGB de simulador, con precision 0,90 y recall 0,84 de dia (mAP50 0,91) y recall 0,88 de dia / 0,80 de noche en el modelo dia+noche.
-- Correccion sobre velocidad constante: el modelo aprende el residuo respecto a la hipotesis CV, lo que reduce el error en pistas ruidosas.
-- Uso de contexto estructurado (33 caracteristicas) para mejorar la prediccion en cruces y situaciones con trafico.
-- Inferencia ligera solo con ONNX Runtime (sin PyTorch ni GPU), con latencia p95 de 0,48 ms para el LSTM y 6,5 ms para una peticion completa con 1 a 8 personas.
-- Ejecucion en navegador mediante la demo de Hugging Face Spaces.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un componente de vision y prediccion de movimiento.
+- Predicción de trayectorias futuras de peatones a 3,2 s (8 puntos, 0,4 s de separación) condicionada a 33 características de contexto de la escena.
+- Detección de personas en imágenes RGB de simulador, con soporte de día y noche.
+- Ejecución en CPU con ONNX Runtime, sin dependencias de PyTorch ni GPU.
+- Corrección sobre línea base de velocidad constante; el repositorio incluye también la propia línea base y una "motion gate" y una bandera de "wobble".
+- Pre y postprocesado de YOLO implementados solo con ONNX Runtime (letterbox y NMS) en `code/yolo_onnx.py`.
+- Sin capacidades de generación de texto, razonamiento general, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Simulacion de conduccion autonoma: integrar el LSTM y el detector en un bucle de PyBullet para evaluar politicas de navegacion segura; el autor reporta que con posiciones del simulador los choques bajan del 52 % (reactivo) al 1-2 % con prediccion.
-- Investigacion academica en prediccion de trayectorias: usar el modelo como linea base reproducible en ONNX para comparar con metodos de velocidad constante u otros predictores en entornos simulados.
-- Prototipado de sistemas de evitacion de peatones en robotica movil: el wrapper `predictor.py` expone una API sencilla (`predict`) con historial `[t, x, y]` y contexto opcional.
-- Servicio de inferencia sin GPU: desplegar el LSTM en un contenedor CPU con ONNX Runtime para un servicio de prediccion de bajo coste (el autor incluye un servicio Docker con Prometheus y Grafana).
-- Deteccion de personas en imagenes nocturnas simuladas: el modelo dia+noche mantiene recall 0,80 de noche, util para probar pipelines de vision en condiciones de baja luz antes de pasar a datos reales.
-- Docencia y formacion: el paquete incluye codigo de pre/postprocesado YOLO en ONNX, verificacion de exportacion y una demo en navegador, lo que lo hace adecuado para explicar el ciclo completo de entrenamiento, exportacion y despliegue.
-- Evaluacion de robustez ante ruido de camara: el modelo fue entrenado con ruido de 0 a 0,3 m y filtrado Kalman, por lo que sirve para estudiar como el ruido de percepcion afecta a la seguridad (el autor muestra que con la camara real del coche el LSTM no supera a velocidad constante: 94 vs 97 ejecuciones exitosas, p = 0,375).
+- Investigación sobre predicción de trayectorias: el modelo sirve como línea base reproducible (LSTM frente a velocidad constante) sobre un dataset sintético con DOI propio, útil para comparar métodos de predicción peatonal en entornos controlados.
+- Enseñanza de sistemas de conducción autónoma: el paquete completo (predictor, detector, simulador PyBullet y evaluación) permite a estudiantes recorrer el ciclo completo de un sistema de percepción-planificación.
+- Evaluación de planificación de movimiento en simulación: el coche simulado usa las trayectorias predichas para decidir frenadas y trayectorias, reduciendo los choques al 1–2 % frente al 52 % de un enfoque reactivo.
+- Integración en pipelines de robótica sim-to-real (fase de prototipado): la exportación ONNX permite desplegar el predictor en un servicio CPU sin reescribir la inferencia.
+- Monitorización de servicios de inferencia: el proyecto incluye un servicio Docker con Prometheus y Grafana, útil como caso de estudio de observabilidad para modelos ONNX.
+- Detección de personas en imágenes nocturnas de simulador: la variante día/noche (recall 0,80 de noche) sirve para probar detectores en condiciones de iluminación adversas dentro del simulador.
+- Prototipado de alertas de trayectoria en un demo interactivo en el navegador (Space del autor), sin necesidad de instalación.
 
 ## Benchmarks y rendimiento
 
-Error de prediccion a 3,2 s vista sobre 56.021 ejemplos de validacion:
+Error de predicción a 3,2 s sobre 56.021 ejemplos de validación:
 
 | Entrada | Velocidad constante | LSTM v3 |
 |---|---|---|
 | Pistas limpias | 1,245 m | 1,010 m |
-| Ruido de camara 0,3 m, filtrado Kalman | 2,563 m | 1,176 m |
-| Errores reales de la camara del coche (held out) | 3,148 m | 1,866 m |
+| Ruido de cámara 0,3 m, filtrado Kalman | 2,563 m | 1,176 m |
+| Errores reales de cámara del coche (held out) | 3,148 m | 1,866 m |
 
-Evaluacion final en el coche (v6, 100 semillas nuevas, codigo congelado, emparejadas por semilla):
+Evaluación en el coche (v6, 100 semillas nuevas, código congelado):
 
-| Metrica | Resultado |
+| Métrica | Resultado |
 |---|---|
-| Ejecuciones que tocan a una persona (posiciones del simulador) | 52 % reactivo, 1 % velocidad constante, 2 % LSTM |
-| Ejecuciones exitosas con camara del coche | 94 (LSTM) vs 97 (velocidad constante), p = 0,375 |
-| Latencia LSTM (p95) | 0,48 ms |
-| Latencia peticion completa 1-8 personas (p95) | 6,5 ms |
+| Ejecuciones que tocan a una persona (posiciones de simulador) | 52 % reactivo, 1 % velocidad constante, 2 % LSTM |
+| Ejecuciones exitosas con cámara propia | 94 (LSTM) frente a 97 (velocidad constante), p = 0,375 |
+| Latencia LSTM | 0,48 ms (p95) |
+| Latencia petición completa (1–8 personas) | 6,5 ms (p95) |
 
-Detector YOLO11n:
+YOLO11n (detección de personas):
 
-| Modelo | Precision | Recall | mAP50 |
-|---|---|---|---|
-| Dia, 960 px | 0,90 | 0,84 | 0,91 |
-| Dia + noche | no disponible | 0,88 dia / 0,80 noche | no disponible |
+| Modelo | Métricas |
+|---|---|
+| Día, 960 px | Precisión 0,90, recall 0,84, mAP50 0,91 |
+| Día + noche | Recall 0,88 de día, 0,80 de noche |
+| LIME (ocultar 3 regiones top) | Confianza baja de 0,70 a 0,14 (0,68 con regiones aleatorias) |
 
-Verificacion LIME: ocultar las 3 regiones mas importantes de la imagen reduce la confianza de 0,70 a 0,14, frente a 0,68 con 3 regiones aleatorias.
+Con contexto nulo (media de entrenamiento), el error a 3,2 s para una persona a 1,3 m/s oscila entre 0,55 y 2,88 m según la dirección; con contexto real de calle, entre 0,13 y 0,65 m.
 
 ## Requisitos de hardware
 
-- Inferencia solo con ONNX Runtime en CPU; no requiere GPU ni PyTorch.
-- VRAM estimada: no disponible; el paquete esta pensado para ejecucion en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente para las latencias reportadas (0,48 ms p95 para el LSTM, 6,5 ms p95 para peticiones de 1 a 8 personas).
-- Cabe en cualquier equipo consumer, incluidos portatiles sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (Python), navegador via Hugging Face Spaces, servicio Docker con Prometheus y Grafana incluido en el repositorio de GitHub.
-- Throughput estimado: no disponible de forma explicita; las latencias p95 indicadas implican capacidad de miles de peticiones por segundo en CPU para el LSTM.
+- Inferencia en CPU: ambos modelos están exportados a ONNX y se ejecutan con ONNX Runtime sin GPU.
+- VRAM: no aplica; no se requiere GPU. No se publica el consumo de memoria RAM.
+- Latencia medida: 0,48 ms (p95) para la LSTM y 6,5 ms (p95) para una petición completa con 1–8 personas.
+- Opciones de despliegue: ONNX Runtime (Python, con `onnxruntime`, `numpy` y `opencv-python-headless`), servicio Docker con Prometheus y Grafana incluido en el repositorio del proyecto y demo en navegador mediante el Space del autor.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas frente a otros modelos de prediccion de trayectorias (por ejemplo, basados en ETH/UCY) en la informacion disponible. El unico punto de comparacion interno es la linea base de velocidad constante, con los resultados de la tabla de benchmarks. Frente a detectores YOLO11n genericos, el modelo aqui publicado esta afinado exclusivamente sobre imagenes del simulador PyBullet y no se ha validado en imagenes reales, por lo que no es directamente comparable con pesos preentrenados en COCO.
+| Modelo | Tipo | Tamaño | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SEE YOU COMING (este) | LSTM + YOLO11n, ONNX | no disponible | 2,8 s de historial, 33 features | no disponible | Hugging Face, repo GitHub y Space |
+| Modelos de predicción peatonal tipo Social-LSTM / Trajectron++ | Redes sociales / grafos | no disponible en esta ficha | Trayectorias multiagente | Varía | Literatura y repos públicos; no comparado en la info disponible |
+| YOLO11n estándar (Ultralytics) | Detector de objetos | ~2,6 M (referencia general) | Imagen | AGPL-3.0 / comercial (Ultralytics) | Ultralytics; no comparado en la info disponible |
+
+No se han publicado comparaciones directas con modelos externos en la información disponible. Las cifras anteriores de modelos alternativos son referencias generales y no forman parte de la documentación del autor.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado solo en simulacion: un unico pueblo, una unica camara (1,3 m de altura, 90 grados). No validado en calles reales ni en conjuntos publicos como ETH/UCY.
-- La ventaja offline del LSTM no se traslada a la conduccion con camara real: con la camara del coche, el LSTM no supera a velocidad constante (p = 0,375).
-- Una version v4 entrenada con errores reales de camara reinyectados fue mejor offline pero peor en el coche, y no se publica.
-- El contexto es critico: con las 33 caracteristicas a cero (media de entrenamiento), el error a 3,2 s vista es de 0,55 a 2,88 m segun la direccion de marcha, frente a 0,13-0,65 m con contexto real de calle.
-- No es un componente certificado de seguridad; el autor lo destina a investigacion y docencia.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- El detector esta afinado en imagenes de simulador (dia, noche, sombra, ropa oscura) y no se ha probado en camaras reales.
-- No hay informacion sobre sesgos, alucinacion (no aplica a un modelo de vision/prediccion) ni soporte multilingue.
+- Solo simulación: personas, tráfico e imágenes provienen de un único pueblo de PyBullet y de una única cámara (1,3 m de altura, 90 grados). No hay validación en datasets públicos como ETH/UCY ni en imágenes reales.
+- La ventaja offline de la LSTM no se trasladó a la conducción con cámara real: 94 ejecuciones exitosas frente a 97 de la velocidad constante (p = 0,375). El error de percepción, no el predictor, limita la seguridad.
+- Una versión entrenada con errores de cámara reproducidos (v4) fue mejor offline pero peor en el coche y no se publica.
+- No es un componente certificado para seguridad; es material de investigación y docencia.
+- Dependencia crítica del contexto: con las 33 características a cero las predicciones empeoran de forma notable (hasta 2,88 m de error a 3,2 s).
+- Licencia no disponible: debe consultarse con el autor antes de cualquier uso redistributivo o comercial.
+- No hay información sobre sesgos, idiomas ni robustez fuera del dominio de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anirudh98492/see-you-coming
-- Demo en navegador: https://huggingface.co/spaces/anirudh98492/see-you-coming-demo
-- Codigo, simulador, evaluacion y servicio Docker: https://github.com/anirudhkartikeya/aisystems (carpeta `robot_nav_project/`)
+- Modelo en Hugging Face: https://huggingface.co/anirudh98492/see-you-coming
+- Demo en navegador (Space): https://huggingface.co/spaces/anirudh98492/see-you-coming-demo
+- Dataset de entrenamiento: https://huggingface.co/datasets/anirudh98492/see-you-coming-dataset
+- DOI del dataset: https://doi.org/10.5281/zenodo.25507238
+- Código y simulador: https://github.com/anirudhkartikeya/aisystems (carpeta `robot_nav_project/`)

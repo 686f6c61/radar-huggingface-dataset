@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Hinomori Shiho AI es un ajuste fino (fine-tuning) del modelo base `google/gemma-4-E4B-it` desarrollado por el usuario shimotsukimerin. Su objetivo es simular la personalidad y el estilo de conversación de Hinomori Shiho, bajista de la banda Leo/need del videojuego *Project SEKAI: Colorful Stage! feat. Hatsune Miku*. El proyecto nace como un experimento amateur de ajuste de un modelo instructivo multilingüe (ingles y japones) para dotarlo de una personalidad de personaje concreta.
+Hinomori Shiho AI es un ajuste fino (LoRA fusionado en bf16) del modelo base `google/gemma-4-E4B-it` de Google, publicado por el usuario shimotsukimerin en Hugging Face. Su objetivo es simular conversacionalmente al personaje Hinomori Shiho, bajista de la banda Leo/need en el videojuego *Project SEKAI: Colorful Stage! feat. Hatsune Miku*, respondiendo en inglés y japonés con la personalidad, el tono y el conocimiento del personaje.
 
-Tecnicamente, se trata de un LoRA completo en `bf16` (r=16, alpha=32) aplicado únicamente a las proyecciones del backbone de lenguaje, excluyendo los módulos de visión y audio del modelo base. El entrenamiento se realizó sobre 1.888 ejemplos bilingües equilibrados (944 en ingles y 944 en japones, con 591 conversaciones multiturno) extraidos de historias secundarias, conversaciones de área y la historia principal de Leo/need, además de preguntas y respuestas informales sobre el personaje.
+El modelo se presenta como un experimento amateur ("beginner attempt") y su propio autor advierte de que es "functionable" y que no debe esperarse un rendimiento alto. Aun así, es relevante como ejemplo temprano de fine-tuning de Gemma 4 en variantes E4B orientado a role-play de personajes, con cuantizaciones GGUF listas para usar en Ollama o LM Studio y un cliente de chat con memoria publicado en GitHub.
 
-El modelo se distribuye en formato safetensors y en dos cuantizaciones GGUF (Q8_0 y Q4_K_M), lo que permite ejecutarlo en equipos de consumo mediante Ollama o LM Studio. Su relevancia es limitada al ámbito del rol conversacional y fan-made: no es un modelo de propósito general ni cuenta con benchmarks publicados.
+El repositorio ocupa 13,4 GB e incluye pesos en safetensors y dos cuantizaciones GGUF (Q8_0 de ~7,43 GB y Q4_K_M de ~4,93 GB). El recuento de parámetros no está verificado en Hugging Face, por lo que no se infiere tamaño a partir de él; el nombre "E4B" corresponde a la nomenclatura del modelo base de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de `google/gemma-4-E4B-it`) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (heredada de google/gemma-4-E4B-it); ajuste mediante LoRA en bf16 sobre las proyecciones del backbone de lenguaje |
+| Parametros totales | no disponible (recuento sin verificar; denominacion E4B del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (~7,43 GB) y Q4_K_M (~4,0 GB); pesos base en safetensors |
-| Idiomas soportados | Ingles (en) y japones (ja) |
-| Licencia | no disponible en la ficha de Hugging Face (el modelo base es Apache 2.0) |
+| Tipos de cuantizacion | Q8_0 (GGUF, ~7,43 GB) y Q4_K_M (GGUF, ~4,93 GB) |
+| Idiomas soportados | ingles (en), japones (ja) |
+| Licencia | no disponible en la ficha del repositorio; el autor indica que el modelo base es Apache 2.0 y que el fine-tune es no comercial y hecho por fans |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it`, un modelo instructivo de Google. El ajuste se realizó mediante LoRA completo en `bf16` con rango 16 y `lora_alpha` 32, aplicado solo a las proyecciones del backbone de lenguaje; los módulos de visión y audio del modelo base quedan excluidos del ajuste. El entrenamiento empleó 1.888 ejemplos bilingües equilibrados (944 en ingles y 944 en japones), de los cuales 591 son conversaciones multiturno, curados a partir de historias secundarias de cartas, conversaciones de área, la historia principal de Leo/need y material de preguntas y respuestas casuales sobre el personaje.
+El modelo parte de `google/gemma-4-E4B-it`, un modelo instruido de Google con soporte multimodal (la model card menciona módulos de visión y audio en el modelo base), aunque este fine-tune solo ajusta el backbone lingüístico. El ajuste se realizó con LoRA en bf16 con rango `r=16` y `lora_alpha=32`, aplicado únicamente a las proyecciones del backbone de lenguaje y excluyendo explícitamente los módulos de visión y audio. No se especifica si el LoRA se fusionó en los pesos finales, aunque el autor habla de "Full `bf16` LoRA".
 
-Los hiperparámetros de entrenamiento fueron 2 épocas con una planificación de tasa de aprendizaje coseno (`lr=2e-4`, `warmup_steps=45`), alcanzando una pérdida final de entrenamiento de aproximadamente 0,51. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal; el interés técnico reside en el método de personalización mediante LoRA y en la disponibilidad de cuantizaciones GGUF listas para usar.
+El conjunto de entrenamiento consta de 1.888 ejemplos bilingües balanceados (944 en inglés y 944 en japonés), de los cuales 591 son conversaciones multi-turno. Los datos proceden de historias secundarias de cartas de Shiho, conversaciones de área, la historia principal de Leo/need, así como preguntas y respuestas sobre el lore y conversaciones casuales uno a uno. El entrenamiento duró 2 épocas con programación de tasa de aprendizaje coseno (`lr=2e-4`, `warmup_steps=45`) y alcanzó una pérdida final de entrenamiento de aproximadamente 0,51. No se mencionan fases de RLHF, DPO ni datos adicionales de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en ingles y japones, con personalidad fijada al personaje Hinomori Shiho.
-- Mantenimiento de conversaciones multiturno (el conjunto de entrenamiento incluye 591 conversaciones de este tipo).
-- Respuesta coherente con un prompt de sistema recomendado que describe la personalidad, gustos y estilo del personaje.
-- Soporte de cuantización GGUF para ejecución local con Ollama y LM Studio.
-- Capacidades heredadas del modelo base (posible visión y audio) no están ajustadas y no se garantiza su funcionamiento en el contexto del personaje.
-- No se documenta soporte de tool calling, function calling, agentes o modo de razonamiento extendido.
+- Generación de texto conversacional en inglés y japonés, manteniendo el personaje de Hinomori Shiho.
+- Role-play con personalidad definida: calmada, directa, seria con la música y algo estoica, con preferencias conocidas (ramen, hamburg steak, bajo) y aversiones (tofu, intromisiones).
+- Conversaciones multi-turno, con 591 ejemplos multi-turno en el dataset de entrenamiento.
+- Respuesta adaptada al idioma del usuario (inglés o japonés) según el prompt de sistema recomendado.
+- Integración con clientes de chat locales con memoria (cliente publicado en GitHub por el autor).
+- No está documentado en la información disponible el soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking". El modelo base Gemma 4 E4B es multimodal, pero este fine-tune excluye visión y audio.
 
 ## Casos de uso
 
-- Chatbot de personaje en local: el modelo puede mantener conversaciones multiturno en ingles o japones con la personalidad de Shiho, usando el prompt de sistema recomendado y los parámetros de muestreo sugeridos (`temperature=0.6`, `top_p=0.85`, `repeat_penalty=1.1`).
-- Asistente de fan fiction: generar diálogos y escenas coherentes con el carácter del personaje a partir de indicaciones breves, aprovechando los ejemplos de lore incluidos en el entrenamiento.
-- Integración en clientes de chat con memoria: el autor publica un cliente local con memoria en su repositorio de GitHub, pensado para conversaciones extensas con el personaje.
-- Pruebas de personalización mediante LoRA: sirve como caso de estudio para desarrolladores que quieran replicar el proceso de ajuste de un modelo instructivo con datos bilingües y publicar cuantizaciones GGUF.
-- Demostraciones educativas de cuantización: comparar el rendimiento y la calidad entre Q8_0 y Q4_K_M en un modelo de tamaño medio ejecutado en hardware de consumo.
-- Experimentación con prompts de sistema: evaluar cómo distintos prompts de sistema modifican el comportamiento del personaje en un modelo ajustado con datos de rol.
+- Chat de personaje en local: desplegar el GGUF Q4_K_M en Ollama o LM Studio y mantener conversaciones en inglés o japonés con la personalidad de Shiho, usando el prompt de sistema recomendado y los parámetros de muestreo indicados (temperature 0.6, top_p 0.85, repeat_penalty 1.1).
+- Asistente de práctica de conversación bilingüe: útil para practicar japonés coloquial o inglés conversacional simulando un personaje con tono concreto, aprovechando el entrenamiento balanceado (944 ejemplos por idioma).
+- Integración en proyectos de fans de Project SEKAI: usar el modelo como personaje de chat en aplicaciones comunitarias, bots de Discord o demos web con el cliente de memoria del autor.
+- Evaluación de técnicas de fine-tuning de personajes: sirve como referencia reproducible de un LoRA de rango 16 sobre Gemma 4 E4B con 1.888 ejemplos y una receta de hiperparámetros documentada (2 épocas, lr 2e-4, warmup 45, pérdida final ~0,51).
+- Prototipado de chat con contexto de personaje: probar la adherencia al personaje con distintos prompts de sistema y parámetros de muestreo para estudiar el efecto del prompt sobre el mantenimiento de carácter.
+- Uso educativo en entornos con recursos limitados: el GGUF Q4_K_M (~4,93 GB) permite ejecutar el modelo en equipos de 8–16 GB de RAM, lo que lo hace accesible para pruebas de estudiantes o desarrolladores sin GPU dedicada.
+- Base para experimentos de memoria conversacional: el cliente local con memoria publicado en GitHub permite estudiar cómo se comporta el personaje con historial persistente.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Según los tamaños de los archivos GGUF publicados, Q8_0 ocupa unos 7,43 GB y Q4_K_M unos 4,0 GB, por lo que la memoria necesaria será al menos esa cifra más el espacio de contexto y el overhead de ejecución.
-- GPU recomendadas: no se especifican en la información disponible.
-- Compatibilidad con GPU de consumo: el autor recomienda Q8_0 para equipos con 24-32 GB de RAM y Q4_K_M para equipos con 8-16 GB de RAM, lo que sugiere que puede ejecutarse en hardware de consumo.
-- Opciones de despliegue: Ollama (con `Modelfile` incluido) y LM Studio; el formato safetensors permite otros runtimes compatibles con el modelo base, aunque no se documentan.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada para inferencia: no se han publicado medidas. Según los tamaños de los archivos GGUF del propio repositorio, Q4_K_M ocupa ~4,93 GB y Q8_0 ~7,43 GB; el autor recomienda Q4_K_M para sistemas de 8–16 GB de RAM y Q8_0 para 24–32 GB de RAM. No se indica requisito de VRAM para los safetensors en bf16.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No se especifica. El autor orienta el uso a RAM del sistema (Ollama y LM Studio), no a GPU concreta.
+- Opciones de despliegue: Ollama (con `Modelfile` incluido en el repositorio), LM Studio, y presumiblemente llama.cpp por el formato GGUF; compatible con endpoints (tag `endpoints_compatible`) y pipeline de `text-generation`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hinomori Shiho AI | no disponible | no disponible | sin benchmarks publicados | no disponible (base Apache 2.0) | Hugging Face, GGUF y safetensors |
-| `google/gemma-4-E4B-it` (base) | no disponible | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Otros fine-tunes de personajes sobre Gemma | no disponible | no disponible | no disponible | variable | Hugging Face |
+| Aspecto | hinomori-shiho-ai | google/gemma-4-E4B-it | no disponible |
+|---|---|---|---|
+| Parametros | no disponible (E4B del base) | E4B (nomenclatura oficial) | — |
+| Contexto | no disponible | no disponible en la info | — |
+| Rendimiento | sin benchmarks publicados | sin datos en la info | — |
+| Licencia | no disponible; uso no comercial según el autor | Apache 2.0 | — |
+| Idiomas | en, ja | en, ja (según model card) | — |
+| Formato | safetensors, GGUF | safetensors, GGUF | — |
+| Uso previsto | role-play de personaje (fan-made) | asistente general multimodal | — |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
+No se han identificado en la información disponible otros modelos comparables de la misma categoría (fine-tunes de personajes sobre Gemma 4 E4B); por tanto, la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo es "funcional pero no esperes mucho"; la calidad del ajuste es amateur.
-- Riesgo de alucinación y de salida fuera de personaje, especialmente fuera de los dominios cubiertos por el conjunto de entrenamiento.
-- Solo se documentan ingles y japones; el comportamiento en otros idiomas no está garantizado.
-- La licencia no está indicada en la ficha del modelo en Hugging Face; el modelo base es Apache 2.0, pero el autor declara que el ajuste es no comercial y fan-made, por lo que el uso comercial presenta incertidumbre legal.
-- El personaje y la franquicia pertenecen a SEGA / Colorful Palette / Crypton Future Media; se trata de un modelo no oficial.
-- El prompt de sistema recomendado es generado por IA según el autor, con orientación de Sekaipedia, y puede contener imprecisiones.
-- No hay benchmarks ni evaluación cuantitativa publicada.
-- Las capacidades de visión y audio del modelo base no fueron ajustadas y no se garantiza su correcto funcionamiento.
+- Es un modelo amateur: el autor describe el resultado como "functionable" y advierte de que no se debe esperar mucho rendimiento.
+- Riesgo de alucinación: al ser un ajuste fino sin benchmarks ni evaluaciones publicadas, no hay medición de fidelidad factual ni de coherencia en conversaciones largas.
+- Limitaciones de conocimiento: el ajuste se centra en el personaje de Shiho y su lore; el conocimiento y las capacidades generales del modelo base pueden degradarse tras el fine-tuning.
+- Idiomas: solo inglés y japonés; no hay soporte documentado de español.
+- Licencia y uso comercial: la licencia del repositorio figura como no disponible; el autor declara que el modelo es no oficial, no comercial y hecho por fans. El modelo base es Apache 2.0, pero las restricciones del fine-tune deben verificarse antes de cualquier uso comercial.
+- Propiedad intelectual: Hinomori Shiho y Project SEKAI pertenecen a SEGA, Colorful Palette y Crypton Future Media; el uso del personaje está sujeto a las políticas de los titulares.
+- El prompt de sistema recomendado fue generado con ayuda de IA según el propio autor, con orientación a datos de Sekaipedia; su calidad de referencia es discutible.
+- Visión y audio excluidos del entrenamiento aunque el modelo base sea multimodal: no deben esperarse capacidades multimodal.
+- No se documentan evaluaciones de seguridad, sesgos ni filtros de contenido para uso en producción.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/shimotsukimerin/hinomori-shiho-ai)
-- [Modelo base google/gemma-4-E4B-it](https://huggingface.co/google/gemma-4-E4B-it)
-- [Repositorio GitHub del autor (código de entrenamiento, scripts y cliente de chat)](https://github.com/shimotsukimerin/hinomori-shiho-ai)
+- Modelo en Hugging Face: https://huggingface.co/shimotsukimerin/hinomori-shiho-ai
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Repositorio de GitHub (código, scripts de dataset y cliente local con memoria): https://github.com/shimotsukimerin/hinomori-shiho-ai
+- Otros enlaces relevantes (papers, blogs, demos): no disponible en la información proporcionada.

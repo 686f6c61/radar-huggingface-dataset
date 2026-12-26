@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-QC es una version cuantizada y empaquetada para el NPU Hexagon de Qualcomm del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-1.7B, publicada por Xylolabs. El artefacto contiene los binarios de contexto QNN (Qualcomm Neural Network) listos para ejecutarse sobre el Hexagon Tensor Processor (HTP) mediante `onnxruntime-qnn`, de modo que el modelo pueda correr en dispositivos con SoC Qualcomm sin depender de GPU o CPU de forma intensiva.
+Qwen3-ASR-1.7B-QC es una version cuantizada de Qwen/Qwen3-ASR-1.7B, el modelo de reconocimiento automatico del habla (ASR) de aproximadamente 1.700 millones de parametros desarrollado por Qwen. La version QC la publica Xylolabs como proyecto comunitario independiente y no esta afiliada a Qualcomm. El problema que resuelve es la ejecucion de un ASR de tamano interesante directamente sobre la NPU Hexagon de Qualcomm mediante ONNX Runtime QNN, sin depender de GPU ni de la CPU principal.
 
-La arquitectura combina un codificador de audio de 24 capas que procesa ventanas de 8 segundos con un decodificador Qwen3 de 28 capas, ambos en precision W8A16, con KV cache en UINT8 y una longitud de contexto de 512 tokens. El modelo base esta pensado para transcripcion multilingue (ingles, coreano, chino, japones y otros idiomas), y esta version cuantizada busca habilitar inferencia local en hardware de bajo consumo.
+El modelo se distribuye como binarios de contexto QNN (QNN context binaries) preparados para el backend onnxruntime-qnn. Segun la model card, consta de un codificador de audio de 24 capas con ventana de 8 segundos (W8A16) y un decodificador Qwen3 de 28 capas (W8A16, KV en UINT8, `ctx_len=512`). Los pesos ocupan unos 4,2 GB en el repositorio, y la licencia heredada es Apache-2.0.
 
-Su relevancia actual radica en que demuestra un flujo de despliegue de ASR de ~1.7B parametros en NPU de Qualcomm con cifras concretas de latencia y paridad numerica frente a FP32, algo poco habitual en el ecosistema open source, donde la mayoria de los modelos ASR se distribuyen en formatos orientados a GPU (safetensors, GGUF) y no a aceleradores integrados.
+Su relevancia actual radica en que permite desplegar un ASR de 1,7B en dispositivos con Hexagon NPU (por ejemplo, la plataforma QCS6490 DragonWing), con latencias medidas de 204,2 ms para la ventana de 8 segundos en el codificador y un throughput de unos 7,9 tokens por segundo en el decodificador. Con solo 61 descargas y 0 likes, es un modelo muy reciente cuyas cifras deben tratarse como preliminares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio de 24 capas (ventana de 8 s) + decodificador Qwen3 de 28 capas |
-| Parametros totales | ~1.7B (segun nombre del modelo base Qwen3-ASR-1.7B); desglose exacto no disponible |
+| Arquitectura | Codificador de audio de 24 capas + decodificador Qwen3 de 28 capas (transformer encoder-decoder), empaquetado como binarios QNN |
+| Parametros totales | ~1,7 B (según el nombre del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (ctx_len=512 en el decodificador) |
-| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits) en codificador y decodificador; KV cache en UINT8 |
+| Longitud de contexto | 512 tokens en el decodificador (`ctx_len=512`); ventana de audio de 8 s en el codificador |
+| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits) en codificador y decodificador; KV cache en UINT8; binarios de contexto QNN |
 | Idiomas soportados | en, ko, zh, ja, multilingual |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Binarios de contexto QNN (Qualcomm Hexagon NPU); libreria onnxruntime / onnxruntime-qnn |
-| Tamano del repo | 4.2 GB |
-| Modelo base | Qwen/Qwen3-ASR-1.7B (commit 7278e1e70fe2) |
-| Libreria | onnxruntime |
-| Pipeline | automatic-speech-recognition |
+| Licencia | Apache-2.0 (heredada de Qwen/Qwen3-ASR-1.7B) |
+| Formato de pesos | ONNX / binarios de contexto QNN (ONNX Runtime QNN); no disponible en GGUF ni safetensors en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder para ASR. El codificador de audio tiene 24 capas y opera sobre ventanas de 8 segundos en precision W8A16; el decodificador es un transformer Qwen3 de 28 capas, tambien en W8A16, con KV cache cuantizada a UINT8 y una ventana de contexto de 512 tokens. Esta configuracion reduce la huella de memoria y el ancho de banda necesario para ejecutar el modelo sobre el Hexagon HTP, a costa de un contexto de decodificacion relativamente corto.
+La arquitectura sigue el diseno encoder-decoder propio de Qwen3-ASR, del cual esta publicacion es una version cuantizada y compilada para QNN. El codificador de audio tiene 24 capas y procesa ventanas de 8 segundos en precision W8A16; el decodificador es un Qwen3 de 28 capas en W8A16 con KV cache cuantizada en UINT8 y context length de 512 tokens. La ruta de ejecucion es onnxruntime-qnn sobre Hexagon HTP (medido en HTP v68 en modo `burst`).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo base Qwen/Qwen3-ASR-1.7B y no se detallan en la model card de esta version cuantizada. La innovacion tecnica destacable de esta publicacion es el propio proceso de cuantizacion y empaquetado a binarios QNN: el codificador ocupa 371.8 MB y el decodificador entre 1.42 GB y 1.73 GB segun la configuracion (AR=1 o AR=64), con una paridad coseno de 0.9962 frente a FP32 en el codificador.
+No se detalla en la informacion disponible el volumen de horas de audio, la composicion del dataset de entrenamiento, ni si hubo etapas de RLHF, DPO o ajuste con datos sinteticos. Tampoco se describe la tecnica concreta de cuantizacion utilizada por Xylolabs: los tags del repositorio remiten al proyecto tensix-bfp-gptq del autor, pero no se especifica el metodo aplicado a este modelo. Si aparecen en la model card las menciones a etiquetas think del modelo base, no se explica su comportamiento en esta version cuantizada. La fidelidad frente al modelo FP32 se reporta como coseno de 0,9962 en el codificador y coincidencia exacta en clips de KO y EN en el decodificador.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en ingles, coreano, chino, japones y otros idiomas multilingues.
-- Procesamiento de audio en ventanas de 8 segundos mediante el codificador dedicado.
-- Decodificacion autoregresiva de texto con el decodificador Qwen3 de 28 capas.
-- Ejecucion sobre NPU Qualcomm Hexagon (HTP v68 en el hardware de referencia) mediante `onnxruntime-qnn`.
-- Inferencia local en dispositivos con SoC Qualcomm, sin requerir GPU dedicada.
-- No se documentan capacidades de tool calling, agentes, vision ni audio generativo en esta version; el pipeline es exclusivamente ASR.
+- Reconocimiento automatico del habla multilingue en ingles, coreano, chino, japones y otros idiomas cubiertos por la ruta "multilingual".
+- Transcripcion de audio en ventanas de 8 segundos con latencia baja en NPU (204,2 ms en QCS6490).
+- Generacion autorregresiva de transcripciones con throughput de 7,92 tokens/s en KO y 7,83 tokens/s en EN.
+- Ejecucion local en hardware Qualcomm Hexagon NPU sin GPU dedicada.
+- Integracion con el ecosistema ONNX Runtime y el backend onnxruntime-qnn.
+- Script de inferencia listo para usar (`run_qwen3_asr_qc.py`) que toma un WAV como entrada.
+- No se documenta vision, audio generativo, tool calling ni modo thinking en esta model card.
 
 ## Casos de uso
 
-- Transcripcion local en dispositivos Qualcomm: el modelo puede ejecutarse en el Hexagon NPU de un SoC como el QCS6490 DragonWing, permitiendo dictado o subtitulado sin conexion a la nube y con un consumo energetico reducido.
-- Subtitulado en tiempo casi real de audio en ventanas de 8 segundos: el codificador procesa cada ventana en 204.2 ms en el hardware de referencia, lo que permite encadenar ventanas para transcripcion continua con una latencia por bloque conocida.
-- Asistentes de voz embebidos en dispositivos IoT o edge: al caber en NPU y no requerir GPU, es adecuado para altavoces inteligentes, wearables o terminales industriales con SoC Qualcomm.
-- Transcripcion multilingue en coreano, chino, japones e ingles: util en centros de atencion al cliente o aplicaciones de notas de voz para usuarios de esos idiomas, aprovechando el soporte multilingue del modelo base.
-- Procesamiento de audio en entornos con privacidad estricta: al ejecutarse localmente sobre el NPU, el audio no sale del dispositivo, lo que encaja en escenarios sanitarios, legales o corporativos con requisitos de confidencialidad.
-- Evaluacion y prototipado de pipelines ASR sobre hardware Qualcomm: el repositorio incluye un script de ejecucion (`run_qwen3_asr_qc.py`) y benchmarks publicados, lo que facilita validar latencia y paridad numerica antes de integrar el modelo en un producto.
-- Investigacion en cuantizacion W8A16 para ASR: los datos de paridad coseno (0.9962) y las tasas de decodificacion (7.92 tokens/s en KO, 7.83 en EN) sirven como referencia para estudiar el impacto de la cuantizacion en modelos encoder-decoder de habla.
+- Subtitulado y transcripcion en tiempo casi real en dispositivos moviles: con ventanas de 8 segundos y 204 ms de latencia en el codificador, el modelo encaja en interfaces de voz sobre moviles y portatiles con chipset Qualcomm.
+- Asistentes de voz en kioscos y terminales: permite transcripcion local sin enviar audio a la nube, reduciendo costes y problemas de privacidad, sobre todo en entornos industriales con conectividad limitada.
+- Reconocimiento multilingue en aplicaciones para el mercado coreano, chino, japones o angloparlante: un unico modelo cubre las cuatro lenguas con transcripciones que coinciden exactamente con el modelo base en los clips evaluados.
+- Transcripcion offline en camaras, grabadoras y wearable devices basados en QCS6490 u otros sistemas con Hexagon: el formato QNN se integra en el flujo de produccion de aplicaciones Android y Linux embebidos.
+- Atencion al cliente con telefonos y voz en dispositivos edge: el throughput de ~7,9 tokens/s es suficiente para conversaciones cortas en turnos de habla, con el decodificador de 28 capas y contexto de 512 tokens.
+- Generacion de actas y notas de reuniones: procesado por tandas de 8 segundos que se concatenan para cubrir sesiones largas, siempre que el sistema gestione correctamente los tramos entre ventanas.
+- Benchmarking de NPU y seleccion de hardware: el proyecto XylolabsInc/npu-benchmarks usa este modelo como carga de referencia para medir rendimiento de NPU Hexagon frente a CPU y GPU.
 
 ## Benchmarks y rendimiento
 
-Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`):
+Mediciones publicadas en la model card sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`):
 
-| Componente | Hardware | Precision | Binario | Latencia / Velocidad | Paridad |
+| Componente | Hardware | Precision | Tamano del binario | Latencia / velocidad | Paridad |
 |---|---|---|---|---|---|
-| Codificador de audio (8 s) | QCS6490 DragonWing | W8A16 | 371.8 MB | 204.2 ms | 0.9962 cos vs FP32 |
-| Decodificador (AR=1 / AR=64) | QCS6490 DragonWing | W8A16 + UINT8 KV | 1.73 GB / 1.42 GB | 7.92 tokens/s (KO) / 7.83 (EN) | Exacta en clips KO y EN |
+| Codificador de audio (8 s) | QCS6490 DragonWing | W8A16 | 371,8 MB | 204,2 ms | 0,9962 cos frente a FP32 |
+| Decodificador (AR=1 / AR=64) | QCS6490 DragonWing | W8A16 + UINT8 KV | 1,73 GB / 1,42 GB | 7,92 tokens/s (KO) / 7,83 (EN) | Coincidencia exacta en clips KO y EN |
 
-No se han publicado resultados de benchmarks estandar (WER, MMLU, etc.) en la informacion disponible; los datos anteriores son medidas de latencia, velocidad y paridad numerica frente a FP32.
+No se han publicado resultados de benchmarks estandar de ASR, como WER en LibriSpeech, FLEURS o Common Voice, ni comparativas con whisper u otros modelos en la informacion disponible. La latencia y el throughput solo estan medidos en la plataforma citada y no se extrapolan a otros chips.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo se ejecuta sobre NPU Qualcomm Hexagon. El tamano de los binarios es de 371.8 MB (codificador) y 1.42-1.73 GB (decodificador), con un repo total de 4.2 GB.
-- GPU recomendadas: no aplica; el artefacto esta orientado a NPU Qualcomm Hexagon (HTP v68 en el hardware de referencia QCS6490 DragonWing).
-- Cabe en consumer GPU: no es el objetivo de esta distribucion; no se documenta soporte para GPU consumer.
-- Opciones de despliegue: `onnxruntime` + `onnxruntime-qnn` con Python, mediante el script `run_qwen3_asr_qc.py` incluido en el repo. Requiere `numpy`, `tokenizers<1` y `huggingface-hub`.
-- Latencia y throughput estimados: 204.2 ms por ventana de 8 s en el codificador; 7.92 tokens/s en coreano y 7.83 tokens/s en ingles en el decodificador, medidos en QCS6490 DragonWing en modo `burst`.
+- NPU Hexagon de Qualcomm obligatoria para la ruta QNN: el modelo esta empaquetado como binarios de contexto QNN, por lo que no se espera ejecucion funcional en CPU x86 o GPU generica mediante este repositorio.
+- Plataforma medida: QCS6490 DragonWing con Hexagon HTP v68, en modo `burst`.
+- Tamanos de binarios: 371,8 MB (codificador), 1,73 GB (decodificador en AR=1) y 1,42 GB (AR=64); el repositorio completo ocupa unos 4,2 GB.
+- Opciones de despliegue: ONNX Runtime con el paquete `onnxruntime-qnn`, `tokenizers<1`, `huggingface-hub` y `numpy`. No se disponen versiones GGUF, llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput medidos: 204,2 ms por ventana de 8 s en el codificador y ~7,9 tokens/s en el decodificador; no hay datos de consumo energetico ni de rendimiento en otros chips.
+- No cabe en GPUs de consumo en el sentido convencional (RTX 4090, A100, H100): el despliegue objetivo es la NPU de Qualcomm, no CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-ASR-1.7B-QC | ~1.7B | 512 tokens | Binarios QNN para NPU Qualcomm Hexagon | Apache-2.0 | Hugging Face (29 descargas, 0 likes) |
-| Qwen/Qwen3-ASR-1.7B (base) | ~1.7B | no disponible en esta ficha | Pesos originales del modelo base | Apache-2.0 | Hugging Face |
-| Otros ASR open source (p. ej. Whisper) | no disponible en esta ficha | no disponible | safetensors / GGUF orientados a GPU/CPU | no disponible en esta ficha | Hugging Face |
+| Xylolabs/Qwen3-ASR-1.7B-QC | ~1,7 B | Decodificador 512 tokens, ventana de audio de 8 s | QNN / ONNX Runtime QNN | Apache-2.0 | Version cuantizada W8A16 para Hexagon NPU; cifras medidas en QCS6490 |
+| Qwen/Qwen3-ASR-1.7B | ~1,7 B | no disponible en la informacion proporcionada | safetensors (modelo base) | Apache-2.0 | Modelo base FP; referencia para paridad y destino de ejecucion en GPU/CPU |
+| Whisper large-v3 (OpenAI) | ~1,55 B | ventana de audio de 30 s | safetensors, GGUF, ONNX | MIT | No comparado en la model card; util como referencia de ASR multilingue en ecosistema abierto |
+| Distil-Whisper large-v3 | ~756 M | ventana de audio de 30 s | safetensors, GGUF, ONNX | MIT | Alternativa mas ligera en ingles; sin datos de comparacion en la model card |
 
-La comparativa se limita a lo documentado en la informacion proporcionada; no se dispone de datos de rendimiento (WER) de alternativas para una comparacion cuantitativa.
+Los valores de Whisper large-v3 y Distil-Whisper son referencias conocidas del ecosistema y no proceden de benchmarks publicados por Xylolabs; para una evaluacion cuantitativa habria que medir WER en un corpus comun, dato no disponible aqui.
 
 ## Limitaciones y advertencias
 
-- Contexto de decodificacion limitado a 512 tokens, lo que restringe la longitud de transcripciones continuas sin segmentacion adicional.
-- La cuantizacion W8A16 y la KV cache en UINT8 introducen una perdida de precision frente a FP32 (paridad coseno de 0.9962 en el codificador); no se documenta el impacto en WER.
-- El artefacto esta especificamente empaquetado para NPU Qualcomm Hexagon; no es portable a GPU o CPU sin reconvertir el modelo base.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
-- Licencia Apache-2.0 heredada del modelo base; se recomienda revisar el archivo NOTICE para obligaciones de atribucion.
-- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al ser un modelo ASR, los errores tipicos serian transcripciones incorrectas en audio ruidoso o acentos no representados.
-- El soporte de idiomas se limita a los indicados (en, ko, zh, ja y multilingue generico); no se garantiza cobertura de otros idiomas.
-- El repo tiene un uso muy bajo (29 descargas, 0 likes) y fue creado en diciembre de 2026; la madurez y el soporte a largo plazo no estan contrastados.
+- Binarios atados a QNN y a la arquitectura Hexagon: no se garantiza su funcionamiento en GPUs CUDA, CPU generalista ni en NPU de otros fabricantes.
+- Contexto del decodificador limitado a 512 tokens y ventana de audio de 8 segundos: las grabaciones largas requieren segmentacion externa y gestion de solapamientos, con riesgo de errores en los bordes.
+- Paridad reportada con FP32 solo en un subconjunto de clips (KO y EN); no hay mediciones de WER en otros idiomas ni en audio ruidoso.
+- Cuantizacion W8A16 y KV en UINT8: pueden degradar nombres propios, numeros, terminologia tecnica y audios de baja calidad; solo se reporta un coseno de 0,9962 en el codificador.
+- Riesgo de alucinacion tipico de modelos generativos de ASR, especialmente en silencios, ruido o habla superpuesta; el modelo base Qwen3-ASR puede presentar etiquetas think, aunque su comportamiento tras la cuantizacion no esta documentado.
+- Licencia Apache-2.0: permite uso comercial con atribucion y manteniendo el NOTICE del proyecto; conviene revisar el NOTICE incluido por Xylolabs y el del modelo base.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon se citan a titulo informativo.
+- Repositorio muy reciente (creado el 15 de diciembre de 2026, 61 descargas y 0 likes): el soporte, la documentacion y la estabilidad de la API del script de inferencia no estan consolidados.
+- Requisito de versiones concretas de dependencias (`tokenizers<1`, `onnxruntime-qnn`) que puede complicar la integracion en entornos existentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-ASR-1.7B-QC
-- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/tree/7278e1e70fe206f11671096ffdd38061171dd6e5
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3-asr-1.7b-qc/
-- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-ASR-1.7B-QC
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Revision del modelo base referenciada: https://huggingface.co/Qwen/Qwen3-ASR-1.7B/tree/7278e1e70fe206f11671096ffdd38061171dd6e5
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-asr-1.7b-qc/
+- Benchmarks de NPU de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3-ASR-1.7B-QC/blob/main/BENCHMARKS.md
 - NOTICE: https://huggingface.co/Xylolabs/Qwen3-ASR-1.7B-QC/blob/main/NOTICE

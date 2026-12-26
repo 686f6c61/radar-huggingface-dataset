@@ -2,58 +2,61 @@
 
 ## Resumen
 
-Agent-Venus-125BA6B es un modelo multimodal de tipo mixture-of-experts (MoE) desarrollado por Venus Team (Ant Group) y publicado bajo el paraguas de inclusionAI. Está especializado en tareas de agente: uso de herramientas, manejo de ficheros, navegación web y control de aplicaciones de escritorio, con un enfoque explícito en mantener un equilibrio entre capacidad y seguridad (capability–safety frontier). Es un ajuste fino (finetune) del modelo base Qwen/Qwen3.8-Flash-Next.
+Agent-Venus-125BA6B es un agente multimodal de tipo mixture-of-experts (MoE) desarrollado por el Venus Team de Ant Group (publicado bajo la organizacion inclusionAI en Hugging Face). Se construye como un fine-tuning de Qwen/Qwen3.8-Flash-Next y esta disenado especificamente para tareas agenticas: uso de herramientas, manejo de ficheros, navegacion web y control de aplicaciones de escritorio.
 
-El modelo cuenta con 125.000 millones de parámetros totales y 6.000 millones activos por token, lo que lo sitúa en la categoría de MoE de gran escala con coste de inferencia reducido. Su pipeline es image-text-to-text, por lo que acepta entradas de imagen y texto y genera texto, algo relevante para tareas de computer use y navegación visual. Soporta inglés y chino, y se distribuye bajo la licencia Qwen Community License 1.0.
+El modelo combina 125.000 millones de parametros totales con solo 6.000 millones activos por token, lo que permite un coste de inferencia propio de un modelo de 6B manteniendo la capacidad de representacion de uno de 125B. Su propuesta diferencial no es solo el rendimiento en tareas agenticas, sino el equilibrio entre capacidad y seguridad: el equipo lo presenta como un avance en la frontera capacidad-seguridad para inteligencia agentica eficiente.
 
-Su relevancia radica en que, según la model card, ocupa el primer puesto en 17 de 20 benchmarks de capacidad de agente evaluados (media de 68,2%), por delante de modelos como DeepSeek-V4.1-Flash-1017, GLM-5.3-Flash, Hy4-Flash y el propio Qwen3.8-Flash-Next, además de reportar una puntuación de seguridad conductual de 85,6 en diez benchmarks de seguridad de agentes.
+Es relevante ahora porque los modelos agenticos con vision y control de GUI se han convertido en el cuello de botella practico para automatizacion de escritorio y navegador, y Agent-Venus-125BA6B lidera 17 de 20 benchmarks de capacidad reportados por el propio autor frente a competidores como DeepSeek-V4.1-Flash-1017, GLM-5.3-Flash o Qwen4-35B-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer; detalles internos de capas y atención no disponibles |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, base Qwen3.8-Flash-Next |
 | Parametros totales | 125B |
 | Parametros activos | 6B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, zh |
-| Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | safetensors (librería transformers) |
-
-Datos adicionales del repositorio: tamaño del repo 360,0 GB, pipeline image-text-to-text, modelo base Qwen/Qwen3.8-Flash-Next, creado el 2026-12-22 y actualizado el 2026-12-23. El recuento de parámetros figura como no verificado en la información de Hugging Face.
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repositorio | 360,0 GB |
+| Tipo de pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen3.8-Flash-Next (finetune) |
 
 ## Arquitectura y entrenamiento
 
-Agent-Venus-125BA6B es un modelo MoE multimodal construido como ajuste fino de Qwen/Qwen3.8-Flash-Next. La familia Agent-Venus se describe como agentes MoE multimodales para trabajar con herramientas, ficheros, navegadores y aplicaciones de escritorio. El modelo combina 125B parámetros totales con 6B activos, lo que reduce el coste computacional por token frente a un modelo denso equivalente.
+Agent-Venus-125BA6B es un transformer multimodal con arquitectura MoE de 125B parametros totales y 6B activos por token. Hereda la arquitectura de Qwen3.8-Flash-Next y se especializa mediante fine-tuning para tareas agenticas. El modelo procesa entradas de imagen y texto (pipeline image-text-to-text), lo que le permite interpretar capturas de pantalla, interfaces graficas y documentos visuales ademas de texto plano.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se indica que el entrenamiento está orientado a completar tareas de forma eficiente respetando el alcance de la petición del usuario, y que existe una dimensión explícita de seguridad de agentes evaluada con once benchmarks de seguridad más el AA Safety Index v1 reproducido localmente. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal; esa información no está disponible.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Si se documenta que el entrenamiento persigue simultaneamente objetivos de capacidad (ejecucion de tareas con herramientas, ficheros, navegador y escritorio) y de seguridad agentica, con una seccion especifica de evaluacion en 11 benchmarks de seguridad agentica y seguridad fundacional. El modelo se distribuye junto a una "CUA Skill" (Computer Use Agent Skill) con comprobaciones de herramientas de escritorio y una demo de clic en macOS, lo que indica que el entrenamiento incluye control de interfaz grafica.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto, salida de texto).
-- Uso de herramientas y function calling, con soporte explícito de MCP (Model Context Protocol) y seguimiento de habilidades.
-- Ejecución de agentes multi-paso: automatización de flujos, uso de terminal y operaciones de ficheros.
-- Computer use: control de aplicaciones de escritorio y tareas GUI.
-- Navegación web y búsqueda web visual (browser use).
-- Manejo de hojas de cálculo y documentos de oficina (evaluado en SpreadsheetBench 2 y Workspace-Bench-Lite).
-- Capacidades multilingües limitadas a inglés y chino.
-- Enfoque de seguridad de agentes: comportamiento seguro evaluado en benchmarks específicos.
-- No se documenta modo de razonamiento explícito con etiquetas think ni soporte de audio.
+- Generacion de texto y razonamiento multimodal (texto e imagen).
+- Uso de herramientas y function calling (tool calling) orientado a agentes.
+- Ejecucion de tareas multi-paso con planificacion y seguimiento de instrucciones.
+- Computer use: control de aplicaciones de escritorio y GUI (incluye skill CUA con demo macOS).
+- Navegacion web y busqueda web (browser use).
+- Operaciones de terminal y ficheros.
+- Manejo de hojas de calculo (evaluado en SpreadsheetBench 2).
+- Capacidades multilingues limitadas a ingles y chino.
+- Modo de razonamiento (tag reasoning) y etiquetas think segun los tags del modelo.
+- Enfoque explicito en seguridad agentica y respeto del alcance de la peticion del usuario.
 
 ## Casos de uso
 
-- Automatización de flujos con herramientas externas: el modelo puede orquestar llamadas a APIs y servidores MCP en tareas de varios pasos, adecuado por su puntuación de 89,8 en MCP-Atlas y 77,5 en Toolathlon-Verified.
-- Agentes de terminal y gestión de ficheros: para pipelines de operaciones sobre sistemas Linux, con 88,8 en Terminal-Bench 2.1 y 69,5 en TUA-Bench.
-- Navegación web autónoma: extracción y búsqueda de información en sitios web, respaldado por 81,5 en SaaS-Bench y 74,6 en VisBrowse.
-- Control de escritorio y GUI: agentes que operan aplicaciones gráficas, con 85,9 en OSWorld-Verified y 83,6 en WeaveBench.
-- Procesamiento de hojas de cálculo y documentos: manipulación de datos tabulares y ficheros de oficina, con 31,2 en SpreadsheetBench 2 y 71,7 en Workspace-Bench-Lite.
-- Asistentes de agente con requisitos de seguridad: despliegues donde el cumplimiento del alcance de la petición y el comportamiento seguro son críticos, dado el enfoque de seguridad de la familia y la puntuación de 85,6 en seguridad conductual.
-- Automatización de tareas de oficina multi-paso: combinación de lectura de documentos, uso de herramientas y ejecución de acciones, aprovechando la ventana multimodal y el bajo coste por token del MoE (6B activos).
+- Automatizacion de escritorio (RPA moderno): el modelo puede interpretar capturas de pantalla y ejecutar clics, escritura y navegacion en aplicaciones nativas. Su puntuacion de 85,9 en OSWorld-Verified y 83,6 en WeaveBench lo situa como candidato para sustituir scripts fragiles de RPA por un agente visual.
+- Agentes de navegador para tareas SaaS: con 81,5 en SaaS-Bench y 67,2 en WebArena-Verified, puede operar flujos web multi-paso (formularios, paneles de administracion, compras) integrado en un orquestador con Playwright o similar.
+- Asistentes de terminal y gestion de ficheros: con 88,8 en Terminal-Bench 2.1 y 69,5 en TUA-Bench, es adecuado para agentes de CI/CD que ejecutan comandos, editan ficheros y diagnosticas fallos en pipelines.
+- Automatizacion de hojas de calculo: SpreadsheetBench 2 (31,2) lo hace util para agentes que rellenan, validan y transforman libros de Excel en tareas financieras o administrativas.
+- Investigacion y busqueda web aumentada: con 65,2 en MMSearch-Plus y 60,0 en BrowseComp-V³, puede actuar como agente de research que navega, extrae y sintetiza informacion de multiples fuentes.
+- Orquestacion de herramientas MCP: con 89,8 en MCP-Atlas y 77,5 en Toolathlon-Verified, encaja como cerebro de un sistema de agentes que invoca servidores MCP y APIs externas.
+- Atencion al cliente con resolucion de tareas: puede gestionar conversaciones multi-turno y, cuando se le concede, ejecutar acciones en sistemas internos respetando el alcance de la peticion, gracias a su entrenamiento en seguridad agentica.
+- Despliegue eficiente en produccion: al activar solo 6B parametros por token, es viable servir el modelo con coste cercano a un 6B aunque el checkpoint ocupe 360 GB, lo que permite ofrecer capacidad de 125B en infraestructura contenida.
 
 ## Benchmarks y rendimiento
 
-Resultados de capacidad (porcentajes, mayor es mejor). Negrita = mejor puntuación; cursiva = segunda mejor.
+Resultados de capacidad reportados por el autor (porcentajes, mayor es mejor; negrita = mejor, cursiva = segundo mejor):
 
 | Benchmark | DeepSeek-V4.1-Flash-1017 | GLM-5.3-Flash | Hy4-Flash | Qwen3.8-Flash-Next | Qwen4-35B-A3B | Agent-Venus-35BA3B | Agent-Venus-125BA6B |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -79,51 +82,49 @@ Resultados de capacidad (porcentajes, mayor es mejor). Negrita = mejor puntuaci�
 | WeaveBench | 80,4 | 77,9 | 57,4 | 68,4 | 55,7 | 79,0 | **83,6** |
 | **Media** | 64,7 | 61,3 | 60,8 | 61,0 | 57,3 | 64,3 | **68,2** |
 
-Según la model card, Agent-Venus-125BA6B es primero en solitario en 17 de 20 benchmarks y comparte el primer puesto con Agent-Venus-35BA3B en Skill-Use (76,3%). DeepSeek-V4.1-Flash-1017 supera al modelo en Terminal-Bench 4.1 y ALE-CLI.
-
-En seguridad, la model card indica que el modelo obtiene 85,6 en diez benchmarks de seguridad conductual. La tabla completa de seguridad (once benchmarks más el AA Safety Index v1) y los resultados de eficiencia no están completos en la información disponible.
+El modelo obtiene la primera posicion en 17 de 20 benchmarks y comparte la primera en Skill-Use con Agent-Venus-35BA3B. DeepSeek-V4.1-Flash-1017 le supera en Terminal-Bench 4.1 y ALE-CLI. Los resultados de seguridad agentica (11 benchmarks) no se muestran completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El recuento de parámetros no está verificado y el repo pesa 360,0 GB; no se deben inferir requisitos de VRAM a partir de esos datos.
-- GPU recomendadas: no disponible. Por tamaño (125B totales, 6B activos), el despliegue en producción requeriría hardware de centro de datos, pero no hay especificación oficial en la documentación.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo se publica para transformers (library_name: transformers) con pesos safetensors. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, el repositorio pesa 360 GB en safetensors (probablemente en precision alta); con cuantizacion de 8 bits rondaria los 125 GB y con 4 bits los 60-70 GB, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no disponible. Por tamano de checkpoint, encaja en nodos con H100 80 GB, H200 o A100 80 GB (multiples GPU o cuantizacion para una sola). No cabe en GPU de consumo en precision nativa.
+- Cabe en consumer GPU: no en su forma publicada; solo con cuantizacion agresiva y posiblemente en configuraciones de 2x RTX 4090 (48 GB) o superiores, no confirmado.
+- Opciones de despliegue: transformers (libreria indicada); no se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Media de capacidad (20 benchmarks) | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento medio (20 benchmarks) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agent-Venus-125BA6B | 125B totales / 6B activos | no disponible | 68,2 | Qwen Community License 1.0 | Hugging Face |
-| Agent-Venus-35BA3B | 35B totales / 3B activos | no disponible | 64,3 | Qwen Community License 1.0 (según familia) | Hugging Face |
+| Agent-Venus-125BA6B | 125B / 6B | no disponible | 68,2 | qwen-community-1.0 | Hugging Face |
+| Agent-Venus-35BA3B | 35B / 3B | no disponible | 64,3 | qwen-community-1.0 | Hugging Face |
 | DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | 64,7 | no disponible | no disponible |
-| Qwen3.8-Flash-Next (base) | no disponible | no disponible | 61,0 | no disponible | Hugging Face (modelo base) |
-| Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | 57,3 | no disponible | no disponible |
+| Qwen4-35B-A3B | 35B / 3B | no disponible | 57,3 | no disponible | no disponible |
+| Qwen3.8-Flash-Next | no disponible | no disponible | 61,0 | no disponible | Hugging Face (base) |
 
-El 125BA6B supera a su modelo base Qwen3.8-Flash-Next en la media de capacidad (68,2 frente a 61,0) y al hermano menor Agent-Venus-35BA3B (64,3). Frente a DeepSeek-V4.1-Flash-1017, gana en 18 de 20 benchmarks pero pierde en Terminal-Bench 4.1 (34,3 frente a 39,4) y ALE-CLI (34,9 frente a 36,0).
+Agent-Venus-125BA6B supera a su hermano 35BA3B en la media (68,2 frente a 64,3) y a todos los modelos comparados en la tabla de capacidad. La comparativa con modelos de otros proveedores se limita a los datos publicados por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no cuantificado; en tareas de agente y navegación web el riesgo de acciones erróneas existe, aunque el modelo se entrena para respetar el alcance de la petición.
-- Idiomas: solo inglés y chino; el rendimiento en castellano no está evaluado ni garantizado.
-- Ventana de contexto: no disponible, lo que impide planificar tareas de agente con historiales largos.
-- Licencia: Qwen Community License 1.0; es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar.
-- Recuento de parámetros no verificado en Hugging Face; el tamaño del repo (360,0 GB) indica pesos de gran tamaño.
-- No se documentan cuantizaciones oficiales ni soporte de motores de inferencia de alto rendimiento (vLLM, TGI), lo que puede complicar el despliegue en producción.
-- Resultados de seguridad y eficiencia incompletos en la información disponible.
-- El modelo tiene fecha de creación en diciembre de 2026 y muy pocas descargas (0) y likes (1), por lo que la validación comunitaria es mínima.
+- Idiomas: solo ingles y chino; no hay soporte declarado de espanol ni de otros idiomas.
+- Contexto: no se especifica la longitud de contexto; no debe asumirse una ventana larga sin verificacion.
+- Alucinacion: como todo LLM, puede inventar acciones o resultados de herramientas; en entornos de computer use esto es especialmente peligroso (clics o comandos erroneos).
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Licencia: qwen-community-1.0 (etiquetada como "other"); hay que revisar el fichero LICENSE antes de uso comercial, ya que las condiciones de la Qwen Community License pueden imponer restricciones.
+- Seguridad agentica: el autor enfatiza el respeto del alcance de la peticion, pero no se publican aqui los resultados completos de seguridad; conviene auditar antes de dar permisos de escritura o ejecucion en produccion.
+- Tamano: 360 GB de checkpoint implican requisitos de almacenamiento y despliegue considerables; no es un modelo de portatil.
+- Datos no disponibles: cuantizaciones publicadas, contexto, detalles de entrenamiento (tokens, dataset, RLHF/DPO) y soporte de motores de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B
-- Modelo hermano 35BA3B: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
-- Página del proyecto: https://www.inclusion-ai.org/Agent-Venus/
-- Repositorio GitHub: https://github.com/inclusionAI/Agent-Venus/
+- Hugging Face (hermano 35BA3B): https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Project page: https://www.inclusion-ai.org/Agent-Venus/
+- GitHub: https://github.com/inclusionAI/Agent-Venus/
+- Informe tecnico (PDF): https://arxiv.org/pdf/2612.39625
 - Resultados completos de benchmarks: https://github.com/inclusionAI/Agent-Venus/blob/main/benchmarks/README.md
 - Codebook: https://github.com/inclusionAI/Agent-Venus/blob/main/codebook/README.md
-- Licencia: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/blob/main/LICENSE
+- Licencia Qwen Community 1.0: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/blob/main/LICENSE
+- Skill CUA: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/SKILL.md
+- Demo macOS: https://github.com/inclusionAI/Agent-Venus/blob/main/skills/agent-venus-cua/references/macos.md#click-demo
 - README en chino: https://huggingface.co/inclusionAI/Agent-Venus-125BA6B/blob/main/README_CN.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Metodología AA Safety Index v1: https://artificialanalysis.ai/methodology/safety-index

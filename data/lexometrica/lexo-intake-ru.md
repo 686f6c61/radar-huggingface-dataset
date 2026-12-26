@@ -2,103 +2,93 @@
 
 ## Resumen
 
-Lexo Intake RU es un clasificador compacto de 149 millones de parámetros desarrollado por Lexometrica, una empresa centrada en convertir decisiones judiciales en datos estructurados para analítica de litigios. El modelo lee la descripción en texto libre de un problema legal en ruso y responde en una sola pasada a cuatro preguntas: qué tipo de situación es (57 clases más `other`, `not_legal` y `unclear`), si existe disputa o es un trámite procedimental, si es un caso propio o un supuesto académico, y bajo qué tipo de procedimiento encajaría (civil, comercial/arbitrazh, contencioso administrativo, infracción administrativa o penal).
+Lexo Intake es un clasificador compacto de texto en ruso desarrollado por Lexometrica, diseñado para procesar la descripción libre que una persona hace de un problema legal y resolver cuatro preguntas en una sola pasada: tipo de situacion, si existe disputa, si el caso es propio del usuario y bajo que tipo de procedimiento judicial caeria. El modelo tiene 149 millones de parametros y deriva mediante fine-tuning de Quakeer444/Kasya-embed-150M, un encoder de arquitectura ModernBERT.
 
-Está afinado a partir de `Quakeer444/Kasya-embed-150M` y se presenta como un modelo de enrutamiento ("intake"), no como asesor legal ni predictor de resultados. Su relevancia radica en la relación coste/precisión: con 150M de parámetros y unos 30 ms por petición en CPU, alcanza una precisión de 0,932 (clase primaria o segunda aceptable) sobre 503 preguntas de validación, a 2,4 puntos de un LLM de 32,5B en modo zero-shot (0,956) sobre el mismo conjunto.
+Su proposito es el enrutamiento de solicitudes legales dentro de un pipeline de analitica de litigios: no ofrece asesoramiento juridico ni predice resultados, sino que clasifica y prioriza la entrada. Destaca por su eficiencia: con 150M de parametros alcanza un 93,2% de acierto en la clase primaria o secundaria aceptable sobre un conjunto de validacion de 503 preguntas legales, a unos 30 ms por peticion en CPU, quedando a 2,4 puntos porcentuales de un LLM de 32,5B ejecutado en modo zero-shot.
 
-El modelo está orientado a producción de bajo coste en pipelines de atención legal en ruso, donde la mayoría de las consultas son cortas (mediana de unos 230 caracteres en entrenamiento) y a menudo encajan honestamente en dos clases, por lo que el autor recomienda revisar las dos o tres opciones más probables en lugar de una sola.
+El modelo devuelve probabilidades calibradas con temperatura por pregunta, lo que permite usar la confianza como senal para derivar casos ambiguos a revision humana o a un modelo mayor. Fue publicado el 23 de diciembre de 2026 con licencia Apache 2.0 y forma parte de la familia Lexometrica junto a Lexo Outcome, orientado a decisiones judiciales ya emitidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), con cuatro cabezas de clasificación sobre un mismo encoder |
+| Arquitectura | Encoder ModernBERT con cuatro cabezas de clasificacion |
 | Parametros totales | 149.014.272 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | El encoder acepta hasta 8.192 tokens, pero el modelo se entrenó con textos cortos y el wrapper trunca a 512 tokens por el final |
-| Tipos de cuantizacion | No disponible (pesos safetensors en fp32/bf16 no especificado) |
-| Idiomas soportados | Ruso (`ru`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,6 GB) |
-| Modelo base | `Quakeer444/Kasya-embed-150M` |
-| Pipeline | text-classification (requiere wrapper `predict.py`, no carga con `pipeline` estándar) |
-| Tarea | Clasificación de intención legal ("legal intake") |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens en el encoder; entrenado con textos cortos (mediana ~230 caracteres) y truncado a 512 tokens por el wrapper |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 150M de parámetros sobre el que se añaden cuatro cabezas de clasificación independientes que responden a las cuatro preguntas del intake (`kind`, `mode`, `own`, `proceeding`). Se afinó desde el checkpoint `Quakeer444/Kasya-embed-150M`. El wrapper `predict.py` añade un prefijo de instrucción (almacenado en `intake_config.json`) antes de la codificación, y las probabilidades se calibran con una temperatura por pregunta, de modo que una probabilidad máxima baja sirve como señal para derivar la consulta a un humano o a un modelo mayor.
+El modelo se basa en un encoder ModernBERT afinado desde Quakeer444/Kasya-embed-150M. Sobre el mismo encoder se montan cuatro cabezas de clasificacion independientes que responden a las dimensiones `kind` (57 clases mas `other`, `not_legal` y `unclear`), `mode` (dispute, procedure, unclear), `own` (own, assignment, unclear) y `proceeding` (civil, commercial, admin_claim, admin_offense, criminal, unclear). El repositorio incluye un wrapper `predict.py` y un fichero `intake_config.json` que mapea codigos a nombres en ruso y almacena el prefijo de instruccion que se anade internamente a la entrada.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Sí se indica que las etiquetas fueron asignadas por modelos de lenguaje grandes siguiendo una guía de anotación escrita, no por abogados; un abogado revisó únicamente los registros del conjunto de test donde dos modelos discreparon. La mediana de longitud de los textos de entrenamiento es de unos 230 caracteres. El modelo devuelve probabilidades calibradas y las clases están codificadas en latín, con un mapeo a nombres en ruso en `intake_config.json`.
+Las etiquetas fueron asignadas por modelos de lenguaje grandes siguiendo una guia de anotacion escrita, no por abogados; solo los registros en los que dos modelos discreparon en el conjunto de prueba fueron revisados por un jurista. Esto implica que el modelo puede heredar errores sistematicos de sus anotadores. Las probabilidades de salida estan calibradas con una temperatura especifica por cuestion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni sobre el uso de tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de intención legal en ruso en una sola pasada: tipo de situación (57 clases más `other`, `not_legal`, `unclear`), existencia de disputa (`dispute`, `procedure`, `unclear`), titularidad del caso (`own`, `assignment`, `unclear`) y tipo de procedimiento (`civil`, `commercial`, `admin_claim`, `admin_offense`, `criminal`, `unclear`).
-- Salida con probabilidades calibradas por pregunta y top-3 de opciones con sus probabilidades.
-- Detección de consultas no legales o ambiguas mediante las clases `not_legal` y `unclear`.
-- Enrutamiento a la jurisdicción o tipo de procedimiento como pista de routing, no como conclusión jurídica.
-- Entrada tolerante a erratas: el texto se procesa tal cual lo escribe el usuario, sin corrección previa.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido; es exclusivamente un clasificador.
+- Clasificacion multicabecera de solicitudes legales en ruso en una sola pasada (tipo de situacion, modo, titularidad y tipo de procedimiento).
+- Salida de probabilidades calibradas y lista ordenada de las tres mejores opciones por cuestion.
+- Comprension de texto libre tal como lo escribe el usuario, incluidos errores tipograficos, con prefijo de instruccion interno gestionado por el wrapper.
+- Inferencia en CPU a aproximadamente 30 ms por peticion, adecuada para despliegues de bajo coste.
+- No soporta tool calling, function calling, razonamiento multi-paso ni agentes; es un modelo puramente discriminativo de extraccion de caracteristicas y clasificacion.
+- No tiene modo de pensamiento ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Triaje de consultas en un portal legal: el modelo recibe la descripción libre del usuario y asigna tipo de situación y tipo de procedimiento en unos 30 ms en CPU, permitiendo enrutar cada consulta al área o abogado correspondiente antes de cualquier revisión humana.
-- Filtrado de spam y consultas no legales: las clases `not_legal` y `unclear` permiten descartar automáticamente mensajes que no son consultas jurídicas o que son demasiado vagas para procesarse, reduciendo el volumen que llega a los profesionales.
-- Derivación a humano basada en confianza: al estar las probabilidades calibradas, un umbral bajo en la probabilidad máxima del top-1 permite escalar a un operador humano o a un LLM mayor solo los casos dudosos, manteniendo el coste bajo en el resto.
-- Clasificación de formularios y buzones de entrada: integrado en un pipeline que recibe correos o formularios web, el modelo etiqueta cada solicitud con `kind`, `mode`, `own` y `proceeding` para alimentar un sistema de tickets o un CRM legal.
-- Distinción entre casos reales y supuestos académicos: la cabeza `own` separa consultas reales de problemas de estudio o pruebas, útil en plataformas educativas o en foros donde conviven ambos tipos de mensaje.
-- Preprocesado para analítica de litigios: como primer eslabón de la pipeline de Lexometrica, el modelo normaliza la entrada del usuario antes de pasarla a modelos mayores (como Lexo Outcome) o a reglas de negocio, reduciendo la carga computacional del sistema completo.
-- Enrutamiento multi-jurisdiccional: la cabeza `proceeding` permite dirigir consultas civiles, comerciales, administrativas o penales a los módulos o equipos especializados correspondientes en un despacho o servicio legal.
+- Enrutamiento de entrada en un asistente juridico: clasificar la consulta inicial del usuario para dirigirla al area de practica correspondiente (consumo, divorcio, vivienda, laboral) gracias a las 57 clases de `kind`.
+- Triage de solicitudes en despachos de abogados: ordenar y priorizar volumen de consultas entrantes identificando si existe disputa (`mode`) y si el procedimiento cae en civil, comercial, administrativo o penal (`proceeding`).
+- Filtrado de ruido en plataformas legales: separar casos reales (`own`) de tareas de estudio, pruebas o peticiones de redaccion (`assignment`) y de entradas no legales (`not_legal`).
+- Derivacion con umbral de confianza: usar la probabilidad calibrada para enviar a revision humana o a un LLM mayor las peticiones con baja confianza, reduciendo costes computacionales en el resto.
+- Segmentacion de datasets legales abiertos: clasificar automaticamente preguntas de conjuntos de datos publicos para construir corpus estructurados de consulta ciudadana.
+- Analitica de demanda juridica: agregar las clasificaciones para medir que tipos de problema son mas frecuentes en una base de consultas y orientar recursos.
+- Preprocesado de pipelines de analitica de litigios: como primer eslabon antes de modelos de prediccion de resultados como Lexo Outcome, separando las consultas de los casos ya decididos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+| Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|
+| Legal questions from open legal data (validacion, 503) | Accuracy, clase primaria o segunda aceptable | 0,932 | No |
+| Legal questions from open legal data (validacion, 503) | Accuracy, clase correcta entre las tres primeras | 0,956 | No |
+| Real legal requests (test, 360) | Accuracy, clase primaria o segunda aceptable | 0,800 | No |
+| Real legal requests (test, 360) | Accuracy, clase correcta entre las tres primeras | 0,919 | No |
 
-| Conjunto | Metrica | Valor |
-|---|---|---|
-| Legal questions from open legal data (validation, 503) | Accuracy, clase primaria o segunda aceptable | 0,932 |
-| Legal questions from open legal data (validation, 503) | Correct class among top three | 0,956 |
-| Legal questions from open legal data (validation, 503) | Exact match con clase primaria | 0,799 |
-| Real legal requests (test, 360, 60 opciones) | Accuracy, clase primaria o segunda aceptable | 0,800 |
-| Real legal requests (test, 360, 60 opciones) | Correct class among top three | 0,919 |
-| Real legal requests (test, 360, 60 opciones) | Exact match con clase primaria | 0,742 |
-
-Comparación declarada por el autor en el mismo conjunto de validación: un LLM de 32,5B en zero-shot obtiene 0,956 frente a 0,932 del modelo, una diferencia de 2,4 puntos, con un coste de unos 30 ms por petición en CPU para Lexo Intake.
+La model card reporta adicionalmente, como dato del autor, un exact match con la clase primaria de 0,799 en validacion y 0,742 en las peticiones reales. Tambien indica que el modelo queda a 2,4 puntos porcentuales de un LLM de 32,5B ejecutado en zero-shot sobre el mismo conjunto de validacion (0,932 frente a 0,956). El conjunto de prueba real procede de una fuente distinta y cuenta con 60 opciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 149M de parámetros (unos 0,6 GB en safetensors), la inferencia en fp32 ocupa aproximadamente 0,6 GB de memoria; en fp16/bf16 alrededor de 0,3 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; el autor reporta unos 30 ms por petición en CPU. Cualquier GPU consumer (RTX 3060, RTX 4090, etc.) acelera la inferencia, pero no es necesaria.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en CPU.
-- Opciones de despliegue: el modelo no carga con el `pipeline` estándar de transformers; requiere el wrapper `predict.py` incluido en el repositorio, con dependencias `torch`, `transformers` y `safetensors`. El tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y endpoints gestionados, aunque la carga con cuatro cabezas personalizadas puede requerir el wrapper. No se documenta soporte para llama.cpp, Ollama ni vLLM en la información disponible.
-- Latencia y throughput estimados: aproximadamente 30 ms por petición en CPU según el autor; no se proporcionan cifras de throughput en GPU.
+- VRAM estimada: aproximadamente 0,3 GB en bf16/fp16 para los 149M de parametros, mas overhead de activaciones; muy por debajo de 1 GB en cuantizacion de 8 bits o menor si se aplica.
+- GPU recomendadas: no requiere GPU; funciona en CPU a unos 30 ms por peticion. Cualquier GPU consumer (even RTX 3060) proporciona latencia marginalmente menor.
+- Cabe sobradamente en cualquier GPU consumer y en entornos sin GPU.
+- Opciones de despliegue: Transformers con el wrapper `predict.py` incluido en el repositorio; el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y con endpoints de Hugging Face. No se indica soporte directo de vLLM, llama.cpp u Ollama (es un encoder, no un modelo generativo).
+- Latencia y throughput: ~30 ms por peticion en CPU segun el autor; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el conjunto de validacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lexo Intake RU | 149M | 8.192 tokens de encoder (truncado a 512 en el wrapper) | Clasificación de intake legal en ruso (4 cabezas) | Apache-2.0 | Hugging Face (`lexometrica/lexo-intake-ru`) |
-| LLM de 32,5B en zero-shot (referencia del autor) | ~32,5B | No disponible | Clasificación zero-shot sobre el mismo conjunto | No disponible | No disponible |
-| Lexo Outcome RU | No disponible | No disponible | Lectura de decisiones judiciales ya emitidas | No disponible | Hugging Face (`lexometrica/lexo-outcome-ru`) |
-| `Quakeer444/Kasya-embed-150M` (modelo base) | ~150M | No disponible | Embeddings / encoder base | No disponible | Hugging Face |
-
-La comparativa más relevante es con el LLM de 32,5B citado por el autor: Lexo Intake pierde 2,4 puntos de precisión (0,932 frente a 0,956) pero opera con unos 30 ms por petición en CPU frente al coste de inferencia de un modelo de 32,5B. Frente a Lexo Outcome, la diferencia es de propósito: Outcome lee decisiones ya emitidas y Lexo Intake lee la consulta previa al caso.
+| Lexo Intake (este modelo) | 149M | 8.192 (entrenado con textos cortos, truncado a 512) | 0,932 accuracy (primaria o segunda) | Apache 2.0 | Hugging Face |
+| LLM de 32,5B en zero-shot (referencia del autor) | 32.5B | No disponible | 0,956 accuracy | No disponible | No disponible |
+| Quakeer444/Kasya-embed-150M (modelo base) | ~150M | No disponible | No disponible (encoder de embeddings, no clasificador de intake) | No disponible | Hugging Face |
+| lexometrica/lexo-outcome-ru (modelo hermano) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: solo consultas de particulares sobre derecho ruso escritas en ruso; las disputas empresariales están cubiertas por unas pocas clases gruesas.
-- Etiquetas generadas por LLMs siguiendo una guía escrita, no por abogados; solo se revisaron manualmente los registros del test donde dos modelos discreparon, por lo que el modelo puede haber aprendido errores de sus anotadores.
-- Textos cortos: la mediana de entrenamiento es de unos 230 caracteres; la calidad sobre demandas completas o contratos pegados como consulta no se ha medido.
-- El truncado a 512 tokens por el final del wrapper puede perder información en entradas largas, aunque el encoder acepte hasta 8.192 tokens.
-- El tipo de procedimiento es una pista de enrutamiento, no una conclusión sobre jurisdicción.
-- El modelo no da asesoramiento legal ni predice resultados de casos; no debe presentarse como tal.
-- Riesgo de alucinación de clase: al ser un clasificador, el riesgo se manifiesta como asignación errónea de categoría, mitigado parcialmente por las probabilidades calibradas y la recomendación de revisar el top-2 o top-3.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia antes de integrarlo en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de adopción externa ni validación independiente de los resultados declarados.
-- No se documentan sesgos específicos más allá de los derivados de los datos de entrenamiento y de la anotación automática.
+- Dominio restringido a solicitudes de particulares sobre derecho ruso redactadas en ruso; las disputas empresariales se cubren con pocas clases gruesas.
+- Las etiquetas de entrenamiento fueron generadas por LLMs a partir de una guia de anotacion, no por juristas; el modelo puede reproducir errores de sus anotadores.
+- Los textos de entrenamiento son cortos (mediana de ~230 caracteres); el rendimiento sobre demandas completas o contratos pegados como consulta no ha sido medido.
+- El campo `proceeding` es una pista de enrutamiento, no una conclusion sobre jurisdiccion competente.
+- El wrapper trunca el texto a 512 tokens aunque el encoder acepte hasta 8.192; debe revisarse si se procesan entradas largas.
+- Aproximadamente la mitad de las solicitudes encajan honestamente en dos clases; conviene revisar las dos o tres primeras opciones en lugar de la primera.
+- No ofrece asesoramiento legal ni predice resultados de casos.
+- Riesgo de alucinacion no aplicable en el sentido generativo (es un clasificador), pero si existe riesgo de clasificacion erronea en entradas ambiguas o fuera de dominio; la confianza calibrada debe usarse como umbral.
+- Requiere fijar `revision="v1.0"` en produccion para evitar cambios de resultados entre versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lexometrica/lexo-intake-ru
 - Modelo base: https://huggingface.co/Quakeer444/Kasya-embed-150M
-- Modelo hermano Lexo Outcome: https://huggingface.co/lexometrica/lexo-outcome-ru
-- Sitio de Lexometrica: https://lexometrica.com/
+- Modelo hermano (Lexo Outcome): https://huggingface.co/lexometrica/lexo-outcome-ru
+- Sitio del autor: https://lexometrica.com/

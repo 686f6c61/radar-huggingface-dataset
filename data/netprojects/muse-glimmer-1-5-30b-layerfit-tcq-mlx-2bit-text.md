@@ -1,122 +1,112 @@
 # netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text
 
 ## Resumen
+Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text es una cuantización de 2 bits en formato MLX del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario netprojects. Se trata de un modelo denso de 30.000 millones de parámetros orientado a programación y tareas de agente, con razonamiento de esfuerzo ajustable y una ventana de contexto de 1 millón de tokens. Esta variante concreta es solo texto: omite el codificador de visión del modelo original y emplea cuantización trellis-coded (TCQ) con un decodificador propio incluido en el repositorio (glimmer_trellis.py).
 
-Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text es una cuantizacion de 2 bits en formato MLX del modelo denso Muse-Glimmer-1.5-30B de Meta, publicada por el usuario netprojects para ejecucion en Macs con Apple Silicon. El modelo base esta disenado para tareas de programacion y agentes, con razonamiento de esfuerzo ajustable y una ventana de contexto de 1 millon de tokens. Esta variante aplica LayerFit con cuantizacion trellis-coded (TCQ) y elimina el codificador de vision para reducir el peso descargado a 7,5 GB.
-
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 30.000 millones de parametros en equipos de 16 GB de memoria unificada, algo inviable con pesos BF16 o cuantizaciones de 4 bits. El coste es una perdida medible de fidelidad respecto al modelo original: un 83,5 % de coincidencia en el siguiente token sobre las respuestas propias del modelo BF16 y un 76,6 % sobre documentos de evaluacion. La build mantiene el soporte de tool calling y requiere cargar codigo personalizado (`glimmer_trellis.py`) mediante `--trust-remote-code`.
+La relevancia de esta build radica en que reduce el peso descargado a 7,5 GB y el pico de memoria a unos 9,1 GB en pruebas con un prompt de 4.096 tokens en mlx-lm, lo que permite ejecutar un modelo de 30B en Macs con Apple Silicon de 16 GB de memoria unificada. La calidad medida frente a la versión BF16 de Meta es inferior a la de builds de mayor precisión: 83,5 % de coincidencia de siguiente token en las respuestas del propio modelo, 76,6 % en documentos, KL de 0,322 en documentos y 187/200 en GSM8K con decodificación greedy. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Muse-Glimmer 1.5), pesos cuantizados en MLX con decodificador TCQ propio |
-| Parametros totales | 30B (modelo base); recuento sin verificar en el repo |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M tokens (segun la model card del modelo base) |
-| Tipos de cuantizacion | 2 bits, LayerFit con trellis-coded quantization (TCQ) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (modelo base Muse-Glimmer 1.5) |
+| Parametros totales | 30B (según el nombre y la model card; recuento no verificado) |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | 2 bits, LayerFit TCQ (trellis-coded quantization) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX, con codigo personalizado (`glimmer_trellis.py`) |
+| Formato de pesos | safetensors (MLX), con decodificador custom_code (glimmer_trellis.py) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer denso de 30B parámetros diseñado para programación y trabajo de agente, con un mecanismo de razonamiento cuyo esfuerzo es configurable mediante el parámetro reasoning_effort (por ejemplo, "low"). La cuantización aplicada por netprojects es LayerFit TCQ: una cuantización trellis-coded de 2 bits con un decodificador específico incluido en el repositorio, que sustituye al decodificador estándar de MLX y requiere cargar el modelo con trust_remote_code=True. Esta build elimina el codificador de visión, por lo que los pesos de texto son idénticos a los de la build 2-bit LayerFit TCQ completa.
 
-El modelo base es un transformer denso de 30.000 millones de parametros de Meta, orientado a codigo y flujos agente, con un mecanismo de esfuerzo de razonamiento configurable (en el ejemplo de uso se pasa `reasoning_effort="low"` al chat template) y una ventana de contexto de 1 millon de tokens. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la informacion proporcionada solo cubre la cuantizacion.
-
-La innovacion de esta build es el esquema LayerFit TCQ: una cuantizacion trellis-coded de 2 bits que reduce el tamano de los pesos manteniendo un decodificador propio incluido en el repositorio. Segun las mediciones del autor frente a la version BF16 ejecutada en MLX, esta build conserva el 83,5 % de coincidencia en el siguiente token sobre las respuestas generadas por el modelo original (5.142 tokens de 32 prompts de chat) y el 76,6 % sobre 13.845 posiciones de documentos de prosa, codigo y matematicas no usados en la creacion de la build, con una divergencia KL de 0,322. Los pesos de texto son identicos a los de la build de 2 bits completa; la unica diferencia es la omision del codificador de vision.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La model card indica que las mediciones de calidad se realizaron el 21 de diciembre de 2026 en un MacBook Pro M5 Max de 128 GB, comparando contra la versión BF16 de Meta ejecutada en MLX, sobre 5.142 tokens generados por el modelo BF16 para 32 prompts de chat y 13.845 posiciones de token de documentos (prosa, código, matemáticas y otros idiomas) no usados en la construcción de la build.
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato chat, con soporte de plantilla de chat y parametro `reasoning_effort`.
-- Razonamiento ajustable en esfuerzo (la salida incluye razonamiento y respuesta; el ejemplo del autor separa la respuesta tras el delimitador `to=user<|message|>`).
-- Tool calling y function calling, verificado por el autor en mlx-lm.
-- Flujos de agente y razonamiento multi-paso, orientados al proposito declarado del modelo base.
-- Generacion de codigo y matematicas (evaluado con GSM8K en la comparativa de builds).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: no incluida en esta build; se ofrece como complemento opcional (`Muse-Glimmer-1.5-30B-Vision-MLX`, 1,7 GB) que se carga con MLX-VLM.
+- Generación de texto en modo conversacional (pipeline text-generation, etiqueta conversational).
+- Razonamiento con esfuerzo ajustable (reasoning_effort); el modelo devuelve razonamiento y respuesta juntos, y la respuesta se extrae tras el separador to=user<|message|>.
+- Soporte de tool calling / function calling, verificado en mlx-lm con prompts de herramienta.
+- Capacidades de agente y razonamiento multi-paso, orientadas a programación y flujos de trabajo de agente según la model card.
+- Capacidad de visión ausente en esta build; disponible como complemento opcional (Muse-Glimmer-1.5-30B-Vision-MLX, 1,7 GB) que requiere ejecutar el modelo en MLX-VLM en lugar de mlx-lm.
+- Capacidades multilingües: no disponible (no se especifican idiomas soportados).
 
 ## Casos de uso
-
-- Asistente de programacion local en Mac: el modelo puede generar y revisar codigo en un portatil Apple Silicon de 16 GB, con un pico de memoria de 9,1 GB para un prompt de 4.096 tokens en mlx-lm, dejando margen para el resto de aplicaciones.
-- Agente con tool calling en local: al soportar function calling y ejecutarse en un servidor compatible con OpenAI (`python -m mlx_lm server`), puede integrarse en flujos de automatizacion que invoquen herramientas sin salir del equipo.
-- Procesamiento de documentos largos: la ventana de 1M tokens del modelo base permite resumir o consultar repositorios y expedientes extensos, aunque la cuantizacion de 2 bits degrada la fidelidad sobre documentos (76,6 % de coincidencia en el siguiente token).
-- Prototipado de agentes multi-paso: el razonamiento de esfuerzo ajustable permite bajar el coste computacional en tareas simples (`reasoning_effort="low"`) y subirlo en tareas complejas.
-- Evaluacion y experimentacion con cuantizacion: util para investigadores que quieran medir el impacto de TCQ a 2 bits frente a builds de 3, 4 o 8 bits del mismo modelo en un mismo entorno MLX.
-- Despliegue en entornos con memoria muy limitada: con 7,5 GB de descarga y 9,1 GB de pico, es la build mas ligera de la familia y la unica que deja espacio holgado en Macs de 16 GB.
-- Chat de texto en oMLX: funciona activando Trust Remote Code; para imagenes hay que usar una build completa o el complemento de vision.
+- Asistente de programación en local en Macs de 16 GB: el modelo cabe con unos 9,1 GB de pico de memoria en mlx-lm, permitiendo autocompletado, explicación de código y generación de funciones sin depender de la nube.
+- Agentes con tool calling: la build conserva el soporte de llamadas a herramientas verificado en mlx-lm, por lo que puede integrarse en flujos de agente que invocan funciones externas.
+- Procesamiento de documentos largos: con 1M de tokens de contexto, puede analizar repositorios, contratos o libros completos en una sola pasada, aunque la calidad en documentos cae al 76,6 % de coincidencia de siguiente token frente al BF16.
+- Chat multi-turno con razonamiento configurable: el parámetro reasoning_effort permite reducir el razonamiento en consultas simples y aumentarlo en tareas complejas, útil en atención al usuario o asistentes internos.
+- Servidor compatible con OpenAI: mlx_lm server expone una API OpenAI-compatible en el puerto indicado, lo que facilita conectar herramientas existentes (clientes, IDE, scripts) sin reescribir integraciones.
+- Evaluación rápida de modelos en investigación: al ser una build de 7,5 GB con métricas de fidelidad publicadas frente al BF16 (coincidencia de token, KL, GSM8K), sirve para comparar el impacto de la cuantización en tareas de código y matemáticas.
+- Ejecución en oMLX para texto: la model card confirma que funciona en oMLX activando Trust Remote Code, útil para usuarios de esa aplicación que quieran un modelo de 30B con poca memoria.
 
 ## Benchmarks y rendimiento
-
-Datos publicados por el autor de la cuantizacion (medidos el 21 de diciembre de 2026 en un MacBook Pro M5 Max de 128 GB frente a la version BF16 de Meta en MLX). GSM8K se ejecuto con decodificacion greedy y respuesta directa, sin razonamiento privado.
+Datos publicados en la model card para esta build (idénticos a la build 2-bit LayerFit TCQ completa, ya que comparten pesos de texto):
 
 | Metrica | Valor |
 |---|---|
-| Mismo siguiente token (respuestas propias, 5.142 tokens) | 83,5 % |
-| Mismo siguiente token (documentos, 13.845 posiciones) | 76,6 % |
+| Coincidencia de siguiente token, respuestas propias (5.142 tokens) | 83,5 % |
+| Coincidencia de siguiente token, documentos (13.845 posiciones) | 76,6 % |
 | KL en documentos | 0,322 |
-| GSM8K (200 preguntas) | 187/200 |
-| Pico de memoria (prompt de 4.096 tokens, mlx-lm) | 9,1 GB |
+| GSM8K (200 preguntas, greedy, sin razonamiento privado) | 187/200 |
+| Pico de memoria (prompt de 4.096 tokens en mlx-lm) | 9,1 GB |
 
-Comparativa interna de builds del mismo modelo (mismas metricas):
+Comparación con otras builds del mismo modelo base publicadas por el mismo autor:
 
-| Build | Tamano | Mismo token (respuestas) | Mismo token (documentos) | KL | GSM8K | Pico de memoria |
+| Build | Tamano | Coincidencia (respuestas) | Coincidencia (documentos) | KL documentos | GSM8K | Pico memoria |
 |---|---|---|---|---|---|---|
 | 8-bit | 33,4 GB | 99,1 % | 97,1 % | 0,011 | 193/200 | 34,6 GB |
 | 6-bit LayerFit | 24,3 GB | 98,1 % | 95,4 % | 0,021 | 193/200 | 25,6 GB |
 | 5-bit LayerFit | 20,9 GB | 97,1 % | 92,9 % | 0,042 | 193/200 | 22,1 GB |
 | 4-bit LayerFit | 17,4 GB | 94,0 % | 88,4 % | 0,086 | 193/200 | 18,8 GB |
-| 4-bit INT4 de Meta | 16,5 GB | 93,3 % | 84,4 % | 0,133 | 194/200 | 17,9 GB |
 | 4-bit LayerFit TCQ | 16,2 GB | 96,0 % | 91,3 % | 0,061 | 194/200 | 18,2 GB |
 | 3-bit LayerFit | 13,9 GB | 88,2 % | 80,7 % | 0,220 | 195/200 | 15,3 GB |
 | 3-bit LayerFit TCQ | 12,7 GB | 92,5 % | 85,6 % | 0,129 | 192/200 | 14,2 GB |
 | 2,5-bit LayerFit TCQ | 10,8 GB | 89,0 % | 81,3 % | 0,207 | 192/200 | 12,1 GB |
 | 2-bit LayerFit TCQ | 9,2 GB | 83,5 % | 76,6 % | 0,322 | 187/200 | 10,6 GB |
-| 2,5-bit TCQ text only | 9,1 GB | igual que 2,5-bit | igual que 2,5-bit | igual que 2,5-bit | igual que 2,5-bit | 10,7 GB |
-| 2-bit TCQ text only (esta build) | 7,5 GB | igual que 2-bit | igual que 2-bit | igual que 2-bit | igual que 2-bit | 9,1 GB |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) del modelo base en la informacion disponible.
+| 2-bit LayerFit TCQ text only (esta build) | 7,5 GB | 83,5 % | 76,6 % | 0,322 | 187/200 | 9,1 GB |
+| 4-bit INT4 de Meta | 16,5 GB | 93,3 % | 84,4 % | 0,133 | 194/200 | 17,9 GB |
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: pico de 9,1 GB en mlx-lm con un prompt de 4.096 tokens; la build esta pensada para Macs de 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (el autor midio en un MacBook Pro M5 Max de 128 GB); no esta pensada para GPUs NVIDIA.
-- Cabe en GPU de consumo: si, en Macs Apple Silicon de 16 GB o mas; no aplica a GPUs de consumo NVIDIA por el formato MLX.
-- Opciones de despliegue: mlx-lm (probado con la version 0.32.2), servidor compatible con OpenAI via `python -m mlx_lm server`, oMLX (activando Trust Remote Code) y MLX-VLM si se anade el complemento de vision.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Requisito obligatorio: cargar con `--trust-remote-code` para que mlx-lm use el decodificador `glimmer_trellis.py` incluido en el repo.
+- VRAM/memoria unificada estimada: 9,1 GB de pico en mlx-lm con un prompt de 4.096 tokens; el repositorio pesa 7,5 GB. Diseñada para Macs con Apple Silicon de 16 GB de memoria unificada, dejando margen para otras aplicaciones.
+- GPU recomendadas: Apple Silicon (la model card cita pruebas en MacBook Pro M5 Max de 128 GB); no está pensada para GPU NVIDIA/AMD, al usar el framework MLX.
+- Cabe en GPU de consumo: sí, en Macs de 16 GB o más (Apple Silicon); no aplica a GPUs de consumo x86.
+- Opciones de despliegue: mlx-lm (load con trust_remote_code=True, generate, server con API OpenAI-compatible) y oMLX (activando Trust Remote Code para texto). Para visión, MLX-VLM con el complemento Muse-Glimmer-1.5-30B-Vision-MLX (1,7 GB).
+- Latencia y throughput: no disponible (no se publican cifras de velocidad en la información proporcionada).
+- Requisito software: mlx-lm 0.32.2 probado; es imprescindible trust_remote_code=True para cargar glimmer_trellis.py.
 
 ## Comparativa con modelos similares
+No se dispone de datos de otros modelos de la misma categoría en la información proporcionada. La comparación disponible es con las distintas builds de cuantización del mismo modelo base (ver tabla de benchmarks):
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Alternativa | Parametros | Contexto | Calidad relativa | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text (esta build) | 30B denso | 1M | MLX 2-bit TCQ | Apache 2.0 | Solo texto, 7,5 GB, pico 9,1 GB |
-| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit | 30B denso | 1M | MLX 2-bit TCQ | Apache 2.0 | Incluye vision, 9,2 GB, pico 10,6 GB |
-| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit-text | 30B denso | 1M | MLX 2,5-bit TCQ | Apache 2.0 | Solo texto, 9,1 GB, pico 10,7 GB, mejor fidelidad (89,0 % / 81,3 %) |
-| Muse-Glimmer-1.5-30B-MLX-4bit (INT4 de Meta) | 30B denso | 1M | MLX 4-bit | Apache 2.0 | 16,5 GB, pico 17,9 GB, 93,3 % / 84,4 % |
-
-La comparativa con modelos de otros fabricantes no esta disponible en la informacion proporcionada.
+| Muse-Glimmer-1.5-30B (BF16, Meta) | 30B | 1M | Referencia (100 %) | Apache 2.0 | Hugging Face (meta-models) |
+| Build 8-bit MLX de netprojects | 30B | 1M | 99,1 % coincidencia en respuestas | Apache 2.0 | Hugging Face (33,4 GB) |
+| Build 4-bit LayerFit MLX de netprojects | 30B | 1M | 94,0 % coincidencia en respuestas | Apache 2.0 | Hugging Face (17,4 GB) |
+| Esta build 2-bit TCQ text only | 30B | 1M | 83,5 % coincidencia en respuestas | Apache 2.0 | Hugging Face (7,5 GB) |
 
 ## Limitaciones y advertencias
-
-- Perdida de fidelidad notable: a 2 bits, solo el 83,5 % de los tokens coinciden con el modelo BF16 en respuestas propias y el 76,6 % en documentos; la divergencia KL de 0,322 es la mas alta de toda la familia de builds.
-- Sin vision: esta build omite el codificador de vision; para imagenes hay que usar la build completa de 2 bits o instalar el complemento de vision.
-- Requiere ejecucion de codigo remoto: `--trust-remote-code` es obligatorio para cargar `glimmer_trellis.py`, lo que implica confiar en el codigo del repositorio.
-- Exclusiva de Apple Silicon: el formato MLX no es portable a GPUs NVIDIA ni a entornos CUDA; no es desplegable en vLLM, TGI o llama.cpp.
-- Idiomas soportados no declarados en la informacion disponible; no se puede garantizar el rendimiento multilingue.
-- Sesgos conocidos y riesgo de alucinacion del modelo base: no documentados en la informacion proporcionada, pero aplican los riesgos habituales de un modelo de lenguaje de 30B cuantizado agresivamente.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base es de Meta y conviene revisar los terminos del modelo original.
-- El recuento de parametros del repo no esta verificado; el tamano de 30B proviene del nombre y la model card del modelo base.
-- La build solo se ha probado con mlx-lm 0.32.2; versiones distintas pueden requerir ajustes.
+- Pérdida de calidad notable frente al BF16: 83,5 % de coincidencia de siguiente token en respuestas propias, 76,6 % en documentos y KL de 0,322; es la build de menor fidelidad de la familia publicada por el autor.
+- Sin visión: el codificador de imágenes se ha eliminado; para tareas visuales hace falta el complemento de 1,7 GB y ejecutar en MLX-VLM.
+- Requiere trust_remote_code=True por el decodificador personalizado glimmer_trellis.py; conviene revisar ese código antes de ejecutarlo en entornos de producción.
+- Solo compatible con el ecosistema MLX (Apple Silicon); no es directamente utilizable en vLLM, llama.cpp, Ollama ni TGI.
+- El recuento de parámetros de 30B no está verificado por Hugging Face, y no se especifican idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el decodificador custom_code deben cumplir también sus condiciones; no se detallan restricciones adicionales en la información disponible.
+- El contexto declarado es de 1M de tokens, pero el pico de memoria medido corresponde a un prompt de 4.096 tokens; el comportamiento real con contextos muy largos en 16 GB no está documentado.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text
+- Hugging Face (esta build): https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Build 2-bit completa (con vision): https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit
-- Build 2,5-bit text only: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit-text
-- Build 4-bit LayerFit TCQ: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-4bit
 - Build 8-bit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-MLX-8bit
+- Build 6-bit LayerFit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-MLX-6bit
+- Build 5-bit LayerFit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-MLX-5bit
+- Build 4-bit LayerFit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-MLX-4bit
+- Build 4-bit LayerFit TCQ: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-4bit
+- Build 3-bit LayerFit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-MLX-3bit
+- Build 3-bit LayerFit TCQ: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-3bit
+- Build 2,5-bit LayerFit TCQ: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit
+- Build 2-bit LayerFit TCQ: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit
+- Build 2,5-bit LayerFit TCQ text only: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit-text
 - Build 4-bit INT4 de Meta: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-MLX-4bit
-- Complemento de vision: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-Vision-MLX
+- Complemento de visión: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-Vision-MLX
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- MLX-VLM: https://github.com/Blaizzy/mlx-vlm

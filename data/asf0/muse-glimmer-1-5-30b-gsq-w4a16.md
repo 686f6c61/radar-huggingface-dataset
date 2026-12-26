@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GSQ-W4A16 es una cuantización mixta de precisión del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, publicada por el usuario asf0. El checkpoint emplea el formato estándar `compressed-tensors` (`pack-quantized`) en lugar del formato propietario `fractional_q4` de Meta, lo que permite ejecutarlo directamente en vLLM upstream sin operadores personalizados y reduce el peso en disco de 56 GB (BF16) a 24 GB.
+Muse-Glimmer-1.5-30B-GSQ-W4A16 es una cuantizacion mixta de precision del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por asf0 el 23 de diciembre de 2026. El checkpoint resuelve un problema practico de despliegue: el formato propietario `fractional_q4` de la version oficial INT4 exige kernels personalizados, mientras que esta variante usa `compressed-tensors` (`pack-quantized`) estandar y se ejecuta directamente en vLLM upstream tanto en NVIDIA (Marlin) como en AMD ROCm y GPUs de memoria unificada.
 
-El modelo base es un transformer multimodal de 30.000 millones de parámetros con capacidad de percepción de imagen y vídeo, etiquetado en Hugging Face con el pipeline `image-text-to-text`. La cuantización aplica W4A16 en la mayoría de las proyecciones lineales del bloque de texto y promueve el 15% más sensible a W8A16, manteniendo el codificador de visión, los embeddings y la cabeza de salida en BF16. Según la model card, esto reduce a la mitad la degradación de perplejidad respecto al INT4 oficial de Meta y mejora GSM8K en 6,8 puntos.
-
-Su relevancia actual radica en que ofrece una alternativa compatible con vLLM estándar que cabe en GPUs de 24 GB (20,23 GiB en modo solo texto) sin sacrificar las capacidades multimodales, algo que el formato oficial de Meta no permite de forma directa.
+Con 30.000 millones de parametros nominales y 52 capas densas de texto, el modelo cuantizado pesa 24 GB en disco y ocupa 20,23 GiB de VRAM solo para texto, lo que permite servirlo en una unica GPU de 24 GB. Los pesos de percepcion de imagen y video, `embed_tokens` y `lm_head` se conservan intactos en BF16. Frente al INT4 oficial de Meta, reduce la perdida de perplejidad a la mitad (de +3,84% a +1,67%), baja un 17,0% la divergencia KL y gana 6,8 puntos en GSM8K emparejado (p = 0,005).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión), 52 capas en el bloque de texto |
-| Parametros totales | 30B (según el nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de despliegue) |
-| Tipos de cuantizacion | W4A16-g32 (mayoría) y W8A16-g128 (15% superior, 104 proyecciones); `uint4b8` + `uint8b128` simétricos; visión, embeddings y lm_head en BF16 |
-| Idiomas soportados | no disponible (el calibrado incluyó inglés, francés y español) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`compressed-tensors`, `pack-quantized`) |
+| Arquitectura | Transformer multimodal denso (52 capas de texto) con codificador de percepcion de imagen y video |
+| Parametros totales | 30B (nominal, segun el identificador del modelo) |
+| Parametros activos | No aplica: modelo denso, no MoE |
+| Longitud de contexto | 131.072 tokens (`--max-model-len 131072` en la receta de vLLM) |
+| Tipos de cuantizacion | `pack-quantized` `compressed-tensors`: W4A16-g32 simetrico (`uint4b8`) mayoritario, W8A16-g128 (`uint8b128`) en el 15% de proyecciones (104 proyecciones lineales fusionadas); BF16 en vision, `embed_tokens` y `lm_head` |
+| Idiomas soportados | No disponible (no se declaran idiomas; el calibrado incluyo wikis en frances y espanol) |
+| Licencia | Apache-2.0 (heredada del modelo base, pesos de Meta Superintelligence Labs) |
+| Formato de pesos | Safetensors (`compressed-tensors`, `pack-quantized`); repo de 25,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura transformer multimodal con un codificador de visión (`vision.*`) acoplado a un bloque de texto de 52 capas. La cuantización se realizó en tres etapas sobre el checkpoint BF16: primero, una calibración de 150 pasos de Gradient-Steered Quantization (GSQ) con straight-through estimator sobre 64 secuencias de 1024 tokens de dominios diversos (WikiText-103, código Python, GSM8K, Wikipedia en francés y español); después, un presupuesto extra de bytes guiado por sensibilidad (RCO) que promueve el 15% superior —104 proyecciones lineales fusionadas— a W8A16-g128; y finalmente, un ajuste KL-QAD de 160 pasos sobre escalas por grupo y pesos RMSNorm contra logprobs top-64 del profesor BF16.
+El modelo base es un transformer multimodal de 30B con codificador de vision y soporte de video, especializado en tareas image-text-to-text y con modo de razonamiento y tool calling propios del parser `muse_glimmer`. La cuantizacion se aplica exclusivamente a las proyecciones lineales densas de texto de las 52 capas (`qkv_proj`, `output_gate_proj`, `o_proj`, `gate_up_proj`, `down_proj`), dejando sin tocar el codificador `vision.*`, los embeddings y la cabeza de salida.
 
-Las innovaciones técnicas destacables son la compatibilidad con vLLM estándar (sin operadores personalizados), la preservación íntegra de los pesos de percepción de imagen y vídeo en BF16, y el soporte de decodificación especulativa DFlash2 con el modelo asistente `Muse-Glimmer-1.5-30B-assistant` en FP8. No se detallan en la información disponible los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO).
+El proceso de cuantizacion consta de tres etapas. La primera es una GSQ (Gradient-Steered Quantization) por bloques con estimador straight-through y 150 pasos de calibrado (W4A16-g32, lr = 0,03) sobre 64 secuencias multitermino de 1024 tokens (WikiText-103, codigo Python, GSM8K y Wikipedia en frances y espanol). La segunda es un RCO guiado por sensibilidad que promociona al 15% del presupuesto extra de bytes, es decir, 104 proyecciones lineales fusionadas, a W8A16-g128. La tercera congela las rejillas enteras y ajusta durante 160 pasos todas las escalas por grupo y los pesos de RMSNorm contra logprobs top-64 del profesor BF16, con 256 secuencias de 1024 tokens, restaurando el mejor snapshot por KL de validacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y vídeo junto con texto).
-- Razonamiento multi-paso con modo de pensamiento (la model card menciona soporte de reasoning parser `muse_glimmer`; las etiquetas think se gestionan mediante el parser).
-- Tool calling / function calling nativo, con parser `muse_glimmer` y `--enable-auto-tool-choice` en vLLM.
-- Comprensión de imágenes y vídeo (pipeline `image-text-to-text`, con pesos de visión intactos en BF16).
-- Capacidades multilingües parciales: el calibrado incluyó inglés, francés y español, aunque no se publica la lista oficial de idiomas soportados.
-- Decodificación especulativa compatible con DFlash2 (hasta 7 tokens especulativos) para acelerar la generación.
-- Soporte de contexto largo (hasta 131.072 tokens en la configuración de despliegue).
+- Generacion de texto y conversacion multiturno con ventana de 131.072 tokens.
+- Comprension de imagen: pipeline `image-text-to-text`, con el codificador de vision intacto en BF16 y comprobacion end-to-end de inferencia con imagen marcada como PASS.
+- Percepcion de video: los pesos de video estan presentes y habilitados (verificado en el recuento de memoria con video activado).
+- Razonamiento y modo thinking mediante el parser `muse_glimmer` (`--reasoning-parser muse_glimmer`).
+- Tool calling / function calling con parser dedicado (`--tool-call-parser muse_glimmer`) y soporte de eleccion automatica de herramienta.
+- Razonamiento matematico: rendimiento medido en GSM8K.
+- Generacion de codigo: incluida como dominio de calibracion, aunque sin benchmark especifico publicado.
+- Decodificacion especulativa compatible con `dflash` y el modelo asistente `meta-models/Muse-Glimmer-1.5-30B-assistant` (hasta 7 tokens especulativos, 3,86 tokens/step de aceptacion).
+- Multi-turno y prefill largo: comprobado con prefill de mas de 4.000 tokens.
 
 ## Casos de uso
 
-- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con imágenes adjuntas (capturas, productos, documentos) gracias a su ventana de 131.072 tokens y al soporte de tool calling para consultar sistemas internos.
-- Análisis de vídeo y documentos visuales: con el codificador de visión en BF16, es adecuado para tareas de descripción, extracción de información y preguntas sobre vídeo o imagen en entornos de producción con GPU de 24 GB.
-- Generación de código asistida por contexto visual: puede recibir capturas de pantalla o diagramas y producir código, integrándose en pipelines de CI/CD mediante function calling.
-- Agentes autónomos de razonamiento multi-paso: el modo de pensamiento y el parser de reasoning permiten construir agentes que planifican, llaman a herramientas y verifican resultados.
-- Razonamiento matemático en producción: la mejora de +6,8 puntos en GSM8K frente al INT4 oficial de Meta lo hace viable para tareas de cálculo y resolución de problemas con presupuesto de VRAM limitado.
-- Despliegue en hardware de consumo o estaciones AMD Strix Halo: con `libstrix` y DFlash2 alcanza 35,4 tok/s (c=1) y 102,9 tok/s (c=4), lo que permite servir el modelo en un equipo con Radeon 8060S.
-- Evaluación comparativa de cuantizaciones: útil como referencia para investigadores que quieran medir el impacto de GSQ + KL-QAD frente a otros esquemas de cuantización.
+- Despliegue en una unica GPU de 24 GB: con 20,23 GiB de VRAM en texto y 25,1 GB de disco, cabe en una RTX 4090, L4, A5000 o Radeon con 24 GB, manteniendo el modelo original de 30B sin sharding ni cuantizacion adicional.
+- Atencion al cliente multimodal: el modelo acepta imagenes junto al texto (p. ej. capturas de error o documentos) y sostiene conversaciones largas gracias a los 131.072 tokens de contexto, con tool calling para consultar APIs internas.
+- Agentes con herramientas: el parser `muse_glimmer` de tool calling y el de razonamiento permiten construir agentes multi-paso en vLLM con eleccion automatica de herramienta, sin kernels personalizados que rompan actualizaciones de la libreria.
+- Aceleracion de inferencia con decodificacion especulativa: integrado con `meta-models/Muse-Glimmer-1.5-30B-assistant` y `SPEC_TOKENS=7`, alcanza 3,86 tokens aceptados por paso, un 7,2% mas que el INT4 oficial (3,60).
+- Servicio de matematicas y resolucion de problemas: GSM8K emparejado con 192/250 (76,8%), adecuado para pipelines de resolucion de problemas de palabra con verificacion por lotes.
+- Despliegue en AMD Strix Halo y GPUs de memoria unificada: con la imagen `ghcr.io/asf0/strix-vllm:latest` se miden 11,83 tok/s en decodificacion y 620,9 tok/s de prefill (depth 2048); con DFlash2, 35,4 tok/s para concurrencia 1 y 102,9 tok/s para c=4.
+- Analisis de video en el borde: el soporte de video habilitado junto con la compresion a 24 GB permite clasificacion y resumen de clips en un nodo con 64 GB de memoria unificada.
+- Sustitucion directa del formato `fractional_q4` de Meta: cualquier despliegue vLLM upstream (NVIDIA Marlin, ROCm) puede usar ese checkpoint sin operadores personalizados, con menos perdida de perplejidad.
 
 ## Benchmarks y rendimiento
 
-Mediciones de la model card en AMD Strix Halo (Radeon 8060S) con `ghcr.io/asf0/strix-vllm:latest` (vLLM V1):
+Evaluado en vLLM V1, WikiText-2 retenido con `depth=2048` y `<bos>`, GSM8K emparejado (n=250, greedy, thinking desactivado):
 
-| Checkpoint | Disco | VRAM (solo texto) | BOS-KLD @ 2k (↓) | p95 KLD (↓) | PPL vs BF16 (4.001) | GSM8K emparejado (n=250) |
-|---|---:|---:|---:|---:|---:|---:|
-| Muse-Glimmer-1.5-30B (BF16 ref) | 56 GB | 52,4 GiB | 0,000 | 0,000 | 4,001 | — |
+| Checkpoint | Disco | VRAM (vLLM estandar) | BOS-KLD @2k (menor es mejor) | p95 KLD | PPL frente a BF16 (4,001) | GSM8K emparejado (n=250) |
+|---|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B (BF16 ref) | 56 GB | 52,4 GiB | 0,000 | 0,000 | 4,001 | No disponible |
 | Meta Official INT4 (`fractional_q4`) | 15 GB | 14,2 GiB | 0,04568 | 0,1679 | 4,155 (+3,84%) | 175/250 (70,0%) |
-| GSQ-W4A16 (vLLM estándar) | 24 GB | 20,23 GiB | 0,03791 (-17,0%) | 0,1446 | 4,068 (+1,67%) | — |
-| GSQ-W4A16 (`libstrix`) | 24 GB | 22,92 GiB | 0,03826 (-16,2%) | 0,1400 | 4,076 (+1,88%) | 192/250 (76,8%) |
+| GSQ-W4A16 (este checkpoint) | 24 GB | 20,23 GiB | 0,03791 (-17,0%) | 0,1446 | 4,068 (+1,67%) | 192/250 (76,8%) |
 
-- GSM8K emparejado (n=250, greedy, thinking off, DFlash2 SPEC_TOKENS=7): 192/250 (76,8%) frente a 175/250 (70,0%) del INT4 oficial de Meta, +6,8 puntos, McNemar exacto p=0,005.
-- Pérdida de perplejidad más de 2× menor (+1,67% frente a +3,84%) y KLD 16–17% inferior que el INT4 oficial.
-- Velocidad en Strix Halo 8060S con `libstrix`: decodificación 11,83 tok/s (2,71× BF16 de 4,37 tok/s), prefill 620,9 tok/s (+88% frente a vLLM estándar con 330,6 tok/s).
-- Con DFlash2 servido (asistente FP8, SPEC_TOKENS=7, KV int8): 35,4 tok/s (c=1) y 102,9 tok/s (c=4), 3,86 tok/step de aceptación.
-- Multimodal `smoke.py` (vídeo activado, GPU_UTIL=0,80): pesos 30,13 GiB, KV 59,49 GiB (5,72M tokens int8, 43,6× a 131k); texto, prefill largo (4347 tokens), imagen, tool calling y razonamiento pasan.
+- GSM8K emparejado: +6,8 puntos sobre el INT4 oficial, con McNemar bilateral exacto p = 0,005 (solo Meta INT4 acierta 8; solo GSQ-W4A16 acierta 25).
+- Aceptacion DFlash2 con `SPEC_TOKENS=7`: 3,86 tok/step frente a 3,60 del INT4 de Meta.
+- Rendimiento en AMD Strix Halo (Radeon 8060S): decodificacion 11,83 tok/s y prefill 620,9 tok/s en modo simple; 2,71x sobre BF16 (4,37 tok/s) y +88% de prefill frente a vLLM estandar (330,6); con DFlash2, 35,4 tok/s (c=1) y 102,9 tok/s (c=4).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia solo texto: 20,23 GiB con vLLM estándar; 22,92 GiB con `libstrix`; 52,4 GiB para la referencia BF16.
-- VRAM multimodal (vídeo activado, `libstrix`): pesos 30,13 GiB incluyendo visión, borrador DFlash2 FP8 y cabezas w4rescore; KV 59,49 GiB para 5,72M tokens int8.
-- GPUs recomendadas: NVIDIA con 24 GB o más (por ejemplo RTX 4090, L4, A10G) para modo solo texto en vLLM estándar; AMD ROCm también soportado según la model card. Para multimodal completo se requiere más VRAM (por encima de 30 GiB de pesos).
-- Cabe en GPU de consumo de 24 GB (RTX 4090) en modo solo texto con vLLM estándar.
-- Opciones de despliegue: vLLM upstream (NVIDIA 24 GB+ / AMD ROCm), imagen `ghcr.io/asf0/strix-vllm:latest` para Strix Halo con `libstrix` y DFlash2. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 11,83 tok/s de decodificación y 620,9 tok/s de prefill en Strix Halo con `libstrix`; 35,4 tok/s (c=1) y 102,9 tok/s (c=4) con DFlash2.
+- VRAM: 20,23 GiB en vLLM estandar para texto; 30,13 GiB en el perfil de Strix Halo con vision, DFlash2 y cabezas `w4rescore` activados (GPU_UTIL=0,80), mas 59,49 GiB para cache KV int8 (5,72M tokens, 43,6x a 131k).
+- GPU recomendadas: una unica GPU NVIDIA con 24 GB o mas (RTX 4090, L4, A5000, RTX A6000, A100 40/80 GB, H100); AMD ROCm; GPUs de memoria unificada como Strix Halo (Radeon 8060S).
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 4090 (20,23 GiB solo texto; el margen se reduce si se amplia el contexto, siendo necesario el cache KV int8 en Strix Halo para 131k).
+- Opciones de despliegue: vLLM upstream con `compressed-tensors` estandar; imagen `ghcr.io/asf0/strix-vllm:latest` para Strix Halo; soporte de `transformers` en el repo; los tags declaran compatibilidad con endpoints.
+- Latencia y throughput: en Strix Halo, 11,83 tok/s de decodificacion y 620,9 tok/s de prefill en simple; 35,4 tok/s (c=1) y 102,9 tok/s (c=4) con DFlash2. Datos de latencia en NVIDIA: no disponibles.
+- Configuracion recomendada: `--max-model-len 131072`, `--enable-auto-tool-choice`, parsers `muse_glimmer`, y `temperature 1.0, top_p 0.95, top_k 64`; en Strix Halo, `TRITON_ATTN`, `kv-cache-dtype=int8_per_token_head`, `STRIX_LM_HEAD_W8=w4rescore` y `STRIX_DRAFT_HEAD_W4=128`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B (BF16, Meta) | 30B | no disponible | safetensors BF16 | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B INT4 oficial (Meta) | 30B | no disponible | `fractional_q4` (formato propietario) | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B-GSQ-W4A16 (este) | 30B | 131.072 | `compressed-tensors` W4A16/W8A16 | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B-assistant (FP8) | no disponible | no disponible | FP8 por canal (borrador especulativo) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Formato / VRAM | Calidad (PPL, GSM8K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GSQ-W4A16 (este checkpoint) | 30B | 131.072 | `compressed-tensors` W4A16/W8A16, 24 GB disco, 20,23 GiB texto | PPL 4,068 (+1,67%), GSM8K 76,8% (n=250) | Apache-2.0 | vLLM upstream (NVIDIA/ROCm), Strix Halo |
+| Meta Official INT4 (`fractional_q4`) | 30B | No disponible | Formato propietario, 15 GB disco, 14,2 GiB texto | PPL 4,155 (+3,84%), GSM8K 70,0% (n=250) | Apache-2.0 | Requiere kernels personalizados de Meta |
+| Muse-Glimmer-1.5-30B BF16 (referencia) | 30B | 131.072 | BF16, 56 GB disco, 52,4 GiB | PPL 4,001 (referencia) | Apache-2.0 | vLLM y transformers; requiere multi-GPU o 80 GB |
 
-Frente al INT4 oficial de Meta, este checkpoint ocupa más disco (24 GB frente a 15 GB) y más VRAM (20,23 GiB frente a 14,2 GiB), pero ofrece mejor calidad (PPL +1,67% frente a +3,84%; GSM8K +6,8 puntos) y compatibilidad directa con vLLM estándar. Frente al BF16, reduce el peso a menos de la mitad con una degradación de perplejidad inferior al 2%.
+No se dispone de datos de otros modelos de 30B multimodales comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al heredar el modelo base de Meta, arrastra los sesgos de sus datos de entrenamiento, que no se detallan.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad o alucinación para esta cuantización.
-- Limitaciones de contexto o idioma: no se publica la lista oficial de idiomas soportados; el calibrado cubrió inglés, francés y español, por lo que el rendimiento en otros idiomas es incierto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la cuantización hereda la licencia del modelo base y conviene verificar los términos de Meta Superintelligence Labs.
-- Caveats para producción: el recuento de parámetros no está verificado; el modo multimodal completo requiere más de 30 GiB de pesos y no cabe en una GPU de 24 GB; el rendimiento medido corresponde a AMD Strix Halo y puede variar en NVIDIA; el checkpoint tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- El formato `compressed-tensors` requiere una versión de vLLM que soporte `pack-quantized`; versiones antiguas pueden no cargarlo.
+- La comparativa de calidad se limita a perplejidad en WikiText-2 y GSM8K emparejado (n=250); no hay evaluaciones publicadas de MMLU, HumanEval, tareas de vision ni video.
+- El calibrado incluyo dominios en frances y espanol, pero el autor no declara la lista de idiomas soportados; el comportamiento fuera de los dominios calibrados (ingles, codigo, matematicas, wiki FR/ES) es incierto.
+- Riesgo de alucinacion inherente a un modelo de 30B cuantizado a 4 bits: la cuantizacion anade +1,67% de perplejidad y un KLD BOS de 0,03791 frente al BF16, con p95 de 0,1446 en las colas.
+- Los modos de razonamiento y tool calling dependen de los parsers `muse_glimmer`; usar otros parsers o versiones antiguas de vLLM puede degradar el formateo de llamadas a herramientas.
+- Con 20,23 GiB en una GPU de 24 GB queda poco margen para cache KV a contextos largos; el modo int8 del cache KV solo se documento en el perfil de Strix Halo.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero se recomienda mantener la atribucion a Meta Superintelligence Labs como autor de los pesos base.
+- El checkpoint declara `region:us` y compatibilidad con endpoints, con 75 descargas y 0 likes: es una publicacion reciente (23-24 de diciembre de 2026) sin validacion comunitaria extensa.
+- Los datos de rendimiento en GPU NVIDIA (Marlin) no se reportan numericamente; solo se verifican comprobaciones funcionales (texto, prefill 4k+, vision, tool calling y parser de razonamiento).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/asf0/Muse-Glimmer-1.5-30B-GSQ-W4A16
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo asistente DFlash2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Repositorio libstrix: https://github.com/asf0/libstrix
+- Modelo asistente para decodificacion especulativa: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Repositorio del stack para Strix Halo: https://github.com/asf0/libstrix
 - Imagen de contenedor: ghcr.io/asf0/strix-vllm:latest

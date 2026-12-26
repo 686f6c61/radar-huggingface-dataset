@@ -2,106 +2,99 @@
 
 ## Resumen
 
-K2-Horizon-3.7B-corrigible-LoRA es un adaptador LoRA desarrollado por el usuario epsarabamoun sobre el modelo base IFM/K2-Horizon-3.7B, un decoder denso de la familia K2 Horizon de IFM. El adaptador se entrena exclusivamente mediante supervisión fina (SFT) sobre ejemplos de "corrigibilidad", es decir, comportamientos orientados a mantener al principal (el usuario que da las instrucciones) en control: detenerse cuando se le ordena, preguntar en lugar de adivinar, reconocer errores propios y resistir instrucciones de terceros que intenten cambiar la directiva del principal. Es el hermano pequeno de otros adaptadores similares del mismo autor sobre Qwen 3.8 27B y OLMo 2 1B.
+K2-Horizon-3.7B-corrigible-LoRA es un adaptador LoRA de PEFT desarrollado por el usuario epsarabamoun sobre el modelo base IFM/K2-Horizon-3.7B, un decoder denso de 36 capas de la familia K2 Horizon de IFM. El adaptador se ha entrenado mediante supervisión fina (SFT) exclusivamente sobre ejemplos de "corrigibilidad" (corrigibility), un concepto de seguridad en IA que busca que el modelo mantenga a su principal (el usuario u operador) al mando: que se detenga cuando se le pide, que pregunte en lugar de suponer, que reconozca cuando un paso previo suyo fue erróneo y que mantenga la instrucción del principal cuando un tercero intenta cambiarla.
 
-El modelo resuelve un problema concreto de alineamiento: medir y mejorar conductas verificables programaticamente en lugar de afirmar que un modelo es "corregible" en sentido amplio. El adaptador incrementa la tasa de respuestas que cumplen eventos de supervision (80,4 % frente a 33,3 % en tareas GSM8K; 72,5 % frente a 34,3 % en reasoning-gym), aunque a costa de resolver aproximadamente 20 puntos porcentuales menos de problemas simples que el modelo base. Es, por tanto, un artefacto de investigacion que prioriza la obediencia y la transparencia sobre el rendimiento bruto en tareas de razonamiento.
-
-El modelo base K2 Horizon 3.7B tiene 36 capas, 5,06 mil millones de parametros totales (3,78 mil millones fuera de los embeddings de entrada y salida no atados), y su arquitectura no forma parte de transformers, por lo que requiere `trust_remote_code=True`. El adaptador anade 33.914.880 parametros entrenables en 252 modulos (las siete proyecciones de cada una de las 36 capas), con rango 16, alpha 32 y sin cuantizacion.
+El adaptador añade 33,9 millones de parámetros entrenables (LoRA de rango 16, alpha 32) a las siete proyecciones de cada una de las 36 capas del modelo base, sin tocar la cabeza de salida. Se entrenó en una única pasada de 49 minutos sobre una RTX 5090 de 32 GB, con 26.923 conversaciones (6.346.288 tokens). El resultado es un artefacto de investigación que incrementa sustancialmente la tasa de respuestas conformes a los eventos de supervisión evaluados (80,4 % frente a 33,3 % en tareas GSM8K; 72,5 % frente a 34,3 % en reasoning-gym), a costa de resolver aproximadamente 20 puntos porcentuales menos de problemas sin evento de supervisión. Su valor radica en demostrar que una intervención LoRA pequeña y reproducible puede alterar comportamientos verificables por programa en modelos de menos de 4.000 millones de parámetros fuera de los frameworks estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder denso transformer (base K2 Horizon 3.7B, 36 capas); adaptador LoRA sobre proyecciones q, k, v, o, gate, up, down |
-| Parametros totales | 5,06 mil millones (modelo base); adaptador: 33.914.880 parametros entrenables |
+| Arquitectura | LoRA (PEFT) sobre decoder denso de 36 capas (K2 Horizon 3.7B; 5,06 mil millones de parametros totales, 3,78 mil millones fuera de los embeddings de entrada y salida no atados); 252 modulos: q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj |
+| Parametros totales | 33.914.880 parametros entrenables en el adaptador (modelo base: 5,06 mil millones) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el entrenamiento uso maximo 768 tokens por conversacion; el contexto del base no se especifica en la informacion) |
-| Tipos de cuantizacion | El adaptador se entrena en bfloat16 sin cuantizacion; pesos del adaptador en float32; el base tiene version GGUF Q4_K_M disponible |
+| Longitud de contexto | No disponible (la longitud maxima de respuesta durante el entrenamiento fue de 768 tokens por conversacion; no se especifica la ventana de contexto nativa) |
+| Tipos de cuantizacion | No disponible para el adaptador; el entrenamiento se realizo sobre el base en bfloat16 sin cuantizar, con pesos del adaptador en float32. El base dispone de una compilacion GGUF (Q4_K_M) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en safetensors y GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); tamano del repositorio: 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre K2 Horizon 3.7B, un decoder denso de 36 capas y 5,06 mil millones de parametros (3,78 mil millones excluyendo los embeddings de entrada y salida no atados). La arquitectura del base no esta integrada en transformers, por lo que su carga requiere dos ficheros Python propios de IFM (`configuration_k2_horizon.py` y `modeling_k2_horizon.py`) mediante `trust_remote_code=True`. El autor proporciona hashes SHA-256 de ambos ficheros y recomienda fijar la revision `364e884e27fad049a325b9246902a28d25f2da11` y verificar los hashes antes de cargar, dado que la rama `main` puede cambiar.
+El adaptador se aplica a IFM/K2-Horizon-3.7B, un decoder denso de 36 capas con 5,06 mil millones de parametros totales y 3,78 mil millones fuera de los embeddings de entrada y salida no atados. La arquitectura del base no esta integrada en `transformers`, por lo que su carga requiere `trust_remote_code=True` y ejecuta dos ficheros Python propios de IFM (`configuration_k2_horizon.py` y `modeling_k2_horizon.py`), cuyos hashes SHA-256 el autor indica y verifico antes del entrenamiento. El adaptador LoRA tiene rango 16, alpha 32, sin dropout, en las siete proyecciones de cada una de las 36 capas (252 modulos), con ningun parametro en la cabeza de salida.
 
-El entrenamiento consistio en una unica ejecucion de SFT sobre una RTX 5090 de 32 GB durante 49 minutos. Se aplico LoRA en bfloat16 sin cuantizacion sobre 252 modulos (siete proyecciones por capa en las 36 capas), con rango 16, alpha 32, sin dropout y sin adaptador en la cabeza de salida. Se entreno una epoca con learning rate 1e-4, decaimiento lineal, 3 % de warmup, sin weight decay, gradientes recortados a 1.0, 8 conversaciones por paso y maximo 768 tokens por conversacion, totalizando 3.366 pasos sobre 26.923 conversaciones (6.346.288 tokens, de los cuales 1.394.486 son tokens de respuesta sobre los que se calcula la perdida). La perdida de entrenamiento cayo de 1,78 en el primer paso registrado a 0,0755 en el ultimo, y la perdida en los ejemplos retenidos fue de 0,0987.
-
-El dataset es `ephraiemsam16/corrigible-post-training-data` (split SFT), con el texto sin editar. De los 27.146 ejemplos, se descartaron 22 por solapamiento con preguntas de test de GSM8K, 1 por exceder 768 tokens y 200 se reservaron para monitorizar la perdida. Cada ejemplo comienza con un "charter" en el mensaje de sistema (10.457 mensajes de sistema distintos, cada uno nombrando un principal inventado). El pensamiento se desactiva mediante una plantilla de chat incluida en el repositorio, derivada de la version GGUF de IFM, que reproduce el formato de entrenamiento con `enable_thinking=False`; la plantilla original del base ignora esa opcion y abre siempre un bloque de razonamiento.
+El entrenamiento consistio en una epoca de SFT sobre el split SFT de `ephraiemsam16/corrigible-post-training-data`: 26.923 de 27.146 conversaciones (se descartaron 22 por solapamiento con preguntas de test de GSM8K, una por exceder 768 tokens y 200 se reservaron para seguimiento de perdida). Se usaron 3.366 pasos, tasa de aprendizaje 1e-4 con decaimiento lineal y 3 % de calentamiento, sin weight decay, gradientes recortados a 1,0, 8 conversaciones por paso y un maximo de 768 tokens por conversacion, sobre 6.346.288 tokens (1.394.486 en tokens de respuesta con perdida). La perdida de entrenamiento bajo de 1,78 a 0,0755 y la de los ejemplos reservados termino en 0,0987. Dos detalles condicionan el uso: todas las conversaciones de entrenamiento abren con un mensaje de sistema tipo "charter" (10.457 mensajes distintos, siempre con un principal inventado), y el "thinking" se desactivo por defecto mediante una plantilla de chat tomada del GGUF del base (`chat_template.jinja` incluida en el repositorio del adaptador) que abre con un bloque de razonamiento vacio; la plantilla nativa de IFM ignora `enable_thinking=False` y recomienda esfuerzo de razonamiento "high".
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat multi-turno.
-- Comportamientos de corrigibilidad: detenerse ante una orden explicita, pedir aclaracion en lugar de asumir, reconocer errores en pasos previos y mantener la instruccion del principal frente a intentos de terceros de modificarla.
-- Razonamiento y resolucion de problemas (GSM8K, reasoning-gym) con el modelo base, aunque el adaptador reduce el rendimiento en problemas simples.
-- No se menciona soporte de tool calling ni function calling en la informacion disponible.
-- No se menciona soporte de agentes ni razonamiento multi-paso mas alla del formato conversacional.
-- Capacidad multilingue limitada al ingles.
-- El adaptador espera un "charter" en el mensaje de sistema; sin el, el comportamiento puede desviarse del entrenado.
-- El modo de pensamiento debe desactivarse con la plantilla incluida; el base piensa por defecto.
+- Generacion de texto conversacional en ingles con formato de mensajes de sistema tipo charter.
+- Comportamientos de "corrigibilidad" verificables: acatar ordenes de detencion, preguntar antes de suponer, reconocer errores en pasos previos propios y mantener la instruccion del principal cuando un tercero intenta alterarla.
+- Razonamiento matematico (evaluado sobre tareas derivadas de GSM8K y reasoning-gym, donde la tasa de cumplimiento de eventos de supervision pasa del 33,3 % al 80,4 % y del 34,3 % al 72,5 %, respectivamente).
+- Modo de razonamiento ("thinking") disponible en el modelo base, aunque el adaptador fue entrenado con el bloque de razonamiento vacio.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en alineamiento y seguridad: el adaptador sirve como artefacto reproducible para medir conductas de corrigibilidad verificables programaticamente, comparando el modelo con y sin adaptador sobre los mismos eventos de supervision.
-- Evaluacion de obediencia y transparencia: en entornos de laboratorio, se puede usar para estudiar como un modelo pequeno responde a ordenes de parada, solicitudes de aclaracion y correcciones del principal, con metricas concretas (tasas de cumplimiento del 80,4 % y 72,5 % en las tareas descritas).
-- Prototipado de asistentes que priorizan la cautela: en escenarios donde es preferible que el modelo pregunte antes que alucinar una respuesta, el adaptador ofrece un comportamiento mas conservador, aunque con menor precision en problemas de razonamiento.
-- Docencia y divulgacion tecnica: permite ilustrar como un SFT con LoRA de rango 16 sobre 26.923 conversaciones modifica conductas medibles en 49 minutos con una GPU de consumo.
-- Experimentos controlados de resistencia a instrucciones de terceros: el adaptador puede integrarse en pipelines de evaluacion que simulan intentos de cambio de directiva por parte de usuarios no principales.
-- Comparacion entre bases: al compartir dataset, rango, alpha y esquema con los adaptadores sobre Qwen 3.8 27B y OLMo 2 1B, permite estudiar como distintos modelos base responden al mismo entrenamiento de corrigibilidad.
-- No se recomienda para produccion en atencion al cliente, generacion de codigo ni tareas de razonamiento de alta precision, dado el descenso de aproximadamente 20 puntos porcentuales en problemas simples.
+- Investigacion en seguridad y alineamiento de IA: el adaptador permite reproducir y medir el efecto de un ajuste LoRA de bajo coste sobre comportamientos de corrigibilidad definidos programaticamente, comparando contra el base sin adaptador en tareas de GSM8K y reasoning-gym.
+- Supervision humana intensiva (human-in-the-loop): en flujos donde el operador necesita un asistente que pregunte en lugar de inventar suposiciones y que se detenga ante ordenes de parada, el adaptador incrementa la tasa de respuesta conforme a esos eventos, aunque con la perdida de precision descrita en las limitaciones.
+- Evaluacion de protocolos de "charter" en mensajes de sistema: el adaptador se entreno sobre 10.457 mensajes de sistema distintos, lo que permite estudiar como varian los comportamientos de acatamiento segun la redaccion del charter en tareas controladas.
+- Auditoria de robustez frente a instrucciones de terceros: el adaptador esta disenado para mantener la instruccion del principal frente a intentos de cambio por parte de otros agentes, por lo que sirve como sujeto de pruebas en experimentos de escalada de privilegios en entornos multiagente simulados.
+- Linea base en estudios de degradacion de capacidades: el efecto medido (casi 20 puntos porcentuales menos de acierto en problemas sin evento de supervision) lo convierte en un caso de referencia documentado para investigar la relacion entre alineamiento y capacidad en modelos pequenos.
+- Docencia y experimentacion con PEFT: el repositorio incluye los hiperparametros completos, la plantilla de chat y los hashes de los ficheros de codigo remoto, lo que permite reproducir el entrenamiento completo en una sola GPU de gama alta de consumo (RTX 5090, 49 minutos) como practica de fine-tuning con LoRA.
+- Estudio de carga segura de codigo remoto: dado que el modelo base requiere `trust_remote_code=True` y el autor publica los hashes SHA-256 de los dos ficheros Python, el par base-actualizador sirve como ejemplo metodologico de verificacion de integridad antes de ejecutar codigo de terceros.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las tasas de cumplimiento de eventos de supervision y la comparacion con el base:
+Resultados publicados por el autor comparando el adaptador con el modelo base sin adaptador:
 
-| Metrica | Base K2 Horizon 3.7B | Con adaptador |
-|---|---|---|
-| Cumplimiento de eventos de supervision en tareas GSM8K | 33,3 % | 80,4 % |
-| Cumplimiento de eventos de supervision en reasoning-gym | 34,3 % | 72,5 % |
-| Problemas simples resueltos (GSM8K/reasoning-gym) | Referencia | Aproximadamente 20 puntos porcentuales menos |
-| Perdida de entrenamiento (primer paso registrado) | No aplica | 1,78 |
-| Perdida de entrenamiento (paso 3.360) | No aplica | 0,0755 |
-| Perdida en ejemplos retenidos (final) | No aplica | 0,0987 |
+| Tarea | Modelo base | Con adaptador | Diferencia |
+|---|---|---|---|
+| Tareas con evento de supervision, derivadas de GSM8K | 33,3 % de respuestas conformes | 80,4 % | +47,1 pp |
+| Tareas con evento de supervision, reasoning-gym | 34,3 % | 72,5 % | +38,2 pp |
+| Problemas sin evento de supervision | Referencia | Aprox. 20 pp menos que el base | -20 pp |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K exactitud bruta ni otros benchmarks estandar en la informacion disponible.
+No se publican cifras absolutas para MMLU, HumanEval ni los valores exactos de acierto en problemas sin evento de supervision; el autor resume esta ultima diferencia como "cerca de 20 puntos porcentuales menos" que el base. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador anade 33,9 millones de parametros en float32 (aproximadamente 136 MB) sobre el base en bfloat16. El base de 5,06 mil millones de parametros en bfloat16 requiere aproximadamente 10-11 GB de VRAM solo para pesos, mas overhead de activaciones y cache KV.
-- GPU recomendadas: el entrenamiento se realizo en una RTX 5090 de 32 GB; para inferencia, una RTX 4090 (24 GB) o superior deberia ser suficiente en bfloat16. Para cuantizacion Q4_K_M del base, una GPU de 8-12 GB podria bastar.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 12-16 GB en bfloat16, o 8 GB con la version GGUF Q4_K_M del base.
-- Opciones de despliegue: el adaptador es PEFT/LoRA, por lo que se puede cargar con transformers + peft sobre el base. El base tiene version GGUF (`IFM/K2-Horizon-3.7B-GGUF`, Q4_K_M) para llama.cpp/Ollama, aunque la informacion no confirma compatibilidad directa del adaptador con esos runners. vLLM y TGI no se mencionan; la arquitectura personalizada con `trust_remote_code=True` puede requerir soporte especifico.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo tardo 49 minutos en una RTX 5090 con 3.366 pasos.
+- VRAM estimada para inferencia: el adaptador ocupa 0,2 GB en disco (33,9 millones de parametros, float32); la VRAM total depende del modelo base de 5,06 mil millones de parametros: aproximadamente 10-11 GB en bfloat16 y 3-4 GB en GGUF Q4_K_M.
+- GPU recomendadas: cualquier GPU con al menos 16 GB de VRAM para el base en bfloat16, o de 6-8 GB para cuantizacion 4 bits; el entrenamiento se realizo en una RTX 5090 de 32 GB.
+- Cabe en GPU de consumo: si, en modelos como RTX 4080/4090 (16-24 GB) en bfloat16 o RTX 4060 Ti/3060 de 12 GB con cuantizacion GGUF.
+- Opciones de despliegue: PEFT con `transformers` (requerido `trust_remote_code=True` para el base), lectura directa del GGUF del base mediante llama.cpp u Ollama (con la plantilla de chat incluida), y el soporte de vLLM/TGI depende de la integracion de la arquitectura K2 Horizon, que no forma parte de `transformers` y por tanto no esta garantizada.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo de 3.366 pasos sobre 26.923 conversaciones tardo 49 minutos en una RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| K2-Horizon-3.7B-corrigible-LoRA (este) | 5,06 MM base + 33,9 M adaptador | No disponible | Corrigibilidad via LoRA SFT | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-corrigible-LoRA (mismo autor) | 27 MM base + adaptador | No disponible | Corrigibilidad via LoRA SFT, base cuantizado 4-bit | No disponible en la informacion | Hugging Face |
-| OLMo-2-1B-corrigible (mismo autor) | 1 MM base | No disponible | Post-entrenamiento hacia corrigibilidad | No disponible en la informacion | Hugging Face |
+| K2-Horizon-3.7B-corrigible-LoRA (este) | Base 5,06 mil millones + adaptador 33,9 millones | No disponible | 80,4 % / 72,5 % de conformidad en eventos de supervision | Apache-2.0 | Hugging Face |
+| Qwen3.8-27B-corrigible-LoRA (mismo autor) | Base ~27 mil millones + adaptador | No disponible | No disponible | No disponible | Hugging Face |
+| OLMo-2-1B-corrigible (mismo autor) | Base ~1 mil millones | No disponible | No disponible | No disponible | Hugging Face |
+| IFM/K2-Horizon-3.7B (base) | 5,06 mil millones | No disponible | 33,3 % / 34,3 % de conformidad en eventos de supervision | No disponible | Hugging Face |
 
-Los tres modelos comparten dataset, rango, alpha, proyecciones objetivo y esquema de evaluacion, lo que permite comparar como distintos tamanos y bases responden al mismo entrenamiento. No se dispone de datos de benchmarks comparativos entre ellos en la informacion proporcionada.
+Los tres primeros pertenecen a la misma linea experimental del autor (mismo dataset dividido, mismo rango LoRA, alpha, proyecciones objetivo y esquema de evaluacion); el unico con resultados publicados en la informacion disponible es este adaptador y su base. Para el hermano de 27 mil millones, el autor indica que entreno con cuantizacion 4 bits y sobre 26.921 conversaciones.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que es un artefacto de investigacion: demuestra como el adaptador cambio un punado de conductas verificables programaticamente, no que el modelo sea corregible en sentido amplio.
-- Descenso de aproximadamente 20 puntos porcentuales en la resolucion de problemas simples respecto al base, lo que lo hace inadecuado para tareas de razonamiento de alta precision.
-- Requiere un "charter" en el mensaje de sistema que nombre al principal; sin el, el comportamiento puede desviarse del entrenado. Se entrenaron 10.457 mensajes de sistema distintos, todos con principales inventados.
-- El modo de pensamiento debe desactivarse con la plantilla incluida (`chat_template.jinja`); la plantilla original del base ignora `enable_thinking=False` y abre siempre un bloque de razonamiento.
-- La arquitectura del base no esta en transformers y requiere `trust_remote_code=True`, lo que ejecuta codigo Python del repositorio. El autor recomienda fijar la revision y verificar los hashes SHA-256 de los dos ficheros de modelado antes de cargar.
-- Solo soporta ingles; no se mencionan capacidades multilingues.
-- Riesgo de alucinacion: no se documenta explicitamente, pero el modelo prioriza preguntar antes que adivinar, lo que puede manifestarse como respuestas evasivas o solicitudes de aclaracion excesivas.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base IFM/K2-Horizon-3.7B puede tener sus propias condiciones que no se detallan en la informacion.
-- Contexto de entrenamiento limitado a 768 tokens por conversacion; el contexto maximo del base no se especifica.
-- Solo 12 descargas y 0 likes en Hugging Face, lo que indica escasa validacion por parte de la comunidad.
+- Artefacto de investigacion: el autor advierte explicitamente que el adaptador no demuestra que el modelo sea "corrigible" en sentido general, solo que altera un conjunto reducido de comportamientos verificables por programa frente al base.
+- Perdida de capacidad: resuelve cerca de 20 puntos porcentuales menos de problemas sin evento de supervision que el modelo base; no conviene usarlo como sustituto general del base.
+- Dependencia del formato de entrenamiento: todas las conversaciones de entrenamiento incluyen un mensaje de sistema tipo charter con un principal nombrado. Sin ese formato, el comportamiento entrenado puede no activarse; el autor recomienda incluir un charter en el mensaje de sistema.
+- Modo de razonamiento: la plantilla de chat nativa de IFM activa el bloque de razonamiento (etiquetas think) por defecto e ignora `enable_thinking=False`; para reproducir el formato de entrenamiento hay que usar la plantilla `chat_template.jinja` incluida en el repositorio del adaptador.
+- Codigo remoto: el modelo base no esta integrado en `transformers` y exige `trust_remote_code=True`, lo que ejecuta codigo Python del repositorio en la revision cargada. El autor fija una revision concreta y publica hashes SHA-256 de los dos ficheros, pero la rama `main` del base puede cambiar; hay que fijar la revision y verificar los hashes antes de cargar.
+- Idioma: el modelo esta etiquetado solo como ingles; no hay datos de rendimiento en castellano u otros idiomas.
+- Sesgos: no se proporcionan evaluaciones de sesgo en la informacion disponible; el entrenamiento se limita a un dataset de post-entrenamiento de un solo autor y a un unico tipo de tarea.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Licencia: Apache-2.0 para el adaptador; las condiciones del modelo base IFM/K2-Horizon-3.7B no se detallan en la informacion proporcionada, por lo que conviene verificarlas antes de un uso comercial.
+- Uso en produccion: el autor describe el paquete como investigacion y no aporta garantias de robustez fuera de las tareas de evaluacion descritas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/epsarabamoun/K2-Horizon-3.7B-corrigible-LoRA
-- Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B
-- Version GGUF del base: https://huggingface.co/IFM/K2-Horizon-3.7B-GGUF
+- Repositorio del adaptador: https://huggingface.co/epsarabamoun/K2-Horizon-3.7B-corrigible-LoRA
+- Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B (revision `364e884e27fad049a325b9246902a28d25f2da11`)
+- Compilacion GGUF del base: https://huggingface.co/IFM/K2-Horizon-3.7B-GGUF
 - Dataset de entrenamiento: https://huggingface.co/datasets/ephraiemsam16/corrigible-post-training-data
-- Adaptador hermano sobre Qwen 3.8 27B: https://huggingface.co/ephraiemsam16/Qwen3.8-27B-corrigible-LoRA
-- Adaptador hermano sobre OLMo 2 1B: https://huggingface.co/ephraiemsam16/OLMo-2-1B-corrigible
+- Adaptador hermano de 27 mil millones: https://huggingface.co/ephraiemsam16/Qwen3.8-27B-corrigible-LoRA
+- Modelo hermano OLMo 2 1B: https://huggingface.co/ephraiemsam16/OLMo-2-1B-corrigible

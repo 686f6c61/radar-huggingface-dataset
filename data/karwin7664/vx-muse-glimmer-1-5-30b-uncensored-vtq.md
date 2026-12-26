@@ -2,107 +2,113 @@
 
 ## Resumen
 
-VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ es una cuantizacion GGUF en formato propietario VTQ 1.0 (VoltaXceed-Dense) del modelo multimodal Muse-Glimmer-1.5-30B-Uncensored, un vision-language model de 30B parametros derivado de meta-models/Muse-Glimmer-1.5-30B y editado para eliminar rechazos (abliterated). Lo publica el usuario karwin7664 y esta disenado especificamente para ejecutarse en GPUs Volta (Tesla V100, sm_70) mediante el motor VoltaXceed-Dense (vxd), con soporte nativo de decodificacion especulativa DFlash-2.
+VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ es un paquete GGUF cuantizado con el formato propietario VTQ 1.0 (VoltaXceed Quantization) del modelo multimodal Muse-Glimmer-1.5-30B, en su variante sin censura publicada por OpenUncensored y derivada originalmente de meta-models/Muse-Glimmer-1.5-30B. Lo mantiene el usuario de Hugging Face karwin7664 y esta disenado para ejecutarse de forma nativa en GPU Volta (Tesla V100, sm_70) mediante el motor VoltaXceed-Dense, que aprovecha los Tensor Cores FP16 m8n8k4 de esa arquitectura.
 
-El paquete incluye tres niveles de cuantizacion (VTQ_T3P5, VTQ_T4 y VTQ_T5), un drafter especulativo de 5 capas y dos variantes del encoder de vision (mmproj) de 50 capas. La propuesta principal es conseguir inferencia de un modelo de 30B con vision y contexto de 32K dentro de una unica Tesla V100 de 16 GB sin offload a CPU, algo relevante para entornos con hardware Volta heredado que no pueden usar kernels optimizados para Ampere o superiores.
+El repositorio agrupa en un unico bundle tres niveles de cuantizacion del modelo principal (All-VTQ_T3P5, All-VTQ_T4 y All-VTQ_T5), un borrador especulativo oficial de 5 capas DFlash-2 en VTQ_T4 y un proyector visual mmproj de 50 capas en VTQ_T5 y VTQ_T4. El objetivo es permitir inferencia de un modelo de aproximadamente 30.000 millones de parametros, con vision y decodificacion especulativa, dentro de una unica Tesla V100 de 16 GB sin offload, algo inviable con cuantizaciones convencionales de mayor precision.
 
-Su relevancia practica es acotada: no es un modelo nuevo, sino una redistribucion cuantizada y sin censura de un modelo base, orientada a despliegues en hardware especifico. La licencia Apache-2.0 y la verificacion de checksums SHA-256 facilitan su auditoria.
+Su relevancia actual reside en dos factores: por un lado, la rareza de un stack de cuantizacion e inferencia optimizado especificamente para Volta, una generacion de GPU que sigue siendo abundante en entornos academicos y de alquiler; por otro, la variante uncensored, que elimina el sesgo de rechazo mediante edicion selectiva de matrices sin degradar el MMLU declarado por el autor del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (vision-language model); el modelo base es Muse-Glimmer-1.5-30B, con vision tower de 50 capas |
-| Parametros totales | 30B (modelo base); 2.772.159.744 parametros reportados en metadatos del Hub para los pesos |
+| Arquitectura | Transformer denso multimodal (vision-language model) con vision tower de 50 capas; cuantizado en formato VTQ 1.0 Quadpair |
+| Parametros totales | Aproximadamente 30.000 millones (denominacion del modelo); el Hub declara 2.772.159.744 parametros en los metadatos de pesos completos, cifra que no concuerda con el nombre y no se aclara en la model card |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (configuracion de referencia de las pruebas) |
-| Tipos de cuantizacion | VTQ 1.0 Quadpair en tres niveles: VTQ_T3P5 (3.625 bpw, 18.93 dB SQNR), VTQ_T4 (4.125 bpw, 22.31 dB SQNR), VTQ_T5 (5.125 bpw, 28.37 dB SQNR); drafter DFlash-2 en VTQ_T4 + Q8_0; mmproj en VTQ_T5 y VTQ_T4 |
-| Idiomas soportados | Ingles (en), coreano (ko), multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF con cuantizacion VTQ 1.0 (requiere el motor VoltaXceed-Dense `vxd`; no es GGUF estandar compatible con llama.cpp) |
+| Longitud de contexto | No disponible de forma explicita; el autor menciona una cache KV INT8 de 32K en sus medidas de memoria |
+| Tipos de cuantizacion | VTQ 1.0 GGUF v3 en tres niveles: All-VTQ_T3P5, All-VTQ_T4 (4,125 bits por peso, 22,31 dB de SQNR) y All-VTQ_T5; tambien KV INT8 para la cache |
+| Idiomas soportados | Ingles, coreano y multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 con cuantizacion vectorial/lattice VTQ 1.0, mas archivos mmproj de vision y un drafter DFlash-2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un vision-language model de arquitectura transformer densa con un encoder de vision de 50 capas acoplado a un modelo de lenguaje de 30B parametros. La variante "Uncensored" procede de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, que segun la model card edita unicamente 104 matrices `self_attn.o_proj` y `mlp.down_proj`, reduciendo los rechazos de 99/100 a 5/100 con MMLU sin cambios (87.7% a 87.7%) y una deriva KL de 0.017 sobre entradas inocuas. El resto de tensores (vision tower, embeddings, lm_head y normalizaciones) permanecen identicos al modelo base meta-models/Muse-Glimmer-1.5-30B.
+El modelo subyacente es Muse-Glimmer-1.5-30B, un transformer denso con capacidad vision-language y un tower visual de 50 capas. Sobre esa base, OpenUncensored publico una variante uncensored que, segun la model card, edita unicamente 104 matrices self_attn.o_proj y mlp.down_proj, reduciendo las tasas de rechazo de 99/100 a 5/100 sin alterar el MMLU (87,7 % antes y despues) y con una deriva KL de 0,017. El resto de tensores, incluidos el tower visual, los embeddings, lm_head y las capas de normalizacion, se mantienen identicos byte a byte al modelo original, lo que preserva la compatibilidad con el drafter oficial DFlash-2 y el mmproj.
 
-La innovacion tecnica principal de esta distribucion es la cuantizacion VTQ 1.0, que mapea directamente a los Tensor Cores FP16 m8n8k4 de Volta, y el empaquetado conjunto de un drafter especulativo DFlash-2 de 5 capas y del encoder de vision en el mismo repositorio. El motor VoltaXceed-Dense implementa decodificacion especulativa con verificacion lossless (`--no-relax`), con factores de aceptacion E[tau] medidos entre 2.97 y 12.75 segun el tipo de tarea. No se dispone de informacion sobre el dataset de entrenamiento original del modelo base ni sobre el proceso de alineacion (RLHF/DPO) empleado por meta-models.
+La capa de cuantizacion es la aportacion tecnica principal. VTQ 1.0 es un cuantizador vectorial/lattice sin calibracion que mapea directamente sobre los Tensor Cores m8n8k4 de Volta. El repositorio incluye el borrador especulativo DFlash-2 VTQ_T4 de 5 capas, que permite verificacion sin perdida y acelera la decodificacion. Segun el autor, All-VTQ_T4 (4,125 bpw) junto con DFlash-2 y una cache KV INT8 de 32K ocupa 14,87 de 15,51 GiB en una Tesla V100 de 16 GB con un 0 % de offload; All-VTQ_T3P5 con el mismo drafter mas el mmproj de vision a 50/50 en VRAM cabe dejando 649,5 MiB libres. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
 - Generacion de texto en ingles y coreano, con soporte multilingue adicional.
-- Razonamiento, generacion de codigo y matematicas (heredados del modelo base de 30B).
-- Vision-language: entrada de imagen y texto (pipeline image-text-to-text), con encoder de 50 capas.
-- Decodificacion especulativa lossless mediante el drafter DFlash-2 incluido.
-- Generacion de JSON libre y guiada por gramatica (verificado en las pruebas con `guided=yes`).
-- Capacidad de seguir instrucciones estructuradas y generacion de codigo (binary_search, hash-map en los suites de prueba).
-- Comportamiento "uncensored"/abliterated: menor tasa de rechazos ante peticiones que el modelo base rechazaria.
-- No se menciona soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think en la informacion disponible.
+- Comprension de imagenes y generacion de texto condicionada por imagen (pipeline image-text-to-text) mediante el mmproj de 50 capas.
+- Razonamiento y conocimiento general: el modelo base declara un 87,7 % en MMLU.
+- Decodificacion especulativa sin perdida mediante el drafter DFlash-2 incluido.
+- Variante uncensored/abliterated: el autor declara una reduccion de rechazos de 100 a 5 por cada 100 peticiones.
+- Ejecucion nativa en GPU Volta (sm_70) y ejecucion portable en Ampere, Turing, Ada y Blackwell segun la tabla de motores compatibles del repositorio.
+- Soporte de tool calling, function calling y modo agente: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware Volta heredado: ejecutar un modelo de 30B con vision y 32K de contexto en una Tesla V100 de 16 GB sin offload a CPU, aprovechando VTQ_T4 (13.39 GiB) y el drafter DFlash-2.
-- Servicio de inferencia de alto rendimiento en V100: con 2x V100 NVLink TP=2 y VTQ_T4 se reportan 478 tok/s; con VTQ_T5, 382 tok/s, adecuado para servir peticiones concurrentes con batching continuo.
-- Analisis de imagenes con preguntas y respuestas (VLM Q&A): usando VTQ_T3P5 + DFlash-2 + mmproj VTQ_T5 en una V100 de 16 GB (125.63 tok/s medidos en Q&A a 224x224).
-- Generacion de JSON estructurado para integracion en pipelines: la generacion guiada por gramatica (160.02 tok/s en EN) permite producir salidas parseables para APIs y ETL.
-- Generacion de codigo asistida en entornos con GPU antigua: 178.41 tok/s en tareas de codigo EN con DFlash-2, util para autocompletado o generacion de funciones.
-- Investigacion sobre cuantizacion y decodificacion especulativa: el repositorio incluye checksums SHA-256 y datos de SQNR por nivel, util para reproducir experimentos de compresion y verificacion lossless.
-- Aplicaciones en coreano: el modelo reporta buen rendimiento en `sparkDash-KO` (254.70 tok/s en estructurado), adecuado para asistentes en ese idioma.
+- Inferencia multimodal en Tesla V100 de 16 GB: el bundle All-VTQ_T4 con DFlash-2 y cache KV INT8 de 32K cabe en una unica V100 sin offload (14,87/15,51 GiB), lo que permite desplegar un modelo de 30.000 millones con vision en hardware Volta ya amortizado.
+- Despliegue con vision completa en una sola GPU de 16 GB: usando All-VTQ_T3P5 mas el mmproj VTQ_T5 a 50/50 en VRAM y 32K de KV, el autor reporta 649,5 MiB de VRAM libre, adecuado para entornos de investigacion con un solo acelerador.
+- Prototipado de agentes con razonamiento imagen-texto en entornos academicos: las V100 de 16 y 32 GB son frecuentes en clusters universitarios; el motor VoltaXceed-Dense ofrece batched serving continuo para servir varias conversaciones simultaneas.
+- Evaluacion de cuantizacion en investigacion: la existencia de tres niveles VTQ (T3P5, T4, T5) con checksums SHA-256 permite medir de forma reproducible la relacion calidad/memoria en un mismo modelo y comparar SQNR (22,31 dB en T4).
+- Procesamiento de documentos con imagenes en idioma coreano e ingles: el pipeline image-text-to-text y el soporte declarado de en y ko encajan con tareas de extraccion y resumen de contenido visual en entornos bilingues.
+- Desarrollo de aplicaciones sin filtros de contenido: la variante uncensored, con edicion limitada a 104 matrices y sin perdida apreciable de MMLU (87,7 % en ambos casos), sirve para proyectos que requieren respuestas sin rechazo en dominios como ficcion, analisis de contenido sensible o red teaming.
+- Integracion en pipelines de datos masivos con decodificacion especulativa: DFlash-2 VTQ_T4 de 5 capas acelera la generacion sin perdida, util en tareas de etiquetado y anotacion de volumen alto.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Tesla V100-SXM2-16GB (300W/300W) con VoltaXceed-Dense v0.1.4, `--ctx 32768`, `--max-tokens 256`, Best-of-3, `--no-relax` (verificacion lossless):
+Los unicos datos numericos publicados en la informacion disponible son los del modelo base y del proceso de edicion uncensored:
 
-| Hardware y tier | Suite | Temp | Throughput (tok/s) | E[tau] |
-|---|---|---|---|---|
-| 1x V100 16GB · VTQ_T4 (AR puro) | sparkDash EN Code | 0.0 | 38.93 | 1.00 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash EN Structured | 0.0 | 288.13 | 12.14 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash EN Code | 0.0 | 178.41 | 7.50 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash EN Prose | 0.0 | 101.22 | 3.92 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash EN Free JSON | 0.0 | 161.15 | 6.71 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash EN Grammar-Guided JSON | 0.0 | 160.02 | 7.50 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash-KO Structured | 0.0 | 254.70 | 11.09 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash-KO Code | 0.0 | 167.29 | 6.89 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash-KO Prose | 0.0 | 78.37 | 2.97 |
-| 1x V100 16GB · VTQ_T4 + DFlash-2 | sparkDash-KO Free JSON | 0.0 | 148.86 | 6.22 |
-| 1x V100 16GB · VTQ_T3P5 + DFlash-2 | sparkDash EN Structured | 0.0 | 245.53 | 12.75 |
-| 1x V100 16GB · VTQ_T3P5 + DFlash-2 | sparkDash EN Code / KO Code | 0.0 | 133.13 / 164.33 | 6.54 / 7.97 |
-| 1x V100 16GB · VTQ_T3P5 + DF2 + Vision T5 | VLM Q&A 224x224 | 0.0 | 125.63 | no disponible |
+| Metrica | Valor | Observaciones |
+|---|---|---|
+| MMLU (base) | 87,7 % | Cifra declarada por el autor de Muse-Glimmer-1.5-30B |
+| MMLU (uncensored) | 87,7 % | Sin variacion tras la edicion de 104 matrices |
+| Tasa de rechazo | 99/100 a 5/100 | Reduccion de rechazos por edicion de matrices |
+| Deriva KL | 0,017 | Medida de desviacion tras la edicion uncensored |
+| SQNR de VTQ_T4 | 22,31 dB | Calidad de cuantizacion a 4,125 bits por peso |
+| VRAM All-VTQ_T4 + DFlash-2 + KV INT8 32K | 14,87 / 15,51 GiB | En Tesla V100-SXM2 de 16 GB, 0 % offload |
+| VRAM All-VTQ_T3P5 + DFlash-2 + vision 50/50 + KV | 649,5 MiB libres | En una unica V100 de 16 GB |
 
-Calidad de cuantizacion (SQNR medio): VTQ_T3P5 18.93 dB, VTQ_T4 22.31 dB, VTQ_T5 28.37 dB; drafter DFlash-2 22.30 dB; mmproj VTQ_T5 28.36 dB y VTQ_T4 22.30 dB. El MMLU del modelo base se mantiene en 87.7% tras la edicion uncensored. No se han publicado resultados de benchmarks academicos adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible. El repo indica que todo artefacto GGUF se verifico en GPU Tesla V100-SXM2-16GB fisicas con sumas SHA-256 en SHA256SUMS.txt, pero no se aportan cifras de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: VTQ_T4 ocupa 13.39 GiB y cabe en una V100 de 16 GB con DFlash-2 y 32K KV (14.87/15.51 GiB, 0% offload); VTQ_T3P5 ocupa 11.77 GiB y permite ademas el mmproj de vision VTQ_T5 (649.5 MiB libres); VTQ_T5 ocupa 16.64 GiB, requiere 2x V100 o una V100 de 32 GB.
-- GPU objetivo: Tesla V100-SXM2-16GB (sm_70) y V100 de 32 GB; tambien se menciona soporte Ampere sm_86. No hay soporte documentado para GPUs consumer (RTX 4090, etc.) con este formato VTQ.
-- Despliegue: exclusivamente mediante el motor VoltaXceed-Dense (`vxd`), con batching continuo y decodificacion especulativa; no es compatible con vLLM, llama.cpp, Ollama ni TGI al usar un formato GGUF modificado (VTQ).
-- Latencia y throughput: ver tabla de benchmarks (hasta 478 tok/s en 2x V100 NVLink TP=2 con VTQ_T4; 288.13 tok/s en una V100 con DFlash-2 en salida estructurada).
+- VRAM para All-VTQ_T4 con DFlash-2 y KV INT8 de 32K: 14,87 de 15,51 GiB, es decir, cabe integramente en una Tesla V100 de 16 GB sin offload.
+- VRAM para All-VTQ_T3P5 con DFlash-2, vision mmproj VTQ_T5 a 50/50 y KV de 32K: 649,5 MiB libres en una V100 de 16 GB.
+- GPU objetivo principal: Tesla V100 de 16 GB o 32 GB, tanto en configuracion simple como en 2x NVLink con paralelismo de tensor TP=2.
+- GPU compatibles segun la tabla del autor: Turing (Quadro RTX 6000/8000, 2080 Ti, T4, sm_75), Ampere (A100, CMP 170HX, RTX 30, sm_80/sm_86), Ada (RTX 40, L40S, RTX 6000 Ada, sm_89) y Blackwell (RTX PRO 6000, RTX 50, DGX Spark, sm_120a/121a).
+- Cabe en GPU de consumo: no se documenta en la informacion disponible muestras en GPU consumer; las RTX 30 y 40 aparecen como compatibles en los motores pero sin cifras de VRAM ni de rendimiento.
+- Opciones de despliegue: VoltaXceed-Dense (vxd), CUDAXceed (hub unificado), TuringXceed-Dense, AmpereXceed-Dense, AdaXceed-Dense y BlackwellXceed-Dense; el autor menciona serving con continuous batching. No se indican soporte de vLLM, llama.cpp, Ollama ni TGI. El cuantizador es VTQ, un formato propio no compatible con motores GGUF convencionales.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ (este) | 30B | 32K | GGUF VTQ 1.0 | Apache-2.0 | Tesla V100 (sm_70) |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B | no disponible | safetensors (pesos completos) | no disponible | GPU con VRAM suficiente para FP16/BF16 |
-| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | safetensors | no disponible | GPU con VRAM suficiente para FP16/BF16 |
+No se dispone de datos de rendimiento de este artefacto ni de modelos comparables con la misma cuantizacion VTQ en la informacion proporcionada. A nivel de identidad del modelo, la ultima fila resume la relacion entre el artefacto y sus predecesores.
 
-El modelo base y su variante uncensored comparten arquitectura y capacidades; la diferencia de este repositorio es la cuantizacion VTQ optimizada para Volta y el empaquetado del drafter especulativo y del encoder de vision. No se dispone de datos de benchmarks comparativos con otros modelos de 30B en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| karwin7664/VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ | Denominacion 30B; metadatos 2,77B | 32K por la cache KV INT8 citada | Apache 2.0 | HF, 4.799 descargas, 0 likes | Bundle VTQ con DFlash-2, mmproj y tres niveles de cuantizacion; exclusivo para motores Xceed |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | 30B segun su denominacion | No disponible | No especificada | HF | Modelo base uncensored, MMLU 87,7 %, 99/100 a 5/100 rechazos |
+| meta-models/Muse-Glimmer-1.5-30B | 30B segun su denominacion | No disponible | No especificada | HF | Modelo original; tower visual de 50 capas y drafter DFlash-2 compatibles byte a byte |
+| Modelos densos de 27-32B multimodal en GGUF convencional | 27-32B | 32K-128K (segun modelo) | Variables | Amplia (llama.cpp, vLLM) | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad: VTQ_T3P5 (18.93 dB SQNR) y VTQ_T4 (22.31 dB) degradan la fidelidad respecto a FP16; VTQ_T5 (28.37 dB) es la opcion mas cercana.
-- El modelo es "uncensored"/abliterated: reduce deliberadamente los rechazos, lo que implica mayor riesgo de generar contenido inapropiado o danoso y responsabilidad adicional para quien lo despliega en produccion.
-- Riesgo de alucinacion inherente a modelos de 30B, no mitigado por la cuantizacion.
-- Compatibilidad restringida: el formato VTQ 1.0 solo funciona con VoltaXceed-Dense (`vxd`); no es portable a llama.cpp, vLLM ni Ollama.
-- Hardware limitado a Volta y Ampere (sm_70/sm_86); no hay soporte documentado para GPUs mas modernas.
-- Idiomas principales: ingles y coreano; el soporte multilingue no esta detallado y puede ser desigual.
-- Repositorio con muy baja adopcion (16 descargas, 0 likes) y fecha de creacion en 2026; no hay evidencia de mantenimiento continuo.
-- La verificacion de calidad se limita a SQNR y pruebas de generacion en suites propias (`sparkDash`), no a benchmarks academicos estandar.
-- Aunque la licencia es Apache-2.0, el uso comercial del modelo uncensored exige evaluar los riesgos legales y de contenido derivados de la ausencia de filtros de rechazo.
+- Variante uncensored/abliterated: elimina la mayor parte del sesgo de rechazo por edicion de 104 matrices. Aunque el autor reporta una deriva KL de 0,017 y MMLU identico, esta edicion puede eliminar barreras de seguridad y aumentar las respuestas problematicas en dominios sensibles; no es aconsejable en aplicaciones orientadas al publico sin filtros externos.
+- Riesgo de alucinacion: no se publican evaluaciones de fidelidad, HaluEval ni datasets similares. Como en todo modelo de 30B, la alucinacion sigue siendo un riesgo relevante.
+- Cobertura idiomatica: la model card y los metadatos solo declaran con certeza ingles y coreano, ademas de una etiqueta generica de multilingue. El uso en castellano no esta documentado y no se garantiza su calidad.
+- Dependencia de motor: el formato VTQ 1.0 y la libreria voltaxceed-dense no son compatibles con llama.cpp, Ollama, vLLM ni TGI convencionales, lo que limita la portabilidad a la familia de motores Xceed del autor del repositorio.
+- Perfil de mantenimiento: el repositorio tiene 0 likes y lo mantiene un autor individual (karwin7664); la continuidad del proyecto y de su ecosistema de motores depende de un solo desarrollador.
+- Discrepancia en parametros: el nombre del modelo indica 30B pero los metadatos del Hub declaran 2.772.159.744 parametros en pesos completos; la电容 cifra no se aclara en la documentacion y debe tratarse con cautela al planificar recursos.
+- Requisito de VRAM: los numeros citados (14,87/15,51 GiB) son para una Tesla V100 de 16 GB; no hay cifras publicadas para otras GPUs, por lo que en A100, RTX 4090 o similares el consumo real puede variar.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse los avisos y atribuciones del modelo base y del ecosistema Xceed; conviene revisar los terminos del motor VoltaXceed-Dense por separado.
+- Ausencia de benchmarks verificables: no hay resultados de HumanEval, GSM8K, MT-Bench ni evaluaciones especificas de la vision tower, por lo que la calidad final tras combinar la edicion uncensored y la cuantizacion VTQ no esta cuantificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ
+- Repositorio en Hugging Face: https://huggingface.co/karwin7664/VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ
 - Modelo base uncensored: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Modelo original de meta-models: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Motor VoltaXceed-Dense: https://github.com/wjsghk7664/VoltaXceed-Dense
-- README en coreano: https://huggingface.co/karwin7664/VX-Muse-Glimmer-1.5-30B-Uncensored-VTQ/blob/main/README.ko.md
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Configuracion interactiva y simulador de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks del ecosistema: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta X del proyecto: https://x.com/CudaXceed
+- Patrocinio del proyecto: https://github.com/sponsors/wjsghk7664
+- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
+- Fork para Turing: https://github.com/wjsghk7664/TuringXceed-Dense
+- Fork para Ampere: https://github.com/wjsghk7664/AmpereXceed-Dense
+- Fork para Ada: https://github.com/wjsghk7664/AdaXceed-Dense
+- Fork para Blackwell: https://github.com/wjsghk7664/BlackwellXceed-Dense

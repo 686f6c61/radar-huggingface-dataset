@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit",
   "created_at": "2026-12-24T22:10:05.000Z",
-  "updated_at": "2026-12-24T22:10:38.000Z",
+  "updated_at": "2026-12-26T03:34:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 2947735040,
   "parameters_human": "2.95B",

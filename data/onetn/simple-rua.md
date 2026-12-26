@@ -1,101 +1,98 @@
 # OneTN/Simple-RUA
 
 ## Resumen
+Simple-RUA es un modelo de visión-lenguaje orientado a robótica y "embodied AI", desarrollado por investigadores de la Universidad de Hong Kong, Horizon Robotics y la Universidad de Zhejiang, y publicado por OneTN en Hugging Face. Se trata de un fine-tuning del modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE de tipo qwen4_moe, 35B parámetros totales y 3B activos según la nomenclatura del modelo base), al que se le aplica reinforcement learning con RUPO (Robot-Use Policy Optimization) para que actúe como agente robótico ("robot-use agent") capaz de decidir acciones a partir de lo que sus herramientas le reportan.
 
-Simple-RUA es un modelo de tipo vision-language orientado a robótica y "embodied AI", desarrollado por Yuhuai Li, Mingxiao Li, Haoyuan Li, Wei Huang, Jiehong Lin, Yuxi Wei y Xiaojuan Qi (The University of Hong Kong, Horizon Robotics y Zhejiang University). Se trata de un fine-tuning del modelo base Qwen/Qwen4-35B-A3B que convierte a un modelo generalista en un agente capaz de operar un robot ("robot-use agent") mediante el uso de herramientas que reportan hechos y un bucle de razonamiento multi-paso.
+El enfoque clave es minimalista: las herramientas solo miden y ejecutan (sin planificadores, habilidades preprogramadas ni comprobaciones de éxito incorporadas), y el entrenamiento de RL enseña al modelo qué acción importó y en qué token concentrar el crédito. Partiendo de Qwen4-35B-A3B sin demostraciones (0 trayectorias), la mejora en LIBERO pasa del 45,6% al 68,1% de éxito ("Settled success"), con la mitad de tokens por episodio (23,1K frente a 46,6K) y un coste de RL de 82 GPU-horas equivalentes a H100 (32 H20 durante 17,2 h).
 
-La propuesta central es que un modelo generalista no necesita demostraciones ni habilidades programadas para ser un buen agente robótico: basta con que las herramientas midan y ejecuten, y que el entrenamiento indique qué acción importó. Para ello introducen RUPO (Robot-Use Policy Optimization), un método de reinforcement learning que enfoca el crédito en los problemas, turnos y tokens relevantes. Con 82 horas-GPU equivalentes a H100 sobre 40 tareas simuladas de LIBERO y sin demostraciones, el modelo alcanza un 68,1% de éxito en LIBERO, frente al 45,6% del modelo base con las mismas herramientas.
+Su relevancia actual radica en que demuestra que un modelo generalista puede convertirse en agente robótico con muy poco cómputo y sin datos de demostración, y que transfiere zero-shot a simuladores no vistos (LIBERO-PRO, LIBERO-Plus, RoboLab), a un gemelo digital del humanoide G1-D y al robot real Unitree G1-D, completando las 3 tareas reales propuestas.
 
-Es relevante ahora porque demuestra transferencia zero-shot desde un único simulador de brazo robótico a un simulador no visto, al gemelo digital de un humanoide G1-D y al robot real G1-D, manteniendo además sus capacidades generales, espaciales y agénticas. El modelo se distribuye con licencia Apache 2.0 y pipeline image-text-to-text.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (según el modelo base Qwen4-35B-A3B; la model card no detalla la arquitectura interna) |
-| Parametros totales | 35B (según el identificador del modelo base Qwen4-35B-A3B; no verificado en la model card) |
-| Parametros activos | A3B, aproximadamente 3B activos (según el identificador del modelo base; no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer MoE (tipo `qwen4_moe`, según tags de Hugging Face) |
+| Parámetros totales | 35B (según el nombre del modelo base Qwen/Qwen4-35B-A3B; recuento no verificado) |
+| Parámetros activos | 3B (según el nombre del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) según la model card y tags |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | Safetensors (librería `transformers`); tamaño del repo: 113,7 GB |
 
 ## Arquitectura y entrenamiento
+Simple-RUA parte de Qwen/Qwen4-35B-A3B, un modelo MoE de 35B parámetros totales por 3B activos, con capacidad nativa de visión-lenguaje (pipeline `image-text-to-text`) y soporte de tool calling. Sobre esa base se aplica un pipeline de reinforcement learning denominado RUPO (Robot-Use Policy Optimization), que ajusta el modelo para operar como agente robótico en interacción con un conjunto de herramientas de bajo nivel que únicamente miden el estado del robot/escena y ejecutan acciones físicas, sin capacidades de planificación ni de verificación de éxito.
 
-Simple-RUA parte del modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con aproximadamente 35B parámetros totales y unos 3B activos según su denominación. Sobre ese base se aplica un fine-tuning con reinforcement learning denominado RUPO (Robot-Use Policy Optimization), que centra la señal de crédito en los problemas, turnos y tokens que realmente importan durante la interacción con el entorno.
-
-El entrenamiento se realizó exclusivamente sobre 40 tareas simuladas de LIBERO, sin demostraciones ni habilidades programadas, y consumió 32 GPU H20 durante 17,2 horas (82 horas-GPU equivalentes a H100, menos del 0,3% de las 30.000 a 50.000 horas-GPU que reporta PEAR). Las herramientas utilizadas solo miden y ejecutan, con señales equivalentes a las de un robot real, sin planificador ni comprobación de éxito. El modelo aprende a alcanzar, recuperarse y finalizar tareas: antes del RL, un límite de tokens cortaba el 47,1% de los episodios de LIBERO; después, ninguno. Además, reduce el consumo a 23,1K tokens por episodio de LIBERO (frente a 46,6K antes del RL) y entre un 41% y un 53% menos que PEAR en la familia LIBERO.
+El entrenamiento se realizó exclusivamente en 40 tareas simuladas de LIBERO, sin demostraciones ni habilidades programadas (0 demos), consumiendo 82 GPU-horas equivalentes a H100 (32 GPUs H20 durante 17,2 horas). El objetivo de RL focaliza el crédito en los turnos, problemas y tokens que determinan el éxito de la tarea (asignación de crédito "focused"), lo que según la model card reduce un 50% los tokens por episodio y elimina los cortes por límite de tokens (antes de RL, el 47,1% de los episodios de LIBERO se truncaban; después, ninguno). El modelo mantiene las capacidades generales, espaciales y agénticas del base tras el entrenamiento.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso en el contexto de control robótico.
-- Comprensión de imagen y texto (pipeline image-text-to-text), necesaria para interpretar observaciones visuales del entorno.
-- Uso de herramientas (tool calling / function calling) para medir el estado y ejecutar acciones sobre el robot.
-- Comportamiento agéntico: planificación, seguimiento de objetivos, recuperación de errores y finalización de tareas.
-- Razonamiento espacial y capacidades generales mantenidas tras el RL (puntuaciones de 90,7 en general, 78,1 en espacial y 73,2 en agéntico).
-- Capacidad de operar con etiquetas think (modo de razonamiento interno) según el formato de interacción descrito en la model card.
-- Soporte multilingüe limitado al inglés.
+- Generación de texto y razonamiento multimodal (imagen + texto), heredadas del base Qwen4-35B-A3B.
+- Percepción visual del entorno y control de un agente robótico (brazo simulado y humanoide G1-D real) a través de herramientas externas.
+- Uso de herramientas (tool use / function calling) como mecanismo principal de interacción con el entorno físico: las herramientas devuelven mediciones y ejecutan movimientos.
+- Razonamiento agéntico multi-paso: planificación, recuperación de errores y finalización de tareas (follow-through) aprendidos por RL.
+- Capacidad de "thinking" (pausas de razonamiento antes de actuar, mencionadas explícitamente en la model card: el simulador se pausa mientras el modelo piensa).
+- Transferencia zero-shot entre entornos: simulador simulado LIBERO -> LIBERO-PRO / LIBERO-Plus / RoboLab -> gemelo digital G1-D -> robot real Unitree G1-D.
+- Razonamiento espacial y capacidades generales preservadas tras RL (puntuaciones general 90,7, espacial 78,1, agéntica 73,2).
+- Idiomas: inglés (no se documentan otros).
 
 ## Casos de uso
-
-- Manipulación robótica en simulación (LIBERO): el modelo resuelve tareas de brazo robótico mediante llamadas a herramientas que miden el estado y ejecutan acciones, alcanzando un 68,1% de éxito con 23,1K tokens por episodio.
-- Transferencia zero-shot a simuladores no vistos: en RoboLab, no utilizado en entrenamiento, eleva el éxito establecido del 20,8% al 35,8%, lo que permite desplegar el agente en nuevos entornos simulados sin reentrenar.
-- Control de humanoides en gemelo digital: en el gemelo digital del G1-D es el único agente comparado que completa algún episodio (32,5%), útil para validar políticas antes del despliegue físico.
-- Operación de robot real: en el Unitree G1-D real completa las tres tareas evaluadas (abrir un cajón y colocar un bloque, apilar bloques en un plato, clasificar bloques en contenedores y escribir en una pizarra) en una ejecución por tarea y sin demostraciones.
-- Automatización de tareas de pick-and-place en almacén: el modelo puede interpretar la escena, decidir la secuencia de acciones y recuperarse de fallos gracias a su bucle de razonamiento y a las herramientas de medición.
-- Integración como agente en pipelines de robótica con tool calling: al exponer herramientas de medición y ejecución, puede incrustarse en arquitecturas existentes de control robótico que reporten estado y reciban comandos.
-- Investigación en reinforcement learning para agentes encarnados: el bajo coste de entrenamiento (82 horas-GPU H100 equivalentes) y la ausencia de demostraciones lo hacen adecuado como base para experimentos de RL con crédito focalizado.
+- **Manipulación robótica con un brazo simulado en LIBERO**: el modelo actúa como agente de alto nivel que recibe mediciones del estado de la escena y emite acciones concretas; con 23,1K tokens por episodio y sin demostraciones, cubre las 40 tareas de LIBERO con 68,1% de éxito Settled. Aplicable en evaluación y entrenamiento de políticas robóticas en simulador.
+- **Transferencia zero-shot a robots humanoides reales**: en el Unitree G1-D real, Simple-RUA completó 3 tareas (abrir un cajón y guardar un bloque verde, apilar bloques en un plato, ordenar bloques en contenedores, escribir en pizarra) sin reentrenamiento, en un único intento por tarea. Útil en prototipos donde no se dispone de demostraciones reales.
+- **Agentes de automatización en simuladores no vistos (RoboLab, LIBERO-PRO, LIBERO-Plus)**: la mejora de 20,8% a 35,8% en RoboLab y los +22 a +30 puntos en LIBERO-PRO/Plus muestran robustez frente a variaciones de entorno, útil en benchmarks internos de generalización.
+- **Pipelines de embodied AI con herramientas heterogéneas**: al no requerir planificadores ni habilidades preprogramadas en las herramientas, puede integrarse en arquitecturas donde el agente solo dispone de APIs de medición y ejecución; por ejemplo, en plataformas robóticas propietarias donde se expone un SDK de bajo nivel.
+- **Generación de trayectorias de alto nivel con anotación del "por qué"**: RUPO asigna crédito a los tokens que importan, por lo que el modelo puede usarse para analizar qué decisiones determinan el éxito (útil en análisis de fallos y en iteración de prompts/APIs de herramientas).
+- **Prototipado de tareas domésticas/manipulativas en humanoides (demonstración de digital twin -> real)**: la transferencia del gemelo digital G1-D al robot real sin reentrenamiento permite desarrollar y depurar tareas en simulación antes de pasarlas al hardware, reduciendo coste y riesgo.
+- **Investigación en RL para agentes**: con 82 GPU-horas equivalentes a H100 y sin demos, resulta una base económica para estudios de asignación de crédito, longitud de trayectoria y robustez en tareas robóticas.
 
 ## Benchmarks y rendimiento
+Según la model card (resultados no auditados; métrica principal "Settled success", que exige que el objetivo siga cumpliéndose tras 10 pasos de asentamiento de la escena):
 
-| Benchmark | Simple-RUA | Modelo base Qwen4-35B-A3B | PEAR | Fast-RUA (receta SFT) |
-|---|---|---|---|---|
-| LIBERO (éxito establecido) | 68,1% | 45,6% | no disponible | no disponible |
-| LIBERO-PRO (éxito establecido) | 64,2% | no disponible | 47,4% | no disponible |
-| LIBERO-PRO (flag del simulador) | 67,2% | no disponible | 66,7% | no disponible |
-| RoboLab (éxito establecido) | 35,8% | 20,8% | no disponible | no disponible |
-| Gemelo digital G1-D | 32,5% | no disponible | 0% (ningún episodio) | no disponible |
-| G1-D real (tareas completadas) | 3/3 | no disponible | 0/3 | 1/3 (modelo 27B) |
-| General | 90,7 | 89,4 | no disponible | no disponible |
-| Espacial | 78,1 | 78,4 | no disponible | no disponible |
-| Agéntico | 73,2 | 71,6 | no disponible | no disponible |
+| Benchmark | Qwen4-35B-A3B (base) | Simple-RUA | Comparativas citadas |
+|---|---|---|---|
+| LIBERO (entrenado) | 45,6% | 68,1% | — |
+| LIBERO-PRO | — | 64,2% (flag 67,2%) | PEAR: 47,4% (flag 66,7%) |
+| LIBERO-Plus | — | +22 a +30 puntos vs. base | — |
+| RoboLab (simulador no visto) | 20,8% | 35,8% | — |
+| Gemelo digital G1-D | — | 32,5% (único agente que completa algún episodio) | Fast-RUA, PEAR |
+| Robot real G1-D | — | 3/3 tareas completadas | Fast-RUA (27B): 1; PEAR: 0 |
+| Tokens por episodio LIBERO | 46,6K | 23,1K (−50%) | 41–53% menos que PEAR |
+| Capacidades general / espacial / agéntica | 89,4 / 78,4 / 71,6 | 90,7 / 78,1 / 73,2 | — |
 
-Notas: LIBERO es el único conjunto de entrenamiento; el resto son evaluaciones zero-shot. El éxito es "Settled" (se cuenta solo si el objetivo se mantiene tras estabilizarse la escena), excepto en RoboTwin 2.0, que usa el flag del simulador. Los conjuntos LIBERO usan 10 veces el límite oficial de pasos. El modelo Fast-RUA de 27B entrenado con SFT y RL se compara en la página del proyecto.
+No se han publicado resultados de benchmarks genéricos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- El tamaño del repositorio es de 113,7 GB, coherente con pesos en safetensors de un modelo de aproximadamente 35B parámetros totales; no se dispone de datos de cuantización publicados.
-- Para inferencia en precisión completa (bf16/fp16) se estima un requisito de VRAM del orden de 70 GB o superior, lo que exige GPU de clase A100/H100 de 80 GB o reparto en varias GPU; esta estimación es aproximada y no está confirmada en la model card.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB) sin cuantización; no se han publicado pesos GGUF ni cuantizaciones oficiales.
-- Opciones de despliegue: al estar en formato transformers y safetensors, es compatible con vLLM, TGI y transformers; llama.cpp y Ollama requerirían conversión a GGUF no disponible oficialmente.
-- Latencia y throughput: no disponibles. El entrenamiento RL usó 32 GPU H20 durante 17,2 horas (82 horas-GPU equivalentes a H100).
+- VRAM estimada: no disponible en la información proporcionada. El repo ocupa 113,7 GB (pesos safetensors sin cuantizar), lo que es coherente con un MoE de 35B en precisión de 16 bits; no se documentan cuantizaciones ni requisitos concretos.
+- GPU recomendadas: no disponibles para inferencia. Para entrenamiento RL se usó un clúster de 32 GPU H20 durante 17,2 horas (82 GPU-horas equivalentes a H100).
+- Encaje en GPU consumer: no disponible; no hay datos de cuantización publicados que permitan estimarlo con fiabilidad.
+- Opciones de despliegue: pesos en formato `transformers` + safetensors; la model card no indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Dado el tamaño del repo (113,7 GB) y el uso de transformers, se desplegaría con la librería estándar o stacks compatibles con safetensors, aunque no está documentado.
+- Latencia y throughput: no disponibles. Como métrica indirecta, la card reporta 23,1K tokens por episodio en LIBERO y un tiempo real de 11 minutos para una tarea completa en el G1-D (a título informativo de la complejidad de la tarea, no como throughput de inferencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | LIBERO | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Settled) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Simple-RUA | ~35B (MoE, ~3B activos) | no disponible | 68,1% | Apache 2.0 | Hugging Face (OneTN/Simple-RUA) |
-| PEAR | no disponible | no disponible | 47,4% (LIBERO-PRO, Settled) | no disponible | no disponible |
-| Fast-RUA (27B) | 27B | no disponible | 1/3 tareas reales G1-D | no disponible | no disponible |
-| Qwen4-35B-A3B (base) | ~35B (MoE, ~3B activos) | no disponible | 45,6% | no disponible | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Simple-RUA | 35B totales / 3B activos (MoE, base Qwen4-35B-A3B) | No disponible | LIBERO 68,1%; RoboLab 35,8%; G1-D real 3/3 | Apache 2.0 | Hugging Face (OneTN/Simple-RUA) |
+| PEAR | No disponible | No disponible | LIBERO-PRO 47,4% (flag 66,7%); G1-D real 0 | No disponible | Citado en la model card |
+| Fast-RUA (receta SFT sobre la misma base) | 35B (misma base); versión propia de 27B con SFT+RL | No disponible | G1-D real 1/3 (modelo propio de 27B) | No disponible | Proyecto del autor (project page) |
+| Qwen4-35B-A3B (base) | 35B / 3B activos | No disponible | LIBERO 45,6% | Apache 2.0 (según base) | Hugging Face (Qwen/Qwen4-35B-A3B) |
 
-PEAR y Fast-RUA son los agentes comparados en la model card; no se dispone de sus especificaciones completas. Simple-RUA destaca por combinar un coste de entrenamiento RL muy reducido, ausencia de demostraciones y transferencia zero-shot a robot real.
+Fast-RUA con la receta SFT sobre la misma base se usó como comparativa y no aparece con resultados detallados en los highlights. No se dispone de otros modelos comparables de "robot-use" con datos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente en inglés; no se ha validado su comportamiento en otros idiomas.
-- El entrenamiento RL se realizó solo sobre 40 tareas simuladas de LIBERO; el rendimiento fuera de ese dominio depende de la transferencia zero-shot, que se ha demostrado en un número limitado de entornos y tareas.
-- Riesgo de alucinación en la interpretación de observaciones visuales y en la planificación de acciones; en robótica real esto puede traducirse en ejecuciones erróneas.
-- Las evaluaciones en robot real se hicieron con una sola ejecución por tarea, lo que limita la significancia estadística de los resultados.
-- No se han publicado datos de cuantización, longitud de contexto ni requisitos de hardware oficiales, lo que dificulta el despliegue en producción.
-- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo base Qwen4-35B-A3B puede tener sus propias condiciones que conviene verificar antes de un uso comercial.
-- El modelo está orientado a robótica y agentes; su uso como modelo generalista de texto puede no estar optimizado y no se han publicado benchmarks generales más allá de las puntuaciones agregadas (general, espacial, agéntico).
+- El entrenamiento se realizó exclusivamente en LIBERO (40 tareas simuladas); el rendimiento fuera de dominio se apoya en transferencia zero-shot (LIBERO-PRO, LIBERO-Plus, RoboLab, G1-D), sin garantías formales de generalización a entornos muy distintos.
+- Los resultados del robot real G1-D son de un solo intento por tarea (n=1 por tarea), por lo que la fiabilidad estadística es baja.
+- La métrica "Settled success" difiere de la "flag" del simulador; Simple-RUA y PEAR tienen flags similares en LIBERO-PRO (67,2% vs 66,7%) pero Settled muy distintos (64,2% vs 47,4%), conviene verificar con la métrica adecuada.
+- Riesgo de alucinación en el uso de herramientas: como las herramientas no verifican éxito ni planifican, el modelo puede ejecutar acciones consistentes con mediciones erróneas o razonamientos incorrectos; en producción se recomienda supervisión de bajo nivel.
+- El idioma soportado documentado es únicamente inglés.
+- Longitud de contexto y cuantizaciones no publicadas; la ausencia de estos datos dificulta planificar despliegue en producción.
+- El tamaño del repositorio (113,7 GB) y la ausencia de datos de VRAM impiden garantizar despliegue en hardware limitado sin cuantización adicional (no documentada).
+- Licencia Apache 2.0: permite uso comercial, pero se debe cumplir con los avisos atribución de la licencia y con la del modelo base (Qwen4-35B-A3B, Apache 2.0); el informe técnico del proyecto estaba "coming soon" en el momento de redactar.
+- Los resultados son autorreportados por el equipo; no hay benchmarks independientes publicados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/OneTN/Simple-RUA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Página del proyecto: https://lin-future.github.io/simple-rua/
-- Repositorio de código: https://github.com/Lin-future/simple-rua
+- Project page: https://lin-future.github.io/simple-rua/
+- Código (GitHub): https://github.com/Lin-future/simple-rua
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Informe técnico: próximamente (no disponible enlace público)

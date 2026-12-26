@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Blitztext Cohere Nano int8 es una exportación a ONNX con cuantización int8 del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 Nano, desarrollado originalmente por Cohere y Cohere Labs y modificado por Blackboat. El paquete contiene los ficheros de reconocimiento de voz que la aplicación Blitztext para Windows descarga y ejecuta en el PC cuando el usuario selecciona este modelo, con pesos int8 en las multiplicaciones de matrices del encoder y del decoder.
+blitztext-cohere-nano-int8 es una exportación a ONNX con cuantización int8 del modelo de reconocimiento automático de voz Cohere Transcribe 2.0 Nano, desarrollado originalmente por Cohere y Cohere Labs y adaptado por Blackboat para su aplicación Blitztext for Windows. El modelo toma audio mono a 16 kHz y devuelve texto con puntuación y mayúsculas, y está pensado para dictado y transcripción en equipos de sobremesa con CPU.
 
-El modelo resuelve la transcripción de voz a texto en alemán e inglés sobre audio mono a 16 kHz, devolviendo texto con puntuación y mayúsculas. La exportación se organiza en tres grafos ONNX (frontend de audio, encoder y decoder con caché de clave/valor) y elimina la cabeza de timestamps por palabra respecto al modelo original. Con un tamaño de repositorio de 0,6 GB, está pensado para inferencia en CPU dentro de la aplicación de escritorio, no como librería reutilizable.
+La adaptación no es un simple volcado de pesos: Blackboat exportó el modelo a tres grafos ONNX (frontend de audio, encoder y decoder con caché clave/valor), cuantizó las multiplicaciones matriciales a int8 por canal y rediseñó la cuantización de activaciones para usar una escala por paso temporal, lo que reduce drásticamente los errores en audio con picos de volumen. El resultado ocupa 0,6 GB en el repositorio y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia es limitada fuera de Blitztext: el autor indica explícitamente que no hay código listo para ejecutar los ficheros en otros entornos y que no se da soporte a ese uso. Para proyectos propios, la recomendación del autor es partir del modelo original CohereLabs/cohere-transcribe-2.0-nano.
+Es relevante ahora porque demuestra una vía práctica de despliegue local de ASR neuronal de calidad competitiva en Windows sin GPU: 3,90 % de WER en alemán sobre FLEURS con dos hilos de CPU. El precio es una integración acoplada a una aplicación concreta, sin código de inferencia autónomo ni soporte para uso fuera de Blitztext.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder de reconocimiento automático del habla (cohere-transcribe), exportado a tres grafos ONNX: frontend de audio, encoder y decoder con caché de clave/valor |
-| Parametros totales | No disponible (el modelo base se denomina "nano"; los pesos ONNX ocupan aproximadamente 0,6 GB en int8) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (audio mono a 16 kHz; `cohere.json` define límites para audio largo, sin cifra publicada) |
-| Tipos de cuantizacion | int8 con cuantización por canal en las multiplicaciones de matrices del encoder y del decoder |
-| Idiomas soportados | Alemán (de) e inglés (en) en esta exportación; el modelo original cubre 14 idiomas |
+| Arquitectura | Encoder-decoder transformer exportado a ONNX (tres grafos: frontend de audio, encoder y decoder con caché clave/valor) |
+| Parametros totales | no disponible (tamaño del repo: 0,6 GB; `encoder.data` 496,5 MB y `decoder.data` 142,7 MB en int8) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base cubre 14 idiomas; `cohere.json` define límites para audio largo) |
+| Tipos de cuantizacion | Pesos int8 con signo por canal; activaciones uint8 simétricas alrededor de 128 cuantizadas en tiempo de ejecución con una escala por paso temporal (`v2`) |
+| Idiomas soportados | Alemán (de) y inglés (en) configurados en `cohere.json`; el modelo original cubre 14 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx` con ficheros `.data` asociados), más `cohere.json`, `tokenizer.json` y `LICENSE` |
+| Formato de pesos | ONNX (`frontend.onnx`, `encoder.onnx`, `decoder.onnx`) con ficheros `.data` asociados, más `tokenizer.json` y `cohere.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo Cohere Transcribe 2.0 Nano, un sistema encoder-decoder para reconocimiento automático del habla. Blackboat lo ha exportado a ONNX en tres grafos independientes: un frontend de audio (`frontend.onnx`, 9.620 bytes más 1.184.256 bytes de datos), un encoder (`encoder.onnx`, 3.471.002 bytes más 496.539.648 bytes de datos) y un decoder con caché de clave/valor (`decoder.onnx`, 551.819 bytes más 142.659.584 bytes de datos). Las multiplicaciones de matrices del encoder y del decoder se han cuantizado a int8 con signo por canal. Se ha eliminado la cabeza de timestamps por palabra presente en el modelo original y se ha añadido `cohere.json` con los tokens de prompt para alemán e inglés y los límites de audio largo.
+El modelo base, Cohere Transcribe 2.0 Nano (revisión `5c711e69110b7a9759876fe2e1ad4d831ab7bdc8`), es un sistema ASR encoder-decoder de Cohere y Cohere Labs. Blackboat lo exportó a ONNX como tres grafos encadenados: un frontend de audio (1,18 MB de pesos), un encoder (496,5 MB) y un decoder con caché clave/valor (142,7 MB), cada fichero `.onnx` acompañado de su `.data` homónimo en la misma carpeta.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original empleó RLHF o DPO. El autor no documenta innovaciones técnicas adicionales más allá de la exportación y la cuantización descritas. El modelo base procede de Cohere y Cohere Labs, en la revisión `5c711e69110b7a9759876fe2e1ad4d831ab7bdc8`.
+La cuantización aplica int8 por canal a las multiplicaciones matriciales de encoder y decoder y uint8 simétrico a las activaciones en tiempo de ejecución. La innovación principal de la revisión `v2` es usar una escala de activación por paso temporal en lugar de una sola escala por tensor: en audio real, unos pocos pasos pueden ser hasta cien veces más fuertes que el resto y fijaban la escala global, dejando al resto con muy pocos de los 256 niveles disponibles. Con `v2`, el WER alemán bajó del 7,35 % al 3,90 % a cambio de entre un 5 % y un 12 % más de tiempo de dictado según el procesador. También se eliminó la cabeza de timestamps por palabra y se añadió `cohere.json` con los tokens de prompt para alemán e inglés y límites de audio largo.
+
+No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Transcripción de voz a texto en alemán e inglés sobre audio mono a 16 kHz.
-- Salida de texto con puntuación y mayúsculas.
-- Procesamiento de audio largo mediante los límites definidos en `cohere.json`.
-- Ejecución en CPU: la cuantización int8 está orientada a inferencia en procesador, sin requerir GPU.
-- No incluye timestamps por palabra (cabeza eliminada en esta exportación).
-- No hay soporte documentado de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales distintas del audio.
-- El modelo original cubre 14 idiomas, pero esta exportación solo configura alemán e inglés.
+- Reconocimiento automático de voz con salida de texto en minúsculas/mayúsculas y con puntuación, a partir de audio mono a 16 kHz.
+- Soporte de alemán e inglés configurado explícitamente mediante tokens de prompt en `cohere.json`; el modelo base cubre 14 idiomas.
+- Gestión de audio largo mediante los límites definidos en `cohere.json`.
+- Decodificación greedy sobre CPU con ONNX Runtime.
+- No incluye cabeza de timestamps por palabra (eliminada en la exportación).
+- Detección de integridad de ficheros: la aplicación verifica tamaño y SHA-256 de cada archivo.
+- No es un modelo de propósito general: no ofrece tool calling, razonamiento multi-paso ni capacidades de agente.
 
 ## Casos de uso
 
-- Dictado en escritorio para Windows: la aplicación Blitztext descarga estos ficheros y los ejecuta en local para transcribir la voz del usuario en alemán, con inferencia en CPU gracias a los pesos int8 y a un paquete de 0,6 GB.
-- Transcripción de notas de voz en alemán: el modelo procesa grabaciones mono a 16 kHz y devuelve texto puntuado y con mayúsculas, adecuado para convertir memorandos hablados en texto editable.
-- Subtitulado sin marcas de tiempo: al haberse eliminado la cabeza de timestamps, el modelo sirve para generar transcripciones planas de audio en alemán o inglés, no para alinear subtítulos por palabra.
-- Evaluación de precisión en alemán: el autor publica un WER de 7,35 % sobre el split de test completo de FLEURS en alemán, lo que permite usar el paquete como referencia reproducible en CPU con decodificación greedy.
-- Integración solo dentro de Blitztext: los nombres de fichero, el layout, los ajustes de `cohere.json` y la etiqueta `v1` están diseñados para que la aplicación verifique tamaño y SHA-256 de cada fichero; cualquier otro uso queda fuera del soporte del autor.
-- Punto de partida para cuantización propia: el autor remite al modelo original CohereLabs/cohere-transcribe-2.0-nano para quien quiera construir su propia integración, en lugar de reutilizar estos grafos ONNX.
+- Dictado en escritorio Windows: transcripción en tiempo real de voz a texto con puntuación automática, usada directamente por Blitztext for Windows; el modelo está optimizado para CPU con dos hilos y no requiere GPU.
+- Transcripción de reuniones o notas de voz en alemán: con una ventana de audio gestionada vía `cohere.json`, se procesan grabaciones mono a 16 kHz y se obtiene texto con puntuación listo para revisión.
+- Accesibilidad y entrada de texto por voz: en equipos sin GPU dedicada, el consumo de 0,6 GB de pesos permite integrar ASR en aplicaciones de accesibilidad con hardware modesto.
+- Procesado por lotes de grabaciones cortas en entornos con limitación de recursos: el formato ONNX int8 con decodificación greedy es adecuado para servidores sin aceleradores donde no se requiere timestamps por palabra.
+- Transcripción en inglés o alemán en aplicaciones de terceros: siempre que el desarrollador parta del modelo original de Cohere para construir su propia integración, ya que esta exportación está atada a la aplicación Blitztext.
+- Verificación de la degradación de cuantización: el repositorio publica WER medidos con y sin VNNI, lo que sirve como referencia para evaluar si una cuantización int8 por paso temporal es aceptable en un pipeline propio.
+- Evaluación de robustez en audio con dinámica amplia: la cuantización `v2` con escala por paso temporal está pensada para grabaciones donde algunos segmentos son mucho más fuertes, como dictado con picos de volumen.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| WER en alemán | 7,35 % (intervalo de confianza del 95 %: 6,79 a 7,92) | Windows Server 2025 x64, Intel Xeon 6973P-C, dos hilos, decodificación greedy en CPU |
-| Conjunto de prueba | Split de test completo de FLEURS en alemán: 862 grabaciones, 18.664 palabras tras normalización, 3,15 horas de habla leída | WER contado sobre todas las palabras tras normalización de texto alemán, sobre la salida cruda del modelo |
-| Intervalo de confianza | 10.000 muestras bootstrap de las grabaciones | No disponible para otros idiomas |
+No se han publicado resultados de benchmarks en la información disponible más allá del WER en alemán reportado por el autor.
 
-El autor advierte de que el resultado depende del procesador, ya que otras CPU ejecutan int8 de forma distinta y pueden alcanzar cifras diferentes. Además, el habla leída es más fácil que el dictado cotidiano, por lo que cabe esperar otros números con grabaciones propias. No se han publicado resultados de benchmarks para inglés ni comparativas con otros modelos en la información disponible.
+| Benchmark | Modelo | Hardware / configuración | Resultado |
+|---|---|---|---|
+| FLEURS de (862 grabaciones, 18.664 palabras, 3,15 h) | blitztext-cohere-nano-int8 `v2` | Windows Server 2025 x64, Intel Xeon 6973P-C, 2 hilos | WER 3,90 % (IC 95 %: 3,52–4,30) |
+| FLEURS de | blitztext-cohere-nano-int8 `v1` | mismo entorno | WER 7,35 % (IC 95 %: 6,79–7,92) |
+| FLEURS de | blitztext-cohere-nano-int8 `v2` | AMD EPYC 7763 sin VNNI, audio 16 bits, `session.x64quantprecision=1` | WER 3,91 % (IC 95 %: 3,52–4,30) |
+| FLEURS de | blitztext-cohere-nano-int8 `v1` | AMD EPYC 7763 sin VNNI | WER 7,46 % |
+
+El WER se calcula sobre todas las palabras tras normalización de texto alemán, en la salida bruta del modelo, con decodificación greedy en CPU y con intervalos obtenidos por 10.000 muestras bootstrap de las grabaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el escenario previsto; el paquete está orientado a ejecución en CPU con pesos int8.
-- Tamaño en disco: aproximadamente 0,6 GB para el conjunto de ficheros ONNX, `cohere.json` y `tokenizer.json`.
-- GPU recomendadas: no disponible; no se documenta uso de GPU.
-- Cabe en GPU de consumo: no disponible; el autor no publica requisitos de GPU.
-- Opciones de despliegue: los ficheros están pensados exclusivamente para la aplicación Blitztext para Windows; el autor indica que no hay código listo para ejecutarlos en otros entornos y que no da soporte a ese uso. Para otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) no hay información disponible.
-- Latencia y throughput estimados: no disponible; la única medición publicada es el WER con dos hilos en un Intel Xeon 6973P-C.
+- VRAM estimada para inferencia: 0 GB en GPU; el repositorio ocupa 0,6 GB y los pesos suman en torno a 640 MB (496,5 MB del encoder + 142,7 MB del decoder + 1,18 MB del frontend). El consumo de RAM adicional de ONNX Runtime y del estado de inferencia no está especificado.
+- GPU recomendadas: no aplica; la exportación está diseñada para CPU con ONNX Runtime (el autor no distribuye código para ejecutarlo en GPU).
+- Cabe en cualquier PC con varios GB de RAM libre; no requiere GPU de consumo.
+- Procesadores con y sin VNNI: con VNNI funciona por defecto; sin VNNI es obligatorio el ajuste `session.x64quantprecision=1`, o ONNX Runtime calcula productos incorrectos.
+- Opciones de despliegue: Blitztext for Windows (0.1.6 en adelante para `v2`, 0.1.3–0.1.5 para `v1`), que carga los ficheros con ONNX Runtime y comprueba tamaño y SHA-256. No se distribuye código de inferencia independiente ni se adapta para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se publican cifras absolutas; el autor indica que un dictado tarda entre un 5 % y un 12 % más en `v2` que en `v1` según el procesador, y las pruebas se hicieron con dos hilos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Blitztext Cohere Nano int8 (este modelo) | No disponible (aprox. 0,6 GB en int8) | No disponible | WER 7,35 % en alemán (FLEURS, CPU, greedy) | Apache 2.0 | ONNX en Hugging Face, orientado a Blitztext para Windows |
-| CohereLabs/cohere-transcribe-2.0-nano (modelo base) | No disponible | No disponible | No disponible en la información proporcionada | Apache 2.0 | Modelo original en Hugging Face, 14 idiomas |
-| Otras alternativas de ASR | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la información proporcionada para comparar con modelos de terceros de la misma categoría.
+No se han publicado datos comparativos frente a modelos de la misma categoría en la información disponible. La única referencia interna es la propia revisión `v1` del mismo modelo, con WER alemán de 7,35 % frente al 3,90 % de `v2`. Se recomienda partir del modelo base CohereLabs/cohere-transcribe-2.0-nano para cualquier comparación con alternativas de ASR.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados en esta exportación: solo alemán e inglés, aunque el modelo original cubre 14 idiomas.
-- Sin timestamps por palabra: la cabeza correspondiente se eliminó en la exportación, por lo que no se pueden obtener alineaciones temporales.
-- Dependencia de la CPU: el WER medido varía según el procesador, porque la ejecución de int8 difiere entre arquitecturas.
-- Dominio de evaluación restringido: el 7,35 % de WER corresponde a habla leída de FLEURS; el dictado cotidiano puede dar resultados peores.
-- Sin código de ejecución reutilizable: los nombres de fichero, el layout, los ajustes de `cohere.json` y la etiqueta `v1` están atados a la aplicación Blitztext, que verifica tamaño y SHA-256 de cada fichero; el autor no da soporte a otros usos.
-- Licencia Apache 2.0: permite uso comercial con atribución; el autor indica que Cohere no respalda esta exportación ni la aplicación.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al ser un modelo de transcripción, los errores se manifiestan como sustituciones, omisiones o inserciones de palabras, no como texto inventado libre.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta (0 descargas, 0 likes), lo que limita la evidencia externa sobre su uso.
+- Integración exclusiva con la aplicación Blitztext for Windows: los nombres de fichero, el diseño de `cohere.json` y las etiquetas siguen lo que espera la app, y el autor indica expresamente que no hay código listo para ejecutar los ficheros en otros sitios ni se da soporte para ello.
+- Idiomas limitados en esta exportación: solo alemán e inglés están configurados, frente a los 14 idiomas del modelo original.
+- Sin timestamps por palabra: la cabeza correspondiente se eliminó en la exportación.
+- Sin soporte de GPU en la exportación entregada.
+- Requisito de ajuste obligatorio en CPU sin VNNI: sin `session.x64quantprecision=1`, ONNX Runtime calcula productos incorrectos.
+- WER medido sobre habla leída de FLEURS; el propio autor advierte de que el habla leída es más fácil que el dictado real, por lo que los números empeorarán con grabaciones propias.
+- Sin cifras de latencia ni throughput absolutas: solo la penalización relativa del 5–12 % de `v2` frente a `v1`.
+- Licencia Apache 2.0, compatible con uso comercial, pero con obligación de atribución; el autor aclara que Cohere no respalda ni esta exportación ni Blitztext.
+- El autor solicita SHA-256 de cada fichero para verificar integridad, lo que conviene replicar en cualquier uso propio.
+- Sesgos conocidos y riesgo de alucinación en transcripción no documentados en la información disponible.
+- Uso compartido de hardware: los benchmarks se midieron con dos hilos, por lo que los tiempos pueden variar según la carga del procesador.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Blackboat/blitztext-cohere-nano-int8
+- Repositorio del modelo: https://huggingface.co/Blackboat/blitztext-cohere-nano-int8
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano/tree/5c711e69110b7a9759876fe2e1ad4d831ab7bdc8
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Dataset FLEURS usado en la evaluación: https://huggingface.co/datasets/google/fleurs
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

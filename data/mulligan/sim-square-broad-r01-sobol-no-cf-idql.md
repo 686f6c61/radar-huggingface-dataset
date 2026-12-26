@@ -2,90 +2,95 @@
 
 ## Resumen
 
-`sim-square-broad-r01-sobol-no-cf-idql` es un agente de control robótico basado en estado (state-based) publicado por el autor `mulligan` dentro del proyecto Mulligan, un marco de evaluación de políticas de aprendizaje por refuerzo para robótica. No es un modelo de lenguaje: es un checkpoint de política entrenado para la tarea de manipulación simulada `sim-square-broad`, que consiste en una tarea de tipo "square" (inserción de una pieza cuadrada) en un entorno de simulación con observaciones de estado y acciones continuas.
+`sim-square-broad-r01-sobol-no-cf-idql` es un agente de control robótico basado en estados (state-based) publicado por el autor `mulligan` como parte del proyecto Mulligan, asociado al paper arXiv:2610.05882. Implementa IDQL (Implicit Q-Learning con actor de difusión): un actor generativo de tipo diffusion y un crítico escalar IQL, entrenados para la tarea simulada `sim-square-broad`. No es un modelo de lenguaje: su pipeline es `robotics` y su salida es una política de acciones para un entorno de simulación robótica, no texto.
 
-El modelo implementa IDQL (Implicit Q-Learning con actor de difusión): un actor generativo de tipo diffusion que modela la distribución de acciones, combinado con un crítico escalar entrenado mediante IQL. Se distribuye como un checkpoint de PyTorch (`policy.pt`) junto con ficheros de normalización (`stats.json`), con cinco semillas independientes (seed-1 a seed-5) entrenadas hasta el paso 250001. El repositorio ocupa 1,4 GB.
+El repositorio incluye cinco checkpoints independientes (semillas 1 a 5), cada uno en su carpeta, junto con ficheros `stats.json` de normalización y un `release.json` con hashes SHA-256 de todos los ficheros. Ocupa 1,4 GB en total. La ronda experimental es R1, el brazo `sobol-no-cf`, y la celda de campaña `square_broad_r1_sobol_no_cf_human_only`, con entrenamiento hasta el paso 250001.
 
-Su relevancia es acotada y experimental: sirve como referencia reproducible para investigar métodos de RL offline/online con actores de difusión en robótica simulada, y forma parte de una campaña comparativa (ronda R1, brazo `sobol-no-cf`) con evaluación publicada en Policy Arena. No está pensado para uso general ni para despliegue en producción fuera de su entorno de simulación.
+Su relevancia es metodológica: forma parte de una campaña de evaluación comparativa de algoritmos de aprendizaje por imitación y offline RL (teleoperación, DAgger, rollouts de política) sobre el entorno `sim-square-broad`, publicada en Policy Arena. Es un artefacto de investigación reproducible, no un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | IDQL: actor de difusión (diffusion policy) con crítico escalar IQL; agente state-based |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada basada en observaciones de estado del entorno) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Actor de difusion + critico escalar IQL (IDQL, offline RL) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de politica, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; checkpoint en PyTorch (`policy.pt`) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (`policy.pt`), más `stats.json` con normalizadores; SHA-256 en `release.json` |
+| Formato de pesos | PyTorch pickle (`.pt`) + `stats.json` (normalizadores) |
+
+Datos adicionales del repositorio: tarea `sim-square-broad`, ronda R1, brazo `sobol-no-cf`, celda `square_broad_r1_sobol_no_cf_human_only`, semillas 1 a 5, paso de entrenamiento 250001, tamano del repo 1,4 GB, 0 descargas y 0 likes en el momento de la consulta (creado el 2026-09-28, actualizado el 2026-12-25).
 
 ## Arquitectura y entrenamiento
 
-El agente sigue el esquema IDQL: un actor de difusión que genera acciones muestreando un proceso de denoising condicionado al estado, y un crítico escalar Q entrenado con Implicit Q-Learning (IQL), que evita consultar acciones fuera de la distribución del dataset mediante expectile regression. La política es state-based, es decir, consume observaciones del estado interno del simulador en lugar de imágenes. El checkpoint corresponde al paso de entrenamiento 250001 y se publica con cinco semillas independientes, lo que permite medir varianza entre ejecuciones.
+IDQL combina un crítico escalar entrenado con IQL (Implicit Q-Learning), que aprende una función de valor Q sin consultar acciones fuera del dataset, con un actor de difusión que genera acciones condicionadas por el estado. En la inferencia, el actor propone un conjunto de acciones candidatas mediante difusión y el crítico selecciona la de mayor valor estimado. El modelo es state-based: consume el estado del entorno, no imágenes, y no existe componente de visión ni de lenguaje.
 
-El entrenamiento combina tres conjuntos de datos del proyecto: `sim-square-broad-c00-teleop-sobol` (demostraciones de teleoperación), `sim-square-broad-c01-dagger-sobol-no-cf` (datos de DAgger sin intervención humana, brazo "no-cf") y `sim-square-broad-c01-sobol-policy-rollouts` (rollouts de la propia política). El número total de transiciones, la composición exacta del dataset y los hiperparámetros no se detallan en la model card; los run-configs completos están en el repositorio de código de Mulligan. El sufijo "sobol" indica el uso de secuencias de Sobol para la exploración o el muestreo, y "no-cf" que el brazo no incorpora corrección humana en la fase DAgger.
+El entrenamiento se realizó sobre tres conjuntos de datos del entorno `sim-square-broad`: teleoperación (`sim-square-broad-c00-teleop-sobol`), datos de DAgger sin contrafactual (`sim-square-broad-c01-dagger-sobol-no-cf`) y rollouts de política (`sim-square-broad-c01-sobol-policy-rollouts`). El brazo `sobol-no-cf` indica que la recolección de datos usó muestreo tipo Sobol y que no se aplicó contrafactualidad en la fase de DAgger. La configuración exacta de cada ejecución está en `release/run-configs/sim-square-broad-r01-sobol-no-cf-idql__seed-N.json` dentro del repositorio de código de Mulligan. No se dispone de información sobre número de transiciones, tamaño de lote, hiperparámetros de difusión ni presupuesto de cómputo.
 
 ## Capacidades
 
-- Control robótico continuo en la tarea simulada `sim-square-broad` (inserción/manipulación de una pieza cuadrada).
-- Generación de acciones multimodales mediante el actor de difusión, lo que permite representar distribuciones de acción no unimodales.
-- Política state-based: opera sobre observaciones de estado, no sobre píxeles.
-- Evaluación reproducible por semilla: cinco checkpoints independientes para análisis de varianza.
-- Integración con el marco Mulligan y Policy Arena para comparación con otras políticas de la misma campaña.
-- No soporta tool calling, function calling, agentes multi-paso, capacidades multilingües ni visión, por no ser un modelo de lenguaje.
+- Generación de acciones de control robótico a partir de estados del entorno `sim-square-broad`.
+- Política offline: se entrena con datos previamente recogidos y no requiere interacción en línea para aprender.
+- Selección de acciones guiada por crítico: el actor de difusión produce candidatos y el crítico IQL elige el de mayor valor estimado.
+- Reproducibilidad multi-semilla: cinco checkpoints entrenados con semillas distintas permiten estimar la varianza del algoritmo.
+- No soporta tool calling, agentes conversacionales, razonamiento multi-paso en lenguaje, ni capacidades multilingües.
+- No dispone de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigación en RL offline: usar el checkpoint como línea base IDQL frente a otros algoritmos (IQL puro, SAC, TD3+BC) en la misma tarea simulada, aprovechando las cinco semillas para estimar intervalos de confianza.
-- Estudio de actores de difusión en robótica: analizar el comportamiento multimodal de la política y su efecto en la tasa de éxito de la inserción.
-- Reproducción de experimentos: los run-configs del repositorio de Mulligan permiten reentrenar cada checkpoint y verificar los resultados publicados.
-- Evaluación comparativa en Policy Arena: someter la política al banco de pruebas del proyecto para contrastar el brazo `sobol-no-cf` con otras variantes de la campaña R1.
-- Generación de datos sintéticos de política: los rollouts de esta política pueden reutilizarse como datos de entrenamiento para iteraciones posteriores (como ya ocurre con el dataset `sim-square-broad-c01-sobol-policy-rollouts`).
-- Docencia y divulgación: ejemplo compacto y con licencia MIT de un pipeline completo de RL con actor generativo, útil para cursos de aprendizaje por refuerzo aplicado a robótica.
-- Análisis de robustez entre semillas: comparar la dispersión de rendimiento entre seed-1 y seed-5 para estudiar la estabilidad del entrenamiento con secuencias de Sobol.
+- Investigación comparativa en offline RL: usar los cinco checkpoints para medir la varianza entre semillas de IDQL en `sim-square-broad` frente a otros brazos de la campaña Mulligan.
+- Reproducción de resultados del paper arXiv:2610.05882: cargar `policy.pt` y `stats.json` y ejecutar la evaluación con las recetas del repositorio de código para verificar las cifras publicadas.
+- Estudio de recolección de datos con Sobol: comparar el brazo `sobol-no-cf` con variantes con contrafactualidad (`cf`) para aislar el efecto de la estrategia de muestreo en la calidad de la política.
+- Análisis de DAgger con datos humanos: el brazo `human_only` permite estudiar cómo afecta limitar la recolección a teleoperación humana frente a rollouts de política.
+- Línea base para nuevos algoritmos: servir como referencia congelada (paso 250001) al evaluar métodos propios sobre el mismo entorno y los mismos datasets.
+- Auditoría de artefactos de investigación: verificar la integridad de los checkpoints mediante los SHA-256 de `release.json` antes de reutilizarlos en experimentos.
+- Docencia en aprendizaje por imitación: ilustrar la combinación de actor de difusión y crítico escalar en un entorno simulado de tamaño manejable (1,4 GB de repo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la evaluación del dataset `mulligan/sim-square-broad-r00-r03-eval` y a Policy Arena, pero no incluye cifras de tasa de éxito ni métricas numéricas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card remite a Policy Arena (`arena.mulligan.page`) y al dataset de evaluación `mulligan/sim-square-broad-r00-r03-eval`, pero no incluye tasas de éxito, retorno medio ni comparaciones numéricas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio completo (cinco semillas) ocupa 1,4 GB, por lo que un único checkpoint es del orden de cientos de MB y cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos unos pocos GB de VRAM (por ejemplo, RTX 3060 o superior); para entrenamiento o evaluación por lotes en paralelo, A100 o H100 no son necesarias pero aceleran el barrido de semillas.
-- Cabe en GPU de consumo: sí, con amplio margen.
-- Opciones de despliegue: carga directa del checkpoint PyTorch (`policy.pt`) con el código de Mulligan; no se documentan exportaciones a ONNX, TensorRT ni formatos de servido estándar.
-- Latencia y throughput: no disponibles. Al tratarse de un actor de difusión, la inferencia implica varios pasos de denoising por acción, lo que añade coste frente a políticas deterministas de una sola pasada.
+- VRAM estimada para inferencia: no disponible. El repo completo ocupa 1,4 GB (cinco checkpoints más normalizadores), por lo que un solo checkpoint ocupa previsiblemente unos cientos de MB; no hay cifra oficial por checkpoint.
+- GPU recomendadas: no disponibles en la información proporcionada. Al tratarse de una política de difusión de tamaño moderado y entrenada en simulación, es esperable que quepa en GPU de consumo, pero no se confirma con datos.
+- Cabe en GPU de consumo: no confirmado; sin datos de parámetros ni de memoria pico.
+- Opciones de despliegue: carga directa en PyTorch (`policy.pt` + `stats.json`) dentro del bucle de simulación del repositorio de código de Mulligan. No se mencionan exportaciones a ONNX, TensorRT ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles. La inferencia con actor de difusión implica varias pasadas de denoising por paso de control, lo que condiciona la frecuencia de control alcanzable, pero no hay mediciones publicadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `mulligan/sim-square-broad-r01-sobol-no-cf-idql` | IDQL (actor de difusión + crítico IQL) | no disponible | no aplica | no disponible | MIT | Hugging Face |
-| Otras variantes de la campaña R1 de Mulligan (mismo autor) | Políticas RL para `sim-square-broad` | no disponible | no aplica | no disponible | MIT (presumible) | Hugging Face, organización `mulligan` |
-| IQL estándar (implementaciones de referencia) | RL offline con crítico IQL y actor determinista | no disponible | no aplica | no disponible | variable | Repositorios públicos |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `mulligan/sim-square-broad-r01-sobol-no-cf-idql` | IDQL (actor de difusion + critico IQL), state-based | no disponible | no aplica | MIT | Hugging Face, 5 semillas |
+| Otros brazos de la campana Mulligan `sim-square-broad` (p. ej. variantes `cf`) | Algoritmos de offline RL comparados en el mismo entorno | no disponible | no aplica | MIT (proyecto Mulligan) | Organización `huggingface.co/mulligan` |
+| Metodos de imitation learning clasicos (BC, DAgger) sobre los mismos datasets | Supervisado sobre acciones | no disponible | no aplica | no disponible | Requieren reentrenamiento con las recetas de Mulligan |
 
-No se dispone de datos numéricos para comparar rendimiento entre estas alternativas en la información proporcionada.
+La comparación cuantitativa entre alternativas no está disponible en la información proporcionada; las cifras de rendimiento se publican en Policy Arena y en el paper, no en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ámbito muy restringido: solo válido para la tarea `sim-square-broad` en simulación; no generaliza a otros entornos ni a robots reales sin transferencia adicional.
-- Política state-based: no procesa imágenes ni texto; no debe confundirse con un modelo multimodal o de lenguaje.
-- Sin métricas publicadas en la model card: la calidad real de la política debe verificarse contra el dataset de evaluación y Policy Arena.
-- Los ficheros `.pt` son pickles de PyTorch y deben cargarse solo en entornos de confianza, tal como advierte el propio autor.
-- Riesgo de sobreajuste al dataset de entrenamiento (teleoperación + DAgger + rollouts propios), con posible degradación fuera de la distribución de estados visitados.
-- El brazo `no-cf` excluye corrección humana en DAgger, lo que puede reducir la cobertura de estados de recuperación frente a variantes con intervención humana.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación recae en el usuario.
-- Sin información sobre sesgos, idiomas ni alucinación, por no ser un modelo generativo de texto.
+- Modelo específico de una única tarea y entorno (`sim-square-broad`); no generaliza a otras tareas ni a robots reales sin reentrenamiento.
+- Depende de la normalización exacta de `stats.json`; usar los normalizadores de otra ejecución degrada la política.
+- Los ficheros `.pt` son pickles de PyTorch: la propia model card advierte de cargarlos solo en entornos de confianza, por riesgo de ejecución de código arbitrario.
+- Es un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Sin información sobre sesgos, dominios de fallo ni robustez ante perturbaciones del estado.
+- La licencia MIT permite uso comercial, pero la ausencia de benchmarks y de documentación de despliegue hace inviable una evaluación de producción con los datos disponibles.
+- No hay datos de contexto, idiomas ni cuantizaciones porque el modelo no es de lenguaje; cualquier comparación con LLM carece de sentido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mulligan/sim-square-broad-r01-sobol-no-cf-idql
+- Paper: https://arxiv.org/abs/2610.05882
 - Proyecto Mulligan: https://mulligan.page
-- Policy Arena (evaluaciones): https://arena.mulligan.page
-- Organización en Hugging Face: https://huggingface.co/mulligan
+- Código: https://github.com/ankile/mulligan
+- Evaluaciones (Policy Arena): https://arena.mulligan.page
+- Organización de datasets: https://huggingface.co/mulligan
 - Dataset de teleoperación: https://huggingface.co/datasets/mulligan/sim-square-broad-c00-teleop-sobol
-- Dataset DAgger sin corrección humana: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-dagger-sobol-no-cf
-- Dataset de rollouts de política: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-sobol-policy-rollouts
+- Dataset de DAgger: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-dagger-sobol-no-cf
+- Dataset de rollouts: https://huggingface.co/datasets/mulligan/sim-square-broad-c01-sobol-policy-rollouts
 - Dataset de evaluación: https://huggingface.co/datasets/mulligan/sim-square-broad-r00-r03-eval

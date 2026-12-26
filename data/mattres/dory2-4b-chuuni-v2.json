@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Mattres/Dory2-4B-Chuuni-v2",
+  "slug": "mattres-dory2-4b-chuuni-v2",
+  "author": "Mattres",
+  "url": "https://huggingface.co/Mattres/Dory2-4B-Chuuni-v2",
+  "created_at": "2026-12-26T05:45:23.000Z",
+  "updated_at": "2026-12-26T11:54:26.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "safetensors",
+    "dory2",
+    "nemotron",
+    "persona",
+    "character",
+    "companion",
+    "chat",
+    "uncensored",
+    "abliterated",
+    "lora",
+    "llama.cpp",
+    "text-generation",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 15533146168,
+  "storage_human": "15.5 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mattresses | Amazon.com",
+      "url": "https://www.amazon.com/Mattresses/b?node=3732981",
+      "snippet": "Discover our great selection of Mattresses on Amazon.com. Over 4,000 Mattresses Great Selection & Price Free Shipping on Prime …"
+    },
+    {
+      "title": "Mattresses - IKEA UK",
+      "url": "https://www.ikea.com/gb/en/cat/mattresses-bm002/?msockid=1cb802513e3862cb2c921a6a3f35634d",
+      "snippet": "Single mattress & double & king size mattresses for a great night’s sleep. Online & in store with Delivery. 365 night trial. 10 year …"
+    },
+    {
+      "title": "Mattresses - Argos",
+      "url": "https://www.argos.co.uk/browse/home-and-furniture/bedroom-furniture/mattresses/c:29870/?msockid=1cb802513e3862cb2c921a6a3f35634d",
+      "snippet": "Shop mattresses at Argos. Find comfortable single, double, and king sized mattresses to improve your sleep. Order online today for …"
+    },
+    {
+      "title": "Mattresses | UK’s Most Trusted Mattress Retailer 2026",
+      "url": "https://www.dreams.co.uk/mattresses",
+      "snippet": "Shop mattresses at Dreams. Find pocket-sprung, memory foam, hybrid and latex options in all UK sizes and comfort grades. All with …"
+    }
+  ]
+}

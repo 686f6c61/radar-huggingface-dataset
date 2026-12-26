@@ -2,97 +2,98 @@
 
 ## Resumen
 
-`superlig-poisson-dixon-coles` es un modelo estadistico clasico, no una red neuronal: se trata de un par de regresiones de Poisson (GLM) con regularizacion, ajustadas con scikit-learn y combinadas con la correccion de covarianza de marcadores bajos de Dixon-Coles (`rho = 0.0665`). Lo desarrolla el usuario `khoraiss` y predice el marcador exacto y las probabilidades 1X2 de partidos de la Super Lig turca a partir de identificadores de equipo local y visitante.
+`khoraiss/superlig-poisson-dixon-coles` es un modelo estadístico de regresión tabular desarrollado por el usuario khoraiss para predecir marcadores de partidos de la Superliga turca (Turkish Süper Lig). No es una red neuronal ni un modelo de lenguaje: se trata de un GLM doble de Poisson regularizado (`PoissonRegressor` de scikit-learn) combinado con la corrección de covarianza para marcadores bajos de Dixon-Coles, con un parámetro `rho = 0,0665` estimado por máxima verosimilitud con el optimizador L-BFGS-B.
 
-El modelo se entrena sobre 1.572 partidos de cinco temporadas (2022-23 a 2026-27) con 30 clubes, aplicando ponderacion temporal exponencial (semivida de 180 dias) y multiplicadores progresivos por temporada para dar mas peso a los encuentros recientes. Genera goles esperados (`lambda_H`, `lambda_A`), una matriz conjunta de probabilidades de 8x8, rankings Top-K de marcadores y probabilidades de resultado.
+El modelo se entrenó sobre 1.572 partidos de cinco temporadas (2022-2027) y 30 clubes, usando ponderación exponencial por antigüedad (vida media de 180 días) y multiplicadores progresivos por temporada. Genera goles esperados (`lambda_H`, `lambda_A`), una matriz conjunta de probabilidades de marcador exacto de 8x8, rankings Top-K de marcadores y probabilidades de resultado 1X2.
 
-Su relevancia practica no esta en el rendimiento predictivo (la precision exacta de marcador es del 6,67% y la de 1X2 del 32,06%), sino en su ligereza y portabilidad: el repo ocupa 0,0 GB y exporta los pesos a un JSON sin dependencias, lo que permite inferencia en Python, JavaScript, Rust o Go sin framework de machine learning. Es un ejemplo de pipeline tabular reproducible con licencia MIT.
+Su relevancia práctica radica en que los artefactos son extremadamente ligeros y portables: además del pipeline serializado en `joblib`, incluye una exportación de pesos en JSON sin dependencias, utilizable en Python, JavaScript, Rust o Go. Con 28 descargas y 0 me gusta en el momento de la consulta, es un proyecto pequeño y reciente (creado el 23 de diciembre de 2026), orientado a analítica deportiva más que a producción de gran escala.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Doble GLM Poisson (`PoissonRegressor` de scikit-learn) con factor de covarianza Dixon-Coles |
-| Parametros totales | 2N + 1 features (61 features para N = 30 clubes); pesos exportados en JSON |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular; entrada = equipo local + equipo visitante) |
-| Tipos de cuantizacion | no disponible (pesos en coma flotante JSON y joblib) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | GLM doble de Poisson regularizado (`PoissonRegressor`) con corrección Dixon-Coles |
+| Parametros totales | 61 características para 30 clubes (`2N + 1`): indicadores one-hot de ataque y defensa más intercepto de ventaja local; número de coeficientes del modelo no disponible explícitamente |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible (no aplica; artefactos `joblib` y JSON de pesos) |
+| Idiomas soportados | no disponible (no aplica; sin capacidades de texto libre) |
 | Licencia | MIT |
-| Formato de pesos | joblib (`artifacts/score_predictor.joblib`) y JSON portable (`artifacts/model_weights.json`) |
+| Formato de pesos | `sklearn_model.joblib`, `artifacts/score_predictor.joblib` y `artifacts/model_weights.json` (exportación portable sin dependencias) |
 
 ## Arquitectura y entrenamiento
 
-El modelo codifica los equipos con indicadores one-hot de ataque y defensa mas un intercepto explicito de ventaja local, resultando en `2N + 1` features para `N = 30` clubes. Se ajustan dos regresiones de Poisson independientes (goles del local y del visitante) con `PoissonRegressor` de scikit-learn. Sobre esas dos intensidades se aplica el factor `tau(x, y; lambda_H, lambda_A, rho)` de Dixon-Coles, estimado por maxima verosimilitud con L-BFGS-B sobre los cuatro marcadores bajos `{0-0, 0-1, 1-0, 1-1}`, que corrige la independencia supuesta entre goles locales y visitantes en resultados cerrados.
+El modelo codifica cada partido con indicadores one-hot de ataque y defensa para cada club, más un intercepto explícito de ventaja local, lo que da `2N + 1` características con `N = 30` clubes. Sobre esa representación se ajusta un `PoissonRegressor` regularizado de scikit-learn, con dos componentes independientes para los goles del equipo local y del visitante. Posteriormente se aplica el factor `tau(x, y; lambda_H, lambda_A, rho)` de Dixon-Coles sobre los resultados de marcador bajo `{0-0, 0-1, 1-0, 1-1}`, estimado por máxima verosimilitud con L-BFGS-B y con un valor resultante de `rho = 0,0665`.
 
-El entrenamiento usa 1.572 partidos de la Super Lig turca en cinco temporadas (2022-2027) con 30 clubes. La ponderacion temporal combina una semivida exponencial de 180 dias con multiplicadores progresivos por temporada (2022-23: 0,15; 2023-24: 0,35; 2024-25: 0,90; 2025-26: 2,50; 2026-27: 6,00), de modo que los partidos recientes dominan el ajuste. No se indica uso de RLHF, DPO ni tecnicas de aprendizaje profundo; es un ajuste estadistico clasico con regularizacion.
+El entrenamiento usa 1.572 partidos de la Superliga turca repartidos en cinco temporadas (2022-23 a 2026-27) y 30 clubes, con ponderación por recencia: decaimiento exponencial con vida media de 180 días combinado con multiplicadores progresivos por temporada (`2022-23: 0,15`, `2023-24: 0,35`, `2024-25: 0,90`, `2025-26: 2,50`, `2026-27: 6,00`). No se documenta el uso de RLHF, DPO ni técnicas de ajuste por preferencias, algo esperable en un modelo estadístico de este tipo. La innovación técnica destacable es la portabilidad: el JSON de pesos permite replicar la inferencia exacta (incluido el cálculo de `tau` y la normalización de la matriz 8x8) sin dependencias de Python.
 
 ## Capacidades
 
-- Prediccion de goles esperados (`lambda_H`, `lambda_A`) para un emparejamiento local-visitante.
-- Generacion de una matriz conjunta de probabilidades de marcador de 8x8, normalizada.
-- Ranking Top-K de marcadores mas probables.
-- Calculo de probabilidades de resultado 1X2 (victoria local, empate, victoria visitante).
-- Inferencia sin dependencias mediante el JSON de pesos exportado (Python, JavaScript, Rust, Go).
-- Verificacion de integridad con `SHA256SUMS.txt`.
-- No soporta generacion de texto, codigo, vision, audio, tool calling ni razonamiento multi-paso: es un modelo tabular de regresion.
+- Predicción de goles esperados (xG) para equipo local y visitante (`lambda_H`, `lambda_A`) a partir de los nombres de los dos equipos.
+- Generación de una matriz conjunta de probabilidades de marcador exacto de 8x8, normalizada tras aplicar el factor Dixon-Coles.
+- Ranking Top-K de marcadores más probables y probabilidades de resultado 1X2 (victoria local, empate, victoria visitante).
+- Inferencia en modo tabular puro: no es un modelo de lenguaje, por lo que no genera texto libre, no razona y no ejecuta tool calling ni agentes.
+- Sin capacidades multilingües, de visión, audio ni modo de razonamiento explícito.
+- Serialización doble: pipeline `scikit-learn` en `joblib` y exportación JSON sin dependencias para inferencia en Python, JavaScript, Rust o Go.
+- Verificación de integridad mediante `SHA256SUMS.txt`.
 
 ## Casos de uso
 
-- Prediccion de marcador en directo para apps de futbol: el modelo devuelve la matriz 8x8 y el marcador mas probable para cualquier emparejamiento de la Super Lig, integrable en una API ligera gracias al JSON portable.
-- Modelos de probabilidad 1X2 para analisis prepartido: las probabilidades de local, empate y visitante sirven como entrada para comparativas de cuotas o estudios de eficiencia de mercado.
-- Simulacion de jornadas y ligas: muestreando de la matriz conjunta se pueden simular clasificaciones y escenarios de temporada con un coste computacional minimo.
-- Backtesting de estrategias de apuestas o analisis cuantitativo: la precision 1X2 del 32,06% y la Top-3 de marcador del 27,62% permiten evaluar el valor predictivo frente a modelos de mercado.
-- Educacion y prototipado de modelos Dixon-Coles: el codigo y los artefactos sirven como referencia reproducible para ensenar GLM de Poisson y correccion de covarianza en marcadores bajos.
-- Integracion en paneles de analitica deportiva: el pipeline de scikit-learn se puede reentrenar con nuevos partidos manteniendo la ponderacion temporal por semivida.
+- Predicción de marcadores en directo para aplicaciones de apuestas o fantasy: el modelo devuelve la matriz 8x8 completa y probabilidades 1X2, suficiente para alimentar mercados de resultado exacto y hándicap.
+- Análisis previo de jornada en medios deportivos: dado el par de equipos, se obtienen xG y marcador más probable en milisegundos, apto para generar fichas automáticas de previa.
+- Simulación de liga y proyecciones de clasificación: recombinar `lambda_H` y `lambda_A` de los 30 clubes permite ejecutar simulaciones Monte Carlo de la temporada para estimar probabilidades de título o descenso.
+- Cuantificación de ventaja local: el intercepto de ventaja local explícito permite aislar y comparar el efecto de jugar en casa frente a fuera entre clubes y temporadas.
+- Integración en servicios web ligeros: el JSON de pesos se puede portar a JavaScript o Go sin runtime de Python, útil para un backend que atienda predicciones con baja latencia y huella mínima.
+- Investigación sobre modelos de Poisson y Dixon-Coles: el repositorio incluye los pesos y el pipeline reproducibles, sirviendo como referencia para comparar implementaciones propias con el mismo conjunto de datos (`khoraiss/turkish-super-league-matches`).
+- Ajuste de cotas de apuestas internas o alertas de valor esperado: comparar las probabilidades 1X2 del modelo con cuotas de mercado es un flujo directo sobre la salida del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en `artifacts/model_metadata.json`:
+Resultados publicados en `artifacts/model_metadata.json` recogidos en la model card:
 
 | Metrica | Valor |
 |---|---|
-| Partidos de entrenamiento | 1.572 (5 temporadas, 30 clubes) |
-| Devianza de Poisson media (local) | 1,1724 |
-| Devianza de Poisson media (visitante) | 1,3784 |
-| Dixon-Coles `rho` | 0,0665 |
-| Precision de marcador exacto | 6,67% |
-| Precision Top-3 de marcador | 27,62% |
-| Precision de resultado 1X2 | 32,06% |
+| Partidos entrenados | 1.572 (5 temporadas, 30 clubes) |
+| Desviación Poisson media local | 1,1724 |
+| Desviación Poisson media visitante | 1,3784 |
+| `rho` Dixon-Coles | 0,0665 |
+| Precisión de marcador exacto | 6,67 % |
+| Precisión Top-3 de marcador | 27,62 % |
+| Precisión de resultado 1X2 | 32,06 % |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado comparativas frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo es tabular y los pesos ocupan kilobytes en JSON/joblib.
-- GPU recomendadas: ninguna; la inferencia es puramente CPU.
-- Cabe en cualquier consumer GPU o incluso en CPU de gama baja; el repo ocupa 0,0 GB.
-- Opciones de despliegue: inferencia directa con scikit-learn (joblib) o con el JSON portable sin dependencias; tambien desplegable como Hugging Face Space (`khoraiss/superlig-score-predictor`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por la naturaleza del calculo (exponenciales y factoriales sobre una matriz 8x8) se espera una latencia muy baja, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo es un GLM tabular de 61 características y el peso en disco del repositorio es de 0,0 GB.
+- GPU recomendadas: ninguna; la inferencia es viable en CPU.
+- Cabe en GPU de consumo: sí, cualquiera, aunque no es necesario GPU; también se ejecuta en CPU única y en entornos embebidos.
+- Opciones de despliegue: `scikit-learn` con `joblib` (Python), servicios ligeros con el JSON de pesos en Python, JavaScript, Rust o Go, y el Space interactivo publicado por el autor.
+- Latencia y throughput estimados: no disponibles. La inferencia consiste en exponenciaciones, factoriales y sumas sobre matrices 8x8, por lo que es de milisegundos o menos, aunque no se publica medición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `khoraiss/superlig-poisson-dixon-coles` | GLM Poisson + Dixon-Coles (scikit-learn) | 61 features (30 clubes) | no aplica | 1X2 32,06%; exacto 6,67% | MIT | Hugging Face, repo de 0,0 GB |
-| Modelos Dixon-Coles clasicos en literatura | GLM Poisson + Dixon-Coles | variable segun liga | no aplica | no disponible | no disponible | publicaciones academicas, sin repo unico |
-| Modelos de prediccion de futbol basados en ML (p. ej. gradient boosting) | Arboles/GBM | no disponible | no aplica | no disponible | variable | no disponible en la informacion proporcionada |
+| Modelo | Tipo | Datos de entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `khoraiss/superlig-poisson-dixon-coles` | GLM de Poisson doble con Dixon-Coles | 1.572 partidos de la Superliga turca, 5 temporadas | MIT | Hugging Face, `joblib` y JSON |
+| Implementaciones de Dixon-Coles en R (paquete `regista` o similares) | GLM de Poisson con corrección Dixon-Coles | Configurable | Variable según el proyecto | CRAN o repositorios de código |
+| Modelos de predicción por ensamblado de árboles (gradient boosting) | Árboles sobre características de partido | Variable | Variable | No evaluado junto a este modelo |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
+No se dispone de resultados comparativos publicados frente a estas alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Precision predictiva baja: 6,67% de marcador exacto y 32,06% de 1X2, coherente con la dificultad intrinseca de predecir resultados de futbol, pero insuficiente para decisiones de alto riesgo sin validacion adicional.
-- Cobertura limitada a la Super Lig turca y a 30 clubes de las temporadas 2022-2027; equipos ascendidos o fuera de ese conjunto no tienen parametros.
-- El modelo no generaliza a otras ligas ni a competiciones europeas sin reentrenamiento.
-- La ponderacion temporal fuerte hacia la temporada 2026-27 puede sobreajustar a los partidos mas recientes y degradar la estimacion de equipos con pocos encuentros.
-- No se han documentado sesgos especificos, pero el ajuste depende de la calidad y exhaustividad del dataset `khoraiss/turkish-super-league-matches`.
-- Riesgo de alucinacion no aplica (no es un modelo generativo), pero si de sobreconfianza en probabilidades extremas si los equipos no estan bien representados en el entrenamiento.
-- Licencia MIT: permite uso comercial y modificacion con atribucion; no hay restricciones adicionales conocidas.
-- El modelo no modela factores externos como lesiones, sanciones, clima o motivacion; solo identidad de los equipos y ventaja local.
+- Es un modelo estadístico tabular, no un modelo de lenguaje: no entiende texto libre, no admite preguntas y no puede usarse fuera del formato de par `(local, visitante)` de la liga entrenada.
+- Precisión modesta en marcador exacto (6,67 %) y en 1X2 (32,06 %), coherente con la dificultad real de la tarea, pero insuficiente para decisiones de alto riesgo sin calibración propia.
+- Cobertura limitada a la Superliga turca y a los 30 clubes y cinco temporadas del entrenamiento; cualquier equipo fuera de ese listado no tiene representación en `team_to_idx`.
+- La ponderación agresiva de temporadas recientes (multiplicador 6,00 para 2026-27) hace que los equipos con pocos partidos recientes tengan estimaciones inestables.
+- El `rho` de Dixon-Coles y los coeficientes se ajustaron con los datos disponibles; no se reportan intervalos de confianza ni validación cruzada.
+- La licencia MIT permite uso comercial sin restricciones, pero no hay garantía de exactitud ni soporte del autor.
+- No se documentan sesgos conocidos ni riesgos de alucinación en el sentido de modelos generativos; el riesgo principal es de calibración y de sobreajuste temporal.
+- Proyecto con ámbito reducido (28 descargas, 0 me gusta, creado el 23 de diciembre de 2026): conviene revisar su mantenimiento antes de integrarlo en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/khoraiss/superlig-poisson-dixon-coles
-- Space interactivo: https://huggingface.co/spaces/khoraiss/superlig-score-predictor
-- Dataset de entrenamiento: https://huggingface.co/datasets/khoraiss/turkish-super-league-matches
+- Modelo en Hugging Face: https://huggingface.co/khoraiss/superlig-poisson-dixon-coles
+- Space interactivo de predicción: https://huggingface.co/spaces/khoraiss/superlig-score-predictor
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/khoraiss/turkish-super-league-matches

@@ -2,96 +2,102 @@
 
 ## Resumen
 
-MoganOCR-TR es un modelo de visión-lenguaje especializado en OCR y comprensión de documentos, desarrollado por el equipo de moganai (Aleyna Tasdemir, Furkan Yilmaz y Muhammed Faruk Gozay). Se trata de un fine-tune completo de Qwen/Qwen3.5-2B, incluyendo el codificador visual, entrenado sobre 357.763 páginas de las cuales el 77% son turcas. El modelo recibe una imagen de página y devuelve el contenido completo en orden de lectura como Markdown, con tablas en HTML y fórmulas en LaTeX.
+MoganOCR-TR es un modelo de visión-lenguaje de 2.000 millones de parámetros especializado en OCR de documentos turcos, desarrollado por moganai. Toma una imagen de página y la transcribe completa en orden de lectura como Markdown, con tablas en HTML, fórmulas en LaTeX y cabeceras/pies en etiquetas `header` y `footer`. Es un ajuste completo (fine-tune) de Qwen3.5-2B, incluyendo el codificador visual, entrenado sobre 357.763 páginas, de las cuales el 77 % son turcas.
 
-Su relevancia radica en que es un modelo de solo 2.213 millones de parámetros que, según la model card, alcanza 89,9 puntos en TurkishOCR-Bench (cuarto de 18 modelos y primero entre los modelos específicos de OCR), por delante de modelos generales cientos de veces más grandes. Incorpora además una cabeza MTP (multi-token prediction) entrenada específicamente para el modelo que acelera la decodificación especulativa en vLLM.
+El modelo resulta relevante ahora porque ocupa la cuarta posición global en el benchmark TurkishOCR-Bench (puntuación 89,9) y es el primero entre los modelos específicos de OCR, por delante de modelos generalistas cientos de veces mayores. En texto turco exclusivamente queda en segunda posición, solo por detrás de GPT-6.1 Sol. Su tamaño reducido (2B) permite despliegue en GPUs de consumo y su licencia Apache 2.0 facilita el uso comercial.
 
-El modelo está pensado para pipelines de digitalización documental en turco e inglés, con licencia Apache 2.0 y pesos en safetensors compatibles con transformers y vLLM.
+El prompt obligatorio es una única instrucción fija en turco («Sayfayı markdown olarak yaz.») y el modelo está diseñado para inferencia greedy con el modo de pensamiento desactivado. El repositorio incluye además una cabeza MTP propia que acelera la decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (VLM) basada en Qwen3.5-2B con codificador visual; fine-tune completo |
-| Parametros totales | 2.213.241.664 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada en vLLM con `--max-model-len 32768`) |
-| Tipos de cuantizacion | no disponible (el repo distribuye safetensors en bfloat16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Turco (tr), inglés (en) |
+| Arquitectura | Vision-language transformer (derivado de Qwen3.5-2B, codificador visual incluido) |
+| Parametros totales | 2B (según model card: «2B-parameter») |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Hasta 32.768 tokens (configuración vLLM); el procesador acepta imágenes de hasta 4.194.304 píxeles por defecto |
+| Tipos de cuantizacion | No disponible explícitamente; los pesos se distribuyen en safetensors (bfloat16 para inferencia) y no se documentan formatos cuantizados |
+| Idiomas soportados | Turco (tr) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (incluye `mtp.safetensors` para decodificación especulativa) |
+| Formato de pesos | safetensors (incluye `mtp.safetensors` como cabeza de decodificación especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal de tipo image-text-to-text construido sobre Qwen3.5-2B, con el codificador visual incluido en el fine-tune. El procesador acepta imágenes de hasta 4.194.304 píxeles por defecto, de modo que una página A4 a 200 dpi entra sin reescalar y consume aproximadamente 3.800 tokens visuales. El prompt de inferencia es fijo: `Sayfayı markdown olarak yaz.` ("Escribe la página como markdown"), con decodificación greedy, thinking desactivado (valor por defecto de la plantilla de chat) y hasta 8.000 tokens nuevos.
+MoganOCR-TR es un ajuste completo de Qwen3.5-2B, incluyendo el codificador visual, sobre un corpus de 357.763 páginas, el 77 % de ellas en turco. La arquitectura hermana es un transformer multimodal de tipo imagen-texto que acepta una imagen por turno y genera texto, con algoritmo de procesamiento de imagen configurado por encima de 4 millones de píxeles (una página A4 a 200 dpi entra sin reescalado, unas 3.800 imágenes-token visuales). El modelo base Qwen3.5-2B aporta la capacidad de razonamiento y el tokenizador; el ajuste se centra en transcribir páginas a Markdown fiel, corrigiendo errores típicos de OCR (unión de palabras con guion al final de línea, orden de lectura, tablas HTML con celdas combinadas, fórmulas LaTeX en línea y en bloque).
 
-El entrenamiento se realizó sobre 357.763 páginas, de las cuales el 77% son turcas. No se detalla en la información disponible la composición exacta del dataset, el número total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO. La innovación técnica destacable es la inclusión de una cabeza MTP entrenada para este modelo, que habilita decodificación especulativa en vLLM con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`, con una aceleración de 1,73× en peticiones individuales y 1,22× con 64 peticiones concurrentes sobre RTX PRO 6000.
+En cuanto a innovaciones técnicas destacables, el repositorio incluye una cabeza MTP (Multi-Token Prediction) entrenada para este modelo, activable en vLLM con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`, que acelera la decodificación 1,73× en peticiones únicas y 1,22× con 64 peticiones concurrentes sobre una RTX PRO 6000. No se documenta en la información disponible si hubo RLHF, DPO u otras etapas de alineación adicionales, ni la composición exacta del conjunto de entrenamiento más allá del porcentaje de turco.
 
 ## Capacidades
 
-- OCR de página completa: transcribe todo el contenido visible en orden de lectura, incluyendo números de página, notas al pie y marcas de agua.
-- Salida estructurada en Markdown: un párrafo por línea y unión de palabras cortadas por guion al final de línea.
-- Tablas en HTML `<table>` con celdas combinadas representadas mediante `rowspan` y `colspan`.
-- Fórmulas en LaTeX, tanto en línea (`$...$`) como en bloque (`$$...$$`).
-- Detección y marcado de encabezados y pies de página repetidos mediante `<header>...</header>` y `<footer>...</footer>`.
-- Transcripción de manuscrito tal como está escrito, sin corregir las faltas de ortografía del autor.
-- Procesamiento de documentos escaneados, incluyendo boletines oficiales antiguos (ejemplo de 2001 en la model card).
-- Capacidades multilingües limitadas a turco e inglés.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido en la información disponible.
+- OCR de página completa en orden de lectura, con salida en Markdown.
+- Transcripción de tablas como HTML con `rowspan` y `colspan` para celdas combinadas.
+- Fórmulas matemáticas en LaTeX, tanto en línea (`$...$`) como en bloque (`$$...$$`).
+- Detección y marcado de cabeceras y pies de página con etiquetas `header` y `footer`.
+- Transcripción literal de todo lo visible: números de página, notas al pie, marcas de agua y escritura manuscrita (sin corregir errores ortográficos del escriba).
+- Manejo de documentos escaneados, boletines oficiales antiguos y modernos, libros, recibos, facturas y formularios, diapositivas y manuscritos.
+- Decodificación especulativa mediante la cabeza MTP incluida, solo en vLLM.
+- Capacidad multilingüe limitada a turco e inglés; el prompt de instrucción es fijo en turco.
+- No se documentan capacidades de tool calling, function calling, agentes o razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de boletines oficiales: el modelo transcribe páginas escaneadas del Boletín Oficial turco, incluidas digitalizaciones antiguas, preservando el orden de lectura y el marcado de encabezados y pies de página, lo que facilita la indexación y búsqueda posterior.
-- Extracción de tablas financieras y administrativas: convierte tablas complejas con celdas combinadas en HTML con `rowspan` y `colspan`, apto para alimentar pipelines de extracción de datos estructurados sin post-procesado manual de la estructura.
-- Conversión de artículos académicos a Markdown: procesa páginas con fórmulas en bloque y en línea, generando LaTeX listo para publicarse en sistemas de documentación técnica o repositorios tipo wiki.
-- Procesamiento de facturas y formularios: al transcribir todo el contenido visible en orden de lectura, permite extraer campos de recibos, facturas y formularios para sistemas de contabilidad o gestión documental.
-- Accesibilidad documental: la salida Markdown estructurada puede alimentar lectores de pantalla y motores de texto a voz para hacer accesibles documentos turcos escaneados.
-- Digitalización de libros y manuscritos: la transcripción literal del manuscrito, sin corrección ortográfica, es adecuada para archivos y estudios filológicos que necesitan fidelidad al original.
-- Ingesta en RAG sobre corpus turco: la salida en Markdown con tablas y fórmulas preservadas permite trocear y vectorizar documentos turcos manteniendo la estructura semántica.
+- Digitalización de archivos de boletines oficiales (Resmî Gazete) históricos: el modelo transcribe páginas escaneadas con tipografía antigua y tablas complejas a Markdown estructurado, manteniendo la fidelidad literal necesaria para archivo legal.
+- Extracción de tablas financieras de informes y facturas: el uso de HTML con `rowspan`/`colspan` permite conservar la estructura tabular para su posterior carga en bases de datos o hojas de cálculo sin volver a interpretar el layout.
+- Conversión de artículos académicos turcos a Markdown con fórmulas: las fórmulas en LaTeX permiten reutilizar directamente el contenido en entornos como Pandoc, MkDocs o notebooks.
+- Digitalización de libros y prensa antigua: las páginas de periódico y libro con columnas y tipos de imprenta variables entran sin reescalado gracias al límite de 4,19 M de píxeles y al procesamiento de orden de lectura.
+- Extracción de datos de formularios y manuscritos: la transcripción literal y sin corrección ortográfica es adecuada para tareas de auditoría donde hay que conservar el original tal cual.
+- Pipeline de OCR a gran escala con procesamiento por lotes: el tamaño de 2B permite ejecutarlo en GPUs moderadas y el formato Markdown normaliza la salida para ingesta posterior en motores de búsqueda (RAG).
+- Catalogación de diapositivas y presentaciones: la salida Markdown con listas y encabezados facilita convertir transcripciones en documentación reutilizable.
+- Evaluación comparativa de motores OCR: la salida determinista y el prompt fijo lo hacen reproducible para ejecutar como referencia en pruebas propias.
 
 ## Benchmarks y rendimiento
 
-Según la model card, MoganOCR-TR obtiene una puntuación TOB de 89,9 en TurkishOCR-Bench, cuarto de 18 modelos y primero entre los modelos específicos de OCR. En texto turco exclusivamente queda segundo, solo por detrás de GPT-6.1 Sol. El benchmark consta de 488 páginas difíciles de 368 documentos en 10 categorías (académico, tabla, fórmula, escaneado, Boletín Oficial antiguo y nuevo, libro, recibo/factura/formulario, diapositiva y manuscrito), con verdad de referencia verificada por humanos y 115.116 pruebas unitarias. La métrica principal es TOB = (Text_TR + Table + Formula) / 3, con tablas evaluadas por TEDS, fórmulas en bloque por CDM y Text_TR como media geométrica de precisión en pruebas unitarias y usabilidad de página en texto turco.
+Los resultados publicados en la model card provienen de TurkishOCR-Bench (488 páginas difíciles de 368 documentos en 10 categorías, 115.116 pruebas unitarias y verdad humana verificada; métrica principal TOB = (Text_TR + Table + Formula) / 3, con TEDS para tablas, CDM para fórmulas y media geométrica de precisión en pruebas unitarias y usabilidad de página para texto turco).
 
-No se han publicado en la información disponible los valores numéricos desglosados por categoría ni los resultados individuales de los otros 17 modelos. Las páginas del benchmark se eligieron por ser difíciles para los modelos, por lo que las puntuaciones comparan modelos y no representan la precisión esperable en un documento medio.
+| Benchmark | MoganOCR-TR | Contexto |
+|---|---|---|
+| TurkishOCR-Bench (TOB) | 89,9 | Puesto 4 de 18 modelos; primero entre modelos específicos de OCR |
+| Texto turco (componente Text_TR) | No disponible el valor numérico | Segundo puesto global, solo detrás de GPT-6.1 Sol |
+
+No se han publicado resultados numéricos detallados de benchmarks generalistas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los outputs crudos de los 18 modelos evaluados en TurkishOCR-Bench están publicados junto al benchmark en el Space `moganai/TurkishOCR-Bench`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 4,4 GB solo para pesos (2.213 millones de parámetros), más memoria para el codificador visual, caché KV y hasta 8.000 tokens de salida; el repo ocupa 4,6 GB.
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente para inferencia en bfloat16 con margen amplio; GPUs de 8-12 GB podrían requerir cuantización, no documentada en la información disponible.
-- GPUs recomendadas para producción: RTX PRO 6000 (usada en las mediciones de MTP), A100 y H100 para despliegues con alta concurrencia.
-- Despliegue con vLLM: comando documentado `vllm serve moganai/MoganOCR-TR --max-model-len 32768 --limit-mm-per-prompt '{"image": 1, "video": 0}'`.
-- Despliegue con transformers: `AutoModelForImageTextToText` y `AutoProcessor` en bfloat16 con `device_map="auto"`.
-- Aceleración con MTP: en vLLM con `--speculative-config '{"method": "mtp", "num_speculative_tokens": 3}'`; 1,73× más rápido en peticiones individuales y 1,22× con 64 peticiones concurrentes sobre RTX PRO 6000.
-- No se documentan opciones para llama.cpp, Ollama ni TGI en la información disponible.
+- VRAM estimada en inferencia en bfloat16: aproximadamente 4-6 GB para los pesos de 2B más la caché KV y las imágenes-token visuales (una página A4 a 200 dpi implica unas 3.800 imágenes-token). No se publica una cifra exacta.
+- GPU recomendadas: una RTX PRO 6000 se usa en las pruebas de decodificación del autor; por tamaño, caben también en RTX 4090, RTX 3090, L4 y A10.
+- Cabe en GPU de consumo: sí, con 8-12 GB de VRAM es suficiente para inferencia en bfloat16; con cuantización a 8 bits o menos el requisito baja a 3-5 GB.
+- Opciones de despliegue: vLLM (documentado, con `--max-model-len 32768 --limit-mm-per-prompt '{"image": 1, "video": 0}'`), Transformers con `AutoModelForImageTextToText`, y por compatibilidad de formato safetensors se puede adaptar a la mayoría de servidores de inferencia que soportan Qwen3.5-VL. No se documenta explícitamente llama.cpp u Ollama.
+- Latencia y throughput: en RTX PRO 6000, la decodificación especulativa con la cabeza MTP es 1,73× más rápida en peticiones únicas y 1,22× con 64 peticiones concurrentes. No se publican cifras absolutas (tokens/s) para la versión estándar.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MoganOCR-TR | 2,21 B | 32.768 tokens | OCR especializado turco/inglés | Apache 2.0 | Hugging Face, transformers, vLLM |
-| GPT-6.1 Sol | no disponible | no disponible | Modelo general | propietaria | API (según la model card, primero en texto turco) |
-| Qwen/Qwen3.5-2B | 2 B (aprox.) | no disponible | Modelo base multimodal general | no disponible en la información | Hugging Face |
-| Otros 16 modelos de TurkishOCR-Bench | no disponible | no disponible | generales y OCR | no disponible | no disponible |
+| MoganOCR-TR | 2B | 32.768 tokens | OCR especializado (turco + inglés) | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B (modelo base) | 2B | No disponible | VLM generalista | No disponible en la información | Hugging Face |
+| GPT-6.1 Sol | No disponible (propietario) | No disponible | VLM generalista | Propietaria | API |
+| Otros modelos de TurkishOCR-Bench (16 modelos) | Variable | Variable | Generalistas y OCR | Variable | Variable |
 
-La model card indica que MoganOCR-TR supera en TOB a modelos generales cientos de veces más grandes y queda por detrás de GPT-6.1 Sol únicamente en texto turco. No se dispone de los nombres ni las cifras individuales del resto de participantes del benchmark en la información proporcionada.
+La comparación relevante es con Qwen3.5-2B, del que MoganOCR-TR hereda el tokenizador y el codificador visual; el fine-tune supera a modelos generalistas de cientos de veces mayor tamaño en TurkishOCR-Bench y solo queda por detrás de GPT-6.1 Sol en el componente de texto turco. No se dispone de tabla numérica completa por modelo en la información proporcionada; las puntuaciones detalladas de los 18 modelos están en el benchmark público.
 
 ## Limitaciones y advertencias
 
-- Riesgo de repetición: en algunas páginas el modelo puede quedarse repitiendo el mismo texto hasta alcanzar el límite de tokens; la model card sugiere `repetition_penalty=1.15` como mitigación (los resultados publicados se obtuvieron sin ella).
-- Sesgo de evaluación: el modelo fue construido por el mismo equipo que creó TurkishOCR-Bench; aunque se verificó que no hubiera solapamiento entre entrenamiento y benchmark y todos los modelos se puntúan con reglas deterministas, existe un conflicto de interés inherente.
-- Cobertura lingüística limitada a turco e inglés; no se documenta rendimiento en otras lenguas.
-- El prompt de inferencia es fijo (`Sayfayı markdown olarak yaz.`); no se documenta comportamiento con otras instrucciones.
-- Transcripción literal del manuscrito sin corrección ortográfica, lo que puede no ser deseable en flujos que esperan texto normalizado.
-- Thinking debe permanecer desactivado (valor por defecto de la plantilla de chat); no se documenta el efecto de activarlo.
-- No se documentan tipos de cuantización ni formatos GGUF, lo que limita el despliegue en hardware de gama baja sin conversión manual.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni evaluación de sesgos sociales del modelo base.
-- No se publican cifras de benchmarks desglosadas por categoría ni comparativas numéricas con modelos concretos, más allá del ranking TOB.
+- Repetición: en algunas páginas el modelo puede quedarse repitiendo el mismo texto hasta agotar el límite de tokens; el autor sugiere `repetition_penalty=1.15` como mitigación.
+- Modo de pensamiento obligatorio a desactivar: la inferencia debe ir con `enable_thinking=False` (valor por defecto del chat template); mantenerlo activo degrada la tarea.
+- Prompt fijo: la instrucción debe ser siempre «Sayfayı markdown olarak yaz.»; el modelo no está entrenado para tolerar otras instrucciones.
+- Inferencia greedy recomendada (`temperature=0`) y ampliación a 8.000 tokens nuevos para páginas densas.
+- El benchmark está construido por el mismo equipo que el modelo: aunque se verificó que no hubiera solapamiento con el conjunto de entrenamiento y se publicaron las salidas crudas de los 18 modelos, existe un sesgo de evaluación favorable al autor.
+- Las páginas del benchmark se eligieron porque los modelos fallan con ellas; las puntuaciones no son la precisión esperada en un documento medio.
+- El idioma principal es turco; con inglés el rendimiento no está cuantificado en la información disponible. Los idiomas distintos de tr y en no están soportados.
+- La transcripción es literal: errores ortográficos en manuscritos y marcas de agua se reproducen; no se corrige ni interpreta.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B tiene su propia licencia que debe revisarse en origen antes de redistribuir.
+- No se ha comunicado el uso de datos con derechos de autor o personales en el corpus de entrenamiento ni su calendario de retención; para producción en sectores regulados conviene evaluar este punto.
+- No se documentan capacidades de agente, tool calling o razonamiento multi-paso; no debe esperarse comportamiento conversacional fuera de la tarea OCR.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/moganai/MoganOCR-TR
+- Hugging Face: https://huggingface.co/moganai/MoganOCR-TR
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Página del modelo en el sitio del autor: https://moganai.com/en/models/moganocr-tr
 - Benchmark TurkishOCR-Bench (Space): https://huggingface.co/spaces/moganai/TurkishOCR-Bench
-- Apoyo al autor: https://buymeacoffee.com/moganai
-- Cita: Tasdemir, A., Yilmaz, F., Gozay, M. F. (2026). *MoganOCR-TR and TurkishOCR-Bench: A Vision-Language OCR Model and Page-Level Evaluation Set for Turkish Document Parsing*.
+- Cita bibliográfica: A. Tasdemir, F. Yilmaz, M. F. Gozay, «MoganOCR-TR and TurkishOCR-Bench: A Vision-Language OCR Model and Page-Level Evaluation Set for Turkish Document Parsing», 2026.

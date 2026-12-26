@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Ferdowsi-4b-v1 es un modelo de lenguaje bilingue (persa/farsi e ingles) desarrollado por ClueyLabs, publicado como vista previa de investigacion ("research-preview"). Esta ficha corresponde a la version cuantizada en formato GGUF realizada por mradermacher a partir del modelo base `ClueyLabs/ferdowsi-4b-v1`. El modelo cuenta con aproximadamente 4.330 millones de parametros y esta orientado a tareas conversacionales con soporte de tool calling y modo de razonamiento con etiquetas think.
+Ferdowsi-4b-v1 es un modelo de lenguaje bilingue (persa/farsi e ingles) de 4.300 millones de parametros desarrollado por ClueyLabs, distribuido en esta ficha como cuantizaciones GGUF estaticas por mradermacher. Segun los metadatos del repositorio, se construye sobre la arquitectura Qwen3.5 y esta orientado a tareas conversacionales, tool calling y razonamiento con etiquetas think, lo que lo sitúa como un modelo pequeno de proposito general para entornos de investigacion y despliegue local.
 
-La relevancia de este modelo radica en su enfoque especifico en persa, un idioma con relativamente poca representacion en modelos open source de tamano medio, combinado con capacidades de llamada a herramientas y razonamiento. La disponibilidad de cuantizaciones GGUF desde Q2_K hasta f16, junto con un proyector multimodal (mmproj), facilita su despliegue en entornos con recursos limitados mediante llama.cpp u Ollama.
+El modelo base es ClueyLabs/ferdowsi-4b-v1, con licencia Apache 2.0, y esta etiquetado como research-preview. Su relevancia actual radica en cubrir el nicho de modelos abiertos con buen soporte de persa, un idioma con menos oferta de modelos de calidad que el ingles, manteniendo un tamano de ~4B parametros que permite inferencia en GPU de consumo.
 
-La licencia Apache 2.0 permite uso comercial y modificacion sin restricciones significativas, lo que lo hace atractivo para integracion en productos. Los tags del repositorio indican compatibilidad con vLLM y endpoints compatibles con la API de transformers.
+Esta ficha documenta el empaquetado GGUF (41,3 GB de repo, con 13 variantes de cuantizacion de entre 2,1 GB y 8,8 GB), pensado para su uso con llama.cpp, Ollama y frameworks compatibles con GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basada en Qwen 3.5, segun tags del repositorio); detalles internos no disponibles |
-| Parametros totales | 4.326.350.848 (aprox. 4,33 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; proyector multimodal mmproj-Q8_0 y mmproj-f16 |
-| Idiomas soportados | Persa (fa) e ingles (en) |
+| Arquitectura | Inferida de Qwen3.5 (transformer denso) |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, y variantes mmproj (Q8_0, f16) |
+| Idiomas soportados | Persa (fa), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizacion del base en safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base pertenece a la familia Qwen 3.5, segun los tags del repositorio, y sigue una arquitectura transformer con aproximadamente 4.330 millones de parametros. El modelo es bilingue (persa e ingles) y esta disenado para tareas conversacionales con soporte de tool calling y modo de razonamiento con etiquetas think. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La model card del repositorio GGUF no detalla la arquitectura mas alla de la etiqueta qwen3.5 y la referencia al modelo base ClueyLabs/ferdowsi-4b-v1. Los metadatos indican un backbone transformer denso de 4.326.350.848 parametros, con libreria de origen transformers y formato safetensors antes de la cuantizacion. No se dispone de informacion sobre tamano del dataset, numero de tokens de entrenamiento, composicion de datos ni fases de RLHF/DPO.
 
-La version aqui descrita es una cuantizacion estatica generada por mradermacher con `quantize_version: 2` y `output_tensor_quantised: 1`, convertida desde el formato Hugging Face (`convert_type: hf`). Se incluyen proyectores multimodales (mmproj) en Q8_0 y f16, lo que sugiere capacidades de vision en el modelo base, aunque no se detallan en la model card. No hay cuantizaciones ponderadas con imatrix disponibles en el momento de la publicacion.
+La cuantizacion la realiza mradermacher mediante su pipeline estandar (quantize_version 2, convert_type hf, con `output_tensor_quantised`), generando cuantizaciones estaticas para uso en llama.cpp. Se ofrecen tambien cuantizaciones ponderadas/imatrix en el repositorio mradermacher/ferdowsi-4b-v1-i1-GGUF. La presencia de ficheros mmproj sugiere la posible existencia de un componente multimodal en el modelo base, aunque no se detalla en la model card.
 
 ## Capacidades
 
 - Generacion de texto conversacional en persa e ingles.
-- Modo de razonamiento con etiquetas think (thinking mode).
-- Soporte de tool calling / function calling, segun los tags del repositorio.
-- Capacidades multimodales indicadas por la presencia de proyectores mmproj (vision), aunque no se detallan en la model card.
-- Razonamiento multi-paso y uso en agentes, implicito por el soporte de tool calling y thinking.
-- Capacidades de codigo y matematicas: no confirmadas explicitamente en la informacion disponible.
-- Compatibilidad con vLLM y endpoints compatibles con la API de transformers.
+- Razonamiento con modo think (etiquetado en el repositorio como "thinking").
+- Tool calling / function calling, explicitamente etiquetado.
+- Uso como modelo base para agentes y razonamiento multi-paso.
+- Capacidades multilingues limitadas al par fa/en.
+- Compatible con endpoints y librerias del ecosistema HF (transformers, vllm, GGUF).
 
 ## Casos de uso
 
-- Atencion al cliente en persa: el modelo puede gestionar conversaciones multi-turno en persa e ingles gracias a su entrenamiento bilingue, siendo adecuado para empresas que atienden a usuarios iranies o de habla persa.
-- Asistentes con llamada a herramientas: integracion en agentes que necesitan invocar APIs externas (calendarios, busquedas, bases de datos) mediante el soporte de tool calling.
-- Razonamiento asistido con modo thinking: tareas que requieren descomposicion en pasos intermedios, como analisis de documentos o resolucion de problemas estructurados, aprovechando las etiquetas think.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_S (2,7 GB) y Q4_K_M (2,9 GB) permiten ejecutar el modelo en GPUs de consumo como RTX 3060 o superiores mediante llama.cpp u Ollama.
-- Traduccion y generacion bilingue persa-ingles: generacion de contenido, resumenes o traducciones entre ambos idiomas.
-- Procesamiento de imagenes con el proyector multimodal: tareas de descripcion o analisis de imagenes combinadas con texto, usando los archivos mmproj incluidos.
-- Prototipado de investigacion en NLP persa: al ser un research-preview con licencia Apache 2.0, es util para experimentacion academica en modelos de tamano medio para persa.
+- Atencion al cliente en persa: el modelo puede gestionar conversaciones multi-turno en persa con capacidad de tool calling para consultar sistemas internos, aprovechando su tamano reducido para despliegue local o en GPUs economicas.
+- Generacion de codigo con razonamiento: el etiquetado "thinking" permite usarlo para tareas de programacion medianas donde se requiere trazar el razonamiento antes de responder, integrable en pipelines de CI/CD.
+- Asistentes para comunidades iranies: chatbots y herramientas de soporte en persa para sitios que operan en farsi, con licencia Apache 2.0 que permite uso comercial.
+- Investigacion en NLP bilingue fa/en: evaluacion y fine-tuning de modelos abiertos que cubren persa con un tamano manejable para experimentos academicos.
+- Despliegue en dispositivos edge: las variantes Q4_K_S (2,7 GB) y Q3_K_M (2,5 GB) permiten inferencia en portatiles con CPU y GPUs de gama media-baja.
+- Agentes con function calling en produccion: el soporte explicitado de tool calling permite integrarlo en flujos con herramientas externas, con contexto conversacional segun la ventana (no disponible).
+- Analisis de documentos y resumen bilingue: generacion de resumenes y extraccion de informacion en persa e ingles usando la variante Q8_0 o f16 para calidad maxima.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2,1 GB (Q2_K) y 4,7 GB (Q8_0) para los pesos; el f16 ocupa 8,8 GB. Anadir aproximadamente 0,5-0,8 GB si se usa el proyector multimodal.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor velocidad. En entornos de servidor, A100 o H100 no son necesarias dado el tamano del modelo.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas con 4 GB o mas de VRAM usando cuantizaciones Q4_K_S o Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (segun tags), y cualquier runtime compatible con GGUF. El modelo base en safetensors puede servirse con transformers o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~2,1 GB, Q4_K_M ~2,9 GB, Q6_K ~3,7 GB, Q8_0 ~4,7 GB, f16 ~8,8 GB (mas overhead de contexto).
+- GPU recomendadas: NVIDIA RTX 4090/3090 para cuantizaciones altas; A100/H100 sobredimensionadas para 4B, utiles si se requiere baja latencia con batching alto.
+- Cabe en GPUs de consumo: si; en RTX 3060 12 GB, RTX 4070 12 GB o incluso RTX 4060 8 GB con Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, frameworks compatibles con GGUF; el base en safetensors admite vLLM y transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Ferdowsi-4b-v1 (este) | 4,33B | No disponible | fa, en | Apache 2.0 | GGUF, safetensors |
-| Qwen 3.5 (familia base) | Variable (segun variante) | No disponible | Multiples | Apache 2.0 (segun variante) | Safetensors, GGUF |
-| Modelos persa open source de ~4B | No disponible | No disponible | fa, en | Variable | Variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad GGUF |
+|---|---|---|---|---|
+| ferdowsi-4b-v1 (este) | ~4,3B | No disponible | Apache 2.0 | Si |
+| Qwen3.5-4B (base arquitectural) | ~4B | No disponible | No disponible | No disponible |
+| Modelos persas alternativos (no especificados) | - | - | - | No disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa detallada con alternativas concretas de la misma categoria.
+No se dispone de informacion suficiente para comparar benchmarks o rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como "research-preview": puede no estar maduro para produccion sin evaluacion adicional.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado principalmente en persa e ingles, puede tener sesgos culturales y linguisticos derivados de esos datos.
-- Riesgo de alucinacion: presente como en cualquier modelo de 4B; no se han publicado evaluaciones de fidelidad.
-- Limitaciones de idioma: solo persa e ingles; otros idiomas pueden degradar el rendimiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento.
-- Cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso general.
-- No hay cuantizaciones imatrix/ponderadas disponibles, lo que puede afectar la calidad en cuantizaciones bajas.
-- El modo thinking con etiquetas think puede aumentar la latencia y el consumo de tokens.
+- Modelo etiquetado como research-preview: no destinado a produccion sin validacion previa.
+- Sesgos: no documentados; se recomienda evaluar sesgos en persa y en contextos sociopoliticos iranies.
+- Riesgo de alucinacion inherente a modelos de ~4B; su uso en contextos factuales requiere RAG o verificacion externa.
+- Cobertura de idiomas limitada a persa e ingles: no esperar buen rendimiento en arabe, kurdo u otras lenguas regionales.
+- Ventana de contexto no documentada: no asumir ventanas largas sin verificar en el modelo base.
+- Componente mmproj presente pero sin documentar en la model card: no asumir capacidades multimodales sin confirmacion.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener terminos adicionales no incluidos en esta ficha.
+- Las cuantizaciones bajas (Q2_K, Q3_K_M) degradan calidad; usar Q4_K_M o superiores para tareas sensibles.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/ferdowsi-4b-v1-GGUF
 - Modelo base: https://huggingface.co/ClueyLabs/ferdowsi-4b-v1
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ferdowsi-4b-v1-GGUF
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones ponderadas/i-matriz: https://huggingface.co/mradermacher/ferdowsi-4b-v1-i1-GGUF
+- Pagina de resumen del modelo GGUF: https://hf.tst.eu/model#ferdowsi-4b-v1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

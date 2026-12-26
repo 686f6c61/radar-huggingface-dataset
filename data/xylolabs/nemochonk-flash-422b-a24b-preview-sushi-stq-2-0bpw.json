@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw",
   "created_at": "2026-12-19T03:14:43.000Z",
-  "updated_at": "2026-12-24T09:25:53.000Z",
+  "updated_at": "2026-12-26T04:14:55.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 4783,
+  "downloads_30d": 5343,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

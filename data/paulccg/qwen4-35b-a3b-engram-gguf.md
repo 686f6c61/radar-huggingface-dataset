@@ -1,105 +1,96 @@
 # paulccg/Qwen4-35B-A3B-Engram-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-Engram-GGUF es una cuantizacion GGUF para llama.cpp del modelo Qwen4-35B-A3B, un modelo de lenguaje de arquitectura MoE (mixture of experts) con aproximadamente 56.376 millones de parametros totales segun los metadatos del Hub. El autor, paulccg, parte de las cuantizaciones UD de Unsloth y sustituye la tabla de busqueda ("Engram", un mecanismo de ngramas que actua como memoria de consulta) por variantes mas pequenas: IQ2_XXS con tabla PTQ1_0 o Q3_K_XL con tabla Q2_0 o PTQ1_0. El objetivo es reducir el peso en disco y el uso de RAM en CPU: el par mas pequeno ocupa 15.23 GiB frente a los 21.79 GiB del par original de Unsloth.
 
-Qwen4-35B-A3B-Engram-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B publicada por el usuario paulccg, centrada en reducir el tamano de la tabla de n-gramas (engram) que acompana a los pesos del transformer. El modelo base, Qwen4-35B-A3B, es un modelo MoE de Qwen con 35.000 millones de parametros totales y 3.000 millones activos por token, y este repositorio ofrece dos alternativas de tabla compacta (Q2_0 y PTQ1_0) frente a la tabla original de Unsloth (IQ4_NL), manteniendo identico el primer fichero de pesos.
+La relevancia practica es la inversion de contexto: el autor afirma que una conversacion corta alcanzo un pico de 11.45 GiB de RAM en una CPU Linux, ejecutando llama.cpp con `-ngl 0` (sin GPU). El coste medido es una subida de perplejidad del 2.31 % (IQ2) y del 2.17 % (Q3) sobre una muestra de 16 pasajes de WikiText-2.
 
-La aportacion principal no es un nuevo modelo sino una optimizacion de almacenamiento e inferencia en CPU: el primer shard UD-Q3_K_XL se mantiene sin cambios y la segunda parte (la tabla de lookup del mecanismo engram) pasa de 10,73 GiB a 5,36 GiB (Q2_0) o 4,17 GiB (PTQ1_0), reduciendo la descarga total de 28,76 GiB a 23,40 GiB o 22,20 GiB respectivamente. El coste medido es un aumento moderado de perplejidad (de 7,268 a 7,402 y 7,426) sobre una muestra de 16 pasajes de WikiText-2.
-
-Es relevante para desarrolladores que quieran ejecutar un MoE de 35B en CPU con llama.cpp y memoria limitada, ya que documenta de forma reproducible el protocolo de conversion, la verificacion de decodificacion y las estimaciones de memoria para contextos de 2K a 256K.
+El repositorio tiene 826 descargas y 0 likes, con licencia Apache 2.0. El modelo base Qwen4-35B-A3B, su autor Qwen, y sus especificaciones de arquitectura, contexto o entrenamiento no estan documentados en la informacion disponible. Este paquete debe considerarse una reempaquetado de cuantizacion experimental, no una release oficial de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con mecanismo engram (tabla de n-gramas) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B segun el nombre del modelo base |
-| Parametros activos | 3B (A3B, segun el nombre del modelo base) |
-| Longitud de contexto | Hasta 256K estimado en planes de asignacion; probado en chat con 2K |
-| Tipos de cuantizacion | UD-Q3_K_XL (primer fichero), tablas Q2_0 y PTQ1_0; referencia IQ4_NL |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (mixture of experts), segun los tags `qwen4_moe`; detalles internos no disponibles |
+| Parametros totales | 56.376.690.560 (56,38 B, metadatos del Hub) |
+| Parametros activos | 3 B (segun la denominacion "A3B" del modelo base; no confirmado en la model card) |
+| Longitud de contexto | No disponible (los ejemplos de ejecucion usan `-c 2048`) |
+| Tipos de cuantizacion | GGUF UD-IQ2_XXS y UD-Q3_K_XL; tablas Engram PTQ1_0, Q2_0 e IQ4_NL; tag `ternary` |
+| Idiomas soportados | No disponibles (las pruebas del autor son solo en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), pares de dos ficheros numerados |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE de Qwen con 56,38 B de parametros totales (segun los metadatos del Hub) y prefijo "A3B", que convencionalmente indica unos 3 B de parametros activos por token. Los tags del repo confirman `qwen4`, `qwen4_moe` y `engram`. No hay informacion disponible sobre el numero de capas, dimensiones, estrategia de atencion, datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF, DPO o un modo de razonamiento.
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos. Este repositorio anade un mecanismo engram: una tabla de lookup de n-gramas con 160.003.584 filas de 128 valores cada una, que se almacena separada de los pesos del transformer. Unsloth separo esa tabla del resto de pesos en su conversion GGUF original; paulccg parte de la tabla en BF16 de Unsloth y la recodifica en dos formatos mas compactos (Q2_0 y PTQ1_0) ajustando escalas para minimizar el error cuadratico de reconstruccion antes de redondear a FP16, usando los formatos estandar de llama.cpp.
-
-No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO, ya que la model card solo documenta el proceso de conversion y cuantizacion. Cada bloque fue decodificado durante la conversion y un decodificador independiente verifico 39.064 filas muestreadas. El primer fichero de pesos (UD-Q3_K_XL) es identico en las tres variantes; solo cambia la tabla engram.
+El termino "Engram" en el nombre se refiere a un componente de busqueda en forma de tabla de ngramas que acompana al transformador, almacenado como segundo fichero GGUF. En las cuantizaciones de Unsloth esa tabla pesa 10.73 GiB (IQ4_NL); paulccg la sustituye por tablas ternarias o Q2_0 de 4.17 GiB o 5.36 GiB. Ambas se cargan juntas en llama.cpp stock: abriendo el primer fichero numerado, o pasando `--ple` cuando la tabla va en un fichero aparte. El paquete usa `imatrix` para cuantizar y soporta `--lazy-mode auto` y `--fit off` en llama.cpp b13638. La cuantizacion se evalua midiendo perplejidad y primeras elecciones correctas sobre WikiText-2, no sobre chat ni codigo.
 
 ## Capacidades
-
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Razonamiento y aritmetica basica: en la prueba de chat de 2K de contexto, ambas variantes respondieron correctamente una comprobacion aritmetica.
-- Ejecucion en CPU con llama.cpp (probado en Linux x86-64, llama.cpp b13638, cuatro hilos, cache F16).
-- Carga perezosa de filas de la tabla engram mediante `--lazy-mode auto` y `--ple` para PTQ1_0.
-- Soporte de contextos largos estimado hasta 256K (planes de asignacion para caches F16, Q8_0 y Q4_0), aunque no verificado en calidad.
-- Capacidades de vision no verificadas con estos ficheros; existe un proyector de vision separado (Qwen4-35B-A3B-mmproj-GGUF, 469 MiB).
-- Soporte de tool calling, agentes y multilingue: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (tag `conversational`) y completacion de texto.
+- Razonamiento, codigo, matematicas y capacidades multilingues: no verificadas ni documentadas en la model card, solo inferidas de la familia Qwen4.
+- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible.
+- Modo thinking con etiquetas think: no disponible.
+- Componente Engram de recuperacion de ngramas mediante tabla de busqueda externa; el autor reporta un WinoGrande de 910 con PTQ1_0 y UD-IQ2_XXS, pero el texto de la model card esta truncado y no se detalla la metrica completa.
+- Ejecucion en CPU sin GPU (uso previsto segun las pruebas del autor).
 
 ## Casos de uso
-
-- Inferencia local en CPU de un MoE de 35B: el modelo permite ejecutar Qwen4-35B-A3B en equipos sin GPU gracias a la cuantizacion UD-Q3_K_XL y a las tablas engram reducidas, con un pico de memoria de proceso de unos 18,4 GiB en contexto de 2K.
-- Despliegue con presupuesto de disco ajustado: la variante PTQ1_0 reduce la descarga a 22,20 GiB frente a 28,76 GiB de la tabla original, util en entornos con almacenamiento limitado o descargas lentas.
-- Reutilizacion de descargas existentes: si ya se dispone del primer shard UD-Q3_K_XL de Unsloth, solo hay que descargar la tabla de 4,17 GiB (PTQ1_0) y cargarla con `--ple`, evitando repetir la descarga completa.
-- Experimentacion con mecanismos engram: el repositorio documenta el protocolo de conversion, el codigo de reconstruccion y la verificacion, lo que sirve como base reproducible para investigar tablas de n-gramas en modelos MoE.
-- Evaluacion de compromiso calidad-tamano: los datos de perplejidad (7,268 frente a 7,402 y 7,426) permiten decidir entre la tabla original y las compactas segun la tolerancia a perdida de calidad.
-- Chat conversacional de contexto corto en entornos de desarrollo: las pruebas de chat con 2K de contexto y la configuracion de llama-cli documentada facilitan la integracion en prototipos locales.
-- Planificacion de memoria para contextos largos: los 36 planes de asignacion para 2K-256K con caches F16, Q8_0 y Q4_0 permiten dimensionar RAM antes de desplegar.
+- Inferencia local en CPU sin GPU: el par UD-IQ2_XXS + PTQ1_0 ocupa 15.23 GiB en disco y el autor reporta 11.45 GiB de RAM en una conversacion corta con llama.cpp, lo que permite ejecutar un MoE de 56 B en equipos con 16-24 GiB de RAM.
+- Prototipado de cuantizaciones y tablas Engram: el repositorio publica CSV de predicciones, sumarios JSON, checksums SHA-256 y comandos de reevaluacion, utiles para investigar el efecto de tablas ternarias frente a IQ4_NL.
+- Sustitucion incremental sobre el par de Unsloth: si ya se dispone del primer shard UD-IQ2_XXS o UD-Q3_K_XL de Unsloth, se puede descargar solo la tabla PTQ1_0 (4.17 GiB) y ahorrar entre 4 y 6 GiB sin cambiar el resto del peso.
+- Despliegue en entornos con almacenamiento restringido: la combinacion Q3_K_XL + PTQ1_0 reduce el paquete de 28.76 GiB a 22.20 GiB manteniendo el shard de mayor precision.
+- Servicios de texto de bajo coste en CPU con llama.cpp y modo offline (`--offline`), usando las opciones `-fa on -b 512 -ub 128` documentadas por el autor.
+- Auditoria de calidad de cuantizaciones en CI: los scripts del repositorio `which-gguf` permiten automatizar comparaciones de perplejidad y KL medio sobre un subconjunto fijo de WikiText-2.
 
 ## Benchmarks y rendimiento
+El autor no publica benchmarks tipo MMLU, HumanEval o GSM8K; solo mediciones de perplejidad y precision de siguiente token sobre 16 pasajes de WikiText-2 raw (512 tokens por pasaje, 256 puntuados, 4.096 predicciones).
 
-Evaluacion sobre 16 pasajes del split de test raw de WikiText-2, 512 tokens por pasaje, puntuando los ultimos 256 tokens:
+| Primer fichero | Tabla | Perplejidad | Primeras correctas | Cambios vs original | KL medio (nats) |
+|---|---:|---:|---:|---:|---:|
+| IQ2 | IQ4_NL | 7.037 | 2.320 / 4.096 | 0 | 0 |
+| IQ2 | PTQ1_0 | 7.200 | 2.293 / 4.096 | 378 | 0.0594 |
+| Q3 | IQ4_NL | 7.268 | 2.303 / 4.096 | 0 | 0 |
+| Q3 | Q2_0 | 7.402 | 2.314 / 4.096 | 398 | 0.0677 |
+| Q3 | PTQ1_0 | 7.426 | 2.293 / 4.096 | 445 | 0.0799 |
 
-| Tabla | Perplejidad (menor es mejor) | Primeras opciones correctas | Cambios vs original | KL media en nats (menor es mejor) |
-|---|---:|---:|---:|---:|
-| IQ4_NL (original) | 7,268 | 2.303 / 4.096 | 0 | 0 |
-| Q2_0 | 7,402 | 2.314 / 4.096 | 398 | 0,0677 |
-| PTQ1_0 | 7,426 | 2.293 / 4.096 | 445 | 0,0799 |
-
-Q2_0 acerto 11 primeras opciones mas que la original pero asigno menos probabilidad global a los tokens verdaderos; ambas tablas reducidas empeoraron la perdida de prediccion en 12 de 16 pasajes. El autor advierte que estas muestras cortas en ingles dicen poco sobre codigo, chat, razonamiento o prompts largos. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+Cambiar la tabla costo 27 aciertos en IQ2 y 10 en Q3, con subidas de perplejidad del 2,31 % y del 2,17 %. El autor advierte que la muestra es pequena y solo en ingles, y que no sirve para predecir rendimiento en chat, codigo o prompts largos. El resultado en WinoGrande se cita como 910 con PTQ1_0 y UD-IQ2_XXS, pero la model card esta truncada y no se indica la comparativa completa.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no verificada en GPU; el autor indica explicitamente que no ha probado uso en GPU con estos ficheros.
-- Memoria de proceso en CPU: pico de 18,42 GiB con Q2_0 y 18,45 GiB con PTQ1_0 en una prueba de chat de 2K de contexto con carga perezosa automatica.
-- Almacenamiento: 23,40 GiB en disco con Q2_0 y 22,20 GiB con PTQ1_0 (frente a 28,76 GiB con la tabla original IQ4_NL).
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no verificado.
-- Opciones de despliegue: llama.cpp b13638 (probado); otros motores de inferencia no verificados. Comandos documentados con `--lazy-mode auto --no-repack --fit off -ngl 0 -fa on -c 2048 -t 4 -tb 4 -b 512 -ub 128` y `--ple` para PTQ1_0.
-- Latencia y throughput: no disponibles.
-- Planes de asignacion de memoria: 36 estimaciones para contextos de 2K a 256K con caches F16, Q8_0 y Q4_0.
+- RAM/VRAM estimada: el autor reporta 11.45 GiB de pico en una conversacion corta con UD-IQ2_XXS + PTQ1_0 en CPU Linux; en disco, 15.23 GiB para ese par, 22.20 GiB para Q3_K_XL + PTQ1_0 y 23.40 GiB para Q3_K_XL + Q2_0.
+- GPU recomendadas: no disponibles. Las pruebas se hicieron con `-ngl 0`, es decir, sin descargar capas en GPU.
+- Compatibilidad con GPU consumer: no confirmada; solo hay evidencia de ejecucion en CPU.
+- Opciones de despliegue: llama.cpp b13638 (probado), via `llama-cli` con `-hf` o descarga con la CLI de Hugging Face. vLLM, Ollama y TGI no aparecen documentados.
+- Latencia y throughput: no disponibles; los comandos de referencia usan `-t 4 -tb 4 -b 512 -ub 128 -fa on`.
+- Requiere cargar dos ficheros coordinados; la disposicion de la tabla aparte necesita `--ple`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (WikiText-2, misma prueba) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| paulccg/Qwen4-35B-A3B-Engram-GGUF (Q2_0) | 35B totales / 3B activos | hasta 256K estimado | 7,402 | Apache 2.0 | GGUF en Hugging Face |
-| paulccg/Qwen4-35B-A3B-Engram-GGUF (PTQ1_0) | 35B totales / 3B activos | hasta 256K estimado | 7,426 | Apache 2.0 | GGUF en Hugging Face |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-Q3_K_XL, IQ4_NL) | 35B totales / 3B activos | no disponible | 7,268 | Apache 2.0 | GGUF en Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| paulccg/Qwen4-35B-A3B-Engram-GGUF | 56,38 B totales (MoE) | no disponible | Perplejidad 7.200 (IQ2+PTQ1_0) | Apache 2.0 | GGUF en Hugging Face, 826 descargas |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,38 B totales (MoE) | no disponible | Perplejidad 7.037 (IQ2+IQ4_NL) | Apache 2.0 (base) | GGUF en Hugging Face, pares de 21.79 GiB y 28.76 GiB |
+| Qwen/Qwen4-35B-A3B (base oficial) | 56,38 B totales (MoE) | no disponible | no disponible | Apache 2.0 | Safetensors en Hugging Face |
 
-Las tres variantes comparten el mismo primer fichero de pesos y solo difieren en la tabla engram; la comparativa con otros modelos de la misma categoria (MoE de ~35B) no esta disponible en la informacion proporcionada.
+No se dispone de informacion de otras alternativas de la misma categoria (mismo tamano o misma tarea) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La evaluacion de calidad se limita a 16 pasajes cortos en ingles de WikiText-2; no hay datos sobre codigo, chat, razonamiento ni prompts largos.
-- Ambas tablas reducidas empeoran la perplejidad respecto a la original (7,402 y 7,426 frente a 7,268) y empeoran la perdida de prediccion en 12 de 16 pasajes.
-- El ahorro en disco no se traduce directamente en ahorro de RAM: con carga perezosa, el pico de memoria fue practicamente identico (18,42 frente a 18,45 GiB).
-- No se ha verificado el uso en GPU, otros motores de inferencia, vision ni calidad en contexto largo con estos ficheros.
-- El modelo se publica con 0 descargas y 0 likes en el momento de la consulta; es una conversion independiente sin validacion de la comunidad.
-- Los idiomas soportados no estan disponibles en los metadatos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el fichero NOTICE y las condiciones del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- La cuantizacion degrada la salida: la tabla PTQ1_0 reduce los aciertos de primer token en 27 de 4.096 predicciones frente a la tabla IQ4_NL, y la perplejidad sube entre un 2,17 % y un 2,31 % en la prueba del autor.
+- Las mediciones son sobre 16 pasajes de WikiText-2 en ingles, con `-c 2048` de contexto; no hay evidencia sobre prompts largos, chat, codigo o multilingue.
+- La model card esta truncada: faltan detalles de arquitectura, entrenamiento, idiomas y evaluacion, por lo que no se puede confirmar el rendimiento real del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el uso en produccion requiere pruebas propias.
+- Sesgos conocidos: no documentados.
+- Restricciones de licencia: Apache 2.0 en el paquete; el modelo base tambien figura como Apache 2.0, pero conviene verificar los terminos completos del repositorio de Qwen.
+- Dependencia operativa: requiere llama.cpp b13638 o superior, la opcion `--ple` para tablas aparte y mantener juntos los dos ficheros; usar un solo shard rompe la carga.
+- El componente Engram anade 4-5 GiB de RAM adicional a la tabla, por lo que el consumo real de memoria supera al de un MoE convencional del mismo tamano de transformador.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/paulccg/Qwen4-35B-A3B-Engram-GGUF
+- Modelo en Hugging Face: https://huggingface.co/paulccg/Qwen4-35B-A3B-Engram-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Conversion GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Selector de ficheros: https://paul-cch.github.io/which-gguf/qwen4-engram/
-- Comparativa de ocho descargas de Qwen4: https://paul-cch.github.io/which-gguf/qwen4-gguf-sizes/
-- Codigo de conversion y evaluacion: https://github.com/paul-cch/which-gguf/tree/main/tools/engram
-- Space Which GGUF?: https://huggingface.co/spaces/paulccg/which-gguf
-- Proyector de vision: https://huggingface.co/paulccg/Qwen4-35B-A3B-mmproj-GGUF
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Cuantizaciones de referencia (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Selector de ficheros y comandos: https://paul-cch.github.io/which-gguf/qwen4-engram/
+- Repositorio de evaluacion: https://github.com/paul-cch/which-gguf
 - Release de llama.cpp b13638: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
+- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Resultados IQ2: ./iq2-predictions.csv | ./iq2.json
+- Resultados Q3: ./predictions.csv | ./results.json
+- Checksums: ./SHA256SUMS

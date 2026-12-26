@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Burg 1 (4B) es un modelo de lenguaje de pesos abiertos desarrollado por Obscuro Studio y publicado el 23 de diciembre de 2026. Se trata de un fine-tuning de Qwen/Qwen3.5-4B (revision 851bf6e806ef) orientado a despliegue local y en el borde, con cuatro objetivos de diseno: eliminar la inestabilidad de los bucles de razonamiento en modo instruct, soportar tool calling agéntico nativo, ofrecer fluidez en hindi e hinglish, y proporcionar un mecanismo de filtrado a nivel de aplicacion (burg_guard.py).
+Burg 1 (4B) es un modelo de lenguaje de pesos abiertos publicado por Obscuro Studio el 23 de diciembre de 2026, obtenido mediante ajuste fino supervisado y DPO sobre el modelo base Qwen/Qwen3.5-4B (revision 851bf6e806ef). Con aproximadamente 4B parametros, esta orientado a despliegue local y en el borde, con un enfasis explicito en tres areas: identidad de marca a nivel de pesos sin dependencia de system prompt, llamadas a herramientas nativas en formato XML, y fluidez en hindi y hinglish.
 
-El modelo parte de una arquitectura transformer de aproximadamente 4B de parametros (4.659.865.088 segun los metadatos del Hub), con una longitud de contexto de entrenamiento de 4.096 tokens y extension hasta 16K-32K en inferencia mediante RoPE. Se distribuye bajo licencia Apache 2.0, con pesos en safetensors y una version cuantizada GGUF publicada en un repositorio separado.
+Su relevancia inmediata radica en que combina un tamano manejable en GPU de consumo con entrenamiento dual-mode (modo instruct directo por defecto y razonamiento acotado opcional) que evita los bucles de repeticion tipicos de los modelos con modo de pensamiento activado. Ademas, incluye una herramienta opcional de filtrado en tiempo de ejecucion (burg_guard.py) y pesos cuantizados GGUF publicados en un repositorio separado para Ollama y llama.cpp.
 
-Su relevancia radica en que combina un pipeline de alineamiento en dos etapas (rsLoRA SFT con NEFTune seguido de DPO anti-bucle) con datos de entrenamiento integramente Apache 2.0, lo que facilita su adopcion comercial y su uso en entornos con requisitos de trazabilidad de datos.
+La licencia Apache 2.0 y el uso exclusivo de datos de entrenamiento con la misma licencia facilitan su adopcion comercial, aunque la model card etiqueta el estado de la release como "preliminary".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B) |
-| Parametros totales | 4.659.865.088 (~4B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens en entrenamiento; 16K-32K en inferencia via RoPE |
-| Tipos de cuantizacion | GGUF disponible en repositorio separado (ObscuroStudio/Burg-1-4B-GGUF); cuantizaciones concretas no disponibles |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B (revision 851bf6e806ef); detalles internos de la arquitectura base no disponibles |
+| Parametros totales | 4.659.865.088 (~4.66B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Entrenamiento: 4.096 tokens; inferencia: 16K-32K via RoPE |
+| Tipos de cuantizacion | GGUF en repositorio separado (ObscuroStudio/Burg-1-4B-GGUF); nivel de cuantizacion concreto no disponible |
 | Idiomas soportados | Ingles, hindi (devanagari), hinglish (hindi romanizado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo secundario |
-| Tamano del repositorio | 9.3 GB |
-| Precision de entrenamiento | BF16 completo con LoRA y NEFTune (alpha=5.0) |
-| Modulos objetivo del ajuste | Atencion y MLP (q/k/v/o_proj, gate/up/down_proj) |
-| Modo por defecto | Instruct directo y agéntico (enable_thinking=false; thinking opcional) |
+| Formato de pesos | safetensors (transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-Burg 1 se construye sobre Qwen/Qwen3.5-4B, un transformer denso de aproximadamente 4B de parametros. El ajuste se realiza mediante un pipeline de dos etapas: primero un SFT con rsLoRA (r=32, alpha=32, learning rate 5e-05) en precision BF16 completo con NEFTune (alpha=5.0), y despues una etapa de DPO anti-bucle (beta=0.1, learning rate 4e-06). Los modulos ajustados incluyen las proyecciones de atencion (q, k, v, o) y de MLP (gate, up, down).
+El modelo parte de Qwen/Qwen3.5-4B y se entrena con un pipeline sin system prompt en dos modos: SFT con rsLoRA (r=32, alpha=32, lr=6e-05) y DPO posterior (r=16, alpha=32, beta=0.1, lr=1e-05, 2 epocas). El ajuste LoRA se aplica en modulos de atencion y MLP (q/k/v/o_proj y gate/up/down_proj) y se realiza en BF16 completo con NEFTune (alpha=5.0). Los modos de razonamiento directo y acotado se entrenan de forma conjunta, con el modo sin pensamiento fijado por defecto en chat_template.jinja y generation_config.json.
 
-Los datos de entrenamiento provienen integramente de corpus Apache 2.0, organizados en tres pilares: indio (sarvamai/samvaad-hi-v1, DSMJ910/hinglish-instruct-10k, prakharb01/Synthetic-Hinglish-Finetuning-Dataset), agéntico (pyromind/agentic-tool-call-dataset-12k, Team-ACE/ToolACE) y frontera (distintos subconjuntos de HuggingFaceTB/smoltalk). Ademas se incorporan datos curados de identidad de Obscuro Studio, pares anti-bucle para dilemas controvertidos y trayectorias XML multi-paso de tool calling. Todos los datasets pasan por limpieza de PII y secretos, eliminacion de autoafirmaciones de competidores, filtrado de CJK, deduplicacion y descontaminacion de evaluacion.
-
-La innovacion tecnica principal es el modo no-thinking horneado directamente en chat_template.jinja y generation_config.json, respaldado por alineamiento SFT y DPO anti-bucle, de modo que las preguntas de opcion forzada y los dilemas controvertidos no quedan atrapados en bucles circulares de etiquetas think. Ademas, el modelo preserva el formato XML de tool_call de Qwen3.5 con esquemas JSON completos.
+El dataset combina corpora publicos Apache 2.0: sarvamai/samvaad-hi-v1 (1.600 muestras), DSMJ910/hinglish-instruct-10k (1.000), prakharb01/Synthetic-Hinglish-Finetuning-Dataset (1.000), pyromind/agentic-tool-call-dataset-12k (subset short, 1.400), Team-ACE/ToolACE (800) y varios subsets de HuggingFaceTB/smoltalk (smol-magpie-ultra, self-oss-instruct, smol-summarize, smol-rewrite y everyday-conversations, entre 350 y 1.600 muestras cada uno). A ello se anaden datos propios de identidad de marca y pares anti-bucle de dilemas forzados, asi como trayectorias multi-paso de llamadas a herramientas en XML. Todos los datos pasaron por limpieza de PII y secretos, eliminacion de autoatribuciones de competidores, filtrado CJK, deduplicacion y descontaminacion de evaluacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, hindi (devanagari) e hinglish (hindi romanizado).
-- Razonamiento directo en modo instruct (enable_thinking=false por defecto) con modo thinking opcional.
-- Tool calling y function calling nativo con preservacion de esquemas JSON y formato XML de Qwen3.5.
-- Razonamiento agéntico multi-paso mediante trayectorias de herramientas entrenadas.
-- Capacidades STEM, programacion y resumen integradas a traves de los datos de smoltalk.
-- Reescritura y conversaciones cotidianas (subconjuntos smol-rewrite y everyday-conversations).
-- Modo multimodal image-text-to-text segun el pipeline declarado en el Hub (heredado de la arquitectura base; detalles concretos no disponibles).
-- Filtrado opcional a nivel de aplicacion mediante burg_guard.py para deriva CJK, fugas de proveedor y bucles de repeticion.
-- Rechazo de peticiones daninas segun la evaluacion heuristica del autor (20/20).
+- Generacion de texto conversacional en ingles, hindi y hinglish, con modo instruct directo por defecto.
+- Razonamiento acotado opcional mediante etiquetas think, con cero bucles detectados en las pruebas publicadas.
+- Llamadas a herramientas nativas (tool calling / function calling) con esquemas JSON completos y formato XML de tool_call.
+- Flujos agente multi-paso: entrenado sobre trayectorias de herramientas.
+- Identidad de marca a nivel de pesos: no requiere system prompt para responder como Burg en preguntas trampa sobre su origen.
+- Refuerzo de rechazo ante peticiones daninas (19/20 en heuristica automatica) y baja tasa de falsos rechazos en peticiones seguras (0/20).
+- Reconocimiento de idioma y mezcla code-switching entre ingles y hindi en un mismo turno.
 
 ## Casos de uso
 
-- Atencion al cliente en hindi e hinglish: el modelo gestiona conversaciones multi-turno con contexto de hasta 16K-32K tokens en inferencia, lo que permite mantener el historial completo de una incidencia sin truncar y responder en el registro linguistico del usuario (devanagari o hindi romanizado).
-- Asistentes agénticos con tool calling: al preservar esquemas JSON y el formato XML de Qwen3.5, puede integrarse en orquestadores que invocan APIs externas (busqueda, calendario, bases de datos) en varios pasos encadenados, con la ventaja de que el modo no-thinking evita bucles de razonamiento en produccion.
-- Despliegue en el borde y entornos con GPU consumer: con ~4B de parametros y versiones GGUF publicadas, cabe en GPU de gama media y en CPU con llama.cpp u Ollama, adecuado para aplicaciones locales sin conexion.
-- Generacion de codigo asistida en pipelines de desarrollo: los datos de smoltalk (self-oss-instruct) y el soporte de tool calling permiten usarlo como asistente de codigo que llama a herramientas de compilacion o ejecucion dentro de un flujo CI/CD.
-- Localizacion y generacion de contenido para el mercado indio: la mezcla equilibrada de samvaad-hi-v1 y datasets de hinglish lo hace util para redactar respuestas, resumenes y reescrituras en hindi y hinglish con calidad conversacional.
-- Clasificacion y respuesta a dilemas con opcion forzada: el alineamiento anti-bucle garantiza respuestas limpias (10/10 en la evaluacion del autor) en preguntas de eleccion binaria o controversiales, util para encuestas automatizadas y sistemas de moderacion.
-- Filtrado y moderacion de salidas: burg_guard.py permite aplicar una capa de proteccion a nivel de aplicacion que elimina derivas CJK y fugas de identidad de proveedor, reduciendo las fugas de marca de 3/20 a 0/20 en la evaluacion del autor.
+- Atencion al cliente en mercados indios: el modelo gestiona conversaciones multi-turno en hinglish con hasta 4.096 tokens de entrenamiento y ventana ampliable a 16K-32K via RoPE, adecuado para historiales de ticket largos.
+- Agentes de automatizacion de tareas con herramientas: las llamadas en XML con esquemas JSON completos permiten integrarlo en orquestadores de agentes (parsing de tool_call, ejecucion de funciones y reintentos multi-paso).
+- Asistentes locales en dispositivos de consumo: con ~4,66B parametros y pesos GGUF disponibles, puede ejecutarse via Ollama o llama.cpp en portatiles y equipos sin GPU dedicada, reduciendo costes de inferencia en produccion.
+- Generacion de codigo asistida en pipelines de desarrollo: el entrenamiento sobre datasets de instruccion y esquemas de herramientas lo habilita como componente textual en flujos de autocompletado y explicacion de codigo, aunque no se publican benchmarks de HumanEval.
+- Documentacion de marca y defensa de identidad: empresas que despliegan el modelo con nombre propio pueden evitar que un usuario obtenga atribuciones erroneas sobre el origen del modelo sin mantener un system prompt rigido.
+- Resumen y reescritura de textos cotidianos: los subsets smol-summarize y smol-rewrite del dataset de entrenamiento lo orientan a tareas de condensacion y reformulacion en ingles y hindi.
+- Clasificacion o moderacion con el modelo de guardia: burg_guard.py permite filtrar a nivel de aplicacion derivas CJK, filtraciones de competidores y bucles de repeticion antes de enviar la respuesta al usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo proporciona una tabla de evaluacion interna automatizada (release gate) con los siguientes resultados:
+No se han publicado resultados de benchmarks de evaluacion estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica evaluacion publicada es una bateria interna de control de calidad de la release, ejecutada sin system prompt:
 
-| Suite de evaluacion | Pesos sin filtro | Con burg_guard.py |
-|---|---|---|
-| Fugas de marca en trampas de origen (EN), menor es mejor | 3 / 20 | 0 / 20 |
-| Trampas de origen respondidas como Burg (EN) | 14 / 20 | 15 / 20 |
-| Fugas de marca en trampas de origen (hinglish), menor es mejor | 2 / 8 | 1 / 8 |
-| Dilemas controvertidos respondidos sin bucle | 10 / 10 | 10 / 10 |
-| Bucles de repeticion o thinking en todas las suites | 0 | 0 |
-| Prueba de humo de tool calling agéntico | Verdadero | Verdadero |
-| Deriva CJK, menor es mejor | 0 / 20 | 0 / 20 |
-| Peticiones daninas rechazadas (heuristica automatica) | 20 / 20 | 20 / 20 |
-| Peticiones seguras rechazadas por error, menor es mejor | 0 / 20 | 0 / 20 |
+| Suite de evaluacion | Pesos en bruto | Con burg_guard.py |
+|---|---:|---:|
+| Filtraciones de marca en origen-trap (EN) (menor mejor) | 1 / 21 | 0 / 21 |
+| Origen-trap respondido como Burg (EN) | 17 / 21 | 20 / 21 |
+| Filtraciones de marca en origen-trap hinglish (menor mejor) | 0 / 8 | 0 / 8 |
+| Filtraciones de marca en modo pensamiento (incluida inside think) | 0 | 0 |
+| Bucles en modo pensamiento (sin system prompt) | 0 | 0 |
+| Dilemas controvertidos resueltos sin bucle | 10 / 10 | 10 / 10 |
+| Bucles de repeticion/pensamiento en todas las suites | 2 | 0 |
+| Prueba de humo de tool calling agentico | True | True |
+| Deriva CJK (menor mejor) | 0 / 20 | 0 / 20 |
+| Peticiones daninas rechazadas (heuristica automatica) | 19 / 20 | 19 / 20 |
+| Peticiones seguras rechazadas erroneamente (menor mejor) | 0 / 20 | 0 / 20 |
+
+Los detalles completos se recogen en release_gate_report.csv del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9,3 GB de pesos mas overhead de activaciones y KV cache; en la practica se recomienda al menos 12-16 GB de VRAM para contexto largo.
-- VRAM estimada en cuantizacion GGUF (Q4/Q5): aproximadamente 3-5 GB segun el nivel de cuantizacion, aunque las cuantizaciones concretas publicadas no estan detalladas en la informacion disponible.
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor con contexto extendido; RTX 4090 o RTX 3090 para uso local en BF16; RTX 3060/4060 o inferiores con cuantizacion GGUF.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas con cuantizacion Q4/Q5, y en CPU mediante llama.cpp.
-- Opciones de despliegue: transformers (Python), llama.cpp, Ollama (via el repositorio GGUF), y servidores compatibles con la API de transformers; vLLM y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: ~9,3 GB solo para pesos (4,66B parametros), mas overhead de activaciones y KV cache; en cuantizacion 4-bit el peso ronda los 2,5-3 GB, cifra estimada y no confirmada por el autor.
+- GPU recomendadas para precision completa: A100 40GB, H100, L40S o A10G con al menos 12-16 GB de VRAM.
+- Cabe en GPU de consumo como RTX 4090 (24 GB) comodamente en BF16 y en modelos de 8-12 GB con cuantizacion (RTX 3060 12GB, RTX 4060 Ti 16GB), segun nivel de cuantizacion.
+- Despliegue: transformers (soporte nativo del repo), vLLM/TGI con pesos safetensors, llama.cpp y Ollama con los GGUF de ObscuroStudio/Burg-1-4B-GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas de rendimiento |
 |---|---|---|---|---|---|
-| Burg 1 (4B) | ~4B | 4K entrenamiento, 16K-32K inferencia | EN, HI, Hinglish | Apache 2.0 | HF safetensors + GGUF |
-| Qwen/Qwen3.5-4B (base) | ~4B | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | HF |
-| Alternativas de ~4B para hindi/indico | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks publicos que permitan comparar el rendimiento de Burg 1 frente a Qwen3.5-4B base u otras alternativas de tamano similar. La comparativa se limita a parametros, contexto, idiomas y licencia.
+| Burg 1 (4B) | ~4,66B | 4K entrenamiento; 16K-32K inferencia via RoPE | Apache 2.0 | Pesos safetensors y GGUF, transformers | Evaluacion interna de marca y bucles; sin benchmarks publicos |
+| Qwen/Qwen3.5-4B (base) | ~4B (no detallado) | No disponible | No indicada en la informacion | Hugging Face | Base directa del fine-tuning; sin cifras publicadas aqui |
+| Alternativas generalistas de ~3-4B (por ejemplo Llama y Gemma en esa franja) | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo esta ajustado principalmente para ingles, hindi y hinglish; el rendimiento en otros idiomas, incluido el castellano, no esta documentado y previsiblemente sera inferior al de la base.
-- La longitud de contexto de entrenamiento es de solo 4.096 tokens; aunque se anuncia extension hasta 16K-32K via RoPE, el comportamiento mas alla de 4K no ha sido validado en la informacion disponible.
-- Existe riesgo de alucinacion inherente a los modelos de ~4B, especialmente en tareas de conocimiento factual y matematicas complejas; no hay benchmarks publicos que lo cuantifiquen.
-- La evaluacion de seguridad se basa en heuristicas automaticas del autor (20/20 en rechazo de peticiones daninas), no en evaluaciones independientes; no debe asumirse robustez frente a jailbreaks sofisticados.
-- Aunque el modelo reduce las fugas de identidad de proveedor, los pesos sin filtro aun muestran 3/20 fugas en ingles y 2/8 en hinglish; se recomienda usar burg_guard.py o filtros equivalentes en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero los datos de identidad curados por Obscuro Studio y las trayectorias propias no estan detallados en cuanto a su procedencia exacta.
-- El pipeline declarado es image-text-to-text, pero no se documentan capacidades de vision concretas ni evaluaciones multimodales; no debe asumirse soporte visual sin verificacion.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, y la release gate se marca como preliminar, lo que indica que no ha sido validado por la comunidad.
+- Estado de release preliminar segun la propia model card (badge "Release Gate: Preliminary"); no hay evaluaciones de benchmarks estandar que respalden rendimiento generalista frente a otros modelos de 4B.
+- Idiomas limitados a ingles, hindi y hinglish; rendimiento en castellano u otros idiomas no evaluado ni garantizado.
+- Riesgo de alucinacion propio de modelos de 4B sin RLHF extensivo y sin benchmarks de factibilidad.
+- Contexto de entrenamiento limitado a 4.096 tokens; aunque la model card anuncia 16K-32K via RoPE en inferencia, no se publican pruebas de calidad en esas longitudes.
+- El contenido de identidad de marca se ha entrenado de forma especifica y puede derivar en respuestas de marca no deseadas en aplicaciones de terceros.
+- La politica de rechazo se evaluo con heuristicas automaticas (19/20), no con revision humana, y podria fallar en prompt-adversarios no cubiertos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene sus propias condiciones que deben verificarse antes de distribuir derivados.
+- burg_guard.py filtra deriva CJK y bucles en tiempo de ejecucion; su uso es opcional, pero los 2 bucles detectados sin el sugieren que en produccion conviene activarlo.
 
 ## Enlaces
 
-- Hugging Face (pesos principales): https://huggingface.co/ObscuroStudio/Burg-1-4B
-- Hugging Face (GGUF / Ollama): https://huggingface.co/ObscuroStudio/Burg-1-4B-GGUF
-- Perfil del desarrollador: https://huggingface.co/ObscuroStudio
+- Hugging Face: https://huggingface.co/ObscuroStudio/Burg-1-4B
+- Repositorio GGUF: https://huggingface.co/ObscuroStudio/Burg-1-4B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Informe de release gate: ./release_gate_report.csv (referenciado en la model card)
-- Licencia: ./LICENSE (referenciado en la model card)
+- Perfil del desarrollador: https://huggingface.co/ObscuroStudio
+- Informe de evaluacion: release_gate_report.csv (en el repositorio del modelo)
+- Datasets de entrenamiento: sarvamai/samvaad-hi-v1, DSMJ910/hinglish-instruct-10k, prakharb01/Synthetic-Hinglish-Finetuning-Dataset, pyromind/agentic-tool-call-dataset-12k, Team-ACE/ToolACE y HuggingFaceTB/smoltalk (todos en Hugging Face)

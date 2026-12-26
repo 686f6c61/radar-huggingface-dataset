@@ -1,101 +1,95 @@
 # bclownin/ancient-translator-gemma-12b
 
 ## Resumen
+`bclownin/ancient-translator-gemma-12b` (nombre interno `FT2-G12`) es un adaptador LoRA de PEFT montado sobre el modelo multimodal `google/gemma-4-12b-it` (revision `43c9d014b231474fa7212dbb48a762566c2b255d`), orientado a traduccion de lenguas antiguas: acadio, egipcio antiguo, griego antiguo, latin, copto y siraco clasico, con el ingles y el aleman como idiomas destino.
 
-Ancient Translator — Gemma 4 12B (`FT2-G12`) es un adaptador LoRA para traducción de lenguas antiguas desarrollado por el usuario bclownin sobre el modelo base `google/gemma-4-12b-it`. Cubre seis lenguas históricas (acadio, egipcio antiguo, griego antiguo, latín, copto y siríaco clásico) hacia inglés o alemán, y se distribuye como adaptador PEFT de 262,4 MB en FP32 con licencia Apache 2.0.
+El adaptador se ha entrenado sobre un conjunto paralelo propio (`mix-v5`, 74.952 filas) repartido en seis direcciones de traduccion, con especial enfasis en `akk-en` (17.634 filas), `egy-de` (17.633), `grc-en` (25.109) y `lat-en` (13.624), y coberturas marginales para `cop-en` (944) y `syr-en` (8). Con 65.568.768 parametros entrenables en 328 proyecciones lineales del modelo de lenguaje, el adaptador ocupa 262,4 MB en FP32 y deja intactas las torres de vision y audio del modelo base.
 
-El adaptador entrena 65.568.768 parámetros sobre 328 proyecciones lineales del modelo de lenguaje, dejando intactas las torres multimodal de visión y audio del modelo base. Se ha ajustado sobre el conjunto `mix-v5` de 74.952 pares paralelos, con especial énfasis en griego antiguo (25.109 filas) y acadio transliterado (17.634 filas), y está pensado para flujos de traducción filológica zero-shot.
-
-Es relevante porque demuestra que un adaptador pequeño sobre un modelo de 12B supera en varias direcciones al Gemma 4 31B sin ajustar (por ejemplo, +21,2 chrF2 en acadio-inglés y +9,7 en egipcio-alemán), a un coste de despliegue mucho menor que el modelo grande. El repositorio tiene 17 descargas y 0 likes en el momento de la consulta.
+Su relevancia para evaluacion rapida radica en que publica metricas chrF2 zero-shot con intervalos de confianza bootstrap y comparacion directa frente a los adaptadores hermanos `FT2-G8` (8B) y `FT1b` (3B) y frente al modelo base sin ajustar (`Gemma 4 31B`, zero-shot y k=3). El modelo se distribuye bajo arquitectura PEFT, no como pesos fusionados, y la licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 4 |
-| Parametros totales | 65.568.768 parametros entrenables en el adaptador (modelo base: no disponible) |
+| Arquitectura | Transformer multimodal (Gemma 4) con adaptador LoRA/PEFT sobre `google/gemma-4-12b-it`; torres de vision y audio sin congelar por el adaptador (no modificadas) |
+| Parametros totales | 12B en el modelo base; adaptador de 65.568.768 parametros entrenables en 328 proyecciones lineales del LM |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base `gemma-4-12b-it`) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en FP32; el modelo base admite las cuantizaciones habituales de Gemma 4) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en FP32; soporte de cuantizacion del base no especificado) |
 | Idiomas soportados | akk, egy, grc, la, cop, syr, en, de |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT, 262,4 MB en FP32) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA (libreria `peft`) sobre el checkpoint instructivo `google/gemma-4-12b-it` en una revision fijada (`43c9d014b231474fa7212dbb48a762566c2b255d`). El adaptador afecta a 328 proyecciones lineales del modelo de lenguaje y suma 65.568.768 parametros entrenables; las torres de vision y audio del modelo base permanecen sin tocar, de modo que el entrenamiento se concentra en la traduccion textual de lenguas antiguas transliteradas y en escritura nativa (griego, latin, copto, siraco).
 
-El adaptador LoRA se aplica sobre `google/gemma-4-12b-it` (revision `43c9d014b231474fa7212dbb48a762566c2b255d`), un transformer decoder-only de la familia Gemma 4 con torres multimodal de visión y audio que el autor deja sin tocar. El adaptador modifica 328 proyecciones lineales del modelo de lenguaje con 65.568.768 parámetros entrenables, lo que resulta en un fichero de 262,4 MB en FP32.
-
-El ajuste se realizó sobre el dataset `mix-v5`, con 74.952 filas paralelas repartidas por dirección: 25.109 para griego antiguo-inglés, 17.634 para acadio-inglés, 17.633 para egipcio-alemán, 13.624 para latín-inglés, 944 para copto-inglés y solo 8 para siríaco-inglés (marcado como experimental). El entrenamiento usa la plantilla de chat de Gemma 4 con `enable_thinking=False`, de modo que el prefijo generado termina en las etiquetas think desactivadas y el modelo responde directamente. No se documentan detalles de RLHF, DPO ni composición exacta del corpus más allá del recuento por dirección.
+El entrenamiento se realizo en SFT sobre el corpus mixto `mix-v5` con 74.952 filas paralelas: 17.634 `akk-en` (acadio transliterado a ingles), 17.633 `egy-de` (egipcio antiguo transliterado a aleman), 25.109 `grc-en`, 13.624 `lat-en`, 944 `cop-en` y 8 `syr-en`. No se detalla el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo etapas de RLHF o DPO. El formato de prompt empleado en SFT y en evaluacion es la plantilla de chat de Gemma 4 con `enable_thinking=False`, cuyo prefijo exacto termina en `<|turn>model\n<|channel>thought\n<channel|>`. El autor indica que debe detenerse la generacion tanto en los EOS del `generation_config.json` del base (`[1, 106, 50]`) como en el token `<turn|>`. No se reportan innovaciones como decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
-
-- Traducción de acadio transliterado a inglés (mejor resultado con exclusión de coincidencias: 43,98 chrF2).
-- Traducción de egipcio antiguo transliterado a alemán (35,03 chrF2 en CE1).
-- Traducción de griego antiguo a inglés (54,55 chrF2 en CE1 papiráceo y 42,72 en CE1b).
-- Traducción de latín a inglés (32,15 chrF2 en CE1b zero-shot).
-- Traducción de copto a inglés (sin evaluar en los benchmarks CE1/CE1b).
-- Traducción de siríaco clásico a inglés (experimental, solo 8 filas de entrenamiento).
-- Formato de prompt específico con instrucción explícita de traducción y salida limpia.
-- Compatible con el modo chat de Gemma 4 con `enable_thinking=False`; no se documenta soporte de tool calling, agentes ni multi-step reasoning para este adaptador.
-- Capacidades multilingües limitadas a las ocho lenguas listadas; no se documenta visión ni audio en el adaptador (las torres del base quedan intactas pero no se han ajustado).
+- Traduccion multimodal de lenguas antiguas en seis direcciones: `akk-en`, `egy-de`, `grc-en`, `lat-en`, `cop-en` y `syr-en`.
+- Trabajo sobre transliteraciones (acadio y egipcio antiguo) y sobre escritura nativa (griego antiguo, latin, copto y siraco clasico).
+- Generacion de traducciones con instrucciones formateadas mediante la plantilla de chat de Gemma 4, con modo thinking desactivado (`enable_thinking=False`).
+- Salida de traduccion pura cuando se solicita "Output only the translation", con posible prefijo `Translation:` que el codigo de ejemplo elimina.
+- Capacidades heredadas del modelo base `google/gemma-4-12b-it` en el modelo de lenguaje, si bien el adaptador no ha sido entrenado para ellas; el autor no documenta soporte especifico de tool calling, agentes o razonamiento multi-paso.
+- Cobertura experimental muy limitada para siraco clasico (`syr-en`, solo 8 filas) y copto sin evaluar (`cop-en`, sin benchmark en `CE1`/`CE1b`).
 
 ## Casos de uso
-
-- Traducción de papiros griegos: el adaptador obtiene el mejor resultado en el conjunto CE1 papiráceo (54,55 chrF2), por lo que encaja en flujos de digitalización y primera traducción de material documental griego antes de la revisión filológica.
-- Análisis de textos acadios: con 43,98 chrF2 en el conjunto con coincidencias excluidas, sirve para pre-traducir tablillas transliteradas y acelerar la labor de asiriólogos.
-- Traducción de pasajes latinos clásicos: útil en proyectos de humanidades digitales que necesitan una versión inglesa de referencia zero-shot (32,15 chrF2 en CE1b) antes del cotejo con traducciones publicadas.
-- Procesamiento de corpus coptos: aunque no está evaluado en CE1/CE1b, el adaptador incluye 944 filas de entrenamiento copto-inglés para tareas de traducción asistida en estudios coptológicos.
-- Investigación experimental en siríaco clásico: con solo 8 filas de entrenamiento, el uso realista es la exploración y la comparación con sistemas especializados, no la producción.
-- Traducción egipcia a alemán en entornos germanófonos: 35,03 chrF2 en CE1 permite integrarlo en flujos de egiptología en alemán, aunque el autor recomienda `FT2-G8` para esta dirección por su mejor rendimiento (37,52).
-- Evaluación comparativa de adaptadores LoRA: el repositorio publica intervalos de confianza bootstrap y comparaciones pareadas, lo que lo hace útil como referencia metodológica en experimentos de ajuste fino sobre lenguas de bajos recursos.
+- Transliteracion y traduccion de tablillas acadias para investigacion asiriologica: el adaptador muestra su mejor rendimiento en `akk-en` (43,98 chrF2 excluyendo coincidencias) y permite procesar transliteraciones por lotes con un pipeline `transformers` + `peft` como el que documenta el autor.
+- Lectura asistida de papiros griegos: en `grc-en` sobre el conjunto descriptivo de papiros `CE1` obtiene 54,55 chrF2, por lo que es adecuado para flujos de investigacion donde se necesita una primera version en ingles antes de una revision filologica humana.
+- Apoyo a la traduccion de textos literarios griegos y latinos (benchmarks `CE1b`): con 42,72 chrF2 en `grc-en` y 32,15 en `lat-en`, sirve como borrador inicial en proyectos editoriales o docentes que requieren revision posterior.
+- Procesamiento de material egipcio transliterado hacia aleman: la direccion `egy-de` (35,03 chrF2 en `CE1`) encaja en equipos germanoparlantes de egiptologia que trabajen con transliteraciones en lugar de escritura jeroglifica.
+- Traduccion de documentacion copta en contextos liturgicos o filologicos: el adaptador cubre `cop-en` aunque sin benchmark publicado, por lo que debe usarse con expectativas moderadas y verificacion manual.
+- Evaluacion comparativa de modelos para lenguas antiguas: al publicar metricas chrF2 con intervalos de confianza bootstrap y comparativas frente a `FT2-G8`, `FT1b` y Gemma 4 31B, este adaptador sirve como referencia reproducible en estudios de machine translation de baja o nula presencia de recursos.
+- Integracion en cuadernos y scripts de investigacion con `peft`: al ser un adaptador de 262,4 MB sobre un base congelado, permite intercambiar adaptadores entre experimentos sin duplicar el peso completo del modelo.
 
 ## Benchmarks y rendimiento
-
-Resultados zero-shot (`k=0`) con chrF2 corpus-level (char_order=6, word_order=0, beta=2) e intervalos de confianza del 95% sobre 2.000 remuestreos bootstrap:
+Metricas zero-shot (`k=0`) en chrF2 a nivel de corpus con `sacrebleu` (`char_order=6, word_order=0, beta=2`), intervalos de confianza al 95% obtenidos con 2.000 remuestreos bootstrap por conglomerados familiares (`seed=1729`).
 
 | Benchmark y direccion | Items | FT2-G12 (12B) | FT2-G8 (8B) | FT1b (3B) | Gemma 4 31B stock (k=0 / k=3) |
 |---|---:|---:|---:|---:|---:|
-| CE1 akk-en (gated) | 300 | 45,73 [42,77; 49,10] | 46,26 | 42,66 | 24,5 / 28,29 |
-| CE1 egy-de (gated) | 300 | 35,03 [32,18; 38,04] | 37,52 | 35,06 | 25,3 / 27,23 |
-| CE1 grc-en (descriptivo) | 44 | 54,55 [50,03; 58,70] | 53,59 | 49,96 | 49,4 / 49,94 |
-| CE1b grc-en (gated) | 50 | 42,72 [40,84; 44,68] | 41,04 | 39,16 | 44,0 / 43,82 |
-| CE1b lat-en (gated) | 52 | 32,15 [24,59; 40,31] | 30,79 | 29,35 | 33,0 / 33,01 (k=0) |
+| CE1 `akk-en` (gated) | 300 | 45,73 [42,77; 49,10] | 46,26 | 42,66 | 24,5 / 28,29 |
+| CE1 `akk-en` hits-excluded | 258 | 43,98 | no disponible | no disponible | no disponible |
+| CE1 `egy-de` (gated) | 300 | 35,03 [32,18; 38,04] (34,89 hits-excluded) | 37,52 | 35,06 | 25,3 / 27,23 |
+| CE1 `grc-en` (descriptive, papiros) | 44 | 54,55 [50,03; 58,70] | 53,59 | 49,96 | 49,4 / 49,94 |
+| CE1b `grc-en` (gated) | 50 | 42,72 [40,84; 44,68] | 41,04 | 39,16 | 44,0 / 43,82 |
+| CE1b `lat-en` (gated) | 52 | 32,15 [24,59; 40,31] | 30,79 | 29,35 | 33,0 / 33,01 (k=0) |
 
-Ganancias pareadas destacadas: frente a `FT1b`, +3,07 en akk-en, +4,59 en CE1 grc-en, +3,56 en CE1b grc-en y +2,80 en CE1b lat-en; frente a `FT2-G8`, +1,69 en CE1b grc-en y +1,36 en CE1b lat-en, pero -2,49 en CE1 egy-de (peor, el autor recomienda `FT2-G8` para egipcio). Frente a Gemma 4 31B stock (k=0): +21,2 en akk-en, +9,7 en egy-de, +5,1 en CE1 grc-en, -1,3 en CE1b grc-en y -0,9 en CE1b lat-en. Con coincidencias excluidas, akk-en alcanza 43,98 (+19,32 frente a Gemma 31B k=0).
+Ganancias pareadas de `FT2-G12` frente a `FT1b`: `akk-en` +3,07 [+1,52; +4,63]; `egy-de` -0,03 [-2,52; +2,46] (sin diferencia); `CE1 grc-en` +4,5 (el intervalo completo no aparece en la informacion proporcionada). El adaptador no tiene mediciones publicadas en `cop-en` ni en `syr-en` (`unbenchmarked in CE1/CE1b`).
 
 ## Requisitos de hardware
-
-- El adaptador pesa 262,4 MB en FP32 y se carga junto al modelo base `gemma-4-12b-it`, por lo que los requisitos reales vienen determinados por el base.
-- VRAM estimada para inferencia del base en bfloat16: aproximadamente 24 GB solo para pesos, más overhead de activaciones y KV cache; no disponible una cifra oficial para este adaptador.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para el base en bf16; en consumer GPU de 24 GB puede requerir cuantización o descarga por capas.
-- Opciones de despliegue: `transformers` + `peft` (documentado en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles.
-- El adaptador deja intactas las torres de visión y audio, pero no se documenta su uso en inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, el adaptador en FP32 ocupa 262,4 MB y el modelo base es de 12B; el propio autor ejecuta el ejemplo en `bfloat16` con `device_map="auto"`.
+- GPU recomendadas: no disponible en la informacion proporcionada. El ejemplo de uso emplea `torch.bfloat16` y `device_map="auto"`, sin especificar modelos concretos de GPU.
+- Encaje en GPU de consumo: no confirmado por el autor; los requisitos derivados del peso del base (12B) no se detallan.
+- Opciones de despliegue: el unico flujo documentado es `transformers` + `peft` (`PeftModel.from_pretrained`) con la plantilla de chat de Gemma 4; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Reglas de parada obligatorias para despliegue: detener en los EOS del `generation_config.json` del base (`[1, 106, 50]`) y en el token `<turn|>`; el adaptador esta entrenado para `enable_thinking=False`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (mejor direccion) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en lenguas antiguas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ancient Translator — Gemma 4 12B (FT2-G12) | 65,6M entrenables sobre base 12B | no disponible | 54,55 chrF2 (CE1 grc-en); 45,73 (CE1 akk-en) | Apache 2.0 | Hugging Face |
-| FT2-G8 (mismo autor) | adaptador sobre base 8B | no disponible | 53,59 (CE1 grc-en); 46,26 (CE1 akk-en); 37,52 (CE1 egy-de) | no disponible | Hugging Face |
-| FT1b (mismo autor) | adaptador sobre base 3B | no disponible | 49,96 (CE1 grc-en); 42,66 (CE1 akk-en) | no disponible | Hugging Face |
-| Gemma 4 31B stock | 31B | no disponible | 49,4 (CE1 grc-en k=0); 24,5 (CE1 akk-en k=0) | no disponible | Hugging Face |
+| `bclownin/ancient-translator-gemma-12b` (FT2-G12) | 12B (base) + 65,6M entrenables en adaptador | no disponible | `akk-en` 45,73; `grc-en` CE1 54,55; `grc-en` CE1b 42,72; `lat-en` CE1b 32,15; `egy-de` 35,03 | apache-2.0 | Hugging Face, adaptador PEFT |
+| `FT2-G8` (adaptador hermano del mismo autor) | base de 8B (no se detalla el checkpoint) | no disponible | `akk-en` 46,26; `egy-de` 37,52; `grc-en` CE1 53,59; `grc-en` CE1b 41,04; `lat-en` CE1b 30,79 | no disponible | mencionado en la model card; ID de repo no disponible |
+| `FT1b` (adaptador hermano del mismo autor) | base de 3B | no disponible | `akk-en` 42,66; `egy-de` 35,06; `grc-en` CE1 49,96; `grc-en` CE1b 39,16; `lat-en` CE1b 29,35 | no disponible | mencionado en la model card; ID de repo no disponible |
+| Stock `Gemma 4 31B` (sin ajuste) | 31B | no disponible | `akk-en` 24,5 (k=0) / 28,29 (k=3); `egy-de` 25,3 / 27,23; `grc-en` CE1 49,4 / 49,94; `grc-en` CE1b 44,0 / 43,82; `lat-en` CE1b 33,0 / 33,01 | no disponible | modelo base de referencia |
+
+Comparativamente, FT2-G12 lidera `CE1 grc-en` (papiros) y `CE1b grc-en` y `CE1b lat-en` entre los fine-tunes; el stock de 31B supera ligeramente a FT2-G12 en `CE1b grc-en` (44,0 frente a 42,72) y esta practicamente empatado en `CE1b lat-en` (33,0 frente a 32,15). En `akk-en` y `egy-de`, el adaptador de 8B (`FT2-G8`) supera al de 12B.
 
 ## Limitaciones y advertencias
-
-- El siríaco clásico solo tiene 8 filas de entrenamiento y está marcado como experimental; no debe usarse en producción sin validación adicional.
-- El copto-inglés no está evaluado en los conjuntos CE1/CE1b, por lo que su calidad real es desconocida.
-- En egipcio-alemán el adaptador es inferior a `FT2-G8` (-2,49 chrF2 pareado); el autor recomienda usar el modelo de 8B para esa dirección.
-- En CE1b grc-en y CE1b lat-en queda ligeramente por debajo del Gemma 4 31B sin ajustar (-1,3 y -0,9 respectivamente).
-- Requiere seguir estrictamente la plantilla de chat de Gemma 4 con `enable_thinking=False` y detener la generación tanto en los EOS del `generation_config.json` ([1, 106, 50]) como en el token `<turn|>`; ignorar esta regla puede producir salidas truncadas o con texto residual.
-- Riesgo de alucinación inherente a la traducción automática de lenguas con corpus limitados; los resultados se han medido con chrF2, que no captura fidelidad semántica fina.
-- No se documentan sesgos específicos ni evaluaciones cualitativas por parte del autor.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base `gemma-4-12b-it` tiene sus propios términos que deben respetarse.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso para este adaptador.
+- Cobertura muy desigual: `syr-en` cuenta con solo 8 filas de entrenamiento (experimental) y `cop-en` con 944 filas sin evaluacion en `CE1`/`CE1b`.
+- El adaptador no esta fusionado con el base: hay que cargar `google/gemma-4-12b-it` en la revision `43c9d014b231474fa7212dbb48a762566c2b255d` y aplicar encima el LoRA; usar otra revision invalidaria el ajuste.
+- El entrenamiento y la evaluacion usan `enable_thinking=False`; activar el modo thinking altera el formato de prompt esperado.
+- Obligacion de detener en `<turn|>` ademas de los EOS del base (`[1, 106, 50]`): omitirlo provoca continuaciones tras la traduccion.
+- El benchmark de `grc-en` en `CE1` (54,55) se mide sobre solo 44 items papirologicos y esta etiquetado como descriptivo; el de `CE1b` sobre 50 y 52 items, con intervalos de confianza amplios en `lat-en` ([24,59; 40,31]).
+- No hay evaluaciones en `cop-en` ni `syr-en`; los resultados en esas direcciones no estan cuantificados.
+- No se documentan sesgos, tasa de alucinacion ni comportamiento fuera de los dominios del corpus `mix-v5`.
+- Licencia declarada Apache 2.0 en el adaptador, pero la licencia del modelo base (`google/gemma-4-12b-it`) no se detalla en la informacion proporcionada; conviene revisar los terminos del base antes de uso comercial.
+- Las torres de vision y audio del modelo base no se entrenaron y no hay benchmarks multimodales; su uso para imagenes de inscripciones no esta validado.
+- La model card menciona un estudio posterior (diciembre de 2026) con un checkpoint distinto (`bclownin/ancient-translator-minicpm5-2b-greco-roman`) y avisos de auditoria forense y filologica; leer el informe tecnico antes de reutilizar los numeros en produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/bclownin/ancient-translator-gemma-12b
+- Modelo en Hugging Face: https://huggingface.co/bclownin/ancient-translator-gemma-12b
 - Modelo base: https://huggingface.co/google/gemma-4-12b-it
-- Repositorio PEFT: https://github.com/huggingface/peft
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Checkpoint del estudio V11 (Greco-Roman): https://huggingface.co/bclownin/ancient-translator-minicpm5-2b-greco-roman
+- Informe tecnico: https://huggingface.co/bclownin/ancient-corpus-technical-report
+- Repositorio de investigacion: https://github.com/b-clown-code/ancient-text-research

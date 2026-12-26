@@ -2,51 +2,49 @@
 
 ## Resumen
 
-UnboundRun es un modelo de mundo (*world model*) guiado por motor para *parkour* en primera persona, desarrollado por el autor dxy214 (repositorio de código bajo la organización YeyingLab). El modelo resuelve un problema concreto de generación de vídeo condicionada: convertir una secuencia de observaciones *whitebox* (geometría y visibilidad procedentes de un motor 3D) más un único fotograma RGB de estilo en vídeo RGB coherente en el tiempo, manteniendo la trayectoria y la física del recorrido.
+UnboundRun es un modelo del mundo (world model) guiado por motor para parkour en primera persona, desarrollado por el usuario dxy214 en el repositorio de Hugging Face que nos ocupa y asociado al laboratorio YeyingLab. Se trata de un renderizador causal de dos pasos que genera video RGB a partir de una secuencia de observaciones de geometria en blanco (whitebox) y una unica imagen RGB de estilo, lo que permite condicionar la sintesis visual con la estructura 3D del entorno.
 
-Se trata de un *renderer* causal de dos pasos construido como *fine-tune* de Wan-AI/Wan2.2-TI2V-5B, un modelo de difusión vídeo de aproximadamente 5 000 millones de parámetros. La relevancia actual reside en su enfoque de condicionamiento *whitebox*: en lugar de generar el vídeo desde cero a partir de texto, se apoya en la geometría del motor para garantizar consistencia espacial, lo que lo hace útil para simulación, robótica y generación de datos sintéticos de entornos 3D.
+El modelo se construye como un fine-tune del modelo base Wan-AI/Wan2.2-TI2V-5B, un modelo de difusion de texto/imagen a video de 5.000 millones de parametros, y se distribuye como un unico archivo de pesos safetensors (`stage3/dit_step500.safetensors`) bajo licencia Apache 2.0. Su relevancia actual radica en que propone un enfoque de renderizado neural causal y eficiente (dos pasos de denoising por bloque de cuatro fotogramas) para aplicaciones de simulacion interactiva y generacion de video condicionada por geometria.
 
-El repositorio ocupa 10,0 GB y contiene el estudiante final de la etapa 3 (`stage3/dit_step500.safetensors`), la tabla de embeddings de prompt de escena fijo (`shared/text_table.pt`) y requiere el VAE causal oficial de Wan2.2 descargado aparte. La licencia es Apache 2.0.
+El repositorio tiene aproximadamente 10 GB de tamano y acumula 1.311 descargas, con la ultima actualizacion en diciembre de 2026. La informacion publica disponible no detalla el numero exacto de parametros del checkpoint final ni la longitud de contexto, por lo que aquellos datos no cubiertos por la model card se indican como no disponibles mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (DiT, *diffusion transformer*) causal derivada de Wan2.2-TI2V-5B; renderer de dos pasos con KV cache limpio |
-| Parametros totales | No disponible (modelo base Wan2.2-TI2V-5B, ~5B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (generacion en bloques de 4 fotogramas) |
+| Arquitectura | Modelo de difusion (DiT, Diffusion Transformer) causal de dos pasos para renderizado video-a-video, derivado de Wan-AI/Wan2.2-TI2V-5B |
+| Parametros totales | No disponible (modelo base de 5.000 millones de parametros; el tamano del checkpoint final no se detalla) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de video, sin texto libre de salida) |
+| Idiomas soportados | No disponible (el modelo procesa imagenes y geometria, no texto libre) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`stage3/dit_step500.safetensors`), PyTorch (`.pt`/`.pth` para VAE y tabla de texto) |
+| Formato de pesos | safetensors (checkpoint unico `stage3/dit_step500.safetensors`); requiere `Wan2.2_VAE.pth` y `shared/text_table.pt` |
 
 ## Arquitectura y entrenamiento
 
-UnboundRun es un modelo de difusión basado en *diffusion transformer* (DiT) que hereda la arquitectura de Wan2.2-TI2V-5B y la especializa mediante *fine-tuning*. El renderer opera de forma causal: procesa la entrada por bloques de cuatro fotogramas, aplica dos pasos de *denoising* por bloque y realiza un *commit* limpio de la caché KV, lo que permite generar vídeo de forma incremental y coherente en el tiempo sin recomputar todo el historial.
+UnboundRun se basa en Wan-AI/Wan2.2-TI2V-5B, un modelo de difusion con arquitectura tipo DiT (Diffusion Transformer) que en este caso se emplea como renderizador causal de video. El pipeline funciona en modo video-to-video: recibe una imagen RGB de estilo unica junto con un flujo de observaciones de geometria en blanco (whitebox), y genera video RGB en bloques de cuatro fotogramas aplicando dos pasos de denoising con una confirmacion (commit) limpia de la memoria KV entre bloques. Este esquema causal permitiria mantener coherencia temporal a lo largo de la secuencia sin recalcular todo el historial.
 
-El condicionamiento combina dos señales: un flujo de observaciones *whitebox* (geometría y visibilidad del motor 3D, con memoria guiada por visibilidad 3D implementada en el repositorio de código) y un único fotograma RGB de estilo que fija la apariencia. La memoria guiada por visibilidad 3D utiliza geometría opcional del motor proporcionada con la entrada. El repositorio incluye una tabla de embeddings para un prompt de escena fijo (`shared/text_table.pt`), lo que indica que el texto no es una entrada libre sino una condición precomputada. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El modelo se describe como un "engine-guided world model": la geometria 3D procede de un motor de simulacion (engine) y guia el proceso de sintesis. El codigo de memoria guiada por visibilidad 3D reside en el repositorio de codigo fuente y utiliza opcionalmente la geometria del motor que se proporcione en la entrada. Los datos de entrenamiento y validacion emparejados se publican en el dataset YeyingLab/UnboundRun-data. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens o fotogramas de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (poco probable en un modelo de difusion, pero no confirmado).
 
 ## Capacidades
 
-- Generación de vídeo RGB en primera persona condicionada por geometría *whitebox* de un motor 3D.
-- Renderizado causal por bloques de cuatro fotogramas con dos pasos de *denoising* y *commit* limpio de KV.
-- Transferencia de estilo mediante un único fotograma RGB de referencia.
-- Mantenimiento de coherencia temporal y espacial guiado por la memoria de visibilidad 3D del motor.
-- Condicionamiento por prompt de escena fijo mediante tabla de embeddings precomputada.
-- No dispone de *tool calling*, *function calling* ni capacidades de agente.
-- No dispone de modo de razonamiento (*thinking*) ni capacidades de audio.
-- Capacidades multilingües: no aplicables (no genera texto libre).
+- Generacion de video RGB condicionada por geometria (whitebox) en primera persona, orientada a escenas de parkour.
+- Renderizado causal en bloques de cuatro fotogramas con dos pasos de denoising y confirmacion limpia de memoria KV.
+- Condicionamiento por estilo mediante una unica imagen RGB de referencia.
+- Condicionamiento por prompt de escena fijo a traves de una tabla de embeddings precomputada (`shared/text_table.pt`).
+- Memoria guiada por visibilidad 3D, usando de forma opcional la geometria del motor.
+- Integracion con el VAE causal oficial de Wan2.2 (`Wan2.2_VAE.pth`).
+- No dispone, segun la informacion disponible, de tool calling, soporte de agentes, capacidades multilingues de texto libre, vision generica ni audio.
 
 ## Casos de uso
 
-- Generación de datos sintéticos para entrenamiento de percepción: el modelo convierte trayectorias de *parkour* simuladas en vídeo RGB realista, permitiendo crear datasets de visión por computador con anotaciones geométricas exactas procedentes del motor.
-- Simulación y *world modeling* en robótica: integrado en un bucle de simulación, el renderer produce observaciones visuales coherentes con la física del motor para entrenar políticas de navegación o locomoción.
-- Previsualización de videojuegos y prototipado de niveles: a partir de la geometría *whitebox* de un nivel, se genera vídeo con apariencia final para validar *layout*, iluminación y ritmo de cámara antes de producir arte definitivo.
-- Investigación en modelos de mundo: sirve como *baseline* reproducible para estudiar condicionamiento geométrico frente a generación puramente generativa en tareas de vídeo de primera persona.
-- Cinemáticas y *previz* de *parkour*: con un fotograma de estilo y una trayectoria de cámara, se obtienen secuencias de movimiento en primera persona para *previz* de producción.
-- Evaluación de algoritmos de planificación de trayectorias: el vídeo generado permite inspeccionar visualmente si una ruta planificada es viable y estéticamente plausible en un entorno 3D.
-- *Fine-tuning* de modelos de vídeo: el checkpoint y los datos emparejados publicados (`YeyingLab/UnboundRun-data`) permiten reproducir el entrenamiento o adaptar el renderer a otros dominios de movimiento.
+- Simulacion interactiva de parkour en primera persona: el modelo renderiza el entorno a partir de la geometria whitebox generada por el motor de fisica, permitiendo prototipos de videojuegos o demos jugables sin necesidad de arte manual.
+- Generacion de datos sinteticos para entrenamiento de agentes: produce video RGB realista emparejado con la geometria subyacente para entrenar politicas de navegacion o modelos de percepcion.
+- Prototipado rapido de niveles y recorridos: a partir de un trazado geometrico y una imagen de estilo, se obtiene una previsualizacion visual del recorrido para evaluar diseno antes de produccion.
+- Investigacion en world models: sirve como referencia reproducible (codigo, pesos, dataset y paper) para experimentos sobre renderizado neural condicionado por geometria y memoria causal.
+- Edicion o re-estilizado de video existente: al aceptar una imagen de estilo unica, permite aplicar una apariencia visual coherente a un flujo de video controlado por geometria.
+- Evaluacion de motores 3D: el renderizador puede emplearse para comparar la calidad de la geometria generada por distintos motores o builds, ya que la salida depende directamente de la entrada whitebox.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 10,0 GB y el modelo base es de ~5B parámetros en precisión completa, por lo que se requiere una GPU con al menos ~16-24 GB de VRAM en FP16/BF16, aunque no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible; por tamaño del modelo base, cabría esperar GPUs de gama alta (A100, H100) o consumer de gama alta (RTX 4090), sin confirmación oficial.
-- Compatibilidad con GPU consumer: no confirmada en la información disponible.
-- Opciones de despliegue: el repositorio indica que las instrucciones de inferencia están en el código fuente (`github.com/YeyingLab/UnboundRun`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput estimados: no disponible.
+- El repositorio ocupa aproximadamente 10 GB, lo que marca el orden de magnitud de los pesos mas el VAE asociado; la VRAM necesaria para inferencia no se especifica de forma explicita.
+- Al derivar de Wan2.2-TI2V-5B (5.000 millones de parametros), se requiere una GPU con capacidad suficiente para carga y ejecucion del checkpoint mas el VAE; no se detalla el minimo exacto.
+- No se indica compatibilidad con GPU de consumo concreta (por ejemplo RTX 4090) en la informacion disponible.
+- Opciones de despliegue: el modelo usa la libreria `diffusion-single-file` y el repositorio de codigo fuente (github.com/YeyingLab/UnboundRun) para las instrucciones de inferencia. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. Se indica un esquema de dos pasos de denoising por bloque de cuatro fotogramas, pero sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / modalidad | Condicionamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UnboundRun | ~5B (base Wan2.2-TI2V-5B) | Vídeo causal por bloques de 4 fotogramas | Whitebox + 1 fotograma RGB | Apache 2.0 | Hugging Face + GitHub |
-| Wan2.2-TI2V-5B | ~5B | Texto/imagen a vídeo | Texto e imagen | No disponible en la información | Hugging Face (Wan-AI) |
-| Modelos de world model guiados por motor | No disponible | No disponible | Geometría de motor | No disponible | No disponible |
+| UnboundRun (dxy214) | Base de 5.000 millones (checkpoint no detallado) | No disponible | No disponible | Apache 2.0 | Hugging Face, codigo y dataset publicos |
+| Wan-AI/Wan2.2-TI2V-5B | 5.000 millones | No disponible | No disponible | No disponible en la informacion | Modelo base oficial en Hugging Face |
+| Otros world models de renderizado condicionado por geometria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base, ya que no se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+La comparativa se limita al modelo base por falta de datos publicados en la informacion proporcionada; no se han identificado cifras de benchmark ni alternativas directas con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en *parkour* en primera persona y en un prompt de escena fijo; no es un generador de vídeo generalista.
-- Requiere geometría *whitebox* y memoria de visibilidad 3D del motor; sin esa entrada, el condicionamiento no es posible.
-- Depende de un VAE externo (`Wan2.2_VAE.pth`) que debe descargarse del repositorio oficial de Wan y verificarse por SHA-256.
-- No se dispone de información sobre sesgos, tasas de alucinación visual o degradación en secuencias largas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Wan2.2 y el VAE tienen sus propias condiciones que deben revisarse.
-- El repositorio tiene 0 descargas y 0 *likes*, por lo que no hay evidencia comunitaria de estabilidad en producción.
-- No se han publicado benchmarks ni métricas de calidad objetivas en la información disponible.
+- El modelo esta especializado en escenas de parkour en primera persona; su generalizacion a otros dominios no esta documentada.
+- Riesgo de alucinacion visual: al ser un modelo de difusion generativo, puede producir contenido no fiel a la geometria whitebox de entrada.
+- La fidelidad de la salida depende de la calidad de la geometria proporcionada por el motor; entradas erroneas o incompletas degradaran el resultado.
+- Requiere descargar el VAE oficial de Wan2.2 desde el repositorio de Wan (se indica verificacion de SHA-256), lo que anade una dependencia externa para el despliegue.
+- La licencia del checkpoint final es Apache 2.0 segun las etiquetas; conviene revisar el archivo `LICENSE` del repositorio para confirmar las condiciones y las de los componentes derivados del modelo base.
+- No se dispone de informacion sobre sesgos, idiomas ni longitud de contexto, por lo que no es posible asumir su comportamiento en produccion mas alla del caso de uso documentado.
+- El pipeline es video-to-video con una imagen de estilo y un prompt de escena fijo; no es un modelo de texto a video generalista.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dxy214/UnboundRun
-- Paper (arXiv:2612.02942): https://arxiv.org/abs/2612.02942
-- Código fuente e instrucciones de inferencia: https://github.com/YeyingLab/UnboundRun
-- Página del proyecto y demos: https://yeyinglab.github.io/UnboundRun/
-- Dataset de entrenamiento y validación: https://huggingface.co/datasets/YeyingLab/UnboundRun-data
-- Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- VAE oficial de Wan2.2: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B/blob/921dbaf3f1674a56f47e83fb80a34bac8a8f203e/Wan2.2_VAE.pth
+- Repositorio de Hugging Face: https://huggingface.co/dxy214/UnboundRun
+- Paper (arXiv): https://arxiv.org/abs/2612.02942
+- Codigo fuente e instrucciones de inferencia: https://github.com/YeyingLab/UnboundRun
+- Pagina del proyecto y demos: https://yeyinglab.github.io/UnboundRun/
+- Dataset de entrenamiento y validacion: https://huggingface.co/datasets/YeyingLab/UnboundRun-data
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B

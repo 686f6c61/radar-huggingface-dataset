@@ -2,85 +2,87 @@
 
 ## Resumen
 
-NotSoSafety Omni Small es un paquete de moderacion de contenido multimodal distribuido por NotSoCompany bajo el identificador `NotSoCompany/notsosafety-omni-small`. No es un modelo unico, sino un bundle de configuracion y politicas que orquesta tres clasificadores ONNX independientes: Vision Small (clasificador visual de 256 pixeles con 30 etiquetas), Text Small (19 etiquetas) y Audio Small (8 etiquetas de eventos de audio). El SDK descarga cada componente bajo demanda desde repositorios vinculados y fija revision, tamano y SHA-256 en `config.json`.
+NotSoSafety Omni Small es un paquete de moderacion de contenido multimodal publicado por NotSoCompany el 23 de diciembre de 2026. No contiene pesos propios: es un repositorio de configuracion y politica que el SDK `notsosafety` utiliza para descargar y orquestar tres componentes ONNX independientes (vision, texto y audio) desde repositorios vinculados con revisiones fijadas y hashes SHA-256.
 
-El problema que resuelve es la moderacion local de imagenes, fotogramas de video muestreados, mensajes, subtitulos y eventos de audio sin depender de servicios en la nube. Los tres componentes en CPU suman 596,4 MB (Vision Small 106,8 MB en INT8, Text Small 474,9 MB en INT8 y Audio Small 14,7 MB en FP32), lo que permite ejecucion en portatiles y entornos sin GPU. La licencia es Apache 2.0, lo que facilita su integracion en productos comerciales.
+El bundle combina un clasificador visual de 256 pixeles que devuelve 30 etiquetas por imagen o fotograma de video muestreado, un modelo de texto con 19 salidas orientadas a mensajes y subtitulos, y un modelo de eventos de audio con 8 salidas. La suma de los tres componentes en CPU ocupa 593,3 MB (vision INT8 de 106,8 MB, texto INT8 de 471,8 MB y audio FP32 de 14,7 MB), excluyendo el paquete Python, herramientas opcionales y modelos OCR.
+
+Es relevante porque propone una moderacion completamente local y sin dependencia de la nube: el SDK descarga cada componente en el primer uso, permite precarga offline con `prefetch()` y posterior apertura con `local_files_only=True`, y aplica reglas de contexto y seguridad ademas de las probabilidades calibradas de los grafos ONNX. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (grafos ONNX de clasificacion; clasificador visual de 256 px, clasificador de texto y clasificador de eventos de audio) |
+| Arquitectura | Redes neuronales exportadas a ONNX (clasificador visual de 256 px + clasificadores de texto y de eventos de audio) |
 | Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 en CPU para Vision Small y Text Small; FP32 para Audio Small; exportaciones FP16 alternativas listadas en el catalogo |
+| Tipos de cuantizacion | INT8 (vision y texto en CPU), FP32 (audio en CPU); catalogo de exportaciones FP16 alternativas |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos calibrados); el repositorio contiene configuracion y politicas, no los pesos |
+| Formato de pesos | ONNX (componentes obtenidos de repositorios vinculados: vision, text y audio) |
 
 ## Arquitectura y entrenamiento
 
-El bundle no contiene pesos propios: `config.json` fija revisiones, tamanos de archivo y digests SHA-256 de tres repositorios de componentes (`notsosafety-vision-small`, `notsosafety-text-small` y `notsosafety-audio-small`), y el SDK los descarga en el primer uso. Cada componente es un grafo ONNX independiente que devuelve probabilidades calibradas por etiqueta: 30 etiquetas visuales por imagen o fotograma muestreado, 19 etiquetas de texto y 8 etiquetas de eventos de audio.
+El repositorio no contiene pesos: `config.json` fija para cada componente una revision concreta, un tamano de fichero y un resumen SHA-256 con el que validar la descarga. Los grafos ONNX existentes devuelven probabilidades calibradas, y la definicion de umbrales reside en el propio bundle. Tres niveles de umbral (`standard`, `relaxed` y `strict`) se pueden seleccionar por interseccion componente-parametro.
 
-Sobre esas probabilidades, el SDK aplica reglas de contexto y seguridad y umbrales definidos en `thresholds.json`, con tres perfiles (`standard`, `relaxed` y `strict`). Por eso una puntuacion individual no explica por si sola una decision. El catalogo permite seleccionar tamanos alternativos mediante los parametros `vision=`, `text=` y `audio_events=`, y en Text y Audio el valor `"large"` selecciona la variante Base. No se han publicado datos sobre arquitectura interna, tokens de entrenamiento, composicion del dataset ni tecnicas de ajuste (RLHF/DPO) en la informacion disponible; la model card remite a los repositorios de cada componente para datos de entrenamiento, evaluacion y atribucion.
+En terminos funcionales, el paquete agrega tres clasificadores especializados: vision devuelve 30 etiquetas por imagen o fotograma de video, texto devuelve 19 etiquetas y audio devuelve 8 etiquetas de eventos. El SDK combina las puntuaciones con reglas adicionales de contexto y seguridad, de modo que la puntuacion aislada de una etiqueta no explica necesariamente la decision final. El bundle admite tanto la configuracion `small` por defecto como variantes de tamano alternativas mediante los argumentos `vision=`, `text=` y `audio_events=`; para texto y audio, el valor `"large"` selecciona Base. Los detalles de datos de entrenamiento, evaluacion y atribucion se remiten a los repositorios de los componentes.
 
 ## Capacidades
 
-- Clasificacion visual de contenido con 30 etiquetas por imagen o fotograma de video muestreado, a resolucion de 256 pixeles.
-- Clasificacion de texto con 19 etiquetas sobre mensajes y subtitulos.
-- Deteccion de eventos de audio con 8 etiquetas; no genera transcripciones.
-- Escaneo multimodal combinado: `scanner.scan("photo.jpg", text="...")` evalua imagen y texto en una misma llamada.
-- Decision agregada con estado de cobertura por modalidad (`result.decision`, `result.coverage.text.status`).
-- Perfiles de sensibilidad configurables (`standard`, `relaxed`, `strict`) por componente y etiqueta.
-- Ejecucion local en CPU con descarga bajo demanda por componente; modo offline mediante `prefetch()` y `local_files_only=True`.
-- Inspeccion previa de modelos seleccionados con `scanner.plan()`.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente: es un sistema de clasificacion, no un modelo generativo.
+- Moderacion de contenido en imagenes: 30 etiquetas visuales por imagen a 256 pixeles de resolucion de entrada.
+- Moderacion de fotogramas de video muestreados: aplica el mismo clasificador visual sobre los fotogramas seleccionados.
+- Moderacion de texto: 19 salidas sobre mensajes, subtitulos y texto capturado junto a una imagen.
+- Deteccion de eventos de audio: 8 salidas sobre senales de audio, sin transcripcion.
+- Clasificacion multimodal combinada: `scanner.scan("photo.jpg", text="Train platform")` evalua imagen y texto en una unica llamada.
+- Inspeccion de cobertura y planificacion: `result.coverage.text.status` reporta la cobertura obtenida y `scanner.plan()` muestra los modelos seleccionados.
+- Ejecucion local sin conexion: `prefetch()` en linea seguido de `local_files_only=True`.
+- Ajuste de sensibilidad mediante umbrales (`standard`, `relaxed`, `strict`).
+- No se documentan capacidades de generacion de texto, razonamiento generativo, tool calling ni soporte de agentes.
 
 ## Casos de uso
 
-- Moderacion de imagenes subidas por usuarios: el componente Vision Small clasifica cada imagen en 30 etiquetas con inferencia INT8 en CPU, adecuado para prefiltrar antes de revision humana.
-- Moderacion de chat y comentarios: Text Small evalua mensajes con 19 etiquetas; un escaneo solo de texto requiere descargar unicamente el componente Text (474,9 MB).
-- Revision de fotogramas de video: el muestreo de fotogramas permite analizar video sin decodificar todas las imagenes, con la advertencia de que los eventos breves pueden escaparse.
-- Moderacion de audio en llamadas o grabaciones: Audio Small (14,7 MB en FP32) detecta 8 tipos de eventos de audio en local, sin enviar el audio a terceros.
-- Filtrado combinado de publicaciones con imagen y pie: `scanner.scan("photo.jpg", text="...")` evalua ambas modalidades y agrega la decision con reglas de contexto.
-- Despliegue en entornos sin GPU o air-gapped: el bundle completo ocupa 596,4 MB y funciona en CPU; `prefetch()` permite precargar en conectividad y operar despues con `local_files_only=True`.
-- Ajuste de sensibilidad por caso de uso: los perfiles `relaxed` y `strict` permiten reducir falsos positivos o aumentar la sensibilidad segun la politica del producto.
+- Moderacion de base de datos de imagenes de usuario: procesar subidas por lotes con el clasificador visual INT8 y revisar manualmente solo las imagenes que superen el umbral configurado. Es adecuado porque el componente pesa 106,8 MB y se ejecuta en CPU.
+- Revision de comentarios y mensajes en una plataforma comunitaria: escanear texto con el componente de 19 salidas antes de publicar, con umbral `standard` por defecto y `strict` en espacios infantiles.
+- Moderacion de subtitulos y textos alternativos: combinaciones de imagen y texto mediante `scanner.scan("foto.jpg", text="...")` permiten evaluar captions junto a la propia imagen en una unica llamada.
+- Vigilancia de fotogramas muestreados en video: aplicar el clasificador visual a fotogramas seleccionados de un video nuevo para filtrar contenido antes de su transcodificacion, aceptando el riesgo documentado de perder eventos cortos.
+- Deteccion de eventos de audio en clips de corta duracion: usar el componente de audio (8 etiquetas, 14,7 MB en FP32) para señalar segmentos problematicos y enviarlos a escucha humana, dado que no ofrece transcripcion.
+- Despliegue en entornos sin salida a internet: precargar los tres componentes con `prefetch()` y operar despues con `local_files_only=True`, por ejemplo en instalaciones on-premise o entornos regulados.
+- Filtrado previo en pipelines de entrada: ejecutar el escaneo local antes de reenviar contenido a modelos generativos o a servicios externos, reduciendo exposicion y coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recuerdo, F1 ni evaluaciones comparativas; remite a los repositorios de los componentes (vision, text y audio) para datos de evaluacion.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: disenado explicitamente para CPU; Vision Small y Text Small en INT8 y Audio Small en FP32.
-- Almacenamiento: 596,4 MB para los tres componentes, incluidos metadatos y tokenizadores; excluye el paquete Python, herramientas opcionales y modelos OCR.
-- Memoria RAM: no disponible de forma explicita; el mayor componente individual (Text Small) pesa 474,9 MB en disco.
-- GPU: no se especifican GPU recomendadas ni requisitos de VRAM; el catalogo menciona exportaciones FP16 alternativas, pero no se detallan requisitos.
-- Despliegue: paquete Python `notsosafety[standard]` con la clase `Scanner`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: no requiere GPU; los componentes incluidos se describen con precision CPU (INT8 en vision y texto, FP32 en audio).
+- Huella en disco de los tres componentes en CPU: 593,3 MB, mas el paquete Python, herramientas opcionales y modelos OCR.
+- Componente de texto aislado: 471,8 MB; con tan solo el componente Text es suficiente para escaneos de solo texto.
+- Componente de vision: 106,8 MB; componente de audio: 14,7 MB.
+- GPU recomendadas: no disponibles. Existen exportaciones FP16 alternativas en el catalogo, pero no se documentan requisitos de VRAM.
+- Opciones de despliegue: el SDK Python `notsosafety` (extras `notsosafety[standard]`) sobre ONNX Runtime en CPU; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. No se publican tiempos por imagen, mensaje o clip de audio.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de moderacion multimodal ni datos de rendimiento frente a alternativas.
+No disponible: no se han identificado en la informacion proporcionada modelos directamente comparables con el mismo alcance (bundle multimodal local de moderacion sobre ONNX). Las alternativas dentro del propio catalogo del autor son las variantes de tamano seleccionables con `vision=`, `text=` y `audio_events=`, incluida la opcion `"large"` que mapea al componente Base para texto y audio.
 
 ## Limitaciones y advertencias
 
-- Los fotogramas de video muestreados pueden perder eventos breves; la cobertura debe revisarse junto a cada decision.
-- Las puntuaciones de audio en clips con relleno (padding) pueden diferir de las usadas para fijar los umbrales.
-- Las puntuaciones de eventos de audio no proporcionan transcripcion.
-- La decision final combina probabilidades, reglas de contexto y umbrales; una puntuacion aislada puede no explicar el resultado.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion (es un clasificador, no un generador).
-- Se recomienda probar los ajustes seleccionados con material representativo de la aplicacion y revisar los hallazgos inciertos.
-- Licencia Apache 2.0: permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
-- El repositorio no contiene los pesos; la reproducibilidad depende de que los repositorios de componentes sigan accesibles en las revisiones fijadas.
+- Los fotogramas de video muestreados pueden pasar por alto eventos de corta duracion; la moderacion de video es inherentemente parcial.
+- Las puntuaciones de audio de clips con relleno (padding) pueden diferir de las empleadas para fijar los umbrales.
+- Las puntuaciones de eventos de audio no proporcionan transcripcion: no sirven para reconstruir lo dicho.
+- La decision final combina las probabilidades con reglas de contexto y seguridad del SDK; una puntuacion individual puede no explicar la decision, lo que complica la trazabilidad y la auditoria.
+- Es obligatorio revisar `coverage` junto a cada decision y probar los umbrales elegidos sobre medios representativos del caso de uso.
+- No hay datos publicados de idiomas soportados, por lo que la cobertura linguistica del componente de texto es una incognita.
+- No hay benchmarks publicados; el rendimiento real de deteccion y falsos positivos debe medirse internamente antes de produccion.
+- El repositorio solo contiene configuracion y politica: la integridad depende de que las revisiones fijadas y los hashes SHA-256 de los repositorios de componentes sigan siendo validos y accesibles.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones y atribucion de los componentes vinculados deben verificarse en sus repositorios respectivos.
 
 ## Enlaces
 
-- Repositorio del bundle: https://huggingface.co/NotSoCompany/notsosafety-omni-small
-- Vision Small (revision fijada): https://huggingface.co/NotSoCompany/notsosafety-vision-small/tree/001a9fefa40f47857cd2ee31e4cfefd6e9e313f7
-- Text Small (revision fijada): https://huggingface.co/NotSoCompany/notsosafety-text-small/tree/17bb1b283f7d96abe9a0a1518a5a144222f17bee
-- Audio Small (revision fijada): https://huggingface.co/NotSoCompany/notsosafety-audio-small/tree/7a0d2297ca83eb7fdebc466a2c4500b256b2d1e1
-- Configuracion: https://huggingface.co/NotSoCompany/notsosafety-omni-small/blob/main/config.json
-- Umbrales: https://huggingface.co/NotSoCompany/notsosafety-omni-small/blob/main/thresholds.json
+- Modelo en Hugging Face: https://huggingface.co/NotSoCompany/notsosafety-omni-small
+- Componente de vision (revision fijada): https://huggingface.co/NotSoCompany/notsosafety-vision-small/tree/ada246be334c88ed68efa75c2552ac2f244753dd
+- Componente de texto (revision fijada): https://huggingface.co/NotSoCompany/notsosafety-text-small/tree/61a32a90eb5c8296c059de5dbc71fb0ead941b17
+- Componente de audio (revision fijada): https://huggingface.co/NotSoCompany/notsosafety-audio-small/tree/7a0d2297ca83eb7fdebc466a2c4500b256b2d1e1
 - Licencia: https://huggingface.co/NotSoCompany/notsosafety-omni-small/blob/main/LICENSE

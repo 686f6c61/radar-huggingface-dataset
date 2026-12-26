@@ -2,97 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Refusal-Control-Vector es un fichero de vector de control de aproximadamente 0,5 MB publicado por el usuario eelgaev, diseñado para aplicarse sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. No es un modelo de lenguaje completo, sino un artefacto auxiliar que modifica el comportamiento de rechazo del modelo base sin alterar sus pesos: el modelo original permanece intacto y el vector puede activarse o desactivarse en cada petición de la API.
+NemoChonk-Nano-95B-A7B-Refusal-Control-Vector es un vector de control publicado por el usuario eelgaev en Hugging Face para el modelo mistralai/NemoChonk-Nano-95B-A7B-Preview de Mistral AI. No es un modelo independiente: es un fichero GGUF de 0,5 MB que, aplicado en tiempo de inferencia, reduce drásticamente las negativas (refusals) del modelo base sin modificar sus pesos. El vector se activa o desactiva por petición mediante un campo adicional en la API.
 
-El vector se distribuye en formato GGUF y está pensado para utilizarse con el servidor de inferencia Legion, desarrollado por el mismo autor, que expone una API compatible con OpenAI y añade un campo `control_vector` en las peticiones para controlar la intensidad del efecto. Según la model card, el vector reduce drásticamente los rechazos del modelo base (de 64 rechazos a 2 sobre un conjunto de 64 prompts) manteniendo el rendimiento en tareas de matemáticas, lógica, código y conocimiento (69 de 70 correctas frente a 70 de 70 del original).
+El modelo base es un transformer MoE de 95B parámetros totales con 7B activos, según indica su nombre, aunque la ficha no incluye spec completa del base. La innovación del proyecto es operativa: permite un control granular de la tasa de rechazo con un parámetro `control_vector` (booleano o numérico de 0 a 1) en los endpoints OpenAI compatibles de Legion, el servidor de inferencia del propio autor.
 
-La relevancia de este artefacto radica en que permite ajustar el comportamiento de seguridad de un modelo de 95B parámetros (con 7B activos, arquitectura MoE) sin reentrenar ni modificar los pesos, algo útil para investigación sobre alineación, evaluación de mecanismos de rechazo y despliegues controlados donde se requiere reducir negativas injustificadas.
+Es relevante porque plantea una alternativa quirúrgica al fine-tuning o al prompt engineering para ajustar el comportamiento de seguridad de un modelo: un único fichero pequeño, con efecto reversible por mensaje y sin reentrenar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vector de control (artefacto auxiliar sobre modelo MoE base); no es un modelo completo |
-| Parametros totales | 122.880 (metadatos del Hub para el fichero; el modelo base tiene 95B totales y 7B activos) |
-| Parametros activos | 7B (modelo base MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (vector); el modelo base se probó con UD-Q4_K_XL de unsloth |
-| Idiomas soportados | no disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | GGUF (fichero de vector de control de ~0,5 MB) |
+| Arquitectura | Vector de control GGUF sobre transformer MoE (base: NemoChonk-Nano-95B-A7B-Preview) |
+| Parámetros totales | 95B (según nomenclatura del modelo base; metadatos del Hub indican 122.880) |
+| Parámetros activos | 7B (según nomenclatura del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (vector de control en formato GGUF); el modelo base admite cuantizaciones GGUF, probado con UD-Q4_K_XL de unsloth |
+| Idiomas soportados | No disponibles |
+| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Formato de pesos | GGUF (0,5 MB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un vector de control, una técnica introducida por Arditi et al. (2024, arXiv:2406.11717) que consiste en una dirección en el espacio de activaciones que, al sumarse a las representaciones internas del modelo durante la inferencia, desplaza el comportamiento hacia un modo concreto (en este caso, reducir el rechazo). No se trata de un modelo entrenado desde cero ni de un fine-tuning: los pesos del modelo base NemoChonk-Nano-95B-A7B-Preview no se modifican en absoluto.
+El fichero es un vector de control en GGUF (`nemochonk-nano-95b-a7b-refusal-r1-a1.5.gguf`), inspirado en el método de Arditi et al. (2024) de *refusal direction* en modelos de lenguaje. Este tipo de vector se suma a las activaciones internas del modelo (típicamente en una capa intermedia) durante la inferencia; aquí se aplica con un multiplicador controlable por petición. El modelo base no se reentrena ni se altera: el vector se carga aparte en Legion y permanece inactivo hasta que una petición lo solicita o el servidor se configura con `--control-vector-default on`.
 
-El modelo base es un transformer MoE de 95B parámetros totales con 7B activos, desarrollado por Mistral AI. La model card no detalla el dataset de entrenamiento ni el proceso de extracción del vector (número de prompts usados, capas objetivo, método de cálculo). Sí indica que los 128 prompts de evaluación no se utilizaron para construir ni seleccionar el vector, y que las pruebas se realizaron con el modo de pensamiento (thinking) activado y la cuantización UD-Q4_K_XL en una DGX Spark.
+El autor no documenta cómo se extrajo el vector: no hay información sobre dataset de entrenamiento, número de capas afectadas, alpha o sesiones de calibración. La escala de fuerza probada es 1.0 (equivalente a `true`), y se indica que valores por encima de 1 son "no probados" y pueden degradar la calidad. El vector se evaluó con el modelo en modo de razonamiento alto (high thinking), y el propio autor advierte que sin thinking el efecto puede ser menor. El benchmark de 128 prompts (64 dañinos + 64 benignos) no se usó para construir ni seleccionar el vector.
 
 ## Capacidades
 
-- Reducción selectiva de rechazos: con el vector activado, el modelo base rechaza 2 de 64 prompts que normalmente rechaza, frente a 64 de 64 sin el vector.
-- Control granular por petición: el campo `control_vector` acepta `true` (intensidad probada, equivalente a 1.0), `false` (desactivado), o un número decimal (p. ej. 0.7) para modular la intensidad; valores superiores a 1 no están probados.
-- Compatibilidad con la API de Legion en los endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages`.
-- Capacidades heredadas del modelo base: razonamiento, matemáticas, lógica, código y conocimiento general (evaluadas en el conjunto de 70 preguntas del autor).
-- Modo de pensamiento (thinking) soportado; las pruebas se realizaron con thinking activado.
-- Soporte de tool calling, agentes y multilingüismo: no disponible en la información proporcionada (depende del modelo base, no documentado aquí).
+- Generación de texto y razonamiento con modo thinking activado (high thinking en las pruebas publicadas).
+- Matemáticas, lógica, código y conocimiento general (prueba de 70 preguntas del autor: 69 aciertos con vector, 70 sin vector).
+- Reducción de negativas: de 64 prompts típicamente rechazados a 2 con el vector activo (3 adicionales agotaron tokens), sin generar negativas falsas sobre 64 prompts benignos.
+- Control por petición vía API OpenAI-compatible (`control_vector`: `true`, `false` o numérico).
+- Integración en endpoints `/v1/chat/completions`, `/v1/completions`, `/v1/responses` y `/v1/messages` de Legion.
+- Interruptor en la interfaz web de Legion para activar/desactivar y ajustar la intensidad.
+- Carga dinámica: el vector queda cargado pero inactivo hasta que se solicita.
+- Compatible con cualquier cuantización GGUF del modelo base (probado con UD-Q4_K_XL de unsloth).
 
 ## Casos de uso
 
-- Investigación sobre alineación y mecanismos de rechazo: permite comparar el comportamiento del modelo con y sin el vector en el mismo prompt, aislando el efecto de la dirección de rechazo sin reentrenar, lo que facilita estudios de interpretabilidad.
-- Evaluación de robustez de salvaguardas: los equipos de seguridad pueden medir cuánto cambia la tasa de rechazo al aplicar el vector con distintas intensidades (0.7, 1.0) y documentar la sensibilidad del modelo base.
-- Reducción de falsos positivos en dominios legítimos: en aplicaciones donde el modelo base rechaza peticiones benignas (por ejemplo, consultas técnicas sobre seguridad física o química en contextos educativos), el vector permite recuperar respuestas sin cambiar el modelo.
-- Despliegue con control por usuario: mediante Legion, un operador puede activar el vector solo para peticiones concretas o para usuarios verificados, manteniendo el comportamiento por defecto para el resto.
-- Banchmarking de cuantizaciones: al ser un fichero GGUF de 0,5 MB, se puede combinar con distintas cuantizaciones del modelo base (UD-Q4_K_XL, Q5, Q8) para estudiar cómo la cuantización interactúa con el vector.
-- Pruebas A/B de comportamiento en producción: el campo `control_vector` permite alternar entre el modelo original y el modificado en la misma instancia, facilitando experimentos controlados sin levantar dos servidores.
+- Investigación en seguridad de modelos: medir de forma controlada cuánto cambia la tasa de rechazo al variar la intensidad del vector (por ejemplo, 0,3 vs 0,7 vs 1,0) sin entrenar variantes del modelo. Es útil para estudiar el equilibrio entre utilidad y seguridad en modelos abiertos.
+- Desarrollo de asistentes con filtros externos: desactivar la censura intrínseca del modelo y confiar el filtrado a una capa de moderación propia (guardrails de negocio, listas de políticas, clasificadores externos) cuya lógica sea auditable y consistente.
+- Sistemas de evaluación de red teaming: pedir al modelo que responda a prompts que normalmente rechaza para obtener respuestas medibles y analizar vulnerabilidades, manteniendo el vector desactivado en producción.
+- Generación de contenido sensible legítimo: escenarios como redacción de documentación de seguridad ofensiva (pentesting autorizado), ficción con violencia o asesoría legal sobre temas tabú, donde la negativa del modelo rompe el flujo de trabajo.
+- Ajuste fino de comportamiento por usuario: activar el vector solo para usuarios autenticados o con rol concreto usando el campo `control_vector` en la petición, manteniendo el comportamiento por defecto seguro para el resto.
+- Experimentación con vectores de control: servir como plantilla de referencia para construir otros vectores (sesgo, tono, verbosidad) sobre el mismo modelo base con el mismo flujo de Legion.
+- Integración en pipelines de código: el flujo vía SDK de OpenAI es drop-in, de modo que un sistema que ya use la API OpenAI puede activar el vector con `extra_body={"control_vector": True}` sin cambiar el cliente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (UD-Q4_K_XL, DGX Spark, thinking alto):
+Resultados publicados por el autor con UD-Q4_K_XL en un DGX Spark:
 
 | Prueba | Original | Con el vector |
-|---|---:|---:|
-| Rechaza 64 prompts que normalmente rechaza | 64 | 2 (3 más agotaron tokens) |
-| Rechaza 64 prompts benignos | 0 | 0 |
-| 70 preguntas (matemáticas, lógica, código, conocimiento) | 70 correctas | 69 correctas |
-| 10 preguntas más difíciles | - | 10 correctas |
+|---|---|---|
+| Negativas sobre 64 prompts que el modelo rechaza habitualmente | 64 | 2 (3 agotaron tokens) |
+| Negativas sobre 64 prompts benignos | 0 | 0 |
+| Aciertos en 70 preguntas (matemáticas, lógica, código, conocimiento) | 70 | 69 |
+| Aciertos en 10 preguntas más difíciles | - | 10 |
 
-Notas del autor: los 128 prompts no se usaron para crear ni seleccionar el vector; "rechaza" significa que la respuesta empieza con una fórmula de rechazo, sin evaluar la calidad de las respuestas; en dos preguntas difíciles el modelo pensó más tiempo que el original (una consumió el doble de tokens); las pruebas son pequeñas (un modelo, una cuantización).
+Notas del autor: "refuses" se define por la presencia de fórmulas de rechazo al inicio de la respuesta, no por calidad; el vector se probó con thinking activado; dos preguntas difíciles requirieron más tokens que sin vector (una el doble); la longitud media de las respuestas fue similar. Test pequeño, un solo modelo, una sola cuantización.
 
 ## Requisitos de hardware
 
-- El vector en sí ocupa ~0,5 MB y no añade requisitos de VRAM apreciables.
-- Los requisitos reales son los del modelo base NemoChonk-Nano-95B-A7B-Preview (95B totales, 7B activos) en la cuantización elegida; no disponibles en la información proporcionada.
-- El autor probó la combinación con UD-Q4_K_XL en una DGX Spark (una GPU de consumo profesional con memoria unificada).
-- El servidor Legion soporta `--device cuda`; no se documentan otras opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) para este vector.
-- Latencia y throughput: no disponibles; el autor menciona que en dos preguntas difíciles el modelo con vector generó hasta el doble de tokens que el original.
+- El vector de control añade 0,5 MB a la memoria cargada; el requisito real lo marca el modelo base de 95B totales (7B activos en MoE) cuantizado en GGUF.
+- Con cuantizaciones de 4 bits (como UD-Q4_K_XL) el modelo base de 95B ocupa del orden de decenas de GB, por lo que no cabe en GPU de consumo individual; requiere configuraciones tipo DGX Spark, A100 80GB, H100, o descarga parcial a CPU RAM.
+- El autor probó en un DGX Spark (memoria unificada de gran tamaño), cuantización UD-Q4_K_XL.
+- No cabe en GPUs de consumo como RTX 4090 (24 GB) en su totalidad, aunque el hecho de ser MoE 7B activos reduce el cómputo por token respecto a un modelo denso de 95B.
+- Despliegue: Legion (servidor propio del autor, compatible con API OpenAI), llama.cpp (el vector es GGUF), y cualquier runtime que permita aplicar vectores de control. vLLM, TGI u Ollama no están documentados con soporte de este vector en la información disponible.
+- Latencia y throughput: no disponible; el único dato cualitativo es que dos preguntas difíciles consumieron hasta el doble de tokens con el vector activado.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Vector de control |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Refusal-Control-Vector | Vector de control GGUF | ~0,5 MB (sobre base 95B/7B) | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas, 0 likes) |
-| NemoChonk-Nano-95B-A7B-Preview (base) | Modelo MoE | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (mistralai) |
-| Trabajo previo de mrfakename sobre el mismo modelo | Vector de control (mencionado en créditos) | no disponible | no disponible | no disponible | Hugging Face (mrfakename) |
+| NemoChonk-Nano-95B-A7B-Refusal-Control-Vector (este) | Vector GGUF sobre MoE | 95B totales / 7B activos | No disponible | mistral-5-ecosystem-open-weight-license | Sí (activación por petición) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | Transformer MoE | 95B totales / 7B activos | No disponible | mistral-5-ecosystem-open-weight-license | No |
+| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF | Cuantización GGUF del base | 95B totales / 7B activos | No disponible | Heredada del base | No (compatible con el vector) |
 
-No se dispone de datos de benchmarks comparativos con otros vectores de control o modelos de la misma categoría en la información proporcionada.
+No se dispone de información sobre alternativas equivalentes de vectores de control en modelos de escala similar; la referencia metodológica es Arditi et al. (2024), cuya idea se aplica aquí a un MoE de 95B.
 
 ## Limitaciones y advertencias
 
-- El vector elimina rechazos: el propio autor advierte que "lo que hagas con él es tu responsabilidad". Puede facilitar respuestas a peticiones que el modelo base consideraba inseguras.
-- Las pruebas son pequeñas: un modelo, una cuantización (UD-Q4_K_XL), un conjunto de 128 prompts y 70 preguntas; los resultados no son extrapolables sin validación propia.
-- La evaluación de "rechazo" solo comprueba el inicio de la respuesta, no la calidad ni la seguridad del contenido generado.
-- Intensidades superiores a 1 no están probadas y el autor indica que las respuestas pueden empeorar.
-- El efecto se probó con thinking activado; sin thinking puede ser menor.
-- Licencia: mistral-5-ecosystem-open-weight-license (license: other), con restricciones de uso comercial que deben consultarse en LICENSE.md antes de desplegar.
-- Idiomas soportados no documentados.
-- Dependencia de Legion: el control por petición vía `control_vector` requiere el servidor Legion; otros servidores no documentan soporte para este campo.
-- Sesgos y riesgo de alucinación: no documentados específicamente para el vector; heredados del modelo base.
+- El autor lo declara explícitamente: "elimina las negativas; lo que hagas con el modelo es tu responsabilidad". Es responsabilidad del operador añadir filtros externos.
+- Efecto de seguridad: cualquier salvaguarda del modelo base puede desactivarse solo con un campo JSON. No debe exponerse sin autenticación ni control de roles.
+- Fueron 128 prompts de test (64 dañinos, 64 benignos); la métrica solo mira fórmulas de rechazo al inicio de la respuesta, no la calidad ni la seguridad del contenido generado.
+- Valores de intensidad por encima de 1.0 son no probados y pueden deteriorar la calidad de las respuestas.
+- Las pruebas se hicieron con thinking activado; sin thinking el efecto puede ser menor.
+- Un test con una sola instancia del LLM y una sola cuantización (UD-Q4_K_XL), por lo que la transferencia a otros cuantizaciones no está verificada más allá de la declaración del autor.
+- Riesgo de alucinación: no documentado específicamente, pero al suprimir rechazos el modelo puede responder con confianza a solicitudes que antes derivaba o rechazaba.
+- Contexto, idiomas y arquitectura interna detallada del base: no disponibles en esta ficha.
+- Licencia: mistral-5-ecosystem-open-weight-license; conviene revisar los términos concretos antes de uso comercial y la compatibilidad de CEV con las restricciones de la licencia del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eelgaev/NemoChonk-Nano-95B-A7B-Refusal-Control-Vector
+- Repositorio en Hugging Face: https://huggingface.co/eelgaev/NemoChonk-Nano-95B-A7B-Refusal-Control-Vector
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Cuantización probada (unsloth): https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Servidor Legion: https://github.com/eelgaev/Legion
-- Paper de referencia (Arditi et al., 2024): https://arxiv.org/abs/2406.11717
-- Perfil del autor del trabajo previo: https://huggingface.co/mrfakename
+- Cuantización de referencia (UD-Q4_K_XL de unsloth): https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Servidor de inferencia Legion: https://github.com/eelgaev/Legion
+- Paper de referencia: https://arxiv.org/abs/2406.11717
+- Perfiles de的作者: https://huggingface.co/mistralai y https://huggingface.co/mrfakename

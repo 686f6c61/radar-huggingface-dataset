@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-p100-ternary-GGUF es una cuantización ternaria (1,58 bits) de los modelos base de Meta `meta-models/Muse-Glimmer-1.5-30B` y su modelo borrador `meta-models/Muse-Glimmer-1.5-30B-assistant` (DFlash-2), publicada por el usuario Ryma. El paquete combina pesos GGUF con cuantización ternaria FWHT-512 (`PQ2_0`), protección híbrida de 22 capas MLP en `Q4_0` y recuperación secuencial STE-QAT, y está diseñado específicamente para inferencia sin offload a RAM (100 % residente en VRAM) en una única NVIDIA Tesla P100 de 16 GB HBM2 (`sm_60`) mediante el motor `p100-ternary-swar`.
+Muse-Glimmer-1.5-30B p100-ternary-GGUF es una cuantización comunitaria (perfil de usuario Ryma) del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada en formato GGUF con una cuantización ternaria personalizada denominada FWHT-512 PQ2_0. No es un modelo entrenado desde cero, sino una conversión de pesos optimizada para máxima densidad de memoria y el mínimo ancho de banda de lectura de pesos.
 
-El modelo base tiene 30 000 millones de parámetros según su identificador, y el repositorio incluye también un modelo borrador de 5 capas para decodificación especulativa DFlash-2. La cuantización reduce el peso en VRAM a unos 13,6 GiB para el modelo objetivo y ~1,0 GiB para el borrador, permitiendo decodificación especulativa con aceleraciones medidas de hasta 1,87× en código Python y 9,15× en prefill por bloques. Es relevante porque demuestra una vía para ejecutar modelos de 30B en hardware antiguo sin soporte de tensor cores modernos, aunque con compatibilidad restringida a un motor propio.
+El paquete combina dos ficheros: el modelo objetivo de 30B (con 30 capas MLP ternarias, 22 capas MLP protegidas en Q4_0 en tiempo de ejecución y 52 proyecciones de atención) y un borrador paralelo DFlash-2 de 5 capas empleado para decodificación especulativa. El objetivo declarado es la inferencia totalmente residente en VRAM (sin descarga a memoria RAM) en una única NVIDIA Tesla P100 de 16 GB HBM2 (sm_60).
+
+Su relevancia radica en dos puntos: la técnica de cuantización ternaria 1.58-bit con recuperación mediante STE-QAT (quantization-aware training with straight-through estimator) y la especialización en hardware antiguo de centros de datos. La advertencia principal es que estos GGUF no son compatibles con llama.cpp estándar: requieren el motor propietario p100-ternary-swar.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas MLP ternarias y atención densa; cuantización híbrida FWHT-512 `PQ2_0` + 22 capas MLP protegidas en `Q4_0` + proyecciones densas en F16 en disco |
-| Parámetros totales | 30B (según identificador del modelo base; el recuento no está verificado) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 32 768 tokens (`--max-ctx 32768`); validado con NIAH a 2,4K, 4,4K y 6,7K |
-| Tipos de cuantización | Ternaria 1,58-bit (`PQ2_0`, 1,75 bpw en MLP), `Q4_0` (MLP protegidas, KV cache), `Q8_0` (atención con `--attn-q8`), F16 en disco |
-| Idiomas soportados | Inglés, japonés, multilingüe |
+| Arquitectura | Transformer del base (Muse-Glimmer-1.5-30B); 30 capas MLP ternarias + 22 capas MLP protegidas, 52 proyecciones de atención, embed_tokens y lm_head |
+| Parametros totales | 30B (modelo base); ~27.85B desglosados en el README (11.96B ternarios + 8.77B protegidos + 4.43B atención + 2.69B embeddings/lm_head) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32K en el perfil medido de 15.853–15.859 MiB; 64K con KV cache Full-Attention Q4_0 (16.025 MiB idle / 16.217 MiB peak) |
+| Tipos de cuantizacion | PQ2_0 ternario FWHT-512 (1.75 bpw efectivos en MLP ternario), Q4_0 Group-32 en capas protegidas, Q8_0 o Q4_0 en atención, Q4_0 + Q8_0 en embeddings/lm_head |
+| Idiomas soportados | en, ja, multilingual (según etiquetas del repo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con cuantización ternaria propietaria FWHT-512, no compatible con `llama.cpp` estándar) |
+| Formato de pesos | GGUF propietario incompatible con llama.cpp estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 30B parámetros con 52 proyecciones de atención y 52 capas MLP (30 ternarias + 22 protegidas), más `embed_tokens` y `lm_head`. La cuantización aplica una transformada rápida de Walsh-Hadamard de 512 puntos (`FWHT-512`) con cuantización ternaria alternante por grupos de 128 (`{-1, 0, +1}`), denominada `PQ2_0`. Las 22 capas MLP más sensibles se preservan en `Q4_0` en tiempo de ejecución, mientras que las 30 restantes se ejecutan como ternarias a 1,75 bpw mediante tablas T-MAC de 5 trits. Las proyecciones de atención, `embed_tokens` y `lm_head` se almacenan en F16 en disco y se empaquetan al arranque en VRAM como `Q8_0` o `Q4_0`.
+El modelo base Muse-Glimmer-1.5-30B se cuantiza con una ruta híbrida: 30 de las 52 capas MLP se comprimen a ternario (PQ2_0 con transformada rápida de Walsh-Hadamard de tamaño 512, FWHT-512), mientras que 22 capas MLP seleccionadas (L17–L42 en la versión v2) mantienen protección de precisión en Q4_0 Group-32 en tiempo de ejecución. Las 52 proyecciones de atención y los embeddings se almacenan en F16 en disco y se empaquetan al arranque en Q8_0 (con `--attn-q8`) o Q4_0.
 
-La recuperación se realizó con STE-QAT secuencial con compensación de error, capa por capa, con validación estricta sobre documentos no vistos y sin sobrecoste de inferencia ni VRAM adicional. El modelo borrador DFlash-2 de 5 capas se cuantizó íntegramente con FWHT-512 `PQ2_0` (SQNR medio de MLP de 7,28 dB) y se verificó bit-exacto al 100 % frente a la decodificación de un solo token del modelo objetivo. No se dispone de información sobre el dataset de entrenamiento original, número de tokens, ni si hubo RLHF o DPO en el modelo base.
+La recuperación de degradación por cuantización se hizo con un procedimiento STE-QAT en dos versiones. La v2 ejecuta 180 pasos (frente a 60 en v1) con batch size 384, calentamiento lineal y CosineAnnealingLR, sobre un corpus de calibración de 46 muestras (incluyendo llamadas a herramientas, JSON estructurado, revisión técnica en japonés y código multilingüe). Los informes del autor reportan una ganancia media de SQNR en holdout de +8,814 dB para las 26 capas ternarias, con un `val_cos` mínimo de 0,9669 en la capa más desfavorable (L43).
+
+DFlash-2 es un borrador paralelo de 5 capas (1,94 GiB en disco, ~1 GiB en VRAM) con 3 capas ternarias y capas densas F16, empleado para decodificación especulativa con bloques de 4 tokens y 3 verificaciones. La validación la realizan directamente los pesos cuantizados.
 
 ## Capacidades
 
-- Generación de texto en inglés, japonés y multilingüe.
-- Generación de código en Python y Rust (verificado con salida compilable en Rust).
-- Razonamiento lógico en inglés y aritmética paso a paso en japonés.
-- Modo de razonamiento extendido (`enable_thinking: true`) con etiquetas think y modos `split`/`strip`.
-- Tool calling con salida JSON estricta en una sola línea y parada inmediata.
-- Decodificación especulativa mediante el modelo borrador DFlash-2 de 5 capas (bloque de 4, verificación de 3).
-- Soporte de API compatible con OpenAI (`/v1/chat/completions` con streaming SSE).
-- Capacidad de ventana larga validada con prueba NIAH hasta 6,7K tokens (contexto configurable hasta 32K).
-- No incluye capacidades de visión: el codificador ViT-G/14 se omitió deliberadamente para inferencia solo de texto.
+- Generación de texto general en inglés, japonés y multilingüe.
+- Decodificación especulativa nativa mediante el borrador DFlash-2 incluido.
+- Decodificación restringida JSON y JSON-Schema mediante FSM (según el README de v2).
+- Llamadas a herramientas nativas (`tools` / `tool_calls`), con etiquetas think de razonamiento soportadas por el formato del base.
+- Ejecución con KV cache de contexto largo (32K por defecto, 64K con KV Q4_0).
+- Optimización declarada para GPU NVIDIA Tesla P100 sm_60 (HBM2 16 GB).
+- Soporte multilingüe: no se detalla el conjunto exacto de idiomas más allá de en, ja y la etiqueta `multilingual`.
 
 ## Casos de uso
 
-- Generación de código Python en producción: el modelo produce funciones como `is_prime` y utilidades CLI con 53,06 tok/s mediante decodificación especulativa, con salida bit-exacta al 100 % frente a decodificación greedy, adecuado para pipelines de CI/CD en entornos con GPU P100.
-- Servicio de chat con API OpenAI: expone `/v1/chat/completions` con streaming SSE a 56,84 tok/s, permitiendo integrarlo como backend compatible con clientes existentes de OpenAI.
-- Tool calling y agentes: la salida JSON estricta en una línea a 43,93 tok/s con parada inmediata lo hace apto para orquestación de herramientas y flujos multi-paso con latencia controlada.
-- Razonamiento con cadena de pensamiento: el modo `enable_thinking` a 42,70 tok/s con etiquetas think permite tareas de razonamiento lógico y matemáticas con separación de la traza de pensamiento.
-- Atención al cliente multilingüe: soporte de inglés, japonés y multilingüe con ventana de 6,8K tokens en conversaciones multi-turno (33,04 tok/s en frío, 23,19 tok/s sostenido) y 100 % de acierto en NIAH.
-- Procesamiento de documentos largos con prefill por bloques: el prefill por bloques de 4K–6,7K alcanza 149,1 tok/s (9,15× frente a prefill secuencial), adecuado para resúmenes y extracción sobre documentos extensos.
-- Inferencia en hardware legacy: despliegue en una única Tesla P100 de 16 GB sin offload a RAM ni swap, útil en entornos con GPUs antiguas sin tensor cores modernos.
+- Despliegue en servidores con Tesla P100 de 16 GB: el paquete cabe íntegramente en VRAM (~15,8 GiB con 32K de contexto), lo que lo hace apto para centros de datos con hardware antiguo o GPUs de segunda mano para inferencia local de un modelo de 30B.
+- Generación estructurada y extracción de datos: el FSM JSON/JSON-Schema permite obtener salidas válidas en pipelines de extracción de datos sin postprocesado.
+- Agentes y llamadas a herramientas: el soporte nativo de `tools`/`tool_calls` y las etiquetas think permite construir agentes multi-paso con modelos de 30B en una sola GPU de consumidor (aunque antigua).
+- Traducción y atención al cliente en inglés y japonés: la etiqueta multilingual y la ventana de contexto de hasta 64K permiten conversaciones multi-turno largas con historial completo.
+- Evaluación de técnicas de cuantización ternaria: útil para investigadores que quieran comparar PQ2_0/FWHT frente a formatos como Q4_0, Q5_K_M o cuantizaciones 1.58-bit existentes.
+- Investigación en decodificación especulativa: el paquete incluye el borrador DFlash-2 y métricas de holdout para reproducir experimentos de verificación especulativa.
+- Prototipado de código y revisión técnica: la calibración incluye muestras de código multilingüe, aunque el modelo base está orientado a texto y no es un modelo especializado en programación.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una única Tesla P100-SXM2-16GB con `p100-ternary-swar` (`--attn-q8 --max-ctx 32768 --dflash-block 4 --dflash-verify 3`, CUDA Graphs, sin offload a RAM):
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K ni similares). El README del autor solo aporta métricas internas de cuantización:
 
-| Carga de trabajo | Baseline (Batch=1) | + DFlash-2 ternario | Notas |
-|---|---:|---:|---|
-| Código Python (`is_prime`, CLI) | 28,31 tok/s | 53,06 tok/s | 1,87×, 82,4 % de aceptación (3,47 tok/step), 100 % bit-exacto |
-| Código Python (API SSE OpenAI) | — | 56,84 tok/s | Streaming en vivo `/v1/chat/completions` |
-| Tool calling JSON estricto | — | 43,93 tok/s | JSON estricto en una línea con parada inmediata |
-| Cadena de pensamiento (`enable_thinking: true`) | — | 42,70 tok/s | Razonamiento con etiquetas think |
-| Razonamiento lógico en inglés | 28,81 tok/s | 40,76 tok/s | Coincidencia exacta greedy |
-| Generación de código Rust | 28,31 tok/s | 36,66 tok/s | Salida compilable |
-| QA aritmética en japonés | — | 34,99 tok/s | Salida japonesa paso a paso |
-| Prefill por bloques (4K–6,7K) | ~16,3 tok/s (secuencial) | 149,1 tok/s | 9,15× frente a secuencial |
-| Multi-turno 6,8K (`cache_hit=6 734`) | — | 33,04 tok/s (frío) / 23,19 tok/s (sostenido) | 100 % NIAH (2,4K / 4,4K / 6,7K) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | v1 (22 capas protegidas, 60 pasos) | v2 (26 capas protegidas, 180 pasos) |
+|---|---|---|
+| Ganancia media SQNR en holdout (MLP ternarias) | +7,774 dB (30L) | +8,814 dB (26/26) |
+| Capas iniciales L00 / L02 | 21,01 dB / 22,30 dB | 22,71 dB (cos 0,9900) / 23,48 dB (cos 0,9927) |
+| Capa final L51 (pre-logits) | 13,90 dB (cos 0,9781) | 14,50 dB (cos 0,9810) |
+| Peor `val_cos` entre las 52 capas | 0,9615 (L40) | 0,9669 (L43) |
+| VRAM pico a 64K con `--attn-q8` y DFlash-2 | no medido (32K: 15.859 MiB) | 16.025 MiB idle / 16.217 MiB peak (6K prefill) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~13,6 GiB para el modelo objetivo con `--attn-q8` y ~1,0 GiB para el borrador DFlash-2; total medido de 15 853–15 859 MiB sobre 16 384 MiB con KV cache `Q4_0` de 32K.
-- RAM host: ~323–330 MiB, con 0 Swap (sin offload a RAM).
-- GPU recomendada: NVIDIA Tesla P100-SXM2-16GB (`sm_60`). No se indica compatibilidad con otras GPUs.
-- Cabe en GPU consumer: no disponible (el motor está orientado específicamente a P100).
-- Opciones de despliegue: únicamente `p100-ternary-swar` (compilado en Rust con `cargo build --release`); no es compatible con `llama.cpp` estándar, vLLM, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks (28–57 tok/s en decodificación, 149,1 tok/s en prefill por bloques).
-- Almacenamiento en disco: 32,58 GiB para el modelo objetivo (F16 en disco) y 1,94 GiB para el borrador; el empaquetado se realiza al arranque, con caché opcional vía `MG_PACK_CACHE`.
+- VRAM: entre 13,6 GiB (v1 `mlp30q4_22`) y ~14,0 GiB (v2 `mlp26q4_26`) solo del modelo objetivo con `--attn-q8`; sumando KV cache Q4_0 de 32K se llega a 15.853–15.859 MiB totales.
+- Borrador DFlash-2: ~1,0 GiB adicional en VRAM (no incluida en la cifra anterior; el cálculo de 64K lo integra).
+- GPU objetivo: NVIDIA Tesla P100 (16 GB HBM2, sm_60). Con 64K de contexto el paquete roza el límite (16.217 MiB de 16.384 MiB en prefill).
+- ¿Cabe en GPU de consumo? No: la cuantización y el motor están pensados para P100. En RTX 4090 (24 GB) cabría físicamente pero el motor p100-ternary-swar no declara soporte para Ada Lovelace.
+- Motor de despliegue: `p100-ternary-swar` v0.2.1/0.2.2+ (Rust), servidor compatible con API OpenAI (`ternary-swar-server`). **No** es compatible con llama.cpp, Ollama, vLLM ni TGI.
+- RAM anfitriona: ~323–330 MiB con 32K de contexto; ~356 MiB con 64K. Sin swap.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Caché opcional: `MG_PACK_CACHE` permite guardar la representación empaquetada para acelerar futuros arranques.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-p100-ternary-GGUF (este) | 30B | Hasta 32K | 28–57 tok/s en P100 con DFlash-2 | Apache 2.0 | GGUF, solo motor `p100-ternary-swar` |
-| `meta-models/Muse-Glimmer-1.5-30B` (base) | 30B | No disponible | No disponible en esta ficha | No disponible | Pesos del modelo base referenciados |
-| `meta-models/Muse-Glimmer-1.5-30B-assistant` (borrador) | 5 capas | No disponible | No disponible | No disponible | Pesos del modelo borrador referenciados |
-| Alternativas de terceros | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Ryma/Muse-Glimmer-1.5-30B-p100-ternary-GGUF | 30B (base) | 32K–64K | PQ2_0 ternario + Q4_0/Q8_0 híbrido, motor propietario | Apache 2.0 | Hugging Face, solo motor p100-ternary-swar |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | no disponible en la info | no cuantizado (formato base) | Apache 2.0 | Hugging Face |
+| GGUF estándar (Q4_K_M típico de un 30B) | 30B | depende del motor | Q4_K_M ~4,5 bpw, compatible llama.cpp | Apache 2.0 (base) | Hugging Face y Ollama |
+| Cuantizaciones 1.58-bit tipo BitNet | ~30B | depende del modelo | ternario, compatible con kernels BitNet | variable | Hugging Face |
 
-No se dispone de datos de benchmarks ni especificaciones de modelos comparables de terceros en la información proporcionada.
+No se han proporcionado datos de rendimiento comparativos entre estas alternativas más allá de los ratios de SQNR del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los GGUF usan cuantización ternaria FWHT-512 `PQ2_0` propietaria y no funcionan con `llama.cpp` estándar; solo son utilizables con `p100-ternary-swar`.
-- Hardware específico: diseñado para una única Tesla P100 de 16 GB (`sm_60`); no se documenta compatibilidad con otras GPUs.
-- Sin visión: el codificador ViT-G/14 se omitió, por lo que no hay capacidades multimodales de imagen.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni tasas de alucinación; como modelo generativo de texto, el riesgo existe y no está cuantificado.
-- Sesgos conocidos: no disponible.
-- Idiomas: el soporte documentado se limita a inglés, japonés y multilingüe; no hay evaluación por idioma más allá de las pruebas citadas.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta y del motor `p100-ternary-swar`.
-- Recuento de parámetros sin verificar: el tamaño de 30B proviene del identificador y el propio repositorio advierte que no debe inferirse VRAM ni tamaño de pesos a partir de él.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte de la comunidad no verificables.
-- La cuantización ternaria introduce pérdida de precisión (SQNR medio de MLP de 7,28 dB en el borrador); el impacto en tareas sensibles no está evaluado más allá de las pruebas citadas.
+- Incompatibilidad total con llama.cpp, Ollama, vLLM y TGI: solo funciona con `p100-ternary-swar`. El GGUF usa un formato PQ2_0 + FWHT-512 no estándar.
+- Licencia Apache 2.0 declarada sobre el paquete, pero la licencia real efectiva depende de los pesos base de meta-models/Muse-Glimmer-1.5-30B, que no se han revisado aquí.
+- La cuantización ternaria introduce degradación cuantificable (SQNR +8,814 dB en holdout, peor `val_cos` 0,9669) frente a un F16 o Q8_0 equivalente.
+- La ficha indica que el recuento de parámetros del repo está sin verificar; los desglosados por módulo proceden del README del autor.
+- Los benchmarks estándar (MMLU, HumanEval, GSM8K) no están publicados; no se puede comparar con rigor frente a otros modelos de 30B.
+- Riesgo de alucinación y sesgos: no se documenta ninguna evaluación de sesgos en la información disponible.
+- El contexto máximo efectivo depende de la memoria libre: a 64K, el paquete está muy cerca del límite de 16 GiB en la P100, lo que limita el tamaño de prefill simultáneo.
+- La decodificación especulativa DFlash-2 requiere cargar un segundo modelo (1 GiB extra) y verificar los tokens especulados; no hay datos de latencia publicados para cuantificar la ganancia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ryma/Muse-Glimmer-1.5-30B-p100-ternary-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo borrador: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Motor de inferencia: https://github.com/RYMATKR/p100-ternary-swar
-- Resultados de búsqueda web: sin enlaces relevantes al modelo (los resultados corresponden a entidades no relacionadas denominadas RYMA).
+- Borrador DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Repositorio del motor: https://github.com/RYMATKR/p100-ternary-swar

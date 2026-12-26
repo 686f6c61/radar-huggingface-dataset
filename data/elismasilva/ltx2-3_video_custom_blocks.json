@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/ltx2.3_video_custom_blocks",
+  "renamed_at": "2026-12-26T08:26:32.066Z",
   "benchmarks": [],
   "sources": []
 }

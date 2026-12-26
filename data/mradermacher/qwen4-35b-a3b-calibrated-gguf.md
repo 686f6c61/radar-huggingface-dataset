@@ -2,50 +2,47 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-calibrated-GGUF` es un repositorio de cuantizaciones GGUF estáticas generadas por el usuario mradermacher a partir del modelo base `abacusai/Qwen4-35B-A3B-calibrated`. Se trata, por tanto, de una redistribución en formato GGUF de un modelo ajeno, no de un modelo entrenado por el autor del repositorio. El nombre indica una arquitectura de mezcla de expertos (MoE) con 35B de parámetros totales y 3B activos por token, aunque los metadatos del Hub informan de 56.376.690.560 parámetros en los pesos completos, cifra que no coincide con la nomenclatura del nombre.
+Qwen4-35B-A3B-calibrated-GGUF es la coleccion de cuantizaciones estaticas en formato GGUF del modelo abacusai/Qwen4-35B-A3B-calibrated, publicada por mradermacher el 23 de diciembre de 2026. El modelo base es un transformer de tipo mixture-of-experts (MoE) de la familia Qwen4, con 35B de parametros totales y aproximadamente 3B activos por token, segun indica el nombre del checkpoint. El repositorio de metadatos del Hub declara 56.376.690.560 parametros en los pesos completos, lo que sugiere que el checkpoint base incluye componentes adicionales (posiblemente vision, dado que se distribuyen ficheros mmproj).
 
-El interés práctico del repositorio reside en que ofrece múltiples niveles de cuantización (desde Q2_K hasta Q8_0, además de F16 e IQ4_XS) en un único espacio, lo que facilita desplegar el modelo en hardware con distintas restricciones de VRAM mediante llama.cpp, Ollama u otros motores compatibles con GGUF. El repositorio ocupa 231,7 GB, coherente con almacenar todas las variantes cuantizadas del modelo.
+El motivo de esta publicacion es ofrecer versiones ligeras y ejecutables en llama.cpp y derivados, desde Q2_K (25,7 GB) hasta Q8_0 (60,4 GB), incluyendo ficheros multimodales mmproj en f16 y Q8_0. El modelo calibrado apunta explicitamente a reducir alucinaciones mediante tecnicas de calibracion, como indican las etiquetas "hallucination" y "calibration" de la model card.
 
-No hay información pública en los metadatos sobre licencia, idiomas, pipeline ni resultados de evaluación; la ficha se limita a documentar lo disponible y marca explícitamente como "no disponible" todo lo que no consta.
+Es relevante para desarrolladores que necesitan desplegar un MoE de gran tamano en hardware modesto aprovechando la activacion dispersa, y para equipos interesados en evaluar el efecto de la calibracion sobre la tasa de alucinacion. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) segun la nomenclatura del nombre; detalles internos no disponibles |
-| Parametros totales | 35B segun el nombre del modelo; los metadatos del Hub indican 56.376.690.560 parametros en los pesos completos |
-| Parametros activos | 3B (segun la nomenclatura "A3B" del nombre) |
+| Arquitectura | Transformer con mixture-of-experts (MoE), segun etiquetas del repositorio |
+| Parametros totales | 35B (denominacion del checkpoint); 56.376.690.560 en metadatos del Hub |
+| Parametros activos | Aproximadamente 3B (denominacion "A3B") |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con convert_type hf, quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; variantes ponderadas/imatrix en repositorio i1-GGUF; mmproj f16 y Q8_0 |
+| Idiomas soportados | Ingles (segun metadatos; no disponible en detalle) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La información disponible solo permite afirmar que el modelo base se denomina `Qwen4-35B-A3B-calibrated` y que la nomenclatura sugiere una arquitectura de mezcla de expertos con 35B de parámetros totales y aproximadamente 3B activos por token. El sufijo "calibrated" indica que el modelo base fue objeto de algún proceso de calibración, presumiblemente orientado a cuantización, pero no se detalla en qué consiste ni qué metodología se empleó.
+El modelo base es un transformer con arquitectura mixture-of-experts de la familia Qwen4, con 35B de parametros totales y aproximadamente 3B activos, lo que reduce el coste de inferencia respecto a un modelo denso equivalente. La model card de esta cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Las cuantizaciones del repositorio se generaron con `quantize_version: 2` y `convert_type: hf`, lo que indica una conversión desde pesos en formato Hugging Face a GGUF seguida de cuantización estática. Tampoco consta si se incluyó o se omitió el proyector multimodal (`skip_mmproj` aparece vacío en la model card).
+La particularidad del checkpoint es la calibracion orientada a reducir alucinaciones (etiquetas "calibration" y "dial"), aplicada por el equipo de abacusai antes de la cuantizacion. La publicacion de mradermacher se limita a generar cuantizaciones estaticas GGUF del checkpoint base, con una variante adicional de cuantizaciones ponderadas mediante imatrix. No se documentan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` del repositorio indica uso previsto para diálogo, aunque no se detallan capacidades específicas.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no consta la lista de idiomas).
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que el formato GGUF puede servirse a través de infraestructura compatible con endpoints, pero no se especifica cuál.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y generacion de codigo presuntos por la naturaleza del modelo base Qwen4, aunque no se detallan en la model card.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (f16 y Q8_0) como complemento multimodal, lo que indica soporte de entrada de imagenes en llama.cpp.
+- Modo conversacional, segun la etiqueta "conversational".
+- Reduccion de alucinaciones mediante calibracion, segun la denominacion y etiquetas del modelo.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con GPU de consumo: las variantes Q4_K_M, Q4_K_S o IQ4_XS permiten ejecutar el modelo en equipos con 24 GB de VRAM o menos, siempre que el tamaño real de la variante elegida encaje en memoria; útil para prototipado de asistentes conversacionales sin depender de la nube.
-- Servicio de chat en servidor con llama.cpp u Ollama: el repositorio ofrece todas las cuantizaciones en un solo lugar, lo que simplifica la selección de la variante según el presupuesto de VRAM del servidor y permite servir el modelo mediante la API compatible con OpenAI de Ollama o el servidor HTTP de llama.cpp.
-- Evaluación comparativa de cuantizaciones: al incluir desde Q2_K hasta F16, el repositorio permite medir la degradación de calidad frente al modelo en precisión completa y elegir el punto de equilibrio entre tamaño y fidelidad para una tarea concreta.
-- Integración en pipelines de inferencia con endpoints compatibles: la etiqueta `endpoints_compatible` indica que el GGUF puede cargarse en plataformas de serving que aceptan este formato, lo que facilita exponer el modelo como API interna para aplicaciones de chat.
-- Experimentación en investigación sobre modelos MoE: la naturaleza MoE con 3B activos permite estudiar el comportamiento de modelos dispersos en entornos con recursos limitados, comparando el rendimiento de las distintas cuantizaciones.
-- Uso educativo y de análisis de formatos: el repositorio sirve como ejemplo de cómo se estructura un conjunto de cuantizaciones GGUF generadas con `quantize_version: 2` a partir de un modelo en formato Hugging Face, útil para quienes construyen sus propias cuantizaciones.
+- Despliegue en servidores de gama media: con una cuantizacion Q4_K_M de 36,7 GB y solo aproximadamente 3B de parametros activos, el modelo puede ejecutarse en una GPU de 48 GB o en dos GPUs consumer con intercambio de capas, manteniendo un throughput alto gracias a la activacion dispersa.
+- Asistentes conversacionales en ingles con requisitos de fiabilidad: la calibracion orientada a reducir alucinaciones es adecuada para dominios donde las respuestas inventadas tienen coste alto, como documentacion tecnica interna.
+- Inferencia multimodal local: los ficheros mmproj permiten procesar imagenes junto con texto en llama.cpp, por ejemplo para descripcion de capturas o extraccion de informacion de documentos escaneados.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantizacion estaticos, mas variantes imatrix, lo que facilita medir el impacto de la cuantizacion en tareas de razonamiento y alucinacion.
+- Prototipado offline en portatiles: Q2_K (25,7 GB) o IQ4_XS (31,8 GB) pueden cargarse en equipos con 32-40 GB de memoria unificada (por ejemplo, Apple Silicon de gama alta) para pruebas sin conexion.
+- Integracion en pipelines con endpoints compatibles: la etiqueta "endpoints_compatible" sugiere que las cuantizaciones pueden servirse mediante endpoints de inferencia tipo servidor compatible con OpenAI.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +50,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repositorio (231,7 GB para el conjunto de todas las variantes), cada cuantización individual ocuparía una fracción de ese total; no consta el tamaño exacto por variante.
-- GPU recomendadas: no disponible. Por el tamaño declarado de 35B parámetros totales, las variantes de baja precisión (Q2_K a Q4_K_M) serían las candidatas para GPU de consumo, mientras que F16 y Q8_0 requerirían GPU de datacenter (A100, H100 o similares); esta afirmación es una estimación general y no un dato del repositorio.
-- Cabe en GPU de consumo: no confirmado; depende de la variante elegida y del tamaño real de los pesos, que no se detalla.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier motor compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con plataformas de serving de endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun cuantizacion: Q2_K 25,7 GB; Q3_K_S 27,9 GB; Q3_K_M 29,6 GB; Q3_K_L 31,0 GB; IQ4_XS 31,8 GB; Q4_K_S 35,3 GB; Q4_K_M 36,7 GB; Q5_K_S 40,8 GB; Q5_K_M 41,6 GB; Q6_K 51,8 GB; Q8_0 60,4 GB. Anadir 0,7-1,0 GB si se usa el mmproj multimodal y margen para el contexto KV.
+- GPU recomendadas: A100 40 GB o 80 GB, H100, L40S para Q4_K_M o superiores con contexto largo; para Q2_K o IQ4_XS puede bastar una RTX 6000 Ada (48 GB) o una RTX 4090 (24 GB) solo si se descargan capas parcialmente a CPU.
+- Cabe en consumer GPU: no en una unica RTX 4090 de 24 GB de forma completa; si en configuraciones con memoria unificada de 32-64 GB (Apple Silicon de gama alta) para cuantizaciones bajas o medias, o en dos GPUs consumer combinadas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI.
+- Latencia y throughput: no disponible. La activacion de aproximadamente 3B parametros por token sugiere un throughput sustancialmente mayor que un denso de 35B, pero no hay mediciones publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable: no constan benchmarks, licencia ni contexto del modelo, y el propio nombre del modelo base (`Qwen4-35B-A3B-calibrated`) no permite confirmar su relación con familias conocidas. Se indica "no disponible".
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-calibrated (GGUF, este repo) | 35B totales / 3B activos (segun nombre); metadatos Hub: 56.376.690.560 | No disponible | No disponible | GGUF | Cuantizaciones estaticas de mradermacher |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos para comparar |
+| Qwen4-35B-A3B-calibrated-GGUF | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas de mradermacher |
+| abacusai/Qwen4-35B-A3B-calibrated | 35B totales / ~3B activos | No disponible | Apache 2.0 | safetensors | Checkpoint base calibrado |
+| mradermacher/Qwen4-35B-A3B-calibrated-i1-GGUF | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF (imatrix) | Cuantizaciones ponderadas |
+
+No se dispone en la informacion proporcionada de datos de rendimiento ni de modelos comparables de otras familias con los que contrastar parametros y contexto.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base `abacusai/Qwen4-35B-A3B-calibrated` antes de cualquier despliegue en producción.
-- Repositorio de terceros: las cuantizaciones las genera mradermacher a partir de un modelo ajeno; la calidad y fidelidad respecto al modelo original no están verificadas en la información disponible.
-- Discrepancia en el número de parámetros: el nombre indica 35B pero los metadatos del Hub registran 56.376.690.560 parámetros en los pesos completos; conviene verificar el tamaño real antes de planificar hardware.
-- Sin datos de benchmarks: no hay evidencia publicada del rendimiento del modelo ni de la degradación introducida por cada nivel de cuantización.
-- Sin información sobre sesgos, alucinación ni idiomas: no se puede evaluar el comportamiento del modelo en dominios sensibles ni su cobertura lingüística.
-- Cuantizaciones de baja precisión (Q2_K, Q3_K): previsiblemente introducen mayor pérdida de calidad que Q4_K_M o superiores; no hay mediciones que lo cuantifiquen.
-- Fecha de creación del repositorio: 2026-12-23, según los metadatos del Hub; conviene comprobar la vigencia y el mantenimiento del repositorio.
+- El idioma principal declarado es el ingles; el rendimiento en castellano no esta documentado y puede ser deficiente.
+- Aunque la calibracion busca reducir alucinaciones, no las elimina: cualquier uso en produccion debe incluir validacion de respuestas.
+- No se publican datos de benchmarks ni de evaluacion de sesgos, por lo que el rendimiento real y los sesgos conocidos son no disponibles.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M, Q3_K_L) degradan la calidad; la propia model card marca Q3_K_M como "lower quality".
+- Las cuantizaciones Q4_K_S y Q4_K_M son las recomendadas por el autor por velocidad y calidad.
+- Robustez al prompt: al tratarse de un modelo calibrado, no se documenta su comportamiento ante instrucciones adversarias o injection.
+- La licencia Apache 2.0 del repositorio de cuantizacion cubre esta publicacion, pero deben verificarse las condiciones del modelo base de abacusai antes de uso comercial.
+- Los ficheros mmproj añaden complejidad de despliegue: en llama.cpp deben cargarse junto con el modelo principal y requieren soporte multimodal de la version de llama.cpp utilizada.
+- El tamano del repositorio (413 GB) implica descargas parciales; los ficheros GGUF de varias decenas de GB pueden requerir particionado o descarga de ficheros individuales.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-calibrated-GGUF
 - Modelo base: https://huggingface.co/abacusai/Qwen4-35B-A3B-calibrated
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-calibrated-i1-GGUF
+- Pagina de resumen del modelo en hf.tst.eu: https://hf.tst.eu/model#Qwen4-35B-A3B-calibrated-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

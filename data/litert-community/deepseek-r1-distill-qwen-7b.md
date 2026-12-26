@@ -2,107 +2,101 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-7B en formato LiteRT-LM es una conversión del modelo de razonamiento DeepSeek-R1-Distill-Qwen-7B de DeepSeek AI, empaquetada por la comunidad litert-community para ejecución en dispositivo (on-device) mediante el runtime LiteRT-LM de Google. El modelo original destila las capacidades de razonamiento de DeepSeek-R1 sobre una base Qwen2.5 de 7.000 millones de parámetros, lo que da como resultado un transformer denso de 7B especializado en generar cadenas de pensamiento antes de la respuesta final.
+DeepSeek-R1-Distill-Qwen-7B en formato LiteRT-LM es una conversión cuantizada del modelo de razonamiento DeepSeek-R1-Distill-Qwen-7B, publicada por la comunidad litert-community para ejecución en dispositivo (on-device) mediante el runtime LiteRT-LM de Google, el motor que sucede a TensorFlow Lite. El modelo base es un Qwen2.5-7B destilado con trazas de razonamiento de DeepSeek-R1, por lo que emite una cadena de pensamiento entre etiquetas think antes de la respuesta final.
 
-La conversión aplica cuantización int4 por bloques (block 32) con recorte óptimo OCTAV y embeddings en INT8, reduciendo el peso a 4,53 GB y permitiendo inferencia en Mac de escritorio, Android de gama alta con 12 GB o más de RAM y navegadores con WebGPU. El contexto de la caché KV está limitado a 4096 tokens. Es relevante porque demuestra que un modelo de razonamiento de 7B puede ejecutarse localmente con velocidades de 79 tok/s de decodificación en un Mac Studio M4 Max, sin depender de la nube.
+La conversión emplea cuantización de pesos int4 por bloques de 32 con recorte óptimo OCTAV y embeddings en INT8, lo que reduce el artefacto a unos 4,53 GB y permite inferencia con aritmética entera en Mac, Android de gama alta (12 GB o más de RAM) y navegadores con WebGPU. La ventana de contexto de la caché KV es de 4096 tokens.
 
-La licencia es MIT, heredada del modelo base destilado sobre Qwen2.5 (Apache-2.0), lo que facilita el uso comercial. Existe una variante específica para prompts largos en GPU que corrige un problema conocido de copia de números y repetición cuando el prompt supera los 2048 tokens.
+Su relevancia radica en que demuestra que un modelo de razonamiento de 7B puede ejecutarse íntegramente en local sin GPU de centro de datos: en un Mac Studio con M4 Max alcanza 79,1 tok/s de decodificación y 393 ms de TTFT, y en un Galaxy S26 alrededor de 8,6 tok/s. La licencia MIT del artefacto (el base Qwen2.5 es Apache-2.0) facilita su integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen2.5), destilado de DeepSeek-R1 |
-| Parametros totales | 7.000 millones (7B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (tamaño de KV cache en el archivo empaquetado) |
-| Tipos de cuantizacion | int4 por bloques (block 32) con OCTAV optimal-clipping, simétrico; embeddings INT8; activaciones fp16 (GPU) o fp32 |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | `.litertlm` (LiteRT-LM), 4,53 GB el archivo principal; 4,54 GB la variante `long_prompt_fix` |
+| Arquitectura | Transformer denso (base Qwen2.5-7B destilado de DeepSeek-R1) |
+| Parametros totales | 7B (modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens (caché KV configurada `ekv4096`) |
+| Tipos de cuantizacion | Pesos int4 blockwise (bloque 32) con OCTAV, simétrico; embeddings INT8; cómputo entero |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (modelo base Qwen2.5 Apache-2.0) |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 7B parámetros derivado de Qwen2.5, sobre el que DeepSeek AI aplicó destilación a partir de DeepSeek-R1. El modelo emite etiquetas think que delimitan una cadena de razonamiento antes de la respuesta final, comportamiento característico de la familia R1. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+El modelo subyacente es DeepSeek-R1-Distill-Qwen-7B, un Qwen2.5-7B afinado por DeepSeek con datos de destilación procedentes de DeepSeek-R1 para incorporar comportamiento de razonamiento explícito. El modelo genera una secuencia de pensamiento entre etiquetas think antes de la respuesta, lo que mejora el rendimiento en tareas matemáticas y lógicas a costa de un mayor número de tokens generados.
 
-La conversión a LiteRT-LM se realizó con la herramienta oficial `litert-torch` sin forks ni código personalizado. La cuantización usa int4 por bloques de 32 con recorte óptimo OCTAV y embeddings en INT8, con cómputo entero. La versión del 6 de octubre de 2026 reescribió el grafo de prefill/decode: las dos escrituras dinámicas de KV cache por capa se fusionaron en un compuesto `odml.cache_update` y los productos de atención BATCH_MATMUL en `odml.runtime_bmm`, además de añadir una firma `prefill_16` que comparte buffers de pesos con `prefill_128`. En pruebas en Mac GPU con activaciones fp32, el grafo reescrito sin `prefill_16` coincide byte a byte con el archivo anterior en 8 preguntas; con fp16 por defecto, 21 de 30 respuestas de GSM8K permanecen idénticas. En 30 preguntas de GSM8K (máximo 2048 tokens, greedy), el archivo nuevo obtiene 28/30 frente a 27/30 del anterior.
+La conversión a LiteRT-LM se realizó con la herramienta oficial `litert-torch` (antes `ai-edge-torch`) sin forks ni código personalizado. Los pesos se cuantizaron a int4 con bloques de 32 elementos, recorte óptimo OCTAV y esquema simétrico, mientras que los embeddings se mantienen en INT8. La revisión del 6 de octubre de 2026 reescribió el grafo de prefill/decode para aplicar composites GPU (`odml.cache_update`, `odml.runtime_bmm`), añadió un tensor de firma `param_tensor` y una firma `prefill_16` que comparte buffers de pesos con `prefill_128`. El archivo de 4.533.682.160 bytes tiene sha256 `050787a59d80acf064ed71209e45a28a7ae734a06f409f271751f254643216e1`.
 
 ## Capacidades
 
-- Generación de texto con razonamiento explícito mediante etiquetas think antes de la respuesta.
-- Razonamiento matemático y resolución de problemas (GSM8K evaluado en la model card).
-- Generación de código y tareas de programación (capacidad heredada de Qwen2.5 y DeepSeek-R1, sin benchmarks publicados en la información disponible).
-- Copia fiable de cadenas numéricas largas en prompts de hasta 3600 tokens con la variante `long_prompt_fix` (48 dígitos copiados correctamente en 9 de 9 prompts de prueba).
-- Ejecución en dispositivo en Mac (GPU WebGPU sobre Metal), Android de gama alta (GPU y CPU) y navegador con WebGPU.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modo de razonamiento con etiquetas think es el mecanismo base.
+- Generación de texto con razonamiento explícito mediante cadena de pensamiento en etiquetas think.
+- Razonamiento matemático y lógico: en la validación del autor, 28/30 aciertos en GSM8K con decodificación greedy y máximo de 2048 tokens.
+- Generación de código y resolución de problemas técnicos (heredadas del base Qwen2.5 destilado).
+- Ejecución en dispositivo con aritmética entera: Mac (GPU Metal), Android con 12 GB o más de RAM (CPU y GPU) y navegador con WebGPU.
+- Copia fiable de cadenas numéricas largas con el archivo `long_prompt_fix` (48 dígitos copiados correctamente en los 9 prompts de prueba).
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en Mac de escritorio: con 79,1 tok/s de decodificación y 675 tok/s de prefill en un Mac Studio M4 Max (LiteRT-LM 0.17.1, GPU), el modelo puede gestionar conversaciones interactivas con TTFT de 393 ms sin conexión a la nube.
-- Aplicaciones Android de gama alta con presupuesto de 12 GB o más de RAM: en un Galaxy S26 con GPU se midieron 8,6 tok/s de decodificación, 88 tok/s de prefill y TTFT de 11,75 s, adecuado para asistentes offline con respuestas de razonamiento.
-- Demo web con WebGPU: el archivo de 4,53 GB se carga en el chat demo de LiteRT-LM y se ejecuta íntegramente en el navegador, útil para prototipos y validación sin infraestructura.
-- Resolución de problemas matemáticos paso a paso: el modo de razonamiento con etiquetas think permite descomponer problemas aritméticos y de varios pasos; en GSM8K obtiene 28/30 con decodificación greedy y 2048 tokens máximos.
-- Procesamiento de documentos con cadenas numéricas largas: la variante `long_prompt_fix` copia correctamente números de 48 dígitos en prompts de 2300 a 3600 tokens, útil para extracción de identificadores, importes o referencias en texto plano.
-- Inferencia en Raspberry Pi 5 y dispositivos edge: la model card incluye mediciones en Raspberry Pi 5 (sobre el archivo anterior), lo que indica viabilidad en hardware de bajo consumo para tareas por lotes no interactivas.
-- Evaluación comparativa de runtimes on-device: el modelo sirve como referencia para medir diferencias entre LiteRT-LM, XNNPACK y WebGPU en el mismo hardware.
+- Asistente de razonamiento local en Mac: ejecutar el modelo con LiteRT-LM en un Mac con chip Apple Silicon para resolver problemas matemáticos y de lógica sin enviar datos a la nube, aprovechando los 79,1 tok/s de decodificación medidos en M4 Max.
+- Aplicaciones Android de alta gama: integrar el modelo mediante `com.google.ai.edge.litert:litert` en dispositivos con 12 GB o más de RAM para ofrecer resúmenes y resolución de problemas offline.
+- Demostraciones web sin servidor: usar el archivo de 4,53 GB cargado con WebGPU en la demo de chat de LiteRT-LM para permitir pruebas interactivas del modelo directamente desde el navegador.
+- Análisis de documentos cortos con razonamiento: con la ventana de 4096 tokens, procesar facturas, informes o extractos y verificar cálculos paso a paso, usando el archivo `long_prompt_fix` cuando los prompts superen los 2048 tokens.
+- Prototipado de agentes de razonamiento en edge: servir como componente de razonamiento en pipelines locales donde la privacidad impide usar APIs en la nube y el hardware no dispone de GPU dedicada.
+- Evaluación comparativa de cuantización: usar el modelo como referencia para medir el impacto de int4 blockwise con OCTAV frente al modelo original en fp16 en tareas de GSM8K y copia de números largos.
 
 ## Benchmarks y rendimiento
 
-| Medida | Archivo anterior | Archivo nuevo | Ratio nuevo/anterior |
-|---|---:|---:|---:|
-| GPU decode (prefill 256, decode 256) | 65,0 tok/s | 79,1 tok/s | ×1,217 |
-| GPU prefill (256 tokens) | 644 tok/s | 675 tok/s | ×1,049 |
-| GPU TTFT (prefill 16 tokens) | 0,220 s | 0,046 s | ×0,210 |
-| GSM8K (30 preguntas, greedy, max 2048) | 27/30 | 28/30 | McNemar p = 1,0 |
+| Prueba | Resultado | Contexto |
+|---|---|---|
+| GSM8K (30 preguntas, greedy, max 2048 tokens) | 28/30 (archivo nuevo) frente a 27/30 (archivo anterior) | McKemar p = 1.0 |
+| Copia de número de 48 dígitos | 9/9 prompts correctos (`long_prompt_fix`) frente a 0/9 (archivo original) | Prompts de 2300-3600 tokens, Mac Studio M4 Max, LiteRT-LM 0.21.0 |
+| Sanity check de 8 preguntas | 8/8 en ambos archivos | CPU y GPU |
+| Decodificación en Galaxy S26 (GPU) | 8,6 tok/s; prefill 88 tok/s; TTFT 11,75 s; 1268 ops delegadas | LiteRT-LM prebuilt-adac974b, 2026-10-05 |
+| Decodificación en Galaxy S26 (CPU) | 8,4 tok/s; prefill 33 tok/s; TTFT 30,99 s | LiteRT-LM prebuilt-adac974b, 2026-10-05 |
+| Decodificación en Mac Studio M4 Max (GPU) | 79,1 tok/s; prefill 675 tok/s; TTFT 393 ms; 1268 ops delegadas | LiteRT-LM 0.17.1, 2026-10-05 |
+| Fidelidad de conversión | Error de 4e-7 frente al original en Galaxy S26 | `litert_torch.convert` sin modificar, LiteRT 2.2.0, Android 16 |
 
-Mediciones en dispositivo (edge-compat, 2026-10-05):
-
-| Dispositivo | Runtime | Modo | Decode | Prefill | TTFT |
-|---|---|---|---:|---:|---:|
-| Galaxy S26 | LiteRT-LM prebuilt-adac974b | GPU | 8,6 tok/s | 88 tok/s | 11,75 s |
-| Galaxy S26 | LiteRT-LM prebuilt-adac974b | CPU | 8,4 tok/s | 33 tok/s | 30,99 s |
-| Mac Studio M4 Max | LiteRT-LM 0.17.1 | GPU | 79,1 tok/s | 675 tok/s | 393 ms |
-
-En el Galaxy S26 con GPU, las 1268 operaciones se delegaron al acelerador. En el Mac Studio M4 Max con GPU, también las 1268 operaciones se delegaron. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: el archivo `.litertlm` ocupa 4,53 GB (4,54 GB la variante `long_prompt_fix`); requiere al menos 4 GB de presupuesto de memoria, por lo que no cabe en iPhone ni en teléfonos de 8 GB según la model card.
-- Plataformas soportadas: Mac de escritorio (GPU WebGPU sobre Metal), Android de gama alta con 12 GB o más de RAM (GPU y CPU), navegador con WebGPU.
-- GPU recomendadas: Apple Silicon (M4 Max medido con 79,1 tok/s de decode); GPU integrada de Android de gama alta (Galaxy S26 medido con 8,6 tok/s); no se dispone de datos para A100, H100 ni RTX 4090 en la información proporcionada.
-- Cabe en GPU de consumo: sí, en Mac con Apple Silicon; no hay datos para GPU NVIDIA de consumo.
-- Opciones de despliegue: LiteRT-LM (runtime oficial), LiteRT (antes TensorFlow Lite, Android `com.google.ai.edge.litert:litert`), `litert-torch` para conversión desde PyTorch, demo web con WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: Mac Studio M4 Max con GPU, 79,1 tok/s decode, 675 tok/s prefill, TTFT 393 ms (prompt de 16 tokens: 46 ms con el grafo nuevo); Galaxy S26 con GPU, 8,6 tok/s decode, 88 tok/s prefill, TTFT 11,75 s; Galaxy S26 con CPU, 8,4 tok/s decode, 33 tok/s prefill, TTFT 30,99 s. Las mediciones en Raspberry Pi 5 corresponden al archivo anterior y no se detallan en la información disponible.
+- VRAM/RAM: el archivo ocupa 4,53 GB (4,54 GB el `long_prompt_fix`); requiere un dispositivo con 12 GB o más de RAM en Android y no cabe en iPhone ni en teléfonos de 8 GB (el presupuesto es de 4 GB).
+- GPU recomendadas: Apple Silicon (Mac Studio M4 Max medido); GPU integrada de Galaxy S26; WebGPU en navegador; no requiere GPU de centro de datos.
+- Consumer GPU: sí, en Mac con Apple Silicon; en Android de gama alta; no en teléfonos de 8 GB.
+- Despliegue: runtime LiteRT-LM (`litert-lm`), librería Android `com.google.ai.edge.litert:litert`, demo web con WebGPU. No se mencionan vLLM, llama.cpp ni Ollama en la información disponible.
+- Latencia y throughput: ver tabla de benchmarks (Mac Studio M4 Max: 79,1 tok/s decode, 675 tok/s prefill, 393 ms TTFT; Galaxy S26: 8,6 tok/s decode en GPU, 8,4 tok/s en CPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| litert-community/DeepSeek-R1-Distill-Qwen-7B | 7B | 4096 (KV cache) | `.litertlm` int4 block 32 | MIT | Hugging Face, 1761 descargas, 6 likes |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | 7B | no disponible | safetensors (modelo base) | MIT | Hugging Face (modelo base) |
-| Qwen2.5-7B (base de la destilación) | 7B | no disponible | safetensors | Apache-2.0 | Hugging Face |
+| litert-community/DeepSeek-R1-Distill-Qwen-7B | 7B | 4096 | `.litertlm` int4 | MIT | Optimizado para LiteRT-LM; ejecución on-device |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-7B | 7B | Contexto del base Qwen2.5 (no detallado aquí) | safetensors | MIT | Modelo original en fp16/bf16, requiere GPU o RAM mayor |
+| Otros modelos de 7B en formato GGUF | ~7B | Variable | GGUF | Variable | Se ejecutan con llama.cpp; no disponibles en esta ficha |
 
-La comparativa se limita al modelo base y a su ancestro Qwen2.5-7B, ya que no se dispone de datos de benchmarks ni de especificaciones de otras alternativas en la información proporcionada. La diferencia clave de esta ficha es el formato `.litertlm` cuantizado a int4 para ejecución on-device, frente a los pesos safetensors del modelo base.
+No se dispone de datos comparativos de rendimiento con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Problema conocido en el archivo `DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096.litertlm`: en GPU con ajustes por defecto puede copiar mal números largos o entrar en repetición cuando el prompt (incluyendo el texto de sistema y turnos previos en un chat) supera aproximadamente 2048 tokens, sin emitir error. Se recomienda usar `DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096_long_prompt_fix.litertlm` en esos casos; comparte pesos, tokenizador y plantilla de chat.
-- La corrección del prompt largo se validó en Mac Studio M4 Max con LiteRT-LM 0.21.0 (2026-12-23) sobre prompts de texto plano sin plantilla de chat; no se ejecutó en teléfono ni se midió la velocidad.
-- Contexto limitado a 4096 tokens de KV cache; prompts más largos requieren gestión externa o truncado.
-- No cabe en iPhone ni en teléfonos de 8 GB de RAM (4 GB de pesos superan el presupuesto).
-- No se han publicado datos sobre sesgos, idiomas soportados ni rendimiento multilingüe en la información disponible.
-- Riesgo de alucinación inherente a modelos de razonamiento destilados; no se han publicado evaluaciones de fidelidad factual en la información disponible.
-- Licencia MIT: permite uso comercial, pero el modelo base Qwen2.5 es Apache-2.0 y conviene verificar obligaciones de atribución.
-- Las mediciones en Raspberry Pi 5 corresponden al archivo anterior, no al grafo reescrito.
-- En Mac GPU con activaciones fp16 por defecto, solo 21 de 30 respuestas de GSM8K permanecen byte-idénticas tras la reescritura del grafo; con fp32 las 8 preguntas de sanity check coinciden byte a byte.
+- El archivo `DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096.litertlm` puede copiar mal números largos o entrar en repeticiones en GPU cuando el prompt supera aproximadamente 2048 tokens, sin mostrar error; se recomienda usar la variante `long_prompt_fix` en esos casos.
+- No cabe en iPhone ni en teléfonos con 8 GB de RAM.
+- Ventana de contexto limitada a 4096 tokens, insuficiente para documentos extensos o conversaciones muy largas.
+- La cuantización int4 introduce pérdida de precisión: en la comparación con activaciones fp16 en GPU, 21 de 30 respuestas GSM8K quedaron byte-idénticas frente al archivo anterior.
+- Riesgo de alucinación inherente a los modelos de razonamiento destilados; la cadena de pensamiento puede contener pasos incorrectos aunque la respuesta final parezca plausible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; conviene validar el rendimiento en castellano antes de usarlo en producción.
+- La licencia MIT del artefacto convive con la licencia Apache-2.0 del base Qwen2.5; revisar condiciones de atribución en uso comercial.
+- Las pruebas de velocidad se realizaron en dispositivos concretos (Galaxy S26, Mac Studio M4 Max); no se midió en teléfonos el archivo `long_prompt_fix`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/DeepSeek-R1-Distill-Qwen-7B
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/DeepSeek-R1-Distill-Qwen-7B
-- Ficha edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/deepseek-r1-distill-qwen-7b-q4-block32-ekv4096/CARD.md
-- Medición de conversión litert-torch en Galaxy S26: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Demo web de chat: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/DeepSeek-R1-Distill-Qwen-7B
+- Ficha de pruebas edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/deepseek-r1-distill-qwen-7b-q4-block32-ekv4096/CARD.md
+- Resultados Android de referencia: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Archivo cuantizado principal: https://huggingface.co/litert-community/DeepSeek-R1-Distill-Qwen-7B/blob/main/DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096.litertlm
+- Archivo para prompts largos en GPU: https://huggingface.co/litert-community/DeepSeek-R1-Distill-Qwen-7B/blob/main/DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096_long_prompt_fix.litertlm

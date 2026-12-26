@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ehsan0007/Sym2CWE-E5",
+  "slug": "ehsan0007-sym2cwe-e5",
+  "author": "ehsan0007",
+  "url": "https://huggingface.co/ehsan0007/Sym2CWE-E5",
+  "created_at": "2026-12-26T06:49:13.000Z",
+  "updated_at": "2026-12-26T06:49:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "cybersecurity",
+    "feature-extraction",
+    "sentence-similarity",
+    "en",
+    "base_model:intfloat/e5-base",
+    "base_model:finetune:intfloat/e5-base",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109482240,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437951328,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "intfloat/e5-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

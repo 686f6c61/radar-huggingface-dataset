@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "pmtsoul/navigator-4b-v3-mlx",
+  "slug": "pmtsoul-navigator-4b-v3-mlx",
+  "author": "pmtsoul",
+  "url": "https://huggingface.co/pmtsoul/navigator-4b-v3-mlx",
+  "created_at": "2026-12-26T08:41:44.000Z",
+  "updated_at": "2026-12-26T08:47:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "lora",
+    "task-routing",
+    "zh",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 162479040,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

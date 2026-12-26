@@ -2,89 +2,86 @@
 
 ## Resumen
 
-DexVerse_single_DexFormer_smolvla_full es un checkpoint de política robótica de manipulación diestra (dexterous manipulation) desarrollado por Dexverse-CSI. Se trata de un ajuste fino completo de SmolVLA, un modelo visión-lenguaje-acción (VLA) de tipo transformer, entrenado sobre las 60 celdas de un solo brazo del benchmark DexVerse (10 tareas x 6 manos derechas). El modelo suma 452.717.321 parámetros y el repositorio ocupa 0,9 GB en formato safetensors.
+DexVerse_single_DexFormer_smolvla_full es una política de manipulación diestra robótica desarrollada por Dexverse-CSI, construida como un fine-tuning completo de SmolVLA sobre las 60 celdas de una mano derecha del benchmark DexVerse (10 tareas x 6 manos). El modelo resuelve el problema de la manipulación diestra entre morfologías (*cross-embodiment*): en lugar de aprender una representación latente específica por mano, DexFormer define ranuras canónicas de dedos mapeadas por nombre y un codificador de historia agnóstico a la morfología, lo que permite ejecutar una única política sobre manos con cinemáticas distintas.
 
-El problema que resuelve es la generalización entre morfologías de mano (cross-embodiment): la política debe operar con seis manos diestras distintas sin recibir el nombre de la mano en la instrucción. Para ello, DexFormer sustituye el token de estado por un codificador de historia agnóstico a la morfología (H=5 pasos de estado, delta de estado y acción previa, mediante un transformer causal) y mapea los dedos a slots canónicos fijos por nombre, sin latente aprendido. El resultado publicado es una tasa de éxito del 71,1 % (2134/3000 episodios) en las 60 celdas.
-
-Es relevante porque documenta una línea base reproducible y de código abierto para políticas VLA cross-embodiment en manipulación diestra, un área donde la mayoría de los checkpoints publicados están restringidos a una sola mano o a un único robot.
+Arquitectura derivada de SmolVLA (un VLA sobre un transformer de visión-lenguaje-acción de tipo SmolLM), con 452.717.321 parámetros totales serializados en safetensors y un tamaño de repositorio de 0,9 GB. Se entrenó durante 20.000 pasos con batch global de 128 y semilla 42, y alcanza una tasa de éxito agregada del 71,1 % (2134/3000 episodios con 50 episodios por celda). Es relevante porque demuestra que una política de manipulación diestra entrenada de forma conjunta sobre seis manos diferentes puede generalizar a disposiciones iniciales nuevas sin aportar el nombre de la mano en la instrucción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer VLA (SmolVLA) con codificador de historia causal de 5 pasos (DexFormer) |
+| Arquitectura | VLA derivada de SmolVLA (transformer) con codificador de historia causal de H=5 pasos y ranuras canónicas de dedos (DexFormer) |
 | Parametros totales | 452.717.321 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (historia de H=5 pasos de [estado, delta de estado, accion previa]) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (la política consume historia de H=5 pasos de [estado, delta de estado, accion previa]) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las instrucciones se proporcionan en texto; el entrenamiento no incluye el nombre de la mano) |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural; el nombre de la mano se excluye de la instruccion) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (checkpoint LeRobot `pretrained_model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolVLA, una política visión-lenguaje-acción basada en transformer que consume observaciones visuales, estado del robot e instrucción en lenguaje natural y produce acciones. Sobre esa base, la variante DexFormer introduce dos cambios: (1) un codificador de historia agnóstico a la morfología que reemplaza el token de estado y procesa H=5 pasos de [estado, delta de estado, acción previa] con un transformer causal; y (2) un esquema de slots canónicos de dedos, donde cada dedo se mapea a un slot fijo por nombre, sin latente aprendido, de modo que la política es agnóstica a la mano y actúa en un espacio compartido.
+DexFormer se apoya en SmolVLA y sustituye el token de estado por un codificador de historia agnóstico a la morfología: un transformer causal que procesa H=5 pasos de la tupla [estado, delta de estado, acción previa]. Las articulaciones de los dedos se mapean a ranuras canónicas fijas por nombre (sin latente aprendido), de modo que una misma política puede aplicarse a manos con grados de libertad y estructura diferentes. La cabeza de acción es básica, con un coeficiente de suavizado lambda=0,5 aplicado a las ranuras de dedos, y se incorpora duplicado de muñeca del simulador (simulator wrist x2).
 
-El entrenamiento consistió en un ajuste fino completo de SmolVLA durante 20.000 pasos, con batch global de 128 y semilla 42, sobre las 60 celdas de DexVerse single-arm (10 tareas x 6 manos derechas). Se aplicó un suavizado de acciones con lambda=0,5 sobre los slots de dedo, una cabeza de acción básica y una cámara de muñeca simulada duplicada (x2). La instrucción no incluye el nombre de la mano. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento consistió en un fine-tuning completo de SmolVLA durante 20.000 pasos con batch global de 128 y semilla 42, sobre las 60 celdas de una mano del benchmark DexVerse (10 tareas x 6 manos diestras). No se han publicado detalles sobre composición del dataset, número total de tokens de texto o uso de RLHF/DPO en la información disponible. Las estadísticas de normalización de las tareas, la escala de muñeca y las estadísticas latentes del conjunto de entrenamiento se distribuyen en el directorio `normalization/` del repositorio.
 
 ## Capacidades
 
-- Generación de acciones de manipulación diestra a partir de observaciones visuales, estado del robot e instrucción en lenguaje natural.
-- Generalización cross-embodiment: una única política actúa sobre seis morfologías de mano derecha distintas sin conocer explícitamente el nombre de la mano.
-- Codificación de historia a corto plazo (H=5 pasos) para capturar dinámica de estado y acciones previas.
-- Mapeo canónico de dedos a slots fijos por nombre, lo que permite transferir entre manos con distinto número o disposición de dedos.
-- Suavizado de acciones en los slots de dedo (lambda=0,5) para reducir vibración en el control fino.
-- Integración con el ecosistema LeRobot mediante el formato de checkpoint `pretrained_model`.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Ejecución de políticas de manipulación diestra robótica en 10 tareas del benchmark DexVerse sobre 6 manos derechas distintas.
+- Generalización *cross-embodiment*: la misma política actúa sobre manos con morfologías diferentes mediante ranuras canónicas de dedos y codificador de historia agnóstico.
+- Condicionamiento por instrucción en lenguaje natural, sin incluir el nombre de la mano en la instrucción.
+- Procesamiento de historia temporal de estado y acción (H=5 pasos) para razonamiento multi-paso de corta ventana.
+- Control de acciones continuas con cabeza de acción básica y suavizado sobre ranuras de dedos.
+- No se ha documentado soporte de tool calling, function calling, visión generalista, audio ni modos de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Evaluación reproducible de políticas VLA cross-embodiment: el checkpoint sirve como línea base DexFormer sobre SmolVLA para comparar contra otras arquitecturas en las 60 celdas de DexVerse, usando los mismos layouts de inicio y los límites de pasos de `eval/metrics.json`.
-- Manipulación diestra con múltiples manos en un mismo entorno: al no requerir el nombre de la mano en la instrucción, la política puede desplegarse en bancos de pruebas con varias manos derechas sin reentrenar por morfología.
-- Investigación en representaciones canónicas de dedos: el diseño de slots fijos por nombre permite aislar el efecto de la representación morfológica frente a latentes aprendidos en experimentos controlados.
-- Prototipado de control fino en tareas de destreza: las 10 tareas del benchmark (incluida RotateKnob, simulada con física en CPU) sirven para validar cabezas de acción y esquemas de suavizado antes de escalar a robots reales.
-- Integración en pipelines de simulación GPU/CPU: el checkpoint puede ejecutarse en el simulador de DexVerse para generar datos de evaluación o realizar búsquedas de hiperparámetros con física GPU para la mayoría de tareas y CPU para RotateKnob.
-- Base para ajuste fino en una mano concreta: al estar entrenado en seis manos, el checkpoint puede adaptarse a una mano nueva con menos datos que entrenar desde cero.
-- Análisis de robustez a layouts nuevos: los episodios de evaluación usan layouts de inicio distintos de las demostraciones de entrenamiento, lo que permite medir generalización posicional de forma estandarizada.
+- Evaluación comparativa de políticas cross-embodiment: usar el checkpoint como línea base DexFormer sobre SmolVLA para contrastar con otras variantes en las 60 celdas de DexVerse. Su utilidad radica en que la configuración, semilla y número de pasos están fijados (seed 42, 20k pasos, batch 128), lo que permite reproducir la comparativa.
+- Despliegue en simulador para validación de tareas de mano diestra: las tareas RotateKnob se ejecutan con física en CPU y el resto con física en GPU, por lo que puede integrarse en pipelines de evaluación heterogéneos sin cambios de política.
+- Prototipado de control diestro sobre un robot nuevo: dado que la política no depende del nombre de la mano y define ranuras canónicas por nombre de dedo, puede adaptarse a una mano diestra con nueva cinemática remapeando sus dedos a las ranuras canónicas y aplicando la normalización publicada.
+- Investigación en representaciones de estado para VLA: el codificador de historia H=5 y las ranuras canónicas son componentes aislables para estudiar su efecto sobre la transferencia entre morfologías.
+- Generación de trayectorias de referencia para aprendizaje por imitación: las políticas entrenadas sobre 6 manos distintas producen acciones etiquetadas pueden servir para inicializar o filtrar demos en conjuntos propios.
+- Integración en bucle de evaluación de LeRobot: el formato de checkpoint es `pretrained_model` de LeRobot con `settings.json` y `CONVENTION.md`, por lo que encaja directamente en herramientas de evaluación basadas en ese ecosistema.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| DexVerse single, 60 celdas | Tasa de exito (50 episodios por celda, una ronda) | 2134/3000 (71,1 %) |
+| Benchmark | Celdas | Episodios | SR |
+|---|---|---|---|
+| DexVerse single | 60 | 3000 (50 por celda) | 2134/3000 (71,1 %) |
 
-Los layouts de inicio son nuevos (no coinciden con las demostraciones de entrenamiento) e idénticos para todas las políticas evaluadas. RotateKnob se simula con física en CPU y el resto de tareas con física en GPU. Los límites de pasos por tarea están en `eval/metrics.json`. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los datos de partida son disposiciones iniciales nuevas, no las demostraciones de entrenamiento, e idénticas para todas las políticas comparadas. La métrica por celda se distribuye en `eval/metrics.json` del repositorio. RotateKnob se simula con física de CPU y el resto de tareas con física de GPU; los límites de pasos por tarea están recogidos en ese mismo fichero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 452,7 M de parámetros en fp16 ocupa aproximadamente 0,9 GB de pesos, a lo que hay que sumar el estado del codificador visual y los búferes de historia; no se documenta la huella real.
-- GPU recomendadas: no disponible. El entrenamiento se realizó con batch global de 128, pero no se especifica el hardware.
-- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño de parámetros es plausible en GPUs de consumo con suficiente VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: checkpoint en formato LeRobot `pretrained_model`, pensado para el ecosistema LeRobot. No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La evaluación usa física GPU para la mayoría de tareas y CPU para RotateKnob, sin cifras de latencia publicadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 452,7 millones de parámetros y un repositorio de 0,9 GB, el checkpoint en precisión nativa de entrenamiento (probablemente fp32/bf16) ronda el uso de memoria señalado, pero no se documenta la VRAM real de ejecución.
+- GPU recomendadas: no disponibles. El benchmark usa física en GPU para todas las tareas salvo RotateKnob, que se ejecuta en CPU, lo que implica el uso de GPU durante la evaluación sin especificar modelo.
+- Cabeza en GPU de consumo: no disponible; no se documentan requisitos mínimos ni modelos probados.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI (el modelo no es de generación de texto, sino una política LeRobot). El repositorio está en formato LeRobot `pretrained_model`.
+- Latencia y throughput estimados: no disponibles; los datos publicados son de tasa de éxito, con límites de pasos por tarea en `eval/metrics.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / historia | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / historia | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| DexVerse_single_DexFormer_smolvla_full | 452,7 M | H=5 pasos de historia | 71,1 % SR en 60 celdas DexVerse | no disponible | Hugging Face (Dexverse-CSI) |
-| SmolVLA (base) | no disponible | no disponible | no disponible en esta ficha | no disponible | no disponible |
-| Otras políticas DexVerse | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DexVerse_single_DexFormer_smolvla_full | 452,7 M | H=5 pasos de estado/acción | 71,1 % SR en 60 celdas DexVerse | no disponible | safetensors / LeRobot |
+| SmolVLA (base, sin fine-tuning) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
+| Métrica de referencia SmolVLA en SmolVLA full fine-tuning | no disponible | no disponible | no publicada en la información disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No hay en la información proporcionada cifras de la línea base SmolVLA, de la configuración de SmolVLA full fine-tuning sin DexFormer, ni de experimentos con latente aprendido para hacer una comparativa cuantitativa. Las referencias adicionales (espacio de acciones `DexVerse_DexFormer_space_single_right_full`) se enlazan en el repositorio.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse al autor antes de cualquier despliegue productivo.
-- Sesgos conocidos: el entrenamiento cubre únicamente manos derechas y 10 tareas de DexVerse; el comportamiento en manos izquierdas, otras morfologías o tareas fuera del benchmark no está validado.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la política puede producir acciones incorrectas o inestables en layouts o estados fuera de la distribución de entrenamiento.
-- Limitaciones de contexto: la historia se limita a H=5 pasos; tareas que requieran memoria más larga pueden degradarse.
-- Restricciones de evaluación: los resultados provienen de una única ronda de 50 episodios por celda; no hay intervalos de confianza ni evaluaciones en robot real documentadas.
-- Caveat de producción: la instrucción no incluye el nombre de la mano, lo que es intencional para la generalización, pero implica que la política no puede condicionarse explícitamente a una mano concreta si se necesita.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documentan tipos de cuantización ni requisitos de hardware, lo que dificulta planificar el despliegue.
+- Licencia no disponible: no se declara término de uso comercial, por lo que no debe asumirse uso comercial sin consulta previa al autor.
+- Restricción de dominio: la política solo cubre mano derecha y las 10 tareas de DexVerse; no hay información sobre generalización fuera de ese conjunto o a mano izquierda.
+- Dependencia del entorno de simulación: los resultados usan física en CPU para RotateKnob y en GPU para el resto, lo que puede afectar la transferibilidad a hardware real no documentada.
+- La instrucción debe formularse sin el nombre de la mano; incluir esa información cambia la distribución de entrada respecto al entrenamiento documentado.
+- Tasa de éxito del 71,1 % agregada: implica aproximadamente un 29 % de fallos a nivel medio, con celdas previsiblemente por debajo y por encima; no se publican desgloses en la información disponible.
+- Sesgos: no disponibles. Al tratarse de un modelo de control robótico no se documentan sesgos sociales, pero sí existe riesgo de sobreajuste a las 6 manos y a los layouts de la distribución de entrenamiento.
+- Alucinación: no aplica en el sentido de generación de texto, pero el modelo puede producir trayectorias plausibles incorrectas; utilícese con límites de pasos y validación física.
+- No se han documentado requisitos ni procedimientos de seguridad para ejecución en robot físico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dexverse-CSI/DexVerse_single_DexFormer_smolvla_full
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Espacio de acciones: https://huggingface.co/Dexverse-CSI/DexVerse_DexFormer_space_single_right_full
+- Ficheros de evaluación y normalización en el repositorio: `eval/metrics.json`, `normalization/`, `settings.json`, `CONVENTION.md`

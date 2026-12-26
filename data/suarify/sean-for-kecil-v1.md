@@ -2,99 +2,96 @@
 
 ## Resumen
 
-sean-for-kecil-v1 es un modelo de sintesis de voz (text-to-speech) de un solo hablante, desarrollado por Suarify para Bahasa Melayu de Malasia. Se distribuye como un modelo ONNX ligero que forma parte del ecosistema Kecil TTS, junto con un modulo de G2P (grafema a fonema) especifico para malayo, normalizador de texto y lexicones. El modelo se ha entrenado mediante destilacion desde Chatterbox, usando 1.140 clips con la etiqueta de idioma "ms" y una voz aprobada por el propietario.
+sean-for-kecil-v1 es un modelo de síntesis de voz (text-to-speech) de un solo hablante para bahasa Melayu de Malasia, publicado por Suarify en formato ONNX. Forma parte del proyecto kecil-tts y está pensado para generar voz personalizada en malayo a partir de texto, con conversión de grafemas a fonemas (G2P) específica para malayo, normalizador de texto y lexicones incluidos en el propio repositorio.
 
-La relevancia del modelo es acotada: se trata de material candidato a publicacion (release candidate) con un unico hablante, orientado a aplicaciones que necesiten sintesis de voz en malayo con un peso muy reducido (34,8 MB en fp32, 8,49 MB en int8). No es un modelo multilingue ni un sistema TTS generalista; su utilidad se limita al idioma malayo y a la voz concreta autorizada por el propietario.
+El modelo se distribuye como pesos ONNX en dos variantes: fp32 sin cuantizar (34,8 MB) como opción recomendada, e int8 (8,49 MB) como alternativa de menor tamaño. Genera audio mono a 24 kHz y se ejecuta con `onnxruntime` y `numpy`, lo que permite despliegue en CPU sin infraestructura GPU.
 
-La arquitectura subyacente no se detalla en la model card mas alla de la referencia a Kokoro/Paradee en la seccion de licencia y a Chatterbox como profesor en la destilacion. El contexto, el numero de parametros y la composicion exacta del dataset de entrenamiento no estan disponibles.
+Es relevante porque cubre un nicho poco servido —TTS en malayo de Malasia con voz concreta y licencia restrictiva— con evaluación publicada sobre un conjunto held-out de 60 filas, aunque el propio autor la califica como material de release candidate y no reivindica calidad universal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (referencias a Kokoro/Paradee y distilacion desde Chatterbox) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo ONNX de síntesis de voz; arquitectura interna no detallada en la ficha) |
+| Parametros totales | no disponible (peso fp32 de 34,8 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de texto) |
-| Tipos de cuantizacion | fp32 (raw), int8 (raw) |
-| Idiomas soportados | malayo de Malasia (ms) |
-| Licencia | other / custom (revisar terminos de Kokoro/Paradee) |
-| Formato de pesos | ONNX (model.onnx, model_int8.onnx) |
+| Longitud de contexto | no aplica (text-to-speech, sin ventana de contexto) |
+| Tipos de cuantizacion | fp32 (model.onnx) e int8 (model_int8.onnx) |
+| Idiomas soportados | malayo (ms); explícitamente no es Singlish ni Manglish |
+| Licencia | other |
+| Formato de pesos | ONNX |
+| Frecuencia de salida | 24 kHz mono WAV |
+| Libreria de inferencia | ONNX Runtime (Python, `onnxruntime` + `numpy`) |
+| Tamano del repo | 0,0 GB reportado en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye como grafo ONNX para inferencia con onnxruntime, acompanado de un paquete `kecil_tts/` que incluye G2P para malayo, normalizador de texto, lexicones y el codigo de inferencia. La sintesis se realiza a 24 kHz mono en formato WAV. No se especifica la arquitectura interna (transformer, difusion, VITS, etc.) ni el numero de parametros; la model card solo menciona referencias a Kokoro/Paradee en el apartado de licencia.
+La información disponible no detalla la arquitectura interna del modelo más allá de que se ejecuta en ONNX y que el pipeline incluye un módulo `kecil_tts/` con G2P malayo, normalizador, lexicones e inferencia ONNX. No se especifican datos de entrenamiento, número de tokens, composición del dataset, ni si hubo alineamiento tipo RLHF/DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
-El entrenamiento se basa en destilacion desde Chatterbox: se generaron 1.140 clips con `language_id="ms"` usando un prompt de voz aprobado por el propietario, sin etapa adicional de ChatterboxVC. Se aceptaron 1.114 filas. El decodificador se entreno durante 12.000 pasos, mientras que el componente de texto alcanzo su mejor paso en 4.000 y se entreno hasta 8.000. No se detalla el volumen de tokens, la composicion del dataset ni si hubo RLHF o DPO (no aplica habitualmente en TTS). La innovacion principal es el empaquetado ligero en ONNX con G2P especifico para malayo y la posibilidad de ejecutar en CPU.
+Sí se documenta un proceso de evaluación held-out mediante el sistema STT Scicom Tiny Malaysian (Transducer y CTC, sin Whisper) sobre 60 filas. El resultado principal del modelo publicado (noVC raw fp32) es de 0,0583 CER y 0,1426 WER en el Transducer, y 0,0728 CER / 0,1864 WER en CTC. El autor aclara que la variante publicada es "noVC raw fp32" y que no se reclama una aceptación de calidad universal.
 
 ## Capacidades
 
-- Sintesis de voz de un solo hablante en malayo de Malasia (Bahasa Melayu).
-- Conversion de texto a audio a 24 kHz mono en WAV.
-- Normalizacion de texto y G2P especifico para malayo incluidos en el paquete.
-- Inferencia via ONNX Runtime, con variante int8 para reducir tamano.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No es multilingue: solo malayo.
-- No incluye vision ni audio de entrada; es exclusivamente texto a voz.
-- No se documenta un modo de razonamiento ni etiquetas think.
+- Generación de voz sintética en malayo de Malasia para un único hablante (voz personalizada "sean").
+- Conversión text-to-speech end-to-end con G2P y normalizador de texto en malayo incluidos en `kecil_tts/`.
+- Salida de audio a 24 kHz mono en formato WAV.
+- Ejecución vía ONNX Runtime, apta para CPU y para entornos con restricciones de recursos.
+- Variante int8 disponible para reducir el peso del modelo a 8,49 MB.
+- Script mínimo de inferencia (`infer.py`) que permite generar un WAV a partir de una frase en la línea de comandos.
+- No disponible: tool calling, modo agente, razonamiento multi-paso, visión, audio de entrada, capacidades multilingües más allá del malayo.
 
 ## Casos de uso
 
-- Lectura de textos en malayo para aplicaciones de accesibilidad: el modelo convierte articulos o mensajes en audio a 24 kHz con un peso de 34,8 MB, adecuado para integrarse en apps moviles o de escritorio sin GPU.
-- Asistentes de voz embebidos en malayo: al ejecutarse con onnxruntime en CPU, puede desplegarse en dispositivos con recursos limitados para respuestas habladas de un unico hablante autorizado.
-- Generacion de avisos y notificaciones habladas: util para sistemas de megafonia o notificaciones en malayo donde se requiere una voz concreta y no se necesita variabilidad de hablantes.
-- Prototipado de interfaces conversacionales en malayo: el paquete incluye G2P y normalizador, lo que simplifica la integracion en pipelines de TTS para pruebas de concepto.
-- Audiolibros o narracion de contenido corto en malayo: con la limitacion de que numeros, fechas y nombres pueden fallar, es adecuado para textos sencillos y revisados manualmente.
-- Investigacion en destilacion de TTS: el modelo sirve como ejemplo de destilacion desde Chatterbox a un modelo ONNX ligero, util para estudiar compromisos entre tamano y calidad en lenguas de bajos recursos.
-- Integracion en demos web via Hugging Face Spaces: existe un Space asociado que permite probar la sintesis sin infraestructura propia.
+- Locución de contenido en malayo en proyectos de código abierto: el modelo puede generar narraciones para vídeos, tutoriales o audiolibros breves en bahasa Melayu usando la voz personalizada "sean", ejecutando la inferencia con `onnxruntime` sobre CPU.
+- Asistentes de voz locales para aplicaciones en malayo: al pesar 34,8 MB en fp32 y 8,49 MB en int8, se integra en dispositivos con recursos limitados para leer respuestas del sistema en tiempo real.
+- Prototipado de interfaces con TTS en malayo: útil para desarrolladores que quieren añadir voz a un chatbot o formulario sin depender de servicios en la nube, como primer paso antes de adoptar un servicio comercial.
+- Generación de avisos y anuncios cortos: frases como el ejemplo de la ficha ("Saya pernah makan nasi lemak.") se sintetizan en WAV a 24 kHz para avisos en aplicaciones de mensajería o sistemas de megafonía interna.
+- Investigación en TTS para lenguas de Malasia: el repositorio incluye G2P, lexicones y un conjunto de evaluación held-out con CER/WER medidos frente a un STT transducer y CTC, lo que sirve como línea base reproducible.
+- Integración en cadenas de audio offline: al no requerir GPU ni librerías pesadas (solo `onnxruntime` y `numpy`), se puede empaquetar en contenedores pequeños o scripts de procesamiento por lotes.
+- Evaluación de cuantización: la pareja fp32/int8 permite medir el compromiso tamaño-calidad en una aplicación concreta antes de fijar la variante de producción.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out con Scicom Tiny Malaysian STT (Transducer + CTC, sin Whisper), 60 filas:
+Evaluación held-out con el sistema Scicom Tiny Malaysian STT (Transducer y CTC, sin Whisper), 60 filas:
 
-| Metrica | CER | WER |
-|---|---|---|
-| Transducer E2E raw fp32 | 0,0583 | 0,1426 |
-| CTC E2E raw fp32 | 0,0728 | 0,1864 |
-| Transducer objetivo (target) | 0,0381 | 0,1108 |
+| Metrica | Variante | CER | WER |
+|---|---|---|---|
+| Transducer E2E | noVC raw fp32 | 0,0583 | 0,1426 |
+| CTC E2E | noVC raw fp32 | 0,0728 | 0,1864 |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para la variante int8 ni comparativos con otros modelos TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la mayoria de despliegues; el modelo ONNX fp32 ocupa 34,8 MB y el int8 8,49 MB, por lo que cabe en memoria RAM de cualquier equipo.
-- GPU recomendadas: no se especifican; el modelo esta pensado para inferencia en CPU con onnxruntime. Cualquier GPU compatible con ONNX Runtime (por ejemplo, RTX 4090, A100, H100) puede acelerar la inferencia, pero no se documentan requisitos.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU.
-- Opciones de despliegue: onnxruntime (Python), con script `infer.py` incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica; el modelo es ONNX y no requiere GPU. En fp32 ocupa 34,8 MB de disco y en int8 8,49 MB.
+- GPU recomendadas: no disponibles; la ficha no documenta inferencia en GPU ni requisitos específicos.
+- Cabe en cualquier GPU consumer (e incluso en CPU) por el tamaño reducido del peso, aunque no se ha publicado un análisis de aceleración por hardware.
+- Opciones de despliegue: ONNX Runtime en Python (`pip install onnxruntime numpy` + `python infer.py "..." -o out.wav`), y los artefactos `model.onnx` / `model_int8.onnx` pueden integrarse en cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles. La ficha no ofrece mediciones de velocidad de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| sean-for-kecil-v1 | no disponible | no aplica | ms | other/custom | ONNX |
-| Kokoro | no disponible en la informacion | no aplica | multiple | revisar terminos | no disponible |
-| Chatterbox | no disponible en la informacion | no aplica | multiple | revisar terminos | no disponible |
+No se han documentado en la información disponible modelos comparables de TTS en malayo ni datos de otros sistemas con los que contrastar parámetros, contexto, rendimiento o licencia. La única referencia de evaluación es el STT Scicom Tiny Malaysian usado como evaluador, no como modelo alternativo.
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada. La comparativa se limita a la referencia de que sean-for-kecil-v1 se destila desde Chatterbox y que su licencia remite a los terminos de Kokoro/Paradee.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sean-for-kecil-v1 | no disponible (34,8 MB fp32 / 8,49 MB int8) | no aplica | CER 0,0583 / WER 0,1426 (Transducer) | other | ONNX en Hugging Face |
+| Alternativas TTS en malayo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dificultades documentadas con numeros, fechas, nombres, terminos poco frecuentes y code-switching.
-- Artefactos leves de tipo "word-tail", "watery" o roboticos en la salida de audio.
-- La comprobacion de similitud de hablante (noVC) estaba pendiente en el momento de la publicacion.
-- No es un modelo de Singlish ni Manglish; solo malayo de Malasia.
-- No se ha reclamado una aceptacion universal de calidad; es material release candidate.
-- Licencia "other/custom": es necesario revisar los terminos upstream de Kokoro/Paradee antes de reutilizar.
-- Uso prohibido para suplantacion de identidad, fraude o clonacion de voz no consentida.
-- Solo se entreno con la voz del propietario; no se clono audio de terceros.
-- Riesgo de alucinacion no aplica en el sentido de texto, pero si en pronunciacion incorrecta de terminos no cubiertos por el lexico.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion externa de la comunidad.
+- El autor indica que el modelo no maneja bien números, fechas, nombres, términos raros ni cambios de código (code-switching).
+- Se documentan artefactos leves de final de palabra, sonido "aguado" y cierta cualidad robótica.
+- No es un modelo Singlish ni Manglish; solo se contempla malayo de Malasia.
+- El propio autor lo describe como material de release candidate y no reclama aceptación de calidad universal.
+- Licencia "other": las condiciones concretas no están detalladas en la información disponible y hay que consultar el repositorio; el autor restringe el uso a aplicaciones de voz legítimas y prohíbe suplantación o fraude.
+- Riesgo de sesgos y de alucinación: no disponible (no se ha documentado un análisis de sesgos ni comportamiento fuera del dominio).
+- En el momento de la ficha el modelo tiene 0 descargas y 0 likes, lo que reduce la evidencia pública sobre robustez en producción.
+- El tamaño del repo aparece como 0,0 GB en Hugging Face, dato que debe verificarse contra `manifest.json`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/sean-for-kecil-v1
-- Space: https://huggingface.co/spaces/Suarify/sean-for-kecil
-- GitHub: https://github.com/dragonjump/sean-for-kecil
-- Pages: https://dragonjump.github.io/sean-for-kecil/
+- Space de demostración: https://huggingface.co/spaces/Suarify/sean-for-kecil
+- Repositorio GitHub: https://github.com/dragonjump/sean-for-kecil
+- Página del proyecto: https://dragonjump.github.io/sean-for-kecil/

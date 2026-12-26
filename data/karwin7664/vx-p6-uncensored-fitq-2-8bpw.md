@@ -2,110 +2,113 @@
 
 ## Resumen
 
-VX-P6-Uncensored-FITQ-2.8bpw es una cuantización GGUF nativa del modelo Qwen3.8-Flash-Next en su variante sin censura (orcarouter/Qwen3.8-Flash-Next-Uncensored), publicada por el usuario karwin7664. Se trata de un modelo de arquitectura MoE (mezcla de expertos) con 176.943.899.520 parámetros totales, cuantizado mediante el esquema propietario FITQ-128 (Hadamard-trellis) a 3,02 bits por peso, sin necesidad de matriz de calibración (zero-imatrix). El resultado son 47,50 GB de shards para GPU más 28,80 GB de PLE residente en RAM en formato IQ4_NL.
+VX-P6-Uncensored-FITQ-2.8bpw es una cuantización GGUF del modelo Qwen3.8-Flash-Next-Uncensored (variante sin censura de Qwen/Qwen3.8-Flash-Next) publicada por el usuario karwin7664. Emplea el esquema propietario FITQ-128 (Hadamard-trellis, sin calibración ni matriz de importancia) en tres niveles de precisión: FITQ_T2.5 para las proyecciones gate/up, FITQ_T3 para down, Q8_0 sin pérdida para proyecciones densas y BF16 para el router. El resultado ocupa 47,50 GB en shards de GPU a 3,02 bpw efectivos, más 28,80 GB de embedding PLE en IQ4_NL residente en RAM.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra que es posible cuantizar un MoE de casi 177.000 millones de parámetros hasta ~3 bpw manteniendo una fidelidad alta frente a la referencia Q8_0 (KL medio de 0,03070 y coincidencia de argmax del 96,4% sobre 307 posiciones). Por otro, está diseñado específicamente para el motor VoltaXceed, que decodifica los tipos de tensor FITQ nativamente, lo que lo hace incompatible con llama.cpp estándar.
+El modelo base tiene 176.943.899.520 parámetros totales según los metadatos del Hub y es de tipo MoE (arquitectura qwen4exp), con soporte de decodificación especulativa mediante el borrador universal mtp.vxd incluido (1,89 GB) y compatibilidad con borradores auxiliares externos. Está pensado para ejecutarse en GPUs Volta (V100) a través del motor VoltaXceed, e incluye optimizaciones para Tensor Cores nativos en dicha arquitectura.
 
-El modelo está pensado para hardware Volta (V100) y configuraciones de 64 GB de VRAM, e incluye un drafter universal mtp.vxd para decodificación especulativa. Los idiomas declarados son inglés, coreano y chino, y la licencia es Qwen Community License 1.0 (etiquetada como "other" en Hugging Face).
+Su relevancia actual reside en que ofrece una vía para servir un modelo MoE de gran tamaño en hardware de 64 GB de VRAM (por ejemplo, 4× V100-16GB con NVLink, o 2× V100-32GB) con decodificación especulativa y sin necesidad de calibración externa, alcanzando 163,06 tok/s en batch concurrente R=8. La cuantización mantiene una calidad cercana al Q8_0 de referencia, con KL_mean de 0,03070 y concordancia argmax del 96,4% en 307 posiciones evaluadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) transformer, base Qwen3.8-Flash-Next |
+| Arquitectura | MoE tipo qwen4exp (transformer con mezcla de expertos) |
 | Parametros totales | 176.943.899.520 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se menciona configuración 128K f16 KV en el tier 3.4bpw de la misma familia) |
-| Tipos de cuantizacion | FITQ-128 (FITQ_T2P5 en gate/up, FITQ_T3 en down), Q8_0 sin pérdida en proyecciones densas, BF16 en router, IQ4_NL en PLE |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FITQ-128 (FITQ_T2.5, FITQ_T3), Q8_0 (proyecciones densas), BF16 (router), IQ4_NL (PLE en RAM); bpw efectivo 3,02 |
 | Idiomas soportados | en, ko, zh |
-| Licencia | Qwen Community License 1.0 (etiqueta "other" en HF) |
-| Formato de pesos | GGUF (shards FITQ nativos, tipos de tensor 58..63) |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (tipos de tensor FITQ_T2..T5, IDs 58..63) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, un transformer con arquitectura MoE (etiqueta "moe" y "qwen4exp" en la model card). La cuantización se aplica sobre la variante sin censura de orcarouter y sobre los GGUF intermedios de mradermacher. La receta FITQ-128 combina cuantización Hadamard-trellis de 128 dimensiones con una asignación por capas: FITQ_T2P5 para las proyecciones gate y up, FITQ_T3 para down, Q8_0 sin pérdida para las proyecciones densas y BF16 para el router, con valores SQNR de 13,05 y 15,87 dB.
+El modelo es una cuantización de orcarouter/Qwen3.8-Flash-Next-Uncensored, a su vez derivado de Qwen/Qwen3.8-Flash-Next. La arquitectura subyacente es un transformer MoE (tag qwen4exp) con 176.943.899.520 parámetros totales; el número de parámetros activos no se indica en la documentación. La cuantización se aplica con el esquema FITQ-128, una técnica trellis con transformada de Hadamard que no requiere calibración ni matriz de importancia (zero-imatrix), y que se distribuye entre shards de GPU (47,50 GB) y un embedding PLE residente en RAM en IQ4_NL (28,80 GB).
 
-La innovación principal es la calibración cero: no se usa imatrix, y aun así el autor reporta un KL mediano de 0,00053 frente a Q8_0, lo que supone 2,15 veces menos que la referencia NL3-CNY256 (55,5 GB, con imatrix de 300K) siendo 8 GB más pequeño. El modelo incluye un drafter universal mtp.vxd de 1,89 GB para decodificación especulativa, y es compatible con drafters auxiliares 4+1 (vx-p6-ko-dmtp y vx-p6-ko-dflash2-gen3) mediante el soporte Q8_0 de embedding y head de VoltaXceed. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base.
+La receta de cuantización combina precisión variable según el papel de cada tensor: FITQ_T2.5 para gate y up, FITQ_T3 para down, Q8_0 sin pérdida para las proyecciones densas y BF16 para el router, con SQNR de 13,05 y 15,87 dB en las proyecciones cuantizadas. Se incluye un borrador universal mtp.vxd de 1,89 GB para decodificación especulativa y soporte para borradores auxiliares "4+1" externos. No se proporcionan detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta "conversational").
-- Razonamiento y generación de código, heredados del modelo base Qwen3.8-Flash-Next (no se detallan capacidades específicas en la model card).
-- Decodificación especulativa nativa mediante el drafter mtp.vxd incluido y drafters auxiliares 4+1.
-- Servidor HTTP compatible con OpenAI y Ollama a través de `vx serve` de VoltaXceed.
-- Multilingüe en inglés, coreano y chino.
-- Variante sin censura (uncensored) respecto al modelo base.
-- No se declara soporte explícito de tool calling, function calling, visión ni audio en la información disponible.
+- Generación de texto conversacional en inglés, coreano y chino.
+- Razonamiento y generación de código por herencia del modelo base Qwen3.8-Flash-Next (no se detallan capacidades específicas evaluadas).
+- Decodificación especulativa nativa mediante el borrador incluido mtp.vxd y borradores auxiliares 4+1 (ko-dmtp, ko-dflash2-gen3).
+- Ejecución en GPUs Volta (V100, Titan V) con Tensor Cores nativos a través de VoltaXceed.
+- Compatibilidad con el ecosistema CUDAXceed y forks por arquitectura (AmpereXceed, TuringXceed, AdaXceed, BlackwellXceed).
+- Capacidad de atención multiusuario con caché KV ampliada (más de 15 GB de margen en 64 GB de VRAM).
+- Versión sin censura del modelo base (orcarouter/Qwen3.8-Flash-Next-Uncensored), orientada a reducir rechazos en generación.
+- Soporte de inferencia en batch concurrente (R=8) con throughput medido.
 
 ## Casos de uso
 
-- Despliegue en clústeres de V100 heredadas: con 4× V100-16GB NVLink y TP-4+EP-4 se obtienen 163,06 tok/s con batch concurrente R=8 y más de 15 GB de VRAM libre para caché KV multi-usuario, lo que permite reutilizar hardware Volta en producción.
-- Servicio de chat multi-usuario: el servidor `vx serve` expone una API compatible con OpenAI y Ollama, de modo que se puede integrar como backend en aplicaciones existentes sin reescribir clientes.
-- Inferencia de bajo coste por token: al operar a 3,02 bpw con calidad cercana a Q8_0 (96,4% de coincidencia de argmax), reduce el coste de VRAM frente a tiers superiores de la misma familia.
-- Generación de texto sin censura para investigación: la variante uncensored permite estudiar comportamientos del modelo base sin los filtros de alineamiento, útil en evaluación de sesgos y robustez.
-- Decodificación especulativa en producción: el drafter mtp.vxd incluido acelera la generación en cargas interactivas con `--no-relax` para decodificación estricta sin pérdida.
-- Prototipado en configuraciones de 48 GB con offload ligero: el autor indica que el tier es viable con 48 GB haciendo offload parcial, lo que facilita pruebas en estaciones de trabajo con menos VRAM.
-- Evaluación comparativa de cuantizaciones: sirve como punto intermedio en la escalera de 7 tiers FITQ-128 del autor para medir el equilibrio entre tamaño y fidelidad KL.
+- Servicio de chat multiusuario en un clúster de 4× V100-16GB: el modelo soporta batches concurrentes de 8 usuarios con 163,06 tok/s y más de 15 GB de VRAM libres para caché KV, adecuado para entornos con varios usuarios simultáneos.
+- Despliegue de un MoE de 177.000 millones de parámetros en hardware Volta existente: evita la compra de GPUs Ampere o Blackwell al ejecutarse nativamente en V100 mediante VoltaXceed con los tipos FITQ-128.
+- Generación de texto sin censura para investigación: permite estudiar comportamientos de modelos sin filtros de rechazo en inglés, coreano y chino, útil para analizar sesgos y límites de seguridad.
+- Aceleración de la inferencia mediante decodificación especulativa: el borrador mtp.vxd incluido, o los borradores auxiliares ko-dmtp y ko-dflash2-gen3, reducen la latencia de generación autoregresiva en producción.
+- Asistentes de código para equipos con infraestructura V100: el modelo hereda las capacidades de generación de código del Qwen3.8-Flash-Next y puede servirse con baja latencia en clústeres de Volta.
+- Evaluación de calidad de cuantizaciones alternativas: sirve como referencia para comparar el ladder FITQ-128 con otras recetas (por ejemplo, con imatrix) usando métricas KL frente a Q8_0.
+- Entornos educativos o de laboratorio con presupuesto limitado: la cuantización de 47,50 GB en GPU y 28,80 GB en RAM permite ejecutar un MoE grande en clústeres modestos de 2× V100-32GB o 48 GB con offload ligero.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| KL medio vs Q8_0 (307 posiciones) | 0,03070 |
-| KL mediano vs Q8_0 | 0,00053 |
-| Coincidencia de argmax | 296/307 (96,4%) |
-| Throughput 4× V100-16GB NVLink, TP-4+EP-4, R=8 | 163,06 tok/s |
-| VRAM libre tras carga (misma config) | >15 GB |
-| Tamano core GPU | 47,50 GB (3,02 bpw) |
-| PLE en RAM | 28,80 GB (IQ4_NL) |
+| KL_mean vs Q8_0 (teacher-forced) | 0,03070 |
+| KL_med vs Q8_0 | 0,00053 |
+| Concordancia argmax | 296/307 (96,4%) |
+| Throughput 4× V100-16GB NVLink (R=8, TP-4+EP-4) | 163,06 tok/s |
+| KL_med vs baseline NL3-CNY256 (300K imatrix) | 0,00053 vs 0,00114 (2,15× mejor) |
 
-Comparación con referencias de la misma tabla del autor: NL3-CNY256 (55,5 GB, imatrix 300K) obtiene KL medio 0,02789 y mediano 0,00114; T4-IQ4XS (70,6 GB, GGUF estándar) obtiene 0,00743 y 0,00010. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores corresponden a métricas de fidelidad de la cuantización y rendimiento del motor, no a calidad de tareas.
 
 ## Requisitos de hardware
 
-- VRAM recomendada: 64 GB (4× V100-16GB con NVLink, 2× V100-32GB, o 48 GB con offload ligero).
-- GPU objetivo: familia Volta (V100), por el soporte nativo de VoltaXceed; no se documenta soporte en A100, H100 ni RTX 4090.
-- No cabe en GPU de consumo convencionales (RTX 4090 de 24 GB) sin offload agresivo, no documentado.
-- Motor de despliegue: VoltaXceed >= v0.1.8 (rama feat/qfn-fitq-2p5-4p5); llama.cpp estándar no soporta los tipos FITQ-128.
-- Servidor HTTP compatible con OpenAI y Ollama mediante `vx serve`.
-- Throughput medido: 163,06 tok/s con R=8 en 4× V100-16GB NVLink; latencia individual no disponible.
-- Espacio en disco: repo de 78,2 GB.
+- VRAM estimada: 64 GB para ejecución completa en GPU (4× V100-16GB con NVLink o 2× V100-32GB); modo de offload ligero desde 48 GB; el embedding PLE de 28,80 GB se mantiene en RAM.
+- GPU recomendadas: Volta (V100-16GB, V100-32GB, Titan V) como objetivo nativo; compatibilidad con Ampere, Turing, Ada y Blackwell a través de los forks de CUDAXceed.
+- Cabe en GPU de consumo: la configuración mínima documentada es de 48 GB con offload ligero, por lo que no cabe en RTX 4090 (24 GB) ni en GPUs de consumo convencionales; requiere GPU de centro de datos o múltiples tarjetas.
+- Opciones de despliegue: VoltaXceed (obligatorio nativo para FITQ-128); CUDAXceed como hub unificado; forks AmpereXceed, TuringXceed, AdaXceed y BlackwellXceed. No es compatible con llama.cpp estándar; para una alternativa compatible con llama.cpp, el autor remite a karwin7664/VX-P6-Uncensored-T4-IQ4XS-IQ4NL.
+- Latencia y throughput: 163,06 tok/s en batch concurrente R=8 sobre 4× V100-16GB con NVLink, TP-4+EP-4 y 0 misses.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano core | bpw | KL mediano vs Q8_0 | VRAM recomendada | Licencia |
-|---|---|---|---|---|---|---|
-| VX-P6-Uncensored-FITQ-2.8bpw | 176,9 B | 47,50 GB | 3,02 | 0,00053 | 64 GB | Qwen Community 1.0 |
-| VX-P6-Uncensored-FITQ-2.2bpw | 176,9 B | 37,43 GB | 2,38 | 0,00261 | 48 GB | Qwen Community 1.0 |
-| VX-P6-Uncensored-FITQ-3.4bpw | 176,9 B | 55,04 GB | 3,50 | 0,00029 | 64 GB | Qwen Community 1.0 |
-| NL3-CNY256 (referencia imatrix 300K) | 176,9 B | 55,5 GB | 3,53 | 0,00114 | 64 GB | no disponible |
-| T4-IQ4XS (GGUF estándar) | 176,9 B | 70,6 GB | 4,36 | 0,00010 | 80 GB | no disponible |
+| Modelo | Cuantizacion | Tamano | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| VX-P6-Uncensored-FITQ-2.8bpw (este) | FITQ-128, 3,02 bpw | 47,50 GB GPU + 28,80 GB RAM PLE | no disponible | qwen-community-1.0 | Requiere VoltaXceed; borrador mtp.vxd incluido |
+| VX-P6-Uncensored-FITQ-2.2bpw | FITQ-128 | no disponible | no disponible | qwen-community-1.0 | Tier inferior del mismo ladder |
+| VX-P6-Uncensored-T4-IQ4XS-IQ4NL | IQ4_XS / IQ4_NL | no disponible | no disponible | qwen-community-1.0 | Compatible con llama.cpp estándar |
+| mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF | GGUF estándar | no disponible | no disponible | qwen-community-1.0 | Modelo base cuantizado sin FITQ |
+
+No se dispone de datos de benchmarks comparativos entre estos tiers en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Incompatible con llama.cpp estándar: requiere VoltaXceed para decodificar los tipos de tensor FITQ-128 (58..63). Para llama.cpp existe el tier alternativo VX-P6-Uncensored-T4-IQ4XS-IQ4NL.
-- Solo documentado para GPU Volta (V100); no hay validación publicada en Ampere, Hopper ni Ada.
-- La variante uncensored puede generar contenido no filtrado; requiere revisión y políticas de uso en producción.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de factualidad.
-- Idiomas limitados a inglés, coreano y chino; el castellano no está declarado como soportado.
-- Licencia Qwen Community License 1.0: revisar restricciones de uso comercial antes de desplegar.
-- Longitud de contexto no especificada para este tier; el tier 3.4bpw de la misma familia menciona 128K f16 KV.
-- La calidad se mide solo con KL frente a Q8_0 en 307 posiciones; no hay benchmarks de tareas downstream publicados.
-- Requiere verificar la integridad con SHA256SUMS.txt antes de cargar los shards.
+- Los tipos de tensor FITQ_T2..T5 (IDs 58..63) solo se decodifican en VoltaXceed; llama.cpp estándar no los soporta, lo que limita el ecosistema de herramientas disponible.
+- La versión "uncensored" reduce los filtros de rechazo del modelo base; implica mayor riesgo de generar contenido sensible y requiere políticas de moderación propias en producción.
+- Riesgo de alucinación inherente al modelo base; no hay evaluación publicada de tasas de alucinación.
+- Idiomas soportados únicamente inglés, coreano y chino; el rendimiento en castellano no está documentado.
+- La longitud de contexto y el número de parámetros activos no se detallan, impidiendo estimar con precisión la latencia por token en máquina única.
+- La licencia qwen-community-1.0 tiene condiciones específicas de la comunidad Qwen; es necesario revisar el archivo LICENSE antes de uso comercial.
+- Requiere al menos 48 GB de VRAM con offload ligero y 64 GB para ejecución completa, lo que excluye GPUs de consumo.
+- Los benchmarks publicados miden fidelidad frente a Q8_0 y throughput del motor, no calidad de tareas (MMLU, HumanEval, GSM8K), por lo que la evaluación de capacidades reales queda pendiente.
+- El repositorio ocupa 78,2 GB, lo que implica requisitos de almacenamiento y descarga considerables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-2.8bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Variante sin censura: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- GGUF intermedios: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
-- Motor VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Drafter coreano dmtp: https://huggingface.co/karwin7664/vx-p6-ko-dmtp
-- Drafter coreano dflash2 gen3: https://huggingface.co/karwin7664/vx-p6-ko-dflash2-gen3
+- Versión uncensored base: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
+- GGUF de referencia: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta en X: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Cuantizador FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Tier FITQ-2.2bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-2.2bpw
 - Tier compatible con llama.cpp: https://huggingface.co/karwin7664/VX-P6-Uncensored-T4-IQ4XS-IQ4NL
-- Tier 2.2bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-2.2bpw
-- Tier 3.4bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-3.4bpw
-- Tier 3.7bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-3.7bpw
-- Tier 4.2bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-4.2bpw
-- Tier 4.5bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-4.5bpw
-- Tier 5.1bpw: https://huggingface.co/karwin7664/VX-P6-Uncensored-FITQ-5.1bpw
+- Borrador auxiliar ko-dmtp: https://huggingface.co/karwin7664/vx-p6-ko-dmtp
+- Borrador auxiliar ko-dflash2-gen3: https://huggingface.co/karwin7664/vx-p6-ko-dflash2-gen3

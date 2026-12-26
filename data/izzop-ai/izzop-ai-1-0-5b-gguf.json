@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "Izzop-AI/izzop-ai-1-0.5b-gguf",
+  "slug": "izzop-ai-izzop-ai-1-0-5b-gguf",
+  "author": "Izzop-AI",
+  "url": "https://huggingface.co/Izzop-AI/izzop-ai-1-0.5b-gguf",
+  "created_at": "2026-12-19T13:03:16.000Z",
+  "updated_at": "2026-12-20T07:05:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "ru",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 453,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 1036809824,
+  "storage_human": "1.0 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

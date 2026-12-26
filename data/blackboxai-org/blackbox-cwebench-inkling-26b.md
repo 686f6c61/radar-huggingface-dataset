@@ -2,98 +2,112 @@
 
 ## Resumen
 
-Inkling-26B es un modelo de lenguaje de 26.000 millones de parámetros desarrollado por blackboxai-org, orientado a ingeniería de software, comprensión de código y tareas de ciberseguridad. Su foco principal es el análisis de vulnerabilidades y el razonamiento sobre patrones de código inseguro, evaluado mediante el benchmark CWE-Bench, donde el autor reporta una puntuación del 53 % frente al 38 % previo al post-entrenamiento. El modelo se publica en Hugging Face bajo el identificador `blackboxai-org/BLACKBOX-CWEBench-inkling-26B`, con etiquetas que indican cuantización de 8 bits mediante ModelOpt y un formato de pesos safetensors.
+defender-1.1-26b es un modelo de lenguaje de 26.000 millones de parámetros desarrollado por blackboxai-org y publicado en Hugging Face como `blackboxai-org/BLACKBOX-CWEBench-inkling-26B`. Está orientado a inteligencia de código, ingeniería de software y ciberseguridad defensiva, con especial énfasis en el análisis de vulnerabilidades asociadas a Common Weakness Enumerations (CWE). Su modelo base es Inkling-26B, sobre el que se ha aplicado un post-entrenamiento específico para la tarea.
 
-El modelo se presenta como una herramienta de apoyo para desarrolladores y investigadores de seguridad, no como sustituto de la revisión humana. Su relevancia actual radica en la creciente demanda de modelos especializados en análisis de código y detección de debilidades (CWE) que puedan integrarse en flujos de desarrollo seguro y pipelines de revisión automatizada. La información pública disponible es limitada: no se especifican la licencia, los idiomas soportados ni los detalles de arquitectura y entrenamiento.
+El dato más destacado que reporta el autor es una puntuación del 49,5 % en CWE-Bench, frente al 38 % del modelo base antes del post-entrenamiento. En la tabla de clasificación de CWE-Bench que transcribe la model card (resultados Pass@1 a 16 de diciembre de 2026 sobre 100 tareas públicas), defender-1.1-26b ocupa la posición 21 con el harness `opencode`, por delante de GPT-5.6 Cyber (49,0 %), MiniMax-M3.1-Flash (47,8 %), Mistral Large 4 (46,3 %), Qwen3.8-Max (45,0 %) y Kimi K3.1 Pro (41,5 %), y por detrás de GLM-5.4 (49,8 %).
 
-## Especificaciones técnicas
+La relevancia del modelo radica en que es un modelo abierto de tamaño medio, empaquetado en safetensors con cuantización de 8 bits mediante modelopt (etiqueta `8-bit`), pensado para integrarse en flujos de revisión de código y análisis de seguridad. El modelo se publica con 37 descargas y 2 likes en el momento de la consulta, un repositorio de 39,7 GB y licencia e idiomas no declarados en la ficha de Hugging Face.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta `inkling2_loop` sugiere una arquitectura propietaria o variante no documentada) |
-| Parámetros totales | 26.000 millones (según la model card; alcance sin verificar) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (la etiqueta del repo indica `inkling2_loop`, sin detalle en la model card) |
+| Parametros totales | 26.000 millones (reportado por el autor; no verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits (etiqueta `8-bit`, `modelopt`) |
+| Tipos de cuantizacion | 8 bits (etiqueta `8-bit`, empaquetado con modelopt); no se detallan otros formatos |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 20,2 GB |
-| Pipeline | no disponible |
+| Formato de pesos | safetensors (repo de 39,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna del modelo. La etiqueta `inkling2_loop` sugiere una arquitectura propietaria o una variante de transformer con mecanismos de bucle o recurrencia, pero no hay documentación que lo confirme. El modelo tiene 26.000 millones de parámetros y se distribuye en safetensors con cuantización de 8 bits mediante ModelOpt.
+No se ha publicado información detallada sobre la arquitectura interna del modelo base Inkling-26B ni sobre el mecanismo asociado a la etiqueta `inkling2_loop`. La única referencia estructural disponible en la ficha de Hugging Face es esa etiqueta, junto a la indicación de que el modelo tiene 26.000 millones de parámetros y que los pesos se distribuyen en safetensors con cuantización de 8 bits generada con modelopt.
 
-Respecto al entrenamiento, la model card únicamente indica que hubo una fase de post-entrenamiento que elevó la puntuación en CWE-Bench del 38 % al 53 %. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF, DPO o ajuste supervisado. Tampoco se detallan innovaciones técnicas como decodificación especulativa o atención lineal.
+Sobre el entrenamiento, la model card únicamente documenta que se partió de Inkling-26B y se aplicó un post-entrenamiento orientado a tareas de seguridad y código, lo que elevó la puntuación en CWE-Bench del 38 % al 49,5 %. No se especifican el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF, DPO u otras técnicas de alineamiento, ni el procedimiento de post-entrenamiento empleado. Tampoco hay innovaciones técnicas declaradas como decodificación especulativa, atención lineal o modo de razonamiento.
 
 ## Capacidades
 
 - Comprensión de código: análisis de código fuente, lógica de programas y estructura del software.
-- Análisis de vulnerabilidades: identificación de debilidades asociadas a Common Weakness Enumeration (CWE).
-- Razonamiento de seguridad: evaluación de patrones de codificación inseguros y sus implicaciones.
-- Generación de código: creación y modificación de código con atención a la corrección del software.
-- Ingeniería de software: soporte para depuración, revisión de código, flujos de desarrollo seguro y análisis automatizado de calidad.
-- Investigación y educación: asistencia en investigación defensiva de seguridad, análisis de vulnerabilidades y formación en codificación segura.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Análisis de vulnerabilidades: identificación de debilidades potenciales asociadas a CWE.
+- Razonamiento de seguridad: evaluación de patrones de código inseguros y de sus implicaciones.
+- Generación y modificación de código con atención a la corrección del software.
+- Ingeniería de software: depuración, revisión de código, flujos de desarrollo seguro y análisis automatizado de calidad.
+- Investigación y educación: apoyo a investigación en seguridad defensiva, análisis de vulnerabilidades en software y asistencia en código seguro.
+- Soporte de tool calling / function calling: no disponible (la tabla de CWE-Bench menciona el uso del harness `opencode`, lo que sugiere integración con herramientas, pero la model card no detalla capacidades de llamada a funciones).
+- Capacidades de agente y razonamiento multi-paso: no disponible de forma explícita; la evaluación con harness `opencode` apunta a un uso agéntico, sin más detalle.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo de pensamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Revisión de código automatizada en pipelines de CI/CD: el modelo puede analizar cambios de código y señalar patrones potencialmente inseguros antes de la integración, aprovechando su enfoque en CWE y su puntuación del 53 % en CWE-Bench.
-- Análisis estático asistido de vulnerabilidades: integrado en herramientas de análisis de seguridad para priorizar y clasificar debilidades en repositorios de software.
-- Asistencia a desarrolladores en codificación segura: sugerencias y correcciones de código orientadas a evitar patrones inseguros conocidos.
-- Investigación defensiva de seguridad: apoyo a investigadores en la exploración de clases de vulnerabilidad y en la generación de hipótesis sobre debilidades en software de terceros.
-- Formación en ciberseguridad: generación de ejemplos educativos y explicaciones sobre patrones de código inseguro y sus implicaciones.
-- Depuración y comprensión de código heredado: análisis de lógica de programas y estructura de software para facilitar tareas de mantenimiento.
-- Evaluación de calidad de software: detección de posibles defectos y debilidades en revisiones de código dentro de flujos de desarrollo.
+- Revisión de código automatizada en pull requests: el modelo puede analizar el código modificado y señalar patrones asociados a CWE. Es adecuado porque su post-entrenamiento está dirigido específicamente a ese tipo de evaluación, aunque conviene filtrar falsos positivos antes de comentar en el repositorio.
+- SAST asistido por modelo: integrado en pipelines de análisis estático, puede enriquecer los hallazgos con explicaciones y contexto de explotación potencial, como complemento a las herramientas SAST tradicionales.
+- Formación en código seguro: usado como asistente educativo para explicar por qué un fragmento de código es vulnerable y cómo reescribirlo de forma segura.
+- Triaje de vulnerabilidades en dependencias: análisis de parches y de código de terceros (con las salvaguardas que indica la model card) para priorizar qué hallazgos requieren revisión humana.
+- Depuración y comprensión de lógica de programa: explicación de flujos de control y de estructuras de software en procesos de onboarding o auditorías internas.
+- Generación de parches defensivos: propuesta de modificaciones correctivas tras identificar una debilidad, sujeta a revisión por el desarrollador.
+- Investigación en seguridad defensiva: banco de pruebas para experimentos sobre detección de vulnerabilidades y estudio de categorías CWE, con la advertencia de que el rendimiento varía entre lenguajes y categorías.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles provienen de la model card y de la tabla de clasificación de CWE-Bench reportada por el autor (Pass@1 sobre 100 tareas públicas, a fecha de 16 de diciembre de 2026, con el harness `opencode`). Se trata de resultados reportados, no verificados ni reproducidos de forma independiente.
+La model card reporta resultados de CWE-Bench (Pass@1, 100 tareas públicas, tabla fechada a 16 de diciembre de 2026). Se transcriben los valores reportados, incluida la comparativa con el modelo base y con el resto de la clasificación:
 
-| Evaluación | Puntuación |
+| Rank | Modelo | Harness | Pass@1 |
+|---:|---|---|---:|
+| 18 | Grok 4.7 | opencode | 55,5 % |
+| 18 | Amazon Ergo 1.0 | opencode | 55,5 % |
+| 19 | Hy4 Preview | opencode | 52,0 % |
+| 20 | GLM-5.4 | opencode | 49,8 % |
+| 21 | **defender-1.1-26b** | opencode | **49,5 %** |
+| 22 | GPT-5.6 Cyber | Codex | 49,0 % |
+| 23 | MiniMax-M3.1-Flash (max) | Claude Code | 47,8 % |
+| 24 | Mistral Large 4 | opencode | 46,3 % |
+| 25 | Qwen3.8-Max (0902) | opencode | 45,0 % |
+| — | Inkling-26B (base) | opencode | 38,0 % |
+
+| Evaluación | Resultado |
 |---|---:|
-| CWE-Bench antes del post-entrenamiento | 38,0 % |
-| Inkling-26B (post-entrenamiento) | 53,0 % |
+| Inkling-26B antes del post-entrenamiento | 38 % |
+| defender-1.1-26b | 49,5 % |
 
-Posición en la clasificación reportada: rango 19 de 27 entradas, por delante de Hy4 Preview (52,0 %), GLM-5.4 (49,8 %) y GPT-5.6 Cyber (49,0 %), y por detrás de Grok 4.7 y Amazon Ergo 1.0 (55,5 %). El primer puesto de la tabla reportada corresponde a Gemini Titanium con 83,5 %.
+No se dispone de resultados de otros benchmarks habituales (MMLU, HumanEval, GSM8K, etc.) en la información proporcionada. La propia model card advierte de que estas puntuaciones son reportadas por el autor y no están verificadas ni reproducidas de forma independiente, y que no se han especificado la versión exacta de CWE-Bench, el split de evaluación, la metodología de puntuación, la configuración de inferencia, el número de muestras evaluadas ni la configuración de prompting y uso de herramientas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 20,2 GB en safetensors con cuantización de 8 bits; el alcance del recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
-- Opciones de despliegue: no disponible en la información proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma verificada. La información de Hugging Face advierte explícitamente de que el recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos; el repositorio ocupa 39,7 GB. Con el tamaño declarado de 26.000 millones de parámetros y cuantización de 8 bits, se situaría en el orden de decenas de GB de VRAM, pero esta cifra no debe considerarse un dato confirmado.
+- GPU recomendadas: no disponible. El fabricante no publica requisitos de despliegue.
+- Encaje en GPU de consumo: no confirmado; con 39,7 GB de repositorio no cabría en GPU de consumo convencionales sin cuantización adicional o descarga en offload.
+- Opciones de despliegue: no disponible. El formato safetensors con cuantización modelopt no viene acompañado de guías para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La model card incluye una clasificación de CWE-Bench con modelos comparables en la misma tarea (análisis de vulnerabilidades). Se seleccionan tres alternativas cercanas en la tabla reportada:
+| Modelo | Parámetros | Contexto | CWE-Bench (Pass@1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| defender-1.1-26b | 26.000 millones (reportado) | no disponible | 49,5 % (opencode) | no disponible | Hugging Face (safetensors, 8 bits) |
+| Inkling-26B (base) | 26.000 millones (reportado) | no disponible | 38,0 % (opencode) | no disponible | no disponible |
+| GPT-5.6 Cyber | no disponible | no disponible | 49,0 % (Codex) | no disponible | aparición en la clasificación CWE-Bench; no se detalla |
+| GLM-5.4 | no disponible | no disponible | 49,8 % (opencode) | no disponible | aparición en la clasificación CWE-Bench; no se detalla |
+| Mistral Large 4 | no disponible | no disponible | 46,3 % (opencode) | no disponible | aparición en la clasificación CWE-Bench; no se detalla |
 
-| Modelo | Harness | Pass@1 CWE-Bench | Parámetros | Contexto | Licencia |
-|---|---|---:|---|---|---|
-| Inkling-26B | opencode | 53,0 % | 26.000 millones | no disponible | no disponible |
-| Grok 4.7 | opencode | 55,5 % | no disponible | no disponible | no disponible |
-| GLM-5.4 | opencode | 49,8 % | no disponible | no disponible | no disponible |
-| GPT-5.6 Cyber | Codex | 49,0 % | no disponible | no disponible | no disponible |
-
-Inkling-26B se sitúa en un rango intermedio de la clasificación reportada, con una puntuación superior a GLM-5.4 y GPT-5.6 Cyber y ligeramente inferior a Grok 4.7. No se dispone de datos de parámetros, contexto ni licencia de los modelos comparables en la información proporcionada.
+La comparación se limita a los datos de la clasificación CWE-Bench transcrita en la model card; el resto de campos no están disponibles en la información proporcionada. Conviene señalar que los modelos comparados se evalúan con harness distintos (opencode, Codex, Claude Code), por lo que la comparación de puntuaciones no es estrictamente homogénea.
 
 ## Limitaciones y advertencias
 
-- El modelo puede no identificar determinadas vulnerabilidades.
-- Puede generar evaluaciones de seguridad incorrectas o incompletas, incluyendo falsos positivos y falsos negativos.
-- El rendimiento puede variar según el lenguaje de programación y la categoría de vulnerabilidad.
-- El rendimiento en benchmarks puede no traducirse directamente en eficacia real en seguridad.
-- Se requiere validación independiente antes de desplegarlo en entornos críticos de seguridad.
-- No se especifican la versión exacta de CWE-Bench, el split de evaluación, la metodología de puntuación, la configuración de inferencia, el prompting ni el número de muestras evaluadas.
-- No hay resultados de replicación independiente.
-- La licencia no está disponible, por lo que no puede confirmarse si se permite el uso comercial.
-- Los idiomas soportados no están disponibles.
-- Los resultados de benchmarks son reportados por el autor y no verificados.
+- El modelo puede no identificar determinadas vulnerabilidades, y puede generar evaluaciones de seguridad incorrectas o incompletas, incluyendo falsos positivos y falsos negativos.
+- El rendimiento varía según el lenguaje de programación y la categoría de vulnerabilidad; no se documenta el desglose.
+- El rendimiento en benchmark puede no trasladarse a efectividad real en seguridad.
+- Se exige validación independiente antes del despliegue en entornos críticos de seguridad.
+- La licencia no está disponible en la ficha de Hugging Face, por lo que no puede confirmarse el uso comercial ni las condiciones de redistribución.
+- Los idiomas soportados no están declarados.
+- No se documentan la arquitectura interna, la longitud de contexto, la metodología de evaluación, la configuración de inferencia ni el número de muestras; la reproducibilidad de los resultados no es verificable.
+- El recuento de parámetros no está verificado y el tamaño de pesos no debe inferirse a partir de él.
+- Riesgo de sesgos y de alucinación: no documentado por el autor; aplica la advertencia general de evaluaciones incorrectas.
+- La model card restringe su uso previsto a ciberseguridad defensiva e ingeniería de software segura, y recomienda aplicar salvaguardas al evaluar vulnerabilidades en software y sistemas de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/blackboxai-org/BLACKBOX-CWEBench-inkling-26B
+- No se han encontrado en la información proporcionada otros enlaces (paper, blog, repositorio de código, demo o documentación de la evaluación).

@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Outlier-40B es un checkpoint de investigación publicado por Outlier-Ai, derivado mediante adaptadores del modelo base Qwen/Qwen2.5-14B-Instruct. Se presenta como un modelo de arquitectura mixture-of-experts (MoE) con pesos ternarios y cuantización agresiva, orientado a inferencia local en dispositivos de gama alta (edge-ai, on-device, Apple Silicon). El repositorio ocupa 29,6 GB y la model card lo describe explícitamente como un artefacto de investigación que no forma parte de la línea de producto actual de la empresa.
+Outlier-40B es un checkpoint de investigación publicado por Outlier-Ai sobre el modelo base Qwen/Qwen2.5-14B-Instruct, distribuido como adaptador en formato safetensors. El repositorio lo describe como un modelo de mezcla de expertos (MoE) con pesos ternarios cuantizados y una estructura de "overlay" orientada a inferencia local, ejecución en dispositivo y eficiencia energética. El nombre comercial indica 40B, pero la model card no desglosa parámetros totales ni activos verificados, y el propio autor califica el check como artefacto de investigación.
 
-La model card indica que el modelo está superado ("superseded") por la línea v1.8 de Outlier (Nano 4B, Lite 9B, Quick 26B, Core 27B y Vision 3.8 27B) y que se conserva únicamente por reproducibilidad e interés histórico. Las cifras de rendimiento que se mencionan en la card proceden de experimentos internos y no de pruebas de publicación oficiales, por lo que deben tratarse como provisionales.
-
-Su relevancia actual es limitada: sirve como referencia de una aproximación concreta a la compresión extrema de modelos (capas MoE ternarias sobre un transformer denso de 14B) y como caso de estudio de licencias Apache 2.0 aplicadas a checkpoints derivados.
+Su relevancia actual es limitada: la model card indica explícitamente que el repositorio está superado por la línea Outlier v1.8 (modelos Nano 4B, Lite 9B, Quick 26B y Core 27B) y que no se incluye en la aplicación Outlier. La licencia declarada es Apache-2.0 y el modelo soporta 15 idiomas, entre ellos inglés, chino, español, francés, alemán, portugués, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco, según las etiquetas del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (base Qwen2.5-14B-Instruct) con adaptadores MoE ternarios ("overlay") |
-| Parametros totales | 40B (según el nombre del repositorio; el recuento no está verificado en la información disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria (ternary) y cuantizada; variantes MLX 4-bit en la línea de producto |
+| Arquitectura | Mezcla de expertos (MoE) sobre base Qwen2.5-14B-Instruct; detalles de capas y enrutadores no disponibles |
+| Parametros totales | No disponible (el nombre indica 40B, sin desglose verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria y cuantizada (según etiquetas); métodos concretos no disponibles |
 | Idiomas soportados | en, zh, fr, es, pt, de, it, ru, ja, ko, ar, vi, th, nl, pl |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 29,6 GB; relación de adaptador sobre Qwen/Qwen2.5-14B-Instruct) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-14B-Instruct y añade adaptadores de tipo mixture-of-experts con pesos ternarios, según las etiquetas del repositorio (mixture-of-experts, moe, ternary, quantized, sparse, overlay). La model card no detalla el número de expertos, el mecanismo de enrutamiento ni la proporción de parámetros activos por token, por lo que esos datos deben considerarse no disponibles. La relación con el modelo base es de tipo "adapter", es decir, no es un entrenamiento desde cero sino una modificación sobre los pesos de Qwen2.5-14B-Instruct.
+El repositorio corresponde a un adaptador sobre Qwen/Qwen2.5-14B-Instruct, con etiquetas que apuntan a una arquitectura de mezcla de expertos con pesos ternarios, enfoque "sparse" y una capa de superposición ("overlay") destinada a ejecución local en Apple Silicon y dispositivos con recursos limitados. La model card no documenta número de capas, número de expertos, dimensión oculta, mecanismo de enrutamiento, ni si el adaptador modifica las proyecciones de atención o solo las capas MLP.
 
-No se documenta en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado adicional. La model card advierte que el checkpoint puede contener adaptadores, overlays o variantes de cuantización experimentales que no llegaron al producto final, y que cualquier afirmación técnica de revisiones anteriores de la card debe tratarse como provisional.
+No se dispone de datos sobre volumen de tokens de entrenamiento, composición del corpus, procesos de RLHF, DPO u otros ajustes por preferencias. Tampoco se detalla si hubo entrenamiento adicional de cuantización ternaria o destilación. La etiqueta "mmlu-verified" aparece en los tags, pero el README indica que las cifras proceden de experimentos internos y no de pruebas de lanzamiento, por lo que no se deben interpretar como resultados validados.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (pipeline text-generation, etiqueta conversational).
-- Razonamiento paso a paso y resolución de problemas matemáticos y lógicos, según los ejemplos del widget de la model card (problemas de palabras, rejillas lógicas).
-- Soporte multilingüe en 15 idiomas: inglés, chino, francés, español, portugués, alemán, italiano, ruso, japonés, coreano, árabe, vietnamita, tailandés, neerlandés y polaco.
-- Inferencia local y en dispositivo (on-device, edge-ai, Apple Silicon / Mac) mediante cuantización ternaria y variantes MLX 4-bit en la línea de producto.
-- Eficiencia energética y dispersión (sparse) como objetivos de diseño declarados en las etiquetas del repositorio.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles; el modelo es únicamente de texto.
+- Generación de texto conversacional en 15 idiomas, con especial cobertura de inglés y chino por herencia de Qwen2.5.
+- Razonamiento paso a paso y resolución de problemas lógicos y aritméticos (los ejemplos del widget cubren problemas de máquinas, cuadrículas lógicas y problemas de trenes).
+- Capacidad de código por herencia del modelo base, aunque no hay evaluación específica en el repositorio.
+- Compatibilidad con la librería transformers y con la especificación text-generation-inference / endpoints compatible.
+- Ejecución local y en dispositivo con pesos cuantizados y estructura sparse, orientada a ahorro de memoria y energía.
+- Soporte de tool calling y de agentes: no disponible; no se documenta en la model card.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de técnicas de compresión extrema: el checkpoint permite reproducir experimentos de adaptadores MoE ternarios sobre un transformer denso de 14B y medir la degradación de calidad frente al modelo base Qwen2.5-14B-Instruct.
-- Investigación académica sobre cuantización ternaria: sirve como referencia para estudiar el equilibrio entre tamaño de pesos, latencia y precisión en modelos de más de 10B parámetros.
-- Prototipado de asistentes conversacionales multilingües en local: sus 15 idiomas permiten probar flujos de chat en español, francés, alemán o japonés sin depender de API externas.
-- Pruebas de despliegue en Apple Silicon: combinado con variantes MLX 4-bit de la misma familia, permite validar pipelines de inferencia local en Mac con memoria unificada.
-- Resolución de problemas matemáticos y lógicos en entornos educativos: los ejemplos del widget (problemas de trenes, rejillas lógicas) muestran el tipo de tarea para el que se validó cualitativamente.
-- Reproducibilidad de artefactos de investigación: al estar preservado con licencia Apache 2.0, permite auditar y replicar resultados de la línea Outlier anterior a la v1.8.
-- Banco de pruebas para comparar estrategias de cuantización (ternaria frente a 4-bit MLX) sobre el mismo modelo base.
+- Prototipado de asistentes conversacionales locales en Mac: el adaptador puede cargarse sobre Qwen2.5-14B-Instruct para experimentar con pesos ternarios y medir consumo de memoria, aunque sin garantías de soporte.
+- Investigación sobre cuantización ternaria: utilizable como referencia para reproducir técnicas de cuantización sobre un modelo instructivo multilingüe de 14B.
+- Evaluación de arquitecturas sparse y de mezcla de expertos en dispositivos de gama alta de consumo (Apple Silicon con memoria unificada suficiente), midiendo latencia y calidad frente al modelo base sin cuantizar.
+- Exploración de eficiencia energética en despliegue en borde: útil para estudios comparativos de consumo, no para producción.
+- Aprendizaje de técnicas de adaptadores y overlays: el repositorio permite inspeccionar cómo se encapsula un adaptador sobre Qwen2.5-14B en safetensors.
+- Generación multilingüe de texto de bajo perfil para pruebas internas en los 15 idiomas soportados, siempre que el usuario acepte que se trata de un artefacto de investigación.
+- Uso educativo para explicar diferencias entre MoE, pesos ternarios y cuantización estándar, dado que las etiquetas y la licencia permiten inspección libre.
 
 ## Benchmarks y rendimiento
 
-La model card incluye la etiqueta `mmlu-verified`, pero no publica cifras concretas de MMLU ni de otros benchmarks en la información disponible. La card indica además que los números mencionados en revisiones anteriores procedían de experimentos internos y no de pruebas de publicación oficiales.
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Las etiquetas incluyen "mmlu-verified", pero el autor advierte que las cifras del README proceden de experimentos internos y no de pruebas de lanzamiento; no se incluyen números concretos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 29,6 GB en disco, pero la información proporcionada no permite derivar la VRAM necesaria (el recuento de parámetros no está verificado y la arquitectura MoE ternaria cambia el cálculo).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada. Las etiquetas del repositorio apuntan a Apple Silicon y Mac como objetivo principal (apple-silicon, mac, on-device).
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference y endpoints compatibles según las etiquetas del repositorio. No se mencionan llama.cpp, Ollama ni vLLM en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma verificada. El repositorio ocupa 29,6 GB en disco, pero el autor advierte explícitamente que el alcance del recuento de parámetros no está verificado y que no se debe inferir tamaño de pesos ni VRAM a partir de él.
+- GPU recomendadas: no disponibles. Los tags apuntan a Apple Silicon y a despliegue en dispositivo; no se documentan GPUs NVIDIA concretas.
+- Compatibilidad con GPU de consumo: no disponible. Por la etiqueta "apple-silicon" y "mac" cabe esperar ejecución en Mac con memoria unificada, pero sin cifras confirmadas.
+- Opciones de despliegue: transformers (biblioteca declarada) y text-generation-inference / endpoints compatible según los tags. No se documenta soporte de llama.cpp, Ollama, GGUF ni vLLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Outlier-40B | 40B (no verificado) | no disponible | Apache 2.0 | Checkpoint de investigación, superado |
-| Qwen2.5-14B-Instruct (base) | 14B | no disponible en esta ficha | Apache 2.0 | Modelo base de referencia, en producción |
-| Outlier Nano 4B (MLX 4-bit) | 4B | no disponible | no disponible en esta ficha | Tier gratuito actual de Outlier |
-| Outlier Lite 9B (MLX 4-bit) | 9B | no disponible | no disponible en esta ficha | Tier gratuito actual de Outlier |
-| Outlier Quick 26B / Core 27B (MLX 4-bit) | 26B / 27B | no disponible | no disponible en esta ficha | Tiers Pro actuales de Outlier |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Outlier-40B | No disponible (40B en el nombre) | No disponible | Sin benchmarks públicos | Apache-2.0 | Hugging Face (checkpoint de investigación) |
+| Qwen2.5-14B-Instruct | 14B | 128K (según el propio modelo base) | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| Outlier Nano 4B (MLX 4bit) | 4B (según nombre) | No disponible | No indicado | Apache-2.0 (según repositorio) | Hugging Face |
+| Outlier Lite 9B (MLX 4bit) | 9B (según nombre) | No disponible | No indicado | Apache-2.0 (según repositorio) | Hugging Face |
 
-La comparación directa con alternativas de la misma categoría (modelos MoE ternarios de ~40B para inferencia local) no está disponible en la información proporcionada.
+La comparativa se limita a datos de identificación, ya que no hay benchmarks ni fichas técnicas detalladas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación superado: la propia model card recomienda no usarlo en producción y remite a la línea v1.8 de Outlier.
-- Cifras provisionales: los datos técnicos de revisiones anteriores de la card pueden no ser válidos; el modelo puede contener adaptadores u overlays experimentales.
-- Recuento de parámetros no verificado: el nombre "40B" no está confirmado por un recuento oficial, por lo que no deben inferirse requisitos de memoria a partir de él.
-- Riesgo de alucinación: no se documenta en la información disponible; aplica el riesgo habitual de los modelos de lenguaje de su tamaño.
-- Sesgos conocidos: no documentados en la información disponible.
-- Longitud de contexto no especificada: limita el diseño de aplicaciones que dependan de ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card advierte que el modelo no forma parte del producto y que las condiciones originales se preservan tal cual.
-- Idiomas: aunque declara 15 idiomas, no se aportan métricas por idioma que permitan confirmar calidad equivalente entre ellos.
-- Recomendación de despliegue: no se documentan recetas de producción (vLLM, TGI, llama.cpp) más allá de la librería transformers y la compatibilidad con endpoints.
+- Artefacto de investigación: el propio autor indica que no se envía en la aplicación Outlier, que está superado por la línea v1.8 y que las afirmaciones técnicas de revisiones anteriores pueden ser provisionales.
+- Ausencia de benchmarks verificados: la etiqueta "mmlu-verified" no va acompañada de resultados públicos; las cifras mencionadas en el README proceden de experimentos internos.
+- Ambigüedad en el tamaño: el nombre indica 40B pero no se documenta el desglose de parámetros totales y activos, lo que impide planificar despliegues con precisión.
+- Riesgo de alucinación: no evaluado en la información disponible; se asume riesgo estándar de modelos instructivos de 14B.
+- Sesgos conocidos: no documentados.
+- Licencia: Apache-2.0, lo que permite uso comercial, pero el estado de artefacto de investigación y la falta de garantías sobre adaptadores experimentales desaconsejan producción.
+- Restricciones de contexto e idioma: la longitud de contexto no está documentada; los 15 idiomas son etiquetas declaradas sin evaluación publicada.
+- Dependencia del modelo base: al ser un adaptador, requiere cargar Qwen/Qwen2.5-14B-Instruct, lo que añade el coste de almacenamiento y memoria del base (29,6 GB de repo adicionales).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Outlier-Ai/Outlier-40B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Outlier Nano 4B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
-- Outlier Lite 9B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
-- Outlier Quick 26B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
-- Outlier Core 27B (MLX 4-bit): https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
-- Outlier Vision 3.8 27B (MLX 4-bit): https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
-- Sitio del producto: https://outlier.host/
-- Los resultados de búsqueda web sobre "Outlier" (outlier.ai, app.outlier.ai, clipsie.app, playoutlier.com) corresponden a entidades distintas y no están relacionadas con este modelo.
+- Modelos sustitutos mencionados en la model card:
+  - https://huggingface.co/Outlier-Ai/Outlier-Nano-4B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Lite-9B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Quick-26B-MLX-4bit
+  - https://huggingface.co/Outlier-Ai/Outlier-Core-27B-MLX-4bit
+  - https://huggingface.co/mlx-community/Qwen3.8-27B-4bit
+- Sitio del proyecto Outlier: https://outlier.host/
+- Resultados de búsqueda web no relacionados con el modelo (red de expertos y juego de palabras "Outlier"): https://outlier.ai/, https://app.outlier.ai/expert/login, https://app.outlier.ai/opportunities, https://playoutlier.com/, https://www.outlier.org/
+- Paper: no disponible.
+- Blog o demo adicional: no disponible.

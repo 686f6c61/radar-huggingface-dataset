@@ -5,7 +5,7 @@
   "author": "V3sr",
   "url": "https://huggingface.co/V3sr/GLM-5.4-DFlash2-chonk-GGUF",
   "created_at": "2026-12-24T20:04:08.000Z",
-  "updated_at": "2026-12-24T22:19:07.000Z",
+  "updated_at": "2026-12-26T00:59:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 1921442432,
   "parameters_human": "1.92B",

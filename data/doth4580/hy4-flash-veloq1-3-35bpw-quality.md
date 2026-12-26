@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Hy4-flash-VeloQ1-3.35bpw-Quality es un pack de cuantizacion de la familia VeloQ1 creado por el usuario doth4580 sobre el modelo base tencent/Hy4-flash, un modelo multimodal de tipo image-text-to-text con arquitectura LatentMoE. El pack comprime el backbone completo de 313,81 GB en BF16 a 79,16 GB en disco (3,96 veces mas pequeno), manteniendo el nucleo denso (MLP denso, atencion Gated MLA, proyecciones Engram, ViT de 27 capas y decodificador especulativo DFly2 de 5 capas) en BF16/FP32 sin cuantizar.
+Hy4-flash-VeloQ1-3.35bpw-Quality es un pack de cuantizacion de la variante Quality del pipeline VeloQ1, publicado por el usuario doth4580 sobre el modelo base tencent/Hy4-flash (Tencent Hunyuan). El modelo original es un transformer MoE multimodal (image-text-to-text) de 220,3 mil millones de parametros totales —155,5B de backbone, 63,5B de tablas Engram, 0,43B de Vision ViT y 0,85B de decodificador especulativo DFly2— con 11,3B de parametros activos en texto y una ventana de contexto de 1M de tokens.
 
-El modelo base declara 220,3B parametros totales (155,5B de backbone, 63,5B de Engram, 0,43B de ViT y 0,85B de DFly2), con 11,3B parametros activos en texto, 42 capas, 512 expertos LatentMoE con top-16 mas un experto compartido y una ventana de contexto de 1M tokens. La cuantizacion se aplica exclusivamente a los 62.976 matrices de expertos enrutados (58,21 GiB), con una tasa media de 3,3429 bpw mediante trellis Asym-TFQ5 de 16 bits y asignacion variable por experto (RTAQ).
+Este pack comprime el backbone de 313,81 GB en BF16 a 73,72 GiB (79,16 GB) en disco, una reduccion de 3,96x, mediante trellis Asym-TFQ5 (RTAQ + CMPQ + JointQ + GHA) de tasa variable a 3,34 bits por peso en las capas LatentMoE, manteniendo en BF16/FP32 sin cuantizar las proyecciones densas, la atencion MLA con compuerta, los 4 flujos iHC, las proyecciones Engram, el ViT de 27 capas y el decodificador DFly2 de 5 capas.
 
-Su relevancia practica es que permite ejecutar un modelo MoE multimodal de gran escala en una unica NVIDIA DGX Spark (GB10, 128 GiB de memoria unificada) con unos 48 GiB libres para cache KV de 256K, o escalar en TP=2/4/8 con tablas Engram externas compartidas. El runtime veloGB10 para servir Hy4-flash nativamente esta en desarrollo, por lo que los comandos de despliegue son plantillas no verificadas.
+Es relevante porque permite ejecutar un modelo MoE de 220B con contexto de hasta 320K tokens en hardware de gama estacionaria: una unica NVIDIA DGX Spark (GB10, 128 GiB de memoria unificada) con unos 48 GiB libres para cache KV, o escalar con tensor parallelism TP=2, 4 u 8 en cluster. El pack se publico el 18 de diciembre de 2026 y se actualizo el 25 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LatentMoE con atencion Gated MLA (12 capas Compressed-Indexer Sparse MLA + 30 capas SWA-512 MLA), 4-stream iHC, 4 capas Engram, ViT de 27 capas y decodificador especulativo DFly2 de 5 capas |
-| Parametros totales | 220,3B (155,5B backbone + 63,5B Engram + 0,43B ViT + 0,85B DFly2); metadatos del Hub: 8.311.561.126 |
+| Arquitectura | Transformer MoE multimodal (LatentMoE con SwiGLU, atencion MLA con compuerta Gated MLA, 4 flujos iHC, 4 capas Engram, ViT de 27 capas y decodificador especulativo DFly2 de 5 capas) |
+| Parametros totales | 220,3B (155,5B backbone + 63,5B Engram + 0,43B ViT + 0,85B DFly2); 8.311.561.126 parametros de pesos completos segun metadatos del Hub |
 | Parametros activos | 11,3B (texto) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | VeloQ1: trellis Asym-TFQ5 de 16 bits (RTAQ + CMPQ + JointQ + GHA) a 3,3429 bpw en expertos enrutados; denso en BF16/FP32 |
-| Idiomas soportados | Ingles, chino y codigo (segun tags de la model card) |
-| Licencia | tencent-hy-license (other) |
-| Formato de pesos | safetensors + contenedores binarios TFP5 v5 (41 ficheros moe_L01.tffp5 a moe_L41.tffp5) y codebook PWV5 v5 |
-| Tamano en disco | 79,16 GB (73,72 GiB); backbone BF16 original: 313,81 GB |
-| Capas | 42 |
-| Expertos | 512 LatentMoE top-16 + 1 experto compartido, en cuello de botella latente de 1536 dimensiones |
+| Longitud de contexto | 1M en el modelo base; 327.680 tokens (320K) en la configuracion medida de VeloEngine v0.9.0 |
+| Tipos de cuantizacion | VeloQ1: trellis Asym-TFQ5 de tasa variable (L = 16 bitshift) a 3,34 bpw en capas LatentMoE; densas, MLA, iHC, Engram, ViT y DFly2 en BF16/FP32 sin cuantizar; existe una variante Speed de 2,00 bpw con CHALICE-NVFP4 |
+| Idiomas soportados | Ingles, chino y codigo (segun la model card); no se indica soporte de espanol |
+| Licencia | tencent-hy-license (licencia propia de Tencent Hunyuan, no estandar) |
+| Formato de pesos | safetensors (contenedores TFP5 v5 para las 41 capas MoE y tablas PWV5), config custom de VeloEngine |
+
+Otras especificaciones del pack: 42 capas en total (12 capas de MLA dispersa con indexador comprimido y 30 capas de MLA con ventana deslizante SWA-512); 512 expertos LatentMoE con top-16 mas 1 experto compartido; tokenizador nativo de 120.832 tokens; tamano del repositorio de 79,1 GB; 65 descargas y 1 like en el Hub en la fecha de consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash emplea una arquitectura MoE latente (LatentMoE) con SwiGLU, atencion Gated MLA y un esquema mixto de atencion: 12 capas con Compressed-Indexer Sparse MLA y 30 capas con SWA-512 MLA. Incluye 4 flujos iHC (interleaved hidden channels), 4 capas Engram con 63,5B parametros, una torre de vision ViT de 27 capas y un decodificador especulativo DFly2 de 5 capas empaquetado. Los detalles de datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
+El modelo base es un transformer MoE de tipo LatentMoE con SwiGLU en los expertos. La atencion combina dos variantes: 12 capas de MLA dispersa con indexador comprimido (compressed-indexer sparse MLA) y 30 capas de MLA con ventana deslizante de 512 tokens (SWA-512). Ademas incorpora 4 flujos de atencion iHC (inter-head communication), 4 capas de proyecciones Engram que constituyen 63,5B parametros externos, y un decodificador especulativo DFly2 de 5 capas que permite decodificacion especulativa sin reentrenamiento (DWarp) y verificacion sin perdida con Gumbel-Max acoplado para T > 0 segun el algoritmo 2 de Sun et al.
 
-La cuantizacion VeloQ1 aplica un esquema de trellis codificado de 16 bits (Asym-TFQ5) con asignacion de tasa variable por experto (RTAQ, tau=0,80, tasas de 2,5 a 4,0 bpw) sobre las 62.976 matrices SwiGLU enrutadas, con calibracion Hessiana FragCal-DC de 384x1.024 sin solapamiento. Los expertos criticos de terminacion (328 expertos, 1,56%, 8 por capa) se fijan a 4,00 bpw. CMPQ (lambda=0,05) atenua la deriva secuencial entre capas, JointQ re-resuelve escalas acopladas con aceptacion del 100%, y GHA incorpora una permutacion de signos Hadamard aprendida sin coste en inferencia. El resultado declarado es 18,21 dB de W_SNR medio y 23,19 dB de H_SNR medio, con 0 proyecciones densas cuantizadas.
+El pack de cuantizacion aplica calibracion hessiana (Hessian-calibrated) sobre las 41 capas MoE (L01 a L41, 1.536 tensores por capa) con los metodos RTAQ, CMPQ, JointQ y GHA, y una tabla de cuantiles gaussianos PWV5 v5 de 2.048 entradas (16 KiB, verificada con XXH64). Segun la model card se obtienen 18,21 dB de W_SNR medio, 23,19 dB de H_SNR medio y un 100,00% de aceptacion JointQ, con cero proyecciones densas cuantizadas. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multimodal (entrada de imagen y texto).
-- Razonamiento de largo alcance y multi-paso gracias a la ventana de 1M tokens.
-- Generacion de codigo (tag `code` en la model card).
-- Capacidades matematicas y de razonamiento (mencionadas en la descripcion del pack).
-- Procesamiento de vision mediante torre ViT de 27 capas.
-- Decodificacion especulativa integrada mediante DFly2 de 5 capas.
-- Soporte multilingue limitado a ingles y chino.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Modo de razonamiento con etiquetas think: la model card menciona el token de terminacion id 120030 asociado a etiquetas think, pero no detalla su funcionamiento.
+- Generacion de texto conversacional multimodal (image-text-to-text) con plantilla de chat y modo de razonamiento (plantilla de chat con etiquetas think del modelo base).
+- Razonamiento y generacion de codigo, con benchmarks y tasas medidas en tareas de codigo.
+- Procesamiento de imagenes mediante Vision ViT de 27 capas (1.024x1.024 procesado en 1,77 s con TP=2 segun la model card).
+- Capacidades multilingues en ingles, chino y codigo; no se documenta espanol.
+- Decodificacion especulativa con DFly2 de 5 capas (DWarp, arbol de especulacion y empaquetado por lotes) para mayor throughput.
+- Enforced JSON schema en el servidor de inferencia de VeloEngine.
+- Cache de prefijos, cache de KV perezosa y cache CLOCK de Engram de tamano automatico.
+- Concurrencia de 32 carriles y ventana de hasta 320K tokens en el runtime.
 
 ## Casos de uso
 
-- Analisis de documentos e imagenes en un unico equipo: el modelo acepta image-text-to-text y su backbone cuantizado cabe en una DGX Spark con 48 GiB libres, lo que permite procesar capturas, diagramas o paginas escaneadas junto con texto largo sin infraestructura de multiples GPU.
-- Asistencia de codigo en repositorios extensos: con 1M tokens de contexto y el nucleo denso en BF16, se pueden cargar ficheros y dependencias completas para tareas de refactorizacion o generacion de tests con fidelidad numerica alta.
-- Razonamiento de largo horizonte en agentes: la combinacion de 11,3B parametros activos y contexto de 1M permite mantener trazas largas de herramientas y observaciones, con decodificacion especulativa DFly2 para reducir latencia.
-- Despliegue en cluster pequeno con TP=2/4/8: los pesos se reparten en aproximadamente 37 GiB por rango con TP=2, 18,5 GiB con TP=4 y 9,2 GiB con TP=8, lo que facilita servir el modelo en nodos con memoria modesta compartiendo las tablas Engram externas.
-- Evaluacion de cuantizacion en investigacion: el pack documenta tasas por matriz, SNR y aceptacion de JointQ, por lo que sirve como referencia reproducible para estudiar el impacto de trellis de 16 bits en modelos MoE.
-- Prototipado multimodal en estacion de trabajo: la variante Speed Tier de 2,00 bpw (50,21 GiB) permite iterar rapidamente y cambiar a la variante Quality de 3,35 bpw cuando se necesita maxima fidelidad.
-- Servicio interno de preguntas y respuestas sobre documentacion tecnica en ingles y chino, aprovechando el soporte bilingue declarado.
+- Generacion de codigo en produccion: el modelo puede atender peticiones de autocompletado y generacion de codigo con hasta 320K tokens de contexto en VeloEngine, con enforced JSON schema para salidas estructuradas y decodificacion especulativa DFly2 que eleva el throughput medido a 63,5 tok/s (T=0,7, codigo) con TP=2.
+- Atencion al cliente multimodal: el modelo acepta imagenes y texto, lo que permite gestionar conversaciones con capturas de pantalla, documentos escaneados o fotos de producto, manteniendo contexto largo de hasta 320K tokens para sesiones extensas.
+- Analisis de documentos largos: con ventana de 1M en el modelo base y 320K operativos, es adecuado para resumir o consultar documentacion tecnica, contratos o registros extensos en ingles y chino.
+- Agentes y razonamiento multi-paso: la plantilla de chat con etiquetas think y la capacidad de codigo permiten usarlo como backend de agentes que razonan antes de actuar; el runtime soporta 32 peticiones concurrentes.
+- Procesamiento de imagen a texto en flujos documentales: extraccion de informacion de imagenes de faxes, formularios o graficos via el ViT de 27 capas; su coste de vision medido (1,77 s por imagen 1.024x1.024 con TP=2) es aceptable para lotes offline.
+- Inferencia soberana en hardware unico: despliegue en un solo DGX Spark GB10 con 48+ GiB libres para cache KV, evitando GPU de datacenter y manteniendo los datos en una maquina local.
+- Servicio multiusuario en cluster: con TP=2 a TP=8 el modelo escala a 76 tok/s (TP=2, c=8, T=0,7) y reparte la memoria a ~37, ~18,5 y ~9,2 GiB por rank respectivamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de la cuantizacion:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Los unicos datos de rendimiento medidos son de inferencia en DGX Spark GB10 con VeloEngine v0.9.0, contexto 327.680 y maximo de salida 65.536:
 
-| Metrica | Valor |
-|---|---|
-| W_SNR medio | 18,21 dB |
-| H_SNR medio | 23,19 dB |
-| Aceptacion JointQ | 100,00% |
-| Tasa media en expertos enrutados | 3,3429 bpw |
-| Proyecciones densas cuantizadas | 0 |
-| H_SNR capa L40 | 22,98 dB |
-| H_SNR capa L41 | 25,05 dB |
-| Reduccion del backbone | 3,96x |
+| Metrica | TP=1 (1x GB10) | TP=2 (2x GB10) |
+|---|---|---|
+| Throughput T=0,0 | 24,4 tok/s | 45,9 tok/s |
+| Throughput T=0,7 (codigo) | 36,1–39,1 tok/s | 63,5 tok/s |
+| Concurrencia c=2 | 35,9 tok/s | 60,1 tok/s |
+| Concurrencia c=4 | 42,3 tok/s | 70,5 tok/s |
+| Concurrencia c=8 | 45,9 tok/s | 76,0 tok/s |
+| Vision ViT 1024x1024 | no disponible | 1,77 s |
+
+Fidelidad de cuantizacion declarada por el autor: 18,21 dB W_SNR medio, 23,19 dB H_SNR medio, 100,00% de aceptacion JointQ y 0 proyecciones densas cuantizadas.
 
 ## Requisitos de hardware
 
-- VRAM/UMA estimada: 79,16 GB en disco para los pesos; en una DGX Spark GB10 (128 GiB de memoria unificada coherente) quedan aproximadamente 48 GiB libres para cache KV de 256K.
-- Reparto en tensor parallelism: TP=2 con unos 37 GiB por rango, TP=4 con unos 18,5 GiB por rango y TP=8 con unos 9,2 GiB por rango, compartiendo las tablas Engram externas.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121a) como objetivo principal; no se indican otras GPU compatibles en la informacion proporcionada.
-- GPU de consumo: no disponible; el pack esta orientado a Blackwell/GB10 y no declara compatibilidad con RTX 4090 u otras consumer GPU.
-- Opciones de despliegue: runtime veloGB10 (en desarrollo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card indica que se publicaran benchmarks de calidad y rendimiento cuando finalice la integracion del runtime.
+- VRAM o memoria unificada para inferencia: 73,72 GiB (79,16 GB) de backbone cuantizado en disco; en TP=1 necesita aproximadamente 128 GiB de memoria coherente (GB10), dejando ~48+ GiB para cache KV a 256K; en TP=2 ~37 GiB por rank, TP=4 ~18,5 GiB por rank, TP=8 ~9,2 GiB por rank.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121a); en cluster, nodos GB10 conectados por RoCEv2 Dual-Rail. El pack esta orientado a Blackwell (etiquetas blackwell, gb10, bf12).
+- GPU de consumo: no cabe en GPU consumer (el backbone solo ocupa 73,72 GiB y el modelo requiere memoria unificada o reparto entre varias GPU).
+- Opciones de despliegue: VeloEngine v0.9.0+ (binario velo_inference) mediante flags de servidor; no se indica soporte de llama.cpp, vLLM, Ollama ni TGI. Requiere descargar ademas los 4 shards externos de Engram (model-00001 a model-00004) de tencent/Hy4-flash.
+- Latencia y throughput: segun la tabla anterior; 24,4–45,9 tok/s con TP=1 y 45,9–76,0 tok/s con TP=2 segun temperatura y concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4-flash-VeloQ1-3.35bpw-Quality | 220,3B totales / 11,3B activos | 1M | safetensors + TFP5 v5 | tencent-hy-license | Hugging Face, 42 descargas |
-| Hy4-flash-VeloQ1-2.00bpw-Speed | 220,3B totales / 11,3B activos | 1M | safetensors + TFP5 v5 + CHALICE-NVFP4 | tencent-hy-license | Hugging Face, 50,21 GiB |
-| tencent/Hy4-flash (BF16) | 220,3B totales / 11,3B activos | 1M | safetensors BF16 | tencent-hy-license | Hugging Face, 440,53 GB |
+| Hy4-flash-VeloQ1-3.35bpw-Quality (este pack) | 220,3B totales / 11,3B activos | 1M base, 320K operativo | 24,4–76,0 tok/s segun TP y concurrencia; 18,21 dB W_SNR | tencent-hy-license | Hugging Face, runtime VeloEngine |
+| tencent/Hy4-flash (BF16 original) | 220,3B totales / 11,3B activos | 1M | no disponible en la informacion | tencent-hy-license | Hugging Face |
+| Hy4-flash-VeloQ1-2.00bpw-Speed | 220,3B base | no disponible (mismo modelo base) | no disponible | tencent-hy-license | Hugging Face (50,21 GiB, 5,82x de reduccion) |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a modelos de otras familias.
+No se dispone en la informacion proporcionada de modelos comparables fuera de la familia Hy4-flash. La variante Speed (2,00 bpw, CHALICE-NVFP4 en MLP densas) ocupa 50,21 GiB frente a los 73,72 GiB de esta variante Quality, a costa de una fidelidad de cuantizacion presumiblemente inferior y con el mismo modelo base y los mismos shards Engram externos.
 
 ## Limitaciones y advertencias
 
-- La licencia tencent-hy-license es de tipo "other"; no se detallan en la informacion proporcionada las restricciones concretas para uso comercial.
-- El runtime veloGB10 para servir Hy4-flash nativamente esta en desarrollo; los comandos de despliegue son plantillas asumidas y no verificadas.
-- Los pesos requieren el formato TFP5 v5 y el codebook PWV5 v5, por lo que no son directamente compatibles con herramientas estandar como llama.cpp o vLLM.
-- La cuantizacion introduce perdida frente al BF16 original (18,21 dB de W_SNR medio); no hay benchmarks de tareas que cuantifiquen el impacto en calidad final.
-- El soporte de idiomas declarado se limita a ingles, chino y codigo; no se garantiza un buen rendimiento en castellano.
-- No se documentan sesgos conocidos ni tasas de alucinacion.
-- El modelo esta orientado a Blackwell/GB10 y no declara compatibilidad con GPU de consumo.
-- El repositorio tiene solo 42 descargas y 1 like, por lo que la validacion comunitaria es muy limitada.
-- La model card menciona etiquetas think y un token de terminacion especifico; no se detalla el comportamiento del modo de razonamiento.
+- Licencia tencent-hy-license: licencia propia de Tencent Hunyuan con condiciones no estandar; hay que revisar el archivo LICENSE antes de cualquier uso comercial.
+- Idiomas: solo se documentan ingles, chino y codigo; no hay soporte declarado de espanol, por lo que la calidad en castellano no esta garantizada.
+- Alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion; el pack no incluye benchmarks de calidad del modelo base.
+- Dependencia de runtime propietario: la cuantizacion VeloQ1 requiere VeloEngine v0.9.0+ y no funciona con pilas estandar (vLLM, llama.cpp, Ollama, TGI no aparecen como soportadas).
+- Dependencia de shards externos: los 4 shards de Engram de tencent/Hy4-flash se descargan aparte; una version desactualizada o ausente de esos archivos impide la ejecucion.
+- Fidelidad de cuantizacion: aunque el autor reporta 18,21 dB de W_SNR, es un valor medio que oculta variacion por capa; no se han publicado evaluaciones de degradacion en tareas downstream.
+- Hardware restringido: pensado para Blackwell (GB10/sm_121a) y cluster con RoCEv2; no cabe en GPU consumer.
+- Adopcion temprana: 65 descargas y 1 like, con actualizacion reciente (25 de diciembre de 2026), lo que indica poco rodaje en produccion.
+- Metadatos inconsistentes: el Hub declara 8.311.561.126 parametros de pesos completos frente a los 220,3B del texto, y no hay campo de idiomas en los metadatos del Hub; conviene verificar antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/doth4580/Hy4-flash-VeloQ1-3.35bpw-Quality
+- Hugging Face: https://huggingface.co/doth4580/Hy4-flash-VeloQ1-3.35bpw-Quality
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Variante Speed Tier: https://huggingface.co/doth4580/Hy4-flash-VeloQ1-2.00bpw-Speed
+- Variante Speed 2.00 bpw: https://huggingface.co/doth4580/Hy4-flash-VeloQ1-2.00bpw-Speed
 - Metodologia VeloQ1: https://veloengine.ai/veloq.html
-- Runtime veloGB10: https://github.com/sf-stav/veloGB10
-- Paper SealKV: https://arxiv.org/abs/2612.02036
-- Paper GHA: https://arxiv.org/abs/2612.01389
-- Paper adicional citado en tags: https://arxiv.org/abs/2611.22019
+- Runtime VeloEngine: https://github.com/sf-stav/VeloEngine
+- Script de instalacion: https://raw.githubusercontent.com/sf-stav/VeloEngine/main/install.sh
+- Articulos referenciados en tags: arxiv:2612.02036, arxiv:2612.01389, arxiv:2611.22019

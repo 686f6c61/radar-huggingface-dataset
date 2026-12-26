@@ -5,7 +5,7 @@
   "author": "draganjankovic1975",
   "url": "https://huggingface.co/draganjankovic1975/wd-eva02-large-tagger-v3",
   "created_at": "2026-11-19T20:12:54.000Z",
-  "updated_at": "2026-11-19T20:12:58.000Z",
+  "updated_at": "2026-12-25T10:06:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "onnx",
+    "safetensors",
     "base_model:SmilingWolf/wd-eva02-large-tagger-v3",
     "base_model:quantized:SmilingWolf/wd-eva02-large-tagger-v3",
     "license:apache-2.0",
@@ -21,14 +22,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 1260435999,
-  "storage_human": "1.3 GB",
+  "parameters": 315187757,
+  "parameters_human": "315.2M",
+  "storage_bytes": 2521232003,
+  "storage_human": "2.5 GB",
   "context_length": null,
   "base_model": "SmilingWolf/wd-eva02-large-tagger-v3",
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

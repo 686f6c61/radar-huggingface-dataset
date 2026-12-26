@@ -2,103 +2,102 @@
 
 ## Resumen
 
-kev-0.8b-rubot-rknn es un modelo de decisión (clasificación de texto) derivado de Qwen/Qwen3.5-0.8B-Base y afinado por el usuario ShiWarai para dos puertas de decisión concretas: comandos de robot en ruso (proyecto "rubot") y una puerta RAG del РТУ МИРЭА. No genera texto: realiza un único pase de prefill, lee el estado oculto de la última capa de cada token y una cabeza de puntuación en NumPy (fp32, CPU) puntúa las opciones candidatas mediante un producto escalar con softmax escalado.
+`kev-0.8b-rubot-rknn` es un ajuste fino del modelo Kev-0.8B (derivado a su vez de `Qwen/Qwen3.5-0.8B-Base`) desarrollado por el usuario ShiWarai y empaquetado en formato RKLLM para ejecutarse en SoC Rockchip RK3588 mediante su NPU. No es un modelo generativo: funciona como clasificador de decisiones (*decision-model*) que puntúa opciones candidatas a partir del estado oculto de la última capa, con una cabeza de atención ligera en fp32 sobre CPU.
 
-El artefacto publicado es un fichero RKLLM de 1 337 636 340 bytes, cuantizado w8a8 con `optimization_level=0`, `num_npu_core=3` y `max_context=16384`, pensado para ejecutarse en la NPU del Rockchip RK3588. La cadena de entrenamiento parte de `jaredpalmer/kev-0.8b` (delta en ruso sobre 22 825 ejemplos), al que se aplica un mix de 6 776 filas (3 222 de robot + 3 572 de MIREA) durante 3 épocas con pérdida de score ordinal (`ord_w=0.5`).
+El modelo combina dos compuertas de decisión en ruso: el filtro de comandos para un robot tipo panda y la compuerta RAG de la Universidad Rusa de Tecnología (РТУ МИРЭА). El artefacto principal publicado es `kev-0.8b-rubot-mirea-w8a8-200.rkllm` (w8a8, optimización nivel 0, 3 núcleos NPU, contexto configurable hasta 16384 tokens), entrenado durante 3 épocas sobre una mezcla de 6776 ejemplos.
 
-La relevancia actual es acotada pero específica: demuestra un patrón de despliegue de clasificadores de intención de bajo coste sobre hardware embebido (RK3588) con calibración de temperatura y umbrales de servicio ajustados por checkpoint, algo poco habitual en modelos de 0.8B orientados a decisión en lugar de generación.
+Es relevante para desarrolladores de robótica embebida porque demuestra un patrón de despliegue completo: ajuste fino en fp32/bf16, cuantización w8a8 con RKLLM-Toolkit 2.0.0 y calibración de temperatura y umbrales de servicio orientada a la fiabilidad de las decisiones, no a la generación de texto. El repositorio pesa 2.7 GB y acumula 20 descargas y 0 likes desde su creación en noviembre de 2026.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B-Base) con cabeza de puntuación lineal q/k de 1024→256 en fp32 sobre CPU |
-| Parámetros totales | 0.8B (modelo base); cabeza adicional: 2 mapas lineales de 1024×256 |
+| Arquitectura | Transformer (base Qwen3.5-0.8B) con cabeza de clasificación q/k en fp32 sobre CPU; no generativa |
+| Parámetros totales | 0.8B (modelo base); parámetros de la cabeza no disponibles |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 16 384 tokens (`max_context=16384` en el build RKLLM) |
-| Tipos de cuantización | w8a8 (pesos y activaciones a 8 bits), `optimization_level=0` |
-| Idiomas soportados | ruso (ru) e inglés (en), según etiquetas de la model card |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.rkllm` (RKLLM-Toolkit 1.3.1); cabeza en `.npy` (`q_weight/q_bias/k_weight/k_bias.npy`) y `head.pt`/`pointer.json` |
+| Longitud de contexto | 16384 tokens (definida en tiempo de ejecución: `max_context_len=16384`) |
+| Tipos de cuantización | w8a8 (pesos y activaciones de 8 bits), `optimization_level=0`, `num_npu_core=3`, calibración con 48 filas (máximo 882 tokens) |
+| Idiomas soportados | ruso (ru) e inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | RKLLM (`.rkllm`, 1287 732 084 bytes, sha256 `1c080129…`); cabeza `head.pt` / `pointer.json` y ficheros `.npy` de q/k; el modelo base usa safetensors según el ecosistema Qwen |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-0.8B-Base (commit `dc7cdfe…`), un transformer decoder-only de 0.8B parámetros. Sobre él se aplica un delta en ruso (`runs/kev-08b-ru3`, 22 825 ejemplos, 702 pasos) partiendo de `jaredpalmer/kev-0.8b`, y después un mix combinado (`combined_mix_train.jsonl`, 6 776 filas: 3 222 de robot + 3 572 de MIREA) durante 3 épocas (633 pasos) con lr 2e-5, batch 16, accum 2, length_sort, bf16/fp32, `ord_w=0.5` y seed 0. Los splits están decontaminados (`clinc150_ru` en cuarentena).
+La cadena de entrenamiento parte de `Qwen/Qwen3.5-0.8B-Base` y pasa por dos etapas documentadas: primero una delta en ruso sobre `dataset/train_full.jsonl` (22825 ejemplos, 702 pasos) que produce `jaredpalmer/kev-0.8b`; después la mezcla robot + MIREA (`combined_mix_train.jsonl`, 6776 ejemplos: 3222 de robot y 3572 de MIREA) entrenada 3 épocas (633 pasos) con `lr 2e-5`, batch 16, acumulación 2, `length_sort`, precisión bf16 con acumulación fp32 y la pérdida de puntuación ordinal `ord_w=0.5`. Los splits están declarados libres de contaminación, con `clinc150_ru` puesto en cuarentena.
 
-La innovación clave es que el modelo no decodifica texto: en un solo pase de prefill se extrae el estado oculto de la última capa y la cabeza calcula `score(option) = (k(h_opt) · q(h_decide)) / sqrt(256)`, aplicando `softmax(logits / T)` con temperatura ajustada por checkpoint (T = 2.2973967099940698 para este build, con ECE OOF de 0.0071). Los umbrales de servicio se reajustan por checkpoint: puerta MIREA 0.5, `no_command` 0.89, `q_polite` 0.34, `q_direct` 0.50. La calibración de cuantización usa 48 filas (robot 20 / mirea 16 / ruso general 12, máximo 882 tokens).
+En inferencia, el modelo no decodifica texto: en una única pasada de *prefill* se obtiene el estado oculto de la última capa y la cabeza q/k (dos proyecciones `Linear(1024 → 256)` en fp32 NumPy ejecutadas en CPU) puntúa cada opción como `(k(h_opt) · q(h_decide)) / sqrt(256)`, seguida de `softmax(logits / 3.102)` en la versión previa; en el build actual la temperatura ajustada es 2.2973967099940698, calibrada sobre un pool de 7265 filas con ECE fuera de muestra de 0.0071 (rango 0.0059–0.0170). Los umbrales de servicio se rebarajan para el checkpoint servido: `mirea gate 0.5`, `no_command 0.89`, `q_polite 0.34`, `q_direct 0.50`.
 
 ## Capacidades
 
-- Clasificación de intención / decisión sobre opciones candidatas (no generación de texto libre).
-- Puerta de comandos de robot en ruso (aceptación/rechazo de comandos y selección entre opciones).
-- Puerta RAG para el РТУ МИРЭА (decidir si una consulta requiere recuperación).
-- Distinción entre consultas políticas (`q_polite`, umbral 0.34) y directas (`q_direct`, umbral 0.50).
-- Detección de ausencia de comando (`no_command`, umbral 0.89).
-- Soporte bilingüe ru/en según etiquetas de la model card.
-- Inferencia en un único pase de prefill con cabeza en CPU; sin tool calling, sin agentes multi-paso, sin visión ni audio.
+- Clasificación de comandos de robot en ruso (compuerta de intención para un robot tipo panda).
+- Clasificación binaria de admisión para la compuerta RAG del dataset РТУ МИРЭА (2101 filas en `mirea_rag_gate.jsonl`).
+- Puntuación de opciones mediante similitud q/k sobre el estado oculto, no mediante generación de texto.
+- Distinción de categorías de consulta: cortesías (`q_polite`), peticiones directas (`q_direct`) y ausencia de comando (`no_command`).
+- Calibración probabilística explícita (temperatura ajustada con ECE) para que las puntuaciones sirvan como probabilidades de decisión.
+- Soporte de tool calling, agentes o visión: no disponible (el modelo no genera texto).
+- Capacidades multilingües: ruso como idioma principal y funcionamiento documentado con datos de evaluación en ruso; el tag de repositorio incluye inglés, pero no se publica evaluación en inglés.
 
 ## Casos de uso
 
-- Control por voz de un robot Panda en ruso: el modelo actúa como puerta que decide si la transcripción corresponde a un comando válido y cuál de las opciones candidatas selecciona, con latencia de un solo prefill en la NPU del RK3588.
-- Despliegue en hardware embebido Rockchip RK3588: el fichero w8a8 con 3 núcleos NPU y contexto de 16 384 permite integrarlo en dispositivos de borde sin GPU dedicada.
-- Filtro de comandos inválidos en asistentes de voz: el umbral `no_command=0.89` rechaza entradas que no son órdenes, reduciendo falsos positivos antes de invocar el sistema de control.
-- Puerta RAG en un asistente académico del РТУ МИРЭА: decide si una consulta del usuario requiere recuperación documental antes de responder, con 100 % de acierto en el conjunto `mirea_heldout` (503 filas).
-- Enrutado de consultas en atención al cliente en ruso: la distinción `q_polite`/`q_direct` permite clasificar el tono y dirigir la conversación a un flujo u otro.
-- Clasificación de intenciones de bajo coste en producción: al no generar texto y ejecutarse sobre una cabeza NumPy en CPU, el coste por inferencia es mínimo comparado con un LLM generativo del mismo tamaño.
-- Evaluación comparativa de calibración en modelos pequeños: el repositorio documenta curvas de épocas, ECE y barridos de umbral, útil como referencia metodológica para clasificadores desplegados en borde.
+- Compuerta de comandos en un robot físico sobre RK3588: el modelo decide entre ejecutar una orden hablada en ruso o descartarla antes de invocar el planificador, con la ventaja de ejecutarse integrado en la NPU del SoC (3 núcleos, w8a8) y con umbral `no_command` ajustable.
+- Filtrado previo en un asistente RAG: la compuerta MIREA admite o rechaza consultas antes de la búsqueda documental; con 100.00% en `mirea_heldout(503)` y ECE de 0.0002 es adecuada como primer filtro de bajo coste.
+- Deduplicación de intenciones en centros de atención telefónica en ruso: las puntuaciones calibradas permiten fijar umbrales `q_polite` y `q_direct` para enrutar llamadas con una tasa de falsos positivos controlada.
+- Clasificador de intención embebido sin GPU: un modelo de 0.8B cuantizado a w8a8 cabe en un RK3588 y elimina la dependencia de un servidor externo para tareas de enrutamiento de baja latencia.
+- Investigación sobre clasificación con LLM congelado: el repositorio publica la curva de épocas (e1/e2/e3), ECE crudo y la matriz de umbrales, lo que permite reproducir experimentos de ajuste de temperatura y umbrales sobre splits retenidos.
+- Evaluación de robustez fuera de distribución: el modelo expone métricas en `razvilka` (73.33%), `clinc150_ru` OOS (80.50%) y `rusentitweet` (63.20%) para estudiar el deterioro en dominios alejados, útil como banco de pruebas de calibración antes de activar una compuerta en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre el checkpoint servido (kernels fusionados en CPU, T=1 en crudo; la exactitud es invariante a T, el ECE es en crudo):
+Los resultados publicados corresponden a exactitud del clasificador (invariante a la temperatura) y ECE crudo con T=1 en el checkpoint final (e3, 633 pasos), comparado con la curva de épocas y el build anterior:
 
-| Suite (n) | e1 / 211 | e2 / 422 | e3 / 633 (este build) | rubot-mirea2 (422, build previo) | build robot-only antiguo |
+| Suite (n) | e1 / 211 | e2 / 422 | e3 / 633 (este) | rubot-mirea2 (422, build previo) | robot-only previo |
 |---|---:|---:|---:|---:|---:|
-| robot_heldout (754) | 84.08 % | 90.32 % | **94.03 %** | 90.58 % | 94.07 % |
-| mirea_heldout (503) | 99.60 % | 100.00 % | **100.00 %** | 100.00 % | — |
-| combined_heldout (1268) | 91.32 % | 94.16 % | **95.19 %** | 94.01 % | — |
-| heldout_full / ruso general (4740) | 76.71 % | 77.24 % | 76.92 % | 77.28 % | 78.12 % |
-| razvilka (ext, 645) | — | — | 73.33 % | 72.87 % | — |
-| clinc150_ru OOS (ext, 1000) | — | — | 80.50 % | 83.20 % | — |
-| rusentitweet (ext, 4763) | — | — | 63.20 % | 63.03 % | — |
+| robot_heldout (754) | 84.08% | 90.32% | **94.03%** | 90.58% | 94.07% |
+| mirea_heldout (503) | 99.60% | 100.00% | **100.00%** | 100.00% | — |
+| combined_heldout (1268) | 91.32% | 94.16% | **95.19%** | 94.01% | — |
+| heldout_full / general RU (4740) | 76.71% | 77.24% | 76.92% | 77.28% | 78.12% |
+| razvilka (ext, 645) | — | — | 73.33% | 72.87% | — |
+| clinc150_ru OOS (ext, 1000) | — | — | 80.50% | 83.20% | — |
+| rusentitweet (ext, 4763) | — | — | 63.20% | 63.03% | — |
 
-ECE en crudo (T=1) a lo largo de la curva: robot 0.0295 → 0.0220 → 0.0131; mirea 0.0136 → 0.0022 → 0.0002; combined 0.0219 → 0.0168 → 0.0151; heldout_full 0.0516 → 0.0926 → 0.1283 (corregido por temperatura); razvilka 0.0308; clinc150_ru OOS 0.1371; rusentitweet 0.0313. El autor indica que las diferencias inferiores a ~0.5 pp deben leerse como ruido entre ejecuciones.
+ECE crudo (T=1) a lo largo de la curva: robot 0.0295 → 0.0220 → 0.0131; mirea 0.0136 → 0.0022 → 0.0002; combined 0.0219 → 0.0168 → 0.0151; heldout_full 0.0516 → 0.0926 → 0.1283 (corregido por la temperatura). En externos: razvilka 0.0308; clinc150_ru OOS 0.1371; rusentitweet 0.0313. La temperatura ajustada sobre el pool servido produce un ECE fuera de muestra de 0.0071 (0.0059–0.0170) y un ECE del pool bruto de 0.0859.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Rockchip RK3588 con NPU (3 núcleos configurados), fichero w8a8 con `optimization_level=0`.
-- VRAM equivalente: no aplica; el modelo se ejecuta en la NPU del SoC. El fichero ocupa 1 337 636 340 bytes (~1.34 GB) en almacenamiento.
-- La cabeza de puntuación (q/k de 1024→256) corre en CPU en fp32 con NumPy; requiere memoria despreciable.
-- No está pensado para GPU de escritorio (A100, H100, RTX 4090); el formato `.rkllm` es específico de RKLLM-Toolkit 1.3.1.
-- Opciones de despliegue: RKLLM Runtime sobre RK3588. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM: el fichero `.rkllm` ocupa 1287 732 084 bytes (~1.2 GB); la ejecución está pensada para la NPU del RK3588 con 3 núcleos y `optimization_level=0`, con la cabeza q/k (dos `Linear(1024 → 256)` en fp32) ejecutándose en CPU.
+- GPU recomendadas: el artefacto está exportado para Rockchip RK3588; no se documenta soporte en A100, H100 ni RTX 4090.
+- ¿Cabe en GPU de consumo? No aplica al formato RKLLM; el modelo base de 0.8B en bf16 (unos 1.6 GB) cabría en cualquier GPU de consumo ≥6 GB si se reexportara, aunque no es el artefacto publicado.
+- Opciones de despliegue: librería `librkllmrt >= 2.0.0` (RKLLM-Toolkit 2.0.0), con `max_context_len` fijado en tiempo de ejecución a 16384. No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput: no disponibles. El único indicador de eficiencia es la queja del autor sobre el coste de calibración: una de las ejecuciones por 3 núcleos NPU; no se publican tokens/s ni latencias absolutas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kev-0.8b-rubot-rknn (este) | 0.8B | 16 384 | Clasificación/decisión ru, robot + RAG | Apache 2.0 | Hugging Face, formato RKLLM |
-| jaredpalmer/kev-0.8b (base de la cadena) | 0.8B | no disponible | Decisión general en ruso | no disponible | Hugging Face |
-| Qwen/Qwen3.5-0.8B-Base (modelo base) | 0.8B | no disponible | Generación de texto general | no disponible | Hugging Face |
-| ShiWarai/kev-0.8b-rknn (repo general RU) | 0.8B | 16 384 | Decisión general en ruso, RKLLM | Apache 2.0 | Hugging Face |
+| `kev-0.8b-rubot-rknn` (este) | 0.8B | 16384 | Clasificación de comandos robot + compuerta RAG, ru | apache-2.0 | Hugging Face, RKLLM RK3588 |
+| `jaredpalmer/kev-0.8b` (base del ajuste) | 0.8B | no disponible | Delta en ruso sobre Qwen3.5-0.8B | no disponible | Hugging Face |
+| `ShiWarai/kev-0.8b-rubot-rknn` build previo (robot-only) | 0.8B | 16384 | Compuerta de comandos robot, ru | apache-2.0 | Eliminado del repo (solo procedencia) |
+| `Qwen/Qwen3.5-0.8B-Base` | 0.8B | no disponible | LLM generativo de propósito general | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparables con alternativas de la misma categoría en la información proporcionada.
+Los modelos comparables de la misma categoría (clasificadores de intención embebidos en NPU Rockchip) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, solo puntúa opciones candidatas predefinidas.
-- El rendimiento en ruso general es moderado: 76.92 % en `heldout_full` y 63.20 % en `rusentitweet`, lo que limita su uso fuera de las dos puertas para las que fue entrenado.
-- El ECE en crudo de `heldout_full` (0.1283) es alto y solo se corrige aplicando la temperatura ajustada; sin ella, las probabilidades no son calibradas.
-- El ECE de `clinc150_ru` OOS (0.1371) es el peor del conjunto, y la exactitud bajó 2.70 pp respecto al build de 2 épocas (80.50 % vs 83.20 %).
-- Diferencias inferiores a ~0.5 pp entre ejecuciones deben considerarse ruido, según el propio autor.
-- El formato `.rkllm` ata el despliegue a RKLLM-Toolkit 1.3.1 y a la NPU del RK3588; no es portable a otras plataformas sin reconversión.
-- Los umbrales de servicio son específicos de este checkpoint y deben reajustarse si se cambia de build.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el modelo intermedio de la cadena (`jaredpalmer/kev-0.8b`) tienen licencias no detalladas en la información disponible; conviene verificarlas antes de producción.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea en dominios fuera de distribución (por ejemplo, consultas ajenas a robot o RAG).
+- El modelo no genera texto: no puede usarse de forma directa para respuestas conversacionales, resumen ni generación de código.
+- Su tarea está restringida a dos compuertas (robot y MIREA) en ruso; el rendimiento cae fuera de dominio: `clinc150_ru` OOS 80.50% y `rusentitweet` 63.20%, con ECE crudo de hasta 0.1371 en `clinc150_ru`.
+- El `heldout_full / general RU` (4740) se queda en 76.92%, por lo que no conviene usarlo como clasificador general de consultas en ruso.
+- Sesgos conocidos: no disponibles (no se documenta análisis de sesgo).
+- Dependencia firme de la versión de runtime: requiere `librkllmrt >= 2.0.0`; el build previo exige condiciones de exportación distintas y fue eliminado del repositorio.
+- La calibración de temperatura está ajustada al pool servido; el autor advierte que una temperatura ajustada solo con datos externos (1.29) degrada la mezcla servida y no se distribuye. Reutilizar la temperatura fuera de ese pool puede empeorar el ECE.
+- Los umbrales de servicio (`mirea gate 0.5`, `no_command 0.89`, `q_polite 0.34`, `q_direct 0.50`) son específicos de este checkpoint y deben reajustarse si se cambia de versión.
+- Las diferencias menores de ~0.5 puntos porcentuales entre ejecuciones deben tratarse como ruido de ejecución.
+- Licencia apache-2.0 en el repositorio, pero la base Qwen3.5 y `jaredpalmer/kev-0.8b` tienen condiciones propias no documentadas en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ShiWarai/kev-0.8b-rubot-rknn
+- Hugging Face: https://huggingface.co/ShiWarai/kev-0.8b-rubot-rknn
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
 - Modelo base intermedio: https://huggingface.co/jaredpalmer/kev-0.8b
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Repositorio general RU del mismo autor: https://huggingface.co/ShiWarai/kev-0.8b-rknn
-- RKLLM-Toolkit (Rockchip): no disponible en la información proporcionada
+- RKLLM-Toolkit 2.0.0 y librería `librkllmrt`: no se han proporcionado URL concretas en la información disponible.

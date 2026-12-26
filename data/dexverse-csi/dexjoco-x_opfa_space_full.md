@@ -2,80 +2,88 @@
 
 ## Resumen
 
-DexJoCo-X_OPFA_space_full es un repositorio de artefactos (no un modelo de lenguaje) publicado por Dexverse-CSI que contiene el espacio de acciones compartido de la mano derecha para el baseline OPFA del proyecto DexJoCo-X, orientado a tareas de manipulacion diestra con un solo brazo y siete manos distintas. El paquete incluye un autoencoder OPFA entrenado sobre poses articulares aleatorias, una base PCA de 32 componentes ajustada sobre los fotogramas de entrenamiento de las 21 celdas del benchmark y los ficheros de configuracion necesarios para cargar el espacio.
+DexJoCo-X_OPFA_space_full es un artefacto de política robótica publicado por Dexverse-CSI en Hugging Face, orientado a manipulación diestra (*dexterous manipulation*) y transferencia entre morfologías (*cross-embodiment*). Se distribuye como un repositorio de 0,1 GB con etiqueta de pipeline `robotics`, y su model card lo describe como parte del benchmark DexJoCo-X para tareas de brazo único, con la mano derecha como efector.
 
-Su relevancia es practica para investigacion en robotica y aprendizaje por imitacion: define una representacion latente de baja dimension (32 coordenadas principales derivadas de un espacio latente de 1024 dimensiones) que permite comparar y entrenar politicas sobre un espacio de acciones comun entre manos. El repositorio ocupa 0,1 GB y no publica pipeline, licencia ni idiomas.
+La model card indica que la política opera en un espacio latente de la mano OPFA de 1024 dimensiones, restringido a sus 32 coordenadas principales, y que se entrenó sobre 21 "celdas" (*training cells*) con ninguna celda reservada para validación (*held-out*). No se documenta el número de parámetros, la arquitectura de red, los datos de entrenamiento ni resultados de benchmarks.
 
-Hay que subrayar que no se trata de un modelo generativo de texto: no hay arquitectura transformer, ni parametros en el sentido habitual de un LLM, ni ventana de contexto. Las secciones siguientes adaptan la ficha a esa naturaleza y marcan como "no disponible" todo lo que la informacion proporcionada no cubre.
+Su relevancia actual es acotada pero específica: los autores publican pesos y ajustes de entrenamiento (`settings.json`) para reproducir políticas concretas del benchmark, algo útil para investigadores que trabajan en representaciones latentes de manos, control de dedos y transferencia de políticas entre manos o robots distintos. Al ser una publicación reciente (diciembre de 2026) con cero descargas y un *like*, debe tratarse como material experimental sin validación externa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Autoencoder OPFA (codificador latente de 1024 dimensiones) con proyeccion PCA a 32 componentes principales |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica: no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch (`opfa_autoencoder/last.pt`), base PCA en NumPy (`right_single/pca.npz`), configuracion JSON (`right_single/opfa.json`, `settings.json`) |
+| Arquitectura | No disponible (política para robótica; no se documenta la red) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (el repositorio pesa 0,1 GB; no se especifica si son safetensors, pickle o checkpoints de framework) |
+| Espacio de acción latente | OPFA hand latent, 1024-D, restringido a 32 coordenadas principales |
+| Mano / efector | Mano derecha, políticas de brazo único |
+| Benchmark | DexJoCo-X, tareas de brazo único |
+| Celdas de entrenamiento | 21 |
+| Celdas de validación | Ninguna (*held-out cells: none*) |
+| Ajustes de entrenamiento | `settings.json` dentro del repositorio |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un autoencoder OPFA entrenado unicamente con poses articulares aleatorias. Su espacio latente de 1024 dimensiones se reexpresa en sus 32 coordenadas principales mediante una base PCA ajustada sobre los fotogramas de entrenamiento de las 21 celdas del benchmark DexJoCo-X. El resultado es un espacio de acciones compartido para la mano derecha en tareas de un solo brazo, con siete manos representadas.
+No se ha publicado información sobre la arquitectura de la política (tipo de red, número de capas, tamaño de las representaciones ocultas, mecanismo de atención o red convolucional o MLP). La única información estructural disponible es el espacio de representación de la mano: el modelo trabaja sobre el espacio latente OPFA de 1024 dimensiones proyectado a 32 coordenadas principales, y está especializado en la mano derecha en escenarios de brazo único dentro del benchmark DexJoCo-X.
 
-El repositorio se organiza en dos rutas: `opfa_autoencoder/last.pt` con los pesos del autoencoder y `right_single/` con la base PCA, el fichero de ajustes del cargador (que conserva las rutas del espacio de trabajo original) y `settings.json` con la configuracion del espacio. No se documenta en la informacion disponible el numero de tokens, la composicion del dataset, ni si hubo etapas de ajuste fino o refuerzo, dado que el entrenamiento es sobre poses articulares y no sobre texto.
-
-No hay innovaciones de decodificacion especulativa, atencion lineal ni mecanismos equivalentes: el artefacto es una representacion de acciones, no un modelo secuencial.
+El entrenamiento se realizó sobre 21 celdas del benchmark, sin ninguna celda excluida para validación, lo que significa que no hay una partición de generalización declarada en la model card. Los hiperparámetros y ajustes del proceso de entrenamiento se remiten a `settings.json` en el propio repositorio. No se documenta el número de episodios, tokens ni pasos de entrenamiento, ni si hubo fases de ajuste con datos reales, simulación o refuerzo.
 
 ## Capacidades
 
-- Codificacion y decodificacion de poses articulares de la mano derecha mediante el autoencoder OPFA.
-- Proyeccion del espacio latente de 1024 dimensiones a 32 coordenadas principales mediante PCA.
-- Espacio de acciones compartido entre siete manos para tareas de un solo brazo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Espacio para mano izquierda: no disponible segun la model card.
+- Generación de acciones de control para manipulación diestra con la mano derecha en tareas de brazo único.
+- Operación en un espacio latente de la mano OPFA (1024-D) con proyección a 32 coordenadas principales, lo que sugiere una representación de bajo coste computacional para el control de la mano.
+- Integración con el benchmark DexJoCo-X y sus tareas de evaluación.
+- Transferencia entre morfologías (*cross-embodiment*) como etiqueta declarada del repositorio.
+- No se documenta soporte de *tool calling*, agentes, multilingüismo, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Entrenamiento de politicas de manipulacion diestra en simulacion: el espacio de 32 dimensiones reduce la dimensionalidad de la accion frente al latente completo de 1024, lo que simplifica la exploracion y el ajuste de politicas en tareas de un solo brazo.
-- Estandarizacion de acciones entre manos: al compartir un unico espacio para siete manos, se pueden entrenar politicas multi-mano o transferir comportamientos entre morfologias sin redefinir el espacio de acciones.
-- Evaluacion reproducible del baseline OPFA: el paquete incluye los pesos y la base PCA ajustada sobre las 21 celdas, lo que permite reproducir el baseline en el benchmark DexJoCo-X.
-- Generacion de poses sinteticas de mano: el autoencoder, entrenado con poses articulares aleatorias, puede muestrear poses validas en el espacio latente para inicializar demostraciones o aumentar datos.
-- Compresion de demostraciones para aprendizaje por imitacion: proyectar trayectorias de mano derecha a 32 coordenadas facilita almacenar y comparar demostraciones en un formato compacto.
-- Integracion en pipelines de robotica: los ficheros `opfa.json` y `settings.json` permiten cargar el espacio en el entorno de simulacion original, siempre que se adapten las rutas del espacio de trabajo.
+- Reproducción de experimentos del benchmark DexJoCo-X: cargar los pesos y ejecutar las políticas sobre las 21 celdas entrenadas para comparar metodologías de control diestro con las de otros autores.
+- Investigación en espacios latentes de la mano: usar el modelo como referencia para estudiar si las 32 coordenadas principales del espacio OPFA capturan movimientos de destreza suficientes para tareas de agarre y manipulación fina.
+- Transferencia entre manos derecha e izquierda: dado que existe la variante `single_right` documentada, el repositorio sirve de base para analizar simetrías y diferencias de representación entre morfologías.
+- Aprendizaje por imitación en simulación: emplear la política entrenada como generador de trayectorias o como inicializador de políticas en entornos simulados de brazo único (MuJoCo u similares, dado el nombre DexJoCo).
+- Análisis de generalización: al no haber celdas *held-out*, el modelo es útil como caso de estudio de sobreajuste a las celdas de entrenamiento y para diseñar protocolos de validación alternativos.
+- Documentación de referencia para pipelines de robótica: la presencia de `settings.json` facilita reconstruir la configuración de entrenamiento en flujos de integración continua de investigación en robótica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que cabe con holgura en cualquier GPU consumer, aunque no se detalla el consumo real.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: si, por el tamano del repositorio (0,1 GB), sin datos especificos de latencia.
-- Opciones de despliegue: carga directa en PyTorch (`last.pt`) y NumPy (`pca.npz`); no se documentan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,1 GB, por lo que una política de este tamaño de artefacto cabe con holgura en cualquier GPU de gama media-alta, pero no se ha publicado la cifra real de parámetros ni el consumo de memoria en tiempo de ejecución.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: probable por el tamaño del repositorio (0,1 GB), aunque no confirmada por el autor.
+- Opciones de despliegue: no se indican frameworks. No hay evidencia de publicación de pesos en formatos GGUF, ONNX o TensorRT, ni de soporte en vLLM, Ollama o TGI (herramientas orientadas a modelos de lenguaje y no a políticas robóticas).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye modelos comparables de espacios de acciones para manos diestras.
+| Modelo | Categoría | Espacio de acción | Celdas de entrenamiento | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DexJoCo-X_OPFA_space_full | Política de manipulación diestra, brazo único, mano derecha | OPFA, 32 coordenadas principales de 1024-D | 21 | No aplica | No disponible | Hugging Face, 0 descargas, 1 *like* |
+| Modelos comparables de manipulación diestra | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos en la información proporcionada sobre modelos equivalentes del mismo benchmark ni de publicaciones comparativas con políticas de manipulación diestra de otros laboratorios.
 
 ## Limitaciones y advertencias
 
-- Solo cubre la mano derecha; la model card indica que el espacio para mano izquierda no esta disponible.
-- El autoencoder se entreno unicamente con poses articulares aleatorias, no con trayectorias reales de manipulacion, lo que puede limitar su fidelidad en distribuciones de poses sesgadas hacia tareas concretas.
-- La base PCA se ajusto sobre los fotogramas de entrenamiento de las 21 celdas del benchmark; su generalizacion a otros entornos o morfologias no esta documentada.
-- El fichero `opfa.json` conserva las rutas del espacio de trabajo original, por lo que la carga requiere ajustar rutas.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- No es un modelo de lenguaje: no debe evaluarse con criterios de LLM (contexto, benchmarks de texto, cuantizacion).
-- Riesgo de alucinacion y sesgos: no aplica en el sentido habitual; no obstante, no hay informacion sobre sesgos en la representacion de poses.
+- La licencia no está indicada en el repositorio: no se puede asumir uso comercial ni redistribución sin contactar con los autores.
+- No existe partición *held-out* (`held-out cells: none`), por lo que las métricas que el autor pudiera reportar no reflejarían generalización fuera de las 21 celdas de entrenamiento.
+- El modelo está restringido a la mano derecha y a tareas de brazo único; no cubre manipulación bimanual ni la mano izquierda.
+- No se documenta la arquitectura ni el formato de pesos, lo que dificulta la integración en frameworks estándar de robótica y la auditoría de seguridad.
+- El repositorio es reciente (creado el 23 de diciembre de 2026), tiene cero descargas y un único *like*: no hay evidencia de validación independiente ni de uso defendible en producción.
+- Al ser una política sobre un espacio latente específico (OPFA), es sensible a cambios en la definición de ese espacio: versiones distintas del codificador latente o de las 32 coordenadas principales podrían invalidar los pesos.
+- No se documenta el simulador ni la plataforma de hardware objetivo, por lo que la transferencia a un robot real no está verificada ni descrita.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_OPFA_space_full
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_OPFA_space_full
+- Benchmark DexJoCo-X: no se proporciona enlace en la información disponible.
+- Servidor de espacios OPFA: no disponible.
+- Paper o blog de los autores: no disponible.

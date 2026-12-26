@@ -1,95 +1,99 @@
 # perennialtech/hayai-ocr-v2.7-supernova-zh
 
 ## Resumen
+hayai-ocr-v2.7-supernova-zh es un ajuste fino (fine-tune) del modelo de visión-lenguaje hayai-ocr-v2.7-supernova, publicado por perennialtech el 23 de diciembre de 2026. Está especializado en OCR de cómics y manga/manhua, con mejora prioritaria en chino simplificado y tradicional, manteniendo la precisión en japonés, coreano e inglés, y se distribuye bajo licencia Apache 2.0.
 
-hayai-ocr-v2.7-supernova-zh es un ajuste fino (fine-tune) del modelo JustANormalTinkerer/hayai-ocr-v2.7-supernova, publicado por perennialtech bajo licencia Apache 2.0. Se trata de un modelo de vision-lenguaje especializado en OCR de dialogos de manga y manhua, con especial enfasis en chino simplificado y tradicional, manteniendo el rendimiento en japones, coreano e ingles.
+El modelo tiene aproximadamente 157 millones de parámetros (158.379.408 según los metadatos del Hub) y combina un codificador visual SigLIP2 NaFlex con un decodificador autorregresivo de 12 capas con atención GQA y un vocabulario de 16.004 tokens. Se publica con pesos en safetensors (FP32, 395 tensores) y exportaciones ONNX en BF16 orientadas a TensorRT-RTX.
 
-El modelo conserva la arquitectura del original: un codificador visual SigLIP2 NaFlex acoplado a un decodificador de 12 capas con atencion GQA y un vocabulario de 16.004 tokens. El checkpoint contiene aproximadamente 158 millones de parametros en FP32 (395 tensores en model.safetensors) y se distribuye tambien en formato ONNX BF16 para inferencia con TensorRT-RTX.
+Su relevancia actual radica en que corrige un punto débil concreto del modelo base: en el conjunto de validación de cómics chinos (1.055 recortes), reduce el CER del 20,77 % al 3,35 % y eleva el EM del 37,44 % al 87,20 %, con un impacto mínimo en los benchmarks de manga japonés. Está pensado para ejecutarse en GPU de consumo (RTX 3080) con latencias de milisegundos por recorte.
 
-Su relevancia radica en que resuelve un problema concreto: la baja precision de los modelos OCR multilingues genericos sobre texto chino en globos de dialogo de manga. Segun los datos del autor, el ajuste reduce el CER en dialogo de manga chino de un 20,77% a un 3,77% y eleva el EM del 37,44% al 86,92%, con una degradacion minima en japones, coreano e ingles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje: codificador SigLIP2 NaFlex + decodificador transformer de 12 capas con GQA |
-| Parametros totales | ~158,4 millones (158.379.408 segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP32 (checkpoint principal); BF16 (exportacion ONNX); no se documentan otras |
-| Idiomas soportados | Chino (simplificado y tradicional), japones, coreano, ingles |
+| Arquitectura | Vision-language: codificador SigLIP2 NaFlex + decodificador transformer de 12 capas con GQA (`vocab_size = 16004`) |
+| Parámetros totales | 158.379.408 (~157 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (se especifica `max_patches="auto"` y `max_new_tokens=256` en el ejemplo de uso) |
+| Tipos de cuantización | No disponible (se publican pesos FP32 y exportaciones ONNX BF16) |
+| Idiomas soportados | zh, ja, ko, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32, 395 tensores) y ONNX (BF16, opset 23) |
+| Formato de pesos | safetensors (FP32) y ONNX (BF16, opset 23) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda íntegramente la arquitectura del modelo base JustANormalTinkerer/hayai-ocr-v2.7-supernova: un codificador visual SigLIP2 NaFlex acoplado a un decodificador de 12 capas con atención de consultas agrupadas (GQA) y vocabulario de 16.004 tokens. La adaptación al chino no modifica la arquitectura, el tokenizador, el vocabulario ni la disposición de tensores: el checkpoint mantiene los mismos 395 tensores en `model.safetensors`, lo que permite sustituirlo directamente por el modelo base ("drop-in").
 
-El modelo sigue la arquitectura Hayai: un codificador visual SigLIP2 NaFlex que procesa recortes de imagen en parches de resolucion variable (controlados mediante el parametro max_patches) y un decodificador autorregresivo de 12 capas con atencion de consultas agrupadas (GQA) y vocabulario de 16.004 tokens. La salida es texto generado token a token mediante decodificacion voraz (greedy), con repetition_penalty fijado a 1.0 porque la repeticion de caracteres es valida en dialogos CJK.
-
-El ajuste fino parte del checkpoint JustANormalTinkerer/hayai-ocr-v2.7-supernova (commit b00317ed69fccee5f787187d913fcf8a96f37f65) y no modifica la arquitectura, el tokenizador, el vocabulario ni la disposicion de tensores. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El autor indica que la adaptacion al chino se centra en globos de dialogo y narracion, no en onomatopeyas estilizadas.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que el ajuste se centra en burbujas de diálogo y narración de cómics chinos. Para inferencia se recomienda decodificación voraz (greedy) con `repetition_penalty=1.0`, ya que las repeticiones de caracteres son legítimas en el diálogo CJK. Se incluyen exportaciones ONNX con decodificadores de KV estática (Concat-KV y ScatterElements) y tablas de embeddings en host para TensorRT-RTX.
 
 ## Capacidades
-
-- OCR de texto en recortes de imagen (crop-level), orientado a globos de dialogo y narracion de manga y manhua.
-- Reconocimiento de chino simplificado y tradicional, japones, coreano e ingles.
-- Generacion de texto a partir de imagen (pipeline image-to-text) mediante el metodo ocr() del modelo.
-- Procesamiento de imagenes con resolucion variable mediante SigLIP2 NaFlex y max_patches="auto".
-- Inferencia acelerada con CUDA graphs (use_cuda_graph=True) y exportacion ONNX BF16 para TensorRT-RTX.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni modo thinking.
+- Reconocimiento óptico de caracteres (OCR) sobre recortes de imagen con salida de texto.
+- Extracción de texto en chino simplificado y tradicional (objetivo principal del ajuste).
+- Mantenimiento de la precisión en japonés, coreano e inglés.
+- Procesamiento de burbujas de diálogo, narración y onomatopeyas (SFX) de manga y manhua.
+- Entrada a nivel de recorte: requiere un detector previo de texto o burbujas; no admite páginas completas.
+- Soporte de inferencia en PyTorch (BF16/FP32) y en ONNX/TensorRT-RTX con KV estática.
+- Uso con procesador y código remotos de la librería transformers (`trust_remote_code=True`).
 
 ## Casos de uso
-
-- Traduccion de manga y manhua: el modelo extrae el texto de cada globo de dialogo en chino, japones o coreano y lo entrega como texto plano para alimentar un pipeline de traduccion automatica; su CER del 3,77% en dialogo chino lo hace adecuado para este flujo.
-- Digitalizacion de comic chino para editoriales: integrado tras un detector de globos, permite reconstruir el guion de una obra completa con un EM del 86,92% en el conjunto de evaluacion chino.
-- Accesibilidad y lectores de pantalla: conversion de dialogos de manga a texto o voz para personas con discapacidad visual, usando recortes de globos detectados previamente.
-- Creacion de corpus paralelos multilingues: extraccion masiva de texto de mangas en ja/ko/zh/en para construir datasets de traduccion o entrenamiento, aprovechando que el modelo cubre los cuatro idiomas con un unico checkpoint.
-- Indexacion y busqueda de bibliotecas de manga: extraccion de dialogos para construir indices de busqueda por personaje o frase, con el modelo ejecutandose en GPU de consumo gracias a sus ~158M de parametros.
-- Moderacion y analisis de contenido en plataformas de publicacion: deteccion de texto en imagenes subidas por usuarios en idiomas CJK, con despliegue en ONNX/TensorRT-RTX para latencia baja.
-- Investigacion en OCR de bajo recurso: punto de partida para ajustes finos en otros idiomas o dominios, ya que la licencia Apache 2.0 y el codigo abierto (modeling_hayai.py, processing_hayai.py) permiten modificaciones.
+- Digitalización de manhua y cómics chinos: aplicar un detector de burbujas y pasar cada recorte al modelo; reduce el CER al 3,35 % en cómics chinos held-out, lo que hace viable la transcripción automática con revisión mínima.
+- Traducción automática de manga: extraer texto en zh/ja/ko/en y encadenarlo a un sistema de traducción; la preservación de japonés y coreano permite usar un único modelo en catálogos multilingües.
+- Catalogación y archivado de bibliotecas de cómic: procesar lotes de páginas con batching (hasta 335 recortes/s en JMangaBench_Hard con B=12 en RTX 3080) para generar índices de texto buscables.
+- Extracción de onomatopeyas (SFX) para edición o estudio: el modelo evalúa específicamente JMangaBench SFX (1-NED 96,86 %, EM 92,63 %), útil para pipelines de localización que tratan SFX por separado.
+- Integración en flujos de lectura accesible: convertir viñetas a texto para lectores de pantalla o braille, con latencias de 3 a 15 ms por recorte según el batch.
+- Servicio de OCR como API de bajo coste: con ~157 M de parámetros y exportaciones ONNX/TensorRT-RTX, se puede desplegar en una sola GPU de consumo (RTX 3080) con throughput de 118,9 recortes/s en cómics chinos page-batched.
+- Análisis de contenido y moderación de plataformas de cómic: extraer texto de forma masiva para búsqueda, clasificación o detección de contenido sensible en catálogos CJK.
 
 ## Benchmarks y rendimiento
+Evaluado en BF16 sobre NVIDIA GeForce RTX 3080 (`max_new_tokens=256`). JMangaBench usa el scorer oficial RIN v1.2 (`manga_nar_semantic_r10_20261020`).
 
-Evaluado en BF16 con max_patches="auto". JMangaBench usa el scorer oficial RIN v1.2 (manga_nar_semantic_r10_20261020) sin predicciones faltantes.
-
-| Benchmark | v2.7 Supernova (base) | v2.7 Supernova ZH |
+| Benchmark | Stock v2.7 Supernova | v2.7 Supernova ZH |
 |---|---|---|
-| Dialogo de manga chino (held-out) — CER / EM | 20,77% / 37,44% | 3,77% / 86,92% |
-| JMangaBench_Read v1.3.3 (7.789) — Composite / 1-NED / EM / CER | 98,77 / 99,16 / 95,60% / 0,83% | 98,56 / 99,03 / 95,02% / 0,93% |
-| JMangaBench_Hard v1.1 (2.980) — Score / EM / CER | 97,06 / 91,38% / 3,30% | 96,63 / 90,57% / 3,67% |
-| hayai-synth-multilingual (ja / ko / en / zh CER) | 1,97% / 2,10% / 3,34% / 2,31% | 1,84% / 2,16% / 3,35% / 3,00% |
+| Cómics chinos (held-out, 1.055 recortes) — CER / EM | 20,77 % / 37,44 % | 3,35 % / 87,20 % (3,25 % con parches extendidos) |
+| JMangaBench_Read v1.3.3 Main (7.789) — Compuesto / 1-NED / EM / CER | 98,77 / 99,16 / 95,60 % / 0,83 % | 98,58 / 99,05 / 95,03 % / 0,95 % |
+| JMangaBench_Read v1.3.3 SFX (380) — 1-NED / EM / CER / EM NFKC | 97,22 / 92,63 % / 2,75 % / 87,63 % | 96,86 / 92,63 % / 3,16 % / 87,63 % |
+| JMangaBench_Hard v1.1 (2.980) — Score / EM / CER | 97,06 / 91,38 % / 3,30 % | 96,82 / 90,91 % / 3,50 % |
+| hayai-synth-multilingual (ja / ko / en / zh CER) | 1,97 % / 2,10 % / 3,34 % / 2,31 % | 1,68 % / 2,30 % / 2,94 % / 2,99 % |
 
-El ajuste mejora drasticamente el chino (reduccion del CER del 20,77% al 3,77%) con una perdida pequena en japones, coreano e ingles y una leve caida en JMangaBench_Read y Hard.
+Rendimiento ONNX / TensorRT-RTX con KV estática (Rust + TensorRT-RTX 1.8.2.18, RTX 3080 SM 8.6, BF16):
+
+| Carga de trabajo | Throughput (recortes/s) | Latencia | Paridad de tokens vs. PyTorch BF16 |
+|---|---|---|---|
+| Cómics chinos (256 páginas, 1.115 recortes, page-batched) | 118,9 | 36,64 ms/página | — |
+| Cómics chinos (B=1 / B=12 dense) | 64,7 / 202,7 | 15,5 / 4,9 ms/recorte | 99,0 % |
+| JMangaBench_Read (B=1 / B=12 dense) | 78,7 / 211,4 | 12,7 / 4,7 ms/recorte | 100,0 % |
+| JMangaBench_Hard (B=1 / B=12 dense) | 118,9 / 335,1 | 8,4 / 3,0 ms/recorte | 98,7 % |
 
 ## Requisitos de hardware
-
-- VRAM estimada: el checkpoint FP32 de ~158M parametros ocupa aproximadamente 0,63 GB en pesos; en BF16/ONNX ronda los 0,32 GB, por lo que la inferencia cabe holgadamente en cualquier GPU con 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU NVIDIA moderna (RTX 3060 o superior) es suficiente; el autor menciona TensorRT-RTX como via de despliegue acelerado.
-- Cabe en GPU de consumo: si, en practicamente todas las NVIDIA con soporte CUDA, e incluso en GPUs integradas si se usa ONNX.
-- Opciones de despliegue: transformers con trust_remote_code=True (modeling_hayai.py, processing_hayai.py), exportacion ONNX BF16 (hayai-ocr-vision-bf16.onnx, hayai-ocr-decoder-bf16.onnx) para TensorRT-RTX, y CUDA graphs (use_cuda_graph=True). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita; con ~157 M de parámetros en FP32 ocupa aproximadamente 0,6 GB de pesos, más activaciones y parches visuales de SigLIP2 NaFlex.
+- GPU recomendada por el autor: NVIDIA GeForce RTX 3080 (SM 8.6) para las cifras publicadas de los benchmarks.
+- Compatibilidad con GPU de consumo: sí, cabe holgadamente en tarjetas consumer como RTX 3080, RTX 4090 o inferiores con suficiente VRAM.
+- Despliegue: PyTorch con transformers (`trust_remote_code=True`), ONNX Runtime y TensorRT-RTX con los archivos `onnx/hayai-ocr-vision-bf16.onnx`, `onnx/hayai-ocr-decoder-bf16.onnx`, `onnx/hayai-ocr-decoder-static-bf16.onnx` y `onnx/hayai-ocr-tables.safetensors`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 3,0-15,5 ms por recorte en ONNX/TensorRT-RTX según batch (B=12 / B=1); hasta 335,1 recortes/s en JMangaBench_Hard; 36,64 ms por página en cómics chinos.
+- Repositorio: 2,0 GB en total, que incluye pesos FP32 y exportaciones ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hayai-ocr-v2.7-supernova-zh | ~158M | No disponible | OCR de manga CJK (fine-tune de dialogo chino) | Apache 2.0 | Hugging Face |
-| hayai-ocr-v2.7-supernova (base) | ~157M | No disponible | OCR de manga multilingue | Apache 2.0 | Hugging Face |
-| Modelos OCR VLM genericos CJK | No disponible | No disponible | OCR general de documentos | No disponible | No disponible |
+| Modelo | Parámetros | Idiomas (OCR) | Licencia | Capacidad destacada |
+|---|---|---|---|---|
+| perennialtech/hayai-ocr-v2.7-supernova-zh | ~157 M | zh, ja, ko, en | Apache 2.0 | Ajuste específico para chino: CER 3,35 % en cómics chinos |
+| JustANormalTinkerer/hayai-ocr-v2.7-supernova (base) | ~157 M | zh, ja, ko, en | Apache 2.0 | Referencia general; CER 20,77 % en cómics chinos |
+| Otros modelos de OCR de manga/VLM CJK | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos comparativos de otros modelos OCR de manga en la informacion proporcionada; la unica comparacion documentada es frente a su modelo base, donde el ajuste ZH reduce el CER en chino del 20,77% al 3,77%.
+El modelo base es el único comparable documentado directamente en la ficha; ambos comparten arquitectura, tokenizador y vocabulario, diferenciándose únicamente en los pesos ajustados. No se han identificado en la información disponible otros modelos comparables en la misma categoría con datos verificables.
 
 ## Limitaciones y advertencias
-
-- Entrada solo a nivel de recorte (crop-level): requiere un detector previo de texto o globos; no admite imagenes de pagina completa.
-- Enfoque en dialogo: la adaptacion al chino cubre globos de dialogo y narracion, no onomatopeyas estilizadas ni texto decorativo.
-- Riesgo de alucinacion en OCR: como todo modelo generativo, puede producir texto plausible pero incorrecto en recortes de baja calidad o con tipografia inusual.
-- Sesgos: no se documentan sesgos especificos, pero el entrenamiento se centra en manga y manhua, por lo que el rendimiento en documentos, formularios o texto impreso generico no esta garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el codigo remoto (trust_remote_code=True) debe auditarse antes de desplegarlo en produccion.
-- Requiere decodificacion voraz y repetition_penalty=1.0; otros ajustes de generacion pueden degradar la salida en CJK.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, por lo que la validacion comunitaria es inexistente.
+- Entrada solo a nivel de recorte: no admite páginas completas; es obligatorio un detector previo de texto o burbujas.
+- Enfoque en diálogo: la adaptación al chino se centra en burbujas de diálogo y narración; otros tipos de texto (carteles, fondos) pueden degradarse.
+- Ligero retroceso en algunos benchmarks respecto al base: JMangaBench_Read Main pasa de 98,77 a 98,58, JMangaBench_Hard de 97,06 a 96,82 y el CER en chino sintético sube de 2,31 % a 2,99 %.
+- Decodificación recomendada en modo voraz con `repetition_penalty=1.0`; otros ajustes pueden introducir repeticiones o errores.
+- Requiere `trust_remote_code=True`: ejecuta código Python remoto (`modeling_hayai.py`, `processing_hayai.py`, `configuration_hayai.py`), por lo que conviene auditar antes de usarlo en producción.
+- Riesgo de alucinación y de errores en caracteres ideográficos poco frecuentes: no disponible como dato cuantitativo; los CER reportados (3,35 % en cómics chinos, 0,95 % en JMangaBench_Read) indican que persiste una tasa residual.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso de licencia; procede del modelo base.
+- No se documentan sesgos específicos del modelo en la información disponible.
+- Advertencia sobre el tamaño de contexto y la longitud máxima de salida: se ejemplifica con `max_new_tokens=256`, sin cifra de contexto máximo publicada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/perennialtech/hayai-ocr-v2.7-supernova-zh
 - Modelo base: https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova
-- Commit del modelo base: b00317ed69fccee5f787187d913fcf8a96f37f65
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Revisión del modelo base: b00317ed69fccee5f787187d913fcf8a96f37f65
+- Gráfico comparativo de calidad frente a velocidad: `assets/quality_vs_speed.svg` (en el repositorio del modelo)

@@ -2,75 +2,89 @@
 
 ## Resumen
 
-`collab-wcadam` es un repositorio de pesos (weights-only) publicado por el usuario Tiiao en Hugging Face, no un modelo entrenado con fines de uso general. Contiene las exportaciones de los checkpoints de las ejecuciones de la colaboración "wcadam", descritas por el autor como modelos de lenguaje de la clase Marin de 130M de parámetros. Cada ejecución se organiza en una carpeta independiente y el checkpoint se exporta en FP32, dividido en dos partes que deben fusionarse para reconstruir el state dict completo.
+`Tiiao/collab-wcadam` es un repositorio de pesos y checkpoints de entrenamiento de modelos de lenguaje de la clase Marin de 130 millones de parametros, exportados a partir de las ejecuciones de la colaboracion «wcadam». No es un modelo publicado y listo para usar con una model card estandar: es un archivo de experimentos, con un export de pesos en FP32 dividido en dos partes (`f_d_2x`, paso 10240) y varios directorios de checkpoints completos de estado de entrenamiento (modelo, estado del optimizador y estados RNG) para las ejecuciones de referencia `plain_gf_row_130m_1x_fa3` y `plain_gf_row_130m_2x_fa3`.
 
-La única ejecución documentada en la model card es `f_d_2x`, correspondiente al checkpoint final (step 10240) entrenado sobre 4 GPU H100 con semilla 0. El repositorio tiene un tamaño total de 1,1 GB y no incluye pipeline declarado, idiomas soportados ni documentación de uso más allá del procedimiento de descarga y reconstrucción de pesos.
+El repositorio ocupa 665,3 GB y contiene ficheros `.pt` de `torch.save`, no safetensors ni GGUF, por lo que no se puede cargar directamente con las herramientas habituales de inferencia sin un script de conversion propio. Su interes es fundamentalmente de investigacion y reproducibilidad: permite reconstruir el estado exacto de entrenamiento de cada ejecucion, verificar hashes SHA-256 y volver a arrancar o auditar experimentos.
 
-Por su naturaleza (checkpoints intermedios en formato `torch.save` en lugar de safetensors o GGUF, licencia "other" sin texto de licencia publicado y ausencia de benchmarks), este repositorio debe considerarse material de investigación reproducible más que un modelo listo para producción. Su interés radica en la trazabilidad del proceso de entrenamiento de una familia de modelos pequeños de la clase Marin.
+La licencia figura como `other` sin texto asociado en la informacion disponible, y no se declaran idiomas ni pipeline de inferencia. La ficha resume lo que se puede afirmar con rigor a partir de los datos publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (descrito por el autor como "Marin 130M-class language models") |
-| Parámetros totales | no disponible con precisión; el autor indica clase de 130M |
-| Parámetros activos | no aplica (no se documenta como MoE) |
+| Arquitectura | Transformer (clase Marin, 130M) con atencion FlashAttention 3 (FA3) |
+| Parametros totales | no disponible (clase denotada como 130M por el autor) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos exportados en FP32) |
+| Tipos de cuantizacion | no disponible (los pesos se exportan en FP32; el resto son checkpoints en precision de entrenamiento) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin texto de licencia publicado) |
-| Formato de pesos | `torch.save` (`.pt`) en FP32, dividido en dos partes por checkpoint |
+| Licencia | other (sin texto de licencia disponible) |
+| Formato de pesos | `.pt` (`torch.save`); en `f_d_2x` los pesos van divididos en dos ficheros; en `runs/` son checkpoints de entrenamiento completos |
 
 ## Arquitectura y entrenamiento
 
-El autor describe los artefactos como exportaciones de pesos de las ejecuciones de la colaboración wcadam, correspondientes a modelos de lenguaje de la clase Marin de 130M de parámetros. No se especifica en la información disponible el tipo de transformer (atención completa, variantes lineales, MoE u otras), la composición del dataset, el número de tokens de entrenamiento ni si se aplicaron fases de RLHF, DPO o ajuste supervisado.
+El autor describe los modelos como ejecuciones de la clase Marin de 130M de parametros. La ejecucion `f_d_2x` se entreno en 4 GPU H100 con semilla 0 y su checkpoint final es el paso 10240, exportado solo en pesos y en FP32, dividido en dos partes (`model_part1.pt` de 528.414.589 bytes y `model_part2.pt` de 535.756.477 bytes). Cada parte es un diccionario `torch.save` con las claves `model`, `config`, `step`, `part` y `keys`; el estado completo se reconstruye fusionando los dos diccionarios `model` y la clave `keys` contiene la lista ordenada completa de nombres de tensor.
 
-El único run documentado, `f_d_2x`, corresponde al checkpoint final en el step 10240, entrenado sobre 4 GPU H100 con semilla 0. Los pesos se exportan en FP32 y se dividen en dos ficheros; cada uno es un diccionario de `torch.save` con las claves `model` (tensores de esa parte), `config`, `step`, `part` y `keys` (lista ordenada completa de claves). La reconstrucción del state dict completo requiere fusionar los dos diccionarios `model`. Los tamaños y hashes SHA-256 de ambos ficheros están publicados en la model card.
+Por lo demas, sin prefijos, capas ni funcion de activacion de ese export concreto: las ejecuciones de referencia bajo `runs/` son «R1 strong Marin baselines» con RMSNorm «gain-free plain», AdamW por filas en las tablas, inicializacion estandar y FA3. Cada `.pt` de `runs/` es un checkpoint completo de entrenamiento escrito por `torch.save` byte a byte, con modelo, estado del optimizador y estados RNG, mas el paso y la configuracion de la ejecucion; cada fichero tiene un marcador `.pt.done` de 0 bytes y un manifiesto `SHA256SUMS` verificable con `sha256sum -c`. La ejecucion `plain_gf_row_130m_1x_fa3` incluye 8 checkpoints (pasos 250 a 5120, 17.004.740.344 bytes); `plain_gf_row_130m_2x_fa3` incluye 13 checkpoints (pasos 250 a 10240, 27.630.703.059 bytes). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- Por la clase del modelo (130M de parámetros) y la ausencia de pipeline declarado, no hay evidencia publicada de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documenta soporte multilingüe ni modo de razonamiento (thinking mode).
-- No se documentan capacidades de visión, audio ni multimodalidad.
-- El repositorio está orientado a la reproducibilidad de checkpoints, no al uso directo como modelo conversacional.
+- Exportacion y reconstruccion de pesos de modelos de lenguaje de 130M de parametros desde diccionarios `torch.save`.
+- Reproduccion exacta de ejecuciones: los checkpoints de `runs/` incluyen estado del optimizador y RNG, lo que permite reanudar entrenamientos en el mismo estado.
+- Verificacion de integridad mediante SHA-256 y manifiestos `SHA256SUMS` por ejecucion.
+- Comparacion entre configuraciones de entrenamiento (escalado 1x frente a 2x, misma receta `plain_gf_row` con FA3).
+- Capacidades de generacion de texto, razonamiento, codigo o tool calling: no disponibles en la informacion proporcionada; no hay model card funcional ni pipeline declarado.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Reproducción de experimentos de entrenamiento: descargar `f_d_2x/*`, fusionar los dos diccionarios `model` y cargar el state dict en el código de entrenamiento original de la colaboración wcadam para verificar el step 10240.
-- Auditoría de checkpoints: los hashes SHA-256 publicados permiten verificar la integridad de las descargas en pipelines de CI o scripts de validación.
-- Investigación sobre modelos pequeños: servir como punto de partida para estudiar el comportamiento de modelos de la clase Marin de 130M en tareas controladas, siempre que se disponga de la configuración y el tokenizador del proyecto original.
-- Fine-tuning experimental: al estar en FP32 y en formato `torch.save`, los pesos pueden cargarse en frameworks de PyTorch para ajuste supervisado en dominios concretos, asumiendo el coste de conversión a formatos de despliegue.
-- Comparación de semillas y runs: la estructura "una carpeta por run" facilita contrastar el checkpoint `f_d_2x` (semilla 0) con otras ejecuciones de la colaboración si se publican en el futuro.
-- Docencia y formación: útil como ejemplo práctico de exportación de pesos divididos, reconstrucción de state dicts y verificación por hash en cursos de ingeniería de modelos.
+- Reproduccion de experimentos de entrenamiento: cargar el checkpoint `.pt` con `torch.load`, recuperar modelo, optimizador y estados RNG, y continuar el entrenamiento desde el paso exacto indicado, gracias a que cada `.pt` incluye el paso y la configuracion de la ejecucion.
+- Auditoria de integridad de pesos: verificar los ficheros descargados con `sha256sum -c SHA256SUMS` dentro de `runs/<run>/` y comparar los hashes listados en la model card antes de usar los checkpoints.
+- Analisis de trayectoria de entrenamiento: comparar los 8 checkpoints de `plain_gf_row_130m_1x_fa3` (pasos 250 a 5120) o los 13 de `plain_gf_row_130m_2x_fa3` (pasos 250 a 10240) para estudiar la evolucion de pesos, normas o perdidas a lo largo del entrenamiento.
+- Estudio del efecto del escalado en datos: las dos ejecuciones `1x` y `2x` de la misma receta permiten comparar, a igualdad de pasos, el impacto de duplicar el presupuesto de datos con los mismos pesos exportados por el autor.
+- Conversion a formatos de inferencia: fusionar las dos partes de `f_d_2x` con las claves `keys` y recalcular el estado, y a partir de ahi exportar a safetensors, GGUF o un formato compatible con vLLM o llama.cpp para servir un modelo de 130M.
+- Reutilizacion del esqueleto de carga para otros checkpoints Marin: los diccionarios con `model`, `config`, `step`, `part` y `keys` sirven como spec practica para escribir un loader propio en un pipeline de experimentacion.
+- Arranque de linea base para ablaciones: al haber checkpoints intermedios, se puede partir de un paso temprano para probar cambios de receta (RMSNorm con o sin ganancia, AdamW por filas) sin repetir el entrenamiento desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta tamanos de fichero y hashes SHA-256, no metricas de evaluacion (MMLU, HumanEval, GSM8K ni similares).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; para un modelo de clase 130M en FP32, el peso de los parámetros rondaría los 0,5 GB, aunque el autor no publica el recuento exacto ni la configuración.
-- GPU recomendadas: el entrenamiento documentado se realizó sobre 4 GPU H100; no se especifican requisitos de inferencia.
-- GPU de consumo: no confirmado; por tamaño, un modelo de 130M cabría previsiblemente en GPU de consumo, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el formato `torch.save` en FP32 requiere conversión previa para la mayoría de estos motores.
+- VRAM para inferencia: no disponible de forma directa; como orden de magnitud, un modelo de 130M en FP32 ocupa aproximadamente 0,52 GB en pesos, y el checkpoint completo con optimizador en `runs/` ronda los 2,1 GB por fichero `.pt`, lo que sugiere un estado de entrenamiento de ese orden.
+- GPU recomendadas: no se indican para inferencia; el entrenamiento de `f_d_2x` se realizo en 4 GPU H100.
+- GPU de consumo: no disponible; no hay datos de memoria de pico ni de capas, por lo que no se puede confirmar en que consumer GPU cabe con holgura.
+- Opciones de despliegue: no disponibles de forma nativa; el formato `.pt` con diccionario dividido no es compatible con llama.cpp, Ollama, vLLM o TGI sin conversion previa a safetensors o GGUF.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 665,3 GB; la descarga selectiva con `hf download` permite bajar solo una ejecucion concreta.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma colaboración ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+|---|---|---|---|---|---|
+| Tiiao/collab-wcadam | 130M (clase Marin) | no disponible | other | `.pt` (FP32 y checkpoints de entrenamiento) | Coleccion de runs y pesos sin model card funcional |
+| Modelos Pythia 160M | 160M | 2048 tokens (referencia del autor) | Apache 2.0 | safetensors / GGUF | no disponible en la informacion proporcionada |
+| Modelos SmolLM2 135M | 135M | 8192 tokens (referencia del autor) | Apache 2.0 | safetensors / GGUF | no disponible en la informacion proporcionada |
+| Modelos MobileLLM 125M | 125M | 2048 tokens (referencia del autor) | Apache 2.0 | safetensors | no disponible en la informacion proporcionada |
+
+Los modelos de la columna comparativa se incluyen a modo de referencia por tamano; sus cifras no provienen de la informacion suministrada en esta busqueda y no se han verificado aqui. Lo unico comparable con datos propios es la ejecucion interna `1x` frente a `2x` de la misma receta Marin.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin texto de licencia publicado: no se puede confirmar si el uso comercial está permitido; debe contactarse con el autor antes de cualquier uso en producción.
-- Repositorio de checkpoints, no de modelo final: no incluye pipeline, tokenizador ni instrucciones de inferencia; el uso requiere el código del proyecto original.
-- Formato `torch.save` en FP32 dividido en dos partes: implica pasos manuales de reconstrucción y conversión antes de desplegar.
-- Ausencia de benchmarks, idiomas declarados y documentación de sesgos: no hay evidencia para evaluar riesgo de alucinación ni calidad lingüística.
-- Riesgo de reproducibilidad: solo se documenta un run (`f_d_2x`, semilla 0); no hay garantías sobre el resto de ejecuciones de la colaboración.
-- Sin descargas ni likes en el momento de la consulta: no hay señal de validación por parte de la comunidad.
+- No es un modelo listo para produccion: falta una model card util, tokenizer, configuracion de inferencia y pipeline, y los pesos estan en diccionarios `torch.save` divididos.
+- Licencia `other` sin texto disponible: no se puede asumir uso comercial ni redistribucion sin consultar al autor.
+- El formato `.pt` obliga a ejecutar `torch.load`, con el riesgo de seguridad asociado a la deserializacion de pickles de origen externo.
+- El repositorio completo ocupa 665,3 GB, lo que puede exceder la cuota de disco habitual; hay que descargar por ejecucion.
+- Los checkpoints de `runs/` incluyen estado del optimizador y RNG, por lo que son mucho mas pesados (~2,1 GB por paso) que los pesos que realmente se necesitan para inferir.
+- No se han publicado evaluaciones de calidad, sesgos, alucinacion ni cobertura linguistica; cualquier afirmacion al respecto seria especulativa.
+- La model card aparece truncada en la informacion disponible y podria faltar detalle de otras ejecuciones o de la licencia.
+- Los idiomas y la longitud de contexto no constan; no se debe asumir soporte multilingue ni ventanas largas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Tiiao/collab-wcadam
-- Descarga del run documentado: `hf download Tiiao/collab-wcadam --include "f_d_2x/*" --local-dir <dir>`
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Descarga de una ejecucion concreta: `hf download Tiiao/collab-wcadam --include "runs/plain_gf_row_130m_1x_fa3/*" --local-dir <dir>`
+- Descarga del export `f_d_2x`: `hf download Tiiao/collab-wcadam --include "f_d_2x/*" --local-dir <dir>`
+- Papers, blogs, repositorios y demos adicionales: no disponibles en la informacion proporcionada.

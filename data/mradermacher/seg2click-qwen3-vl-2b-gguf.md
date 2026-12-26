@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Seg2Click-Qwen3-VL-2B-GGUF es un repositorio de cuantizaciones estáticas en formato GGUF generadas por mradermacher a partir del modelo base jcwang0602/Seg2Click-Qwen3-VL-2B, un modelo multimodal de 2B parámetros construido sobre la familia Qwen3-VL. El repositorio no contiene un modelo entrenado desde cero, sino conversiones del checkpoint original a distintos niveles de cuantización para facilitar su ejecución en entornos con recursos limitados mediante llama.cpp y derivados.
+Seg2Click-Qwen3-VL-2B-GGUF es la version cuantizada en formato GGUF del modelo Seg2Click-Qwen3-VL-2B, un modelo de vision-lenguaje de aproximadamente 1.720 millones de parametros orientado a grounding visual y GUI grounding (localizacion de elementos de interfaz a partir de imagenes y texto). El modelo base fue publicado por jcwang0602 y esta construido sobre la familia Qwen3-VL-2B; esta variante GGUF ha sido generada por mradermacher, conocido por producir cuantizaciones listas para usar en llama.cpp y herramientas compatibles.
 
-El propósito de estas cuantizaciones es reducir el peso en disco y los requisitos de memoria del modelo base manteniendo, dentro de lo posible, la calidad de salida. El nombre del modelo sugiere una especialización en tareas de segmentación a clic (segmentation-to-click), aunque la model card del repositorio no documenta dicha funcionalidad ni el procedimiento de entrenamiento.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal especializado en grounding de acciones e interfaces en hardware de consumo, mediante cuantizaciones que van desde 0,9 GB (Q2_K) hasta 1,9 GB (Q8_0), ademas del fichero mmproj para el proyector multimodal. El modelo esta etiquetado con las tareas `gui-grounding`, `visual-grounding`, `action-mask` y `seg2click`, lo que indica un enfoque especifico en la prediccion de clics o regiones de accion sobre capturas de pantalla.
 
-Es relevante ahora porque permite desplegar un modelo de visión-lenguaje de tamaño compacto (2B) en hardware de consumo, algo útil para prototipado de pipelines multimodales y para aplicaciones de interacción con imágenes donde no se dispone de GPU de datacenter.
+La licencia es CC-BY-NC-4.0, por lo que su uso comercial esta restringido. No se dispone de informacion detallada sobre arquitectura interna, datos de entrenamiento ni benchmarks en la informacion proporcionada, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3-VL); detalles de capas y atención no disponibles |
-| Parametros totales | 2B (según el nombre del modelo base; no verificado en la información proporcionada) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, quantize_version 2, convert_type hf) |
+| Arquitectura | Basada en Qwen3-VL-2B (multimodal vision-lenguaje); detalles internos no disponibles |
+| Parametros totales | 1.720.038.400 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (en); no se detallan otros idiomas |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene únicamente cuantizaciones estáticas del modelo jcwang0602/Seg2Click-Qwen3-VL-2B, convertidas desde el formato Hugging Face (convert_type: hf) con quantize_version 2. La arquitectura subyacente corresponde a Qwen3-VL, un transformer multimodal de 2B parámetros según la denominación del checkpoint base, pero la información proporcionada no detalla número de capas, dimensiones, mecanismo de atención ni integración del codificador visual.
+El modelo base jcwang0602/Seg2Click-Qwen3-VL-2B se construye sobre Qwen3-VL-2B, un modelo multimodal de vision-lenguaje de 2.000 millones de parametros de la familia Qwen3-VL. Las etiquetas indican especializacion en grounding visual y GUI grounding, con soporte de action-mask y seg2click, lo que sugiere un entrenamiento orientado a predecir regiones o puntos de click sobre imagenes de interfaz. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni procesos de RLHF o DPO.
 
-No se dispone de datos sobre el entrenamiento del modelo base: no se indica el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o instrucción supervisada. Tampoco se documenta ninguna innovación técnica específica más allá de la propia cuantización GGUF. La model card del repositorio solo enumera los tipos de cuantización generados y el enlace al modelo original.
+Esta variante ha sido cuantizada por mradermacher en formato GGUF estatico, manteniendo el proyector multimodal en ficheros separados (mmproj-Q8_0 y mmproj-f16). No se dispone de detalles sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion linear.
 
 ## Capacidades
 
-- Procesamiento multimodal de imagen y texto, inferido de la denominación Qwen3-VL del modelo base; no confirmado explícitamente en la información disponible.
-- Posible especialización en segmentación a clic (segmentation-to-click) según el nombre Seg2Click, aunque no se documenta el formato de entrada o salida.
-- Generación de texto en el contexto de tareas visuales, no verificado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento con etiquetas think: no documentado en la información disponible.
+- Grounding visual: localizacion de objetos o regiones en imagenes a partir de instrucciones en lenguaje natural.
+- GUI grounding: identificacion de elementos de interfaz (botones, campos, iconos) en capturas de pantalla.
+- Prediccion de acciones tipo click (seg2click) sobre interfaces graficas.
+- Generacion de action-mask: representacion de regiones de accion sobre la imagen.
+- Procesamiento multimodal imagen-texto en formato conversacional (`conversational` en los tags).
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- Soporte multilingue: no se documenta mas alla del ingles.
+- Tool calling, agentes y razonamiento multi-paso: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Segmentación interactiva de imágenes en prototipos: el modelo, por su nombre Seg2Click, podría recibir una imagen y un punto de clic para generar una máscara de segmentación; su tamaño de 2B y las cuantizaciones Q4_K_M permiten ejecutarlo en GPU de consumo para experimentación rápida.
-- Asistentes visuales en local: integrado en llama.cpp u Ollama, el modelo puede responder preguntas sobre imágenes en entornos sin conexión, aprovechando su formato GGUF para despliegue ligero.
-- Etiquetado asistido de datasets: uso del modelo para preanotar regiones o describir imágenes en pipelines de curación de datos, con revisión humana posterior.
-- Pruebas de concepto de agentes multimodales: servir como componente de percepción en prototipos de agentes que necesitan interpretar capturas de pantalla o documentos escaneados.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantización (desde Q2_K hasta x-f16), lo que permite medir el impacto de la compresión en la calidad de las tareas visuales antes de elegir una configuración de producción.
-- Despliegue en dispositivos de borde: las variantes Q3_K_S o Q2_K reducen el peso del repositorio (1.3 GB en total para todas las variantes) y podrían ejecutarse en hardware con poca memoria, aunque con degradación de calidad esperable.
+- Automatizacion de agentes GUI: el modelo puede identificar el elemento de una interfaz sobre el que debe hacer clic un agente a partir de una captura de pantalla y una instruccion, integrandose en bucles de automatizacion de tareas de escritorio.
+- Testing de interfaces: generacion de puntos de accion para pruebas end-to-end sobre aplicaciones web o moviles, reduciendo la dependencia de selectores CSS o XPath.
+- Accesibilidad: localizacion de controles de interfaz para asistentes que ayuden a personas con dificultades motoras a interactuar con pantallas mediante instrucciones en lenguaje natural.
+- RPA (robotizacion de procesos): sustituto o complemento de tecnicas de vision clasica para localizar campos y botones en flujos de negocio.
+- Asistencia en escritorio remoto: identificacion de elementos en capturas para guiar al usuario o automatizar acciones repetitivas.
+- Investigacion en grounding visual: punto de partida para experimentos con modelos multimodales pequenos desplegables en local, gracias a las cuantizaciones de 0,9-1,9 GB.
+- Prototipado con llama.cpp: integracion rapida en entornos de desarrollo que ya usan GGUF para modelos de vision-lenguaje.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; para un modelo de 2B parámetros en GGUF, las cuantizaciones Q4_K_M suelen requerir del orden de 1,5 a 2 GB de memoria, pero este dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato GGUF y el tamaño de 2B sugieren viabilidad en GPUs de consumo, pero no hay datos verificados.
-- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio, entre otros) son los entornos naturales para este formato; no se documentan otras opciones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (peso del fichero GGUF):
+  - Q2_K: ~0,9 GB.
+  - Q3_K_S a Q3_K_L: ~1,0-1,1 GB.
+  - IQ4_XS: ~1,1 GB.
+  - Q4_K_S y Q4_K_M: ~1,2 GB.
+  - Q5_K_S y Q5_K_M: ~1,3-1,4 GB.
+  - Q6_K: ~1,5 GB.
+  - Q8_0: ~1,9 GB.
+  - f16: ~3,5 GB.
+- Proyector multimodal: mmproj-Q8_0 ~0,5 GB; mmproj-f16 ~0,9 GB.
+- GPU recomendadas: no disponible en la informacion; por tamano, el modelo cabe en GPU de consumo con al menos 4-6 GB de VRAM (por ejemplo, RTX 3060, RTX 4060/4090) usando cuantizaciones Q4-Q8. Para f16 seria recomendable al menos 6-8 GB.
+- Cabe en consumer GPU: si, con cuantizaciones Q2 a Q8_0.
+- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (por ejemplo, llama-server); no se mencionan vLLM, TGI ni Ollama en la informacion disponible, aunque el formato GGUF es compatible con herramientas que lo soporten.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Seg2Click-Qwen3-VL-2B-GGUF | 2B (según nombre) | No disponible | No disponible | GGUF | Cuantizaciones estáticas de un modelo Qwen3-VL de 2B |
-| Qwen3-VL-2B (base) | 2B | No disponible | No disponible | Safetensors (HF) | Modelo original de la familia Qwen3-VL; datos no verificados en esta búsqueda |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de información suficiente para establecer comparaciones fiables |
+| Seg2Click-Qwen3-VL-2B-GGUF (este) | 1.720.038.400 | no disponible | no disponible | CC-BY-NC-4.0 | GGUF en Hugging Face |
+| jcwang0602/Seg2Click-Qwen3-VL-2B (base) | ~2B | no disponible | no disponible | CC-BY-NC-4.0 | Pesos originales en Hugging Face |
+| Alternativas de grounding GUI de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio no documenta licencia, idiomas ni detalles de entrenamiento; no se puede confirmar si el uso comercial está permitido sin consultar el modelo base jcwang0602/Seg2Click-Qwen3-VL-2B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) introducen degradación de calidad que puede ser especialmente problemática en tareas visuales y de segmentación.
-- No hay evidencia publicada de que el modelo funcione correctamente en la tarea de segmentation-to-click sugerida por su nombre.
-- Riesgo de alucinación: no evaluado; los modelos de visión-lenguaje de 2B suelen tener mayor propensión a errores en descripciones detalladas.
-- No se dispone de información sobre sesgos, limitaciones de contexto o cobertura idiomática.
-- El alcance del recuento de parámetros no está verificado; el tamaño de 2B proviene únicamente de la denominación del checkpoint.
+- Licencia CC-BY-NC-4.0: uso comercial restringido; si se requiere uso comercial, debe consultarse la licencia del modelo base y del modelo Qwen3-VL-2B subyacente.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no documentado; como modelo multimodal, puede generar coordenadas o elementos inexistentes en la imagen, por lo que conviene validar las predicciones en produccion.
+- Limitaciones de contexto o idioma: solo se documenta ingles; no se especifica la longitud de contexto.
+- Cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar la calidad del grounding; se recomienda Q4_K_M o superior para uso practico.
+- El modelo es una cuantizacion estatica; no hay quants ponderados/imatrix disponibles segun la model card.
+- Requiere fichero mmproj adicional para el procesamiento multimodal; sin el, el modelo no puede interpretar imagenes.
+- Para produccion, debe verificarse el soporte completo de entrada multimodal en la herramienta de despliegue GGUF utilizada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Seg2Click-Qwen3-VL-2B-GGUF
+- Hugging Face: https://huggingface.co/mradermacher/Seg2Click-Qwen3-VL-2B-GGUF
 - Modelo base: https://huggingface.co/jcwang0602/Seg2Click-Qwen3-VL-2B
+- Pagina de resumen de quants: https://hf.tst.eu/model#Seg2Click-Qwen3-VL-2B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitud de cuantizaciones: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

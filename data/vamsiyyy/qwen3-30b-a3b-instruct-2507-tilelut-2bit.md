@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Qwen3-30B-A3B-Instruct-2507-TileLUT-2bit es una version cuantizada a 2 bits del modelo Qwen/Qwen3-30B-A3B-Instruct-2507, publicada por el usuario Vamsiyyy. Se trata de un binario pre-cuantizado en formato propietario F3BM (v1) disenado para TileLUT, un motor de inferencia escrito en Swift + Metal para Apple Silicon, sin dependencia de Python en tiempo de ejecucion.
+Qwen3-30B-A3B-Instruct-2507-TileLUT-2bit es una version cuantizada a 2 bits del modelo Qwen3-30B-A3B-Instruct-2507 de Alibaba Qwen, publicada por el usuario Vamsiyyy. Se distribuye en el formato propietario F3BM (v1) para TileLUT, un motor de inferencia en Swift y Metal disenado para Apple Silicon, sin dependencias de Python en tiempo de ejecucion.
 
-El modelo base es un transformer MoE de Qwen con 30.500 millones de parametros totales, aproximadamente 3.300 millones activos, 48 capas, 128 expertos y enrutamiento top-8. La cuantizacion comprime los 61,04 GB del modelo en BF16 hasta 8,272 GB (2,01 bits por peso lineal), lo que permite ejecutarlo en un MacBook Air de 16 GB de RAM unificada, donde una cuantizacion estandar de 4 bits desbordaria a swap en SSD.
+El modelo base es un transformer MoE de 30,5B parametros totales con unos 3,3B activos por token, 48 capas y 128 expertos con enrutamiento top-8. La cuantizacion comprime el original BF16 de 61,04 GB a un unico fichero de 8,272 GB con 2,01 bits por peso, mediante Reverse-Cholesky LDLQ con codebooks compartidos a nivel de experto (gate_proj y up_proj compartidos entre los 128 expertos, down_proj por experto) y embeddings y lm_head en INT8 por grupos de 32.
 
-La relevancia de esta publicacion es practica: demuestra que un MoE de 30B puede caber y funcionar a velocidad util (45,5 tokens por segundo en un M4 de 10 nucleos GPU) en hardware de consumo Apple, mediante cuantizacion vectorial con codebooks compartidos entre expertos y decodificacion eficiente en Metal.
+Su relevancia es practica: permite ejecutar un MoE de 30B en un MacBook Air de 16 GB de RAM, donde una cuantizacion estandar de 4 bits desborda a swap en SSD. El autor publica mediciones en Metal con un M4 de 10 nucleos GPU (45,5 tok/s en decodificacion B=1, carga en 174 ms).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen3), 48 capas, 128 expertos, enrutamiento top-8 |
-| Parametros totales | 30.500 millones (30.5B) |
-| Parametros activos | Aproximadamente 3.300 millones (~3.3B) |
-| Longitud de contexto | 8.192 tokens en el ejemplo de ejecucion del motor (no se especifica el maximo del modelo base en la informacion disponible) |
-| Tipos de cuantizacion | 2 bits por peso lineal (2,01 b/w), codebooks FP16 residuales 2x256, indices uint8, embeddings y lm_head en INT8 con grupo 32 |
-| Idiomas soportados | Ingles y multilingue (segun etiquetas del modelo base) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | F3BM v1 (binario propietario de TileLUT), no safetensors ni GGUF |
+| Arquitectura | Transformer MoE (48 capas, 128 expertos, enrutamiento top-8) |
+| Parametros totales | 30,5B (modelo base) |
+| Parametros activos | ~3,3B por token |
+| Longitud de contexto | No especificada en la model card; el motor CLI de ejemplo usa 8.192 tokens de KV cache |
+| Tipos de cuantizacion | 2 bits por peso (2,01 b/w) sobre pesos lineales; embeddings y lm_head en INT8 por grupos de 32; codebooks residuales FP16 |
+| Idiomas soportados | Ingles y multilingue (segun tags del modelo base) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | F3BM v1 (flash3b_qwen3_30b_a3b.f3bm, 8.271.904.768 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-30B-A3B-Instruct-2507 es un transformer de mezcla de expertos con 48 capas, 128 expertos y enrutamiento top-8, lo que da 30.500 millones de parametros totales con solo unos 3.300 millones activos por token. Esta relacion de activacion reduce drasticamente el coste computacional por token frente a un modelo denso del mismo tamano.
+El modelo parte del Qwen3-30B-A3B-Instruct-2507, un transformer con mezcla de expertos: 48 capas, 128 expertos en total y activacion top-8 por token. La cuantizacion a 2 bits se realiza sin backpropagation (0 pasos de gradiente) mediante Reverse-Cholesky LDLQ con streaming a disco, sobre un conjunto de calibracion de 32 x 256 = 8.192 tokens extraidos de WikiText-2, la libreria estandar de Python y el split auxiliar de entrenamiento de MMLU.
 
-La cuantizacion se realizo sin backpropagation (0 pasos de gradiente) mediante Reverse-Cholesky LDLQ con streaming desde disco. El formato F3BM v1 usa codebooks residuales FP16 de 2x256, indices uint8 y codebooks compartidos a nivel de capa para gate_proj y up_proj entre los 128 expertos, con codebooks especificos por experto para down_proj. La calibracion empleo 32 x 256 (8.192) tokens extraidos de WikiText-2, la libreria estandar de Python y el conjunto auxiliar de entrenamiento de MMLU. Los embeddings y lm_head se cuantizan a INT8 con grupo 32.
+Los detalles del formato incluyen V=8, dos codebooks residuales FP16 de 256 entradas, indices uint8 y codebooks compartidos a nivel de capa para gate_proj y up_proj entre todos los 128 expertos, con codebooks down_proj especificos por experto. El resultado se empaqueta como un fichero F3BM de 8,272 GB alineado a paginas de 16 KB, pensado para mmap de copia cero con `makeBuffer(bytesNoCopy:)` en el motor TileLUT.
+
+No se detalla la composicion del dataset de preentrenamiento del modelo base ni si hubo RLHF o DPO; esa informacion corresponde a la model card original de Qwen, no a esta cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el idioma principal (ingles) y capacidad multilingue heredada del modelo base.
-- Soporte de conversacion multi-turno mediante el modo chat del motor TileLUT con cache KV configurable (8K en el ejemplo).
-- Razonamiento de multiples pasos y tareas de conocimiento general, evidenciado por resultados en MMLU, ARC y BoolQ.
-- Ejecucion local en Apple Silicon sin runtime de Python, solo con Swift + Metal.
-- Carga rapida del modelo mediante mmap de pagina alineada a 16 KB (174 ms en caliente).
-- No se documenta soporte explicito de tool calling, function calling, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto y conversacion multi-turno (el motor incluye modo `--chat` con cache de 8K tokens).
+- Capacidades multilingues heredadas del modelo base (tag multilingual).
+- Razonamiento y conocimiento general, medido en el propio repositorio con ARC-Easy, ARC-Challenge, MMLU y BoolQ.
+- Ejecucion rapida en Apple Silicon: 45,5 tok/s en decodificacion con B=1 en un M4 de 10 nucleos GPU.
+- Paridad con PyTorch razonable tras cuantizar a 2 bits: similitud coseno 0,999856 y Top-5 5/5.
+- No se documentan en la informacion disponible capacidades especificas de tool calling, function calling, agentes, vision ni audio; dependen del modelo base y no estan verificadas en esta cuantizacion.
+- No se menciona un modo de razonamiento explicito ni etiquetas think en la model card de esta cuantizacion.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatiles Apple: el modelo cabe en 16 GB de RAM unificada con unos 7,7 GB libres para macOS y cache KV, lo que permite mantener conversaciones multi-turno con contexto de 8K sin recurrir a la nube.
-- Evaluacion y prototipado de modelos MoE en hardware de consumo: un investigador puede medir el comportamiento de un MoE de 30B en un MacBook Air sin GPU dedicada, usando el motor TileLUT y los scripts de benchmark incluidos.
-- Inferencia en entornos sin conexion o con requisitos de privacidad: al ejecutarse integramente en local con un binario de 8,27 GB, es adecuado para escenarios donde los datos no pueden salir del dispositivo.
-- Clasificacion y respuesta a preguntas de conocimiento general: los resultados en MMLU (72,98%), ARC-Challenge (91,13%) y BoolQ (85,40%) lo hacen util para tareas de QA y razonamiento de sentido comun en aplicaciones internas.
-- Generacion de texto en lote con bajo coste de memoria: la relacion de 3,3B parametros activos reduce el ancho de banda necesario, permitiendo throughput de 45,5 tokens por segundo en un solo hilo de decodificacion.
-- Desarrollo y pruebas de motores de inferencia alternativos: el formato F3BM y el motor TileLUT sirven como referencia para implementar decodificacion cuantizada en Metal y comparar paridad numerica con PyTorch (coseno 0,999856).
+- Inferencia local en MacBook Air de 16 GB: el fichero de 8,27 GB deja unos 7,7 GB libres para macOS y KV cache, lo que permite cargar un MoE de 30B en un equipo donde una cuantizacion de 4 bits no cabria en RAM.
+- Prototipado de asistentes conversacionales fuera de linea: el binario `flash3b_lut_moe_engine` con `--chat --ctx 8192` permite tener un chat multi-turno local sin Python ni servicios externos.
+- Evaluacion de cuantizacion en investigacion: la paridad medida frente a PyTorch (coseno 0,999856, perplejidad 11,56 en stdlib y 11,79 en WikiText-2) ofrece una referencia reproducible para estudiar el impacto de 2 bits en un MoE.
+- Herramientas de linea de comandos y scripts en Apple Silicon: al compilarse en unos 3 segundos con Swift y Metal, se puede integrar como motor de generacion en utilidades locales sin entorno Python.
+- Despliegue en equipos de desarrollo con RAM limitada: carga en 174 ms en caliente con mmap de copia cero, adecuada para escenarios interactivos donde el arranque repetido importa.
+- Analisis de sensibilidad a cuantizacion extrema: util para comparar formatos F3BM frente a GGUF o safetensors BF16 en tareas de conocimiento (ARC, MMLU, BoolQ) y medir la degradacion exacta.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en un Apple M4 MacBook Air (GPU de 10 nucleos, 16 GB de RAM):
+Mediciones publicadas por el autor en un Apple M4 MacBook Air (GPU de 10 nucleos, 16 GB de RAM):
 
 | Metrica | Valor | Notas |
 |---|---|---|
-| Tamano del fichero | 8,272 GB (8.272.084.992 B) | mmap zero-copy alineado a pagina de 16 KB |
-| Tiempo de carga | 174 ms (caliente) / 207 ms (KV de 8K) | makeBuffer(bytesNoCopy:) |
-| Velocidad de decodificacion (B=1) | 45,5 tok/s real (46,5 GPU) | 54,4 tok/s solo bloques, 37,0 GB/s de ancho de banda LUT activo, 106,2 GB/s en lm_head INT8 |
-| Paridad con PyTorch | Coseno 0,999856 (Top-5 5/5) | Error medio 0,05288, Top-1 PASS |
-| Perplejidad (10 x 192) | Stdlib 11,56 / WikiText-2 11,79 | Sin backprop (0 pasos de gradiente) |
-| ARC-Easy (n=500) | 97,20% (±1,48%) | 486 / 500 |
-| ARC-Challenge (n=1.172) | 91,13% (±1,63%) | 1.068 / 1.172 |
-| MMLU (10 x 57 asignaturas, n=570) | 72,98% (±3,64%) | 416 / 570 |
-| BoolQ (n=500) | 85,40% (±3,10%) | 427 / 500 |
-| Media zero-shot en 4 tareas (2.742 preguntas) | 86,68% | Medido directamente en Metal |
+| Tamano de fichero | 8,272 GB (8.271.904.768 B) | mmap de copia cero alineado a 16 KB |
+| Tiempo de carga | 174 ms en caliente / 207 ms con 8K KV | `makeBuffer(bytesNoCopy:)` |
+| Velocidad de decodificacion (B=1) | 45,5 tok/s wall (46,5 GPU) | 54,4 tok/s solo bloques, 37,0 GB/s LUT activo, 106,2 GB/s en lm_head INT8 |
+| Paridad PyTorch | Coseno 0,999856, Top-5 5/5 | MeanErr 0,05288, Top-1 PASS |
+| Perplejidad | 11,56 stdlib / 11,79 WikiText-2 | Sobre 10 x 192 tokens, 0 pasos de gradiente |
+| ARC-Easy | 97,20% (±1,48%, n=500) | 486/500 |
+| ARC-Challenge | 91,13% (±1,63%, n=1.172) | 1.068/1.172 |
+| MMLU | 72,98% (±3,64%, n=570) | 10 x 57 asignaturas |
+| BoolQ | 85,40% (±3,10%, n=500) | 427/500 |
+| Media zero-shot de 4 tareas | 86,68% | 2.742 preguntas, preset `tight` en Metal |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se incluyen en la informacion disponible mediciones del modelo base sin cuantizar para comparar directamente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: unos 8,27 GB para los pesos mas el espacio de la cache KV; el autor indica que quedan aproximadamente 7,7 GB libres en un equipo de 16 GB.
-- Hardware objetivo: Apple Silicon con Metal; el benchmark se realizo en un M4 MacBook Air de 10 nucleos GPU y 16 GB de RAM.
-- Cabe en GPU de consumo Apple: si, en equipos con 16 GB o mas de memoria unificada; el autor senala que una cuantizacion de 4 bits estandar desbordaria a swap en SSD en ese mismo equipo.
-- No se documenta compatibilidad con GPU NVIDIA ni con CUDA en la informacion disponible.
-- Opciones de despliegue: motor TileLUT (Swift + Metal, compilado con swiftc); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato F3BM no es compatible con ellos segun la informacion disponible.
-- Latencia y throughput: carga en 174 ms (caliente) o 207 ms con KV de 8K; decodificacion de 45,5 tok/s real (46,5 tok/s en GPU) con lote B=1.
+- VRAM/RAM estimada: ~8,27 GB para el fichero de pesos; el autor indica que encaja en un MacBook Air de 16 GB dejando ~7,7 GB libres para el sistema y la KV cache.
+- Plataforma: exclusivamente Apple Silicon macOS con Metal y Xcode Command Line Tools (`swiftc`). No hay build documentado para GPU NVIDIA, AMD ni CPU x86.
+- GPU recomendadas: no aplica el catalogo habitual (A100, H100, RTX 4090); el motor TileLUT esta orientado a los SoC M-series de Apple. El autor valida en M4 de 10 nucleos GPU.
+- Encaje en GPU consumer: si, en Apple Silicon con 16 GB o mas de memoria unificada.
+- Opciones de despliegue: motor propio `flash3b_lut_moe_engine` del repositorio tile-lut. No se ofrece soporte para vLLM, llama.cpp, Ollama, TGI ni safetensors.
+- Latencia y throughput: 45,5 tok/s en decodificacion B=1 (46,5 en GPU) y carga de 174 ms en caliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-30B-A3B-Instruct-2507-TileLUT-2bit | 30,5B totales / ~3,3B activos | 8K en el ejemplo del motor | MMLU 72,98%, ARC-C 91,13%, BoolQ 85,40% | Apache 2.0 | Hugging Face, formato F3BM |
-| Qwen/Qwen3-30B-A3B-Instruct-2507 (base, BF16) | 30,5B totales / ~3,3B activos | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face, BF16 (61,04 GB) |
-| Cuantizacion estandar de 4 bits del mismo base | 30,5B totales / ~3,3B activos | No disponible | No disponible | Apache 2.0 (heredada) | No disponible en esta ficha |
+| Qwen3-30B-A3B-Instruct-2507-TileLUT-2bit | 30,5B totales, ~3,3B activos | 8.192 tokens en el ejemplo CLI; no especificado en model card | 2 bits F3BM | Apache-2.0 | Hugging Face (0 descargas, 0 likes al momento del informe) |
+| Qwen3-30B-A3B-Instruct-2507 (base) | 30,5B totales, ~3,3B activos | no disponible | BF16 safetensors, 61,04 GB | Apache-2.0 | Hugging Face, oficial de Qwen |
+| Cuantizacion de 4 bits del mismo MoE | 30,5B totales | depende del formato | 4 bits (GGUF u otros) | segun repositorio | Segun el autor, desborda a swap en 16 GB |
 
-La comparativa se limita al modelo base y a una cuantizacion generica de 4 bits porque no se han proporcionado datos de otros modelos de la misma categoria. La diferencia clave frente al base es el tamano (8,27 GB frente a 61,04 GB) y el motor de ejecucion especifico para Apple Silicon.
+No se dispone de datos de rendimiento de terceros comparables en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,01 bits por peso introduce perdida de precision; el autor reporta perplejidad de 11,56 en stdlib y 11,79 en WikiText-2, valores que deben compararse con el modelo base antes de usarlo en produccion.
-- La tokenizacion del motor CLI usa coincidencia de prefijo mas largo contra el vocabulario embebido, no fusiones BPE completas, lo que puede degradar la calidad en textos con tokenizacion compleja.
-- El prefill del prompt se realiza con T=1, lo que afecta a la latencia en prompts largos.
-- El formato F3BM es propietario de TileLUT y no es compatible con ecosistemas estandar (safetensors, GGUF, vLLM, llama.cpp), lo que limita la portabilidad.
-- El modelo solo se ha verificado en Apple Silicon con Metal; no hay datos de rendimiento en otras plataformas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en la informacion disponible.
-- El modelo base esta orientado principalmente al ingles; el soporte multilingue se hereda pero no se cuantifica en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta garantias ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
+- La cuantizacion a aproximadamente 2 bits introduce perdida de calidad: la perplejidad medida es 11,56–11,79 y la similitud coseno frente a PyTorch es 0,999856, no identidad.
+- El motor CLI usa tokenizacion por coincidencia de prefijo mas largo sobre el vocabulario embebido, no fusiones BPE completas, y prefill con T=1; esto puede degradar la calidad respecto al modelo base real.
+- La longitud de contexto no esta explicitada en la model card de esta cuantizacion; 8.192 tokens es el valor del ejemplo, no una garantia del modelo.
+- Soporte de hardware muy restringido: solo Apple Silicon macOS con Metal. No sirve en servidores NVIDIA ni en arquitecturas x86.
+- No se documentan capacidades de tool calling, vision, audio ni agentes en esta cuantizacion; si se necesitan, conviene validarlas con el modelo base.
+- Licencia Apache-2.0 permisiva, heredada del base, sin restricciones declaradas para uso comercial.
+- Riesgo de alucinacion inherente a un modelo de lenguaje de 30B cuantizado; en despliegues en produccion conviene validar la salida, especialmente en contextos largos donde la degradacion por 2 bits puede acentuarse.
+- El repositorio de esta cuantizacion aparece con 0 descargas y 0 likes; su mantenimiento y soporte dependen de un unico autor externo.
+- El checksum publicado es `89939feaa74737262caf6468de6c9ab95dd171cb27f11315e7c6522936395e80` para `flash3b_qwen3_30b_a3b.f3bm`; conviene verificarlo tras la descarga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Vamsiyyy/Qwen3-30B-A3B-Instruct-2507-TileLUT-2bit
+- Repositorio en Hugging Face: https://huggingface.co/Vamsiyyy/Qwen3-30B-A3B-Instruct-2507-TileLUT-2bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Repositorio TileLUT: https://github.com/vamsiy78/tile-lut
-- Documentacion de formatos: https://github.com/vamsiy78/tile-lut/blob/main/FORMATS.md
-- Script de calibracion: https://github.com/vamsiy78/tile-lut/blob/main/lut/training/flash3b_lut_moe_stream30b.py
+- Motor TileLUT: https://github.com/vamsiy78/tile-lut
+- Especificacion del formato F3BM: https://github.com/vamsiy78/tile-lut/blob/main/FORMATS.md
+- Script de cuantizacion: https://github.com/vamsiy78/tile-lut/blob/main/lut/training/flash3b_lut_moe_stream30b.py

@@ -2,85 +2,89 @@
 
 ## Resumen
 
-PixelMaster Studio — Runtime Models es un paquete de modelos en formato ONNX publicado por el usuario chocotan2026 para el proyecto PixelMaster Studio, una aplicación de retoque fotográfico de retratos. El repositorio no contiene un único modelo generativo, sino un inventario versionado de 46 archivos ONNX: 41 modelos propios de retoque (772 MB), un modelo de parsing corporal basado en DINOv2-B/DPT (368,7 MB en FP32), un modelo de parsing facial de 22 clases basado en SegNeXt (106 MB) y 4 modelos de terceros (51 MB) para detección facial, landmarks, pose humana y denoising de RAW Bayer.
+PixelMaster Studio — Runtime Models (v0.2.0) es un paquete de modelos ONNX para retoque de retratos, publicado por el autor `chocotan2026` bajo el proyecto PixelMaster Studio. No es un modelo de lenguaje, sino una coleccion de modelos de vision por computador orientados a tareas de imagen-a-imagen: retoque facial, piel, arrugas, ojos, labios, cuello, menton, cabello, dientes, manos y ropa, todos empaquetados como ficheros ONNX con hashes SHA-256 fijados en los manifiestos del proyecto.
 
-El paquete resuelve el problema de ejecutar en local una cadena completa de visión por computador para retoque de retratos: detección de cara, landmarks, segmentación de piel, ojos, dientes, pelo, manos y ropa, más tareas independientes de retoque. Su relevancia radica en que se distribuye como runtime ONNX listo para producción en escritorio, sin dependencia de servicios en la nube, y con un desglose explícito de licencias por componente.
+El paquete se distribuye como runtime canónico en inglés para la aplicacion PixelMaster Studio (repositorio en GitHub). Ademas de los pesos propios del autor, incluye modelos preentrenados de terceros en `models/pretrained/`: deteccion facial y landmarks de InsightFace, deteccion de persona y pose de D-FINE / RTMPose, inpainting y segmentacion de LaMa / SAM 2 / Depth Anything V2, y denoising Bayer RAW de RawNIND. El repositorio ocupa 5,4 GB.
 
-El tamaño total del repositorio es de 4,9 GB. No se dispone de información sobre arquitectura de los 41 modelos de retoque, número de parámetros, longitud de contexto (no aplica, es un modelo de visión) ni idiomas soportados.
+Su relevancia actual radica en que proporciona un conjunto reproducible y verificable (hashes fijados) de pipelines de retoque y parsing humano listos para despliegue local en ONNX Runtime, sin dependencia de API externas. Todos los modelos de terceros mantienen sus licencias originales, mientras que los pesos propios se publican bajo GPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para los 41 modelos de retoque. Parsing corporal: DINOv2-B/DPT. Parsing facial: SegNeXt. Terceros: SCRFD, 2d106det, YOLOv8-Pose, RawNIND UtNet2 |
-| Parametros totales | No disponible de forma agregada. body_parsing_v5_base: 368.700.162 bytes en FP32. face_parsing_segnext22: 106 MB. 41 modelos de retoque: 772 MB en conjunto |
+| Arquitectura | No disponible (conjunto de modelos ONNX: redes de retoque, parsing, landmarks, deteccion y segmentacion; arquitecturas concretas no especificadas en la model card) |
+| Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión image-to-image) |
-| Tipos de cuantizacion | No disponible. El modelo principal de parsing corporal se distribuye en FP32; no se documentan variantes cuantizadas |
-| Idiomas soportados | No disponible (modelo de visión, sin componente de lenguaje) |
-| Licencia | GPL-3.0-or-later para los 41 modelos propios de retoque; body_parsing_v5_base: candidato de investigación con términos de dataset y teacher aplicables; face_parsing_segnext22: Apache-2.0 en backbone con términos de CelebAMask-HQ; terceros con licencias propias (MIT + InsightFace Non-Commercial Research License, AGPL-3.0, GPL-3.0) |
-| Formato de pesos | ONNX (con archivos .export.json y .metadata.json asociados) |
+| Longitud de contexto | No disponible (modelos de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en formato ONNX; precision no especificada) |
+| Idiomas soportados | No disponible (modelos de imagen) |
+| Licencia | GPL-3.0 para los pesos propios; los modelos de terceros en `models/pretrained/` mantienen sus licencias originales |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa varios modelos heterogéneos. Los 41 modelos propios de retoque (`ml/exports/retouch/*.onnx`) cubren tareas de retoque de retrato, piel, arrugas, ojos, dientes, pelo, manos y ropa, pero la model card no detalla su arquitectura interna ni el proceso de entrenamiento. El modelo `body_parsing_v5_base.onnx` emplea un backbone DINOv2-B con cabeza DPT para segmentación semántica de 29 clases más cuatro tareas independientes de retoque, con un ABI de letterbox calibrado. El modelo `face_parsing_segnext22.onnx` realiza parsing facial semántico de 22 clases sobre backbone SegNeXt.
+La model card describe un conjunto de modelos ONNX organizado en tres directorios. `models/retouch/` contiene modelos especializados de retoque para retrato, piel, arrugas, ojos, labios, cuello, menton, cabello, dientes, manos y ropa, junto con plantillas de alineacion (`.template.bin` / `.template.json`) e informes de exportacion. `models/custom/` agrupa parsing de retrato (`face_parser.onnx`, `body_parser.onnx`), landmarks faciales (`pm_landmark_142.onnx`, `pm_landmark_ext52.onnx`) y modelos de fluidez facial y modelado corporal. `models/pretrained/` integra modelos upstream de terceros: deteccion facial y landmarks de InsightFace, deteccion de persona/pose de D-FINE y RTMPose, inpainting/segmentacion de LaMa, SAM 2 y Depth Anything V2, y denoising de RAW Bayer de RawNIND.
 
-Los 4 modelos de terceros son componentes auxiliares: SCRFD 2.5G para detección facial, 2d106det para 106 landmarks faciales 2D, YOLOv8-Pose para estimación de pose humana y RawNIND UtNet2 para denoising de RAW Bayer. No se documenta número de tokens de entrenamiento, composición de datasets (salvo CelebAMask-HQ, COCO 2017, RawNIND) ni uso de RLHF o DPO, que no aplican a este tipo de modelos. La model card advierte explícitamente que `body_parsing_v5_base` es un candidato de investigación con regresiones conocidas y sin aprobación para uso comercial o release.
+No se publican detalles sobre datos de entrenamiento, numero de tokens o imagenes, composicion del dataset ni procesos de RLHF/DPO (no aplicables a un paquete de vision estrictamente hablando, pero tampoco se detalla ningún esquema de ajuste tipo SFT o fine-tuning). Los ficheros se distribuyen en ONNX y estan verificados mediante SHA-256 en `config/model-manifest.json`, `config/local-retouch.json` y `scripts/fetch-release-models.py`, lo que proporciona trazabilidad de integridad para despliegue.
 
 ## Capacidades
 
-- Retoque de retratos por tareas específicas: piel, arrugas, ojos, dientes, pelo, manos y ropa (41 modelos ONNX).
-- Parsing semántico corporal de 29 clases mediante DINOv2-B/DPT.
-- Parsing facial semántico de 22 clases mediante SegNeXt.
-- Detección facial con SCRFD 2.5G.
-- Detección de 106 landmarks faciales 2D.
-- Estimación de pose humana con YOLOv8-Pose.
-- Denoising de imágenes RAW Bayer con RawNIND UtNet2.
-- Ejecución local en runtime ONNX, sin servicio en la nube.
-- No dispone de generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un paquete de visión por computador.
+- Retoque de retrato por partes: piel, arrugas, ojos, labios, cuello, menton, cabello, dientes, manos y ropa.
+- Parsing de retrato facial y corporal (`face_parser.onnx`, `body_parser.onnx`).
+- Deteccion de landmarks faciales de dos configuraciones: 142 puntos y 52 puntos extendidos.
+- Alineacion facial mediante plantillas binarias y JSON incluidas en el paquete.
+- Modelos de fluidez facial y modelado corporal.
+- Deteccion facial y de landmarks (via InsightFace) y deteccion de persona/pose (via D-FINE y RTMPose).
+- Inpainting y segmentacion de imagen (via LaMa, SAM 2 y Depth Anything V2).
+- Denoising de RAW Bayer (via RawNIND).
+- Ejecucion local mediante ONNX Runtime sin dependencias de API externas.
+- Verificacion de integridad mediante SHA-256 de todos los ficheros.
+- No disponible: tool calling, generacion de texto, capacidades multilingues o modo thinking (no son modelos de lenguaje).
 
 ## Casos de uso
 
-- Aplicación de escritorio de retoque fotográfico: PixelMaster Studio integra los 41 modelos ONNX de retoque para procesar retratos localmente, aplicando mejoras de piel, ojos, dientes y pelo sin enviar imágenes a servidores externos.
-- Pipeline de segmentación corporal para edición selectiva: `body_parsing_v5_base.onnx` permite separar 29 clases semánticas (piel, ropa, pelo, etc.) y aplicar retoques distintos por región, útil en herramientas de edición por capas.
-- Maquillaje virtual y análisis facial: `face_parsing_segnext22.onnx` segmenta 22 clases faciales (labios, ojos, cejas, piel) para superponer maquillaje o efectos de forma precisa.
-- Detección y alineación facial previa al retoque: SCRFD y 2d106det se usan como etapas de preprocesado para localizar la cara y sus landmarks antes de aplicar los modelos de retoque.
-- Estimación de pose para encuadre y recorte automático: YOLOv8-Pose detecta puntos clave del cuerpo para reencuadrar retratos o aplicar correcciones de postura.
-- Revelado de RAW con denoising previo: RawNIND UtNet2 reduce ruido en imágenes Bayer RAW antes de la etapa de retoque, mejorando la calidad de entrada en flujos de fotografía profesional.
-- Procesado por lotes en servidor local: al ser ONNX, los modelos pueden ejecutarse con ONNX Runtime en CPU o GPU para procesar lotes de retratos en un entorno controlado.
+- Retoque de retrato en aplicaciones de fotografia: el pipeline usa los modelos de `models/retouch/` para aplicar mejoras localizadas en piel, ojos, dientes o cabello, guiadas por los landmarks de `pm_landmark_142.onnx`, sin salir del entorno local.
+- Herramienta de edicion fotografica de escritorio: los modelos ONNX se integran en PixelMaster Studio mediante el manifiesto `config/model-manifest.json`, que garantiza la integridad de cada peso con SHA-256 antes de ejecutar el pipeline.
+- Segmentacion de personas y poses en produccion: D-FINE y RTMPose permiten extraer keypoints y mascaras para aplicaciones de fitness, moda virtual o analisis de movimiento.
+- Eliminacion de objetos y reconstruccion de fondo: LaMa y SAM 2 cubren tareas de inpainting y segmentacion de mascaras; Depth Anything V2 aporta estimacion de profundidad para efectos de desenfoque o composicion.
+- Limpieza de fotografias RAW: RawNIND aplica denoising Bayer sobre capturas RAW, incorporandose a un flujo de revelado previo al retoque facial.
+- Automatizacion de alineacion y normalizacion facial: las plantillas `.template.bin` y `.template.json` junto con los landmarks permiten normalizar encuadres antes de cualquier paso de retoque, facilitando lotes de imagenes consistentes.
+- Evaluacion comparativa de modelos de vision: el paquete reune en un mismo repositorio modelos de varios proveedores (InsightFace, D-FINE, RTMPose, LaMa, SAM 2, Depth Anything V2, RawNIND) bajo verificación SHA-256, útil como banco de pruebas reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada. Los 41 modelos de retoque suman 772 MB en disco; `body_parsing_v5_base` ocupa 368,7 MB en FP32 y `face_parsing_segnext22` 106 MB. Los 4 modelos de terceros suman 51 MB. La VRAM real depende de qué subconjunto se cargue simultáneamente y del tamaño de entrada.
-- GPU recomendadas: no disponible en la model card. Al ser ONNX, es compatible con GPU NVIDIA vía ONNX Runtime con CUDA y con CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en GPUs de consumo actuales, dado que el modelo más grande pesa 368,7 MB en FP32; no se especifica el modelo mínimo.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el paquete ocupa 5,4 GB en disco e incluye múltiples modelos, pero no se especifica memoria por modelo ni precisión de pesos.
+- GPU recomendadas: no disponible en la model card; al tratarse de ONNX, es comercializable con CUDA, DirectML, CoreML o CPU mediante los execution providers de ONNX Runtime, aunque el autor no detalla configuraciones de referencia.
+- Encaje en GPU de consumo: no disponible (no hay datos de VRAM por modelo; algunos modelos individuales de retoque o landmarks podrían encajar en GPU de consumo, pero no está confirmado en la información proporcionada).
+- Opciones de despliegue: ONNX Runtime (ejecución local integrada en PixelMaster Studio), con descarga de los ficheros mediante `hf download chocotan2026/pixelmaster --local-dir .`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparativas con otros paquetes de retoque o parsing facial, y no se dispone de datos de rendimiento para establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Propósito |
+|---|---|---|---|---|---|
+| PixelMaster Studio (v0.2.0) | No disponible | No aplica | GPL-3.0 (pesos propios) + licencias upstream | ONNX | Retoque de retratos, parsing humano, segmentación e inpainting |
+| PixelMaster Studio (modelos upstream individuales: InsightFace, D-FINE, RTMPose, LaMa, SAM 2, Depth Anything V2, RawNIND) | No disponible en la model card | No aplica | Licencias originales de cada upstream | ONNX | Detección facial/pose, inpainting, segmentación, profundidad, denoising RAW |
+
+No dispone de información suficiente en la model card para hacer una comparativa cuantitativa con alternativas independientes; la tabla recoge los modelos presentes como componentes del propio paquete y las alternativas equivalentes citadas por el autor (los upstream individuales). No disponible: datos de parámetros, contexto y benchmarks de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- `body_parsing_v5_base.onnx` se declara candidato de investigación con regresiones conocidas y sin aprobación para uso comercial o release; los términos del dataset y del teacher aplican.
-- `face_parsing_segnext22.onnx` usa backbone SegNeXt (Apache-2.0) pero los términos del dataset CelebAMask-HQ aplican al modelo entrenado.
-- Los modelos de terceros tienen licencias restrictivas: SCRFD y 2d106det usan InsightFace Non-Commercial Research License en sus pesos preentrenados (no aptos para uso comercial); YOLOv8-Pose está bajo AGPL-3.0 o licencia enterprise de Ultralytics; RawNIND UtNet2 está bajo GPL-3.0.
-- La licencia GPL-3.0-or-later de los 41 modelos propios de retoque implica obligaciones de copyleft si se distribuye el software que los integra.
-- No se documentan sesgos conocidos, tasas de alucinación (no aplica a modelos de visión) ni limitaciones de idioma.
-- No se especifican requisitos de hardware, latencia ni rendimiento medido, lo que dificulta planificar despliegues en producción.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica un proyecto reciente y sin validación comunitaria amplia.
+- No hay información sobre sesgos del modelo ni sobre degradaciones conocidas; los modelos de retoque pueden amplificar cánones estéticos o sesgos presentes en sus datos de entrenamiento, aunque el autor no lo documenta.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos de texto, pero los modelos de inpainting y segmentación (LaMa, SAM 2) pueden generar contenido plausible no fiel al original en zonas enmascaradas.
+- No se especifican idiomas (no aplica) ni límites de contexto.
+- Licencia GPL-3.0 para los pesos propios: impone obligaciones copyleft en caso de redistribución o servicios de red que modifiquen el código. Los modelos de terceros en `models/pretrained/` mantienen sus licencias originales, que deben respetarse antes de su uso comercial; no se detalla cuál es cada una.
+- El paquete se distribuye como runtime de la aplicación PixelMaster Studio; no se documenta su uso fuera de ese contexto, ni compatibilidad con otros motores distintos de ONNX Runtime.
+- No hay datos públicos de precisión, rendimiento ni benchmarks; antes de producción conviene validar cada modelo individualmente sobre el caso de uso.
+- La licencia GPL-3.0 y la presencia de modelos de terceros pueden complicar el cumplimiento en productos propietarios; se recomienda revisión legal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chocotan2026/pixelmaster
-- Repositorio del proyecto: https://github.com/chocotan/pixelmaster
-- Contrato y restricciones de body_parsing_v5_base: models/custom/body_parsing_v5_base.md (referenciado en la model card)
-- SegNeXt: https://github.com/Visual-Attention-Network/SegNeXt
-- InsightFace (SCRFD y 2d106det): https://github.com/deepinsight/insightface/tree/master/detection/scrfd y https://github.com/deepinsight/insightface/tree/master/alignment/coordinate_reg
-- Ultralytics YOLOv8-Pose: https://github.com/ultralytics/ultralytics
-- darktable-ai (RawNIND UtNet2): https://github.com/darktable-org/darktable-ai/tree/master/models/rawdenoise-nind
+- Repositorio en Hugging Face: https://huggingface.co/chocotan2026/pixelmaster
+- Repositorio PixelMaster Studio en GitHub: https://github.com/chocotan/pixelmaster
+- Paper o blog del modelo: no disponible
+- Demo o documentación adicional: no disponible

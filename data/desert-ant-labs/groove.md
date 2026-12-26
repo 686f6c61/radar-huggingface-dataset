@@ -2,74 +2,63 @@
 
 ## Resumen
 
-Groove es un modelo de análisis musical en dispositivo (on-device) desarrollado por Desert Ant Labs. Detecta pulsos (beats), compases (downbeats/bars), tempo, golpes de batería (bombo, caja, hi-hat), secciones estructurales y energía por bandas de frecuencia de cualquier canción. Está pensado para ejecutarse localmente en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.js, sin enviar audio a servidores externos.
+Groove es un modelo de análisis musical en dispositivo (on-device) desarrollado por Desert Ant Labs. Detecta pulsos (beats), compases (downbeats), tempo, golpes de batería (kick, snare, hi-hat), secciones estructurales y niveles de energía a partir de audio en bruto. Se distribuye como SDK multiplataforma (Swift, Kotlin y JavaScript) con un peso principal de 3,7 MB en formato `antk`, lo que permite ejecutarlo en iOS, macOS, Android, Linux, Windows, navegador y Node sin conexión.
 
-El modelo se distribuye como un paquete de 3,7 MB (`ant/groove.antk`) junto con metadatos y filtros mel, y se integra mediante SDKs oficiales en Swift, Kotlin y JavaScript. En Apple construye un programa Core ML que se ejecuta en la Apple Neural Engine; en navegador usa kernels WebAssembly (Ant Kernels) y en Node dispone de builds nativos para linux-x64, linux-arm64 y darwin-arm64.
+El modelo resuelve un problema clásico de la industria del audio: obtener una línea temporal rítmica fiable y de baja latencia sobre cualquier canción, algo necesario para editores de vídeo que cortan al ritmo, espectáculos de luces, juegos de ritmo o herramientas de DJ. Su relevancia actual radica en que ejecuta inferencia en el Apple Neural Engine o en núcleos propios (Ant Kernels) en WebAssembly, con ventanas de 30 segundos solapadas 6 segundos y un muestreo interno a 22.050 Hz monocanal.
 
-Su relevancia radica en ofrecer análisis rítmico y estructural de calidad utilizable en producción (89,9 % de F-measure en beats sobre GTZAN) con un coste de almacenamiento mínimo y ejecución local, lo que lo hace apto para editores de vídeo, juegos rítmicos, herramientas de DJ y bibliotecas musicales que necesitan etiquetar tempo o sincronizar animaciones sin depender de la nube.
+La información pública disponible no detalla la arquitectura interna de la red, el número de parámetros ni el proceso de entrenamiento, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para análisis de audio; la model card no detalla la topología interna (no disponible) |
-| Parametros totales | No disponible (el artefacto pesa 3,7 MB) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No aplica en el sentido de LLM; procesa ventanas de audio de 30 s con solapamiento de 6 s |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de audio, independiente del idioma) |
-| Licencia | desert-ant-labs-source-available (licencia propia de código disponible, enlace en la model card) |
-| Formato de pesos | `ant/groove.antk` (formato propietario Desert Ant; en Apple se compila a Core ML), más `groove_meta.json` y `mel_filters.f32` |
-
-Otros datos técnicos relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Frecuencia de muestreo de entrada | 22.050 Hz mono (el SDK remuestrea y mezcla) |
-| Ventana de análisis | 30 s con solapamiento de 6 s |
-| Tamaño del repositorio | 0,0 GB (artefacto principal de 3,7 MB) |
-| Versión de pesos | v1.1.0 |
-| SDKs oficiales | Swift, Kotlin, JavaScript/TypeScript |
-| Plataformas | iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador, Node |
+| Arquitectura | no disponible (red neuronal para clasificación de audio; inferencia vía Core ML / Ant Kernels) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no aplica; procesa ventanas de audio de 30 s con solapamiento de 6 s |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (el modelo opera sobre audio, no sobre texto) |
+| Licencia | desert-ant-labs-source-available (licencia source-available propia) |
+| Formato de pesos | `ant/groove.antk` (3,7 MB), `groove_meta.json` (3 KB), `mel_filters.f32` (263 KB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna de la red (número de capas, tipo de bloques, mecanismos de atención o convoluciones). Lo que sí se detalla es el pipeline de inferencia: el SDK decodifica el audio, lo mezcla a mono a 22.050 Hz y calcula el espectrograma log-mel usando `mel_filters.f32` (263 KB). Después ejecuta la red sobre ventanas de 30 s con 6 s de solapamiento, une las ventanas y construye la línea temporal de beats, compases, golpes de batería, secciones y energía.
+No se ha publicado información sobre la arquitectura interna de la red neuronal, el número de parámetros ni el conjunto de datos de entrenamiento. La model card únicamente describe el pipeline de inferencia: el SDK decodifica el audio, lo mezcla a mono a 22.050 Hz, calcula el espectrograma log-mel con los filtros incluidos (`mel_filters.f32`) y ejecuta la red sobre ventanas de 30 segundos que se solapan 6 segundos, uniendo después las ventanas para construir la línea temporal.
 
-En Apple, el SDK compila el archivo `ant/groove.antk` a un programa Core ML que se ejecuta en la Apple Neural Engine. En navegador se ejecuta sobre Ant Kernels en WebAssembly, y en Node hay builds nativos precompilados para linux-x64, linux-arm64 y darwin-arm64. No se proporcionan datos sobre el conjunto de entrenamiento, número de tokens o ejemplos, uso de RLHF/DPO ni innovaciones de entrenamiento. Tampoco se documenta decodificación especulativa ni atención lineal.
+En Apple, el SDK compila el programa Core ML a partir de `ant/groove.antk` y lo ejecuta en el Apple Neural Engine. En navegador utiliza Ant Kernels sobre WebAssembly; en Node se distribuye compilado de forma nativa para linux-x64, linux-arm64 y darwin-arm64. No consta información sobre RLHF, DPO, composición del dataset ni innovaciones de atención o decodificación.
 
 ## Capacidades
 
-- Detección de beats con marca de downbeat (inicio de compás).
-- Estimación de tempo (BPM) y de compás (`beatsPerBar`), con opción de pasar tempo y compás conocidos como entrada.
-- Transcripción de golpes de batería: bombo (kick), caja (snare) y hi-hat, con intensidad.
-- Segmentación estructural de la canción en secciones, con índice, grupo (las secciones que suenan igual comparten grupo), fuerza del cambio (0 a 1) y energía.
-- Cálculo de energía por bandas de frecuencia (por ejemplo, banda baja) en un instante dado, en rango 0 a 1.
-- Consulta de posición rítmica: `position(at:)` devuelve compás, beat y fase dentro del beat (0 a 1), útil para animaciones, luces o háptica sincronizadas sin recorrer la lista de beats.
-- Entrada flexible: ruta de archivo, bytes del archivo o muestras decodificadas a cualquier frecuencia de muestreo.
-- Ejecución local en múltiples plataformas (Apple, Android, Linux, Windows, navegador, Node) con la misma API de campos y tiempos en segundos.
-- No es un modelo de generación de texto ni de lenguaje: no tiene tool calling, agentes ni capacidades multilingües en el sentido de LLM.
+- Detección de pulsos (beats) y de inicios de compás (downbeats), con indicación de `beatsPerBar`.
+- Estimación de tempo (BPM), con opción de proporcionar el tempo y el compás conocidos como entrada.
+- Transcripción de golpes de batería: kick, snare y hi-hat, con intensidad.
+- Segmentación estructural en secciones, cada una con índice, grupo (para agrupar secciones que suenan igual), fuerza del cambio y energía.
+- Cálculo de energía por banda (por ejemplo, `.low`) en un rango de 0 a 1.
+- Posición rítmica en tiempo real: `position(at:)` devuelve compás, pulso y fase dentro del pulso (0 a 1), útil para animaciones, luces o háptica.
+- Entrada flexible: ruta de archivo, bytes o muestras decodificadas a cualquier frecuencia de muestreo.
+- Ejecución en dispositivo y sin conexión en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- No dispone de capacidades de generación de texto, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Editor de vídeo que corta al ritmo: usar `song.beats` y `song.sections.filter { $0.strength > 0.7 }` para colocar cortes en downbeats o en cambios de sección relevantes, con la ventaja de que el análisis se hace localmente y sin coste de servidor.
-- Juego rítmico: `song.position(at:)` devuelve compás, beat y fase, lo que permite sincronizar la mecánica del juego con la música en tiempo real sin buscar en la lista de beats en cada fotograma.
-- Espectáculo de luces o instalación reactiva: usar `song.energy.value(at:band:)` y la fase del beat para modular intensidad y color; la banda baja permite reaccionar al bombo.
-- Herramienta de DJ: alinear dos pistas usando tempo y downbeats detectados; la opción de pasar tempo y compás conocidos permite afinar cuando el usuario ya los conoce.
-- Biblioteca musical con etiquetado automático: analizar en lote archivos para etiquetar tempo, compás y estructura; el modelo pesa 3,7 MB y corre en dispositivo, lo que facilita el procesado masivo sin subir audio.
-- Transcripción de batería para producción musical: extraer golpes de kick, snare y hi-hat con intensidad para generar MIDI o pistas de referencia en un DAW.
-- Aplicaciones móviles de fitness o danza: detectar el tempo y los acentos para guiar al usuario; la ejecución en Apple Neural Engine y en Android permite funcionar sin conexión.
-- Análisis de catálogos en servidor Node: usar el build nativo (`@desert-ant-labs/groove/native`) para procesar lotes en linux-x64, linux-arm64 o darwin-arm64.
+- Edición de vídeo al ritmo: el editor usa `song.beats` y `position(at:)` para cortar planos exactamente en el pulso o en el downbeat, con `phase` para sincronizar transiciones.
+- Espectáculos de luz: la energía por banda (`.low`) y los golpes de kick permiten modular brillo e intensidad de la iluminación en sincronía con la canción.
+- Juegos de ritmo: los pulsos, compases y la fase dentro del pulso permiten programar notas y patrones alineados con los compases detectados.
+- Herramientas de DJ: la estimación de tempo y los downbeats facilitan la alineación y mezcla entre dos pistas.
+- Catalogación de bibliotecas musicales: etiquetado automático de tempo, compás y cambios de sección para organizar grandes colecciones sin subir audio a la nube.
+- Detección de momentos clave en vídeo: filtrar secciones por `strength > 0.7` para identificar los cambios más marcados y disparar escenas o transiciones.
+- Análisis de grabaciones de batería: extracción de golpes de kick, snare y hi-hat con intensidad para transcripción o control de instrumentos virtuales.
+- Aplicaciones de háptica: usar la fase del pulso para generar vibraciones sincronizadas en móviles.
 
 ## Benchmarks y rendimiento
 
-Todos los números son F-measure de `mir_eval` en porcentaje, con las tolerancias estándar: 70 ms para beats y compases, 50 ms para golpes de batería.
+Los resultados publicados son medidas F-measure de `mir_eval` en porcentaje, con tolerancias estándar de 70 ms para pulsos y compases y 50 ms para golpes de batería.
 
-Beats y compases en GTZAN (999 canciones; los compases se puntúan sobre downbeats):
+Pulsos y compases en GTZAN (999 canciones; los compases se evalúan sobre downbeats):
 
 | Modelo | Beats | Bars |
 |---|---:|---:|
-| Groove, Core ML en Apple Neural Engine | 89,9 | 80,4 |
+| Groove (Core ML en Apple Neural Engine) | 89,9 | 80,4 |
 
 Golpes de batería en grabaciones reales:
 
@@ -83,44 +72,50 @@ Inicios de sección frente a fronteras anotadas:
 | Conjunto | Canciones | Dentro de 0,5 s | Dentro de 3 s |
 |---|---:|---:|---:|
 | Harmonix | 116 | 41,9 | 61,0 |
-| SALAMI | 86 | 3 (dato truncado en la información disponible) | no disponible |
+| SALAMI | 86 | 3 | truncado |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos de beat tracking o transcripción de batería.
+No se han publicado comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido de GPU de escritorio; el artefacto pesa 3,7 MB y el SDK declara ejecución en dispositivo, incluida la Apple Neural Engine.
-- GPU recomendadas: no se especifican. En Apple se usa Core ML sobre la Apple Neural Engine; en el resto de plataformas se ejecuta mediante los kernels del SDK (Ant Kernels en WebAssembly en navegador y builds nativos en Node).
-- Cabe en cualquier dispositivo consumer compatible con los SDKs (iPhone, iPad, Mac, Apple TV, Apple Vision Pro, Android, PC con Linux o Windows, navegador).
-- Opciones de despliegue: SDKs oficiales de Desert Ant para Swift (Swift Package Manager, versión 7.0.3 o superior), Kotlin (BOM `ai.desertant:bom:7.0.3`) y JavaScript (`@desert-ant-labs/groove`, con subruta `/native` para Node). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card indica que la carga del modelo ocurre en la primera llamada a `analyze` o `download(progress:)`, fuera del hilo llamante, y que la instancia debe crearse una vez y reutilizarse.
+- VRAM: no disponible. El peso principal ocupa 3,7 MB y la documentación no indica requisitos de memoria más allá del proceso de inferencia en el dispositivo.
+- Apple: ejecución en Apple Neural Engine vía Core ML, disponible en iOS, macOS, tvOS y visionOS.
+- Android: SDK Kotlin con dependencia `ai.desertant:groove`.
+- Escritorio y servidor: compilaciones nativas para Linux (x64 y arm64) y darwin-arm64 mediante el subpaquete `/native` de Node.
+- Navegador: build WebAssembly mediante Ant Kernels.
+- No se especifican GPU concretas (A100, H100, RTX 4090) porque el modelo está orientado a ejecución en dispositivo.
+- Opciones de despliegue: SDK oficial para Swift, Kotlin y JavaScript; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El procesamiento se realiza por ventanas de 30 segundos con solapamiento de 6 segundos.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia de categoría, existirían herramientas de beat tracking y transcripción de batería (por ejemplo, librerías MIR clásicas o modelos específicos de downbeat tracking), pero no se dispone de cifras de parámetros, contexto, rendimiento ni licencia para establecer una comparativa rigurosa con Groove.
+No se han publicado comparativas con modelos similares en la información disponible. No obstante, el posicionamiento del modelo (análisis musical en dispositivo con peso de 3,7 MB y licencia source-available) lo sitúa en una categoría distinta de los modelos de beat tracking basados en servidor, habitualmente de mayor tamaño.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Groove (Desert Ant Labs) | no disponible (artefacto 3,7 MB) | ventanas de 30 s con 6 s de solapamiento | Beats 89,9 / Bars 80,4 en GTZAN | source-available propia | SDKs Swift, Kotlin, JS |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Criterio | Groove | Alternativas |
+|---|---|---|
+| Parametros | no disponible | no disponible |
+| Contexto / ventana | 30 s con 6 s de solapamiento | no disponible |
+| Rendimiento | F-measure 89,9 beats / 80,4 bars en GTZAN | no disponible |
+| Licencia | source-available | no disponible |
+| Disponibilidad | SDK iOS, Android, JS, Node | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos ni el dominio de entrenamiento; el rendimiento en géneros poco representados (música sin percusión clara, compases irregulares, grabaciones de baja calidad) no está cuantificado.
-- La detección de secciones tiene una precisión modesta: 41,9 % dentro de 0,5 s y 61,0 % dentro de 3 s en Harmonix, y solo un 3 % (dato truncado) dentro de 0,5 s en SALAMI. No es fiable para segmentación estructural fina sin revisión.
-- El hi-hat obtiene el F-measure más bajo en MDB Drums (76,3), por debajo de kick y snare.
-- La licencia es `desert-ant-labs-source-available`, una licencia propia con enlace a https://license.desertant.com/. No es una licencia open source estándar; hay que revisar sus términos antes de uso comercial o redistribución.
-- El formato de pesos `ant/groove.antk` es propietario y requiere los SDKs de Desert Ant; no se indica conversión a GGUF, ONNX u otros formatos.
-- No se especifican requisitos de versión mínima de sistema operativo ni de hardware más allá de las plataformas listadas.
-- El modelo no genera texto ni mantiene conversación; no debe evaluarse con criterios de LLM (alucinación textual, tool calling, multilingüismo).
+- No se ha publicado información sobre sesgos del modelo ni sobre su comportamiento en géneros musicales distintos de los conjuntos de evaluación (GTZAN, MDB Drums, ENST-Drums, Harmonix, SALAMI).
+- La detección de inicios de sección tiene un rendimiento moderado: 41,9 % dentro de 0,5 s en Harmonix y valores muy bajos en SALAMI (dato truncado en la información disponible), por lo que no es fiable para segmentación estructural precisa.
+- La ventana de análisis de 30 segundos obliga a procesar el audio por tramos; el comportamiento en piezas muy largas o con cambios de tempo no está documentado.
+- La licencia es source-available (`desert-ant-labs-source-available`) con enlace a https://license.desertant.com/; no se detallan aquí las restricciones de uso comercial, por lo que deben revisarse antes de integrarlo en producción.
+- Los idiomas no están disponibles porque el modelo procesa audio y no texto.
+- No se indican tipos de cuantización ni opciones de compresión alternativas.
+- El SDK descarga el modelo en el primer uso (`download(progress:)`), lo que introduce una dependencia de red inicial en aplicaciones cliente.
+- El modelo no genera texto ni mantiene conversación; cualquier aplicación que requiera descripciones verbales debe combinar Groove con otro componente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/groove
+- Hugging Face: https://huggingface.co/desert-ant-labs/groove
 - Pesos v1.1.0: https://huggingface.co/desert-ant-labs/groove/tree/v1.1.0
 - Licencia: https://license.desertant.com/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Repositorio core: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Requisitos JavaScript y TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Documentación fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core (archivo `docs/models/groove.md`)
+- Requisitos JavaScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript

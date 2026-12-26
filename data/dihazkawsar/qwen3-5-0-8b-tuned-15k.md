@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-0.8B Tuned on Master 15K Unified Refined SFT es un ajuste fino supervisado (SFT) del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario dihazkawsar en Hugging Face. El modelo parte de una arquitectura Qwen3.5 de aproximadamente 853 millones de parametros y ha sido entrenado sobre las 14.964 trayectorias completas del dataset dihazkawsar/master-sft-15k-refined-v1, un conjunto orientado a razonamiento y conversacion multimodal.
+`qwen3.5-0.8b-tuned-15k` es un checkpoint afinado mediante SFT del modelo base Qwen/Qwen3.5-0.8B, publicado por el usuario dihazkawsar. Se trata de un modelo multimodal pequeño (clase `Qwen3_5ForConditionalGeneration`, pipeline `image-text-to-text`) de unos 853 millones de parámetros, pensado para razonamiento, generación de código y tool calling en entornos locales y de borde. El repositorio incluye el modelo completo en BF16 y un borrador de decodificación especulativa DFlash2 de tres capas y 98,86 millones de parámetros con bloques de 15 tokens.
 
-El ajuste se realizo mediante rsLoRA de alto rango (r=64, alpha=128) aplicado sobre las 12 proyecciones lineales del bloque language_model, que combina capas Gated DeltaNet, atencion completa y MLP. El tower de vision (model.visual.*, 153 tensores) se mantuvo congelado y se verifico bit a bit mediante SHA-256 tras la fusion de pesos, lo que preserva las capacidades visuales del modelo base. Los pesos resultantes se publican en BF16 fusionado y tambien en formato GGUF con proyector multimodal mmproj.
-
-Su relevancia practica es la de un modelo pequeno (sub-1B) con capacidades de razonamiento y vision, licencia Apache 2.0 y pesos listos para ejecucion local. Esto lo hace util para prototipado rapido, despliegue en hardware de consumo y experimentacion con pipelines multimodales sin coste de licencia.
+El entrenamiento se realizó sobre el conjunto de datos `dihazkawsar/master-sft-15k-refined-v1`, con el modelo objetivo congelado durante el entrenamiento del borrador DFlash2 (2.500 pasos). Su relevancia radica en combinar un tamaño reducido (apto para GPU de consumo y dispositivos de borde) con capacidades multimodales y de agente, además de aceleración de inferencia mediante decodificación especulativa. Existe una réplica con cuantizaciones GGUF de 1 a 8 bits y un archivo `mmproj` para el procesador multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Qwen3.5 (Gated DeltaNet + atencion completa + MLP), con tower de vision |
-| Parametros totales | 852.985.920 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal de tipo `Qwen3_5ForConditionalGeneration` (familia Qwen3.5) |
+| Parametros totales | 852.985.920 (aproximadamente 853 M) |
+| Parametros activos | No procede (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos fusionados publicados); GGUF disponible en repositorio aparte |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | BF16 en este repositorio; GGUF de 1 a 8 bits en el repositorio `qwen3.5-0.8b-tuned-15k-GGUF` |
+| Idiomas soportados | Ingles (segun la model card); no se indican otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); GGUF con mmproj para vision |
+| Formato de pesos | safetensors (repo de 1,9 GB); GGUF en el repositorio cuantizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3.5 del modelo base, que combina capas Gated DeltaNet (un mecanismo de estado lineal recurrente) con capas de atencion completa y bloques MLP. El ajuste fino se aplico exclusivamente sobre el bloque language_model: las 12 proyecciones lineales (Gated DeltaNet, atencion completa y MLP) recibieron adaptadores rsLoRA de rango 64 con alpha 128, un rango considerable para un modelo de este tamano, lo que sugiere un ajuste agresivo sobre el comportamiento del modelo.
+La arquitectura sigue el diseño de la familia Qwen3.5 en su variante condicional multimodal, que procesa texto e imagen y genera texto. El checkpoint se ha obtenido mediante fine-tuning supervisado (SFT) del modelo base Qwen/Qwen3.5-0.8B ajustado sobre el conjunto `dihazkawsar/master-sft-15k-refined-v1`. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información disponible.
 
-El entrenamiento uso el 100% de las 14.964 trayectorias del dataset master-sft-15k-refined-v1, descrito como trayectorias "spotless" (limpias) y orientado a razonamiento y SFT. La perdida final reportada es 1.5718. El tower de vision se mantuvo congelado y se verifico su integridad bit a bit (SHA-256) tras fusionar los adaptadores, de modo que las capacidades visuales deberian coincidir con las del modelo base. No se documentan en la informacion disponible detalles sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo etapas de RLHF o DPO.
+La innovación técnica destacable es la inclusión de un borrador DFlash2 en el subdirectorio `dflash2/`: una red de tres capas, 98,86 millones de parámetros y `block_size=16`, entrenada durante 2.500 pasos con el modelo objetivo congelado para decodificación especulativa de 15 tokens. Esto permite acelerar la generación sin cambiar la salida del modelo objetivo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el dataset de entrenamiento esta etiquetado como orientado a reasoning, por lo que se espera un refuerzo de comportamiento de razonamiento paso a paso.
-- Capacidades de vision: el tower visual del modelo base se conserva intacto, por lo que el modelo mantiene entrada de imagenes y respuesta multimodal.
-- Ajuste conversacional mediante SFT sobre trayectorias de dialogo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el entrenamiento sobre trayectorias podria favorecerlo, pero no hay confirmacion.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Modo thinking con etiquetas think: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con etiquetas `think` (modo de razonamiento explícito).
+- Generación de código y resolución de problemas de programación.
+- Soporte de tool calling y function calling.
+- Uso orientado a agentes y razonamiento en varios pasos.
+- Capacidades multimodales de entrada de imagen y texto (pipeline `image-text-to-text`, VLM) mediante archivos de procesador multimodal y el archivo `mmproj` en la versión GGUF.
+- Decodificación especulativa acelerada con el borrador DFlash2 incluido.
+- Capacidades conversacionales; idioma principal: inglés.
+- Diseñado para ejecución local y en dispositivos de borde (SLM).
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales en local: al ser un modelo sub-1B con vision y licencia Apache 2.0, permite montar un asistente que reciba imagenes y texto en una maquina de consumo sin coste de licencia.
-- Clasificacion y descripcion de imagenes en pipelines de preprocesado: el tower visual congelado permite extraer descripciones o etiquetas de imagenes dentro de un flujo por lotes.
-- Razonamiento ligero en el borde (edge): su tamano reducido facilita desplegarlo en dispositivos con poca VRAM o incluso CPU con cuantizacion GGUF.
-- Generacion de texto asistida en herramientas de escritorio: integrable como modelo local en editores o asistentes de codigo basicos donde la latencia importa mas que la profundidad.
-- Experimentacion academica con SFT y rsLoRA: sirve como referencia reproducible de un ajuste fino de alto rango sobre un modelo Qwen3.5 pequeno, con dataset y pesos publicos.
-- Evaluacion de tecnicas de fusion de adaptadores: el autor documenta la verificacion SHA-256 del tower congelado, lo que lo convierte en un caso de estudio para validar pipelines de merge de LoRA.
-- Filtrado y resumen de conversaciones: con contexto suficiente (no documentado) podria resumir hilos de soporte, aunque sin datos de ventana conviene validarlo antes.
+- Asistente de programación local en el portátil: el modelo puede resolver tareas de codificación y reversar listas enlazadas u otras funciones, tal como aparece en el ejemplo de la model card, ejecutándose en BF16 o en GGUF en una GPU modesta o incluso en CPU.
+- Atención al cliente automatizada en local: al ser un SLM multimodal de bajo consumo, puede integrarse en dispositivos de borde para gestionar conversaciones multi-turno sin enviar datos a terceros.
+- Agentes de automatización con tool calling: puede invocar herramientas externas (APIs, bases de datos) en flujos multi-paso en entornos de recursos limitados.
+- Análisis de capturas e imágenes en el cliente: al soportar entrada de imagen y texto (`image-text-to-text`), sirve para asistir en tareas de descripción y clasificación ligera de imágenes dentro de aplicaciones de escritorio.
+- Aceleración de inferencia en producción: el borrador DFlash2 incluido permite desplegarlo como sistema de decodificación especulativa para reducir latencia en la generación de texto largo.
+- Prototipado de asistentes en dispositivos sin GPU dedicada: la disponibilidad de GGUF de 1 a 8 bits posibilita ejecutar el modelo en ARM o máquinas de bajo consumo.
+- Documentación y razonamiento técnico: el razonamiento con etiquetas `think` facilita explicaciones paso a paso en tutorías y resolución de problemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida final de entrenamiento (final_loss: 1.5718), que no es comparable con metricas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible. Existe un dataset de registros de evaluación previos al ajuste (`dihazkawsar/pre-qwen3.5-0.8b-benchmark-logs`), pero no se han facilitado sus cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, los 853 M de parametros ocupan aproximadamente 1,7 GB de pesos; con overhead de activaciones y cache KV, un despliegue realista requiere del orden de 3-4 GB de VRAM en BF16 y 1-2 GB en cuantizacion de 4 bits.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090) es suficiente; en entornos profesionales, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4 GB o mas; tambien en CPU mediante GGUF.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF (con mmproj para vision), vLLM o TGI para safetensors en servidor, y transformers para uso directo en Python.
-- Latencia y throughput: no disponibles; al ser un modelo sub-1B se espera baja latencia, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en BF16: en torno a 1,7 GB solo para los pesos (853 M × 2 bytes), más overhead de activaciones y procesador multimodal; aproximadamente 2,5 GB en la práctica.
+- Con cuantización GGUF de 8 bits: aproximadamente 0,9 GB; con 4 bits: aproximadamente 0,5 GB; con 1-2 bits: por debajo de 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090), así como A100/H100 para despliegues en servidor con lote.
+- Cabe en GPU de consumo (RTX 3060/4060/4090) y en dispositivos integrados con cuantización GGUF de baja precisión.
+- Opciones de despliegue: transformers con `AutoModelForImageTextToText` (ejemplo de la model card), llama.cpp u Ollama con los GGUF, vLLM y TGI para servidores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B Tuned (este) | 853 M | no disponible | Si | Apache 2.0 | Hugging Face, GGUF |
-| Qwen/Qwen3.5-0.8B (base) | 853 M | no disponible | Si | Apache 2.0 | Hugging Face |
-| Otros modelos sub-1B con vision | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwen3.5-0.8b-tuned-15k | ~853 M | no disponible | Si (image-text-to-text) | Apache 2.0 | Hugging Face (repo principal y GGUF) |
+| Qwen/Qwen3.5-0.8B | ~853 M | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativa de 1 B multimodal de codigo abierto | no disponible | no disponible | Si | no disponible | no disponible |
 
-La comparacion con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el modelo base Qwen/Qwen3.5-0.8B, del que este ajuste hereda arquitectura y tower visual.
+La comparación directa con el modelo base Qwen/Qwen3.5-0.8B es la más relevante: mismo tamaño y licencia, con la diferencia del ajuste SFT y el borrador DFlash2 incluido. No se dispone de datos de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: inherente a los modelos de lenguaje pequenos; el ajuste SFT no elimina este comportamiento y puede reforzar estilos del dataset de entrenamiento.
-- Sesgos: no documentados; al entrenar sobre un dataset propio del autor, pueden aparecer sesgos de dominio y de estilo no evaluados.
-- Idiomas: no se declaran idiomas soportados; el rendimiento fuera del idioma o idiomas del dataset de entrenamiento es incierto.
-- Contexto: la longitud de contexto no esta documentada, lo que impide garantizar conversaciones largas o documentos extensos.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-0.8B y del dataset de entrenamiento antes de produccion.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evaluaciones independientes publicadas; no se recomienda para produccion sin validacion propia.
-- Capacidades de agentes y tool calling no confirmadas: no hay evidencia de que el ajuste las haya reforzado.
+- El modelo se ha ajustado sobre un conjunto de 15.000 ejemplos (según el nombre del dataset), lo que puede provocar sobreajuste en dominios concretos y degradación en tareas fuera de distribución.
+- El idioma documentado es únicamente inglés; no se garantiza el rendimiento en castellano u otros idiomas.
+- Riesgo de alucinación típico de los SLM de menos de 1.000 millones de parámetros, especialmente en razonamiento complejo y matemáticas.
+- La longitud de contexto no está documentada, lo que dificulta dimensionar aplicaciones de contexto largo.
+- El borrador DFlash2 requiere integración compatible con decodificación especulativa; su uso con otras herramientas (vLLM, llama.cpp) puede no estar probado.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y del dataset de entrenamiento.
+- No hay benchmarks publicados ni evaluaciones independientes, por lo que no se recomienda su uso en producción crítica sin validación propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dihazkawsar/qwen3.5-0.8b-tuned-15k
-- GGUFs y mmproj de vision: https://huggingface.co/dihazkawsar/qwen3.5-0.8b-tuned-15k-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/dihazkawsar/master-sft-15k-refined-v1
+- Versión GGUF: https://huggingface.co/dihazkawsar/qwen3.5-0.8b-tuned-15k-GGUF
+- Dataset de SFT: https://huggingface.co/datasets/dihazkawsar/master-sft-15k-refined-v1
+- Registros de evaluación previos: https://huggingface.co/datasets/dihazkawsar/pre-qwen3.5-0.8b-benchmark-logs
+- Repositorio de scripts de entrenamiento y LoRA: https://huggingface.co/datasets/dihazkawsar/sft-15k-staging
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

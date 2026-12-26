@@ -2,128 +2,102 @@
 
 ## Resumen
 
-whisper-turbo-zhtw-ct2 es un modelo de reconocimiento automático del habla (ASR) especializado en mandarín de Taiwán (zh-TW), desarrollado por iblislin como adaptación de `openai/whisper-large-v3-turbo`. Está pensado para dictado por voz en herramientas de escritorio como WhisperNib (aplicación de entrada de voz sin conexión para Windows y Linux), aunque puede utilizarse de forma independiente. La versión actual es r7.1, publicada en diciembre de 2026.
+whisper-turbo-zhtw r7.1 es un modelo de reconocimiento automático del habla (ASR) especializado en mandarín de Taiwán (zh-TW), desarrollado por iblislin. Se construye sobre openai/whisper-large-v3-turbo (transformer encoder-decoder con decoder de 4 capas) mediante un ajuste fino con LoRA (rank 32, alpha 64) que se fusiona con el modelo base y se convierte a CTranslate2 float16 y a ggml (f16, q8_0) para whisper.cpp.
 
-El modelo parte del checkpoint whisper-large-v3-turbo (decodificador de 4 capas) y se ha afinado mediante LoRA (rango 32, alpha 64), fusionado posteriormente con la base y convertido a CTranslate2 float16 y a formatos ggml (f16, q8_0) para whisper.cpp. Su especialización es el dictado en mandarín taiwanés con cambio de código (code-switching) a inglés, y la versión r7.1 añade robustez frente a ruido de fondo y supresión de salidas en segmentos sin voz.
+El modelo resuelve dos problemas concretos del ASR en mandarín taiwanés: la escritura correcta en caracteres tradicionales sin conversión posterior (4,6 caracteres simplificados por cada 10.000 hanzi, frente a los 2.436 del modelo base) y la robustez frente a ruido de fondo. Incorpora además una capa de detección de no-voz para evitar transcripciones espurias en silencios, algo crítico en aplicaciones de dictado continuo.
 
-La relevancia actual radica en su enfoque práctico: reduce la tasa de error en condiciones ruidosas (mejora de 1,46 pp a 0 dB SNR respecto a r6) y evita transcribir texto cuando no hay habla, un problema habitual en aplicaciones de dictado siempre activas. El repositorio ocupa 6,5 GB y acumula 66 descargas y 1 me gusta en Hugging Face.
+Es relevante para desarrolladores que despliegan dictado offline en escritorio (la aplicación WhisperNib es el caso de uso principal) y para quienes necesitan ASR en mandarín con code-switching hacia inglés sin depender de servicios en la nube. El modelo tiene 121 descargas y 1 like en el momento de la consulta; el repositorio ocupa 8,1 GB y la licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3-turbo (transformer encoder-decoder, decodificador de 4 capas) con adaptación LoRA fusionada |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper; no se especifica en la información) |
-| Tipos de cuantización | float16 (CTranslate2); f16 y q8_0 (ggml/whisper.cpp) |
-| Idiomas soportados | zh (mandarín de Taiwán), en (cambio de código) |
+| Arquitectura | Whisper large-v3-turbo (encoder-decoder transformer, decoder de 4 capas) ajustado con LoRA y fusionado |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio estandar de Whisper) |
+| Tipos de cuantizacion | float16 (CTranslate2); ggml f16 y q8_0 en el repo iblislin/whisper-turbo-zhtw-ggml |
+| Idiomas soportados | zh (mandarin de Taiwan), en (code-switching) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CTranslate2 float16; ggml (f16, q8_0) en repositorio hermano |
+| Formato de pesos | CTranslate2 (CT2) y ggml (f16, q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en `openai/whisper-large-v3-turbo`, un transformer encoder-decoder con decodificador de 4 capas. Sobre esta base se aplicó un LoRA con rango 32 y alpha 64, que se fusionó con los pesos originales antes de convertirlo a CTranslate2 float16 y a ggml. La versión r7.1 se entrenó desde cero como un nuevo LoRA, no como continuación de r6.
+El modelo parte de openai/whisper-large-v3-turbo y aplica un LoRA de rank 32 y alpha 64 que posteriormente se fusiona con los pesos base. La conversión final da lugar a dos formatos: CTranslate2 float16 y ggml (f16 y q8_0). No se ha partido de Breeze-ASR-25 ni de derivados suyos. Cada ronda de entrenamiento reentrena un LoRA desde el modelo base, no continúa pesos de rondas anteriores.
 
-El conjunto de entrenamiento consta de 76.047 filas de voz real (las 76.065 de r6 menos 18 filas de NTUML2021 cuya transcripción se solapaba con el conjunto de evaluación). A cada fila de voz se le aplicó una probabilidad del 50 % de mezclar una grabación ambiental real con una relación señal-ruido (SNR) uniforme entre 0 y 30 dB. Además, se añadieron 2.300 filas sin voz: 459 de señales sintéticas (silencio, jitter, ruido blanco, ruido rosa) y 1.841 extraídas de un banco de ruido de 3.719 segmentos (12,34 horas) con licencias de dominio público, CC0 o CC BY. El entrenamiento duró 3.673 pasos, seleccionando el paso 3.500 como mejor checkpoint de validación. La versión r7.1 surge de eliminar 126 segmentos de ruido con licencias no compatibles (CC BY-SA, CC BY-ND y una sin registro) del banco original de r7 y reentrenar con el resto.
+El conjunto de entrenamiento de r7.1 consta de 76.047 filas de voz real (frente a las 76.065 de r6, tras eliminar 18 filas de NTUML2021 cuyos textos se solapaban con el conjunto de evaluación). La innovación respecto a r6 es la siguiente: cada fila de voz tiene un 50 % de probabilidad de mezclarse con ruido ambiental real a un SNR uniforme entre 0 y 30 dB, y se añadieron 2.300 filas de no-voz con etiqueta vacía (459 señales sintéticas y 1.841 cortes de un pool de ruido). El pool de ruido tiene 3.719 grabaciones y 12,34 horas, todas con licencia de dominio público, CC0 o CC BY. El entrenamiento se ejecutó durante 3.673 pasos, seleccionando el checkpoint del paso 3.500 según el mejor valor en dev.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en mandarín de Taiwán (zh-TW) con soporte de cambio de código a inglés (términos técnicos y palabras sueltas).
-- Dictado de voz para aplicaciones de escritorio: transcripción de frases cortas y largas orientada a inserción directa de texto.
-- Robustez frente a ruido de fondo: entrenado con mezclas de ruido real a SNR de 0 a 30 dB.
-- Supresión de alucinaciones en ausencia de voz: entrenado con filas sin etiqueta para evitar generar texto cuando no hay habla.
-- Compatibilidad con CTranslate2 (faster-whisper) y whisper.cpp (formatos ggml f16 y q8_0).
-- Detección de voz (VAD) integrada en el pipeline de la aplicación WhisperNib; el modelo en sí no implementa VAD, pero se ha evaluado con y sin ella.
-- No dispone de capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso; es exclusivamente un modelo ASR.
+- Transcripción ASR de mandarín taiwanés (zh-TW) con salida directa en caracteres tradicionales.
+- Code-switching entre mandarín y palabras o términos técnicos en inglés.
+- Robustez frente a ruido de fondo real: se entrenó con mezcla de ruido a SNR entre 0 y 30 dB y reportó MER del 10,87 % a 0 dB SNR.
+- Detección de no-voz: aprende a no transcribir silencios; aunque en ocasiones emite un único signo de puntuación en ausencia de habla.
+- Modo dictado offline: pensado para transcripción de pulsar-y-hablar con inserción directa en la ventana activa.
+- Ejecución sin red: los formatos CT2 y ggml permiten inferencia local en escritorio.
+- No dispone de tool calling ni de capacidades de agente, por ser un modelo exclusivamente ASR.
+- No soporta visión, audio de entrada más allá del audio-asr ni razonamiento textual.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio: el modelo transcribe frases dictadas por el usuario y las inserta en la ventana activa. Su entrenamiento específico en mandarín taiwanés y su tolerancia a ruido lo hacen adecuado para entornos de oficina o domésticos con ruido ambiental.
-- Transcripción de reuniones y notas de voz en zh-TW: con una ventana de audio de Whisper y soporte de cambio de código, puede transcribir conversaciones donde se intercalan términos en inglés (nombres de tecnologías, siglas).
-- Subtitulado y accesibilidad para contenido en mandarín taiwanés: útil para generar subtítulos en vídeos o grabaciones donde el hablante alterna entre chino e inglés.
-- Integración en pipelines de transcripción offline: al estar disponible en CTranslate2 y ggml, puede desplegarse sin conexión en equipos locales, cumpliendo requisitos de privacidad.
-- Procesamiento de audio con ruido de fondo: su entrenamiento con SNR de 0 a 30 dB lo hace apropiado para grabaciones con ruido de ventiladores, teclados o tráfico, donde otros modelos Whisper fallan más.
-- Filtrado de segmentos sin voz en sistemas de grabación continua: la supresión de salidas en segmentos no verbales (solo 8-9 de 102 segmentos generan texto sin VAD, frente a 102 en r6) permite usarlo en aplicaciones de escucha permanente sin saturar de transcripciones vacías.
-- Evaluación comparativa de ASR en zh-TW: sirve como referencia para medir mejoras en modelos de reconocimiento de mandarín taiwanés con métricas MER y pruebas de robustez a ruido.
+- Dictado de escritorio offline: la aplicación WhisperNib integra el modelo para transcripción de pulsar-y-hablar en Windows y Linux, con la ventaja de que la conversión a CT2 float16 y ggml permite ejecución local sin red y con latencia controlada.
+- Atención al cliente para Taiwan: transcripción de llamadas o mensajes de voz en mandarín de Taiwán, con la ventaja de que la salida está en caracteres tradicionales correctos y no requiere un postprocesado OpenCC.
+- Reconocimiento de voz en entornos ruidosos: aplicaciones de captura de notas en oficinas o call centers, donde el entrenamiento con mezcla de ruido 0-30 dB SNR aporta robustez sin retraining adicional.
+- Subtitulado de contenido técnico con code-switching: transcripción de charlas o tutoriales en los que el hablante alterna entre mandarín taiwanés y términos de ingeniería en inglés, gracias a la mejora específica en code-switching.
+- Sistemas de accesibilidad: integración en software de escritura por voz para usuarios con movilidad reducida, con el modelo operando en CPU o GPU modesta mediante ggml q8_0 en whisper.cpp.
+- Transcripción de archivos largos segmentados: aunque la ventana no se documenta, el modelo puede procesar segmentos cortos de forma autónoma, útil para pipelines que trocean audio en chunks y los pasan a CT2 en vLLM o a whisper.cpp.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) corresponden a la versión r7.1, evaluada con decodificación greedy, idioma `zh`, sin hotwords ni prompts, con normalización OpenCC s2twp y puntuación excluida. La métrica es MER (tasa de error mixta: caracteres para chino, palabras para inglés).
+Resultados declarados por el autor (metrica MER, menor es mejor; 95 % CI entre corchetes; sin hotwords; se aplica OpenCC s2twp y se excluye puntuacion del MER):
 
-| Conjunto de evaluación | MER (%) | IC 95 % |
-|---|---|---|
-| Common Voice 17.0 zh-TW test (300 clips, sin hotwords) | 5,08 | 3,88 – 6,38 |
-| Mismos 300 clips con ruido real a 0 dB SNR | 10,87 | 8,78 – 13,07 |
-| Conjunto de dictado del mantenedor (50 clips, privado) | 4,92 | 3,37 – 6,71 |
-
-Comparación con r6 y r7 en voz limpia (MER %, diferencias en puntos porcentuales):
-
-| Conjunto (segmentos) | r6 | r7 | r7.1 | r7.1 − r6 | r7.1 − r7 |
-|---|---|---|---|---|---|
-| Dictado del mantenedor (50) | 4,88 | 4,66 | 4,92 | +0,04 [−0,54, +0,57] | +0,27 [−0,24, +0,89] |
-| Common Voice zh-TW test (300) | 5,33 | 5,12 | 5,08 | −0,25 [−0,89, +0,38] | −0,04 [−0,50, +0,39] |
-| Entrada larga desde fragmentos CV (43) | 7,04 | 6,73 | 6,95 | −0,09 [−1,07, +0,91] | +0,22 [−0,36, +0,83] |
-| NTUML2021 evaluación (300) | 7,52 | 7,23 | 7,62 | +0,11 [−0,60, +0,81] | +0,40 [−0,14, +0,92] |
-| Grabaciones held-out del mantenedor (413) | 3,57 | 3,77 | 3,73 | +0,17 [−0,08, +0,42] | −0,03 [−0,28, +0,20] |
-
-Los diez intervalos de confianza contienen 0, por lo que no hay diferencias distinguibles en voz limpia entre r7.1, r6 y r7.
-
-Comparación en voz ruidosa (mismos 300 clips de Common Voice con ruido real no presente en entrenamiento):
-
-| SNR | r6 | r7 | r7.1 | r7.1 − r6 | r7.1 − r7 |
-|---|---|---|---|---|---|
-| 0 dB | 12,33 | 11,08 | 10,87 | −1,46 [−2,61, −0,30] | −0,21 [−1,06, +0,64] |
-| 5 dB | 9,00 | 8,33 | 7,96 | −1,04 [−1,99, −0,12] | −0,37 [−1,07, +0,32] |
-| 10 dB | 7,04 | 6,50 | 6,54 | −0,50 [−1,20, +0,24] | +0,04 [−0,59, +0,68] |
-| 20 dB | 6,12 | 5,58 | 5,58 | −0,54 [−1,21, +0,12] | 0,00 [−0,43, +0,46] |
-
-En 0 dB y 5 dB la mejora frente a r6 es estadísticamente significativa (intervalos que no contienen 0).
-
-Prueba de no voz: 102 segmentos públicos sin habla (silencio, jitter, ruido blanco/rosa, teclado, respiración, ventilador, calle, música), contando cuántos generan cualquier salida antes y después de tratar como vacías las salidas solo de puntuación:
-
-| Motor y configuración | r6 | r7 | r7.1 |
+| Conjunto de evaluacion | r6 | r7 | r7.1 |
 |---|---|---|---|
-| whisper.cpp q8_0, sin VAD | 102 → 102 | 98 → 6 | 102 → 8 |
-| whisper.cpp q8_0, configuración de la app (VAD activo) | 9 → 9 | 9 → 8 | 9 → 7 |
-| CTranslate2 float16, sin VAD | 102 → 102 | 101 → 4 | 102 → 9 |
-| CTranslate2 float16, configuración de la app (VAD interno) | 7 → 7 | 7 → 4 | 7 → 5 |
+| Maintainer dictation, 50 clips (privado) | 4,88 | 4,66 | 4,92 [3,37 - 6,71] |
+| Common Voice zh-TW test, 300 clips | 5,33 | 5,12 | 5,08 [3,88 - 6,38] |
+| Common Voice long inputs, 43 clips | 7,04 | 6,73 | 6,95 [5,54 - 8,43] |
+| NTUML2021 eval, 300 clips (corregido 2026-12-24) | 7,23 | 6,94 | 7,34 [6,20 - 9,16] |
+| Maintainer held-out, 413 clips (privado) | 3,57 | 3,77 | 3,73 [2,95 - 4,75] |
+| Common Voice zh-TW con ruido a 0 dB SNR, 300 clips | no disponible | no disponible | 10,87 [8,78 - 13,07] |
+
+El autor indica que en los cinco conjuntos limpios los intervalos de confianza contienen 0, por lo que no hay diferencia distinguible frente a r6 y r7 a ese tamaño muestral. Tambien reporta la tasa de caracteres simplificados sobre 11 millones de hanzi de FormosaSpeech: 4,6 por cada 10.000 caracteres en r7.1 frente a 2.436 en el modelo base, con un 2,0 % de las salidas conteniendo algún simplificado frente al 75 % del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 6,5 GB; en CTranslate2 float16 los pesos rondan ese tamaño, por lo que se recomienda al menos 8 GB de VRAM para cargar el modelo completo en GPU. En ggml q8_0 el consumo es menor (aproximadamente la mitad), aunque no se proporciona una cifra exacta.
-- GPU recomendadas: el autor evaluó con una Tesla V100. Por tamaño, cabría en GPUs con 8-16 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100). No se han publicado requisitos oficiales.
-- GPU de consumo: sí, es viable en GPUs de consumo con 8 GB o más en cuantización q8_0 o float16; en GPUs con menos VRAM habría que recurrir a cuantizaciones más agresivas no publicadas en la información disponible.
-- Opciones de despliegue: CTranslate2 (faster-whisper), whisper.cpp (formatos ggml f16 y q8_0), y la aplicación WhisperNib. No se mencionan vLLM, Ollama ni TGI, que no son aplicables a un modelo ASR.
-- Latencia y throughput: no disponible. El autor no publica mediciones de velocidad, solo de precisión.
+- VRAM estimada: no disponible de forma explícita en la model card; el repo ocupa 8,1 GB y los formatos disponibles son CT2 float16 y ggml f16/q8_0, lo que reduce sustancialmente el requisito respecto a float16 nativo.
+- GPU recomendadas: la model card menciona evaluación en una Tesla V100; no se listan otras GPU.
+- Cabe en consumer GPU: la disponibilidad de ggml q8_0 permite ejecución en GPU consumer vía whisper.cpp, aunque no se documenta el modelo mínimo en la informacion proporcionada.
+- Opciones de despliegue: CTranslate2 (libreria del repo) y whisper.cpp (formato ggml en el repo hermano iblislin/whisper-turbo-zhtw-ggml).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| whisper-turbo-zhtw-ct2 (r7.1) | whisper-large-v3-turbo | no disponible | no disponible | Mandarín Taiwán + code-switching, robusto a ruido | Apache 2.0 | Hugging Face (CTranslate2 y ggml) |
-| openai/whisper-large-v3-turbo | — | no disponible en la información | no disponible | ASR multilingüe general | Apache 2.0 | Hugging Face |
-| MediaTek Breeze-ASR-25 | no disponible | no disponible | no disponible | Mandarín taiwanés (mencionado como no utilizado) | no disponible | no disponible |
-| iblislin/whisper-turbo-zhtw-ggml | whisper-large-v3-turbo | no disponible | no disponible | Misma especialización, formato ggml | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | MER Common Voice zh-TW | Licencia | Formatos |
+|---|---|---|---|---|---|
+| whisper-turbo-zhtw r7.1 | no disponible | no disponible | 5,08 | Apache 2.0 | CT2 float16, ggml f16/q8_0 |
+| openai/whisper-large-v3-turbo (base) | linea large-v3-turbo de OpenAI (no se publica desglose) | no disponible | no disponible | no disponible | safetensors |
+| Breeze-ASR-25 (MediaTek) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| openai/whisper-large-v3 | no disponible | no disponible | no disponible | MIT | safetensors |
 
-Nota: la model card indica explícitamente que este modelo no es Breeze-ASR-25 ni deriva de él. No se han publicado comparativas directas con otros modelos en la información disponible.
+Los valores de Breeze-ASR-25 y openai/whisper-large-v3 no aparecen en la informacion disponible; solo se menciona Breeze-ASR-25 para aclarar que no se ha usado en el entrenamiento.
 
 ## Limitaciones y advertencias
 
-- En segmentos sin voz, r7.1 suele devolver un único carácter «。» (punto chino) en lugar de una cadena vacía. Es necesario tratar las salidas compuestas solo por puntuación como vacías; de lo contrario, el modelo insertará puntuación espuria.
-- Los benchmarks son de una sola semilla de entrenamiento; no se ha medido la variabilidad entre semillas.
-- Los intervalos de confianza en voz limpia incluyen 0, por lo que no se puede afirmar mejora ni empeoramiento frente a r6 o r7 en esas condiciones.
-- En la prueba de no voz, r7.1 genera más salidas que r7 en algunos casos (respiración), aunque la diferencia no es estadísticamente concluyente (p = 0,63 en whisper.cpp, p = 0,06 en CTranslate2).
-- El modelo está especializado en mandarín de Taiwán y cambio de código a inglés; no se ha evaluado su rendimiento en otros dialectos del chino ni en otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- El repositorio incluye un archivo `ATTRIBUTION.txt` con las atribuciones de las grabaciones de ruido; es necesario conservarlo si se redistribuye.
-- La versión r7.1 debe descargarse fijando `--revision r7.1`; el tag `main` apunta a r7.1, pero versiones anteriores (r6, r4, r3.2) tienen sus propias model cards y pesos.
-- No se dispone de información sobre sesgos demográficos, acentos regionales dentro de zh-TW ni sobre el comportamiento con audio de muy baja calidad fuera de las condiciones evaluadas.
+- En ausencia de habla el modelo puede devolver un unico signo de puntuacion (por ejemplo, "。"); conviene tratar como vacio cualquier salida compuesta solo de puntuacion.
+- No garantiza la ausencia total de caracteres simplificados: la model card indica que para garantizarlo se necesita aplicar OpenCC additionalmente.
+- Evaluacion con un solo entrenamiento y una unica semilla, lo que limita estimar la varianza inter-semillas.
+- La mayoria de los conjuntos de evaluacion son privados (50 y 413 clips del autor) o pequenos (43 clips en entradas largas); no se documenta evaluacion a escala grande.
+- La comparacion de rendimiento entre versiones no identifica diferencia distinguible en voz limpia; no se ha medido el impacto de la cuantizacion q8_0 sobre el MER.
+- La model card solo reporta idiomas zh y en: no se documenta soporte de otros.
+- Codigo y datos del pool de ruido: las atribuciones estan en ATTRIBUTION.txt; se ha eliminado la licencia MUSAN CC BY-SA/CC BY-ND/CC BY-ND para evitar efectos derivados.
+- La version r7 no se publica; los tag r6, r4 y r3.2 tienen sus propias fichas.
+- No hay documentacion de la longitud de contexto en tokens; Whisper procesa ventanas de audio fijas mientras no se documente otra configuracion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/iblislin/whisper-turbo-zhtw-ct2
-- Repositorio ggml hermano: https://huggingface.co/iblislin/whisper-turbo-zhtw-ggml
-- Aplicación WhisperNib: https://github.com/iblislin/whisper-nib
-- Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Conjunto de evaluación Common Voice 17.0: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
+- Modelo en Hugging Face: https://huggingface.co/iblislin/whisper-turbo-zhtw-ct2
+- Repo hermano en formato ggml: https://huggingface.co/iblislin/whisper-turbo-zhtw-ggml
+- Aplicacion WhisperNib (GitHub): https://github.com/iblislin/whisper-nib
+- Modelo base: openai/whisper-large-v3-turbo (Hugging Face)
+- Conjunto Common Voice 17.0 zh-TW: mozilla-foundation/common_voice_17_0 (configuracion zh-TW, split test)
+- Repositorio de referencia para conversiones: CTranslate2 y whisper.cpp (no se enlazan en la model card, disponibles en Hugging Face/Symanto/GitHub de los proyectos).

@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Dory1.0-4B-abliterated-NVFP4-MLX es una cuantizacion en formato MLX del modelo Dory1.0-4B-abliterated-NVFP4, publicada por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 3.975 millones de parametros (unos 4B), derivado de una version "abliterated" del modelo Dory 1.0, es decir, una variante en la que se han eliminado o atenuado los mecanismos de rechazo del modelo original. El resultado es un modelo conversacional en ingles pensado para ejecutarse en hardware Apple Silicon mediante el framework MLX.
+Dory1.0-4B-abliterated-NVFP4-MLX es una cuantizacion en formato MLX y precision NVFP4 (4 bits) de un modelo de generacion de texto de 4.000 millones de parametros, publicado por el usuario balllvin. El modelo deriva de una variante "abliterated" (con las direcciones de rechazo suprimidas mediante edicion de pesos) del modelo base Dory 1.0 de 4B, y esta empaquetado especificamente para ejecutarse con el framework MLX de Apple en chips de la serie M.
 
-El modelo ha sido cuantizado a 4 bits en formato NVFP4, una representacion de coma flotante de 4 bits desarrollada por NVIDIA, y posteriormente convertida al formato MLX para su uso en Macs con chip M-series. El repositorio ocupa 3,2 GB y esta pensado para inferencia local en entornos Apple. La licencia declarada es OpenMDW-1.1, una licencia abierta para modelos de IA, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
+El objetivo del modelo es ofrecer inferencia local de bajo consumo de memoria en hardware Apple Silicon, manteniendo el comportamiento conversacional del modelo original tras aplicar la cuantizacion de 4 bits con el esquema NVFP4. El repositorio ocupa 3,2 GB y se distribuye en safetensors con la libreria mlx.
 
-Por su tamano y su naturaleza "abliterated", el modelo se orienta a experimentacion y a casos de uso donde se requiere baja censura en las respuestas, no a despliegues de produccion con requisitos estrictos de seguridad. La informacion publica disponible es escasa: no hay model card detallada, ni datos de entrenamiento, ni benchmarks publicados.
+Es relevante ahora porque permite ejecutar un modelo conversacional de 4B en Mac sin GPU dedicada y con un footprint de memoria muy reducido, aunque el acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base tipo transformer, sin confirmar) |
-| Parametros totales | 3.975.229.440 (~4B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | no disponible (modelo base de tipo transformer segun el pipeline text-generation; no se detalla en la informacion disponible) |
+| Parametros totales | 4B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit NVFP4, convertido a MLX |
+| Tipos de cuantizacion | NVFP4 (4 bits) en formato MLX |
 | Idiomas soportados | ingles (en) |
-| Licencia | OpenMDW-1.1 (acceso restringido, gated) |
-| Formato de pesos | safetensors en formato MLX |
+| Licencia | openmdw-1.1 (licencia "other" en los tags) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo base Dory1.0-4B. Por el tamano (4B) y la categoria de modelo conversacional, lo mas probable es que se trate de un transformer decoder-only, pero no hay confirmacion en la informacion proporcionada. Tampoco se conocen el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Dory 1.0 ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La informacion disponible solo indica que se trata de un modelo de generacion de texto y conversacional, con pipeline text-generation, y que la variante "abliterated" implica una edicion de pesos orientada a suprimir los mecanismos de rechazo del modelo original.
 
-La caracteristica tecnica destacable es la cuantizacion: el modelo original fue cuantizado a NVFP4 (formato de 4 bits con escala por bloque) y despues convertido a MLX, el framework de Apple para ejecutar modelos en chips M-series. El prefijo "abliterated" indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones, un procedimiento que elimina la capacidad del modelo de negarse a responder ciertas peticiones. No se detalla el metodo exacto ni el grado de ablacion aplicado.
+La publicacion aqui descrita es una cuantizacion NVFP4 a 4 bits realizada con la libreria MLX para Apple Silicon. El repo base es balllvin/Dory1.0-4B-abliterated-NVFP4, y esta variante adapta dicho modelo al formato MLX. No hay datos publicados sobre innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
 - Generacion de texto y conversacion multi-turno en ingles.
-- Modelo "abliterated": no aplica rechazos ante peticiones que el modelo original rechazaria.
-- Inferencia local en hardware Apple Silicon mediante MLX.
-- Cuantizacion 4-bit que reduce el uso de memoria a costa de cierta perdida de calidad.
-- No se ha confirmado soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se ha confirmado soporte multilingue mas alla del ingles.
-- No se ha confirmado capacidad de vision, audio ni modo thinking.
+- Comportamiento "abliterated": el modelo base ha sido editado para reducir rechazos, lo que puede afectar a la negativa ante peticiones sensibles.
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling o modo de agentes.
+- No hay evidencia de capacidades de vision, audio ni razonamiento multimodal.
+- No hay evidencia de modo "thinking" ni de etiquetas think en la model card.
+- Soporte multilingue limitado al ingles segun los tags.
 
 ## Casos de uso
 
-- Experimentacion con modelos abliterated: investigadores que estudian el efecto de la ablacion de rechazos pueden usar este modelo para comparar comportamientos frente al original.
-- Inferencia local en Mac: el formato MLX permite ejecutar el modelo en Macs con chip M-series sin GPU dedicada, util para prototipos y demos offline.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido donde los filtros del modelo original resultan limitantes.
-- Pruebas de robustez y seguridad: evaluar como se comporta un modelo sin mecanismos de rechazo ante prompts adversarios, como parte de auditorias de alineacion.
-- Chat conversacional en ingles de bajo coste: al caber en memoria de un Mac moderno, sirve para asistentes personales locales sin conexion.
-- Docencia y formacion: demostrar en clase el funcionamiento de la cuantizacion 4-bit y del formato MLX con un modelo de 4B manejable.
-- Investigacion sobre cuantizacion: comparar la calidad de NVFP4-MLX frente a otras cuantizaciones (GGUF, AWQ) del mismo modelo base.
+- Asistente conversacional local en Mac: el modelo puede ejecutarse con MLX en chips Apple M, gestionando conversaciones en ingles con un peso de 3,2 GB en disco y bajo consumo de memoria unificada.
+- Prototipado rapido en portatiles Apple Silicon: permite iterar sobre prompts y flujos conversacionales sin depender de la nube ni de GPUs dedicadas.
+- Generacion de texto en aplicaciones de escritorio para macOS: integrable mediante la libreria MLX en apps nativas que requieran inferencia local.
+- Investigacion sobre cuantizacion NVFP4 en MLX: sirve como caso de estudio para evaluar el impacto de la cuantizacion 4-bit en la calidad de un modelo de 4B.
+- Evaluacion de modelos "abliterated": util en estudios sobre seguridad y comportamiento de rechazo de modelos editados.
+- Entornos con requisitos de privacidad: la ejecucion local permite procesar texto sin enviar datos a servicios externos, siempre que el caso de uso no exija multilingue ni funciones avanzadas.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 3,2 GB para los pesos en 4-bit, mas overhead de inferencia; en la practica se recomienda al menos 8 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX.
-- No esta pensado para GPUs NVIDIA o AMD: el formato MLX es especifico de Apple.
-- Cabe en Macs consumer con 8 GB o mas de memoria unificada, aunque 16 GB ofrece mas margen para contexto largo.
-- Despliegue: framework MLX (`mlx-lm`); no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversion previa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM / memoria unificada estimada: el repo ocupa 3,2 GB, por lo que la inferencia NVFP4 requiere del orden de 3-4 GB de memoria, aunque no se ha verificado el recuento de parametros ni se detallan requisitos oficiales.
+- GPU recomendadas: chips Apple Silicon (serie M) con soporte MLX; el modelo esta empaquetado para MLX, no para CUDA.
+- Compatibilidad con GPU consumer: disenado para memoria unificada de Apple Silicon; no se indica compatibilidad con GPU NVIDIA o AMD.
+- Opciones de despliegue: MLX (libreria indicada en el repo). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dory1.0-4B-abliterated-NVFP4-MLX | ~4B | no disponible | MLX safetensors 4-bit | OpenMDW-1.1, gated | Hugging Face (restringido) |
-| Dory1.0-4B-abliterated-NVFP4 (base) | ~4B | no disponible | NVFP4 | no disponible | Hugging Face |
-| Alternativas abliterated de 4B (p. ej. Llama-3.2-3B abliterated) | ~3-4B | variable | GGUF, safetensors | variable | Hugging Face, Ollama |
-| Alternativas MLX de 4B (p. ej. Qwen2.5-3B MLX 4-bit) | ~3-4B | variable | MLX | variable | Hugging Face |
+| Dory1.0-4B-abliterated-NVFP4-MLX (este) | 4B (no verificado) | no disponible | MLX safetensors NVFP4 | openmdw-1.1 | gated |
+| Dory1.0-4B-abliterated-NVFP4 | 4B (no verificado) | no disponible | NVFP4 | no disponible | no disponible |
+| Alternativas de 4B en MLX | no disponible | no disponible | MLX | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo para este modelo concreto.
+No se dispone de datos suficientes para una comparativa con modelos concretos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": carece de mecanismos de rechazo, lo que implica riesgos de generar contenido danino, sesgado o inapropiado sin filtro.
-- Solo soporta ingles; no se ha confirmado capacidad multilingue.
-- Riesgo de alucinacion propio de modelos de 4B, agravado por la cuantizacion 4-bit.
-- La cuantizacion NVFP4 y la conversion a MLX pueden degradar la calidad respecto al modelo original en precision completa.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- Licencia OpenMDW-1.1: conviene revisar sus terminos antes de uso comercial; no se detallan restricciones especificas en la informacion disponible.
-- Formato MLX exclusivo de Apple Silicon: no desplegable en GPUs NVIDIA/AMD sin conversion.
-- Sin model card detallada, sin benchmarks y con muy pocas descargas (58): trazabilidad y soporte limitados.
-- No recomendado para produccion con requisitos de seguridad o compliance sin evaluacion previa.
+- El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Idiomas soportados: solo ingles; no se garantiza calidad en castellano.
+- La edicion "abliterated" reduce los rechazos del modelo, lo que puede derivar en respuestas inapropiadas o inseguras en produccion.
+- Riesgo de alucinacion inherente a modelos de 4B; no hay datos de evaluacion publicados.
+- Licencia openmdw-1.1: revisar las condiciones de uso comercial antes de desplegar.
+- No se han verificado parametros, contexto ni requisitos de memoria; el tamano del repo (3,2 GB) no debe tomarse como medida definitiva de VRAM.
+- No hay evidencia de soporte de tool calling, agentes ni capacidades multimodales; no debe asumirse para flujos de produccion.
+- El modelo esta vinculado a MLX; fuera de Apple Silicon requerira conversion a otro formato.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4-MLX
-- Modelo base: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4
-- Framework MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-examples/tree/main/llms
-- Licencia OpenMDW-1.1: https://openmdw.ai/
+- Hugging Face: https://huggingface.co/balllvin/Dory1.0-4B-abliterated-NVFP4-MLX
+- Modelo base: balllvin/Dory1.0-4B-abliterated-NVFP4 (referenciado en los tags; sin URL directa disponible en la informacion)
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

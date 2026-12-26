@@ -2,105 +2,108 @@
 
 ## Resumen
 
-yue-agent-24b-a3b-MTPLX es un modelo derivado de Qwen/Qwen4-35B-A3B, desarrollado por Wombatson, especializado en tareas de agente en cantonés, chino y inglés. Se ha obtenido mediante poda REAP (de 160 expertos) y destilación LoRA sobre el modelo base, y se distribuye empaquetado para Apple Silicon con el motor de inferencia MTPLX. El objetivo es ofrecer un agente conversacional y de tool calling con buen rendimiento en cantonés (yue) y chino tradicional, algo poco común en modelos abiertos de este tamaño.
+yue-agent-24b-a3b-MTPLX es una version podada y destilada de Qwen/Qwen4-35B-A3B orientada a tareas de agente en cantonés, chino y inglés. El autor (Wombatson) aplica poda REAP hasta dejar 160 expertos, un ajuste LoRA de destilación para el dominio Cantonés/Inglés y un empaquetado especifico para Apple Silicon con un techo de memoria unificada de 24 GB. Se distribuye mediante el motor MTPLX, que aporta kernels Hadamard `lut4_lm` y decodificacion especulativa con dos cabezales: el MTP integrado (`blk.40`) y un borrador DFlash2 de RadixArk.
 
-La arquitectura subyacente es un transformer MoE híbrido (`Qwen4MoeForConditionalGeneration`) con 40 capas, atención lineal/QSA y una tabla PLE de n-gramas. El empaquetado incluye decodificación especulativa mediante dos mecanismos: una cabeza MTP integrada (`blk.40`) y un borrador paralelo DFlash2 (`RadixArk/Qwen4-35B-A3B-Dflash2`). El modelo está cuantizado en 4 y 8 bits con kernels Hadamard `lut4_lm`, y se presenta como un pack de ~26 GiB de descarga con ~13,7 GiB de pesos residentes en memoria, pensado para Macs de 24 GB o más.
+El modelo resuelve un problema concreto: ejecutar un MoE de ~35B de parametros totales con ~3B activos (segun la nomenclatura `a3b` del base) en un Mac de 24 GB de memoria unificada, manteniendo el soporte de tool calling y razonamiento multi-paso heredado de los datasets de entrenamiento. La cuantizacion es mixta: expertos enrutados en 4 bits con grupo 32 (Lloyd-Max sobre transformada de Hadamard), proyecciones sensibles en 8 bits y proyecciones de hiperconexion/PLE en BF16, con la tabla de n-gramas PLE en 4 bits transmitida en streaming desde SSD.
 
-Su relevancia actual radica en cubrir el nicho de agentes multilingües con cantonés nativo en hardware de consumo Apple, combinando cuantización agresiva, decodificación especulativa y un conjunto de datos de ajuste orientado a function calling y razonamiento agéntico.
+Es relevante ahora porque demuestra una via practica de inferencia local para agentes bilingües cantonés/inglés en hardware de consumo, con aceleraciones medidas de hasta 1,81x en JSON de agente en inglés y 1,75x en Python sobre el Mac M6 de 24 GB, a cambio de perder las funciones de vision y de quedar atado al runtime MTPLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (MoE híbrido con atención lineal/QSA y tabla PLE de n-gramas), 40 capas |
-| Parametros totales | 24B (según nombre del repo; recuento de parámetros sin verificar por el autor) |
-| Parametros activos | 3B (según nombre del repo; sin verificar) |
-| Longitud de contexto | No disponible en la model card; los ejemplos de uso emplean `--context-window 4096` |
-| Tipos de cuantizacion | 4-bit/group 32 Hadamard Lloyd-Max (`lut4_lm` H32_in) para expertos MoE enrutados; 8-bit/group 64 affine para proyecciones sensibles; BF16 para hyper-connection/PLE y normas; tabla PLE en 4-bit/group 32 |
-| Idiomas soportados | yue (cantonés), zh (chino), en (inglés) |
+| Arquitectura | Qwen4MoeForConditionalGeneration (MoE disperso, 40 capas, atencion hibrida lineal/QSA + tabla de n-gramas PLE) |
+| Parametros totales | No disponible de forma verificada; el nombre del repo indica 24B y el base se denomina Qwen4-35B-A3B (el recuento de parametros no esta verificado) |
+| Parametros activos | No disponible de forma verificada (la nomenclatura `a3b` sugiere ~3B activos; sin verificar) |
+| Longitud de contexto | 4096 tokens en los ejemplos de despliegue del autor (ventana configurada con `--context-window 4096`); maximo del base: no disponible |
+| Tipos de cuantizacion | Mixta: expertos enrutados 4-bit/grupo 32 (lut4_lm Hadamard Lloyd-Max), proyecciones sensibles 8-bit/grupo 64 afin, hiperconexion y normas BF16, tabla PLE 4-bit/grupo 32 |
+| Idiomas soportados | Cantonés (yue), chino (zh), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería `mtplx`); incluye `mtp.safetensors` y `ngram-table.safetensors` |
+| Formato de pesos | safetensors (repo de 28,3 GB; descarga total ~26 GiB); empaquetado MTPLX con sidecars `mtp.safetensors`, `ngram-table.safetensors` y carpeta `block_drafter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con 160 expertos y 8 expertos activos por token, 40 capas y atención híbrida lineal/QSA, más una tabla PLE de n-gramas. Sobre esa base se aplica poda REAP para reducir el número de expertos y una destilación LoRA orientada a cantonés e inglés agéntico. La cuantización se realiza con el perfil `qwen4-optimized-speed` de MTPLX 3.1.0, con kernels Hadamard `lut4_lm` para los expertos enrutados y cuantización affine de 8 bits para las proyecciones sensibles (atención QSA, expertos compartidos, embeddings, LM head). La tabla PLE de n-gramas (11,9 GiB) se almacena en 4 bits y se transmite desde SSD con 0 GiB de RAM fijada.
+La arquitectura base es `Qwen4MoeForConditionalGeneration`: un transformer MoE de 40 capas con 160 expertos, 8 expertos activos por token, atencion hibrida que combina capas lineales con capas QSA y una tabla de n-gramas PLE. El autor aplica poda REAP sobre el modelo Qwen/Qwen4-35B-A3B y despues una destilacion con LoRA. Los pesos cuantizados usan una estrategia por capas: los 120 proyectos de expertos enrutados pasan a 4 bits con grupo 32 y transformada de Hadamard; QSA, expertos compartidos, embeddings y LM head se mantienen en 8 bits; las proyecciones de hiperconexion y las normas quedan en BF16.
 
-El ajuste se realizó sobre una mezcla amplia de datasets: function calling (hermes-function-calling-v1), razonamiento agéntico y web search (Edge-Agent-Reasoning-WebSearch-260K, WebWorldData, Nemotron-Agentic-v1), matemáticas (Nemotron-Math-Proofs-v3-SFT), trayectorias agénticas de Qwen4-Max, corpus de terminal (Nemotron-Terminal-Corpus), y datos específicos de cantonés y chino tradicional (yue-alpaca-chat, TaiwanChat, tw-instruct-500k). No se detallan el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
+El ajuste se realizo sobre una mezcla de datasets orientada a agentes, llamadas a herramientas y razonamiento: `NousResearch/hermes-function-calling-v1`, `nvidia/Nemotron-Agentic-v1`, `nvidia/Nemotron-Terminal-Corpus`, `zake7749/Qwen4-Max-Agentic-Trajectories`, `BlueIsGreen/Edge-Agent-Reasoning-WebSearch-260K`, `Qwen/WebWorldData`, `nvidia/Nemotron-Math-Proofs-v3-SFT`, `allenai/Dolci-Think-SFT-7B` y varios conjuntos de destilacion de razonamiento y programacion agentica. Para el multilingüismo cantonés/chino se usan `hon9kon9ize/yue-alpaca-chat`, `yentinglin/TaiwanChat` y `lianghsun/tw-instruct-500k`. No se documenta si hubo RLHF o DPO posterior, ni el numero total de tokens de entrenamiento.
 
-La innovación técnica principal es el empaquetado para Apple Silicon con decodificación especulativa dual: una cabeza MTP integrada (`blk.40`, sidecar de 373 MiB en 4/8 bits mixto) y un borrador paralelo DFlash2 (`block_drafter/`, 754 MiB en BF16). El pack omite la torre de visión para mantenerse por debajo del límite de 24 GB de memoria Metal de MTPLX, quedando en ~13,7 GiB de pesos residentes.
+La innovacion operativa es el empaquetado MTPLX: se incluye el cabezal MTP propio del modelo (`blk.40`) y un borrador de bloques DFlash2 de RadixArk para decodificacion especulativa paralela, ademas de una tabla PLE de 11,9 GiB que se transmite directamente desde SSD con 0 GiB de RAM cableada. El peso residente en texto queda en ~13,7 GiB, sin torre de vision, para caber bajo el limite Metal de 24 GB.
 
 ## Capacidades
 
-- Generación de texto en cantonés, chino tradicional y inglés, con especial atención al code-switching cantonés-inglés.
-- Razonamiento multi-paso y modo de pensamiento (etiquetas think) heredado de los datasets de destilación de razonamiento.
-- Tool calling y function calling, entrenado explícitamente con hermes-function-calling-v1 y trayectorias agénticas.
-- Agentes con búsqueda web y uso de terminal, gracias a los corpus Nemotron-Agentic y Nemotron-Terminal.
-- Generación de código y JSON estructurado, con buen rendimiento medido en prompts de Python y JSON agéntico.
-- Matemáticas y demostraciones, a partir de Nemotron-Math-Proofs-v3-SFT.
-- Decodificación especulativa integrada (MTP y DFlash2) para acelerar la inferencia en Apple Silicon.
-- Sin capacidades de visión (la torre de visión se omite en este empaquetado).
+- Generacion de texto en cantonés, chino e ingles, con enfasis en prosa cantonés mediante decodificacion autoregresiva.
+- Razonamiento multi-paso y trazas intermedios (`think`), heredados de los datasets de razonamiento y destilacion.
+- Tool calling / function calling, entrenado sobre `hermes-function-calling-v1`.
+- Agentes de terminal y uso de herramientas: el entrenamiento incluye `Nemotron-Terminal-Corpus` y `Nemotron-Agentic-v1`.
+- Generacion de codigo y salida JSON estructurada para agentes, con las mayores aceleraciones especulativas medidas.
+- Razonamiento matematico y demostraciones, con `Nemotron-Math-Proofs-v3-SFT`.
+- Capacidad de busesqueda web simulada en trayectorias de agente (`Edge-Agent-Reasoning-WebSearch-260K`, `WebWorldData`).
+- Cambio de codigo (code-switching) entre cantonés y inglés tecnico.
+- Sin vision: la torre multimodal se omite en este empaquetado.
+- Decodificacion especulativa con dos mecanismos alternativos (MTP `blk.40` y DFlash2), conmutables en el motor MTPLX.
 
 ## Casos de uso
 
-- Atención al cliente en cantonés: el modelo puede gestionar conversaciones multi-turno en cantonés y chino tradicional con contexto de hasta 4096 tokens en los ejemplos de despliegue, usando el modo autoregresivo puro para prosa cantonesa donde la decodificación especulativa pierde aceptación.
-- Agentes de tool calling en inglés: con DFlash2 `M=4` alcanza ~69,7 tok/s en prompts de JSON agéntico, lo que lo hace adecuado para pipelines de function calling en producción sobre Macs de 24 GB.
-- Asistentes de código en macOS: la combinación de cuantización 4-bit y decodificación especulativa permite generar código Python a ~67 tok/s en un Mac mini M6 de 24 GB, suficiente para autocompletado y refactorización local.
-- Soporte técnico bilingüe cantonés-inglés: el code-switching es un caso explícito de entrenamiento; el modelo mantiene ~49 tok/s en prompts mixtos, útil para soporte de HK con terminología técnica en inglés.
-- Automatización de terminal y tareas agénticas: entrenado con Nemotron-Terminal-Corpus y Nemotron-Agentic-v1, puede ejecutar trayectorias de varios pasos con llamadas a herramientas en entornos de línea de comandos.
-- Razonamiento matemático con trazas: los datasets de proof y reasoning distill permiten usarlo para explicar demostraciones paso a paso en inglés o chino, con modo de pensamiento activado.
-- Despliegue local privado en Apple Silicon: al caber en 24 GB de memoria unificada y transmitir la tabla PLE desde SSD, es viable para entornos con requisitos de privacidad que no pueden usar API en la nube.
+- Atencion al cliente en cantonés: se usa en decodificacion autoregresiva (`--speculation off --no-mtp`), que el autor recomienda para prosa cantonés pura por su tasa de aceptacion especulativa mas baja; el modelo maneja conversaciones multi-turno dentro de la ventana de 4096 tokens configurada.
+- Agente de terminal autonomo: el entrenamiento con `Nemotron-Terminal-Corpus` y `Nemotron-Agentic-v1` permite tareas de edicion de ficheros y ejecucion de comandos en flujos multi-paso, usando el modo DFlash2 `M=4` (69,7 tok/s medidos en JSON de agente en ingles).
+- Generacion y refactorizacion de codigo en local: Python rinde 67,04 tok/s con DFlash2 `M=4` frente a 38,35 tok/s en autoregresivo, lo que hace viable el ciclo editar-ejecutar en un portatil Apple Silicon de 24 GB.
+- Integracion con APIs de herramientas mediante function calling: el ajuste sobre `hermes-function-calling-v1` y el borrador DFlash2 optimizado para JSON permiten emitir llamadas estructuradas en pipelines CI/CD sin servicio en la nube.
+- Copiloto tecnico bilingüe en Hong Kong: el modelo soporta cambios de codigo entre cantonés e ingles tecnico (49,03 tok/s con DFlash2 `M=4`), util en equipos que documentan en cantonés y programan en ingles.
+- Investigacion sobre cuantizacion y decodificacion especulativa: el empaquetado expone de forma reproducible kernels Hadamard `lut4_lm`, sidecar MTP y borrador DFlash2, lo que permite medir tasas de aceptacion por dominio e idioma.
+- Asistencia a problemas matematicos y demostraciones: la inclusion de `Nemotron-Math-Proofs-v3-SFT` y de conjuntos de razonamiento destilado permite razonamiento extendido con etiquetas think, siempre que el contexto se mantenga dentro de los 4096 tokens configurados.
 
 ## Benchmarks y rendimiento
 
-Los únicos benchmarks publicados en la model card son de velocidad de decodificación en un Apple M6 Mac mini con 24 GB de memoria unificada, en modo lossless y con `--ngram-table ssd`:
+Mediciones publicadas por el autor en Apple M6 Mac mini con 24 GB de memoria unificada, en modo sin perdida y con `--ngram-table ssd`. Las cifras son velocidad de decodificacion en tokens por segundo, no puntuaciones de calidad.
 
-| Prompt | Baseline (AR) | MTP integrado (`blk.40`) | DFlash2 (auto `[4,8]`) | DFlash2 (static `M=4`) |
+| Prompt | Baseline (AR) | MTP `blk.40` | DFlash2 (auto [4,8]) | DFlash2 (M=4) |
 |---|---:|---:|---:|---:|
-| Cantonés / chino tradicional de HK | 38,98 tok/s | 32,03 tok/s (AL 1,29) | 30,02 tok/s (AL 1,24) | 32,03 tok/s (AL 1,26) |
-| JSON agéntico en inglés | 38,61 tok/s | 60,06 tok/s (AL 2,52) | 69,72 tok/s (AL 2,75) | 69,74 tok/s (1,81x) |
-| Programación en Python | 38,35 tok/s | 54,12 tok/s (AL 2,21) | 65,91 tok/s (AL 2,56) | 67,04 tok/s (1,75x) |
-| Code-switching cantonés + inglés | 38,33 tok/s | 42,24 tok/s (AL 1,71) | 48,88 tok/s (AL 1,89) | 49,03 tok/s (1,28x) |
-| Media de decodificación | 38,57 tok/s | 47,11 tok/s (1,22x) | 53,63 tok/s (1,39x) | 54,46 tok/s (1,41x) |
+| Cantones / chino tradicional de HK | 38,98 tok/s | 32,03 tok/s (AL 1,29; 14,1 %) | 30,02 tok/s (AL 1,24; 7,6 %) | 32,03 tok/s (AL 1,26; 8,7 %) |
+| JSON agentico en ingles | 38,61 tok/s | 60,06 tok/s (AL 2,52; 67,1 %) | 69,72 tok/s (AL 2,75; 58,4 %) | 69,74 tok/s (1,81x) |
+| Programacion en Python | 38,35 tok/s | 54,12 tok/s (AL 2,21; 61,5 %) | 65,91 tok/s (AL 2,56; 52,0 %) | 67,04 tok/s (1,75x) |
+| Code-switching cantonés + ingles | 38,33 tok/s | 42,24 tok/s (AL 1,71; 32,3 %) | 48,88 tok/s (AL 1,89; 29,8 %) | 49,03 tok/s (1,28x) |
+| Media de decodificacion | 38,57 tok/s | 47,11 tok/s (1,22x) | 53,63 tok/s (1,39x) | 54,46 tok/s (1,41x) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+AL indica factor de aceptacion del mecanismo especulativo y el porcentaje la fraccion de tokens aceptados. No se publican resultados de MMLU, HumanEval, GSM8K ni evaluaciones equivalentes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 24 GB o más en Apple Silicon; los pesos residentes ocupan ~13,7 GiB y la tabla PLE se transmite desde SSD con 0 GiB de RAM fijada.
-- Descarga total: ~26 GiB (tamaño del repo: 28,3 GB).
-- GPU recomendadas: Apple Silicon con 24 GB o más de memoria unificada (el benchmark usa un Apple M6 Mac mini). No hay datos para GPUs NVIDIA.
-- Cabe en GPU de consumo: sí, en Macs de 24 GB; no está pensado para GPUs NVIDIA de consumo porque depende de kernels MTPLX/Hadamard para Metal.
-- Opciones de despliegue: exclusivamente `mtplx serve` (no es compatible con `mlx-lm` standalone ni con Unsloth Desktop; para esos entornos existe el repo hermano `yue-agent-22b-a3b-MLX-4bit`). Modos: `--speculation block-drafter`, `--speculation mtp` o `--speculation off --no-mtp`.
-- Latencia y throughput: media de decodificación de 38,57 tok/s en autoregresivo y hasta 54,46 tok/s con DFlash2 `M=4` en el hardware de referencia.
+- Memoria unificada: 24 GB o superior en Apple Silicon; el peso residente en modo texto es de ~13,7 GiB y la descarga total ronda los 26 GiB.
+- Tabla PLE: 11,9 GiB en disco, transmitida en streaming con `--ngram-table ssd`, sin RAM cableada asociada.
+- Sidecars: `mtp.safetensors` ocupa 373 MiB y el borrador DFlash2 en `block_drafter/` ocupa 754 MiB (auto-cuantizado en carga por MTPLX).
+- No se contempla GPU NVIDIA en este empaquetado: los kernels Hadamard `lut4_lm` y el esquema de sidecars requieren el motor MTPLX sobre MLX.
+- Despliegue: exclusivamente `mtplx serve`; no es compatible con `mlx-lm` independiente ni con Unsloth Desktop. Para Unsloth Desktop, `mlx-vlm` u oMLX el autor remite al repo hermano `yue-agent-22b-a3b-MLX-4bit`.
+- En Macs de 24 GB hay que forzar `--speculation block-drafter` de forma explicita, porque `--speculation auto` solo activa DFlash2 con 36 GB o mas de RAM.
+- Rendimiento esperado: entre 38 y 70 tok/s segun modo de especulacion y dominio, medido en M6 Mac mini de 24 GB; latencia de primer token no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yue-agent-24b-a3b-MTPLX | 24B (3B activos, sin verificar) | No disponible (ejemplos a 4096) | ~54 tok/s medio en M6 24 GB (solo velocidad) | Apache-2.0 | Hugging Face, requiere MTPLX |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | No disponible | No disponible en esta ficha | Apache-2.0 (según repo derivado) | Hugging Face |
-| yue-agent-22b-a3b-MLX-4bit (hermano) | 22B (3B activos, sin verificar) | No disponible | No disponible | Apache-2.0 | Hugging Face, compatible con mlx-lm/Unsloth |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador especulativo | No aplica | No disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Ejecucion local |
+|---|---|---|---|---|
+| Wombatson/yue-agent-24b-a3b-MTPLX | ~24B declarados en el nombre (no verificado), 160 expertos, 8 activos, 40 capas | 4096 en los ejemplos del autor | Apache-2.0 | Apple Silicon 24 GB con MTPLX |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales con ~3B activos segun nomenclatura (no verificado) | No disponible | No disponible en esta ficha | Requiere mayor huella de memoria; sin empaquetado MTPLX |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador de bloques, 754 MiB en BF16 en este repo | No aplica | Apache-2.0 | Se usa como componente dentro de MTPLX |
+| Wombatson/yue-agent-22b-a3b-MLX-4bit | Variante 4-bit del mismo ajuste | No disponible | No disponible en esta ficha | Para Unsloth Desktop, `mlx-vlm` y oMLX |
 
-No se dispone de datos de benchmarks de calidad para comparar con alternativas de la misma categoría.
+No se dispone de datos de benchmarks de calidad para comparar el ajuste con los modelos base o con alternativas de la misma categoria; las unicas cifras comparativas son las de velocidad del propio autor frente a su modo autoregresivo.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros (24B totales, 3B activos) no está verificado por el autor; no debe inferirse tamaño de pesos ni VRAM a partir de él.
-- La decodificación especulativa con DFlash2 reduce el rendimiento en cantonés puro (30-32 tok/s frente a 38,98 tok/s en autoregresivo); para prosa cantonesa conviene desactivarla.
-- En Macs de 24 GB, `--speculation auto` no activa DFlash2 (se reserva para 36 GB o más); hay que pasar `--speculation block-drafter` explícitamente.
-- El pack no es compatible con `mlx-lm` standalone ni con Unsloth Desktop; requiere MTPLX.
-- No incluye torre de visión; es un modelo solo de texto.
-- El contexto de despliegue recomendado en los ejemplos es de 4096 tokens; no se documenta una longitud de contexto nativa mayor.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de calidad publicados.
-- Sesgos conocidos no documentados en la model card.
-- La licencia Apache-2.0 permite uso comercial, pero los datasets de ajuste tienen sus propias licencias que conviene revisar antes de producción.
-- El modelo está orientado a cantonés, chino y inglés; el rendimiento en otros idiomas no está documentado.
+- Solo es ejecutable con el motor `mtplx`; usar `mlx-lm`, TGI, vLLM, Ollama o llama.cpp no es viable con este empaquetado.
+- La decodificacion especulativa degrada el rendimiento en cantonés puro: DFlash2 auto baja a 30,02 tok/s frente a 38,98 tok/s en autoregresivo, con aceptacion del 7,6 %.
+- La ventana de contexto usada en los ejemplos es de 4096 tokens; el maximo soportado por el base no se documenta, lo que limita tareas con historicos largos.
+- Sin vision: la torre multimodal se omite de forma deliberada, por lo que tareas de imagen no son posibles.
+- La cobertura multilingüe se restringe a cantonés, chino e ingles; cualquier otro idioma queda fuera del ajuste documentado.
+- Riesgo de alucinacion: no se publican evaluaciones de fidelidad ni tasas de alucinacion, y el modelo se ha destilado sobre datos sinteticos de razonamiento y trayectorias de agente.
+- Los datos de rendimiento proceden de una unica plataforma (Apple M6 Mac mini de 24 GB) y de cuatro prompts; no hay mediciones en otros chips.
+- El recuento de parametros no esta verificado por Hugging Face, y el nombre del repo (24b) difiere del base (35B), por lo que el tamano real debe tomarse con cautela.
+- El repo tiene 42 descargas y 0 likes, sin evaluaciones independientes publicadas; el empaquetado y las mediciones provienen solo del autor (unico punto de referencia).
+- Licencia Apache-2.0 heredada del base y del borrador DFlash2, sin restricciones adicionales documentadas para uso comercial; conviene verificar igualmente los terminos del modelo base Qwen4-35B-A3B antes de distribuirlo.
+- Los datasets de destilacion incluyen fuentes de terceros con terminos propios; el autor no documenta revision legal de la mezcla de SFT.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Wombatson/yue-agent-24b-a3b-MTPLX
-- Motor de inferencia MTPLX: https://github.com/youssofal/mtplx
-- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repo Hugging Face: https://huggingface.co/Wombatson/yue-agent-24b-a3b-MTPLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repo hermano para mlx-lm/Unsloth: `yue-agent-22b-a3b-MLX-4bit` (referenciado en la model card, sin URL directa disponible)
+- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor de inferencia MTPLX: https://github.com/youssofal/mtplx

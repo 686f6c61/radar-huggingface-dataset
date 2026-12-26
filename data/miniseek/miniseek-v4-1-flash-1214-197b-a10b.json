@@ -5,7 +5,7 @@
   "author": "miniseek",
   "url": "https://huggingface.co/miniseek/MiniSeek-V4.1-Flash-1214-197B-A10B",
   "created_at": "2026-12-23T01:08:02.000Z",
-  "updated_at": "2026-12-25T05:22:53.000Z",
+  "updated_at": "2026-12-25T14:06:32.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,17 +15,10 @@
     "en"
   ],
   "tags": [
-    "gguf",
-    "moe",
-    "deepseek",
-    "distillation",
-    "gated",
-    "ja",
-    "en",
-    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
-    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "safetensors",
+    "deepseek_v41",
     "license:other",
-    "endpoints_compatible",
+    "fp8",
     "region:us"
   ],
   "likes": 0,
@@ -33,12 +26,13 @@
   "trending_score": 0,
   "parameters": 189492928624,
   "parameters_human": "189.49B",
-  "storage_bytes": 113090613832,
-  "storage_human": "113.1 GB",
+  "storage_bytes": 255625851103,
+  "storage_human": "255.6 GB",
   "context_length": 1048576,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": true,

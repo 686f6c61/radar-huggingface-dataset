@@ -5,7 +5,7 @@
   "author": "florian862-art",
   "url": "https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt",
   "created_at": "2026-12-08T01:33:00.000Z",
-  "updated_at": "2026-12-20T00:04:45.000Z",
+  "updated_at": "2026-12-26T01:43:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 93,
-  "downloads_30d": 1070963,
+  "downloads_30d": 1148231,
   "trending_score": 50,
   "parameters": null,
   "parameters_human": null,

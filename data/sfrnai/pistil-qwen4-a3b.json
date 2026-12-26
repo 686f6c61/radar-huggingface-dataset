@@ -5,7 +5,7 @@
   "author": "SFRNai",
   "url": "https://huggingface.co/SFRNai/Pistil-Qwen4-A3B",
   "created_at": "2026-12-12T14:28:55.000Z",
-  "updated_at": "2026-12-12T14:29:06.000Z",
+  "updated_at": "2026-12-25T22:05:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SFRNai/Pistil-Qwen4-A3B-Jetson-AGX-Orin",
+  "renamed_at": "2026-12-26T05:29:30.480Z",
   "benchmarks": [],
   "sources": []
 }

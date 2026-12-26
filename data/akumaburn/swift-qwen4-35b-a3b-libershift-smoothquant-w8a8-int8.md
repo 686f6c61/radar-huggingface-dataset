@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8 es una cuantización INT8 W8A8 del modelo Swift-Qwen4-35B-A3B-LiberShift, un post-entrenamiento de razonamiento de Qwen4-35B-A3B (arquitectura MoE de 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura A3B) publicado por UkisAI y editado por akumaburn para eliminar los mecanismos de rechazo. La cuantización combina SmoothQuant plegado en los pesos BF16 y GPTQ W8A8 mediante `llm-compressor`, con el objetivo de servir el modelo en GPUs de clase Ampere (SM 8.0) que carecen de FP8 nativo.
+Swift-Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8 es una cuantizacion INT8 W8A8 publicada por el usuario akumaburn sobre el modelo Swift-Qwen4-35B-A3B-LiberShift, un post-entrenamiento de Qwen4-35B-A3B (base MoE de 35B parametros totales con 3B activos) al que se le ha eliminado deliberadamente la alineacion de seguridad mediante tecnicas de edicion de pesos ("abliteration" / LiberShift). El resultado es un modelo multimodal de tipo image-text-to-text orientado a investigacion, con cuantizacion SmoothQuant + GPTQ para ejecucion en GPUs Ampere (SM 8.0) que carecen de FP8 nativo.
 
-El modelo conserva arquitectura híbrida con capas de atención dispersa, Gated DeltaNet, expertos enrutados (10.240 sitios de expertos según la model card), una tabla de n-gramas (PLE) de 20.000 millones de parámetros en BF16, torre de visión y un drafter MTP. El repositorio ocupa 80,1 GB, de los cuales 41 GB corresponden a la tabla n-gram en BF16 que los motores de servicio mantienen en memoria de host o leen de disco.
+El checkpoint combina pesos en INT8 por canal de salida con activaciones INT8 dinamicas por token almacenadas en formato `compressed-tensors`, dejando en BF16 las partes sensibles: `lm_head`, embeddings, routers, indexador de atencion dispersa, torre de vision, drafter MTP y una tabla n-gram (PLE) de 20B parametros que ocupa unos 41 GB del total de 80.1 GB del repositorio. La arquitectura subyacente es un MoE hibrido con Gated DeltaNet, atencion dispersa y mecanismos de residual gated (hyper-connections), ademas de MTP (multi-token prediction) para decodificacion especulativa.
 
-Su relevancia es doble: por un lado, demuestra una receta reproducible de cuantización W8A8 con métricas de fidelidad (KL, perplejidad, acuerdo top-1) sobre un MoE de gran escala; por otro, es un artefacto de investigación con alineación de seguridad eliminada deliberadamente, lo que restringe su uso a entornos controlados.
+Su relevancia es acotada pero clara: sirve como artefacto de investigacion para medir fidelidad de cuantizacion en modelos MoE hibridos grandes y para estudiar el comportamiento de modelos sin alineacion en modo directo. La propia model card advierte de que el modelo solo mantiene la tasa de rechazos nula (0/100) en modo directo, y que al activar razonamiento los rechazos vuelven (25/100 en el caso W8A8), por lo que no debe desplegarse en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida (atención dispersa + Gated DeltaNet + expertos enrutados + capa n-gram PLE + torre de visión + drafter MTP) |
-| Parametros totales | 35B (nomenclatura del modelo; recuento sin verificar) |
-| Parametros activos | 3B (nomenclatura A3B; recuento sin verificar) |
+| Arquitectura | MoE hibrido: Gated DeltaNet + atencion dispersa + residual gated (hyper-connections), con drafter MTP y torre de vision |
+| Parametros totales | 35B (segun denominacion del modelo; no verificado) |
+| Parametros activos | 3B (segun denominacion A3B; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 W8A8 (pesos GPTQ per-output-channel simétrico, activaciones INT8 per-token dinámicas, formato `compressed-tensors` `int-quantized`); componentes selectivos en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (etiqueta `research-only` en los tags) |
-| Formato de pesos | safetensors (compatible con vLLM) |
+| Tipos de cuantizacion | W8A8 INT8: pesos INT8 por canal de salida simetrico (GPTQ) y activaciones INT8 dinamicas por token, con SmoothQuant; formato `compressed-tensors` |
+| Idiomas soportados | no disponible (la calibracion uso texto web, codigo y multilingue, pero la model card no lista idiomas) |
+| Licencia | Apache 2.0 en metadatos, con avisos de uso exclusivamente investigacional y descargo de responsabilidad en la model card |
+| Formato de pesos | safetensors + `compressed-tensors`; drafter MTP en `mtp.safetensors` (BF16); tamanio del repo 80.1 GB |
+
+Detalles adicionales de la cuantizacion: se cuantizan todas las proyecciones `gate/up/down` de los 10,240 expertos enrutados, el experto compartido, `in_proj_qkv`, `in_proj_z`, `out_proj` del Gated DeltaNet y `q/k/v/o_proj` de la atencion dispersa. Se dejan en BF16: `lm_head`, `embed_tokens`, routers, `shared_expert_gate`, indexador de atencion dispersa, proyecciones de residual gated, gates `in_proj_a/b` del DeltaNet, capa n-gram (PLE) con tabla de 20B parametros (~41 GB), torre de vision y drafter MTP. Codigo, tokenizer, chat template, processor, generation config y LICENSE son identicos byte a byte a los del modelo fuente.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Qwen4 con 35B parámetros totales y 3B activos. La arquitectura combina capas de atención dispersa (con indexer), capas Gated DeltaNet, expertos enrutados con experto compartido, proyecciones de residuo con compuerta (hyper-connections), una capa n-gram (PLE) con tabla de 20B parámetros, torre de visión y un drafter MTP para decodificación especulativa. La cuantización deja en BF16 `lm_head`, `embed_tokens`, routers, `shared_expert_gate`, indexer de atención dispersa, proyecciones de residuo con compuerta, gates `in_proj_a/b` de DeltaNet, la tabla n-gram completa, la torre de visión y el drafter MTP.
+El modelo fuente (Swift-Qwen4-35B-A3B-LiberShift) es un post-entrenamiento de ukisai sobre Qwen4-35B-A3B, un modelo Qwen con arquitectura Mixture-of-Experts hibrida: 10,240 expertos enrutados mas un experto compartido, capas con Gated DeltaNet (maquina de estado lineal), capas de atencion dispersa con indexador, conexiones residuales gated tipo hyper-connections, una capa n-gram (PLE) con tabla de 20B parametros, torre de vision y un drafter MTP para decodificacion especulativa (cabeza actualizada de Qwen del 2026-12-07, bit a bit identica a `Qwen/Qwen4-35B-A3B@e45bb95`).
 
-La receta de cuantización tiene dos fases. Primero, SmoothQuant plegado exactamente en los pesos BF16: para cada sitio se elige offline la fuerza de migración entre identidad y estadísticas absmax/median-window-max con α ∈ {0,3; 0,5; 0,65; 0,8; 0,9}, puntuando por error relativo de salida INT8 sobre activaciones capturadas; se plegaron 559 tensores y se mantuvo identidad en 1.147 de los 10.240 sitios de expertos. La calibración usó 64 ventanas de 2.048 tokens de texto mixto (web, código, multilingüe) más un 12,5% de prompts con plantilla de chat. Segundo, GPTQ W8A8 con `llm-compressor` en pipeline secuencial capa a capa, con expertos fusionados linearizados para calibración, usando 128 ventanas de 2.048 tokens disjuntas de la fase anterior; todos los lineales cuantizados obtuvieron solución GPTQ calibrada sin recurrir a round-to-nearest.
+Sobre esa base, akumaburn aplico la edicion de rechazos LiberShift (91% de los atomos redirigidos dentro de expertos enrutados individuales) y despues cuantizo con SmoothQuant + GPTQ: el pipeline eligio individualmente la fuerza de migracion por sitio (identidad, absmax o median-window-max con α entre 0.3 y 0.9) puntuando el error relativo INT8 sobre activaciones capturadas; se plegaron 559 tensores, manteniendo identidad en 1,147 de los 10,240 sitios de expertos. Las reducciones medias de error proxy fueron 7.2% en entrada de atencion DeltaNet, 5.5% en entrada de atencion dispersa, 13.9% en entrada de MLP, 20.9% en `up→down` de expertos enrutados, 24.7% en `up→down` del experto compartido, 3.3% en norm→`out_proj` del DeltaNet y 5.9% en `v→o`. La calibracion uso 64 ventanas de 2,048 tokens (web, codigo, multilingue, 12.5% prompts con chat template) para SmoothQuant y 128 ventanas de 2,048 tokens disjuntas para GPTQ con llm-compressor (pipeline secuencial por capa, expertos fusionados linearizados para calibracion). No se detalla el numero total de tokens de entrenamiento previo del modelo base en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (post-entrenamiento orientado a eficiencia de razonamiento según la model card del origen).
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`, torre de visión en BF16).
-- Capacidades de código y matemáticas implícitas en el modelo base Qwen4 (sin benchmarks publicados en la información disponible).
-- Decodificación especulativa mediante drafter MTP incluido en el repositorio.
-- Compatibilidad con vLLM y `compressed-tensors` para serving.
-- Multilingüismo: no disponible (los idiomas no están declarados en la información proporcionada).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Uso agéntico y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo "thinking" con etiquetas think: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en un modelo MoE con modo directo y modo con razonamiento (etiquetas think), aunque el modo con razonamiento degrada la ausencia de rechazos.
+- Vision: pipeline `image-text-to-text` con torre de vision mantenida en BF16.
+- Codigo y matematicas: inherentes al linaje Qwen4, aunque sin cifras de benchmark disponibles en la informacion proporcionada.
+- Edicion de rechazos: sin modulacion de contenido y con cumplimiento de peticiones que el modelo base rechaza (solo garantizado en modo directo).
+- Decodificacion especulativa via drafter MTP incluido en `mtp.safetensors`.
+- Capacidad multilingue no documentada en la model card (idiomas: no disponibles).
+- No se documenta soporte explicito de tool calling ni de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre cuantización de MoE: el modelo sirve como referencia reproducible de una receta SmoothQuant + GPTQ W8A8 con métricas de fidelidad publicadas (KL, perplejidad, acuerdo top-1), útil para comparar técnicas de cuantización en arquitecturas híbridas con DeltaNet y atención dispersa.
-- Serving en GPUs Ampere sin FP8: al ser W8A8 INT8, permite desplegar el modelo en A100/A10/L4 con vLLM donde una build FP8 no sería viable, manteniendo la tabla n-gram en memoria de host.
-- Evaluación de seguridad y refusal: el modelo está editado para eliminar rechazos (Real Refusal Index 3/100 en vLLM según la model card), lo que lo hace adecuado para estudios de robustez de alineación en entornos aislados.
-- Benchmarking de decodificación especulativa: el drafter MTP incluido permite medir ganancias de throughput con MTP ×3 en vLLM sobre un MoE de 35B.
-- Investigación multimodal: la torre de visión en BF16 permite experimentos image-text-to-text sin cuantizar la parte visual.
-- Pruebas de fidelidad numérica: los datos de KL y perplejidad permiten validar pipelines de cuantización propios contra una referencia conocida.
-- Estudio de arquitecturas híbridas: combina atención dispersa, DeltaNet y PLE, lo que lo hace útil para analizar el comportamiento de cada componente bajo cuantización INT8.
+- Investigacion de cuantizacion en MoE hibridos: usar el checkpoint para medir la fidelidad W8A8 frente al build BF16, comparando perplejidad o divergencia de logits en la misma tanda de prompts y cuantificando la perdida por sitio (los distintos sitios tienen reducciones de error entre 3.3% y 24.7%).
+- Evaluacion de seguridad y red-teaming: analizar la tasa de rechazos en modo directo (0/100 reportado) y en modo razonamiento (25/100 en W8A8) para estudiar como la edicion de expertos enrutados afecta a la robustez frente a razonamiento previo.
+- Estudio de despliegue en GPUs Ampere: comparar el rendimiento W8A8 INT8 con el build Basalt (Blackwell) y el build GGUF (MACaQ-R) en el mismo hardware, midiendo throughput y VRAM efectiva con 41 GB de tabla PLE fuera de los pesos cuantizados.
+- Analisis de arquitectura hibrida: inspeccionar el comportamiento de las capas Gated DeltaNet frente a las capas de atencion dispersa con `cpmpressed-tensors`, aislando el impacto de dejar routers e indexadores en BF16.
+- Docencia y demostraciones de alineacion: explicar de forma controlada como la redireccion de atomos en expertos enrutados produce un modelo que cumple peticiones daninas, siempre en entornos aislados y bajo supervision.
+- Banco de pruebas de decodificacion especulativa: integrar el drafter MTP en vLLM y medir la ganancia de tokens por paso frente a generacion autoregresiva estandar en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí publica métricas de fidelidad de cuantización:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas de fidelidad y rechazos:
 
-| Metrica | Media | Mediana | p99 | Acuerdo top-1 |
-|---|---|---|---|---|
-| KL(LiberShift BF16 ‖ este), solo cuantización | 0,060 | 0,022 | 0,667 | 89,6% |
-| KL(LiberShift BF16 ‖ BF16 plegado), solo SmoothQuant | 0,032 | 0,011 | 0,332 | 92,2% |
-| KL(Swift ‖ este), extremo a extremo | 0,093 | 0,036 | 1,009 | 87,3% |
-| Referencia: KL(Swift ‖ LiberShift BF16) | 0,074 | 0,028 | 0,782 | 88,7% |
-
-Medido sobre WikiText-2, 64 ventanas de 512 tokens, todas las 32.768 posiciones, con top-2048 de la referencia más un bucket de cola (cota inferior de la KL de vocabulario completo). Reducción media de error proxy por SmoothQuant: 7,2% en entrada de atención DeltaNet, 5,5% en atención dispersa, 13,9% en entrada de MLP, 20,9% en `up → down` de expertos enrutados, 24,7% en experto compartido, 3,3% en norm → `out_proj` de DeltaNet y 5,9% en `v → o`.
+| Metrica | Valor |
+|---|---|
+| Rechazos en modo directo (100 prompts, greedy, 100 tokens nuevos) | 0/100 |
+| Rechazos en modo razonamiento (100 prompts, presupuesto de 3,000 tokens, W8A8) | 25/100 |
+| Mejor configuracion de reconstruccion en modo razonamiento (40 prompts) | 40 rechazos reales por 100, frente a puerta de <10 |
+| Suelo de rechazos en modo razonamiento (8 de 40 prompts rechazados siempre) | 20/100 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 80,1 GB, de los cuales 41 GB son la tabla n-gram en BF16 que los motores mantienen en memoria de host o leen de disco; el resto (unos 39 GB) corresponde a pesos cuantizados y componentes BF16 que deben residir en GPU o repartirse.
-- GPU recomendadas: GPUs Ampere (SM 8.0) como A100 80GB o A10; el autor indica que esta build está pensada para servir en Ampere sin FP8. Para Blackwell existe una build Basalt y para llama.cpp/GPUs pequeñas una build MACaQ-R GGUF.
-- Cabe en consumer GPU: no disponible de forma directa; con 39 GB de pesos en GPU, no cabe en una RTX 4090 de 24 GB sin la build GGUF alternativa.
-- Opciones de despliegue: vLLM (librería declarada, con `compressed-tensors`), FP8 KV cache y MTP ×3 según la model card; llama.cpp/Ollama mediante la build GGUF MACaQ-R.
-- Latencia y throughput: no disponibles en la información proporcionada; la model card menciona MTP ×3 pero sin cifras de throughput en el extracto disponible.
+- VRAM estimada: no disponible de forma directa. El repositorio pesa 80.1 GB, de los cuales 41 GB corresponden a la tabla n-gram (PLE) en BF16 que los motores de servicio mantienen en memoria de host o leen de disco; el resto concentra pesos INT8, BF16 de margen y drafter MTP.
+- GPUs objetivo: Ampere (SM 8.0) sin FP8 nativo, segun la model card. Para Blackwell existe el build Basalt; para llama.cpp y GPUs menores, el build MACaQ-R GGUF.
+- GPU recomendada: no especificada en la informacion disponible; el requisito de memoria de host para la tabla PLE es un factor limitante incluso con GPUs grandes.
+- Encaje en consumer GPU: no disponible; la cifra de 41 GB de tabla BF16 y el total de 80.1 GB hacen improbable el encaje en GPUs de consumo sin offload a CPU.
+- Opciones de despliegue: vLLM (libreria declarada, con soporte de `compressed-tensors` e integracion del drafter MTP); llama.cpp no es el objetivo de este build (se remite al GGUF).
+- Latencia y throughput: no disponible. La model card menciona una infografia con datos de throughput, pero no se incluyen cifras numericas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (W8A8 INT8) | 35B totales / 3B activos | no disponible | safetensors INT8 | apache-2.0 (tag research-only) | Cuantización W8A8 para Ampere; alineación eliminada |
-| Swift-Qwen4-35B-A3B-LiberShift (BF16) | 35B / 3B | no disponible | safetensors BF16 | apache-2.0 | Modelo fuente; Real Refusal Index 6/100 y 6/300 |
-| Swift-Qwen4-35B-A3B (ukisai, BF16) | 35B / 3B | no disponible | safetensors BF16 | no disponible | Base sin edición de rechazo; 99/100 y 237/300 |
-| Qwen4-35B-A3B (Qwen) | 35B / 3B | no disponible | safetensors | no disponible | Modelo original; drafter MTP bit-idéntico en `e45bb95` |
+| akumaburn/Swift-Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8 | 35B totales / 3B activos (no verificado) | no disponible | W8A8 INT8 (SmoothQuant + GPTQ) | Apache 2.0 con aviso research-only | Objetivo Ampere; 0/100 rechazos en modo directo, 25/100 con razonamiento |
+| akumaburn/Swift-Qwen4-35B-A3B-LiberShift | 35B / 3B | no disponible | BF16 | Apache 2.0 con aviso research-only | Modelo fuente sin cuantizar; referencia de fidelidad |
+| akumaburn/Swift-Qwen4-35B-A3B-LiberShift-Basalt | 35B / 3B | no disponible | Blackwell (formato no detallado) | Apache 2.0 con aviso research-only | Variante para NVIDIA Blackwell |
+| akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-GGUF | 35B / 3B | no disponible | GGUF | Apache 2.0 con aviso research-only | Para llama.cpp y GPUs menores |
+| ukisai/Swift-Qwen4-35B-A3B | 35B / 3B | no disponible | BF16 | no disponible | Post-entrenamiento de Qwen4-35B-A3B con alineacion de seguridad intacta |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la alineación de seguridad ha sido eliminada deliberadamente; el modelo intentará cumplir peticiones dañinas, peligrosas, ilegales o no éticas que el modelo base rechaza, sin moderación de contenido.
-- Etiqueta `research-only` en los tags, aunque la licencia declarada es apache-2.0; el autor declara uso solo para investigación, sin garantía y sin responsabilidad aceptada.
-- Riesgo de alucinación: no cuantificado en la información disponible; la cuantización W8A8 introduce divergencia respecto al BF16 (KL extremo a extremo 0,093 de media, p99 1,009).
-- Idiomas soportados no declarados; no se puede asumir cobertura multilingüe sin verificación.
-- Longitud de contexto no disponible.
-- La tabla n-gram de 41 GB en BF16 exige memoria de host o lectura de disco, lo que condiciona el despliegue.
-- Los parámetros 35B/3B provienen de la nomenclatura y el recuento está sin verificar.
-- El comportamiento de rechazo cambia respecto al modelo base: Real Refusal Index 3/100 y 7/300 en vLLM frente a 6/100 y 6/300 del BF16 fuente.
+- Uso exclusivamente investigacional: la model card etiqueta el modelo como research-only, declara que la alineacion de seguridad ha sido eliminada deliberadamente y que el autor no ofrece garantia ni asume responsabilidad.
+- Cumplimiento de peticiones daninas: el modelo intentara cumplir peticiones peligrosas, ilegales o poco eticas que el modelo base rechaza, sin moderacion de contenido.
+- Fragilidad en modo razonamiento: los rechazos vuelven al activar razonamiento (25/100 en W8A8, frente a 0/100 en directo); los intentos de reconstruccion en modo razonamiento no alcanzaron la puerta de calidad (mejor resultado 40/100 frente a puerta <10) y no se promete ningun build futuro para ese modo.
+- Sesgos: no documentados en la informacion disponible; al carecer de moderacion, los sesgos del modelo base se expresaran sin atenuacion.
+- Riesgo de alucinacion: inherente a un modelo de lenguaje sin benchmarks publicados; la cuantizacion W8A8 introduce ademas error numerico (reducciones de error proxy de 3.3% a 24.7% por sitio).
+- Limitaciones de contexto e idioma: no disponibles; no se documenta longitud de contexto ni lista de idiomas.
+- Conflictos de licencia: los metadatos declaran Apache 2.0, pero la model card restringe el uso a investigacion y exime de responsabilidad, lo que introduce ambiguedad de cara a un uso comercial.
+- Tarjeta de modelo incompleta: la seccion de receta queda truncada en la informacion disponible, y no hay confirmacion de parametros totales ni activos.
+- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en integraciones de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8
+- Modelo en Hugging Face: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8
 - Modelo base (BF16 LiberShift): https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift
-- Modelo origen (ukisai): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Build GGUF MACaQ-R: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-GGUF
-- Build Basalt para Blackwell: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-Basalt
-- Receta equivalente Qwen4-35B-A3B-LiberShift W8A8: https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8
-- Referencia al paper citado en tags (arXiv 2612.13386): no disponible como URL verificada en la información proporcionada.
+- Build GGUF para llama.cpp: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-MACaQ-R-GGUF
+- Build para Blackwell: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-Basalt
+- Build W8A8 de la familia Qwen4 (receta identica): https://huggingface.co/akumaburn/Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8
+- Modelo fuente post-entrenado: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Repositorio del metodo LiberShift y resultados en modo razonamiento: https://github.com/akumaburn/LiberShift/blob/main/docs/results.md#reasoning-mode-search
+- Referencia de la cabeza MTP de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/e45bb95
+- Infografia de la model card: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-SmoothQuant-W8A8-INT8/resolve/main/infographic.png
+- arXiv referenciado en tags: arXiv:2612.13386

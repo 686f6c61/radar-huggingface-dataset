@@ -2,53 +2,53 @@
 
 ## Resumen
 
-DexVerse_XL-VLA_space_held-out es un modelo de vision-language-action (VLA) orientado a manipulacion diestra y cross-embodiment, desarrollado por Dexverse-CSI. El modelo aprende un espacio latente compartido de 32 dimensiones por mano ("shared hand spaces") que permite transferir habilidades entre distintas manos roboticas (shadow, allegro, inspire, leap, sharpa y wuji) dentro del proyecto DexVerse.
+DexVerse_XL-VLA_space_held-out es un espacio de pesos publicado por Dexverse-CSI el 23 de diciembre de 2026 en Hugging Face, etiquetado dentro de la pipeline `robotics` con los tags `dexterous-manipulation` y `cross-embodiment`. Se corresponde con una variante de "mano derecha" del modelo DexVerse_XL-VLA para tareas de un solo brazo en el benchmark DexVerse, trabajando en un espacio latente de 32 dimensiones denominado "XL-VLA hand latent". La model card describe 54 celdas de entrenamiento y seis celdas reservadas (held-out) que no se usaron durante el entrenamiento, repartidas entre tareas y manos robóticas concretas.
 
-El repositorio publicado corresponde a una evaluacion held-out: las celdas de tarea y mano incluidas en el directorio `right/` no se utilizaron durante el entrenamiento. El entrenamiento se realizo con demos 0-49 de cada celda de entrenamiento, con un 50 % de poses de demos y un 50 % de poses articulares aleatorias, durante 30000 pasos con batch 1024 y learning rate 3e-4 (AdamW, OneCycle, 5 % warmup).
+El repositorio no contiene pesos ni documentación técnica adicional: el tamaño declarado es de 0,0 GB, el número de descargas y likes es 0, y no se especifican licencia, idiomas ni parámetros. A efectos prácticos, se trata de un punto de publicación que identifica la configuración del experimento (conjunto de entrenamiento y partición held-out) más que de un artefacto listo para inferencia.
 
-Es relevante porque propone una representacion latente comun entre morfologias de mano muy distintas, lo que reduce la necesidad de entrenar politicas especificas por mano y facilita la generalizacion a configuraciones no vistas. El repositorio tiene un tamano de 0.0 GB y no incluye pesos en formatos estandar como safetensors o GGUF, sino un `model.pt` por carpeta junto con `settings.json`.
+Su relevancia es acotada: interesa a quienes trabajan en manipulación diestra multi-cuerpo (cross-embodiment) y quieran reproducir o evaluar la partición held-out descrita, pero no hay información suficiente para usarlo como modelo autónomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-language-action) con espacio latente compartido de mano de 32 dimensiones; estructura y pesos de perdida segun XL-VLA |
+| Arquitectura | no disponible (etiquetado VLA y "XL-VLA hand latent" de 32-D según la model card; no se detalla la arquitectura subyacente) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | `model.pt` (PyTorch) y `settings.json` por carpeta |
-| Manos soportadas | shadow, allegro, inspire, leap, sharpa, wuji |
-| Dimension del espacio latente | 32-D por lado de mano |
-| Pipeline | robotics |
+| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+
+Otros metadatos del repositorio: ID `Dexverse-CSI/DexVerse_XL-VLA_space_held-out`, autor Dexverse-CSI, pipeline `robotics`, tags `robotics`, `dexterous-manipulation`, `cross-embodiment`, `region:us`. Creado el 2026-12-23T08:58:25Z y actualizado el 2026-12-23T10:09:59Z.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la estructura de XL-VLA, un VLA que combina observaciones visuales y de lenguaje con acciones motoras. La innovacion principal es un espacio latente compartido de 32 dimensiones por mano, que actua como representacion intermedia comun entre las seis morfologias de mano consideradas (shadow, allegro, inspire, leap, sharpa, wuji). Esta representacion permite que una misma politica opere sobre manos con numero de dedos, grados de libertad y cinematica diferentes.
+La información disponible no permite describir la arquitectura del modelo: no se indican tipo de backbone, número de capas, dimensión del hidden state, mecanismo de atención ni si se trata de un transformer, un modelo híbrido o un policy network específico. El único dato estructural es que las políticas operan sobre un espacio latente de 32 dimensiones ("XL-VLA hand latent"), lo que sugiere que la mano se representa mediante un vector latente compartido entre distintas morfologías (hands) dentro del enfoque cross-embodiment.
 
-El entrenamiento se realizo con las demos 0-49 de cada celda de entrenamiento (54 celdas en total para la mano derecha). Cada batch combino un 50 % de poses de demostracion y un 50 % de poses articulares aleatorias, durante 30000 pasos, con batch de 1024, learning rate 3e-4, optimizador AdamW con scheduler OneCycle y 5 % de warmup. Se selecciono el checkpoint del ultimo paso. Las celdas held-out del directorio `right/` (FunctionalHammerStrike-v0:shadow, FunctionalPourCan-v0:allegro, GraspPot-v0:leap, LiftLid-v0:sharpa, OpenMicrowave-v0:wuji, PickCube-v0:inspire) no se usaron en entrenamiento.
+En cuanto al entrenamiento, la model card indica 54 celdas de entrenamiento para políticas de un solo brazo (solo mano derecha) en las tareas de un brazo del benchmark DexVerse. Las celdas held-out, no usadas para entrenamiento, son: `FunctionalHammerStrike-v0:shadow`, `FunctionalPourCan-v0:allegro`, `GraspPot-v0:leap`, `LiftLid-v0:sharpa`, `OpenMicrowave-v0:wuji` y `PickCube-v0:inspire`. No se informa del número de tokens o trayectorias de demostración, de la composición del dataset, ni de si se aplicó RLHF, DPO o algún método similar (poco habitual en políticas robóticas). Se menciona un fichero `settings.json` con los ajustes de entrenamiento, pero su contenido no está disponible.
 
 ## Capacidades
 
-- Manipulacion diestra con seis morfologias de mano distintas mediante un espacio latente compartido de 32 dimensiones.
-- Transferencia cross-embodiment: la misma representacion latente se aplica a manos con diferente numero de dedos y grados de libertad.
-- Ejecucion de tareas de manipulacion como golpear con martillo (FunctionalHammerStrike), verter en lata (FunctionalPourCan), agarrar una olla (GraspPot), levantar una tapa (LiftLid), abrir un microondas (OpenMicrowave) y recoger un cubo (PickCube).
-- Evaluacion en celdas held-out no vistas durante el entrenamiento, lo que permite medir generalizacion a combinaciones tarea-mano nuevas.
+- Políticas de manipulación diestra para un solo brazo, restringidas a la mano derecha según la propia model card.
+- Evaluación sobre las tareas de un brazo del benchmark DexVerse, con seis celdas held-out declaradas.
+- Representación latente de mano de 32 dimensiones compartida entre distintas manos robóticas (shadow, allegro, leap, sharpa, wuji, inspire), lo que encaja con un planteamiento cross-embodiment.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (modelo orientado a robótica, sin idiomas declarados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada; el tag "VLA" sugiere visión-lenguaje-acción, pero no se detalla qué entradas consume.
 
 ## Casos de uso
 
-- Evaluacion de generalizacion cross-embodiment: el modelo permite medir el rendimiento en combinaciones tarea-mano no vistas (por ejemplo, FunctionalHammerStrike con mano shadow o PickCube con mano inspire) para cuantificar la transferencia del espacio latente compartido.
-- Politica unica para flotas heterogeneas de robots: al compartir un espacio latente de 32 dimensiones entre seis manos, se puede desplegar una sola politica sobre robots con manos shadow, allegro, inspire, leap, sharpa o wuji sin reentrenar por morfologia.
-- Investigacion en representaciones latentes de manos: el espacio de 32 dimensiones sirve como base para estudiar alineamiento entre morfologias y para comparar con representaciones especificas por mano.
-- Benchmark de manipulacion diestra: las celdas held-out (FunctionalHammerStrike-v0, FunctionalPourCan-v0, GraspPot-v0, LiftLid-v0, OpenMicrowave-v0, PickCube-v0) proporcionan un conjunto de evaluacion reproducible para comparar metodos VLA.
-- Entrenamiento de politicas con datos limitados: el esquema de 50 % demos y 50 % poses aleatorias durante 30000 pasos puede reutilizarse como receta para entrenar politicas en tareas con pocas demostraciones (50 demos por celda).
-- Simulacion y evaluacion offline: el checkpoint `model.pt` junto con `settings.json` permite cargar el modelo en entornos de simulacion para evaluar tareas de manipulacion antes de transferir a hardware real.
+- Reproducción de experimentos held-out: el espacio identifica explícitamente las seis celdas reservadas (por ejemplo, `OpenMicrowave-v0:wuji` o `GraspPot-v0:leap`), lo que permite a un laboratorio medir generalización a manos no vistas durante el entrenamiento.
+- Investigación en cross-embodiment: estudiar cómo un espacio latente de mano de 32 dimensiones transfiere habilidades entre morfologías distintas, comparando manos como shadow, allegro y leap en tareas homogéneas.
+- Línea base para políticas de un solo brazo: usar la configuración como referencia al desarrollar un policy propio para tareas de un brazo y contrastar resultados en el mismo benchmark.
+- Selección de morfologías de mano: evaluar en qué tareas cada mano robótica (sharpa, wuji, inspire, etc.) obtiene mejor comportamiento cuando el modelo no la ha visto en entrenamiento.
+- Diseño de protocolos de evaluación: las celdas held-out documentadas sirven como partición estándar para evitar fugas de información al comparar métodos.
+- Documentación de experimentos en un blog técnico o informe interno: la ficha del experimento (54 celdas de entrenamiento frente a 6 held-out) es valiosa como registro reproducible, aunque hoy no hay artefacto descargable.
+
+Advertencia: dado que el repositorio pesa 0,0 GB y no incluye pesos, estos casos de uso solo son realizables si los pesos se publican en otro lugar o se solicitan al autor.
 
 ## Benchmarks y rendimiento
 
@@ -56,33 +56,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio tiene 0.0 GB y no se especifica el tamano de los pesos).
+- VRAM estimada: no disponible (no hay parámetros ni formato de pesos publicados).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: no disponible; el formato de pesos es `model.pt` (PyTorch) con `settings.json`, por lo que no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible, aunque el tamaño de repositorio de 0,0 GB indica que no hay artefacto descargable que cargar.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; no se documenta ningún runtime de inferencia para robótica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DexVerse_XL-VLA_space_held-out | no disponible | no disponible | no disponible | no disponible | Hugging Face (repo de 0.0 GB) |
-| XL-VLA | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas VLA de manipulacion diestra | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han identificado modelos comparables en la información proporcionada; solo existe constancia de la variante de este mismo experimento para el espacio `XL-VLA`, sin datos de rendimiento ni de pesos.
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con modelos similares.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DexVerse_XL-VLA_space_held-out | no disponible | no disponible | no disponible | repositorio sin pesos (0,0 GB) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
-- Limitaciones de contexto o idioma: no disponibles; el modelo es de robotica y no se especifican capacidades linguisticas.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor.
-- El repositorio tiene un tamano de 0.0 GB y no incluye pesos en formatos estandar como safetensors o GGUF; solo se indica `model.pt` y `settings.json` por carpeta.
-- El modelo esta disenado para evaluacion held-out: las celdas incluidas en el directorio `right/` no se usaron en entrenamiento, por lo que su rendimiento en esas celdas no debe interpretarse como rendimiento en distribucion de entrenamiento.
-- No se especifican requisitos de hardware ni opciones de despliegue, lo que limita la planificacion de produccion.
-- El numero de descargas y likes es 0, lo que indica que el modelo no ha sido validado por la comunidad.
+- El repositorio no contiene pesos (tamaño 0,0 GB), por lo que no es ejecutable tal como está publicado.
+- No se declara licencia: no puede asumirse uso comercial ni redistribución; los derechos quedan sin determinar.
+- Alcance muy restringido: la model card indica que la política es solo de mano derecha y de un único brazo, lo que excluye escenarios bimanuales o de mano izquierda.
+- Solo cubre las celdas y tareas descritas en el benchmark DexVerse; no hay evidencia de generalización fuera de ese conjunto.
+- No se documentan sesgos, riesgos de alucinación ni comportamiento en dominios no robóticos, al no existir entradas lingüísticas o de contexto definidas.
+- No se informa de arquitectura, datos de entrenamiento ni hiperparámetros (más allá de la referencia a `settings.json`), lo que impide auditar el método.
+- En producción, la ausencia de licencia, de pesos y de runtime documentado impide cualquier integración.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dexverse-CSI/DexVerse_XL-VLA_space_held-out
+- Repositorio en Hugging Face: https://huggingface.co/Dexverse-CSI/DexVerse_XL-VLA_space_held-out
+- Perfil del autor: https://huggingface.co/Dexverse-CSI
+- Paper, blog, repositorio de código y demo: no disponibles en la información proporcionada.

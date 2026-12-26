@@ -2,82 +2,89 @@
 
 ## Resumen
 
-Soraion-AI-8B-GGUF es un modelo de lenguaje conversacional de 8.190.735.360 parámetros (aproximadamente 8,19 mil millones) publicado por el usuario bhavesh122 en Hugging Face. Se trata de un ajuste fino (finetune) del modelo Qwen3-8B de Alibaba, convertido posteriormente a formato GGUF mediante la herramienta Unsloth para su despliegue con llama.cpp y Ollama. El repositorio ocupa 5,0 GB e incluye un único archivo de pesos cuantizado en Q4_K_M.
+Sora-Sink-8B es un ajuste fino conversacional de Qwen3-8B desarrollado por SoraionAI (publicado en el Hub por el usuario bhavesh122), orientado a asistencia general en Hinglish e ingles. El modelo se distribuye en formato GGUF cuantizado (Q4_K_M) junto con un Modelfile de Ollama, lo que permite ejecutarlo de forma local con llama.cpp, Ollama o LM Studio sin depender de API externas. El objetivo declarado es responder preguntas cotidianas, redaccion, lluvia de ideas y tareas de trabajo en el idioma real del usuario.
 
-El modelo está etiquetado como conversacional y compatible con endpoints, y su nombre sugiere un uso orientado a asistencia conversacional. Al derivar de Qwen3-8B, hereda la arquitectura transformer densa de la familia Qwen3, aunque la model card no detalla ni el proceso de ajuste fino ni los datos utilizados. La relevancia de esta ficha es limitada: el repositorio no presenta descargas ni likes, no declara licencia ni idiomas, y la información técnica publicada es mínima.
+Deriva de Qwen3-8B (8.190.735.360 parametros en los pesos completos), por lo que hereda la arquitectura transformer de esa familia. El ajuste se realizo con Unsloth y la conversion a GGUF tambien con las utilidades de Unsloth. La licencia Apache 2.0 y el tamano de 8B lo hacen atractivo para despliegue en hardware consumer: el repo ocupa 5,0 GB.
 
-La distribución en GGUF Q4_K_M lo hace desplegable en GPUs de consumo, lo que resulta útil para pruebas locales, pero la ausencia de documentación sobre el entrenamiento, los benchmarks y las condiciones de uso impide evaluar su calidad frente al Qwen3-8B original.
+Su relevancia actual es acotada pero clara: es una opcion local ligera, sin restricciones de API, para usuarios y equipos que necesitan un asistente bilingue en ingles e hindi o Hinglish. No obstante, el modelo cuenta con muy poca traccion (121 descargas y 1 like) y no publica benchmarks ni detalles de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer densa (derivada de Qwen3-8B) |
-| Parámetros totales | 8.190.735.360 (~8,19 B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M (único archivo publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (base Qwen3-8B) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No disponible (no es MoE segun los datos disponibles) |
+| Longitud de contexto | No disponible (heredada de Qwen3-8B; no confirmada en la documentacion del autor) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | Ingles (en), hindi (hi) / Hinglish |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`Qwen3-8B.Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer denso de la familia Qwen3 desarrollada por Alibaba. El autor indica que el modelo fue ajustado (finetuned) y convertido a GGUF con Unsloth, un framework de entrenamiento optimizado que permite reducir el uso de memoria y acelerar el ajuste fino. El único archivo de pesos disponible es `Qwen3-8B.Q4_K_M.gguf`, una cuantización de 4 bits con método K_M, que reduce el tamaño del modelo a unos 5 GB.
+El modelo parte de Qwen3-8B, una arquitectura transformer de 8.190.735.360 parametros. Sobre esa base se aplico un ajuste fino (fine-tuning) con Unsloth para especializarlo en conversacion general en Hinglish e ingles, y posteriormente se convirtio a GGUF para inferencia local. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas propias más allá de la conversión a GGUF. La model card únicamente menciona los comandos de uso con `llama-cli` y `llama-mtmd-cli` (este último para modelos multimodales, aunque no se confirma que este modelo lo sea) y la inclusión de un Modelfile para Ollama.
+No se documentan innovaciones tecnicas propias mas alla del ajuste fino y la cuantizacion. El empaquetado incluye un Modelfile de Ollama y se recomienda su uso con la opcion `--jinja` de llama.cpp, que activa el parser de plantillas de chat.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada de la base Qwen3-8B.
-- Razonamiento y matemáticas: capacidad esperable por su base Qwen3, aunque no verificada en este finetune.
-- Generación de código: capacidad esperable por su base Qwen3, sin datos específicos del ajuste.
-- Soporte de tool calling y function calling: no documentado en la model card; la etiqueta `endpoints_compatible` sugiere compatibilidad con APIs de inferencia, pero no se detalla.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; los idiomas figuran como no disponibles.
-- Capacidad multimodal: la model card menciona `llama-mtmd-cli` para modelos multimodales, pero no confirma que este modelo tenga visión u otras modalidades.
-- Modo de razonamiento (etiquetas think): no documentado.
+- Generacion de texto conversacional en ingles e hindi o Hinglish.
+- Asistencia general: preguntas cotidianas, redaccion, generacion de ideas y tareas de trabajo.
+- Conversacion multi-turno (segun la descripcion del autor).
+- Ejecucion completamente local con llama.cpp, Ollama y LM Studio, sin limites de API.
+- Soporte de tool calling o function calling: no documentado por el autor.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas.
+- Vision, audio u otras modalidades: no documentadas.
+- Modo de razonamiento: no documentado para este ajuste (la base Qwen3 lo soporta, pero el autor no lo confirma tras el fine-tuning).
 
 ## Casos de uso
 
-- Asistencia conversacional local: el modelo puede desplegarse con llama.cpp u Ollama en una máquina con GPU de consumo para mantener conversaciones de chat, aprovechando su cuantización Q4_K_M de ~5 GB y su etiqueta `conversational`.
-- Prototipado de chatbots en entornos sin conexión: al ejecutarse con `llama-cli -hf bhavesh122/Soraion-AI-8B-GGUF --jinja`, permite probar flujos conversacionales en local sin depender de servicios en la nube.
-- Evaluación de finetunes de Qwen3-8B: sirve como caso de estudio para comparar el comportamiento de un ajuste fino comunitario frente al Qwen3-8B original en tareas de chat.
-- Integración en pipelines con endpoints compatibles: la etiqueta `endpoints_compatible` indica que puede servirse a través de APIs compatibles con OpenAI, útil para conectar el modelo a aplicaciones existentes.
-- Generación de texto en entornos con VRAM limitada: la cuantización Q4_K_M permite ejecutar un modelo de ~8 B en GPUs de 8 GB o incluso en CPU con llama.cpp, aunque con mayor latencia.
-- Experimentación educativa con Unsloth y GGUF: el repositorio documenta el flujo de ajuste y conversión con Unsloth, por lo que puede usarse como referencia para reproducir el proceso en otros modelos.
+- Asistente conversacional local en ingles e hindi: el modelo esta ajustado especificamente para responder en Hinglish o ingles, por lo que es adecuado para usuarios que mezclan ambos idiomas en su dia a dia.
+- Redaccion de borradores de correos y mensajes: permite generar textos de trabajo en el idioma del usuario sin enviar datos a servicios en la nube.
+- Generacion de ideas y contenido creativo: la orientacion conversacional del ajuste encaja con lluvia de ideas y propuestas rapidas.
+- Despliegue en portatiles o estaciones de trabajo sin GPU dedicada: con cuantizacion Q4_K_M y 5,0 GB de repo, cabe en hardware de consumo modesto mediante Ollama.
+- Entornos con requisitos de privacidad: al ejecutarse 100 % en local, es apto para procesar informacion que no debe salir de la organization.
+- Prototipado rapido con Modelfile de Ollama: el repositorio incluye un Modelfile, lo que facilita levantar un endpoint local compatible en minutos para demos o pruebas internas.
+- Practicas o entornos educativos en hindi e ingles: sirve como ejemplo de fine-tuning con Unsloth y conversion a GGUF para quienes quieren replicar el flujo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantización Q4_K_M (archivo de ~5 GB más overhead de contexto y KV cache).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; GPUs de datacenter como A100 o H100 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en GPUs con 8 GB o más de VRAM usando Q4_K_M; con 6 GB puede requerir offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (incluye Modelfile), y servidores compatibles con endpoints según la etiqueta del repositorio.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la longitud de contexto, que no está documentada.
+- VRAM estimada para inferencia con Q4_K_M: aproximadamente 5 GB de pesos; se recomienda alrededor de 6-8 GB de VRAM o memoria unificada para margen de contexto.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090; en datacenter, A100 o H100 para mayor concurrencia y contexto.
+- Cabe en GPU consumer: si, practicamente cualquier GPU con 8 GB o mas de VRAM (incluso hardware integrado potente o Apple Silicon con memoria unificada).
+- Opciones de despliegue: llama.cpp, Ollama (Modelfile incluido), LM Studio; otras (vLLM, TGI) no estan documentadas para el formato GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Soraion-AI-8B-GGUF | ~8,19 B | No disponible | No disponible | No disponible | GGUF Q4_K_M en HF |
-| Qwen3-8B (base) | ~8 B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Pesos originales en HF |
-| Llama 3.1 8B | ~8 B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Múltiples formatos en HF |
+| Sora-Sink-8B | 8.190.735.360 | No disponible | Apache 2.0 | GGUF (Q4_K_M) | Fine-tune de Qwen3-8B en Hinglish/ingles |
+| Qwen3-8B (base) | ~8B | No disponible en la info | Apache 2.0 | Safetensors y multiples | Modelo original, referencia directa |
+| Qwen2.5-7B-Instruct | ~7B | No disponible en la info | Apache 2.0 | Safetensors, GGUF | Alternativa conversacional local de tamano similar |
+| Llama 3.1 8B Instruct | ~8B | No disponible en la info | Llama 3.1 Community | Muchos formatos | Alternativa 8B muy extendida |
 
-La comparativa se limita a señalar que Soraion-AI-8B-GGUF es un finetune comunitario de Qwen3-8B; no hay datos publicados que permitan comparar su rendimiento con el modelo base ni con alternativas de la misma categoría.
+La comparacion cuantitativa de rendimiento no es posible porque el autor no publica benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un finetune comunitario sin información sobre el dataset, no se puede evaluar el sesgo introducido.
-- Riesgo de alucinación: no cuantificado; los modelos de 8 B presentan riesgo de alucinación en tareas de conocimiento factual, agravado por la falta de benchmarks.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide garantizar su uso en contextos largos o multilingües.
-- Restricciones de licencia: la licencia no está declarada en el repositorio, por lo que no se puede confirmar el uso comercial; conviene verificar la licencia de Qwen3-8B antes de desplegarlo en producción.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, sin documentación de entrenamiento ni evaluación; no se recomienda su uso en producción sin una evaluación propia. La única cuantización disponible es Q4_K_M, lo que limita la precisión frente a formatos de mayor bit depth.
+- Riesgo de alucinacion propio de un modelo de 8B ajustado sobre conversacion generica; no hay evaluaciones que lo cuantifiquen.
+- Cobertura idiomatica limitada a ingles e hindi o Hinglish; el rendimiento en espanol u otros idiomas no esta documentado.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Qwen3-8B.
+- Longitud de contexto no confirmada tras el ajuste fino.
+- Licencia Apache 2.0 permisiva para uso comercial, sin clausulas adicionales del autor, pero conviene revisar los terminos de Qwen3-8B.
+- Proyecto con muy baja adopcion (121 descargas) y sin mantenimiento verificable; advertencia para uso en produccion.
+- Nomenclatura inconsistente: el ID del repo es `Soraion-AI-8B-GGUF`, el nombre de la model card es `Sora-Sink-8B` y el comando de ejemplo usa `SoraionAI/Sora-sink-8B`; conviene verificar el nombre correcto antes de automatizar descargas.
+- No hay datos sobre soporte de etiquetas think, tool calling ni comportamiento en agentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bhavesh122/Soraion-AI-8B-GGUF
-- Unsloth (herramienta de ajuste y conversión): https://github.com/unslothai/unsloth
+- Repositorio Hugging Face: https://huggingface.co/bhavesh122/Soraion-AI-8B-GGUF
+- Sitio del autor: https://www.soraionai.in
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B (referencia no enlazada en la info disponible)
+- Unsloth: https://github.com/unslothai/unsloth (herramienta citada en la model card)

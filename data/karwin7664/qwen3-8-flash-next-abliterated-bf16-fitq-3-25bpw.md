@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Abliterated-BF16-FITQ-3.25bpw es un checkpoint cuantizado del modelo multimodal immiq/Qwen3.8-Flash-Next-Abliterated-BF16, una variante "abliterated" (sin las direcciones de rechazo del alineamiento original) de la familia Qwen. Lo publica el usuario karwin7664 en Hugging Face mediante el pipeline FITQ 1.0 (Fewest-Instruction Trellis Quantization), un formato de cuantizacion con trellis pensado para ser portable entre distintos backends de hardware sin reconversion.
+Qwen3.8-Flash-Next-Abliterated-BF16-FITQ-3.25bpw es una cuantización de terceros del checkpoint BF16 immiq/Qwen3.8-Flash-Next-Abliterated-BF16, publicada por el usuario karwin7664 el 13 de diciembre de 2026 y actualizada dos semanas después. El modelo está orientado a la tarea image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto, y hereda la licencia qwen-community-1.0 de su modelo base.
 
-El objetivo del checkpoint es reducir el modelo original a un presupuesto de 24 GiB de VRAM con contexto de 256k y KV cache en q8, manteniendo un unico fichero .fitq valido en CUDA sm_70+ y Apple Metal. El repo ocupa 106,8 GB, lo que sugiere un modelo base de gran tamano (probablemente en el rango de cientos de miles de millones de parametros, aunque el dato exacto no se publica).
+La particularidad de esta publicación no es el modelo en sí, sino el formato: emplea FITQ 1.0 (Fewest-Instruction Trellis Quantization), una cuantización trellis de anchura mixta automática con un presupuesto declarado de 24 GiB de VRAM, contexto de 256k y KV cache en q8. El repo pesa 106,8 GB, lo que resulta coherente con un checkpoint de gran tamaño cuantizado a una tasa efectiva etiquetada como 3,25 bpw.
 
-Es relevante para desarrolladores que quieran desplegar un modelo multimodal conversacional con tool calling y contexto muy largo en una sola GPU de 24 GB, pero conviene tratarlo con cautela: es un derivado de un modelo "abliterated" (sin filtros de rechazo), con licencia qwen-community-1.0 y sin benchmarks publicados en la informacion disponible.
+Su relevancia es acotada pero real: permite ejecutar una variante grande de la familia Qwen 3.8 en GPUs de 24 GB mediante un formato portable entre arquitecturas CUDA (Volta, Ampere, Ada, Hopper, Blackwell) y Apple Metal, sin reconversión específica por arquitectura. No obstante, el modelo tiene 37 descargas y 0 likes, y no incluye datos verificables de parámetros, idiomas ni benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen multimodal image-text-to-text; detalles no publicados) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256k (objetivo de conversion) |
-| Tipos de cuantizacion | FITQ 1.0 (trellis quantization, mixed-width automatico, ~3.25 bpw efectivos), KV cache q8 |
+| Arquitectura | no disponible (el modelo base es Qwen3.8-Flash-Next-Abliterated-BF16; no se detalla en la información) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 256k (declarado en la conversión FITQ) |
+| Tipos de cuantización | FITQ 1.0, anchura mixta automática, 3,25 bpw efectivos, KV q8 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (heredada del modelo base) |
-| Formato de pesos | .fitq (FITQ 1.0), hardware-neutral |
-| Tamano del repo | 106,8 GB |
-| Presupuesto VRAM objetivo | 24 GiB |
-| Backends soportados | CUDA sm_70 / sm_80 / sm_86 / sm_89 / sm_90 / sm_100 / sm_120 y Apple Metal |
-| Verificacion de integridad | fitq verify PASS (SHA-256 en SHA256SUMS.txt) |
-| Libreria | fitq |
+| Licencia | qwen-community-1.0 (categoría "other", heredada del modelo base) |
+| Formato de pesos | FITQ 1.0 (.fitq) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base (numero de capas, atencion, posible mezcla de expertos, etc.). El pipeline declarado es image-text-to-text, lo que indica un modelo multimodal que acepta imagenes y texto como entrada y genera texto. El modelo base immiq/Qwen3.8-Flash-Next-Abliterated-BF16 es una variante "abliterated", es decir, un ajuste que elimina las direcciones de activacion asociadas al rechazo de peticiones, lo que cambia el comportamiento en materia de seguridad respecto al modelo Qwen original.
+No se ha publicado información sobre la arquitectura del modelo base ni sobre su proceso de entrenamiento en la información disponible. El bloque de documentación del repo describe exclusivamente la conversión de cuantización, no el diseño del transformer ni el dataset de preentrenamiento o ajuste.
 
-El checkpoint que nos ocupa no ha sido reentrenado: es una conversion determinista del modelo base en BF16 al formato FITQ 1.0. La cuantizacion se realiza con asignacion automatica de anchos de bits (mixed-width) para alcanzar un presupuesto de 24 GiB de VRAM con contexto de 256k y KV cache en q8. Segun la model card, el fichero .fitq es identico y valido en todos los runtimes CUDA y Metal soportados, sin necesidad de reconversion por arquitectura. La conversion se hizo en la "EPYC2 FITQ Model Factory" usando el fork publico wjsghk7664/fitq-Volta, derivado de Morrowmake/fitq (Apache-2.0).
+Sí se detalla el método de cuantización: FITQ 1.0, una cuantización trellis con asignación automática de anchura mixta, generada en la "EPYC2 FITQ Model Factory" con la herramienta wjsghk7664/fitq-Volta, derivada de Morrowmake/fitq. El presupuesto de memoria (24 GiB VRAM), la longitud objetivo (256k) y el tipo de KV (q8) son los tres parámetros que determinan la asignación de bits. El checkpoint es determinista y neutral respecto al hardware: el mismo archivo .fitq funciona en CUDA sm_80, sm_86, sm_89, sm_90, sm_100 y sm_120 y en Apple Metal sin reconvertir. Se declara una verificación de integridad superada (`fitq verify PASS`) con SHA-256, y el repo incluye un fichero SHA256SUMS.txt.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline conversational).
-- Entrada multimodal image-text-to-text: acepta imagenes junto con texto.
-- Contexto de hasta 256k tokens, adecuado para documentos largos y conversaciones extensas.
-- Compatibilidad con tool calling / function calling: no confirmada en la informacion disponible (el modelo base Qwen suele soportarlo, pero no se documenta aqui).
-- Razonamiento multi-paso y uso como agente: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking" o etiquetas think: no documentado en la informacion disponible.
-- Comportamiento "abliterated": no aplica rechazos por alineamiento, lo que amplia el rango de respuestas pero elimina salvaguardas.
+- Generación de texto y procesamiento de imágenes más texto (pipeline image-text-to-text).
+- Conversación multiturno (etiqueta "conversational").
+- Capacidad de razonamiento multilingüe inferida del nombre "Abliterated", pero los idiomas concretos no están disponibles.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Capacidades de audio o visión específica más allá de image-text-to-text: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el contexto de 256k permite procesar informes, contratos o expedientes completos junto con capturas y diagramas en una sola pasada, sin trocear el contenido.
-- Asistente conversacional de larga duracion: al mantener 256k tokens de historial, puede sostener sesiones de atencion al cliente o tutorizacion sin perder el hilo de la conversacion.
-- Procesamiento de imagenes tecnicas: al ser image-text-to-text, sirve para describir capturas de pantalla, diagramas de arquitectura o graficos y convertirlos en texto estructurado.
-- Extraccion de informacion de PDFs escaneados y formularios: combinacion de vision y contexto largo para digitalizar y resumir lotes de documentos.
-- Despliegue en una sola GPU de 24 GB: el presupuesto de VRAM declarado permite ejecutar el modelo en estaciones de trabajo con RTX 3090/4090 o A10G, sin necesidad de clústeres multi-GPU.
-- Prototipado de agentes sin restricciones de rechazo: util para investigacion sobre comportamiento de modelos sin alineamiento, aunque con las advertencias de seguridad correspondientes.
-- Generacion de codigo asistida por capturas: puede recibir una imagen de un editor o error y generar explicaciones o parches, siempre que el tool calling este disponible (no confirmado).
+- Análisis de capturas de pantalla y documentos con imagen: el modelo acepta pares de imagen y texto; puede usarse para extraer y resumir texto de capturas, fotos de documentos o gráficos.
+- Atención al cliente con contexto extenso: el presupuesto declarado de 256k permite mantener conversaciones de muchas interacciones con historial completo y adjuntar imágenes del cliente.
+- Asistentes de accesibilidad: descripción de imágenes en tiempo real para personas con discapacidad visual dentro de un pipeline con presupuesto de 24 GB VRAM.
+- Documentación técnica con diagrams: interpretar diagramas de arquitectura o de red y generar explicaciones en texto para equipos de desarrollo.
+- Despliegue en hardware no NVIDIA: el formato .fitq es portable a Apple Metal, por lo que puede ejecutarse en Macs con memoria unificada sin convertirlo de nuevo.
+- Despliegue en GPUs de consumo: al declararse un presupuesto de 24 GiB VRAM, encaja en RTX 3090, RTX 4090 y RTX 5090 con KV q8, útil para prototipado local de un modelo grande.
+- Evaluación de cuantización en investigación: medir la pérdida de calidad de 3,25 bpw frente al checkpoint BF16 inm iq/Qwen3.8-Flash-Next-Abliterated-BF16 en tareas de understanding de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 24 GiB (presupuesto objetivo declarado en la model card), con KV cache en q8 y contexto de 256k.
-- GPU recomendadas: A100, H100, RTX 3090, RTX 4090, RTX 5090, A10G, V100 (sm_70+), asi como Apple Silicon via Metal.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 3090, RTX 4090, RTX 5090). En GPUs de 16 GB o menos no cabe segun el presupuesto declarado.
-- Opciones de despliegue: runtime FITQ (libreria fitq); no se documenta soporte de vLLM, llama.cpp, Ollama o TGI para el formato .fitq en la informacion disponible.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repo ocupa 106,8 GB, por lo que se necesita espacio en disco equivalente para descargar el checkpoint.
+- VRAM estimada: 24 GiB según el presupuesto declarado, con KV cache en q8 y contexto de 256k; el repo pesa 106,8 GB en disco, lo que obliga a almacenamiento NVMe amplio.
+- GPUs recomendadas: el autor válida explícitamente Volta (V100 / Titan V), Ampere (A100 / RTX 30 / CMP 170HX), Ada (RTX 40 / L40S / RTX 6000 Ada), Hopper (H100) y Blackwell (B200 / RTX PRO 6000 / RTX 50 / DGX Spark).
+- Compatibilidad en GPU de consumo: sí, se ha diseñado para 24 GiB de VRAM, lo que cubre RTX 3090, RTX 4090, RTX 5090 y DGX Spark.
+- Opciones de despliegue: motores de la familia Xceed (CUDAXceed como hub principal, AmpereXceed, VoltaXceed, TuringXceed, AdaXceed y BlackwellXceed); no se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; no se han publicado medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Formato | Tamaño | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Abliterated-BF16-FITQ-3.25bpw | no disponible | 256k | FITQ 1.0 (~3.25 bpw) | qwen-community-1.0 | Hugging Face, runtime FITQ |
-| immiq/Qwen3.8-Flash-Next-Abliterated-BF16 (base) | no disponible | no disponible | BF16 | qwen-community-1.0 | Hugging Face |
-| Alternativas Qwen de la misma familia | no disponible | no disponible | GGUF, AWQ, GPTQ | qwen-community-1.0 | Hugging Face |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+| karwin7664/Qwen3.8-Flash-Next-Abliterated-BF16-FITQ-3.25bpw | FITQ 1.0 | 106,8 GB en repo | 256k | qwen-community-1.0 | Checkpoint cuantizado, 37 descargas |
+| immiq/Qwen3.8-Flash-Next-Abliterated-BF16 | BF16 | no disponible | no disponible | qwen-community-1.0 | Modelo base; requiere mucha más VRAM |
+| Otras cuantizaciones de Qwen 3.8 Flash Next | GGUF, AWQ, GPTQ | no disponible | no disponible | qwen-community-1.0 | No disponibles en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": se han eliminado las direcciones de rechazo del alineamiento, por lo que puede generar contenido que el modelo Qwen original rechazaria. No es apto para produccion orientada al publico sin una capa de moderacion externa.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un derivado cuantizado a ~3.25 bpw, cabe esperar cierta degradacion respecto al BF16 original, aunque no se cuantifica.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingue sin pruebas.
-- Licencia qwen-community-1.0: impone condiciones de uso comunitario; hay que revisar el fichero LICENSE antes de un uso comercial.
-- Formato propietario .fitq: requiere el runtime FITQ, con ecosistema mucho menor que GGUF o safetensors; la integracion con herramientas estandar (vLLM, llama.cpp, TGI) no esta confirmada.
-- Repo de 106,8 GB: la descarga y el almacenamiento son costosos.
-- Sin descargas ni likes en el momento de la consulta: modelo muy reciente y sin validacion de la comunidad.
-- Contexto de 256k: el rendimiento real a esa longitud puede degradarse y el consumo de KV cache en q8 sigue siendo elevado.
-- Sin benchmarks publicados: no hay evidencia objetiva de calidad frente al modelo base ni frente a alternativas.
+- Es una cuantización de terceros con autoría de un usuario (karwin7664) y no está verificada en cuanto a calidad por el publicador del modelo base.
+- El modelo base lleva "Abliterated" en el nombre, lo que apunta a una modificación de safety filtering; no se describe cuáles son esas modificaciones ni sus consecuencias.
+- La licencia qwen-community-1.0 impone condiciones de uso comercial que no se detallan en la información disponible; hay que leer el fichero LICENSE antes de desplegar.
+- Los 106,8 GB del repo con un presupuesto de 24 GiB VRAM implican que el archivo .fitq requiere flujo de memoria desde almacenamiento (offloading) o streaming de pesos, con impacto en latencia no cuantificado.
+- No hay datos de parámetros totales, composición del dataset, idiomas ni benchmarks, por lo que la calidad real del checkpoint no puede evaluarse numéricamente.
+- Al ser FITQ y no GGUF, no es ejecutable con las herramientas habituales (llama.cpp, Ollama); depende de los motores Xceed del autor.
+- Riesgo de alucinación típico de los modelos generativos sin datos de evaluación disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/Qwen3.8-Flash-Next-Abliterated-BF16-FITQ-3.25bpw
+- Hugging Face: https://huggingface.co/karwin7664/Qwen3.8-Flash-Next-Abliterated-BF16-FITQ-3.25bpw
 - Modelo base: https://huggingface.co/immiq/Qwen3.8-Flash-Next-Abliterated-BF16
-- Especificacion FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Repositorio FITQ: https://github.com/Morrowmake/fitq
-- Fork Volta de FITQ: https://github.com/wjsghk7664/fitq-Volta
+- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discussions y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Sponsors: https://github.com/sponsors/wjsghk7664
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta de cuantización: https://github.com/wjsghk7664/fitq-Volta
+- Especificación FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
+- Repositorio FITQ base: https://github.com/Morrowmake/fitq

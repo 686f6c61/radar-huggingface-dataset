@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/hydra-1-flash-Uncensored-GGUF",
   "created_at": "2026-12-20T21:42:53.000Z",
-  "updated_at": "2026-12-24T09:57:58.000Z",
+  "updated_at": "2026-12-26T08:16:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2744,
+  "downloads_30d": 3252,
   "trending_score": 0,
   "parameters": 313326811966,
   "parameters_human": "313.33B",

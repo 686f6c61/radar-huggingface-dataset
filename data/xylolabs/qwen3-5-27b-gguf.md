@@ -1,53 +1,50 @@
 # Xylolabs/Qwen3.5-27B-GGUF
 
 ## Resumen
+Xylolabs/Qwen3.5-27B-GGUF es el paquete de cuantizaciones GGUF de Qwen/Qwen3.5-27B publicado por Xylolabs. Se distribuye como un único repositorio con 18 niveles de cuantización (de IQ1_S a Q8_0) calibrados con imatrix para su uso en llama.cpp, junto con proyectores de visión en Q8_0 y BF16. El modelo base es un modelo multimodal de 27.320.697.856 parámetros (unos 27,3 mil millones) con pesos completos, orientado a tareas conversacionales y de imagen-texto-a-texto.
 
-Xylolabs/Qwen3.5-27B-GGUF es un repositorio de cuantizaciones GGUF calibradas con imatrix del modelo base Qwen/Qwen3.5-27B, publicado por Xylolabs Inc. Su proposito es ofrecer versiones comprimidas del modelo de 27.320.697.856 parametros (unos 27,3 mil millones) listas para ejecutarse en llama.cpp, desde IQ1_S hasta Q8_0, cubriendo 18 niveles de cuantizacion distintos. El repositorio incluye pesos MTP nativos embebidos y proyectores de vision en Q8_0 y BF16, lo que indica que el modelo base es multimodal (texto y vision).
+La relevancia del repositorio reside en que pone a disposición del usuario local un modelo de 27 mil millones de parámetros en formatos ejecutables en hardware de consumo y estaciones de trabajo: desde 7,413 GB en IQ1_S hasta 29,047 GB en Q8_0. El modelo incluye los pesos nativos de MTP (multi-token prediction) incrustados en los GGUF (18 de 18 niveles), lo que permite aprovechar decodificación especulativa sobre el mismo archivo de pesos sin un modelo borrador adicional.
 
-La relevancia practica de esta publicacion radica en que permite ejecutar un modelo de 27B en hardware de consumo: la variante Q4_K_M ocupa 16,811 GB y cabe en GPU de 24 GB o en Macs con Apple Silicon de 32 GB, mientras que Q8_0 (29,047 GB) requiere 48 GB o mas. El autor publica metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16, lo que permite comparar objetivamente el coste en precision de cada nivel de compresion. El repositorio acumula 27.808 descargas y esta licenciado bajo Apache 2.0.
+El autor ha publicado además datos de divergencia KL y acuerdo top-1 frente a la referencia en BF16 evaluados sobre WikiText-2, y recomienda Q4_K_M (16,811 GB) como nivel de partida, que cabe en tarjetas de 24 GB de VRAM y en Apple Silicon de 32 GB o más. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-27B; detalles de atencion y capas no disponibles) |
-| Parametros totales | 27.320.697.856 |
+| Arquitectura | no disponible (los metadatos indican un modelo base Qwen/Qwen3.5-27B de pipeline image-text-to-text; la model card de la cuantización no detalla el tipo de transformer) |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (18 niveles), calibradas con imatrix |
+| Tipos de cuantizacion | GGUF, 18 niveles calibrados con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp); proyectores de vision en Q8_0 y BF16 |
+| Licencia | Apache License 2.0 |
+| Formato de pesos | GGUF para llama.cpp; proyectores de visión mmproj en Q8_0 y BF16; pesos MTP incrustados en los GGUF |
 
 ## Arquitectura y entrenamiento
+Este repositorio no contiene un entrenamiento propio: es una cuantización del modelo base Qwen/Qwen3.5-27B realizada por Xylolabs Inc. Los archivos GGUF se generaron con calibración imatrix, una técnica de cuantización con matrices de importancia que reparte de forma más eficiente los bits disponibles y reduce la degradación en los niveles bajos de precisión. Se ofrecen 18 variantes que cubren desde Q8_0 (29,047 GB) hasta IQ1_S (7,413 GB), pasando por los formatos K-quant e I-quant de llama.cpp.
 
-El repositorio no documenta la arquitectura interna del modelo base ni su proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones de atencion. Lo que si se documenta es el proceso de cuantizacion: se trata de cuantizaciones GGUF calibradas con imatrix (importance matrix), generadas a partir de Qwen/Qwen3.5-27B mediante la herramienta de Xylolabs (tensix-bfp-gptq). Las cuantizaciones incluyen pesos MTP (multi-token prediction) nativos embebidos en los 18 niveles, y el repositorio proporciona proyectores de vision Q8_0 y BF16 para entrada multimodal.
-
-La calibracion con imatrix es relevante porque ajusta la asignacion de bits segun la importancia de cada tensor, lo que explica que IQ4_NL (15,948 GB) y Q4_K_S (15,825 GB) mantengan un acuerdo top-1 cercano al 95% frente a BF16 pese a la compresion. El autor publica graficas de divergencia KL media y acuerdo top-1 por tamano de fichero, ademas de un BENCHMARKS.md con comparativas frente a cuantizaciones rivales.
+Cada archivo incorpora los pesos nativos de MTP (multi-token prediction) del modelo base, presentes en las 18 variantes, orientados a decodificación especulativa sobre el mismo GGUF. El paquete incluye además proyectores de visión (mmproj) en Q8_0 y BF16 para la entrada de imágenes mediante llama-mtmd-cli. La model card no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento en el modelo base.
 
 ## Capacidades
-
-- Generacion de texto conversacional (tag `conversational` en el repositorio).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.5-27B, aunque no se detallan en la model card.
-- Multimodalidad: el repositorio incluye proyectores de vision (mmproj) en Q8_0 y BF16, lo que habilita entrada de imagenes mediante `llama-mtmd-cli`.
-- Prediccion multi-token (MTP): los pesos MTP nativos estan embebidos en los 18 niveles de cuantizacion, lo que puede habilitar decodificacion especulativa en llama.cpp.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere despliegue en infraestructura de inferencia gestionada.
-- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (el campo de idiomas del Hub esta vacio).
+- Generación de texto conversacional multirrondo, como indica la etiqueta conversational y el pipeline image-text-to-text.
+- Comprensión de imágenes: el repositorio incluye el proyector de visión (mmproj) y ejemplos con llama-mtmd-cli; el caso de demostración describe gráficas y permite descripción de imágenes en general.
+- Decodificación especulativa asistida por los pesos MTP incrustados en los GGUF.
+- Razonamiento y código: son capacidades del modelo base Qwen3.5-27B, pero no se detallan en la model card de la cuantización.
+- Búsqueda: no se ha publicado evidencia sobre esta capacidad en la model card de la cuantización.
+- Multilingüismo: los metadatos no indican la lista de idiomas; el modelo base Qwen suele cubrir múltiples idiomas, pero el dato no está disponible aquí.
+- Uso con agentes: la model card indica una pequeña instrucción para que un agente de código ejecute la cuantización con llama.cpp; no se detalla soporte de tool calling.
 
 ## Casos de uso
-
-- Inferencia local en estaciones de trabajo con GPU de 24 GB: usar Q4_K_M (16,811 GB) con `llama-cli -hf Xylolabs/Qwen3.5-27B-GGUF:Q4_K_M` permite ejecutar un modelo de 27B con un acuerdo top-1 del 95,31% frente a BF16, adecuado para asistentes de codigo y chat sin depender de la nube.
-- Despliegue en Mac con Apple Silicon de 32 GB: la misma cuantizacion Q4_K_M cabe en memoria unificada, lo que habilita prototipado y evaluacion de un modelo de 27B en portatiles.
-- Analisis de imagenes y documentos: combinando el modelo con `mmproj-Qwen3.5-27B-Q8_0.gguf` mediante `llama-mtmd-cli` se pueden procesar capturas, diagramas o documentos escaneados en flujos de extraccion de informacion.
-- Servidores con 48 GB o mas de VRAM: la variante Q8_0 (29,047 GB) ofrece un acuerdo top-1 del 98,80% en WikiText-2 y del 98,72% en el conjunto held-out, apropiada para tareas sensibles a la precision como generacion de codigo en produccion o resumenes tecnicos.
-- Entornos con memoria muy restringida: las variantes IQ2_M (10,268 GB) o Q2_K (10,865 GB) permiten ejecutar el modelo en GPU de 12 GB con un acuerdo top-1 del 83,67% y 85,60% respectivamente, utiles para clasificacion, extraccion de entidades o borradores de bajo riesgo.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas KL y top-1 por nivel, lo que permite a un equipo de investigacion elegir el punto de equilibrio tamano/precision para su hardware concreto antes de desplegar.
-- Decodificacion especulativa: los pesos MTP embebidos permiten experimentar con tecnicas de aceleracion en llama.cpp para reducir latencia en generacion autoregresiva.
+- Inferencia local en estación de trabajo: ejecutar el modelo con llama-cli -hf Xylolabs/Qwen3.5-27B-GGUF:Q4_K_M permite obtener un asistente conversacional de 27 mil millones de parámetros en GPUs de 24 GB o Mac de 32 GB de memoria unificada, sin depender de la API de un proveedor.
+- Análisis de imágenes y gráficas: el flujo documentado en la model card usa llama-mtmd-cli con mmproj-Qwen3.5-27B-Q8_0.gguf para describir gráficas o capturas, útil para extraer información de informes, paneles de métricas o diagramas sin enviarlos a servicios externos.
+- Comparativa de calidad frente a tamaño: la tabla de KL y top-1 frente a BF16 permite escoger entre calidad y huella de memoria (por ejemplo Q8_0 con 0,0033 de KL frente a Q4_K_M con 0,0159), útil en entornos con presupuesto de VRAM ajustado.
+- Investigación reproductible de cuantización: los datos accuracy-by-size.csv y BENCHMARKS.md del repositorio facilitan la validación de la cuantización imatrix como referencia al comparar nuevos métodos de compresión.
+- Despliegue con decodificación especulativa: los pesos MTP incrustados permiten activar la decodificación especulativa en llama.cpp usando el mismo GGUF, lo que mejora el throughput en servidores con margen de memoria para el árbol de candidatos.
+- Sustitución de APIs en entornos aislados: licencia Apache 2.0 y formato GGUF permiten empaquetar el modelo en entornos sin acceso a red para tareas de resumen, redacción o clasificación de imágenes.
+- Evaluación multimodal: para prototipar pipelines de visión-lenguaje en local con imagen de entrada y texto de salida, el repositorio entrega un model card con comandos reproducibles y artefactos de prueba (accuracy-mean-kl-dark.png).
 
 ## Benchmarks y rendimiento
-
-El autor publica metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16 (`-ngl 99 -c 512`, WikiText-2 con 80 chunks y 40 chunks held-out). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card no publica resultados en benchmarks clásicos (MMLU, HumanEval, GSM8K). Publica, en cambio, la fidelidad respecto a la referencia en BF16: divergencia KL media y acuerdo top-1 en WikiText-2 (80 fragmentos de calibración y 40 held-out), ejecutado con -ngl 99 -c 512 en llama.cpp.
 
 | Cuantizacion | Tamano | Wiki KL | Wiki top-1 | Held KL | Held top-1 |
 |---|---:|---:|---:|---:|---:|
@@ -71,33 +68,40 @@ El autor publica metricas de divergencia KL y acuerdo top-1 frente a la referenc
 | IQ1_S | 7,413 GB | 0,7389 | 64,30% | 0,7864 | 64,64% |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 7,413 GB (IQ1_S) y 29,047 GB (Q8_0) solo para los pesos; hay que sumar el contexto KV, cuyo tamano depende de la longitud de contexto y no esta documentado.
-- GPU recomendadas: 24 GB o mas para Q4_K_M (16,811 GB) y cuantizaciones inferiores; 48 GB o mas para Q8_0 (29,047 GB). El autor menciona explicitamente GPU de 24 GB+ y Macs con Apple Silicon de 32 GB para Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (por ejemplo RTX 3090, RTX 4090) con Q4_K_M o inferiores; en tarjetas de 12 GB solo con IQ2_M, Q2_K o inferiores, con perdida notable de precision (top-1 por debajo del 86%).
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli` para multimodal), y por el tag `endpoints_compatible`, infraestructura de endpoints gestionados. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el propio autor indica que encaja en GPUs de 24 GB o más y en Apple Silicon de 32 GB o más con Q4_K_M (16,811 GB de pesos), y en 48 GB o más con Q8_0 (29,047 GB). Los niveles inferiores reducen la huella hasta 7,413 GB en IQ1_S, si bien con una caída de calidad sustancial (64,30% de top-1).
+- GPU recomendadas: no se detallan modelos concretos; la indicación es por capacidad de memoria (24 GB o más para Q4_K_M, 48 GB o más para Q8_0). Tarjetas con 24 GB (RTX 4090, RTX 3090, L4) son el objetivo declarado; para Q8_0 se necesitan 48 GB o más.
+- Cabe en GPU de consumo: sí, en GPUs de 24 GB con los niveles Q4 e inferiores; los niveles Q5 y Q6 se acercan al límite de ese rango; Q8_0 no cabe en 24 GB y requiere 48 GB o más.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli para visión con mmproj), y cualquier runtime compatible con GGUF. Los metadatos del Hub incluyen la etiqueta endpoints_compatible.
+- Latencia y throughput: no disponibles. La model card indica la inclusión de pesos MTP para decodificación especulativa, pero no publica cifras de rendimiento.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento de modelos alternativos en la información proporcionada, por lo que la comparativa se limita a lo verificable (formato, licencia y disponibilidad). Se incluyen los dos niveles del propio repositorio y el modelo base como referencias.
 
-No se dispone de datos de modelos comparables en la informacion proporcionada (ni de Qwen3.5-27B en BF16 ni de cuantizaciones rivales; el autor enlaza un BENCHMARKS.md con comparativas que no se ha podido consultar). Los unicos puntos de referencia son las metricas internas del propio repositorio frente a BF16, recogidas en la seccion de benchmarks.
+| Modelo | Parametros | Contexto | Renderimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen3.5-27B-GGUF (Q8_0) | 27,3 mil millones | no disponible | KL 0,0033 / top-1 98,80% (WikiText-2) | Apache 2.0 | GGUF, llama.cpp (Fig. 29,047 GB) |
+| Xylolabs/Qwen3.5-27B-GGUF (Q4_K_M) | 27,3 mil millones | no disponible | KL 0,0159 / top-1 95,31% (WikiText-2) | Apache 2.0 | GGUF, llama.cpp (Fig. 16,811 GB) |
+| Qwen/Qwen3.5-27B (base) | 27.320.697.856 | no disponible | referencia BF16 | Apache 2.0 | Hugging Face (pesos originales) |
+| Otros GGUF de modelos de 27-30 mil millones | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La cuantizacion introduce perdida de precision medible: por debajo de Q4_K_M el acuerdo top-1 cae por debajo del 95%, y en IQ2/IQ1 baja del 85% y del 71% respectivamente, lo que desaconseja su uso en tareas sensibles.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en idiomas distintos del ingles; el campo de idiomas del Hub esta vacio.
-- La longitud de contexto no esta documentada en el repositorio; hay que consultar la model card del modelo base Qwen/Qwen3.5-27B para planificar el consumo de KV cache.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-27B, ya que la cuantizacion hereda sus obligaciones.
-- El repositorio ocupa 251,1 GB en total por contener los 18 niveles mas los proyectores; descargar solo la variante necesaria evita consumo innecesario de disco y ancho de banda.
-- Las metricas publicadas (KL y top-1 sobre WikiText-2) miden fidelidad frente a BF16, no calidad absoluta en tareas downstream; no sustituyen a una evaluacion propia en el caso de uso concreto.
-- El autor indica que los pesos MTP estan embebidos, pero no documenta como activarlos ni que ganancia de latencia ofrecen.
+- Sesgos: la model card no documenta sesgos del modelo base ni de la cuantización; al tratarse de una cuantización, la mitigación de sesgos es la del modelo Qwen/Qwen3.5-27B.
+- Alucinación: no hay evaluación de alucinación publicada en la information de la cuantización. Los niveles IQ1_* y IQ2_* tienen una degradación medible (top-1 de 64,30% en IQ1_S y 77,48% en IQ2_XXS en WikiText-2), lo que agrava el riesgo de respuestas erróneas en usos de producción.
+- Contexto e idioma: la longitud de contexto no está especificada en la información proporcionada; los metadatos de idiomas no listan idiomas.
+- Licencia: Apache 2.0, con la restricción de mantener los avisos de copyright de Wxlolabs Inc. y del modelo base Qwen. Se pueden encontrar condiciones específicas en el archivo LICENSE del repositorio.
+- Uso comercial: la licencia Apache 2.0 permite el uso comercial, con la condición de conservar avisos y declaraciones de licencia. Conviene revisar la licencia del modelo base Qwen/Qwen3.5-27B por si añade términos adicionales.
+- Evaluación no estándar: los datos de precisión son de divergencia KL y top-1 sobre WikiText-2, no benchmarks de tareas (MMLU, HumanEval, GSM8K). No son comparables con los rankings habituales de modelos.
+- Tamaño del repositorio: 251,1 GB completos; descargar únicamente los archivos necesarios con hf download, como sugiere la propia model card.
+- Puntuación baja de comunidad: 1 like frente a 28.550 descargas; conviene validar la cuantización con datos públicos del autor (BENCHMARKS.md, accuracy-by-size.csv) antes de usarla en producción.
+- Proyectores de visión: la ejecución de tareas de visión requiere descargar también el archivo mmproj-Qwen3.5-27B-Q8_0.gguf y usar llama-mtmd-cli; no funciona solo con el GGUF de texto.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3.5-27b-gguf/
+- Guía del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/qwen3.5-27b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF/blob/main/accuracy-by-size.csv
+- Repositorio Tensix BFP GPTQ de Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md dentro del repo: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv dentro del repo: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF/blob/main/accuracy-by-size.csv
+- Gráfica de divergencia KL: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Gráfica de top-1: https://huggingface.co/Xylolabs/Qwen3.5-27B-GGUF/resolve/main/accuracy-top1-dark.png

@@ -2,87 +2,96 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw es un checkpoint cuantizado del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario karwin7664. Se trata de una conversión automática al formato FITQ 1.0 (Fewest-Instruction Trellis Quantization), un formato de cuantización con trellis diseñaado para ser portable entre distintas arquitecturas de hardware sin reconversión por plataforma. El resultado es un archivo de 50,49 GB con una tasa efectiva de 4,00 bits por peso (bpw), pensado para ejecutarse en un presupuesto de 64 GiB de VRAM con KV en bf16 y una ventana de contexto de 128k.
+NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw es un checkpoint cuantizado en formato FITQ 1.0 del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario karwin7664 el 18 de diciembre de 2026. Se trata de una conversión derivada: el autor del repositorio no entrena el modelo, sino que aplica una cuantización trellis de 4,00 bits por peso (bpw) para reducir el peso del checkpoint a 50,49 GB y hacerlo ejecutable dentro de un presupuesto de 64 GiB de VRAM con una ventana de contexto objetivo de 128k y KV en bf16.
 
-El modelo base, NemoChonk-Nano-95B-A7B-Preview, es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de Mistral AI, con 95B parámetros totales y aproximadamente 7B parámetros activos por token (según la nomenclatura A7B). La cuantización a 4,00 bpw reduce drásticamente el espacio en disco y la VRAM necesaria frente a los pesos en bf16, manteniendo la ventana de 128k y una calidad declarada como "fast" en el proceso de conversión.
+La relevancia de esta publicación radica en el formato, no en el modelo en sí: FITQ 1.0 (Fewest-Instruction Trellis Quantization) es un formato determinista y hardware-neutral que, según la model card, no requiere reconversión por arquitectura y se ejecuta sobre CUDA sm_70 en adelante (Volta, Turing, Ampere, Ada, Hopper, Blackwell) y Apple Metal. El sufijo A7B del nombre del modelo base indica una arquitectura de mezcla de expertos con 7B de parámetros activos sobre 95B totales, por lo que la cuantización a 4,00 bpw busca preservar el rendimiento del modelo completo en un presupuesto de memoria mucho más ajustado.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 95B en GPUs de gama alta de consumo o profesionales con 64 GiB de VRAM, gracias a la portabilidad del formato FITQ entre CUDA (sm_70/sm_80/sm_86/sm_89/sm_90/sm_100/sm_120) y Apple Metal. Es un checkpoint derivado, con 0 descargas y 0 likes en el momento de la consulta, por lo que debe tratarse como una publicación reciente y poco validada por la comunidad.
+El repo acumula 133 descargas y 0 likes en el momento de la consulta, con licencia derivada de la licencia open weight del ecosistema Mistral 5.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, según nomenclatura del modelo base (no se detalla en la model card) |
-| Parametros totales | 95B (según nombre del modelo base) |
-| Parametros activos | ~7B (según nomenclatura A7B del modelo base) |
-| Longitud de contexto | 128k |
-| Tipos de cuantizacion | FITQ 1.0 (trellis quantization), 4,00 bpw efectivos |
+| Arquitectura | Transformer de mezcla de expertos (MoE), inferida del sufijo A7B y del modelo base; detalles de bloques no disponibles |
+| Parámetros totales | 95B (según el nombre del modelo base) |
+| Parámetros activos | 7B (según el sufijo A7B del nombre) |
+| Longitud de contexto | 128k (contexto objetivo usada durante la cuantización) |
+| Tipos de cuantización | FITQ 1.0 trellis, 4,00 bits por peso (4.0bpw) |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | .fitq (FITQ 1.0), 50,49 GB |
+| Licencia | mistral-5-ecosystem-open-weight-license (hereda el modelo base) |
+| Formato de pesos | FITQ 1.0 (`.fitq`), hardware-neutral |
 
 ## Arquitectura y entrenamiento
 
-La model card del checkpoint cuantizado no describe la arquitectura interna del modelo base más allá de la nomenclatura MoE (95B totales, ~7B activos). No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones técnicas específicas del modelo base.
+El modelo base es un transformer de mezcla de expertos de 95B parámetros totales con 7B activos, según el nombre del checkpoint (NemoChonk-Nano-95B-A7B-Preview). El repositorio publicado no contiene información sobre el número de tokens de entrenamiento, la composición del dataset ni la política de ajuste (RLHF, DPO u otras), por lo que esos datos deben consultarse en la model card del modelo original de Mistral.
 
-La innovación destacable de este checkpoint es el formato FITQ 1.0: una cuantización con trellis (Fewest-Instruction Trellis Quantization) que produce checkpoints deterministas y neutrales respecto al hardware. Según la model card, el mismo archivo `.fitq` se ejecuta en runtimes CUDA (sm_80, sm_86, sm_89, sm_90, sm_100, sm_120) y Apple Metal sin reconversión específica por arquitectura; solo el presupuesto de VRAM (64 GiB), el contexto (128k) y el dtype del KV (bf16) determinan la asignación de cuantización. La conversión se realizó en EPYC2 (3× Tesla V100 sm_70) usando el fork público Volta de FITQ, derivado de Morrowmake/fitq (Apache-2.0). La integridad se verificó con `fitq verify PASS` y un SHA-256 publicado en `SHA256SUMS.txt`.
+La contribución del repo es la cuantización: se aplica FITQ 1.0 con cuantización trellis y una tasa efectiva de 4,00 bpw, optimizando la asignación para un presupuesto concreto de 64 GiB de VRAM, contexto de 128k y KV en bf16. El proceso se realizó en la "EPYC2 FITQ Model Factory" (3× Tesla V100 sm_70) con el fork fitq-Volta. La conversión se verifica con `fitq verify PASS` y se acompaña de un fichero SHA256SUMS.txt; la model card indica que el formato es determinista y hardware-neutral, sin necesidad de reconvertir por arquitectura.
 
 ## Capacidades
 
-- Generación de texto en modo texto-a-texto (pipeline `text-generation`).
-- Razonamiento y generación de código: capacidades esperables de un modelo MoE de 95B, aunque no se documentan explícitamente en la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Ventana de contexto de 128k tokens, útil para documentos largos y conversaciones multi-turno extensas.
+- Generación de texto autorregresiva (pipeline_tag: text-generation).
+- Razonamiento y codificación como capacidades esperadas de un modelo MoE de este tamaño; la model card no documenta benchmarks ni capacidades específicas.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multilingües: no documentadas (idiomas "no disponibles").
+- No se reportan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la documentación disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 128k tokens, manteniendo el historial completo de la interacción sin truncar.
-- Generación de código en producción: al ser un MoE de 95B con ~7B activos, ofrece capacidad de generación de código con un coste de cómputo por token reducido, adecuado para integrarse en pipelines de CI/CD o asistentes de código.
-- Procesamiento de documentos extensos: la ventana de 128k permite resumir, extraer información y responder preguntas sobre contratos, informes o bases de conocimiento completas en una sola pasada.
-- Despliegue en infraestructura con 64 GiB de VRAM: el formato FITQ permite ejecutar el modelo en una única GPU con 64 GiB (por ejemplo, A100 80GB, H100, o configuraciones de consumo con 2× RTX 4090 de 24 GB si el runtime lo soporta), reduciendo costes frente a pesos bf16.
-- Investigación y evaluación de cuantización: el checkpoint sirve como caso de estudio para medir el impacto de FITQ 4,00 bpw en la calidad de un MoE de 95B frente al modelo base.
-- Portabilidad entre plataformas: al ser un formato hardware-neutral, el mismo archivo puede usarse en entornos CUDA y Apple Metal, útil para equipos que desarrollan en macOS y despliegan en Linux con GPU.
-- Agentes conversacionales con memoria larga: la combinación de contexto 128k y bajo coste por token activo facilita agentes que mantienen estado a lo largo de sesiones extensas.
+- Inferencia local en hardware de 64 GiB: el checkpoint está dimensionado para un presupuesto de 64 GiB de VRAM con KV en bf16 y contexto de 128k, lo que permite servir el modelo en GPUs de gama profesional o workstation (p. ej. RTX 6000 Ada, A100 80 GB) con espacio residual si se ajusta el contexto.
+- Despliegue portátil entre arquitecturas: al ser un `.fitq` hardware-neutral, el mismo fichero puede ejecutarse en Volta, Turing, Ampere, Ada, Hopper y Blackwell sin reconversión, simplificando la distribución a clústeres heterogéneos.
+- Servicios de texto de contexto largo: la ventana objetivo de 128k permite casos de resumen de documentos extensos, análisis de contratos o registros técnicos, siempre que el hardware sostenga el KV en bf16.
+- Evaluación comparativa de cuantización: el checkpoint sirve como referencia para medir el impacto de 4,00 bpw trellis frente al modelo base sin cuantizar en tareas de generación de texto.
+- Integración en pipelines de servidor model-serving: puede servirse mediante los motores CUDAXceed (hub o forks por arquitectura) para APIs de generación en producción dentro del presupuesto de memoria indicado.
+- Experimentación en entornos con memoria limitada: para equipos con GPUs de 80 GB o menos, este formato reduce el pie de memoria frente al peso completo del modelo de 95B, facilitando prototipado de MoE de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas con el modelo base u otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 64 GiB según la model card (presupuesto objetivo con KV en bf16 y contexto 128k).
-- GPU recomendadas: A100 80GB, H100, o GPUs con al menos 64 GiB de VRAM. El formato es portable entre CUDA sm_70/sm_80/sm_86/sm_89/sm_90/sm_100/sm_120 y Apple Metal.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) de forma individual; requeriría múltiples GPUs o reducir el contexto/presupuesto de VRAM, lo cual no está documentado.
-- Opciones de despliegue: runtime FITQ (librería `fitq`), con soporte CUDA y Apple Metal. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: 64 GiB configurados como presupuesto de conversión (checkpoint de 50,49 GB en disco, 4,00 bpw, KV en bf16, contexto objetivo 128k).
+- GPU recomendadas: GPUs con al menos 64 GiB de memoria; el ecosistema CUDAXceed soporta NVIDIA sm_61 a sm_121a, con ramas nativas para Volta (V100, Titan V), Turing (T4, Quadro RTX 6000/8000, 2080 Ti), Ampere (A100, CMP 170HX, RTX 30), Ada (RTX 40, L40S, RTX 6000 Ada) y Blackwell (B200, RTX PRO 6000, RTX 50, DGX Spark).
+- GPU de consumo: no cabe en RTX 4090 (24 GB) ni RTX 5090 (32 GB) con este presupuesto de 64 GiB; solo es viable en configuraciones de consumer si se reduce drásticamente el contexto o se reparten pesos entre varias GPUs, aunque la model card no detalla esa variante.
+- Opciones de despliegue: motores CUDAXceed (hub unificado o forks AmpereXceed, VoltaXceed, TuringXceed, AdaXceed, BlackwellXceed) y el runtime Apple Metal citado en la documentación. No se mencionan llama.cpp, Ollama, vLLM ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw | 95B totales / ~7B activos | 128k | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas) |
-| NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / ~7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Otros MoE de ~95B (p. ej. Mixtral 8x7B, 46,7B totales) | 46,7B totales / ~12,9B activos | 32k | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw (este) | 95B totales / 7B activos | 128k (objetivo de conversión) | FITQ 1.0, 4,00 bpw, hardware-neutral | mistral-5-ecosystem-open-weight-license | 133 descargas, repo de 50,5 GB |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | no disponible en la información suministrada | pesos sin cuantizar del autor original | mistral-5-ecosystem-open-weight-license | modelo upstream en Hugging Face |
+| Otros checkpoints cuantizados del mismo base | no disponible | no disponible | no disponible | licencia heredada | no disponible |
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada. La comparativa se limita a parámetros, contexto y licencia; el modelo base y este checkpoint comparten licencia y arquitectura, diferenciándose únicamente en la cuantización.
+No se dispone de datos de modelos comparables alternativos (mismo tamaño o misma tarea) en la información proporcionada, ni de resultados de benchmarks que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la model card; al ser un derivado del modelo base, hereda los sesgos de este, que no se documentan.
-- Riesgo de alucinación: no cuantificado; la cuantización a 4,00 bpw puede introducir degradación adicional frente a los pesos originales, no evaluada en benchmarks.
-- Limitaciones de contexto o idioma: el contexto es de 128k, pero los idiomas soportados no están especificados.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other"; deben revisarse los términos completos en `LICENSE.md` antes de uso comercial. El checkpoint hereda la licencia del modelo base.
-- Caveats para producción: el checkpoint tiene 0 descargas y 0 likes, sin validación comunitaria; la calidad de la cuantización "fast" no está verificada con benchmarks; el runtime FITQ es menos maduro que vLLM o llama.cpp; el presupuesto de 64 GiB de VRAM limita el despliegue a GPUs de gama alta o configuraciones multi-GPU no documentadas.
+- Sesgos conocidos: no se documentan en la información disponible; deben consultarse en la model card del modelo base de Mistral.
+- Riesgo de alucinación: inherente a los modelos de generación de texto de esta familia; no se han publicado evaluaciones específicas para este checkpoint cuantizado.
+- Impacto de la cuantización: al ser una derivación a 4,00 bpw, puede degradar la precisión frente al modelo base; la información no incluye evaluación de la pérdida de calidad.
+- Idiomas no especificados: el repositorio declara idiomas "no disponibles", por lo que no hay garantía documentada de cobertura multilingüe.
+- Dependencia de runtime propietario: el formato `.fitq` requiere motores CUDAXceed/fitq, no soportados por runtimes estándar como llama.cpp, Ollama, vLLM o TGI según la documentación disponible; el ecosistema de herramientas es mantenido por un único autor, lo que añade riesgo de continuidad.
+- Licencia: el checkpoint hereda la licencia mistral-5-ecosystem-open-weight-license, con restricciones específicas del ecosistema Mistral 5; cualquier uso comercial debe revisar los términos recogidos en LICENSE.md.
+- Presupuesto de memoria alto: 64 GiB de VRAM no es factible en consumer GPUs convencionales, y el formato requiere conversión/verificación previa de integridad (SHA256).
+- Falta de documentación: el repo no detalla composición de entrenamiento, benchmarks ni latencia, por lo que no se puede validar el rendimiento en producción a partir de la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw
+- Repositorio Hugging Face: https://huggingface.co/karwin7664/NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Especificación FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md
-- Repositorio FITQ (Morrowmake): https://github.com/Morrowmake/fitq
-- Fork Volta de FITQ: https://github.com/wjsghk7664/fitq-Volta
-- Licencia (LICENSE.md): https://huggingface.co/karwin7664/NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw/blob/main/LICENSE.md
-- Sumas SHA-256: https://huggingface.co/karwin7664/NemoChonk-Nano-95B-A7B-Preview-FITQ-4.0bpw/blob/main/SHA256SUMS.txt
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuración de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta de X: https://x.com/CudaXceed
+- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Cuantizador fitq-Volta: https://github.com/wjsghk7664/fitq-Volta
+- Proyecto FITQ original: https://github.com/Morrowmake/fitq
+- Especificación del formato FITQ 1.0: https://github.com/Morrowmake/fitq/blob/main/FORMAT.md

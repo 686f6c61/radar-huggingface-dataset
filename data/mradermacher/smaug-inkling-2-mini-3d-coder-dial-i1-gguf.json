@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3631,
+  "downloads_30d": 5795,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Lightning - Bitcoiner.Guide",
-      "url": "https://bitcoiner.guide/lightning/",
-      "snippet": "The Lightning Network is a scaling protocol built on Bitcoin for payments that usually settle quickly off-chain. Self-custodial channels …"
-    }
-  ]
+  "sources": []
 }

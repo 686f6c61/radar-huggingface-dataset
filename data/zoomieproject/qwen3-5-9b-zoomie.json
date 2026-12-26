@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ProjectZoomie/Qwen3.5-9B-Zoomie",
+  "renamed_at": "2026-12-26T06:38:09.779Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,110 +2,126 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-mmproj-GGUF es un repositorio de cuantizaciones GGUF del proyector multimodal (mmproj) del modelo Muse-Glimmer-1.5-30B, publicado por el usuario paulccg. No es un modelo completo, sino un componente de visión y proyección que se acopla a un GGUF de texto ya existente de Muse-Glimmer-1.5-30B para habilitar la entrada de imágenes en llama.cpp. El modelo base es meta-models/Muse-Glimmer-1.5-30B y la licencia declarada es Apache 2.0.
+Muse-Glimmer-1.5-30B-mmproj-GGUF es un repositorio de cuantizaciones GGUF del proyector multimodal (mmproj) de Muse Glimmer 1.5 30B, un modelo multimodal de 30.000 millones de parámetros de meta-models. Lo publica el usuario paulccg el 23 de diciembre de 2026, con una actualización al día siguiente. El repositorio no contiene el modelo de lenguaje completo, sino únicamente el codificador visual y el proyector necesarios para añadir entrada de imagen a una cuantización de texto GGUF ya existente de Muse Glimmer 1.5 30B.
 
-El repositorio ofrece dos variantes experimentales, Compact y Wide, cuantizadas mayoritariamente en IQ4_XS con algunas matrices en Q5_K, diseñadas para reducir el peso del codificador de visión de 1,66 GB (INT4 original de Meta) a menos de 1 GB (Compact) o aproximadamente 1,02 GB (Wide), manteniendo una fidelidad razonable frente a la referencia BF16. El pipeline declarado es image-feature-extraction y la librería es gguf, orientada a llama.cpp b13638 o superior.
+El objetivo es reducir el coste en disco y en memoria que exige el componente visual en llama.cpp. El autor ofrece dos variantes cuantizadas a IQ4_XS: Compact, de 953,67 MiB, que reduce la descarga del mmproj original de Meta (1.587,19 MiB) a menos de 1 GB, y Wide, de 1.023,98 MiB, que añade unos 70 MiB y evita la cuantización Q3_K para conservar más fidelidad en las características de imagen. Con un límite de 256 tokens de imagen, llama.cpp planifica 1.013 MiB (Compact) y 1.084 MiB (Wide) para pesos y búferes del codificador visual.
 
-Su relevancia radica en que permite añadir capacidad de visión a despliegues locales de Muse-Glimmer 1.5 30B en hardware con poca memoria, con estimaciones concretas de RAM para el plan de CPU de llama.cpp (1.013 MiB con 256 tokens de imagen para Compact) y datos de similitud coseno de features frente a BF16 (media de 0,9269 para Compact y 0,9628 para Wide). El repositorio ocupa 2,1 GB y no registra descargas ni likes en el momento de la consulta.
+Ambos archivos son experimentales. Según el autor, Wide mantuvo características de imagen más cercanas a BF16 que Compact en cuatro imágenes de prueba, y la versión INT4 original de Meta fue la más cercana. El pipeline declarado es image-feature-extraction, la licencia es Apache 2.0 y el repositorio ocupa 2,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyector multimodal (vision encoder + projector) en formato GGUF para llama.cpp; el modelo base Muse-Glimmer-1.5-30B usa arquitectura no disponible en la informacion proporcionada |
-| Parametros totales | No disponible para el mmproj; el modelo base se denomina 30B, pero no se confirma el recuento exacto |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible para el mmproj; el ejemplo de servidor usa `-c 4096` y la documentacion menciona contextos de 2K a 1M para la cache de texto |
-| Tipos de cuantizacion | IQ4_XS (mayor grupo en bytes) y Q5_K (ultimas tres matrices de proyeccion), con mezcla de formatos; variantes Compact y Wide |
-| Idiomas soportados | No disponible |
+| Arquitectura | Proyector multimodal (codificador visual más proyector) para llama.cpp; arquitectura del modelo de lenguaje base no disponible |
+| Parametros totales | 30B en el modelo base (Muse-Glimmer-1.5-30B); parámetros del mmproj no disponibles |
+| Parametros activos | no disponible |
+| Longitud de contexto | no especificada para el modelo base; ejemplos de llama.cpp con `-c 4096` |
+| Tipos de cuantizacion | IQ4_XS (variantes Compact y Wide); el modelo base tiene cuantizaciones IQ3_XXS, Q4_K_M, Q8_0, BF16, INT4 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mmproj); el modelo de texto asociado tambien en GGUF |
+| Formato de pesos | GGUF (archivos `mmproj-*.gguf` para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El componente es un mmproj de llama.cpp que contiene el codificador de visión y el proyector del modelo Muse-Glimmer-1.5-30B, es decir, la parte que transforma las imágenes en tokens de features consumibles por el modelo de texto. No se trata de un modelo entrenado de nuevo, sino de una conversión y cuantizacion de los pesos del mmproj original. El repositorio parte del GGUF BF16 publicado por Unsloth (mmproj-Muse-Glimmer-1.5-30B-BF16.gguf) y aplica una asignacion de formatos guiada por estadisticas de calibracion.
+El repositorio distribuye únicamente el archivo mmproj, que contiene el codificador visual y el proyector que traduce las características de imagen al espacio de tokens del modelo de lenguaje. No se proporcionan detalles sobre la arquitectura interna del codificador visual (familia, número de capas o resolución de entrada), ni sobre el proyector. El modelo de lenguaje base es Muse-Glimmer-1.5-30B de meta-models, del que el autor indica que el archivo Compact reduce la descarga de 1,66 GB a algo menos de 1 GB y que la variante Wide evita Q3_K para preservar mejor las características de imagen.
 
-El proceso de calibracion midio la entrada de cada matriz sobre ocho imagenes de ejemplo (procedentes de scikit-image 0.26.0) y selecciono formatos bajo dos presupuestos de bytes, generando 1.515 puntuaciones candidatas y dos asignaciones finales. La verificacion cubre los 810 tensores: dos builds de CPU desde la misma calibracion produjeron digests SHA-256 identicos, y se decodificaron los 1.917.321.216 pesos convertidos de cada archivo con gguf-py, comprobando byte a byte los 507 tensores sin cambios. No se dispone de informacion sobre datos de entrenamiento, tokens vistos, RLHF, DPO ni innovaciones tecnicas del modelo base.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO del modelo base ni del mmproj. El modelo base dispone de un modelo draft DFlash-2 de Meta que puede combinarse con las cuantizaciones de texto en llama.cpp, pero no se dan detalles sobre su funcionamiento. El autor documenta que las estimaciones de memoria corresponden al backend CPU de llama.cpp b13638 con Flash Attention, sin medir VRAM máxima ni probar CUDA.
 
 ## Capacidades
 
-- Extraccion de features de imagen para alimentar al modelo de texto Muse-Glimmer-1.5-30B en llama.cpp.
-- Soporte multimodal extremo a extremo cuando se combina con el GGUF de texto del modelo base.
-- Funcionamiento en CPU con el backend de llama.cpp b13638 y Flash Attention, con planes de memoria estimados para distintos limites de tokens de imagen.
-- Control del limite de tokens de imagen mediante `--image-max-tokens` (256 por defecto en los ejemplos, con ahorro de memoria a costa de legibilidad de texto pequeno).
-- Dos perfiles de fidelidad/memoria: Compact (menos de 1 GB) y Wide (aproximadamente 1,02 GB, evita Q3_K y se acerca mas a BF16).
-- Capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, thinking mode o audio: no disponibles para este componente; dependen del modelo de texto asociado.
+- Entrada de imagen en llama.cpp: el mmproj habilita entrada visual cuando se combina con una cuantización de texto GGUF de Muse Glimmer 1.5 30B.
+- Extracción de características de imagen (pipeline declarado como image-feature-extraction).
+- Comprensión de gráficos y diagramas: el autor usa ChartQA para evaluar la fidelidad de las respuestas.
+- Límite configurable de tokens de imagen (>256 o 1.024 tokens) para ajustar memoria frente a legibilidad de texto pequeño.
+- Ajuste de memoria: el autor indica que Compact reduce el pico de memoria del servidor en 633 MiB frente a la variante INT4 de Meta en su ejecución de prueba.
+- Soporte de decodificación greedy frente a otros modos no especificado en la información disponible.
+- No se indica soporte de tool calling, agentes, thinking mode, audio ni capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Analisis de documentos escaneados en local: el mmproj Compact con un limite de 256 tokens de imagen permite procesar paginas escaneadas en llama.cpp con un plan de CPU de 1.013 MiB, adecuado para entornos sin GPU.
-- Lectura de graficos y figuras en investigacion: el repositorio menciona una evaluacion planificada de ChartQA; el componente Wide, con mayor similitud coseno media (0,9628), es preferible cuando la precision en graficos importa.
-- Asistente multimodal en portatil o equipo de oficina: combinado con un GGUF de texto cuantizado (por ejemplo IQ3_XXS), se puede levantar un servidor llama-server local con `--mmproj` y atender consultas sobre imagenes sin salir del equipo.
-- Prototipado de pipelines de vision-lenguaje: usar el mmproj para extraer features de imagen y validar respuestas del modelo de texto antes de invertir en infraestructura GPU.
-- Evaluacion de cuantizaciones: el repositorio incluye CSV de features y verificacion de tensores, util para comparar fidelidad de features entre Compact, Wide, INT4 de Meta y BF16 de Unsloth en tareas propias.
-- Despliegue con contexto largo y cache de texto: la documentacion advierte de que la cache de texto puede costar mas memoria que el codificador de vision; el componente permite planificar presupuestos de RAM para contextos de 2K a 1M.
-- Integracion en herramientas de linea de comandos: descarga con Hugging Face CLI, verificacion SHA-256 y arranque de llama-server con parametros documentados (`-fa on`, `-ub 128`, `-b 512`, `-ctk f16`, `-ctv f16`).
+- Despliegue de un modelo multimodal local con llama.cpp en equipos con memoria limitada: el archivo Compact de 953,67 MiB permite añadir visión a una cuantización IQ3_XXS del modelo de texto sin superar 1 GB adicionales de pesos y búferes.
+- Análisis de gráficos y preguntas sobre charts en entorno local: el autor evaluó el flujo con las 100 preguntas de ChartQA, con respuestas exactas cercanas a las de la versión INT4 de Meta.
+- Extracción de características visuales en pipelines de preprocesado: el pipeline declarado, image-feature-extraction, encaja con tareas de indexado o embedding de imágenes antes de otro modelo.
+- Revisión de documentos con texto pequeño y diagramas en servidores CPU: usando llama-server con `--image-max-tokens 256`, Compact o Wide pueden procesar imágenes con un presupuesto de memoria planificado de 1.013-1.084 MiB.
+- Prototipado de aplicaciones multimodal con presupuesto de RAM ajustado: la tabla del autor indica que un servidor llama.cpp con Compact y 256 tokens de imagen requiere 1.013 MiB para el componente visual, frente a 1.647 MiB con INT4 o 3.734 MiB con BF16.
+- Integración en un entorno de servidor HTTP compartido: el ejemplo del autor expone `llama-server` en `127.0.0.1:8080` con opciones para desactivar la offload de mmproj y fijar la caché, adecuado para equipos con GPU limitada o sin CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, ChartQA, etc.) en la informacion disponible. La evaluacion de ChartQA estaba en curso segun la model card. Si se publican metricas de similitud coseno de features de imagen frente a BF16:
+El autor publica una evaluación propia con 100 preguntas de ChartQA (50 humanas y 50 de máquina sobre 99 gráficos), usando el modelo de texto IQ3_XXS de Magnitude, llama.cpp b13638 en CPU, límite de 256 tokens de imagen y decodificación greedy:
 
-| Entrada | Tokens | Meta INT4 | Compact | Wide |
+| Archivo de vision | Exactas /100 | Relajadas /100 | Misma respuesta que INT4 de Meta | Alcanza limite 64 tokens |
 |---|---:|---:|---:|---:|
-| Pagina escaneada | 98 | 0.9905 | 0.9580 | 0.9640 |
-| Gato | 187 | 0.9732 | 0.9407 | 0.9616 |
-| Camara | 324 | 0.9783 | 0.8788 | 0.9619 |
-| Campo profundo de Hubble | 255 | 0.9758 | 0.9300 | 0.9638 |
-| Media entre imagenes | | 0.9795 | 0.9269 | 0.9628 |
+| Meta INT4 | 54 | 59 | 100 | 1 |
+| Compact | 54 | 61 | 91 | 1 |
+| Wide | 54 | 61 | 92 | 1 |
+| Unsloth BF16 | 54 | 61 | 89 | 2 |
+| Unsloth Q8_0 | 52 | 59 | 92 | 1 |
+| Unsloth Q4_K_M | 54 | 59 | 98 | 1 |
 
-Estas cifras miden similitud de vectores de features, no calidad de OCR ni de respuestas. Los archivos INT4 de Meta y BF16 de Unsloth difieren en `mm.2.weight` aunque ambos lo almacenen en BF16, por lo que la comparacion con INT4 incluye esa diferencia.
+La puntuación relajada acepta valores dentro del 5 % de un objetivo no nulo. Según el autor, Compact cambió nueve respuestas respecto a INT4 de Meta: acertó dos que INT4 falló y falló dos que INT4 acertó. El propio autor advierte que una muestra de 100 preguntas no basta para establecer un ranking.
+
+Memoria planificada en CPU con Flash Attention (llama.cpp b13638), en MiB:
+
+| Archivo de vision | Tamano en disco | Plan CPU con 256 tokens | Plan CPU con 1.024 tokens |
+|---|---:|---:|---:|
+| Compact | 953,67 MiB | 1.013 MiB | 1.216 MiB |
+| Wide | 1.023,98 MiB | 1.084 MiB | 1.286 MiB |
+| Meta INT4 | 1.587,19 MiB | 1.647 MiB | 1.850 MiB |
+| Unsloth Q4_K_M | 1.587,19 MiB | 1.647 MiB | 1.850 MiB |
+| Unsloth Q8_0 | 1.960,08 MiB | 2.020 MiB | 2.222 MiB |
+| Unsloth BF16 | 3.674,30 MiB | 3.734 MiB | 3.937 MiB |
+
+No se han publicado benchmarks del modelo de lenguaje base (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM del mmproj segun la model card (plan de CPU de llama.cpp b13638 con Flash Attention, limite por defecto de 1.024 tokens de imagen):
-  - Compact: 953,67 MiB de archivo; 1.013 MiB de plan a 256 tokens; 1.216 MiB a 1.024 tokens.
-  - Wide: 1.023,98 MiB de archivo; 1.084 MiB a 256 tokens; 1.286 MiB a 1.024 tokens.
-  - Meta INT4: 1.587,19 MiB de archivo; 1.647 MiB a 256 tokens; 1.850 MiB a 1.024 tokens.
-  - Unsloth BF16: 3.674,30 MiB de archivo; 3.734 MiB a 256 tokens; 3.937 MiB a 1.024 tokens.
-- El modelo de texto y su contexto requieren RAM adicional; la cache de texto puede superar el coste del codificador de vision.
-- GPU recomendadas: no disponible; la model card indica que no se ha medido VRAM pico ni probado CUDA, y los planes son estimaciones de buffers en CPU.
-- Cabe en GPU de consumo: no confirmado; los datos disponibles son de backend CPU.
-- Opciones de despliegue: llama.cpp b13638 (llama-server con `--mmproj`), con backend CPU; vLLM, Ollama, TGI u otros no estan documentados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria: los planes de memoria del autor son estimaciones de búferes del backend CPU con llama.cpp b13638 y Flash Attention; el pico de VRAM en CUDA no está medido. Para Compact, 1.013 MiB con 256 tokens de imagen y 1.216 MiB con 1.024 tokens; para Wide, 1.084 MiB y 1.286 MiB respectivamente. La memoria del modelo de texto y de su contexto es adicional.
+- GPU recomendadas: no disponible. El autor indica que no ha probado CUDA.
+- GPU de consumo: no hay datos. El modelo base de 30B requiere, según la cuantización de texto y el contexto elegidos, más memoria que la del componente visual; no se dispone de cifras verificadas.
+- Despliegue: llama.cpp b13638 (llama-server) con el archivo mmproj; el ejemplo del autor usa `--no-mmproj-offload`, `-ngl 0`, `-fa on`, `-np 1`, `-ub 128`, `-b 512`, `-c 4096`, `-ctk f16`, `-ctv f16`, `--cache-ram 0`.
+- Cuantizaciones de texto compatibles mencionadas: IQ3_XXS de Magnitude y 58 compilaciones adicionales listadas en la herramienta del autor; Meta DFlash-2 como modelo draft opcional.
+- Latencia y throughput: no disponibles. El autor indica que el pico de memoria varió 633 MiB al pasar a Compact respecto a INT4 en su ejecución de prueba, pero no ofrece cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Componente mmproj | Tamano de archivo | Plan CPU a 256 tokens | Similitud coseno media vs BF16 | Licencia |
-|---|---:|---:|---:|---|
-| Compact (paulccg) | 953,67 MiB | 1.013 MiB | 0.9269 | Apache 2.0 |
-| Wide (paulccg) | 1.023,98 MiB | 1.084 MiB | 0.9628 | Apache 2.0 |
-| Meta INT4 | 1.587,19 MiB | 1.647 MiB | 0.9795 | No disponible en la informacion proporcionada |
-| Unsloth BF16 | 3.674,30 MiB | 3.734 MiB | Referencia | No disponible en la informacion proporcionada |
+| Modelo | Parametros del componente visual | Tamano en disco (mmproj) | Memoria planificada (256 tokens) | Licencia | Notas |
+|---|---|---:|---:|---|---|
+| Muse-Glimmer-1.5-30B-mmproj Compact (este repo) | no disponible | 953,67 MiB | 1.013 MiB | Apache 2.0 | Experimental; 91/100 respuestas iguales a INT4 de Meta |
+| Muse-Glimmer-1.5-30B-mmproj Wide (este repo) | no disponible | 1.023,98 MiB | 1.084 MiB | Apache 2.0 | Experimental; evita Q3_K; 92/100 iguales a INT4 |
+| Meta INT4 | no disponible | 1.587,19 MiB | 1.647 MiB | no disponible | Referencia original del autor; 100/100 iguales a sí mismo |
+| Unsloth Q4_K_M | no disponible | 1.587,19 MiB | 1.647 MiB | no disponible | Mismo plan de memoria que Meta INT4; 98/100 iguales a INT4 |
+| Unsloth BF16 | no disponible | 3.674,30 MiB | 3.734 MiB | no disponible | Mayor tamaño; 89/100 iguales a INT4 |
 
-No se dispone de comparativas con mmproj de otros modelos multimodales (por ejemplo, de familias distintas) en la informacion proporcionada.
+No se proporcionan modelos comparables de otros fabricantes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Las variantes Compact y Wide son experimentales; la propia model card lo indica.
-- La similitud coseno de features no equivale a calidad de OCR ni de respuestas; el rendimiento en tareas reales (ChartQA) no estaba cerrado.
-- Compact presenta una caida notable en la imagen de camara (0,8788 frente a 0,9732 de Meta INT4), lo que sugiere mayor deriva en imagenes con detalle fino.
-- Limitar los tokens de imagen a 256 ahorra memoria pero puede dificultar la lectura de texto pequeno.
-- No se ha medido VRAM pico ni probado CUDA; los planes de memoria son estimaciones de buffers en CPU.
-- La cache de texto puede consumir mas memoria que el mmproj completo en contextos largos.
-- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponibles para este componente; dependen del modelo de texto Muse-Glimmer-1.5-30B.
-- Licencia Apache 2.0 declarada en el repositorio; conviene verificar las condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B antes de uso comercial.
-- El repositorio no registra descargas ni likes, y el recuento de parametros no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de la etiqueta 30B.
+- El repositorio contiene solo el mmproj: no incluye el modelo de lenguaje. Es imprescindible disponer de una cuantización GGUF de texto de Muse Glimmer 1.5 30B para generar respuestas.
+- Variantes experimentales: el autor declara explícitamente que Compact y Wide son experimentales.
+- Evaluación limitada: 100 preguntas de ChartQA, decodificación greedy y un único modelo de texto (IQ3_XXS); el autor advierte que dos respuestas de diferencia no establecen un ranking.
+- Cambios de respuesta: Compact coincidió con INT4 de Meta en 91 de 100 respuestas; no es posible asumir equivalencia exacta con las cuantizaciones originales.
+- Memoria: las cifras son planes de búfer en CPU con llama.cpp b13638; el pico de VRAM en GPU y el rendimiento en CUDA no están medidos.
+- Legibilidad: el autor indica que un límite de tokens de imagen menor ahorra memoria pero puede dificultar la lectura de texto pequeño.
+- Idiomas: no se especifican idiomas soportados en la información disponible.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Riesgo de alucinación: no se documenta de forma específica; conviene validar las respuestas en tareas sensibles.
+- Licencia Apache 2.0: se declara en el repositorio; el uso comercial queda sujeto a los términos de la licencia y a las condiciones del modelo base de meta-models, no detalladas en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/paulccg/Muse-Glimmer-1.5-30B-mmproj-GGUF
-- Descarga Compact: https://huggingface.co/paulccg/Muse-Glimmer-1.5-30B-mmproj-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Compact-IQ4_XS.gguf
-- Descarga Wide: https://huggingface.co/paulccg/Muse-Glimmer-1.5-30B-mmproj-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Wide-IQ4_XS.gguf
+- Repositorio en Hugging Face: https://huggingface.co/paulccg/Muse-Glimmer-1.5-30B-mmproj-GGUF
+- Descarga de Compact (IQ4_XS): https://huggingface.co/paulccg/Muse-Glimmer-1.5-30B-mmproj-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Compact-IQ4_XS.gguf
+- Descarga de Wide (IQ4_XS): https://huggingface.co/paulccg/Muse-Glimmer-1.5-30B-mmproj-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Wide-IQ4_XS.gguf
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Mmproj original INT4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/916bf4e6737f6e99751310a7d4c569f21da516aa/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf
+- Cuantización de texto IQ3_XXS de Magnitude: https://huggingface.co/magnitudedev/Muse-Glimmer-1.5-30B-GGUF/tree/a0b873f58bfa56735dbf948ca50f84178e1c7754/IQ3_XXS
 - Calculadora de memoria: https://paul-cch.github.io/which-gguf/muse-glimmer/?vision=compact&cap=256
-- MMProj INT4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/916bf4e6737f6e99751310a7d4c569f21da516aa/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf
-- MMProj BF16 de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/blob/3fd47b689ebdc2e160b537717cae869a85e1811a/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+- Comparativa de respuestas: https://paul-cch.github.io/which-gguf/muse-glimmer/#answers
 - Release de llama.cpp b13638: https://github.com/ggml-org/llama.cpp/releases/tag/b13638
-- Herramientas de conversion y evaluacion: https://github.com/paul-cch/which-gguf/tree/13da2abc0e1fcb5cd7f4c7a0f5c038ef9698c589/tools/glimmer
-- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
-- Documentacion de scikit-image: https://scikit-image.org/docs/stable/api/skimage.data.html
-- Builds de texto de Magnitude: https://huggingface.co/magnitudedev/Muse-Glimmer-1.5-30B-GGUF/tree/a0b873f58bfa56735dbf948ca50f84178e1c7754/IQ3_XXS
+- Protocolo de evaluación ChartQA: https://github.com/paul-cch/which-gguf/blob/13da2abc0e1fcb5cd7f4c7a0f5c038ef9698c589/tools/glimmer/README.md#paired-chartqa-protocol
+- Estudio Q8 y Q4: https://github.com/paul-cch/which-gguf/blob/glimmer-v1.2/tools/glimmer/unsloth.md
+- Visor offline y comparaciones: https://github.com/paul-cch/which-gguf/releases/tag/glimmer-v1.2
+- Dataset ChartQA: https://huggingface.co/datasets/HuggingFaceM4/ChartQA
+- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Archivos del repositorio: `memory.csv`, `chartqa.csv`, `answers.json`, `SHA256SUMS`

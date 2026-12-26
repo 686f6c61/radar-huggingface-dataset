@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Ministral 3 3B es una conversión cuantizada del modelo Ministral-3-3B-Instruct-2512-BF16 de Mistral AI, empaquetada en formato `.antk` para el SDK Desert Ant. El modelo original es un transformer denso de 3.000 millones de parámetros con capacidad de generación de texto, conversación y razonamiento, orientado a ejecución local en dispositivos con recursos limitados. Desert Ant Labs no entrena el modelo: únicamente convierte los pesos y los distribuye en dos ediciones cuantizadas (Silver sub-4-bit y Standard 4-bit NL4) junto con una cabeza especulativa EAGLE-3.
+Ministral 3 3B es un modelo de lenguaje de 3.000 millones de parámetros desarrollado originalmente por Mistral AI (checkpoint `Ministral-3-3B-Instruct-2512-BF16`) y redistribuido por desert-ant-labs como pesos cuantizados en formato `.antk` para el SDK Desert Ant, orientado a inferencia nativa en dispositivo. El repositorio no entrena un modelo nuevo: convierte los pesos upstream a cuantizaciones de 3 y 4 bits con un cabezal de decodificación especulativa EAGLE-3 incrustado, de modo que el modelo pueda ejecutarse en iPhone, iPad, Mac, Android, Windows y Linux sin depender de un servidor.
 
-La relevancia de esta ficha radica en que ofrece un modelo de 3B parámetros ejecutable en iOS, macOS, Android, Linux y Windows con 4 GB o más de memoria, con velocidades de decodificación que alcanzan 898 tokens/s en una RTX 5090 y 121 tokens/s en un Mac mini M6. Esto lo sitúa como una opción práctica para asistentes locales, extracción de datos y tareas de baja latencia en portátiles y teléfonos, sin depender de servicios en la nube.
+La propuesta es relevante ahora por su enfoque agresivo en memoria y latencia: la edición Silver ocupa 1,84 GB y la edición Standard NL4 2,06 GB, con un perfil de velocidad declarado de 121 tokens/s en un Mac mini M6 y 898 tokens/s en una NVIDIA RTX 5090. El modelo está pensado para tareas de chat de baja latencia, redacción, extracción de datos y asistentes locales en equipos con 4 GB o más de memoria. El estado de la release es Beta y los pesos están publicados bajo licencia Apache-2.0.
 
-El modelo base está bajo licencia Apache-2.0 y soporta once idiomas declarados (inglés, francés, español, alemán, italiano, portugués, neerlandés, chino, japonés, coreano y árabe), además de etiquetas multilingües. La conversión añade soporte de decodificación especulativa mediante EAGLE-3, lo que reduce la latencia en entornos con GPU.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Mistral AI Ministral 3 3B Instruct) |
-| Parametros totales | 3.000 millones (3B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Silver sub-4-bit (mezcla 3-bit y 4-bit), Standard 4-bit NL4, EAGLE-3 head 4-bit NL4 |
-| Idiomas soportados | en, fr, es, de, it, pt, nl, zh, ja, ko, ar, multilingual |
+| Arquitectura | Transformer decoder-only (modelo base Mistral AI Ministral 3 3B Instruct); 26 capas según la descripción de cuantización |
+| Parámetros totales | 3.000 millones (3B, según el nombre del modelo) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Desert Ant Silver (sub-4-bit, mezcla NL3/NL4: 4 bits en capas 0-3 y 24-25 y proyecciones down; 3 bits en atención interior y proyecciones gate/up de capas 4-23); Standard 4-bit NL4; cabezal draft EAGLE-3 en 4-bit NL4 |
+| Idiomas soportados | en, fr, es, de, it, pt, nl, zh, ja, ko, ar y multilingüe (según tags y model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.antk` (formato propietario del SDK Desert Ant); tokenizer en `tokenizer.json` |
+| Formato de pesos | `.antk` (formato propietario del SDK Desert Ant); archivos de 1,84 GB (Silver), 2,06 GB (Standard NL4) y 117,0 MB (cabezal EAGLE-3); tokenizer.json de 17,1 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 3.000 millones de parámetros desarrollado por Mistral AI, según la información disponible. No se especifican en la documentación proporcionada detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La arquitectura corresponde a la familia Ministral 3 de Mistral AI, orientada a inferencia en dispositivo.
+El modelo subyacente es el checkpoint instruct de Ministral 3 3B de Mistral AI, un transformer decoder-only de aproximadamente 3.000 millones de parámetros. desert-ant-labs no documenta en esta ficha datos de preentrenamiento (número de tokens, composición del dataset, fases de RLHF o DPO); esa información corresponde al autor original y no está incluida en la información disponible.
 
-La conversión de Desert Ant Labs introduce dos innovaciones técnicas destacables. Primero, una cuantización mixta no lineal: la edición Silver utiliza 4 bits en las capas de frontera (0-3 y 24-25) y en todas las proyecciones down de las 26 capas, mientras que las capas interiores (4-23) usan 3 bits en atención y proyecciones gate/up; la edición Standard aplica 4 bits NL4 en todas las capas. Segundo, la integración de una cabeza especulativa EAGLE-3 de 117 MB que permite decodificación especulativa, acelerando la generación en entornos con GPU. El SDK soporta Metal (Apple Silicon), CUDA (NVIDIA), Vulkan (otras GPU) y CPU.
+La aportación técnica del repositorio es el pipeline de cuantización y empaquetado. La edición Silver aplica cuantización no lineal mixta: mantiene 4 bits en las capas de borde (0-3 y 24-25) y en todas las proyecciones down, y baja a 3 bits en las proyecciones de atención interior y gate/up de las capas 4-23. La edición Standard NL4 aplica cuantización no lineal de 4 bits en todas las capas. Ambas ediciones incluyen un cabezal draft EAGLE-3 para decodificación especulativa, que según las mediciones del autor eleva el rendimiento de 677 a 898 tokens/s en la RTX 5090.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en once idiomas declarados.
-- Razonamiento y resolución de tareas de matemáticas y código (el benchmark de velocidad usa prompts de código, matemáticas, JSON y prosa).
-- Soporte de chat con plantillas de conversación y sesiones multi-turno mediante el SDK.
-- Decodificación especulativa con EAGLE-3 para reducir latencia en inferencia.
-- Ejecución nativa en iOS, macOS, tvOS, visionOS, Android, Linux y Windows.
-- Streaming de tokens en Swift y Kotlin mediante las APIs del SDK.
-- No se mencionan capacidades de visión, audio ni tool calling en la información disponible.
+- Generación de texto conversacional en modo chat multi-turno mediante plantillas de chat del SDK.
+- Redacción, resumen, reescritura y extracción de información estructurada (por ejemplo, salida JSON) en local.
+- Soporte multilingüe declarado en once idiomas: inglés, francés, español, alemán, italiano, portugués, neerlandés, chino, japonés, coreano y árabe.
+- Decodificación especulativa con cabezal EAGLE-3 para reducir latencia de generación.
+- Ejecución nativa en iOS, macOS, tvOS, visionOS, Android, Linux y Windows, con backends Metal (Apple Silicon), CUDA (NVIDIA), Vulkan y CPU.
+- Streaming de tokens en las APIs Swift y Kotlin del SDK.
+- No se documentan capacidades de visión, audio, tool calling, uso de agentes ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente local en dispositivos móviles: el modelo cabe en 4 GB de memoria y se ejecuta en iOS y Android, lo que permite integrar un asistente conversacional offline en aplicaciones móviles sin conexión a la nube.
-- Extracción de datos estructurados: con prompts de JSON (uno de los cuatro tipos usados en el benchmark de velocidad), el modelo puede extraer campos de texto libre en pipelines locales de procesamiento documental.
-- Redacción y borradores en portátiles: con 121 tokens/s en un Mac mini M6 y 199 tokens/s en un MacBook Pro M4 Max, es adecuado para autocompletado y generación de borradores en editores locales.
-- Chat de baja latencia en escritorio: en una RTX 5090 alcanza 898 tokens/s con decodificación especulativa, lo que permite interfaces conversacionales con respuesta casi instantánea.
-- Procesamiento multilingüe en el borde: al soportar once idiomas, puede usarse para traducción y resumen en dispositivos sin acceso a APIs externas.
-- Integración en aplicaciones Swift y Kotlin: el SDK expone APIs nativas (`LLM.load`, `llm.stream`) que permiten incrustar el modelo en apps de Apple y Android con unas pocas líneas de código.
-- Evaluación comparativa de motores de inferencia: el repositorio incluye benchmarks frente a llama.cpp y MLX, útil para decidir el motor de despliegue en un dispositivo concreto.
+- Chat de baja latencia en móvil: integrar el modelo con `LLM.load(.ministral3_3B)` en una app iOS o Android para un asistente conversacional sin conexión, aprovechando 121 tokens/s en Apple Silicon y 39,5 tokens/s en un Mac mini M1.
+- Extracción de campos en formularios y correos: usar el modelo en modo JSON para convertir texto libre en estructuras (nombre, fecha, importe) en un pipeline local de administración documental, con 1,84 GB de huella en disco en la edición Silver.
+- Autocompletado y redacción en editores: insertar el modelo como backend local en un IDE o editor de texto para sugerencias de frases y resúmenes de párrafo sin depender de la nube.
+- Asistente de escritorio con privacidad: desplegar el modelo con la CLI `da run ministral-3-3b` en equipos de oficina con GPU integrada (AMD Radeon 780M a 64,5 tokens/s con Vulkan) para tareas de resumen y clasificación sin envío de datos externos.
+- Transcripción y clasificación de tickets: usarlo en backend Linux con CUDA para etiquetar y enrutar tickets de soporte en inglés, español o francés, gestionando el batching con el SDK.
+- Traducción y adaptación de textos breves: aprovechar la lista declarada de once idiomas para traducción de correos y fichas producto en aplicaciones móviles sin conexión.
+- Generación de código asistida en local: usar el modelo para completar fragmentos y explicar funciones en un entorno de desarrollo con tarjeta gráfica de consumo (RTX 5090 medido a 898 tokens/s).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican datos de velocidad de decodificación en tokens/s:
+Los datos publicados por el autor son de velocidad de decodificación, no de calidad (no hay MMLU, HumanEval ni GSM8K en la información disponible). Medición: 256 tokens generados tras cuatro prompts (código, matemáticas, JSON y prosa), decodificación voraz, sin token de parada, media de las medianas de cinco ejecuciones alternas (tres en Vulkan y MLX; nueve para llama.cpp en RTX 5090), con Desert Ant SDK 7.1.0.
 
-| Dispositivo | Desert Ant | llama.cpp | MLX |
+| Dispositivo | Desert Ant (tokens/s) | llama.cpp (tokens/s) | MLX (tokens/s) |
 |---|---:|---:|---:|
-| NVIDIA RTX 5090 (32GB, CUDA) | 898 | 448 | — |
-| Mac Studio M3 Ultra (96GB) | 266 | — | — |
-| MacBook Pro M4 Max (36GB) | 199 | — | — |
-| Mac mini M5 Pro (24GB) | 177 | — | — |
-| Mac mini M6 (32GB) | 121 | 70.9 | 69.9 |
-| AMD Radeon 780M (30GB, Vulkan) | 64.5 | 34.1 | — |
-| Mac mini M1 (16GB) | 39.5 | — | — |
+| NVIDIA RTX 5090 (32 GB, CUDA) | 898 | 448 | No disponible |
+| Mac Studio M3 Ultra (96 GB) | 266 | No disponible | No disponible |
+| MacBook Pro M4 Max (36 GB) | 199 | No disponible | No disponible |
+| Mac mini M5 Pro (24 GB) | 177 | No disponible | No disponible |
+| Mac mini M6 (32 GB) | 121 | 70,9 | 69,9 |
+| AMD Radeon 780M (30 GB, Vulkan) | 64,5 | 34,1 | No disponible |
+| Mac mini M1 (16 GB) | 39,5 | No disponible | No disponible |
 
-Medición: 256 tokens generados tras cuatro prompts (código, matemáticas, JSON y prosa, de 49-59 tokens cada uno), greedy, sin token de parada; media de las medianas de cinco ejecuciones alternas. Desert Ant usó la edición Silver (1,84 GB) con cabeza EAGLE-3 por defecto; sin drafting, Desert Ant decodificó a 677 tokens/s en RTX 5090 frente a 448 de llama.cpp Q4_K_M y 459 de UD-Q3_K_XL, y a 84,9 tokens/s en Mac mini M6.
+Nota del autor: la fila de RTX 5090 usa la edición Silver (v0.2.2, 1,84 GB) con el cabezal EAGLE-3 por defecto; sin decodificación especulativa el SDK alcanzó 677 tokens/s. Ni llama.cpp ni MLX disponen de modelo draft para Ministral 3 3B.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el modelo requiere 4 GB o más de memoria según la model card; los archivos pesan 1,84 GB (Silver) y 2,06 GB (Standard), más 117 MB de la cabeza EAGLE-3.
-- GPU recomendadas: NVIDIA RTX 5090 (898 tokens/s), Apple Silicon M3 Ultra, M4 Max, M5 Pro y M6 (121-266 tokens/s), AMD Radeon 780M con Vulkan (64,5 tokens/s).
-- Cabe en GPU de consumo: sí; funciona en Mac mini M1 de 16 GB (39,5 tokens/s) y en iGPU AMD Radeon 780M.
-- Opciones de despliegue: SDK Desert Ant (Swift, Kotlin, CLI `da run`), con backends Metal, CUDA, Vulkan y CPU. No se menciona soporte de vLLM, llama.cpp, Ollama o TGI para estos pesos `.antk`; llama.cpp y MLX aparecen solo como referencia comparativa con sus propias cuantizaciones del modelo base.
-- Latencia y throughput: 898 tokens/s en RTX 5090, 121 tokens/s en Mac mini M6, 39,5 tokens/s en Mac mini M1 (cifras de decodificación con EAGLE-3).
+- Memoria: el autor indica 4 GB o más de memoria en el dispositivo. Los pesos ocupan 1,84 GB (Silver) o 2,06 GB (Standard NL4), más el tokenizer y el estado del SDK.
+- GPU compatibles: Apple Silicon con Metal (M1 a M6, M3 Ultra, M4 Max, M5 Pro), NVIDIA con CUDA (medido en RTX 5090), GPUs con Vulkan (medido en AMD Radeon 780M) y CPU.
+- Cabe en GPU de consumo: sí; se han publicado cifras para equipos domésticos como Mac mini M1 (16 GB), Mac mini M6 (32 GB) y Radeon 780M integrada.
+- Opciones de despliegue: SDK Desert Ant (Swift/Kotlin/CLI), con ediciones Silver y Standard NL4; no se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI para este repositorio (llama.cpp y MLX aparecen solo como referencias de rendimiento).
+- Latencia y throughput: 39,5 a 266 tokens/s en dispositivos Apple, 64,5 tokens/s en Radeon 780M y 898 tokens/s en RTX 5090 (con EAGLE-3) según las mediciones citadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ministral 3 3B (Desert Ant) | 3B | No disponible | Apache-2.0 | `.antk` | Hugging Face, SDK Desert Ant |
-| Ministral-3-3B-Instruct-2512-BF16 (Mistral AI) | 3B | No disponible | Apache-2.0 | BF16 (safetensors) | Hugging Face |
-| Ministral 3 3B en llama.cpp (Q4_K_M) | 3B | No disponible | Apache-2.0 | GGUF | Referencia en benchmarks |
-| Ministral 3 3B en MLX | 3B | No disponible | Apache-2.0 | MLX | Referencia en benchmarks |
+| deserts-ant-labs/ministral3-3b (este) | 3B | No disponible | 898 tok/s en RTX 5090; 121 tok/s en Mac mini M6 (datos del autor) | Apache-2.0 | Hugging Face, SDK Desert Ant, Beta |
+| mistralai/Ministral-3-3B-Instruct-2512-BF16 (upstream) | 3B | No disponible | No disponible en la información | Apache-2.0 (según el repo) | Hugging Face, BF16 |
+| Qwen2.5-3B-Instruct (referencia de la misma categoría) | 3B | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Llama 3.2 3B Instruct (referencia de la misma categoría) | 3B | No disponible | No disponible | Licencia comunitaria de Meta | Hugging Face |
 
-La comparación se limita al mismo modelo base en distintos formatos y motores, ya que la información proporcionada no incluye otros modelos de 3B de la competencia. En velocidad, Desert Ant supera a llama.cpp y MLX en los dispositivos medidos (898 frente a 448 tokens/s en RTX 5090; 121 frente a 70,9 y 69,9 en Mac mini M6).
+Los dos últimos se incluyen como referencias de tamaño (3B) del ecosistema; no hay en la información disponible datos de contexto, benchmarks ni licencia verificada para esta comparativa. No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Estado beta: la model card marca el paquete como "Beta", por lo que puede haber cambios en pesos y APIs.
-- Sin benchmarks de calidad: no hay datos publicados de MMLU, HumanEval ni GSM8K en la información disponible, lo que impide evaluar su rendimiento frente a otros modelos de 3B.
-- Contexto no especificado: la longitud de contexto no aparece en la documentación proporcionada; debe consultarse la model card del modelo base de Mistral AI.
-- Riesgo de alucinación: al ser un modelo de 3B parámetros, es esperable una tasa de alucinación mayor que en modelos de mayor tamaño; no se han publicado evaluaciones al respecto.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- Licencia: Apache-2.0 permite uso comercial, pero el formato `.antk` y el SDK Desert Ant son propietarios; el despliegue fuera del SDK requiere convertir los pesos del modelo base.
-- Idiomas: aunque se declaran once idiomas, no se especifica el nivel de calidad por idioma; el árabe, coreano y japonés podrían tener un rendimiento inferior al inglés.
-- Dependencia del SDK: los pesos `.antk` solo son utilizables con el SDK Desert Ant; no hay soporte documentado para vLLM, Ollama o TGI con este formato.
+- Estado Beta: el propio autor marca la release como Beta; no hay garantía de estabilidad de API ni de pesos.
+- Sin datos de calidad: no se publican resultados de MMLU, HumanEval, GSM8K ni evaluaciones multilingües, por lo que el rendimiento en tareas concretas no está verificado.
+- Riesgo de alucinación: un modelo de 3B en cuantización de 3-4 bits tiene mayor probabilidad de errores factuales y de formato que modelos mayores; conviene validar salidas estructuradas.
+- Cuantización agresiva: Silver usa 3 bits en capas interiores, lo que puede degradar tareas sensibles (matemáticas, código complejo) aunque acelere la decodificación.
+- Formato propietario `.antk`: los pesos solo se cargan con el SDK Desert Ant; no son directamente consumibles por llama.cpp, vLLM u Ollama.
+- Longitud de contexto no documentada: no se debe asumir una ventana concreta sin consultar la ficha del modelo base.
+- Idiomas: la lista de once idiomas procede de los tags del autor; no se documenta calidad por idioma.
+- Licencia: Apache-2.0 en este repositorio y en el modelo base según la model card; verificar siempre los términos del checkpoint upstream antes de uso comercial.
+- Sesgos: no hay evaluación de sesgos en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/desert-ant-labs/ministral3-3b
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
+- Repositorio en Hugging Face: https://huggingface.co/desert-ant-labs/ministral3-3b
 - Pesos v0.2.2: https://huggingface.co/desert-ant-labs/ministral3-3b/tree/v0.2.2
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
+- SDK core: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Documentación del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/llm.md
 - CLI: https://github.com/Desert-Ant-Labs/desert-ant-cli
-- Guía del LLM: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/llm.md
-- Instalador: https://desertant.com/install.sh
+- Instalador: https://desertant.com/install.sh y https://desertant.com/install.ps1

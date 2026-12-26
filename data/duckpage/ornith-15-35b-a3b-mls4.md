@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B MLS4 es una conversión de precisión del modelo multimodal Ornith-1.5-35B-A3B (desarrollado por ornith-ai) al formato MLS4 propietario del motor de inferencia Malleus, obra del usuario duckpage. El modelo original es un transformer de mezcla de expertos (MoE) con 35 000 millones de parámetros totales, de los cuales unos 3000 millones están activos por token, 256 expertos y una ventana de contexto nativa de 262 144 tokens. Procesa texto e imágenes (pipeline image-text-to-text).
+Ornith-15-35B-A3B MLS4 es una conversion de cuantizacion del modelo multimodal ornith-ai/Ornith-1.5-35B-A3B, realizada por el autor duckpage para el motor de inferencia Malleus, orientado a APU AMD RDNA 3.5 (gfx1150 y gfx1151). El modelo original maneja texto e imagenes, tiene 35B parametros de los cuales unos 3B estan activos, 256 expertos y una ventana de contexto nativa de 262 144 tokens.
 
-La relevancia de esta ficha no reside en el modelo base, sino en el artefacto de cuantización: un único conjunto de pesos en 4 bits (W4A8, grupo de 128, rotación de Hadamard aleatorizada y calibración GPTQ) almacenado en un contenedor GGUF v3 con extensión `.malleus`, pensado para APUs AMD RDNA 3.5 (gfx1150/gfx1151). El objetivo declarado por el autor es maximizar la velocidad de prefill de prompts largos en una sola APU, evitando mantener una segunda copia de pesos de mayor precisión en el dispositivo.
+La conversion a MLS4 almacena los pesos en 4 bits con tamano de grupo 128, rotacion Hadamard aleatoria y calibracion GPTQ, dentro de un contenedor GGUF v3 con extension `.malleus`. La innovacion principal es que una unica copia de pesos de 4 bits (20,3 GB en disco) sirve tanto para decodificacion como para prefill, sin una segunda copia mas ancha en el dispositivo.
 
-Las cifras medidas en una Radeon 890M (gfx1150) son notables para el hardware: 968,5 tok/s de prefill en sesión nueva y 196,1 tok/s a 131 072 tokens de contexto, frente a 467,6 y 69,4 tok/s de llama.cpp con Q4_K_M y flash attention; es decir, 2,07x al inicio y 2,83x a 128K. La decodificación se mantiene en 29,08 tok/s (llama.cpp: 28,30), con unas 35 tok/s en contextos cortos al activar la cabeza MTP para decodificación especulativa.
+Segun las mediciones del autor en gfx1150 (Radeon 890M), el prefill alcanza 968,5 tok/s en sesion nueva y 196,1 tok/s a 131 072 tokens de contexto, frente a 467,6 y 69,4 tok/s de llama.cpp Q4_K_M con flash attention. La decodificacion ronda 29,08 tok/s, y con la cabeza MTP para decodificacion especulativa llega a unos 35 tok/s en contexto corto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), 256 expertos; cabeza MTP (`nextn`) para decodificacion especulativa |
-| Parametros totales | 35 000 millones (35B) |
-| Parametros activos | ~3000 millones (~3B) |
-| Longitud de contexto | 262 144 tokens nativos |
-| Tipos de cuantizacion | MLS4: 4 bits, grupo de 128, rotacion de Hadamard aleatorizada, calibracion GPTQ, esquema W4A8; contenedor GGUF v3 (`.malleus`) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), 256 expertos, con cabeza MTP (capa `nextn`) |
+| Parametros totales | 35B |
+| Parametros activos | ~3B |
+| Longitud de contexto | 262 144 tokens |
+| Tipos de cuantizacion | MLS4: pesos de 4 bits, tamano de grupo 128, rotacion Hadamard aleatoria y calibracion GPTQ (W4A8) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (la del modelo original; el motor Malleus es Apache-2.0) |
-| Formato de pesos | `.malleus` (GGUF v3); 20,3 GB en disco, 18,9 GiB en dispositivo |
+| Licencia | MIT (heredada del modelo original) |
+| Formato de pesos | GGUF v3 en contenedor `.malleus` (formato MLS4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 256 expertos y enrutamiento disperso: 35B parámetros totales con ~3B activos por token, lo que reduce el coste computacional por token a costa de un mayor footprint de pesos. Incorpora una cabeza de predicción multi-token (MTP, una capa `nextn`) incluida en el checkpoint, que el motor Malleus emplea para decodificación especulativa; la exactitud de esa decodificación se verifica con la comprobación `malleus spec-exact` del motor. El contexto nativo es de 262 144 tokens.
+El modelo base es un MoE multimodal (pipeline image-text-to-text) con 35B parametros totales y aproximadamente 3B activos por token a traves de 256 expertos. La ventana de contexto nativa es de 262 144 tokens. El checkpoint incluye una capa `nextn` (cabeza MTP) que se emplea para decodificacion especulativa dentro del motor Malleus.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La conversión MLS4 no modifica la arquitectura ni los datos de entrenamiento: solo cambia el formato de almacenamiento y la precisión de los pesos, aplicando una rotación de Hadamard aleatorizada seguida de calibración GPTQ para minimizar el error de cuantización a 4 bits. El autor valida la calidad comparando contra el checkpoint bf16 mediante `malleus golden`, con tensores de referencia publicados en el dataset `duckpage/malleus-golden`, lo que permite ejecutar la validación sin descargar los ~70 GB de pesos bf16.
+La version publicada no es un modelo entrenado desde cero: es una conversion de formato y precision desde ornith-ai/Ornith-1.5-35B-A3B. La cuantizacion MLS4 aplica pesos de 4 bits con grupo de 128, rotacion Hadamard aleatoria y calibracion GPTQ, y la misma copia de pesos se usa en prefill y decode. El autor no detalla datos de entrenamiento originales (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto muy largo (hasta 262 144 tokens).
-- Procesamiento de imágenes junto con texto (pipeline image-text-to-text): descripción, extracción de información y respuesta a preguntas sobre imágenes.
-- Decodificación especulativa mediante la cabeza MTP integrada, con verificación de exactitud en el motor.
-- Prefill de prompts largos optimizado para APUs AMD RDNA 3.5 (gfx1150/gfx1151).
-- Capacidades de código, matemáticas y tool calling: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible.
+- Generacion de texto multiturno con contexto nativo de 262 144 tokens.
+- Procesamiento multimodal imagen-texto segun el pipeline declarado por el autor.
+- Razonamiento multi-paso y conversaciones largas, con foco del motor en el prefill de prompts extensos.
+- Decodificacion especulativa mediante la cabeza MTP incluida en el checkpoint.
+- Inferencia cuantizada en 4 bits con calidad verificada frente al checkpoint bf16 mediante `malleus golden`.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes: no disponible en la informacion.
+- Idiomas soportados: no disponible en la informacion.
 
 ## Casos de uso
 
-- Análisis de documentos extensos en local: con 262 144 tokens de contexto, el modelo puede ingerir informes, expedientes o bases de código completas en una sola pasada; el prefill medido (196,1 tok/s a 131K) permite procesar un prompt de 110 000 tokens en unos 4,5 minutos en una Radeon 890M.
-- Asistentes sobre imágenes en estaciones de trabajo sin GPU dedicada: al ejecutarse en APUs RDNA 3.5 con 96 GB de GTT, permite desplegar un modelo multimodal de 35B en equipos de escritorio o mini-PC con memoria unificada.
-- Procesamiento por lotes de corpus largos en el borde: la velocidad de prefill 2,83x superior a llama.cpp a 128K reduce el tiempo de clasificación, resumen o extracción sobre lotes de documentos largos.
-- Prototipado e investigación de cuantización: el formato MLS4 (W4A8, Hadamard + GPTQ) y las herramientas `malleus golden` y `malleus spec-exact` sirven para estudiar el impacto de la cuantización 4-bit en calidad y latencia.
-- Servicio de inferencia local con contexto largo: `malleus serve --ctx 262144 --prefill-chunk 8192` levanta un endpoint con 28,7 GiB de memoria viva a contexto completo, adecuado para entornos con requisitos de privacidad de datos.
-- Evaluación de decodificación especulativa: la cabeza MTP integrada permite medir el beneficio de la decodificación especulativa (~35 tok/s en contexto corto frente a 29,08 tok/s sin ella) en hardware de consumo.
+- Procesamiento de documentos largos: prompts de 110 000 tokens se procesan en unos 4,5 minutos en gfx1150 segun las mediciones del autor, gracias a la ventana de 262 144 tokens y al prefill optimizado.
+- Analisis de imagenes con texto asociado: el pipeline image-text-to-text permite consultar imagenes dentro de conversaciones largas.
+- Asistentes con historial extenso: la ventana de 262 144 tokens permite mantener conversaciones de cientos de miles de tokens sin truncar.
+- Despliegue en estaciones de trabajo con APU AMD RDNA 3.5: el formato MLS4 cabe en 28,7 GiB activos con 96 GB GTT, lo que permite ejecutar el modelo en hardware integrado sin GPU dedicada.
+- Aplicaciones con presupuesto de memoria estricto: una sola copia de pesos de 4 bits evita duplicar el modelo en el dispositivo para prefill y decode.
+- Pipelines de generacion con baja latencia de decodificacion: unos 35 tok/s en contexto corto con la cabeza MTP frente a 29,08 tok/s sin ella.
+- Evaluacion comparativa de cuantizacion: la conversion sirve como referencia reproducible para medir calidad MLS4 frente a bf16 usando los tensores golden publicados.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en gfx1150 (Radeon 890M) frente a llama.cpp Q4_K_M con flash attention:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. Los unicos datos numericos son mediciones de rendimiento del motor Malleus en gfx1150 (Radeon 890M) frente a llama.cpp Q4_K_M con flash attention:
 
-| Metrica | MLS4 (Malleus) | llama.cpp Q4_K_M | Mejora |
+| Metrica | Malleus MLS4 | llama.cpp Q4_K_M + FA | Mejora |
 |---|---|---|---|
-| Prefill, sesion nueva (tok/s) | 968,5 | 467,6 | 2,07x |
-| Prefill a 131 072 tokens (tok/s) | 196,1 | 69,4 | 2,83x |
-| Tiempo para prompt de 110 000 tokens | ~4,5 min | ~12,7 min | 2,8x |
-| Decode (tok/s) | 29,08 | 28,30 | ~1,03x |
-| Decode con MTP, contexto corto (tok/s) | ~35 | no disponible | ~20 % mas |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Prefill en sesion nueva | 968,5 tok/s | 467,6 tok/s | 2,07x |
+| Prefill a 131 072 tokens | 196,1 tok/s | 69,4 tok/s | 2,83x |
+| Decodificacion | 29,08 tok/s | 28,30 tok/s | ~1,0x |
+| Decodificacion con MTP (contexto corto) | ~35 tok/s | no disponible | ~20 % mas |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 18,9 GiB de pesos en dispositivo, 5,6 GiB de estado de sesión y 5,3 GiB de working set a 262 144 tokens; 28,7 GiB vivos sobre 96 GB de GTT.
-- GPU objetivo: APUs AMD RDNA 3.5, concretamente gfx1150 (Radeon 890M) y gfx1151. No se indica soporte para GPUs discretas NVIDIA o AMD.
-- GPU de consumo: el modelo está diseñado para APUs con memoria unificada grande (96 GB de GTT); no cabe en GPUs de consumo con 24 GB o menos por el footprint de pesos y estado.
-- Despliegue: motor Malleus, con imagen de contenedor (`podman build -f .../deploy/Containerfile --target runtime`) y comando `malleus serve --model ... --ctx 262144 --prefill-chunk 8192`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI con este formato.
-- Latencia y throughput: prefill de 968,5 tok/s en sesión nueva y 196,1 tok/s a 131K; decode de 29,08 tok/s (~35 tok/s con MTP en contexto corto). El autor señala que `MALLEUS_PREFILL_CHUNK=8192` es determinante: con 2048 el MoE agrupado relee los pesos de cada experto una vez por tile.
+- VRAM/dispositivo: 18,9 GiB de pesos, 5,6 GiB de estado de sesion y 5,3 GiB de working set a 262 144 tokens, es decir, 28,7 GiB activos sobre un GTT de 96 GB.
+- GPU objetivo: APUs AMD RDNA 3.5 gfx1150 (Radeon 890M) y gfx1151. Otras GPU no estan soportadas segun la informacion.
+- Cabe en GPU de consumo especifica: si, en APUs integradas RDNA 3.5 con 96 GB de GTT.
+- Opciones de despliegue: motor Malleus (`malleus serve --model ... --ctx 262144 --prefill-chunk 8192`), con imagen de contenedor via Podman (`deploy/Containerfile`). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Ajuste clave: `MALLEUS_PREFILL_CHUNK=8192` multiplica por dos el rendimiento de prefill frente a 2048, segun el autor.
+- Throughput: 968,5 tok/s de prefill en sesion nueva y 196,1 tok/s a 131 072 tokens; 29,08 tok/s de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B MLS4 (esta ficha) | 35B totales / ~3B activos | 262 144 | MLS4 (4 bits, W4A8) | MIT | APUs AMD RDNA 3.5 |
-| Ornith-1.5-35B-A3B (original) | 35B totales / ~3B activos | 262 144 | bf16 (~70 GB) | MIT | GPU con memoria suficiente |
-| Ornith-1.5-35B-A3B Q4_K_M (llama.cpp) | 35B totales / ~3B activos | 262 144 (depende de config.) | GGUF Q4_K_M | MIT | CPU/GPU con llama.cpp |
-
-La comparativa se limita al mismo modelo base en distintos formatos, ya que la información proporcionada no incluye otros modelos de la misma categoría. No hay datos de benchmarks de calidad que permitan comparar con alternativas de otros desarrolladores.
+| Ornith-15-35B-A3B MLS4 (este) | 35B (3B activos) | 262 144 | MIT | HF (20,3 GB) | Formato `.malleus`, motor Malleus, APU AMD RDNA 3.5 |
+| ornith-ai/Ornith-1.5-35B-A3B | 35B (3B activos) | 262 144 | MIT | HF | Modelo original en bf16, ~70 GB |
+| Otras alternativas MoE con cuantizacion 4 bits | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El artefacto está atado al motor Malleus y al hardware AMD RDNA 3.5 (gfx1150/gfx1151); no es un GGUF estándar utilizable en llama.cpp, Ollama o vLLM.
-- La cuantización a 4 bits introduce pérdida de precisión respecto al checkpoint bf16; el autor la valida con `malleus golden`, pero no se publican métricas de degradación en benchmarks estándar.
-- El rendimiento medido corresponde a una única APU (Radeon 890M); no hay datos para otros modelos de APU ni para GPUs discretas.
-- El rendimiento depende críticamente de `MALLEUS_PREFILL_CHUNK`: con valores bajos (2048), el MoE agrupado relee los pesos de cada experto por tile y el throughput cae.
-- Riesgo de alucinación, sesgos e idiomas soportados: no disponibles en la información proporcionada.
-- La licencia MIT del modelo original se mantiene, pero conviene verificar los términos del modelo base y del motor (Apache-2.0) antes de un despliegue comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-16; se trata de un artefacto reciente y sin validación comunitaria.
+- Sesgos conocidos: no disponibles en la informacion.
+- Riesgo de alucinacion: no evaluado en la informacion; la calidad de la cuantizacion MLS4 solo se valida frente al checkpoint bf16 con `malleus golden`.
+- Limitaciones de idioma: no available la lista de idiomas soportados.
+- Licencia: MIT heredada del modelo original; la conversion no cambia la licencia ni los derechos de autor. El codigo del motor Malleus es Apache-2.0.
+- Portabilidad: el formato `.malleus` y el motor Malleus solo cubren APUs AMD RDNA 3.5 (gfx1150/gfx1151); no hay soporte para vLLM, llama.cpp ni otros motores.
+- Despliegue en 262 144 tokens requiere 96 GB de GTT y deja 28,7 GiB activos, lo que limita el hardware objetivo.
+- El prefill optimizado depende de un valor de chunk de 8192; con 2048 se produce relectura de los expertos por tile.
+- El modelo es una conversacion de formato y precision: cualquier limitacion del modelo original se hereda.
+- El numero de descargas y likes es 0 y la fecha de creacion es reciente (16-11-2026), sin adopcion publica documentada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/duckpage/ornith-15-35b-a3b-mls4
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Motor Malleus: https://github.com/duckpage/malleus
-- Curvas, método y caveats: https://github.com/duckpage/malleus/blob/main/MODELS.md
-- Tensores de referencia para validación: https://huggingface.co/datasets/duckpage/malleus-golden
+- Repositorio Malleus: https://github.com/duckpage/malleus
+- Mediciones y metodo (MODELS.md): https://github.com/duckpage/malleus/blob/main/MODELS.md
 - Containerfile de despliegue: https://raw.githubusercontent.com/duckpage/malleus/main/deploy/Containerfile
+- Tensores golden para validacion de calidad: https://huggingface.co/datasets/duckpage/malleus-golden

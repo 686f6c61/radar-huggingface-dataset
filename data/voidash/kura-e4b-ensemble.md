@@ -2,86 +2,86 @@
 
 ## Resumen
 
-`voidash/kura-e4b-ensemble` es un modelo publicado por el usuario voidash en Hugging Face que combina, segun los metadatos del repositorio, dos modelos base de Google: `google/gemma-4-E4B-it` y `google/functiongemma-270m-it`. La ficha del repositorio lo etiqueta como un ensemble orientado a agentes de voz y telefonia (`voice-agent`, `telephony`), con soporte de tool calling y decodificacion con prefetch preventivo (`preemptive-prefetch`). El repositorio ocupa 15,1 GB y distribuye pesos en safetensors y GGUF.
+Kura E4B Ensemble es un modelo conversacional para agentes de voz y telefonía desarrollado por el usuario voidash, construido como un ensamblado de dos modelos base: google/gemma-4-E4B-it y google/functiongemma-270m-it. Su propósito es servir de motor en aplicaciones de voz sobre telefonía, con énfasis en la llamada a funciones (tool calling) y la conversación multi-turno en inglés y nepalí.
 
-El modelo esta pensado para escenarios conversacionales de baja latencia en los que se necesita invocar herramientas (function calling) dentro de un flujo de voz o telefonia, con soporte de ingles y nepalí. La relevancia actual radica en la combinacion de un modelo de proposito general de tamano medio (familia E4B) con un modelo pequeno especializado en function calling (270M), lo que permite separar la generacion de respuestas de la seleccion de herramientas.
+El modelo se distribuye en formato safetensors y GGUF, lo que permite tanto su despliegue con motores de inferencia estándar como su ejecución en llama.cpp, orientado a entornos con recursos limitados. Por su combinación de modelos y el enfoque en telefonía y agentes de voz, resulta relevante para desarrolladores que necesitan un asistente conversacional controlado por herramientas en despliegues de baja latencia.
 
-No obstante, la informacion disponible es muy limitada: el repositorio tiene cero descargas y cero likes, el acceso esta restringido (gated), no se publica pipeline ni resultados de benchmarks, y el alcance del recuento de parametros figura como no verificado. Todos los datos que no aparecen en los metadatos se marcan como no disponibles.
+La ficha se basa únicamente en la información de la página de Hugging Face; los detalles de arquitectura interna, entrenamiento y rendimiento no están disponibles públicamente. El repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face para su acceso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `gemma4`; ensemble de `gemma-4-E4B-it` y `functiongemma-270m-it`) |
-| Parametros totales | no disponible (recuento sin verificar; no inferir del tamano de pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos GGUF, pero no se detallan los niveles) |
-| Idiomas soportados | ingles (en), nepalí (ne) |
-| Licencia | apache-2.0 |
+| Arquitectura | Ensamblado (ensemble) de google/gemma-4-E4B-it y google/functiongemma-270m-it; detalles internos no disponibles |
+| Parámetros totales | No disponible (el recuento no está verificado; no se infiere del tamaño del repo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el repo incluye GGUF y safetensors) |
+| Idiomas soportados | Inglés (en), nepalí (ne) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
+| Pipeline | No disponible |
+| Tamaño del repo | 15,1 GB |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos indican que el modelo es un ensemble construido sobre `google/gemma-4-E4B-it` y `google/functiongemma-270m-it`, ambos de Google. La etiqueta `gemma4` sugiere que el componente principal pertenece a la familia Gemma 4, y `functiongemma` identifica al componente especializado en llamadas a funciones. No se especifica en la informacion disponible como se combinan ambos modelos (enrutado, cascada, votacion o concatenacion), ni la arquitectura interna de cada componente (tipo de atencion, uso de MoE, atencion lineal, etc.).
+El modelo es un ensamblado que combina dos checkpoints: google/gemma-4-E4B-it, de la familia Gemma 4, y google/functiongemma-270m-it, una variante especializada en llamadas a funciones de 270 millones de parámetros. La información disponible no detalla cómo se combinan las salidas de ambos modelos ni la estrategia de enrutamiento, fusión o selección entre ellos.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste supervisado. La unica innovacion tecnica mencionada explicitamente en las etiquetas es `preemptive-prefetch`, asociada a la inferencia con llama.cpp, que sugiere una tecnica de precarga de pesos o de contexto para reducir latencia en entornos de telefonia. No hay informacion sobre decodificacion especulativa ni sobre el proceso de destilacion o ajuste del ensemble.
+Tampoco se publican datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste como RLHF o DPO. Los tags del repositorio mencionan "preemptive-prefetch", un mecanismo asociado a la latencia de carga o precarga en llama.cpp, aunque su implementación concreta no está documentada en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y nepalí.
-- Tool calling / function calling, reforzado por el componente `functiongemma-270m-it`.
-- Orientacion a agentes de voz y telefonia, segun las etiquetas del repositorio.
-- Soporte de despliegue mediante llama.cpp (etiqueta `llama-cpp`) y pesos GGUF.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Razonamiento multi-paso y capacidades de agente: no disponible (no se documenta explicitamente).
-- Vision, audio o modo de razonamiento extendido: no disponible.
+- Generación de texto conversacional en inglés y nepalí.
+- Tool calling y function calling, derivado del modelo base FunctionGemma especializado en esta tarea.
+- Orientación a agentes de voz y escenarios telefónicos (tags "voice-agent" y "telephony").
+- Conversación multi-turno (tag "conversational").
+- Compatibilidad con endpoints (tag "endpoints_compatible") y con llama.cpp.
+- No se documentan capacidades de visión, audio nativo, razonamiento extendido ni modo de pensamiento en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente telefonica automatizada: el modelo puede gestionar conversaciones de voz multi-turno e invocar funciones para consultar estado de pedidos, agendas o saldos, aprovechando el componente especializado en function calling y la tecnica de prefetch para reducir latencia en llamadas.
-- Enrutado de intenciones en centralitas virtuales: el componente `functiongemma-270m-it` puede clasificar la peticion del usuario y decidir que herramienta o departamento debe atenderla antes de pasar la llamada al modelo principal.
-- Asistentes de voz para mercados de Nepal: el soporte de nepalí permite desplegar agentes conversacionales en nepalí con invocacion de herramientas para servicios locales (pagos, reservas, informacion de transporte).
-- Integracion en pipelines de agentes con llama.cpp: los pesos GGUF permiten ejecutar el modelo en entornos con recursos limitados, como servidores de telefonia o dispositivos edge, usando llama.cpp como motor de inferencia.
-- Prototipado de agentes con tool calling: util para equipos que quieran experimentar con un ensemble que separa la generacion de lenguaje de la seleccion de herramientas, sin necesidad de entrenar un modelo propio.
-- Sistemas de respuesta interactiva de voz (IVR) con contexto: el ensemble puede mantener el hilo de la conversacion e invocar APIs internas para resolver tareas administrativas durante la llamada.
-- Evaluacion comparativa de ensembles: como referencia para investigadores que estudien la combinacion de modelos grandes y pequenos especializados en function calling.
+- Atención telefónica automatizada: el modelo actúa como motor de agente de voz para gestionar llamadas entrantes de forma conversacional, apoyándose en tool calling para consultar sistemas externos.
+- Enrutamiento de llamadas y recogida de datos: uso del function calling para extraer entidades (nombre, motivo de la llamada, número de pedido) y disparar acciones en un sistema de gestión.
+- Asistentes de voz para mercados de habla nepalí: es uno de los pocos modelos disponibles con soporte declarado de nepalí, útil para aplicaciones locales de atención al cliente o información pública.
+- Agente de confirmación de reservas: el modelo puede gestionar diálogos cortos de confirmación, cancelación o reprogramación invocando funciones de calendario.
+- Despliegue en entornos de recursos limitados: la disponibilidad de GGUF permite ejecutarlo con llama.cpp en servidores modestos o dispositivos edge para tareas de voz de bajo tráfico.
+- Integración en pipelines de CI/CD o servicios REST: el tag "endpoints_compatible" sugiere posibilidad de exponerlo mediante una API compatible con endpoints de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (15,1 GB) incluye pesos en safetensors y GGUF, pero no permite inferir de forma fiable la VRAM necesaria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: llama.cpp (etiqueta `llama-cpp`), pesos GGUF y compatibilidad con endpoints. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: no disponible. La etiqueta `preemptive-prefetch` sugiere optimizacion de latencia, pero no se aportan cifras.
+- VRAM estimada: no disponible; el tamaño del repo es de 15,1 GB y el recuento de parámetros no está verificado, por lo que no se puede calcular con fiabilidad.
+- GPU recomendadas: no disponibles.
+- Viabilidad en GPU de consumo: no determinable con los datos proporcionados; los formatos GGUF incluidos facilitan su uso con llama.cpp en memoria de sistema, pero no hay cifras de rendimiento publicadas.
+- Opciones de despliegue: llama.cpp (por los pesos GGUF y el tag correspondiente) y motores compatibles con safetensors; vLLM, Ollama o TGI no están confirmados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| voidash/kura-e4b-ensemble | no disponible | no disponible | apache-2.0 | Gated en Hugging Face |
-| google/gemma-4-E4B-it | no disponible | no disponible | no disponible | Modelo base de Google |
-| google/functiongemma-270m-it | no disponible | no disponible | no disponible | Modelo base de Google |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| voidash/kura-e4b-ensemble | No disponible | No disponible | Ensamblado voz/telefonía, tool calling, en/ne | Apache-2.0 | Gated en Hugging Face |
+| google/gemma-4-E4B-it | No disponible en esta ficha | No disponible | Modelo base general de Gemma 4 | Datos no disponibles aquí | Hugging Face |
+| google/functiongemma-270m-it | 270 M | No disponible | Tool calling / function calling | Datos no disponibles aquí | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos base en la informacion proporcionada, por lo que la comparativa se limita a los metadatos del repositorio.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Recuento de parametros sin verificar: no se debe inferir el tamano real ni la VRAM a partir del tamano del repositorio.
-- Cobertura linguistica limitada a ingles y nepalí; no se documenta soporte de castellano.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas de tool calling, voz o generacion.
-- Sin documentacion sobre sesgos, riesgo de alucinacion o comportamiento en produccion.
-- Repositorio sin descargas ni likes: no hay senales de validacion por parte de la comunidad.
-- La licencia apache-2.0 aplica al repositorio, pero no se detallan las condiciones de los modelos base de Google, que pueden imponer restricciones adicionales.
-- No se especifica el mecanismo de combinacion del ensemble, lo que dificulta predecir su comportamiento fuera de los casos documentados.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que debe revisarse antes de usarlo en producción.
+- Sin datos de benchmarks ni de entrenamiento: no es posible verificar la calidad del ensamblado frente a sus modelos base.
+- Cobertura lingüística limitada: solo inglés y nepalí; no se declara soporte de castellano.
+- Riesgo de alucinación no evaluado: al no haber documentación sobre fases de alineamiento, no se puede estimar su comportamiento en tool calling erróneo o invocaciones incorrectas.
+- Ensamblado sin documentación: el mecanismo de combinación de los dos modelos es desconocido, lo que dificulta anticipar latencia, coste de cómputo y comportamiento en producción.
+- Popularidad muy baja (2 descargas, 0 likes en el momento de la consulta): ecosistema y soporte comunitario inexistentes.
+- Licencia Apache-2.0 permisiva, pero las licencias de los modelos base deben verificarse por separado antes de su uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/voidash/kura-e4b-ensemble
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Modelo base: https://huggingface.co/google/functiongemma-270m-it
+- Modelo base 1: https://huggingface.co/google/gemma-4-E4B-it
+- Modelo base 2: https://huggingface.co/google/functiongemma-270m-it

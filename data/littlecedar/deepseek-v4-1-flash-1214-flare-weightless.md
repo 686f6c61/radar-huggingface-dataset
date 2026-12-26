@@ -2,81 +2,88 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-FLARE-Weightless es un ajuste fino (finetune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario littlecedar en Hugging Face. Los tags del repositorio indican que se trata de una variante orientada a técnicas de "FLARE", "helios", "gb10", "sm121" y "glp-steering", lo que sugiere un trabajo de investigación o experimental sobre el modelo base más que un lanzamiento de producción. El repositorio tiene un tamaño de 516,9 GB y se distribuye en formato safetensors con cuantización de 8 bits.
+DeepSeek-V4.1-Flash-1214-FLARE-Weightless es un fine-tune del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario littlecedar en Hugging Face el 17 de diciembre de 2026 y actualizado el 26 de diciembre de 2026. Se distribuye como una adaptacion orientada a un entorno concreto: los tags indican FLARE, Helios, GB10, SM121 y GLP steering, lo que sugiere un ajuste pensado para hardware Blackwell (SM121) y para tecnicas de steering por capas (GLP) en lugar de un entrenamiento generalista.
 
-El modelo está marcado como de acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de la descarga. La licencia declarada es MIT. No se dispone de información pública sobre el pipeline, los idiomas soportados ni resultados de benchmarks en la ficha proporcionada.
+El repositorio pesa 522,7 GB y contiene pesos en formato safetensors con cuantizacion de 8 bits, lo que lo situa como un modelo de gran tamano con distribucion cuantizada para inferencia. La licencia declarada es MIT, aunque el acceso al repositorio esta restringido (gated) y exige aceptar las condiciones en Hugging Face antes de descargar. El ID del modelo incluye el sufijo "Weightless", sin que la informacion disponible explique su significado tecnico.
 
-Su relevancia es limitada y de carácter experimental: el repositorio no registra descargas ni "likes", y la información disponible no permite verificar capacidades concretas más allá de lo que indican los tags y el modelo base referenciado.
+La relevancia de esta ficha es limitada: el modelo no registra descargas, tiene 2 likes y carece de model card publica con detalles de arquitectura, datos de entrenamiento o benchmarks. Es un artefacto experimental de nicho util para quien ya trabaje con el checkpoint base DeepSeek-V4.1-Flash-1214 y quiera evaluar la variante FLARE/GLP steering en hardware SM121.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214) |
-| Parámetros totales | no disponible (el recuento de parámetros del repo no está verificado) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (fine-tune del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8-bit (según tag del repositorio) |
+| Tipos de cuantizacion | 8-bit (tag declarado); no se detalla el esquema concreto (int8, fp8, etc.) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 522,7 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo en la ficha proporcionada. El repositorio se presenta como un finetune del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, y los tags "flare", "helios", "gb10", "sm121" y "glp-steering" apuntan a técnicas de ajuste o intervención sobre el modelo base (posiblemente relacionadas con steering o modificación de capas), pero no hay documentación que describa el procedimiento de entrenamiento, el volumen de datos utilizados ni si hubo etapas de RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1214 en los datos disponibles, ni sobre si emplea un transformer denso, una mezcla de expertos (MoE) o una arquitectura hibrida. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO u otras tecnicas de alineacion.
 
-Tampoco se detalla la composición del dataset de entrenamiento ni innovaciones técnicas específicas más allá de las sugeridas por los tags. El tamaño del repositorio (516,9 GB) es coherente con pesos en 8 bits de un modelo de gran escala, pero no permite inferir de forma fiable el número de parámetros.
+Los tags del repositorio apuntan a una intervencion tecnica especifica sobre el checkpoint base: FLARE, Helios, GB10, SM121 y GLP steering. SM121 corresponde a la generacion arquitectonica Blackwell de NVIDIA y GB10 a un chip de esa misma plataforma, por lo que la variante parece orientada a ejecucion en ese tipo de acelerador. GLP steering hace referencia a tecnicas de control de activaciones por capas, y "Weightless" no aparece explicado. Sin model card, no es posible confirmar si el fine-tune modifica pesos completos o solo algunas capas, ni cuantos pasos o tokens se emplearon en el ajuste.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable por herencia del modelo base, aunque no verificada en la información disponible.
-- Razonamiento y código: no disponible de forma explícita; depende del modelo base.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto: heredadas del modelo base DeepSeek-V4.1-Flash-1214, sin documentacion especifica de la variante.
+- Razonamiento y codigo: presumiblemente disponibles por herencia del base, pero no verificados en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas aparece vacio).
+- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponible.
+- Control fino de comportamiento mediante GLP steering: es el rasgo distintivo que sugiere el nombre, pero no hay documentacion que describa que comportamientos se pueden modular ni con que parametros.
 
 ## Casos de uso
 
-- Evaluación experimental de técnicas de steering: el modelo puede utilizarse en entornos de investigación para comparar el comportamiento del finetune frente al modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, dado que los tags sugieren intervenciones de tipo "glp-steering".
-- Reproducción de experimentos de ajuste: investigadores interesados en las técnicas "FLARE" o "helios" pueden emplear este checkpoint como referencia para replicar o extender el trabajo.
-- Pruebas de cuantización en 8 bits: el repositorio permite estudiar el impacto de la cuantización de 8 bits en la calidad de salida frente a versiones de mayor precisión del modelo base.
-- Integración en pipelines de inferencia con safetensors: al estar en formato safetensors, puede cargarse con frameworks estándar (por ejemplo, Transformers) para pruebas de generación de texto.
-- Análisis comparativo de licencias: al declarar licencia MIT, el modelo puede servir como caso de estudio sobre modelos derivados con licencias permisivas frente a las restricciones del modelo base.
-- Benchmarking interno: equipos que necesiten evaluar variantes de modelos DeepSeek pueden usar este checkpoint como una variante adicional en sus baterías de pruebas, siempre que acepten las condiciones de acceso restringido.
+- Evaluacion de tecnicas de steering en hardware SM121: el tag GLP steering sugiere que la variante sirve para experimentar con modificacion de activaciones en un chip Blackwell; seria el caso de uso mas directo para investigadores que ya dispongan de acceso a esa plataforma.
+- Fine-tuning continuado sobre el checkpoint base: al estar derivado de DeepSeek-V4.1-Flash-1214 y publicarse en safetensors, puede servir como punto de partida o comparacion frente al checkpoint original en pipelines de ajuste.
+- Reproduccion de experimentos del autor: al ser un fine-tune personal de un usuario, su utilidad principal es que terceros reproduzcan los resultados que motivaron la publicacion.
+- Pruebas de degradacion o cobertura de unos pesos cuantizados a 8 bits: el repositorio de 522,7 GB en 8 bits permite analizar el impacto de la cuantizacion sobre el modelo base en tareas genericas de texto y codigo.
+- Comparacion frente al modelo base: util como termino de control en estudios que midan el efecto de un fine-tune con steering sobre un modelo grande.
+- No es recomendable como modelo de produccion: la ausencia de benchmarks, de idiomas declarados y de documentacion lo descarta para despliegues reales salvo que el usuario lo valide de forma independiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (516,9 GB) sugiere requisitos muy elevados, pero no se puede inferir de forma fiable el tamaño del modelo ni la VRAM necesaria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio hace improbable que quepa en GPU de consumo sin cuantización adicional.
-- Opciones de despliegue: no disponible. Al usar safetensors, es compatible con frameworks como Transformers, pero no hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible con precision. Un repositorio safetensors de 522,7 GB en 8 bits implica que, incluso cuantizado, los pesos superan con holgura la memoria de cualquier GPU consumer; se necesitara un nodo con memoria agregada, por ejemplo multiples aceleradores de 80 GB o superiores.
+- GPU recomendadas: los tags GB10 y SM121 apuntan a la plataforma Blackwell de NVIDIA como objetivo declarado; no se documentan otras configuraciones.
+- GPU de consumo (RTX 4090, 5090, etc.): no cabe en ninguna tarjeta consumer actual con los pesos en 8 bits tal como se distribuyen.
+- Opciones de despliegue: no se especifican (vLLM, llama.cpp, Ollama o TGI no aparecen en la documentacion). El formato safetensors sugiere servidores de inferencia con soporte para ese formato, pero no hay confirmacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-FLARE-Weightless | no disponible | no disponible | MIT | Acceso restringido (gated) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-FLARE-Weightless | no disponible | no disponible | MIT | Gated, repo de 522,7 GB | Fine-tune comunitario con steering GLP |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Modelo base del fine-tune |
+| Alternativas de otros proveedores | no disponible | no disponible | no disponible | no disponible | Sin datos comparables en la informacion proporcionada |
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos alternativos de la misma categoría.
+No hay informacion suficiente para comparar rendimiento ni especificaciones con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Información escasa: no hay pipeline declarado, ni idiomas, ni benchmarks, lo que impide validar su rendimiento en producción.
-- Repositorio sin tracción: 0 descargas y 0 "likes" en el momento de la consulta, lo que sugiere un uso experimental y no contrastado.
-- Riesgo de alucinación: no evaluado; al ser un finetune de un modelo de lenguaje, es esperable, pero no hay datos.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar las condiciones del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, ya que el finetune podría heredar restricciones adicionales.
-- Caveat para producción: la falta de documentación sobre el entrenamiento y la evaluación desaconseja su uso en entornos productivos sin una validación exhaustiva previa.
+- Ausencia de model card: no se documenta arquitectura, entrenamiento, idiomas, ni comportamientos esperados, lo que impide evaluar sesgos o alucinacion de forma especifica.
+- Riesgo de alucinacion: desconocido y potencialmente alto en el peor caso si el fine-tune degrada las capacidades del base; no existe validacion publicada.
+- Sesgos: no disponibles.
+
+- Licencia MIT: permisiva para uso comercial, pero conviene revisar las condiciones del modelo base por si imponene restricciones adicionales que prevalecen sobre la licencia del fine-tune.
+- Acceso gated: requiere aceptar condiciones en Hugging Face, lo que puede limitar la distribucion automatica en pipelines.
+- Repositorio muy grande (522,7 GB): el coste de almacenamiento y transferencia es elevado.
+- Cero descargas y 2 likes: senal de que el modelo no esta validado por la comunidad.
+- Hardware de referencia especifico (GB10/SM121): puede no aprovecharse en otras arquitecturas.
+- No apto para produccion sin evaluacion independiente.
 
 ## Enlaces
 

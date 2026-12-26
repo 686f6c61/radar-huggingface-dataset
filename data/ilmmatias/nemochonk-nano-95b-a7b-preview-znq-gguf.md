@@ -2,106 +2,116 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-ZNQ-GGUF es un repositorio de cuantizaciones dinámicas GGUF del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario ilmmatias. Se trata de un modelo Mixture-of-Experts (MoE) de 95.192.439.439 parámetros totales y 6,7B activos, con 1M de tokens de contexto y capacidad de visión, según la model card del repositorio.
+NemoChonk-Nano-95B-A7B-Preview-ZNQ-GGUF es un repositorio de cuantizaciones GGUF de alta fidelidad del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano Preview), un transformer con arquitectura Mixture-of-Experts (MoE) de 95.192.439.439 parametros totales y 6.7B activos, con 1M de contexto y capacidad de vision. El repositorio, publicado por el usuario ilmmatias el 19 de diciembre de 2026, ha acumulado 181.841 descargas.
 
-El repositorio incluye conversiones sin pérdida (BF16 GGUF con expertos enrutados nativos en MXFP4), una escala de cuantizaciones propietarias ZNQ (de ZNQ7_L a ZNQ2_S), cabezales MTP, proyector de visión (mmproj), una importance matrix de 5,73M de tokens y los corpus de calibración y evaluación. La relevancia actual radica en que permite ejecutar un MoE de 95B en hardware de consumo (hasta 32 GB de RAM + 12 GB de VRAM en la variante ZNQ2_S) mediante llama.cpp con soporte ZNQ.
+Incluye cuantizaciones dinamicas ZNQ (empleando una importance matrix de covarianza de rango 32 sobre 5,73M de tokens), un backbone GGUF BF16/MXFP4 sin perdida, cabezal MTP, proyector de vision (mmproj), logits de referencia BF16 precalculados para evaluacion KLD y los corpus de calibracion y de evaluacion held-out. Su relevancia radica en el alto ratio de fidelidad por bit: la cuantizacion ZNQ3_M (46,00 GB) mantiene un 96,96% de coincidencia top-1 y KLD 0,00777 frente al BF16, mientras que las variantes ZNQ2_S y ZNQ2_XS bajan a 32,7 GB y 29,9 GB respectivamente, lo que permite ejecutar un MoE de 95B en hardware de consumo.
 
-El repositorio tiene 22.846 descargas y 1 like, un tamaño total de 1003,9 GB y está bajo la licencia mistral-5-ecosystem-open-weight-license. La model card advierte de que las cuantizaciones ZNQ y la imatrix están en proceso de actualización a una nueva imatrix de covarianza de rango 32, por lo que las tablas y cifras del README pueden estar temporalmente desactualizadas.
+Las cuantizaciones ZNQ requieren un build de llama.cpp modificado, lo que condiciona su despliegue practico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer; el repositorio incluye cabezal MTP y proyector de visión Pixtral ViT de 30 capas (1,7B) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion completa y capas SSM (tensores ssm_beta_alpha); backbone BF16 + expertos enrutados MXFP4 nativos |
 | Parametros totales | 95.192.439.439 |
-| Parametros activos | 6,7B (según la model card) |
-| Longitud de contexto | 1M tokens (según la model card) |
-| Tipos de cuantizacion | BF16, MXFP4 (expertos), ZNQ7_L, ZNQ3_L, ZNQ3_M, ZNQ3_S, ZNQ2_L, ZNQ2_M, ZNQ2_S, ZNQ6_M (MTP y mmproj), imatrix.gguf; se anuncia una nueva capa ZNQ2_XS en actualización |
+| Parametros activos | 6.7B (segun la model card) |
+| Longitud de contexto | 1M tokens (segun la model card) |
+| Tipos de cuantizacion | GGUF: BF16, ZNQ7_L, ZNQ3_L, ZNQ3_M, ZNQ3_S, ZNQ2_L, ZNQ2_M, ZNQ2_S, ZNQ2_XS, MXFP4 (expertos) |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (tag "other") |
-| Formato de pesos | GGUF (llama.cpp); repositorio de 1003,9 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Otros artefactos del repositorio: cabezal MTP (BF16 5,11 GB / ZNQ6_M 2,61 GB), proyector de vision Pixtral ViT de 30 capas y 1,7B (mmproj BF16 3,38 GB / ZNQ6_M 1,43 GB), imatrix GGUF de 4,80 GB (569 tensores, cobertura del 99,958% de expertos enrutados) y logits de referencia BF16 en formato .kld (152 GB).
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de 95,2B parámetros totales con 6,7B activos, 1M de contexto y capacidad de visión. La model card menciona tensores fusionados `attn_qkv`, `attn_qkv_gate` y `ssm_beta_alpha`, lo que indica componentes de atención y de tipo SSM (state-space) en la arquitectura, además de un cabezal MTP (multi-token prediction) y un proyector de visión Pixtral ViT de 30 capas y 1,7B. No se detallan en la información disponible los datos de entrenamiento del modelo base, ni si hubo RLHF, DPO u otras fases de alineamiento.
+El modelo base combina capas de atencion completa con capas tipo SSM (se referencian tensores `ssm_beta_alpha` que, segun la model card, aparecen fusionados en el GGUF junto con `attn_qkv` y `attn_qkv_gate`) y una arquitectura MoE con 6.7B parametros activos sobre 95.2B totales. Los expertos enrutados usan MXFP4 nativo en el checkpoint oficial; el resto del tronco se convierte a BF16 sin perdida. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-Las cuantizaciones ZNQ se construyen a partir de una importance matrix de 5,73M de tokens (569 tensores de peso × 4 tensores de estadísticas, 99,958% de cobertura en expertos enrutados), generada con el corpus `imatrix-5M-tekken.txt` (2.800 × 2.048 tokens). El repositorio publica además el corpus de evaluación retenido `eval-500K-tekken.txt` (284 × 2.048 = 581.632 tokens) para reproducibilidad. Las cuantizaciones ZNQ requieren una build de llama.cpp con soporte ZNQ (repositorio github.com/ilmmatias/llama.cpp); las GGUF BF16, MTP, mmproj e imatrix funcionan con llama.cpp estándar siempre que los tensores fusionados se desfusionen o la build los soporte.
+La innovacion principal del repositorio es el esquema de cuantizacion ZNQ aplicado con una importance matrix de covarianza de rango 32 construida sobre 5.734.400 tokens (2.800 x 2.048, corpus `imatrix-5M-tekken.txt`). Se publica tambien un corpus held-out de evaluacion de 581.632 tokens (284 x 2.048, `eval-500K-tekken.txt`) y los logits BF16 de referencia para reproducir la evaluacion KLD con `llama-perplexity --kl-divergence`. El repositorio incluye un cabezal MTP (multitoken prediction) como archivo separado, util para decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag "conversational" en el Hub).
-- Razonamiento y matemáticas: no hay detalles específicos en la información disponible más allá de lo que implica un MoE de 95B.
-- Capacidad de visión mediante el proyector `mmproj` (Pixtral ViT de 30 capas, 1,7B).
-- Predicción multi-token (MTP) mediante cabezal dedicado (`blk.40` full-attention MoE + `token_embd` + `output`).
-- Contexto largo de hasta 1M tokens según la model card.
+- Generacion de texto y razonamiento conversacional (pipeline declarado como "conversational").
+- Capacidad multimodal de vision mediante el proyector `mmproj` (Pixtral ViT de 30 capas, 1,7B parametros).
+- Decodificacion especulativa habilitada por el cabezal MTP publicado aparte.
+- Arquitectura MoE con 6.7B parametros activos, orientada a alto rendimiento por token generado.
+- Contexto extendido de hasta 1M de tokens (segun la model card).
 - Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: la variante ZNQ2_S (32,7 GB, ~27,2 GiB de RAM de CPU + ~3,1 GiB de VRAM) permite ejecutar un MoE de 95B en equipos con 32 GB de RAM y 12 GB de VRAM mediante llama.cpp, algo inviable con el checkpoint BF16 (58 GB).
-- Procesamiento de documentos largos: el contexto de 1M tokens permite analizar contratos, informes o bases de código completas en una sola pasada, con la ventaja de coste de un MoE de 6,7B activos.
-- Asistentes conversacionales con memoria extensa: el modelo puede mantener conversaciones multi-turno con historial muy largo gracias al contexto de 1M tokens y al formato conversacional del checkpoint.
-- Análisis de imágenes con texto: el proyector mmproj (Pixtral ViT) habilita tareas de visión-lenguaje como descripción de imágenes, extracción de información de capturas o documentos escaneados.
-- Evaluación de cuantizaciones en pipelines de investigación: el repositorio publica corpus de calibración y evaluación, imatrix y métricas KLD/PPL, lo que permite reproducir y comparar recetas de cuantización en proyectos propios.
-- Inferencia acelerada con decodificación especulativa: el cabezal MTP (5,11 GB en BF16 o 2,61 GB en ZNQ6_M) puede usarse para predicción multi-token y acelerar la generación en llama.cpp.
-- Servicio de API compatible con endpoints: el tag `endpoints_compatible` facilita integrar el modelo en infraestructuras de inferencia gestionadas.
+- Atencion al cliente multi-turno de contexto muy largo: el modelo soporta hasta 1M de tokens de contexto segun la model card, lo que permite mantener historiales extensos de conversaciones y documentacion adjunta en una sola sesion sin truncamiento.
+- Analisis de documentos extensos con imagenes: combinando el tronco de texto con el proyector `mmproj` (Pixtral ViT), se pueden procesar informes, contratos o capturas de pantalla en flujos de extraccion de informacion estructurada.
+- Despliegue en hardware de consumo: las variantes ZNQ2_S (32,67 GB) y ZNQ2_XS (29,92 GB) caben en configuraciones de 32 GB de RAM + 12 GB de VRAM que la model card senala como punto optimo para ZNQ2_S, con perdida medida de +4,45% y +8,21% de PPL respectivamente frente al BF16.
+- Servidor de alta fidelidad en una unica GPU de 80 GB: ZNQ3_L (49,28 GB) o ZNQ7_L (52,94 GB) dejan margen para KV cache en GPUs como A100 80GB o H100 80GB, con KLD 0,00450 y 0,00123 y coincidencia top-1 del 97,70% y 98,72%.
+- Evaluacion reproducible de cuantizaciones: el repositorio publica el corpus de calibracion (`imatrix-5M-tekken.txt`), el corpus held-out (`eval-500K-tekken.txt`) y los logits de referencia BF16 (`.kld`), lo que permite reproducir exactamente los valores de PPL y KLD de la model card con `llama-perplexity --kl-divergence`.
+- Compresion de un modelo de 95B para distribucion: frente a los 58,00 GB del BF16 GGUF, las variantes ZNQ permiten reducir el artefacto hasta 29,92 GB manteniendo un 89,78% de coincidencia top-1, lo que facilita la distribucion en entornos con cuotas de almacenamiento o ancho de banda limitados.
+- Generacion acelerada con decodificacion especulativa: el cabezal MTP en BF16 (5,11 GB) o ZNQ6_M (2,61 GB) se carga como componente adicional para reducir la latencia por token en llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Evaluación de perplejidad y KLD sobre `eval-500K-tekken.txt` (284 chunks × 2.048 tokens, 581.632 tokens) frente a la referencia BF16 (`Mean PPL(base) = 3,262545 ± 0,013101`):
+Los datos publicados corresponden a PPL y KLD evaluados sobre `eval-500K-tekken.txt` (284 chunks x 2.048 tokens = 581.632 tokens) contra el BF16 de referencia (Mean PPL base = 3,262545 ± 0,013101). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
-| Quant | Tamano (GiB / GB) | Mean PPL | ΔPPL (%) | Mean KLD | Max KLD | RMS Δp | Same Top-1 |
+| Cuantizacion | Tamano (GB) | PPL media | Variacion PPL | KLD media | KLD 99% | KLD max | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (referencia) | 54,02 / 58,00 | 3,2625 | 0,000% | 0,00000 | 0,00 | 0,000% | 100,00% |
-| ZNQ7_L | 49,29 / 52,92 | 3,2652 | +0,080% | 0,00130 | 0,80 | 1,123% | 98,71% |
-| Unsloth UD-Q3_K_XL | 46,48 / 49,91 | 3,2759 | +0,409% | 0,00600 | 11,15 | 2,432% | 97,26% |
-| ZNQ3_L | 45,91 / 49,29 | 3,2753 | +0,392% | 0,00551 | 3,57 | 2,331% | 97,27% |
-| ZNQ3_M | 42,87 / 46,03 | 3,2929 | +0,932% | 0,01190 | 5,45 | 3,423% | 96,27% |
-| ZNQ3_S | 38,83 / 41,69 | 3,3238 | +1,877% | 0,02350 | 12,06 | 4,827% | 94,73% |
-| Unsloth UD-IQ3_XXS | 38,56 / 41,40 | 3,3424 | +2,449% | 0,02941 | 10,66 | 5,315% | 94,31% |
-| Unsloth UD-Q2_K_XL | 35,69 / 38,33 | 3,3632 | +3,084% | 0,03691 | 10,55 | 6,035% | 93,62% |
-| ZNQ2_L | 35,50 / 38,12 | 3,3503 | +2,691% | 0,03325 | 7,48 | 5,721% | 93,73% |
-| ZNQ2_M | 33,36 / 35,82 | 3,3687 | +3,255% | 0,03912 | 9,65 | 6,214% | 93,15% |
-| ZNQ2_S | 30,41 / 32,65 | 3,4461 | +5,627% | 0,06274 | 11,65 | 7,828% | 91,52% |
-
-La model card incluye también una tabla de throughput con `llama-bench` en RX 6750 XT 12 GB + Ryzen 9 9950X + 64 GiB DDR5 (parámetros `-t 16 -fa on -lm mlock -ngl 99 -ctk f16 -ctv f16 -eca 1 -ecw 2 -skr 16384 -b 2048 -ub 1024 -p 1024 -n 128 -r 10`), con columnas `pp1024` y `tg128` a profundidades d0, d32K y d64K; los valores numéricos de esa tabla no están completos en la información disponible.
+| BF16 (referencia) | 58,00 | 3,2625 | 0,000% | 0,00000 | 0,000 | 0,00 | 100,00% |
+| AtomicChat MXFP4_MOE | 53,38 | 3,2646 | +0,064% | 0,00125 | 0,015 | 1,93 | 98,68% |
+| ZNQ7_L | 52,94 | 3,2647 | +0,065% | 0,00123 | 0,015 | 0,78 | 98,72% |
+| Unsloth UD-Q3_K_XL | 49,91 | 3,2759 | +0,409% | 0,00600 | no disponible | 11,15 | 97,26% |
+| ZNQ3_L | 49,28 | 3,2717 | +0,280% | 0,00450 | 0,059 | 4,02 | 97,70% |
+| AtomicChat Q3_K_M | 47,57 | 3,4587 | +6,014% | 0,06845 | 0,804 | 11,30 | 90,85% |
+| ZNQ3_M | 46,00 | 3,2825 | +0,612% | 0,00777 | 0,102 | 4,35 | 96,96% |
+| ZNQ3_S | 41,60 | 3,2971 | +1,058% | 0,01525 | 0,198 | 4,34 | 95,83% |
+| Unsloth UD-IQ3_XXS | 41,40 | 3,3424 | +2,449% | 0,02941 | no disponible | 10,66 | 94,31% |
+| Unsloth UD-Q2_K_XL | 38,33 | 3,3632 | +3,084% | 0,03691 | no disponible | 10,55 | 93,62% |
+| ZNQ2_L | 38,13 | 3,3235 | +1,868% | 0,02383 | 0,301 | 9,27 | 94,76% |
+| ZNQ2_M | 35,79 | 3,3503 | +2,691% | 0,03250 | 0,387 | 11,94 | 93,75% |
+| AtomicChat IQ2_M | 34,71 | 6,5427 | +100,540% | 0,77935 | 5,245 | 15,60 | 69,53% |
+| ZNQ2_S | 32,67 | 3,4078 | +4,452% | 0,05331 | 0,643 | 12,29 | 92,06% |
+| ZNQ2_XS | 29,92 | 3,5304 | +8,211% | 0,09165 | 1,106 | 13,44 | 89,78% |
+| AtomicChat IQ2_S | 28,79 | 6,1223 | +87,655% | 0,69917 | 5,434 | 17,31 | 71,25% |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según variante: BF16 58,0 GB; ZNQ7_L 52,9 GB; ZNQ3_L 49,3 GB; ZNQ3_M 46,0 GB; ZNQ3_S 41,7 GB; ZNQ2_L 38,1 GB; ZNQ2_M 35,8 GB; ZNQ2_S 32,7 GB (~27,2 GiB de RAM de CPU + ~3,1 GiB de VRAM).
-- La variante ZNQ2_S cabe en un equipo con 32 GB de RAM y 12 GB de VRAM (según la model card).
-- GPU de referencia en las pruebas: RX 6750 XT de 12 GB junto a Ryzen 9 9950X y 64 GiB DDR5.
-- GPU recomendadas para el resto de variantes: no disponibles en la información proporcionada.
-- Opciones de despliegue: llama.cpp (build estándar para BF16/MTP/mmproj/imatrix; build con soporte ZNQ para las cuantizaciones ZNQ, github.com/ilmmatias/llama.cpp). No se mencionan vLLM, Ollama ni TGI.
-- Throughput: se publican mediciones con `llama-bench` en RX 6750 XT 12 GB, pero los valores completos de la tabla no están disponibles en la información proporcionada.
+- VRAM/RAM estimada segun el archivo: BF16 58,00 GB; ZNQ7_L 52,94 GB; ZNQ3_L 49,28 GB; ZNQ3_M 46,00 GB; ZNQ3_S 41,60 GB; ZNQ2_L 38,13 GB; ZNQ2_M 35,79 GB; ZNQ2_S 32,67 GB; ZNQ2_XS 29,92 GB. A estos valores hay que sumar la KV cache (no cuantificada en la informacion disponible) y, si se usa vision, el `mmproj` (3,38 GB en BF16 o 1,43 GB en ZNQ6_M), y el MTP si se activa la decodificacion especulativa (5,11 GB BF16 o 2,61 GB ZNQ6_M).
+- GPU de servidor recomendadas: A100 80 GB u H100 80 GB para ZNQ3_L y ZNQ7_L con margen para contexto largo. Las demas variantes requieren configuraciones multi-GPU o descarga parcial a memoria del sistema.
+- Hardware de consumo: la model card senala ZNQ2_S (32,67 GB) como punto optimo para 32 GB de RAM + 12 GB de VRAM, y ZNQ3_S (41,60 GB) como punto optimo para 48 GB de RAM. ZNQ2_XS (29,92 GB) es la unica variante por debajo de 30 GB.
+- Opciones de despliegue: llama.cpp (obligatorio para las cuantizaciones ZNQ, usando el build modificado del autor; las piezas BF16, el MTP BF16, el mmproj BF16, la imatrix y los corpus deberian funcionar con llama.cpp upstream si los tensores fusionados se separan o el build los soporta). No se indica soporte para vLLM, Ollama ni TGI.
+- Latencia y throughput: no se han publicado mediciones de tokens por segundo ni de latencia en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (ZNQ GGUF) | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem-open-weight-license | Hugging Face (ilmmatias) |
-| NemoChonk-Nano-95B-A7B-Preview (checkpoint oficial) | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem-open-weight-license | Hugging Face (mistralai) |
-| Cuantizaciones Unsloth UD-* del mismo modelo | 95,2B totales / 6,7B activos | 1M | misma licencia del modelo base | Hugging Face |
+| Cuantizacion | Tamano (GB) | PPL media | KLD media | Top-1 | Licencia | Runtime |
+|---|---:|---:|---:|---:|---|---|
+| ZNQ7_L | 52,94 | 3,2647 | 0,00123 | 98,72% | Apache 2.0 | llama.cpp ZNQ |
+| AtomicChat MXFP4_MOE | 53,38 | 3,2646 | 0,00125 | 98,68% | no disponible | llama.cpp |
+| Unsloth UD-Q3_K_XL | 49,91 | 3,2759 | 0,00600 | 97,26% | no disponible | llama.cpp |
+| ZNQ3_M | 46,00 | 3,2825 | 0,00777 | 96,96% | Apache 2.0 | llama.cpp ZNQ |
+| AtomicChat Q3_K_M | 47,57 | 3,4587 | 0,06845 | 90,85% | no disponible | llama.cpp |
+| ZNQ2_L | 38,13 | 3,3235 | 0,02383 | 94,76% | Apache 2.0 | llama.cpp ZNQ |
+| Unsloth UD-IQ3_XXS | 41,40 | 3,3424 | 0,02941 | 94,31% | no disponible | llama.cpp |
+| AtomicChat IQ2_M | 34,71 | 6,5427 | 0,77935 | 69,53% | no disponible | llama.cpp |
 
-La comparativa se limita al mismo modelo base en distintas recetas de cuantización; no se dispone de información sobre otros modelos de la misma categoría en la documentación proporcionada. En las métricas publicadas, ZNQ3_L supera ligeramente a Unsloth UD-Q3_K_XL en KLD medio (0,00551 frente a 0,00600) con un tamaño similar, y ZNQ2_L supera a Unsloth UD-Q2_K_XL (KLD 0,03325 frente a 0,03691).
+Todas las cuantizaciones comparadas se midieron sobre el mismo corpus y frente a los mismos logits BF16 de referencia. En el segmento de ~30 GB, ZNQ2_XS (29,92 GB, PPL 3,5304) frente a AtomicChat IQ2_S (28,79 GB, PPL 6,1223) muestra una diferencia de calidad de mas de 2,5 puntos de PPL a favor de ZNQ, con tan solo 1,13 GB adicionales.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que las cuantizaciones ZNQ y la imatrix están en proceso de actualización a una nueva imatrix de covarianza de rango 32 y recetas refrescadas (incluida una capa ZNQ2_XS); hasta completar la subida, las tablas, tamaños y cifras de benchmarks del README pueden estar desactualizados.
-- Las cuantizaciones ZNQ requieren una build de llama.cpp con soporte ZNQ; no funcionan en builds estándar.
-- Las GGUF BF16, MTP y mmproj requieren que los tensores fusionados `attn_qkv`, `attn_qkv_gate` y `ssm_beta_alpha` se desfusionen o que la build los soporte.
-- El visor de GGUF de Hugging Face muestra celdas de precisión en blanco para los tipos de tensor ZNQ personalizados.
-- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other"; deben revisarse sus términos antes de uso comercial.
-- No se especifican los idiomas soportados ni datos de sesgos o alucinación en la información disponible.
-- El repositorio ocupa 1003,9 GB, lo que exige espacio de almacenamiento considerable si se descargan todas las variantes.
-- La variante ZNQ2_S presenta la mayor degradación de calidad (ΔPPL +5,627%, Same Top-1 91,52%), por lo que su uso en producción debe valorarse frente a variantes mayores.
+- Dependencia de un runtime modificado: las cuantizaciones ZNQ solo funcionan con el build de llama.cpp del autor (ilmmatias/llama.cpp); no se garantiza compatibilidad con revertidos ni con otras herramientas (Ollama, vLLM, TGI).
+- Tensores fusionados: la conversion mezcla `attn_qkv`, `attn_qkv_gate` y `ssm_beta_alpha`; el uso con llama.cpp upstream requiere separarlos o disponer de un build que los soporte.
+- El visor GGUF de Hugging Face muestra celdas de precision vacias para los tipos de tensor ZNQ personalizados; las recetas por tensor estan en la model card.
+- Idiomas soportados no documentados: no disponible, lo que impide asegurar cobertura multilingue en produccion.
+- Licencia Apache 2.0 declarada para este repositorio, pero no se documenta la licencia del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview en la informacion proporcionada; conviene verificar mercancias y condiciones antes de uso comercial.
+- Riesgo de alucinacion, sesgos y comportamiento en contextos de 1M tokens: no documentados en la informacion proporcionada.
+- El archivo de logits de referencia (.kld) ocupa 152 GB y es solo para evaluacion; no debe desplegarse en inferencia.
+- Los corpus de calibracion y evaluacion (`imatrix-5M-tekken.txt` y `eval-500K-tekken.txt`) son para analisis; no se documenta su licencia ni su procedencia.
+- Los datos de MMLU, HumanEval, GSM8K y similares no estan disponibles; no hay garantia directa de rendimiento en tareas especificas de codigo o matematicas mas alla del KLD frente al BF16.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ilmmatias/NemoChonk-Nano-95B-A7B-Preview-ZNQ-GGUF
+- Repositorio GGUF: https://huggingface.co/ilmmatias/NemoChonk-Nano-95B-A7B-Preview-ZNQ-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Build de llama.cpp con soporte ZNQ: https://github.com/ilmmatias/llama.cpp
+- Build ZNQ de llama.cpp: https://github.com/ilmmatias/llama.cpp
+- Autor en Hugging Face: https://huggingface.co/ilmmatias

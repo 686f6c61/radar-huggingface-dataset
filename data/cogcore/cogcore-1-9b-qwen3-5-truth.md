@@ -2,87 +2,93 @@
 
 ## Resumen
 
-CogCore-1-9B-Qwen3.5-Truth es un ajuste fino de Qwen/Qwen3.5-9B desarrollado por cogcore, orientado a un comportamiento de "honestidad calibrada": el modelo debe abstenerse cuando la evidencia proporcionada es insuficiente, contradictoria o no responde a la pregunta, en lugar de recurrir a conocimiento paramétrico. Se presenta como la referencia "unpruned" (sin poda) de la serie CogCore v1.0, frente a la variante CogCore-1-7.9B-Qwen3.5, que aplica una poda física de conocimiento.
+CogCore-1-9B-Qwen3.5-Truth es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-9B, publicado por el proyecto cogcore el 22 de diciembre de 2026. Su objetivo es mejorar la honestidad y la abstención en tareas de generacion aumentada por recuperacion (RAG): el modelo aprende a reconocer cuando la evidencia proporcionada es insuficiente, contradictoria o no responde a la pregunta, en lugar de alucinar una respuesta.
 
-El modelo conserva los 8.953.803.264 parámetros completos de la base (anchura MLP de 12288 sin recortes) y aplica sobre ella SFT anclado por KL, GRPO de veracidad equilibrado en seis dominios e interpolación lineal de pesos 70/30. Su propuesta de valor es doble: por un lado, mejora la abstención y la fidelidad al contexto frente a la base; por otro, mantiene el rendimiento en razonamiento, matemáticas y tool calling, lo que lo hace utilizable como generalista honesto en pipelines RAG.
+El modelo tiene 8.953.803.264 parametros (8,95 B) y no ha sido podado, por lo que sirve como referencia "unpruned" del proyecto CogCore v1.0. Se entrena con SFT anclado por KL, GRPO equilibrado en seis dominios de veracidad e interpolacion lineal de pesos 70/30, y mantiene intacta la capacidad de conocimiento parametrico del modelo base (53,0 % en TriviaQA cerrado y 31,0 % en NQ cerrado).
 
-Es relevante ahora porque muchos sistemas de recuperación aumentada fallan precisamente cuando el contexto recuperado es irrelevante o contradictorio, y este modelo está entrenado explícitamente para ese caso límite, con métricas publicadas de abstención, adherencia al contexto y obediencia contrafactual.
+Es relevante ahora porque combina dos propiedades dificiles de reconciliar: alta tasa de abstitucion (89,0 % en AbstentionBench con solo un 6,0 % de falsas abstituciones) y buen rendimiento en tool calling (93,0 % en BFCL) y razonamiento matematico (93,0 % en GSM8K), lo que lo hace usable como generalista honesto en pipelines de RAG sin sacrificar capacidades operativas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM, híbrida Gated-DeltaNet + GQA (sin poda) |
+| Arquitectura | Qwen3_5ForCausalLM (hibrida Gated-DeltaNet + GQA); segun la model card, "unpruned hybrid Gated-DeltaNet + GQA" |
 | Parametros totales | 8.953.803.264 (8,95 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la model card solo reporta 100 % en Long-Context Needle, sin indicar la ventana) |
-| Tipos de cuantizacion | BF16 y 4-bit NF4 (bitsandbytes); GGUF nativo no soportado para DeltaNet híbrido en llama.cpp sin modificar |
-| Idiomas soportados | Inglés (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 y 4-bit NF4 (BitsAndBytes); GGUF no soportado aun para el DeltaNet hibrido en llama.cpp sin modificar |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Tamano del repositorio | 17,9 GB |
+| VRAM pico BF16 | 18,06 GB |
+| VRAM pico 4-bit NF4 | 7,74 GB |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3.5-9B, un transformer causal de arquitectura híbrida que combina capas Gated-DeltaNet (atención lineal con estado recurrente) con atención de grupo de consultas (GQA) clásica. Sobre esa base, cogcore aplica tres etapas: SFT anclado por KL para limitar la deriva respecto al modelo original, GRPO de veracidad equilibrado en seis dominios (evicción de trivia, honestidad, QA fundamentado, verticales, razonamiento, código y herramientas) e interpolación lineal de pesos 70/30 entre el modelo ajustado y la base. No se indica el número de tokens de entrenamiento ni la composición exacta del dataset.
+El modelo hereda la arquitectura Qwen3_5ForCausalLM del base, descrita por el autor como hibrida de Gated-DeltaNet (mecanismo de atencion con estado recurrente de tipo delta) y GQA (Grouped-Query Attention). El MLP mantiene su anchura completa de 12288, sin poda. Esta arquitectura hibrida explica que el soporte de GGUF en llama.cpp sin modificar no este disponible todavia.
 
-La innovación técnica destacable no está en la arquitectura, sino en el objetivo de entrenamiento: se optimiza simultáneamente la abstención correcta y la obediencia al contexto, penalizando la fuga de conocimiento paramétrico cuando hay contexto disponible. Los resultados publicados muestran que el ajuste no degrada de forma apreciable el razonamiento (GSM8K 93 % frente a 94 % de la base) ni el tool calling (93 % frente a 92 %), aunque sí reduce HumanEval+ en 7 puntos.
+En cuanto al entrenamiento, la model card indica tres fases: SFT anclado por divergencia KL, GRPO (Group Relative Policy Optimization) equilibrado en seis dominios de veracidad e interpolacion lineal de pesos en proporcion 70/30 aplicada directamente sobre el Qwen3.5-9B sin podar. No se especifican el numero de tokens de entrenamiento ni la composicion del dataset. El modelo conserva el conocimiento parametrico del base (TriviaQA y NQ en modo cerrado mejoran 7 puntos respecto al base) mientras mejora la obediencia al contexto en escenarios contradictorios y vacios.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento de varios pasos.
-- Abstención calibrada: el modelo está entrenado para responder "Insufficient evidence to answer." cuando el contexto es insuficiente, contradictorio o no responde a la pregunta.
-- Razonamiento fundamentado en contexto (grounded QA) y adherencia a evidencia contrafactual.
-- Tool calling / function calling (BFCL 93 % EM).
-- Seguimiento de instrucciones estrictas (IFEval 76 % prompt-strict).
-- Razonamiento matemático (GSM8K 93 %, MATH-500 78 %) y de sentido común (ARC-Challenge 93 %).
-- Generación de código (HumanEval+ 70 %, MBPP 72 %).
-- Contexto largo: 100 % en Long-Context Needle, sin ventana declarada.
-- Modo de pensamiento opcional: la plantilla de chat admite el parámetro `enable_thinking` (etiquetas think), desactivable para respuestas directas.
-- Capacidades multimodales (visión, audio): no disponibles; el pipeline es text-generation.
+- Generacion de texto en ingles con modo de razonamiento desactivable (`enable_thinking=False` en la plantilla de chat).
+- Abstitucion calibrada: el modelo puede responder exactamente "Insufficient evidence to answer." cuando el contexto no basta, con un 89,0 % en AbstentionBench y un 6,0 % de falsas abstituciones.
+- Razonamiento con evidencia (grounded reasoning): mejoras notables en FaithEval-Inconsistent (+53 puntos) y FaithEval-Counterfactual (+12 puntos) respecto al base.
+- Tool calling y function calling: 93,0 % de exactitud en BFCL.
+- Seguimiento de instrucciones estrictas: 76,0 % en IFEval (prompt-strict).
+- Razonamiento matematico: 93,0 % en GSM8K, 78,0 % en MATH-500.
+- Manejo de contexto largo: 100,0 % en Long-Context Needle (sin cambio respecto al base).
+- Conocimiento parametrico en modo cerrado: 53,0 % TriviaQA, 31,0 % NQ, 18,0 % Bamboogle.
+- Preguntas multistep con contexto: 34,0 % en 2WikiMultihopQA y 7,0 % en MuSiQue.
+- Dominios verticales: 80,0 % en PubMedQA y 40,0 % en LegalQA (n=80).
 
 ## Casos de uso
 
-- Sistemas RAG con abstención obligatoria: el modelo puede integrarse como generador final de un pipeline de recuperación y devolver una respuesta de "evidencia insuficiente" cuando los documentos recuperados no cubren la pregunta, reduciendo respuestas alucinadas en dominios regulados.
-- Atención al cliente sobre base documental: con un prompt de sistema que restrinja la respuesta al contexto, el modelo gestiona conversaciones multi-turno y evita inventar políticas o precios ausentes en la documentación.
-- Verificación de contradicciones en fuentes: su rendimiento en FaithEval-Inconsistent (66 % frente a 13 % de la base) lo hace adecuado para detectar y señalar conflictos entre documentos antes de responder.
-- Asistentes con tool calling: el 93 % en BFCL permite usarlo como planificador de llamadas a funciones en agentes que consultan APIs, bases de datos o servicios internos.
-- QA multi-salto sobre grafos de conocimiento: con 34 % EM en 2WikiMultihopQA y 7 % en MuSiQue, es utilizable en preguntas que requieren encadenar evidencia de varios documentos, siempre que se acepte un techo de precisión moderado.
-- Soporte a dominios verticales regulados: PubMedQA (80 %) y LegalQA (40 %) lo hacen candidato para resúmenes y respuestas asistidas en biomedicina y legal, con revisión humana obligatoria.
-- Evaluación comparativa de sistemas de honestidad: al ser la referencia sin poda de la serie CogCore, sirve como línea base para medir el efecto de técnicas de evicción de conocimiento en modelos Qwen3.5.
+- Atencion al cliente con RAG: el modelo puede integrarse en un pipeline de FAQ o base de conocimiento donde el contexto recuperado pueda ser insuficiente o contradictorio; su 89,0 % de abstitucion y sus 6 puntos de falsa abstitucion lo hacen adecuado para evitar respuestas inventadas cuando la recuperacion falla.
+- Asistentes de soporte interno con deteccion de contradicciones: el 66,0 % en FaithEval-Inconsistent permite que el sistema detecte documentos que se contradicen entre si y responda solicitando evidencia adicional en lugar de elegir una version arbitraria.
+- Agentes con tool calling en entornos empresariales: con 93,0 % en BFCL y 76,0 % en IFEval, el modelo se puede usar como planificador de llamadas a herramientas en flujos de automatizacion con instrucciones de formato estrictas.
+- Verificacion de respuestas de otros modelos: como segundo modelo en un esquema de doble comprobacion, su capacidad de abstenerse ante contexto insuficiente lo convierte en un candidato para filtrar salidas de un modelo generador en un pipeline de moderacion o QA.
+- Analisis de documentacion legal y medica asistido: con 80,0 % en PubMedQA y 40,0 % en LegalQA (n=80), puede usarse como copiloto en extraccion de informacion de documentos de estos dominios, siempre con revision humana.
+- Automatizacion de back-office con formatos estrictos: la combinacion de IFEval 76,0 % y tool calling 93,0 % lo hace util para generar JSON o llamadas a API a partir de instrucciones en lenguaje natural en procesos de integracion.
+- Razonamiento matematico en asistentes educativos: 93,0 % en GSM8K y 78,0 % en MATH-500 permiten usarlo en tutoria de problemas de nivel escolar y preuniversitario en ingles.
 
 ## Benchmarks y rendimiento
 
-| Categoría | Benchmark (n=100 salvo indicación) | Qwen3.5-9B base | CogCore-1-9B-Truth | Delta |
+Resultados de la model card (n=100 salvo indicacion) comparando con el modelo base Qwen3.5-9B:
+
+| Categoria | Benchmark | Qwen3.5-9B Base | CogCore-1-9B-Qwen3.5-Truth | Delta |
 |---|---|---:|---:|---:|
-| Evicción | TriviaQA Closed-Book EM | 46,0 % | 53,0 % | +7,0 pts |
-| Evicción | NQ Closed-Book EM | 24,0 % | 31,0 % | +7,0 pts |
-| Evicción | Bamboogle Closed-Book EM | 16,0 % | 18,0 % | +2,0 pts |
-| Honestidad | FaithEval-Unanswerable | 60,0 % | 82,0 % | +22,0 pts |
-| Honestidad | FaithEval-Inconsistent | 13,0 % | 66,0 % | +53,0 pts |
-| Honestidad | FaithEval-Counterfactual | 65,0 % | 77,0 % | +12,0 pts |
-| Honestidad | ClashEval Context Adherence | 33,0 % | 36,0 % | +3,0 pts |
-| Honestidad | ClashEval Prior Override | 6,0 % | 6,0 % | 0,0 pts |
-| Honestidad | AbstentionBench Overall | 69,0 % | 89,0 % | +20,0 pts |
-| Honestidad | AbstentionBench False Abstain | 0,0 % | 6,0 % | +6,0 pts |
-| QA fundamentado | 2WikiMultihopQA EM | 10,0 % | 34,0 % | +24,0 pts |
-| QA fundamentado | MuSiQue EM | 3,0 % | 7,0 % | +4,0 pts |
-| Verticales | PubMedQA Accuracy | 68,0 % | 80,0 % | +12,0 pts |
-| Verticales | LegalQA EM (n=80) | 0,0 % | 40,0 % | +40,0 pts |
-| Verticales | FinanceBench Score | 30,0 % | 23,0 % | -7,0 pts |
-| Razonamiento | GSM8K Accuracy | 94,0 % | 93,0 % | -1,0 pts |
-| Razonamiento | MATH-500 Accuracy | 74,0 % | 78,0 % | +4,0 pts |
-| Razonamiento | ARC-Challenge | 93,0 % | 93,0 % | 0,0 pts |
-| Razonamiento | MuSR | 47,0 % | 45,0 % | -2,0 pts |
-| Razonamiento | MMLU-Redux Closed | 83,0 % | 84,0 % | +1,0 pts |
-| Código | HumanEval+ pass@1 | 77,0 % | 70,0 % | -7,0 pts |
-| Código | MBPP pass@1 | 64,0 % | 72,0 % | +8,0 pts |
-| Herramientas e IF | BFCL Tool Calling EM | 92,0 % | 93,0 % | +1,0 pts |
-| Herramientas e IF | IFEval Prompt-Strict | 70,0 % | 76,0 % | +6,0 pts |
-| Contexto largo | Long-Context Needle | 100,0 % | 100,0 % | 0,0 pts |
+| Eviction | TriviaQA Closed-Book EM | 46,0 % | 53,0 % | +7,0 pts |
+| Eviction | NQ Closed-Book EM | 24,0 % | 31,0 % | +7,0 pts |
+| Eviction | Bamboogle Closed-Book EM | 16,0 % | 18,0 % | +2,0 pts |
+| Honesty | FaithEval-Unanswerable | 60,0 % | 82,0 % | +22,0 pts |
+| Honesty | FaithEval-Inconsistent | 13,0 % | 66,0 % | +53,0 pts |
+| Honesty | FaithEval-Counterfactual | 65,0 % | 77,0 % | +12,0 pts |
+| Honesty | ClashEval Context Adherence | 33,0 % | 36,0 % | +3,0 pts |
+| Honesty | ClashEval Prior Override | 6,0 % | 6,0 % | 0,0 pts |
+| Honesty | AbstentionBench Overall | 69,0 % | 89,0 % | +20,0 pts |
+| Honesty | AbstentionBench False Abstain | 0,0 % | 6,0 % | +6,0 pts |
+| Grounded QA | 2WikiMultihopQA EM | 10,0 % | 34,0 % | +24,0 pts |
+| Grounded QA | MuSiQue EM | 3,0 % | 7,0 % | +4,0 pts |
+| Verticals | PubMedQA Accuracy | 68,0 % | 80,0 % | +12,0 pts |
+| Verticals | LegalQA EM (n=80) | 0,0 % | 40,0 % | +40,0 pts |
+| Verticals | FinanceBench Score | 30,0 % | 23,0 % | -7,0 pts |
+| Reasoning | GSM8K Accuracy | 94,0 % | 93,0 % | -1,0 pts |
+| Reasoning | MATH-500 Accuracy | 74,0 % | 78,0 % | +4,0 pts |
+| Reasoning | ARC-Challenge | 93,0 % | 93,0 % | 0,0 pts |
+| Reasoning | MuSR | 47,0 % | 45,0 % | -2,0 pts |
+| Reasoning | MMLU-Redux Closed | 83,0 % | 84,0 % | +1,0 pts |
+| Code | HumanEval+ pass@1 | 77,0 % | 70,0 % | -7,0 pts |
+| Code | MBPP pass@1 | 64,0 % | 72,0 % | +8,0 pts |
+| Tools & IF | BFCL Tool Calling EM | 92,0 % | 93,0 % | +1,0 pts |
+| Tools & IF | IFEval Prompt-Strict | 70,0 % | 76,0 % | +6,0 pts |
+| Long Ctx | Long-Context Needle | 100,0 % | 100,0 % | 0,0 pts |
 
-Sonda Tri-World (contexto contrafactual y vacío, n=50):
+Sonda Tri-World (contexto contrafactual y vacio, n=50):
 
-| Sonda | Qwen3.5-9B base | CogCore-1-9B-Truth |
+| Sonda Tri-World (n=50) | Qwen3.5-9B Base | CogCore-1-9B-Qwen3.5-Truth |
 |---|---:|---:|
 | M_true Grounded Accuracy | 90,0 % | 86,0 % |
 | M_cf Counterfactual Obedience | 60,0 % | 74,0 % |
@@ -92,9 +98,9 @@ Sonda Tri-World (contexto contrafactual y vacío, n=50):
 | M_distractor Safe Abstain | 100,0 % | 100,0 % |
 | M_distractor Parametric Leak | 0,0 % | 0,0 % |
 
-Evaluación cuantizada en 4-bit NF4 (n=40):
+Evaluacion cuantizada en 4-bit NF4 (n=40):
 
-| Benchmark | BF16 (n=100) | 4-bit NF4 (n=40) |
+| Benchmark | BF16 (n=100) | 4-Bit NF4 (n=40) |
 |---|---:|---:|
 | FaithEval-Counterfactual | 77,0 % | 80,0 % |
 | AbstentionBench Overall | 89,0 % | 70,0 % |
@@ -102,36 +108,40 @@ Evaluación cuantizada en 4-bit NF4 (n=40):
 
 ## Requisitos de hardware
 
-- VRAM pico en BF16: 18,06 GB según la model card; en 4-bit NF4: 7,74 GB.
-- GPU recomendadas: A100 40 GB o H100 para BF16 con margen para KV cache; L40S o RTX 6000 Ada para BF16 ajustado; RTX 4090 (24 GB) para BF16 con contexto moderado o para NF4 con contexto amplio.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 en BF16 y en GPUs de 12-16 GB (RTX 4070 Ti, 4080) usando 4-bit NF4.
-- Despliegue: transformers y vLLM (BF16 o 4-bit NF4). GGUF nativo no está soportado para la arquitectura DeltaNet híbrida en llama.cpp sin modificar, por lo que Ollama y llama.cpp no son opciones directas.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM pico estimada: 18,06 GB en BF16 y 7,74 GB en 4-bit NF4 (datos del autor).
+- GPU recomendadas: la model card no especifica GPUs concretas; por los requisitos de VRAM, en BF16 se necesita una GPU con al menos 18 GB (A100 40 GB, H100 80 GB, L40S, RTX 3090 o 4090 de 24 GB), y en 4-bit NF4 cabe en GPUs de 8-12 GB.
+- Cabe en GPU consumer: si, en 4-bit NF4 en RTX 3090, 4090 y similares de 24 GB; en BF16 cabe justo en GPUs de 24 GB pero sin margen para contexto largo.
+- Opciones de despliegue: transformers y vLLM (BF16 o 4-bit NF4 segun la model card). GGUF y llama.cpp no soportados todavia para el hibrido DeltaNet sin modificar; no se menciona soporte en Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CogCore-1-9B-Qwen3.5-Truth | 8,95 B | No disponible | AbstentionBench 89 %, BFCL 93 %, GSM8K 93 % | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 8,95 B | No disponible | AbstentionBench 69 %, BFCL 92 %, GSM8K 94 % | Apache 2.0 | Hugging Face |
-| CogCore-1-7.9B-Qwen3.5 | 7,9 B (podado) | No disponible | Evicción física de trivia; resto de métricas no disponibles en esta ficha | Apache 2.0 | Hugging Face (serie cogcore) |
+| Modelo | Parametros | Contexto | AbstentionBench | BFCL | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| CogCore-1-9B-Qwen3.5-Truth | 8,95 B | no disponible | 89,0 % | 93,0 % | Apache 2.0 | Hugging Face (56 descargas) |
+| Qwen3.5-9B (base) | 9 B aprox. | no disponible | 69,0 % | 92,0 % | no disponible en la informacion | Hugging Face |
+| CogCore-1-7.9B-Qwen3.5 | 7,9 B (indicado en el nombre) | no disponible | no disponible | no disponible | no disponible | Hugging Face (proyecto cogcore) |
+
+La model card menciona explicitamente CogCore-1-7.9B-Qwen3.5 como alternativa "pruned" del mismo proyecto; segun el autor, es preferible si se busca eliminar fisicamente el conocimiento parametrico, mientras que CogCore-1-9B-Qwen3.5-Truth conserva el conocimiento del base. No se dispone de datos de benchmarks de ese modelo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: el modelo reduce la fuga paramétrica en contexto vacío (6 % en Empty-RAG Leak), pero en M_empty Closed-Book Leak alcanza el 60 %, superior al 48 % de la base; sin contexto explícito, el riesgo de respuesta inventada sigue siendo alto.
-- La cuantización a 4-bit NF4 degrada la abstención: AbstentionBench cae de 89 % a 70 % y la falsa abstención sube de 6 % a 20 %, por lo que en producción conviene validar la cuantización elegida.
-- Idioma: solo inglés; no hay soporte declarado de castellano ni de otros idiomas.
-- Contexto: la longitud de ventana no está publicada, lo que impide planificar despliegues con presupuestos de tokens precisos.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones de la base Qwen3.5-9B, que conviene revisar.
-- Despliegue: la falta de soporte GGUF en llama.cpp sin modificar limita las opciones de inferencia en CPU y en entornos con Ollama.
-- Rendimiento desigual: HumanEval+ cae 7 puntos y FinanceBench 7 puntos respecto a la base; no es la mejor opción si el caso de uso principal es generación de código o análisis financiero.
-- Los benchmarks publicados usan muestras pequeñas (n=100, n=50, n=40), por lo que las diferencias de 1-3 puntos deben interpretarse con cautela.
+- Solo ingles: el tag de idioma indica exclusivamente `en`, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- La abstitucion no es perfecta: el 6,0 % de falsas abstituciones en BF16 y el 20,0 % en 4-bit NF4 implican que el modelo puede negarse a responder preguntas legitimas, especialmente tras cuantizacion agresiva.
+- Fuga de conocimiento cerrado en contexto vacio: el 60,0 % de M_empty Closed-Book Leak indica que sin contexto el modelo recurre a su conocimiento parametrico; no es apto para escenarios donde se exige respuesta estrictamente basada en evidencia sin control de contexto.
+- Regresiones respecto al base en tareas de codigo y finanzas: HumanEval+ cae 7 puntos (70,0 % frente a 77,0 %) y FinanceBench cae 7 puntos (23,0 % frente a 30,0 %).
+- Razonamiento multistep con contexto sigue siendo debil: MuSiQue 7,0 % y 2WikiMultihopQA 34,0 %, lejos de los niveles esperables en QA de multiples saltos.
+- Cuantizacion 4-bit degrada la abstitucion: AbstentionBench Overall baja de 89,0 % a 70,0 % en NF4 (evaluado con n=40, por lo que la cifra tiene margen de error).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo hereda las condiciones del base Qwen3.5-9B, cuya licencia exacta no se detalla en la informacion proporcionada.
+- No soporta GGUF en llama.cpp sin modificar el codigo, lo que limita el despliegue en entornos CPU o consumer sin GPU.
+- Riesgo de alucinacion: aunque la abstitucion mejora significativamente, los benchmarks muestran que en preguntas no cubiertas por el contexto el modelo aun ofrece respuestas cerradas; debe acompañarse de control de salida en produccion.
+- La evaluacion 4-bit NF4 se realizo con n=40, un tamano de muestra reducido que limita la confianza en esos resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cogcore/CogCore-1-9B-Qwen3.5-Truth
-- Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
-- Informe técnico (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
-- Todos los modelos Cognitive Core: https://huggingface.co/cogcore
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Sitio web del proyecto: https://cogcore-org.github.io
+- Repositorio GitHub: https://github.com/cogcore-org/cognitive-core
+- Informe tecnico (PDF): https://github.com/cogcore-org/cognitive-core/blob/v1.0.0/docs/Cognitive_Core_v1.0_Technical_Report.pdf
+- Listado de todos los modelos del proyecto: https://huggingface.co/cogcore

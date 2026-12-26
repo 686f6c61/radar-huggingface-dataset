@@ -5,7 +5,7 @@
   "author": "hwanchang00",
   "url": "https://huggingface.co/hwanchang00/Qwen3.5-27B-en1224-mswe-full-SFT-2ep",
   "created_at": "2026-12-25T22:43:04.000Z",
-  "updated_at": "2026-12-25T22:47:30.000Z",
+  "updated_at": "2026-12-26T02:39:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

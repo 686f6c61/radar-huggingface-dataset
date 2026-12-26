@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Seligo2-31B-GGUF",
   "created_at": "2026-12-25T06:19:17.000Z",
-  "updated_at": "2026-12-25T06:40:29.000Z",
+  "updated_at": "2026-12-25T06:48:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 32106631740,
   "parameters_human": "32.11B",

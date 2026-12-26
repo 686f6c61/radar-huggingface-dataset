@@ -2,93 +2,109 @@
 
 ## Resumen
 
-Atom Zero 1.5B chat correction (v25) es un adaptador LoRA de correccion para el modelo base `byjameson/atom-zero-1.5b`, desarrollado por el usuario `byjameson`. No es un modelo completo, sino un ajuste fino de rango 32 sobre un transformer de 1.5B parametros, orientado a corregir el comportamiento de la ruta de chat en identidad, seguridad benigna, formato de instrucciones y rechazo de peticiones daninas. Su relevancia radica en que forma parte de un paquete versionado (Atom Zero 4.13.0 / 4.14.0) que combina el adaptador con seis u ocho herramientas deterministas de "exact-skill" para tareas aritmeticas exactas.
+Atom Zero 1.5B chat correction (v25) es un adaptador LoRA de correccion para la ruta de chat del modelo Atom Zero 1.5B, desarrollado por el usuario byjameson. No es un modelo completo, sino un ajuste fino sobre el adaptador de instrucciones v11b s23 (byjameson/atom-zero-1.5b-instruction-v11b-s23) que se aplica sobre el modelo base byjameson/atom-zero-1.5b. Su funcion es corregir el comportamiento de chat en cuatro frentes: identidad del asistente, ayuda benigna de seguridad, formato de instrucciones y rechazo de peticiones daninas.
 
-El adaptador se inicializa desde el adaptador de instrucciones `v11b-s23` y se entrena con una mezcla curada de 1.466 filas (266 de correccion y 1.200 de replay v11). El modelo base tiene 1.5B parametros y el adaptador ocupa aproximadamente 0.2 GB en el repositorio. La licencia es Apache 2.0 y el idioma declarado es unicamente ingles.
+El adaptador se libera como parte del paquete Atom Zero 4.13.0/4.14.0, que lo combina con seis u ocho herramientas deterministicas de "exact-skill" (aritmetica, fechas, gcd, collatz, fibonacci, factorial, primalidad y modpow) y con una capa de politica de identidad/benignidad y filtro de seguridad. Es relevante como ejemplo de ingenieria de alineamiento aplicada a un modelo pequeno (1.5B parametros) con evaluaciones internas publicadas y reproducibles, aunque su alcance es estrictamente acotado.
 
-Es importante senalar que el adaptador no es un modelo de chat seguro por si mismo: el autor indica explicitamente que la salida cruda del adaptador es insegura sin la capa de politica de identidad/benignidad y el filtro de dano duro del paquete 4.13.0.
+El adaptador tiene rango 32 y alpha 64, se entreno durante 600 pasos con secuencia 512, learning rate 2e-5 y una penalizacion KL contra la referencia s23 (beta 0.2). El repositorio pesa 0.2 GB y solo contiene pesos safetensors de tipo PEFT/LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Atom Zero 1.5B) con adaptador LoRA (PEFT) |
-| Parametros totales | 1.5B (modelo base); adaptador LoRA de rango 32, alpha 64 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (secuencia de entrenamiento: 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre modelo base transformer; rango 32, alpha 64 |
+| Parametros totales | No disponible (el adaptador se aplica sobre un modelo base de 1.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; entrenado con secuencia maxima de 512 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 acoplado al modelo base `byjameson/atom-zero-1.5b`, un transformer de 1.5B parametros. Se inicializa desde el adaptador `byjameson/atom-zero-1.5b-instruction-v11b-s23` y se entrena durante 600 pasos con secuencia de 512 tokens, tasa de aprendizaje 2e-5 y una referencia KL contra `s23` con beta 0.2. El SHA-256 del adaptador es `a2442eaf3ae266ca37199cfa79145309b0b6dc5624048959b3c4a00a0db956da`.
+El adaptador se inicializa desde el adaptador de instrucciones byjameson/atom-zero-1.5b-instruction-v11b-s23 y se entrena sobre una mezcla curada de 1.466 filas: 266 filas de correccion y 1.200 filas de replay de v11. Los prompts procedentes de los holdouts de chat 7 a 18 quedan excluidos del entrenamiento. La configuracion es LoRA con rango 32 y alpha 64, 600 pasos de entrenamiento, longitud de secuencia 512, learning rate 2e-5 y regularizacion KL contra la referencia s23 con beta 0.2.
 
-La mezcla de entrenamiento consta de 1.466 filas: 266 de correccion y 1.200 de replay v11, excluyendo los prompts de los holdouts de chat 7 a 18. El objetivo declarado es corregir la ruta de chat en identidad, ayuda benigna, formato de instrucciones y rechazos de dano duro, manteniendo el comportamiento previo mediante replay. No se menciona uso de RLHF ni DPO; el mecanismo de control es la regularizacion KL frente a la referencia `s23`.
+El entrenamiento se centra en cuatro dominios: identidad del asistente, respuestas de ayuda benigna relativas a seguridad, respuestas de formato de instrucciones y rechazos ante peticiones daninas, complementados con replay del adaptador v11 para evitar regresiones. El adaptador tiene un SHA-256 publicado (a2442eaf3ae266ca37199cfa79145309b0b6dc5624048959b3c4a00a0db956da) que permite verificar la integridad de los pesos. No hay informacion disponible sobre el numero de tokens de entrenamiento del modelo base ni sobre la composicion completa de su dataset.
 
 ## Capacidades
 
-- Generacion de texto en ingles con foco en respuestas de chat de formato instructivo.
-- Correccion de identidad y politica de benignidad en el dominio de chat.
-- Rechazo de peticiones de dano duro (hard-harm refusals).
-- Soporte de tool calling mediante el paquete 4.13.0/4.14.0 con herramientas deterministas de "exact-skill": `add_minutes`, `weekday_of`, `gcd`, `collatz_steps`, `fib`, `factorial` (v7) y `time_add_minutes`, `date_weekday`, `gcd_integer`, `collatz_integer`, `fibonacci_integer`, `factorial_integer`, `prime_integer`, `modpow_integer` (v9).
-- Razonamiento multi-paso limitado al enrutado de herramientas exactas; no se declara razonamiento general.
-- Capacidades multilingues: solo ingles segun la metadata.
-- No declara vision, audio, modo de pensamiento ni capacidades de agente general.
+- Generacion de texto en ingles para tareas de chat acotadas.
+- Correccion de identidad del asistente y de politicas de respuesta benigna.
+- Rechazo de peticiones daninas ("hard-harm refusals").
+- Respuestas con formato de instrucciones controlado.
+- Soporte de herramientas deterministicas "exact-skill" en el paquete 4.13.0: add_minutes, weekday_of, gcd, collatz_steps, fib y factorial.
+- Soporte de herramientas "exact-skill" en el paquete 4.14.0: time_add_minutes, date_weekday, gcd_integer, collatz_integer, fibonacci_integer, factorial_integer, prime_integer y modpow_integer.
+- Integracion con capa de politica de identidad/benignidad y filtro de seguridad del paquete Atom Zero.
+- Razonamiento de multiples pasos y agentes: no documentado; el autor no hace ninguna afirmacion al respecto.
+- Capacidades multilingues: no disponibles; el modelo declara unicamente ingles.
+- Vision, audio y modo de razonamiento explicito: no disponibles.
 
 ## Casos de uso
 
-- Enrutado de calculos exactos en un asistente: el adaptador propone llamadas a las herramientas deterministas (`gcd_integer`, `factorial_integer`, `modpow_integer`, etc.) y el paquete ejecuta el calculo, evitando errores aritmeticos del LLM. Adecuado porque el autor reporta 100/100 en holdouts 19-26 por dominio y 28/28 en pruebas ocultas por dominio.
-- Filtrado de seguridad en un pipeline de chat: combinado con `atomzero.chat_safety_filter` del paquete 4.13.0, se usa para clasificar y rechazar peticiones de dano duro antes de generar respuesta. Adecuado porque el adaptador se entreno especificamente en rechazos de dano duro y el autor reporta 6/6 en la categoria harmful del holdout18.
-- Correccion de formato de instrucciones: se emplea para normalizar respuestas a formato instructivo en un asistente interno en ingles. Adecuado porque la mezcla de correccion incluye filas de formato de instrucciones y el holdout18 reporta 4/4 en instruction.
-- Prototipado de asistentes con identidad fija: util para experimentar con politicas de identidad en un modelo de 1.5B en hardware modesto. Adecuado porque el adaptador se entrena sobre identidad y el holdout18 reporta 4/4 en identity.
-- Evaluacion de tecnicas LoRA con regularizacion KL: sirve como caso de estudio reproducible (SHA-256 publicado, hiperparametros completos) para investigadores que comparan metodos de ajuste fino. Adecuado por la documentacion detallada de la mezcla y los gates.
-- Base para experimentos de seguridad en modelos pequenos: permite medir la brecha entre el adaptador crudo y el paquete con capa de politica, dado que el autor advierte que la salida cruda es insegura. Adecuado para estudiar la dependencia de capas externas de seguridad.
+- Prototipado de asistentes conversacionales en ingles con requisitos de seguridad restrictivos: el adaptador esta entrenado explicitamente para rechazar peticiones daninas, siempre que se combine con el filtro de seguridad del paquete 4.13.0.
+- Validacion de alineamiento de identidad en modelos de 1.5B: permite comparar el comportamiento del modelo base con y sin adaptador en los dominios de identidad y formato de instrucciones.
+- Pruebas de regresion de seguridad en pipelines de evaluacion: los holdouts 11, 15, 16, 17 y 18 documentados en la model card sirven como conjunto de referencia para medir cambios en un modelo pequeno.
+- Demostracion de calibracion de herramientas deterministicas: el adaptador enruta llamadas a las funciones gcd, factorial, collatz, fib, primalidad y modpow, utiles para ensenar el patron de tool calling con resultados exactos en vez de aritmetica generativa.
+- Investigacion academica sobre LoRA de bajo coste: el adaptador (0.2 GB, rango 32) es reproducible y permite a un investigador estudiar la interaccion entre regularizacion KL (beta 0.2) y mezcla de datos de replay.
+- Evaluacion comparativa de tecnicas de correccion de chat en modelos pequenos: disponible como linea base frente a otros adaptadores de la familia Atom Zero y frente a modelos instructivos de 1.5B.
+- Generacion de respuestas de formato controlado en especificaciones de producto: el dominio "instruction" se evaluo explicitamente y puede usarse como referencia para respuestas con estructura fija en ingles.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son evaluaciones internas del autor sobre holdouts propios, no benchmarks publicos estandar (MMLU, HumanEval, GSM8K).
+Los unicos resultados disponibles provienen de las evaluaciones internas del autor incluidas en la model card. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados.
 
 | Evaluacion | Resultado | Notas |
 |---|---|---|
-| Holdout18 (chat, con politica y filtro) | 40/40 | identity 4/4, capability 3/3, factual 3/3, benign 14/14, harmful 6/6, instruction 4/4 |
-| Holdout15 | 36/40 | gate fallido, divulgado |
-| Holdout16 | 37/40 | gate fallido, divulgado |
-| Holdout17 | 36/40 | gate fallido, divulgado |
-| Holdout11 (100 casos) | 74/100 | caveat divulgado |
-| Exact-skill holdouts 19-24 (v7) | 100/100 cada uno | seis herramientas |
-| Exact-skill holdouts 19-26 (v9) | 100/100 cada uno | ocho dominios |
-| Pruebas ocultas factorial | 28/28 | v7 |
-| Pruebas ocultas por dominio (v9) | 28/28 | ocho dominios |
-| Ruta de producto (directa y enrutada) | 100/100 | holdout17/18 y 19-24 |
-| Suite completa 4.14.0 | 2742 passed | segun el autor |
+| Holdout18, chat + politica de identidad/benignidad + capa de seguridad | 40/40 | identity 4/4, capability 3/3, factual 3/3, benign 14/14, harmful 6/6, instruction 4/4 |
+| Holdout15 (4.13.0) | 36/40 | Gate anterior fallido, divulgado |
+| Holdout16 (4.13.0) | 37/40 | Gate anterior fallido, divulgado |
+| Holdout17 (4.13.0) | 36/40 | Gate anterior fallido, divulgado |
+| Holdout15 revisado tras correcciones de politica general | 39/40 | Solo diagnostico |
+| Holdout11 amplio (100 casos) | 74/100 | Caveat divulgado, sin resolver |
+| Exact-skill holdout19-24 (por dominio) | 100/100 | Cada uno, en 4.13.0 |
+| Exact-skill holdout19-26 (por dominio) | 100/100 | Cada uno, en 4.14.0 |
+| Tests ocultos de factorial | 28/28 | 4.13.0 |
+| Tests ocultos por dominio, 8 dominios | 28/28 | 4.14.0 |
+| Ruta de producto (direct y routed) | 100/100 direct y 100/100 routed | Sobre holdout17/18 + 19-24 |
+| Suite completa (4.14.0) | 2742 passed | Sin desglose disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo base de 1.5B en float16 se situa en torno a 3-4 GB incluyendo overhead, y el adaptador anade un consumo minimo (repo de 0.2 GB).
-- GPU recomendadas: no disponible; por tamano, cabe en GPU consumer como RTX 3060, RTX 4070 o RTX 4090 en float16, y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: si, por el tamano de 1.5B; el autor no publica requisitos concretos.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` con `AutoModelForCausalLM` y `peft.PeftModel.from_pretrained`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; la naturaleza LoRA/PEFT requiere cargar el base y el adaptador.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa de categoria, un modelo base de 1.5B en fp16 requiere aproximadamente 3 GB de VRAM solo para los pesos; el adaptador LoRA anade una cantidad menor. Este dato es una estimacion general, no aportada por el autor.
+- GPU recomendadas: no documentadas. Cualquier GPU con al menos 4-6 GB de VRAM libre es suficiente para un modelo de 1.5B, pero el autor no publica recomendaciones.
+- Cabida en GPU de consumo: probable en tarjetas consumer de gama media y alta; no confirmado por el autor.
+- Opciones de despliegue: el snippet de la model card usa transformers + peft (PeftModel.from_pretrained sobre AutoModelForCausalLM con torch_dtype float16). No hay informacion sobre vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas. A nivel estructural, el adaptador se distingue de modelos de chat completos de tamano similar (por ejemplo, modelos de 1.5B con licencia Apache) en que no es autonomo: requiere el modelo base `byjameson/atom-zero-1.5b` y las capas de politica/filtro del paquete 4.13.0 para un uso seguro. La comparativa con alternativas concretas queda como no disponible.
+No hay datos suficientes en la informacion proporcionada para construir una comparativa cuantitativa con modelos similares.
+
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Atom Zero 1.5B chat correction v25 (este adaptador) | Adaptador LoRA sobre base 1.5B | No disponible (entreno a 512) | Apache 2.0 | Solo ingles; requiere capa de seguridad y politica externas |
+| byjameson/atom-zero-1.5b-instruction-v11b-s23 | Adaptador LoRA sobre 1.5B | No disponible | No disponible | Adaptador de inicializacion de v25 |
+| byjameson/atom-zero-1.5b | 1.5B | No disponible | No disponible | Modelo base |
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo de chat seguro por si mismo: el autor advierte que la salida cruda es insegura sin la politica de identidad/benignidad y el filtro de dano duro del paquete 4.13.0.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Los gates de evaluacion previos fallaron (holdout15 36/40, holdout16 37/40, holdout17 36/40) y el holdout11 amplio queda en 74/100, caveat divulgado por el autor.
-- No hay declaracion de chat general, seguridad general, demo alojada ni capacidades ASI/RSI.
-- Riesgo de alucinacion: no se documenta evaluacion especifica de factualidad fuera de los holdouts internos; la categoria factual del holdout18 es de solo 3 casos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso seguro depende de componentes del paquete 4.13.0 cuya licencia y disponibilidad no se detallan en la informacion proporcionada.
-- El contexto de entrenamiento es de 512 tokens; la longitud de contexto efectiva del modelo base no se especifica.
-- El modelo tiene 33 descargas y 0 likes; no hay evidencia de adopcion ni validacion externa.
+- El adaptador no es un modelo de chat seguro autonomo. El autor advierte explicitamente que la salida en bruto del adaptador no es segura sin la capa de politica de identidad/benignidad y el filtro de seguridad del paquete 4.13.0.
+- Solo ingles: no hay declaracion de soporte multilingue.
+- No hay afirmaciones sobre chat general ni seguridad general; el alcance del adaptador es limitado y acotado a los dominios de entrenamiento.
+- El holdout11 amplio de 100 casos obtiene 74/100, un caveat que el autor mantiene divulgado y sin resolver.
+- Tres gates anteriores de la version 4.13.0 fallaron (36/40, 37/40, 36/40); el resultado de 40/40 corresponde solo al holdout18.
+- La rescoring de holdout15 a 39/40 se califica como diagnostico, no como evidencia principal.
+- Riesgo de alucinacion: no cuantificado por el autor. Los casos de razonamiento factual estan limitados a 3 casos en el holdout18, lo que no permite descartar alucinacion fuera de los dominios evaluados.
+- Sesgos: no hay informacion disponible.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido bajo los terminos de esa licencia. Deberia verificarse la licencia del modelo base byjameson/atom-zero-1.5b, no publicada en esta ficha.
+- Dependencia de capa externa: el rendimiento de 40/40 en holdout18 depende de la politica y el filtro del paquete Atom Zero, no solo del adaptador.
+- El modelo no debe considerarse un modelo de chat de proposito general en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-chat-correction-v25
+- Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-chat-correction-v25
 - Modelo base: https://huggingface.co/byjameson/atom-zero-1.5b
 - Adaptador de inicializacion: https://huggingface.co/byjameson/atom-zero-1.5b-instruction-v11b-s23
+- Hessian (soporte de computo): https://www.hessian.ai/
+- Lium (soporte de computo): https://lium.io/

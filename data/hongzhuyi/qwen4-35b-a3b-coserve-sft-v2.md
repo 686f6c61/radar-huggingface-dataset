@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CoServe-SFT-V2 es un checkpoint fusionado en BF16 del modelo base Qwen4-35B-A3B, ajustado mediante SFT por el usuario hongzhuyi para tareas de ingenieria CAD/CAE 3D agentica con el SDK CadFlow. El modelo parte de una arquitectura MoE de tipo `Qwen4MoeForConditionalGeneration` con 35.000 millones de parametros totales y 3.000 millones activos, atencion hibrida lineal/QSA, embeddings PLE de n-gramas y una cabeza MTP NEXTN para decodificacion especulativa.
+CoServe-V0.2 (publicado como `hongzhuyi/Qwen4-35B-A3B-CoServe-SFT-V2`) es un checkpoint afinado por hongzhuyi sobre la base Qwen4-35B-A3B, un modelo de arquitectura MoE de Qwen, especializado en ingenieria 3D CAD/CAE agentica mediante el SDK de Python CadFlow y uso de herramientas en multiples turnos. El modelo resuelve el problema de generar, inspeccionar y modificar geometria parametrica 3D de forma fiable a partir de instrucciones en lenguaje natural, con verificacion geometrica, recuperacion de errores y exportacion de entregables (STEP, GLB, STL, DXF, planos e informes tecnicos).
 
-El ajuste se realizo con `ms-swift` (FSDP2 y 8-way sequence parallelism, `max_length=524288` en `bfloat16`) mediante LoRA de rango 64 y alpha 128 sobre todas las capas lineales del modelo de lenguaje, manteniendo congelados el vision tower y el aligner. Los datos son trayectorias de agente CoServe CadFlow, de turno unico y multi-turno, con contexto de hasta 512K tokens y cadena de pensamiento completa preservada. El checkpoint publicado corresponde a `checkpoint-152`, fusionado sobre el base con todos los tensores `mtp.*` intactos.
+El fine-tuning se realizo con SFT sobre trayectorias de ingenieria CAD de CoServe, partiendo de un checkpoint BF16 combinado con todos los pesos completos. Con 56.823.261.843 parametros totales y 35B/A3B segun la nomenclatura del modelo (MoE con aproximadamente 3B parametros activos), mantiene el modo de razonamiento nativo mediante etiquetas think y tool calling estructurado. Es relevante ahora porque los modelos generalistas obtienen tasas de solido valido notoriamente inferiores en tareas CAD de extremo a extremo, y este checkpoint eleva el solido valido del 93,1 % al 96,8 % y el IoU volumetrico medio 3D del 53,4 % al 60,8 % en el holdout CoServe Delivery-v3.
 
-Su relevancia radica en que aborda un nicho poco cubierto: generacion y modificacion parametrica de CAD 3D de extremo a extremo mediante tool calling, con verificacion geometrica y recuperacion de errores. La licencia Apache 2.0 y el formato safetensors BF16 completo (113,7 GB en 33 shards) facilitan el despliegue directo con SGLang o Transformers.
+La licencia Apache 2.0 y su soporte nativo en transformers y SGLang lo hacen desplegable tanto en entornos de investigacion como en produccion ligada a pipelines de diseno asistido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen4MoeForConditionalGeneration` (MoE con atencion hibrida lineal/QSA, embeddings PLE de n-gramas y cabeza MTP NEXTN) |
-| Parametros totales | 56.823.261.843 segun metadatos del Hub (la model card declara 35B totales) |
-| Parametros activos | 3B (segun la model card) |
-| Longitud de contexto | Hasta 524.288 tokens en entrenamiento; 262.144 configurados en el ejemplo de despliegue con SGLang |
-| Tipos de cuantizacion | No disponible (solo se publica checkpoint fusionado en BF16) |
+| Arquitectura | Transformer MoE (tipo `qwen4_moe`), con atencion lineal/hibrida (parámetros `linear-attn-*` y `mamba-ssm-dtype` en el ejemplo de despliegue) y cabezas especulativas MTP |
+| Parametros totales | 56.823.261.843 (56,8 mil millones) segun metadatos del Hub (nomenclatura del modelo: 35B) |
+| Parametros activos | Aproximadamente 3B (nomenclatura A3B; no se detalla en la informacion disponible) |
+| Longitud de contexto | 262.144 tokens (configuracion de despliegue en SGLang) |
+| Tipos de cuantizacion | No disponible en la informacion de la model card; el checkpoint es BF16 |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors BF16, 33 shards, repo de 113,7 GB |
+| Formato de pesos | safetensors (repo de 113,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 35B parametros totales y 3B activos, combinando atencion lineal con atencion QSA, embeddings PLE de n-gramas y una cabeza de prediccion multi-token (NEXTN MTP) que se conserva para decodificacion especulativa. El pipeline es `image-text-to-text`, con vision tower y aligner presentes pero congelados durante el ajuste.
+El modelo parte de Qwen4-35B-A3B, un MoE con nomenclatura 35B totales y 3B activos (el Hub reporta 56,8 mil millones de parametros totales), con componentes de atencion lineal y estado de espacio tipo Mamba (el despliegue recomienda `--linear-attn-prefill-backend flashinfer`, `--linear-attn-decode-backend flashinfer` y `--mamba-ssm-dtype bfloat16`), y cabezas de decodificacion especulativa `mtp.*` que se preservan intactas respecto al checkpoint base. Soporta atencion con indice `qsa-indexer-dtype fp8_e4m3`.
 
-El entrenamiento se ejecuto con `ms-swift` usando FSDP2 y 8-way sequence parallelism, `max_length=524288` y `bfloat16`. Se aplico LoRA con `r=64`, `alpha=128` y `all-linear` sobre el modelo de lenguaje, y los adaptadores se fusionaron en el checkpoint `checkpoint-152`. Los datos consisten en trayectorias de agente CoServe CadFlow depuradas, tanto de turno unico como multi-turno, con contexto de hasta 512K tokens y cadena de pensamiento completa. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+El entrenamiento consistio en un SFT supervisado sobre trayectorias de ingenieria CAD de CoServe, con el objetivo de dominar el SDK de CadFlow (`cadflow`) y la operacion multirronda con herramientas: inspeccion de B-Rep y STEP, verificacion geometrica, recuperacion de errores y exportacion de entregables. El checkpoint se ha publicado como fusion de pesos completos en BF16. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documenta un aprendizaje por refuerzo con juguete de rubrica, aunque la model card describe regimen de razonamiento nativo.
 
 ## Capacidades
 
-- Modelado CAD 3D parametrico de extremo a extremo y modificacion de geometrias mediante el SDK Python CadFlow (`cadflow`).
-- Inspeccion multi-turno de B-Rep y ficheros STEP, con verificacion geometrica automatica, recuperacion de errores y exportacion de entregables (STEP, GLB, STL, DXF, planos e informes de ingenieria).
-- Razonamiento nativo mediante etiquetas think y tool calling estructurado.
-- Soporte de agentes y razonamiento multi-paso, con parser de tool calls y de razonamiento especificos (`qwen4`) en SGLang.
-- Capacidades multimodales de entrada imagen-texto (pipeline `image-text-to-text`), aunque el vision tower permanece congelado.
-- Multilingue limitado a ingles y chino.
-- Decodificacion especulativa mediante cabeza NEXTN MTP preservada del modelo base.
+- Modelado CAD 3D parametrico de extremo a extremo y modificacion mediante el SDK de Python CadFlow.
+- Inspeccion de B-Rep y archivos STEP en multiples turnos, con verificacion geometrica propia del modelo.
+- Recuperacion de errores y reintentos dentro de una misma trayectoria agentica.
+- Exportacion de entregables: STEP, GLB, STL, DXF, planos tecnicos e informes de ingenieria.
+- Razonamiento nativo mediante etiquetas think y tool calling estructurado (parsers `qwen4` para trazas de herramienta y de razonamiento).
+- Capacidades multimodal de imagen-texto-a-texto segun los tags del Hub (`image-text-to-text`), aunque la model card no detalla su uso.
+- Soporte multilingue en ingles y chino.
+- Compatibilidad con endpoints y despliegue en SGLang con decodificacion especulativa NEXTN.
 
 ## Casos de uso
 
-- Generacion de piezas CAD parametricas: el modelo recibe una descripcion textual o un plano y produce codigo CadFlow que genera el solido, aprovechando su contexto de hasta 512K tokens para mantener el estado del proyecto en conversaciones largas.
-- Modificacion iterativa de modelos existentes: inspecciona un STEP o B-Rep, identifica caracteristicas geometricas y aplica cambios parametricos con verificacion posterior de validez del solido.
-- Automatizacion de pipelines de diseno mecanico: integrado como agente en un flujo que exporta STEP, GLB, STL o DXF y genera planos e informes tecnicos sin intervencion manual.
-- Asistente de ingenieria CAE: razona sobre geometrias complejas, detecta errores de construccion y propone correcciones antes de lanzar simulaciones.
-- Verificacion geometrica automatica: el modelo comprueba solidos validos, calcula IoU volumetrico y recupera errores en tareas de ensamblaje multi-parte.
-- Prototipado rapido en entornos de fabricacion: genera variantes de diseno a partir de requisitos en lenguaje natural y exporta formatos listos para impresion 3D o mecanizado.
-- Agente de soporte a desarrolladores CAD: responde consultas sobre la API CadFlow y genera scripts de automatizacion con tool calling estructurado.
+- Diseno parametrico de piezas mecanicas: el modelo extrae los requisitos de una especificacion y emite codigo CadFlow para generar el solido; la inspeccion B-Rep incluida permite verificar el valido solido antes de exportar.
+- Automatizacion de revisiones geometricas: dado un lote de STEP, el modelo inspecciona caracteristicas, detecta irregularidades y genera un informe tecnico, aprovechando la ventana de 262.144 tokens para manejar carpetas de piezas en una sola sesion.
+- Modificacion iterativa de modelos CAD: en conversaciones multi-turno el usuario pide cambios de cotas o materiales y el modelo regenera la geometria manteniendo el contexto completo del diseno, con recuperacion de errores cuando el script falla.
+- Generacion de planos e informes de ingenieria: a partir del solido generado, el modelo exporta DXF y redacta la documentacion tecnica, util en entornos de fabricacion bajo pedido.
+- Agentes de diseno para CAE: el modelo puede integrar pasos de preparacion de malla y simulaciones en un flujo multi-herramienta, delega en scripts CadFlow y valida resultados.
+- Evaluacion y auditoria de conjuntos de datos CAD: el modelo puede recorrer trayectorias CoServe y emitir comprobaciones de valido solido e IoU, sirviendo de base para construir procesos de control de calidad.
+- Plataformas de diseno conversacional: el tool calling estructurado y la salida nativa en texto permiten conectarlo a un backend de agentes con funciones de CadFlow y atender peticiones en un chat.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en el benchmark CoServe de 552 tareas CAD (rollout agentico de extremo a extremo):
+Resultados declarados en la model card:
 
-| Modelo | Tareas | Valid Solid Rate | Mean 3D Vol IoU | IoU >= 0.90 | IoU >= 0.99 |
+CoServe 552-Task CAD Benchmark (rollout agentico de extremo a extremo):
+
+| Modelo | Tareas | Tasa de solido valido | IoU volumetrico 3D medio | IoU >= 0,90 | IoU >= 0,99 |
 |---|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B (Base BF16) | 552 | 95,1% | 45,5% | 137 | 88 |
-| Qwen4-35B-A3B-CoServe-SFT-V2 | 552 | 96,9% | 47,2% | 152 | 90 |
+| Qwen4-35B-A3B (Base BF16) | 552 | 95,1 % | 45,5 % | 137 | 88 |
+| CoServe-V0.2 | 552 | 96,9 % | 47,2 % | 152 | 90 |
 
-Evaluacion en CoServe Delivery-v3, holdout de 200 tareas (`n=189` comunmente evaluadas):
+CoServe Delivery-v3, holdout de 200 tareas (n=189 con evaluacion comun):
 
-| Modelo | Completion (`rc=0`) | Valid Solid Rate | Multi-Part Valid Solid (`n=45`) | Mean 3D Vol IoU | Mean BBox IoU |
+| Modelo | Completadas (rc=0) | Tasa de solido valido | Multi-parte valido (n=45) | IoU volumetrico 3D medio | IoU de bounding box medio |
 |---|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B (Base BF16) | 198 / 200 | 93,1% | 91,1% | 63,4% | 72,7% |
-| Qwen4-35B-A3B-CoServe-SFT-V2 | 200 / 200 | 96,8% | 97,8% | 60,8% | 71,3% |
+| Qwen4-35B-A3B (Base BF16) | 198 / 200 | 93,1 % | 91,1 % | 53,4 % | 62,7 % |
+| CoServe-V0.2 | 200 / 200 | 96,8 % | 97,8 % | 60,8 % | 71,3 % |
 
 No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 114 GB de pesos, por lo que se requiere un minimo de 2 GPU de 80 GB (por ejemplo, 2x A100 80GB o 2x H100 80GB) con tensor parallelism 2, tal como indica el ejemplo de despliegue con `--tp-size 2`.
-- GPU recomendadas: A100 80GB, H100 80GB, H200 o configuraciones multi-GPU equivalentes. No cabe en GPU de consumo en BF16.
-- Opciones de cuantizacion para reducir VRAM: no se publican versiones cuantizadas; seria necesario generar GGUF o AWQ/GPTQ a partir del checkpoint BF16.
-- Despliegue recomendado: SGLang con `--trust-remote-code`, `--context-length 262144`, `--qsa-indexer-dtype fp8_e4m3`, backends FlashInfer para prefill y decode de atencion lineal, Triton para verify, `--mamba-ssm-dtype bfloat16` y decodificacion especulativa NEXTN (`--speculative-num-steps 3`, `--speculative-eagle-topk 1`, `--speculative-num-draft-tokens 4`).
-- Tambien compatible con Transformers segun los metadatos del Hub.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el checkpoint es BF16 con 56,8 mil millones de parametros totales, lo que requiere aproximadamente 113-120 GB para pesos en bfloat16; la model card no ofrece estimaciones de cuantizacion, pero un despliegue en precision reducida requeriria del orden de 30-60 GB segun la cuantizacion aplicada.
+- GPU recomendadas: el ejemplo de SGLang usa `--tp-size 2`, orientado a dos GPU de clase H100/H200 o A100 de 80 GB; no se documentan rutas para GPU de consumo.
+- GPU de consumo: no disponible en la informacion proporcionada; el modelo no cabe en una RTX 4090 de 24 GB en BF16.
+- Despliegue: SGLang es el backend recomendado, con decodificacion especulativa NEXTN (`--speculative-algorithm NEXTN`, `--speculative-num-steps 3`, `--speculative-eagle-topk 1`, `--speculative-num-draft-tokens 4`), parsers `--tool-call-parser qwen4` y `--reasoning-parser qwen4`, indice `qsa-indexer-dtype fp8_e4m3` y `--context-length 262144`. La libreria indicada es transformers; no se documentan propuestas de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento CAD (CoServe 552) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento referencia CAD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-CoServe-SFT-V2 | 35B totales / 3B activos | Hasta 524K en entrenamiento, 262K en despliegue | Valid Solid 96,9%, IoU 47,2% | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (Base BF16) | 35B totales / 3B activos | Igual que el ajustado | Valid Solid 95,1%, IoU 45,5% | Apache 2.0 | Hugging Face |
-| Otros modelos CAD agenticos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B (BF16 base) | 35B (A3B; metadatos Hub 56,8B) | 262.144 tokens segun configuracion | 93,1 % solido valido en Delivery-v3; IoU 53,4 % | Apache 2.0 (heredada) | Hugging Face |
+| CoServe-V0.2 | 35B (A3B; metadatos Hub 56,8B) | 262.144 tokens | 96,8 % solido valido; IoU 60,8 % | Apache 2.0 | Hugging Face (`hongzhuyi/Qwen4-35B-A3B-CoServe-SFT-V2`) |
 
-No se dispone de informacion sobre modelos comparables de otros autores en la documentacion proporcionada.
+No se dispone de datos en la informacion proporcionada para comparar con otros modelos de la misma categoria CAD agentico o MoE de 35B. La unica comparacion disponible es frente al checkpoint base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado solo en ingles y chino, el rendimiento en otros idiomas puede degradarse.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar codigo CadFlow invalido o geometrias inconsistentes; la model card recomienda usar skills de CadFlow y espacios de proyecto aislados para mitigar errores en cadenas multi-turno.
-- Limitaciones de contexto: el contexto de entrenamiento es de hasta 512K tokens, pero el despliegue recomendado limita a 262.144 tokens; superar ese limite puede producir degradacion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los componentes de terceros deben verificarse por separado.
-- Caveats para produccion: el checkpoint es un ajuste SFT sobre un modelo base con vision tower congelado, por lo que las capacidades visuales no se han reforzado; el modelo esta especializado en CAD y puede rendir peor en tareas generales que el base. El repo ocupa 113,7 GB y requiere hardware de gama alta para inferencia en BF16.
-- El numero de parametros declarado en la model card (35B) no coincide con los metadatos del Hub (56,8B), lo que conviene verificar antes de dimensionar el despliegue.
+- Sesgos conocidos: no se documentan analisis de sesgos; al ser SFT sobre trayectorias CAD de CoServe, el dominio queda restringido a ingenieria 3D y tareas del ecosistema CadFlow.
+- Riesgo de alucinacion: como modelo de lenguaje generativo puede producir codigo CadFlow o especificaciones no validas; la model card recomienda usar skills de CadFlow y espacios de proyecto aislados para mitigar errores y verificar cada resultado.
+- Limitaciones de idioma y contexto: solo ingles y chino; aunque la ventana es de 262.144 tokens, el rendimiento con conjuntos de piezas muy numerosos no se documenta.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene comprobar el repositorio base y los componentes de terceros del propio modelo (por ejemplo, el parser qwen4 o la dependencia CadFlow), no detallados en la model card.
+- Produccion: el despliegue de referencia requiere SGLang con opciones muy concretas (tp-size 2, decodificacion especulativa previa preservacion de cabezas `mtp.*`); la cuantizacion no esta validada en la informacion disponible, y el modelo base es grande (113,7 GB), con coste de infraestructura elevado.
+- Los resultados reportados provienen del propio autor y no se han medido de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hongzhuyi/Qwen4-35B-A3B-CoServe-SFT-V2
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Repositorio de Qwen4 (base): no disponible
+- Documentacion de CadFlow: no disponible
+- Paper tecnico del metodo: no disponible

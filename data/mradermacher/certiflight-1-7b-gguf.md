@@ -2,48 +2,52 @@
 
 ## Resumen
 
-Certiflight-1.7B-GGUF es una reproduccion en formato GGUF del modelo Certiflight-1.7B, publicada por el usuario mradermacher en Hugging Face. Se trata de una conversion de cuantizacion estatica del modelo original de Apheironn, orientada a su uso en motores de inferencia locales compatibles con GGUF (llama.cpp, Ollama, entre otros).
+Certiflight-1.7B-GGUF es la version cuantizada en formato GGUF de Certiflight-1.7B, un modelo de lenguaje de 1.720.574.976 parametros (~1,7B) orientado a ingenieria y aerospacial, desarrollado originalmente por Apheironn (modelo base Apheironn/Certiflight-1.7B) y cuantizado por mradermacher. La model card lo etiqueta con las areas engineering, aerospace, grpo, distillation y reasoning, y lo entrena sobre el dataset Apheironn/certiflight-v0.
 
-El nombre indica un modelo de 1.700 millones de parametros, un tamano que lo situa en la categoria de modelos pequenos aptos para ejecucion en GPU de consumo y en CPU. La model card disponible no incluye informacion sobre arquitectura, datos de entrenamiento, idiomas ni licencia, por lo que la ficha se limita a los datos verificables de la publicacion y a las caracteristicas derivadas del formato GGUF.
+El modelo resuelve la necesidad de un LLM pequeno, especializado y ejecutable en hardware asequible para tareas de ingenieria y aerospacial con capacidades de razonamiento. Su relevancia actual reside en que combina un tamano de 1,7B parametros con tecnicas de destilacion y GRPO (Group Relative Policy Optimization), lo que lo hace desplegable en GPU de consumo y entornos con recursos limitados.
 
-Su relevancia practica es la de ofrecer una version cuantizada y lista para desplegar de un modelo de 1.7B, con un conjunto amplio de niveles de cuantizacion que permiten ajustar el equilibrio entre calidad y consumo de memoria.
+Esta ficha documenta la distribucion GGUF publicada por mradermacher el 23 de diciembre de 2026, que incluye 12 variantes de cuantizacion en un repositorio de 16,0 GB, bajo licencia Apache 2.0 y con compatibilidad declarada con endpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.7B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion estatica, convert_type: hf) |
+| Arquitectura | Transformer (familia no especificada en la model card); se infiere de tags: grpo, distillation, reasoning. No disponible el detalle arquitectonico |
+| Parametros totales | 1.720.574.976 (~1,7B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 y f16 |
+| Idiomas soportados | Ingles (en) segun la model card; el campo de idiomas del Hub figura como no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas; repo de 16,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo original Certiflight-1.7B en los datos disponibles. El identificador sugiere un transformer de 1.7B de parametros, pero no hay confirmacion en la model card.
+La model card no detalla la arquitectura interna mas alla de las etiquetas engineering, aerospace, grpo, distillation y reasoning. El nombre y los 1,72B de parametros apuntan a un transformer de tamano 1,7B, aunque no se proporcionan datos de capas, dimensiones, atencion, ni tipo de tokenizador.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La unica informacion tecnica disponible corresponde al proceso de cuantizacion: se trata de cuants estaticos generados con quantize_version 2, output_tensor_quantised 1 y convert_type hf, lo que indica una conversion desde pesos en formato Hugging Face a GGUF con cuantizacion estatica de los tensores de salida.
+En cuanto al entrenamiento, se indica que el modelo se entreno sobre el dataset Apheironn/certiflight-v0 y que emplea tecnicas de destilacion y GRPO (una variante de optimizacion por politica relativa de grupo, habitual en entrenamiento con refuerzo y recompensas). No se facilitan numeros de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF/DPO adicional. La cuantizacion GGUF corre a cargo de mradermacher, con cuantizaciones estaticas; la model card indica que las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje de 1.7B, aunque no hay documentacion que la detalle.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto conversacional: el tag conversational indica soporte de dialogos multi-turno.
+- Razonamiento: etiquetado como reasoning y entrenado con GRPO, orientado a tareas de razonamiento tecnico.
+- Especializacion en ingenieria y aerospacial: los tags engineering y aerospace indican un enfoque de dominio sobre el dataset certiflight-v0.
+- Codigo y matematicas: no disponible de forma explicita en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Agentes y multi-step reasoning: el tag reasoning sugiere capacidad de razonamiento, pero no se detalla soporte de agentes ni multi-step.
+- Multilingue: limitado a ingles segun la model card.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Compatibilidad con endpoints: el tag endpoints_compatible indica que puede servirse mediante endpoints compatibles.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: un modelo de 1.7B en GGUF puede ejecutarse en portatiles o equipos sin GPU dedicada mediante llama.cpp u Ollama, lo que permite iterar sobre prompts y flujos conversacionales sin coste de API.
-- Clasificacion y etiquetado de texto a bajo coste: por su tamano reducido, puede desplegarse en contenedores con poca memoria para tareas de extraccion de entidades o categorizacion por lotes.
-- Generacion de texto en entornos con restricciones de privacidad: al ejecutarse en local, los datos no salen del equipo, lo que resulta adecuado para prototipos con datos sensibles.
-- Educacion y experimentacion: sirve como modelo de referencia para estudiar el efecto de distintas cuantizaciones (Q2_K frente a Q8_0) sobre la calidad de salida en un mismo modelo base.
-- Integracion en pipelines de CI para pruebas de humo: permite validar infraestructura de inferencia GGUF (carga de pesos, tokenizacion, generacion) con un modelo ligero antes de pasar a modelos mayores.
-- Despliegue en dispositivos perifericos o edge: las variantes Q4_K_M y Q3_K_M reducen el peso del fichero lo suficiente para entornos con memoria limitada, siempre que la calidad resultante sea aceptable para la tarea.
+- Asistente tecnico de ingenieria aerospacial: el modelo puede responder consultas de dominio sobre normativa, procedimientos o especificaciones gracias a su entrenamiento sobre el dataset certiflight-v0 y su orientacion a aerospace. Su tamano de 1,7B permite despliegue economico en estaciones de trabajo tecnicas.
+- Generacion de documentacion de ingenieria: puede redactar y resumir fichas, procedimientos y reportes tecnicos en ingles, integrándose en flujos de documentacion interna.
+- Prototipado rapido en entornos locales: al ofrecerse en cuantizaciones Q4_K_S/Q4_K_M (1,2 GB), puede ejecutarse en portatiles y GPU de consumo para pruebas de concepto antes de escalar a modelos mayores.
+- Clasificacion y extraccion de informacion de textos tecnicos: su especializacion permite extraer parametros, referencias o requisitos de documentos de ingenieria, con razonamiento encadenado para validar coherencia.
+- Chatbot de soporte interno en entornos con recursos limitados: la ventana conversacional y el formato GGUF permiten servir asistencia en intranet mediante llama.cpp u Ollama sin GPU dedicada.
+- Evaluacion de modelos destilados: como ejemplo de pipeline destilacion + GRPO + cuantizacion GGUF, resulta util para investigadores que comparan tecnicas de ajuste de modelos pequenos en dominios verticales.
+- Inferencia enel borde (edge) para ingenieria de campo: su huella de 0,9-1,4 GB en cuantizaciones bajas permite ejecutar respuestas sobre equipos portatiles in situ, aunque la calidad cae en Q2_K/Q3.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,5 GB en x-f16 (1.7B parametros a 2 bytes por peso mas overhead); en torno a 1,8-2 GB en Q8_0; aproximadamente 1,1-1,3 GB en Q4_K_M; y por debajo de 1 GB en Q2_K y Q3_K_S.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para las cuantizaciones bajas; una RTX 3060, RTX 4060 o superior permite ejecutar las variantes Q4_K_M y Q5_K_M con comodidad. Para x-f16 se recomienda una GPU con 6 GB o mas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas, y tambien en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. No se indica soporte especifico para vLLM o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun variante GGUF): Q2_K ~0,9 GB; Q3_K_S/M ~1,0 GB; Q3_K_L e IQ4_XS ~1,1 GB; Q4_K_S/M ~1,2 GB; Q5_K_S ~1,3 GB; Q5_K_M ~1,4 GB; Q6_K ~1,5 GB; Q8_0 ~1,9 GB; f16 ~3,5 GB. A esto se suma la memoria para contexto y overhead del runtime.
+- GPU recomendadas: no hay recomendacion oficial; por tamano, cualquier GPU con >=2-4 GB de VRAM es suficiente. En el ambito profesional, A100/H100 resultan sobredimensionadas; son mas adecuadas RTX 4090, RTX 3060/3070/4060, o incluso iGPU con suficiente memoria compartida.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna con 4 GB o mas de VRAM para las cuantizaciones Q4-Q8; tambien puede ejecutarse en CPU via llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la model card indica endpoints_compatible. vLLM y TGI no se mencionan para este repo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks ni especificaciones detalladas del modelo original que permitan una comparativa rigurosa. Como referencia de categoria, se listan alternativas de tamano similar en formato GGUF, sin datos de rendimiento comparado disponibles:
+No se dispone de modelos comparables explicitamente documentados en la informacion proporcionada. Como referencia general de la categoria (LLMs de ~1,7B, licencia permisiva, formato GGUF) se citan a continuacion, sin datos de rendimiento verificado para Certiflight:
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Certiflight-1.7B-GGUF | 1.7B | no disponible | no disponible | GGUF |
-| Qwen2.5-1.5B-Instruct (GGUF) | 1.5B | 32K (segun documentacion del autor) | Apache 2.0 (segun documentacion del autor) | GGUF |
-| Llama-3.2-1B-Instruct (GGUF) | 1.2B | 128K (segun documentacion del autor) | Llama 3.2 Community License (segun documentacion del autor) | GGUF |
-| SmolLM2-1.7B-Instruct (GGUF) | 1.7B | 8K (segun documentacion del autor) | Apache 2.0 (segun documentacion del autor) | GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| Certiflight-1.7B-GGUF | 1,72B | no disponible | Apache 2.0 | Si (12 variantes) | Especializado en engineering/aerospace, destilacion + GRPO |
+| Modelos genericos de ~1,5B-2B | ~1,5-2B | no disponible | variable | Si | Categoria similar de tamano; sin datos de comparacion en la informacion disponible |
 
-La comparativa de rendimiento no esta disponible para Certiflight-1.7B-GGUF.
+La comparativa cuantitativa con alternativas concretas queda como no disponible al no existir benchmarks publicados para este modelo en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber model card detallada, no se puede evaluar el sesgo del modelo.
-- Riesgo de alucinacion: esperable en modelos de 1.7B, pero sin evaluacion publicada que lo cuantifique.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en la informacion disponible, por lo que no se puede asumir uso comercial libre; debe consultarse el repositorio del modelo original (Apheironn/Certiflight-1.7B) antes de cualquier despliegue en produccion.
-- Caveats para produccion: la publicacion tiene 0 descargas y 0 likes, sin pipeline declarado ni documentacion tecnica; se recomienda validar el modelo en un entorno controlado antes de usarlo. Las cuantizaciones Q2_K y Q3_K_S pueden degradar notablemente la calidad en un modelo de este tamano.
+- Sesgos conocidos: no se documentan sesgos en la model card; al estar entrenado solo en ingles y en un dominio muy especifico (aerospace/engineering), es probable un sesgo de dominio y limitaciones fuera de el. No disponible su evaluacion.
+- Riesgo de alucinacion: como todo LLM de 1,7B, el riesgo de inventar datos tecnicos es relevante, especialmente en dominio normativo aerospacial, donde los errores tienen consecuencias graves. No se han publicado evaluaciones de fiabilidad.
+- Limitaciones de contexto e idioma: solo se declara ingles; la longitud de contexto no esta especificada, lo que impide garantizar tareas de contexto largo.
+- Restricciones de licencia: licencia Apache 2.0, permisiva para uso comercial; no obstante, la model card no especifica condiciones adicionales ni datos de atribucion del dataset certiflight-v0. Conviene verificar la licencia del dataset y del modelo base antes de un despliegue comercial.
+- Caveats de produccion: las cuantizaciones bajas (Q2_K, Q3_K) degradan la calidad; se recomienda Q4_K_S/Q4_K_M o superiores. La model card advierte que las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion. No hay benchmarks publicados que avalen el rendimiento en produccion.
+- Al tratarse de una cuantizacion, los resultados pueden diferir del modelo base Apheironn/Certiflight-1.7B en precision.
+- Edad del repositorio: creado el 23 de diciembre de 2026, con muy pocas interacciones (0 likes) y sin pipeline declarado, lo que reduce la evidencia de uso en comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Certiflight-1.7B-GGUF
-- Modelo original: https://huggingface.co/Apheironn/Certiflight-1.7B
+- Modelo base: https://huggingface.co/Apheironn/Certiflight-1.7B
+- Dataset de entrenamiento: https://huggingface.co/datasets/Apheironn/certiflight-v0
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Certiflight-1.7B-GGUF
+- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

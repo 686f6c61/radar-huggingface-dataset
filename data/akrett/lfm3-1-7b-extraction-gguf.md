@@ -1,106 +1,112 @@
 # akrett/LFM3-1.7B-extraction-GGUF
 
 ## Resumen
+LFM3-1.7B-extraction-GGUF es la conversión a formato GGUF del modelo akrett/LFM3-1.7B-extraction, un ajuste fino mediante LoRA SFT durante 1 época sobre LiquidAI/LFM3-1.7B, especializado en extracción estructurada de información en JSON. Lo publica el usuario akrett y está pensado para inferencia en llama.cpp, Apple Silicon Metal y placas Linux ARM64 de gama edge como el Arduino UNO Q de 4 GB.
 
-LFM3-1.7B-extraction-GGUF es una conversión a formato GGUF del modelo akrett/LFM3-1.7B-extraction, un fine-tune mediante LoRA SFT de una época sobre LiquidAI/LFM3-1.7B, entrenado con el dataset LiquidAI/structured-extraction. Su propósito es la extracción estructurada de información: convertir texto no estructurado en JSON válido conforme a un esquema, con un enfoque claro en despliegue en el borde (edge) y en placas ARM64 de recursos limitados como el Arduino UNO Q de 4 GB.
+El modelo resuelve el problema de convertir documentos no estructurados en JSON válido y fiel a un esquema, con 1.728.801.600 parámetros y soporte para 16 idiomas (inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso y polaco). Es relevante ahora porque demuestra que un modelo de 1,7B cuantizado a Q4_K_M (1,10 GB) puede alcanzar 100% de JSON válido y 100% de exactitud de campo en un conjunto de 20 tipos de documento no vistos, ejecutándose en hardware muy limitado.
 
-El modelo cuenta con aproximadamente 1.728 millones de parámetros (1.7B) y está disponible en cuantizaciones f16, Q8_0 y Q4_K_M para llama.cpp. Soporta 16 idiomas, incluyendo español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco. La versión Q4_K_M ocupa 1.10 GB y, según las mediciones del autor, mantiene un 100% de JSON válido y un 100% de exact match en el conjunto de evaluación test_unseen de 20 tipos de documento.
+La versión publicada es v1.0, un baseline de 1 época; futuras ejecuciones con más épocas actualizarán main y añadirán etiquetas como v2.0.
 
-Su relevancia radica en que demuestra que un modelo de 1.7B cuantizado a 4 bits puede ejecutarse en CPU de una placa embebida de 4 GB con ~1.55 GB de RSS a contexto 4096, ofreciendo extracción estructurada fiable sin GPU. Está publicado bajo licencia LFM 1.0 (lfm1.0) y requiere llama.cpp >= v0.8.0 (build b11940+) con soporte nativo de lfm3.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3-1.7B de LiquidAI; familia LFM, detalles de arquitectura no especificados en la informacion disponible) |
-| Parametros totales | 1.728.801.600 (~1.7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4096 tokens (contexto de evaluacion y servidor recomendado; contexto nativo maximo no disponible) |
-| Tipos de cuantizacion | f16, Q8_0, Q4_K_M |
+| Arquitectura | no disponible (derivada de LiquidAI/LFM3-1.7B, no se detalla en la información disponible) |
+| Parámetros totales | 1.728.801.600 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens en los benchmarks principales; se recomienda 8192 con prompts densos no latinos |
+| Tipos de cuantización | F16, Q8_0, Q4_K_M (también se mencionan Q4_0 y Q8_0 para borradores especulativos) |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
-| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino de LiquidAI/LFM3-1.7B mediante LoRA SFT durante 1 época (versión v1.0 baseline) sobre el dataset LiquidAI/structured-extraction, orientado a extracción estructurada y generación de JSON conforme a esquema. No se proporcionan detalles sobre la arquitectura interna del modelo base (transformer, híbrido, etc.), el número de tokens de entrenamiento ni si hubo RLHF o DPO.
 
-El modelo es una conversión GGUF de akrett/LFM3-1.7B-extraction, que a su vez es un fine-tune LoRA SFT de 1 época sobre el modelo base LiquidAI/LFM3-1.7B, entrenado con el dataset LiquidAI/structured-extraction. No se dispone en la información proporcionada de detalles sobre la arquitectura interna del modelo base (tipo de transformer, mecanismos de atención, etc.), ni del número de tokens de entrenamiento, composición del dataset o si se aplicó RLHF/DPO.
-
-La innovación destacable es la especialización en extracción estructurada: el modelo fue ajustado en modo no-razonamiento (enable_thinking=False), de modo que genera JSON directamente en lugar de bloques de etiquetas think. La conversión GGUF está optimizada para llama.cpp con soporte nativo lfm3, Apple Silicon Metal y placas ARM64 Linux como el Arduino UNO Q. El autor indica que futuras ejecuciones con más épocas actualizarán main y añadirán nuevas etiquetas de release (v2.0, etc.).
+Como innovación técnica, la model card documenta el uso de decodificación especulativa con borradores neuronales DFlash2 y DSpark, que en AMD Radeon RX 9070 proporcionan aceleraciones de hasta 2,81× (Q4_K_M + DFlash2 Q8) y 4,28× (F16 + DFlash2 Q8) sin pérdida apreciable de exactitud. En cambio, en la CPU Kryo-V2 del Arduino UNO Q la decodificación especulativa degrada el rendimiento (0,45×–0,48× respecto a la línea base). Requiere llama.cpp >= v0.8.0 (build b11940+) con soporte nativo de lfm3.
 
 ## Capacidades
-
-- Generación de texto y extracción estructurada de información a JSON conforme a esquemas.
-- Salida de JSON válido con decodificación restringida por JSON Schema (response_format con json_schema strict en llama-server).
-- Modo no-razonamiento: genera JSON directo sin bloques de etiquetas think cuando se pasa --reasoning off --no-reasoning-preserve.
-- Capacidad multilingüe en 16 idiomas (español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco).
-- Compatibilidad con endpoints OpenAI (endpoints_compatible, ruta /v1/chat/completions).
-- Ejecución en CPU en placas ARM64 de recursos limitados (Arduino UNO Q de 4 GB) y en Apple Silicon Metal.
-- Soporte de reutilización de prefijo KV (--cache-prompt) para extracciones repetidas con system prompt compartido.
-- No se mencionan capacidades de visión, audio, tool calling ni razonamiento multi-paso en la información disponible.
+- Generación de texto y extracción estructurada de información en JSON a partir de documentos.
+- Cumplimiento de esquema JSON: 100,0% de JSON válido en los benchmarks de la model card.
+- Conversacional (tag conversational), con soporte de modo razonamiento desactivable mediante --reasoning off.
+- Multilingüe en 16 idiomas, con notas específicas para prompts densos no latinos (por ejemplo, nóminas en hindi).
+- Compatible con endpoints de Hugging Face (endpoints_compatible).
+- Decodificación especulativa con borradores DFlash2/DSpark (en GPU) y n-gram (mencionado en la model card para CPU).
+- No se documentan capacidades de visión, audio, tool calling ni uso de agentes en la información disponible.
 
 ## Casos de uso
-
-- Extracción de campos desde documentos en el borde: el modelo convierte texto no estructurado en JSON conforme a un esquema, ejecutándose en CPU de placas ARM64 de 4 GB con Q4_K_M (~1.55 GB RSS a ctx=4096), lo que permite procesar documentos localmente sin GPU ni nube.
-- Servidor local de extracción con JSON Schema: usando llama-server con --jinja y response_format json_schema strict, se garantiza salida JSON válida para integrarla en pipelines de ingesta de datos.
-- Digitalización de formularios y facturas en dispositivos embebidos: con 16 idiomas soportados y 100% de JSON válido en test_unseen, es adecuado para extraer campos de documentos multilingües en entornos de bajo consumo.
-- Procesamiento por lotes con reutilización de prefijo: al mantener --cache-prompt activado, el prefijo KV del system prompt compartido se reutiliza entre extracciones repetidas, reduciendo el coste de prefill en lotes de documentos del mismo tipo.
-- Integración en aplicaciones de escritorio en Apple Silicon: con cuantización Q8_0 o f16 y Metal, el modelo alcanza 76.2 y 43.3 t/s de generación respectivamente en un M2 Pro, adecuado para extracción interactiva en local.
-- Clasificación y normalización de datos en pipelines ETL: la salida JSON estricta permite alimentar directamente bases de datos o APIs sin post-procesado heurístico, con 99.6-100% de precisión de campos según la cuantización.
-- Prototipado de agentes de extracción en entornos sin GPU: al ser compatible con endpoints OpenAI, puede sustituir a APIs en la nube durante desarrollo y pruebas en hardware de bajo coste.
+- Extracción de datos de facturas y recibos en dispositivos edge: el modelo convierte el texto de la factura en JSON conforme a un esquema con 100% de JSON válido y 100% de exactitud de campo en Q4_K_M sobre 20 tipos de documento no vistos, ejecutándose en el Arduino UNO Q de 4 GB con un RSS de ~1,55 GB a ctx=4096.
+- Procesamiento de nóminas multilingües: con soporte para 16 idiomas y la recomendación de usar --ctx-size 8192 en prompts densos no latinos (por ejemplo, nóminas en hindi con prompt_n de hasta 4.415 tokens), es adecuado para extraer campos estructurados de documentos en varios idiomas.
+- Normalización de formularios a JSON en pipelines de ingestión: integrado vía llama.cpp en servidores Linux ARM64 o Apple Silicon, puede convertir documentos de distintos tipos (los 20 tipos no vistos del conjunto test_unseen) a JSON con 99,6%–100% de esquema correcto en el dataset completo test (n=500) y test_unseen (n=300).
+- Extracción en tiempo real en placas embebidas: en el Arduino UNO Q con CPU-only (-ngl 0 -t 4) se obtienen 4,0–4,8 t/s de decodificación y 14,0–14,5 t/s de evaluación de prompt a ctx=2048, suficiente para extracciones puntuales con --cache-prompt activado para reutilizar el prefijo del prompt de sistema.
+- Servicio de extracción de alto rendimiento en GPU: en AMD Radeon RX 9070 con Q4_K_M + DFlash2 Q8 se alcanzan 643,5 t/s de decodificación (2,81× de aceleración), 96,58% de exactitud de campo y 303,0 ms de latencia mediana, adecuado para cargas de extracción masiva.
+- Clasificación y estructuración de documentos diversos con esquema forzado: el formato Q4_K_M+schema alcanza 100,0% de esquema correcto tanto en test como en test_unseen, con 96,52% y 95,95% de exactitud de campo, lo que lo hace apto para validación automática con esquemas estrictos.
 
 ## Benchmarks y rendimiento
 
-Evaluación con llama.cpp (build b1b70d90 / 12359) en Apple M2 Pro (16 GB memoria unificada, Metal), sobre 20 tipos de documento no vistos (LiquidAI/structured-extraction, test_unseen, seed=42, ctx=4096, temperature=0.0, repeat_penalty=1.1):
+Evaluación en Apple M2 Pro (16 GB, Metal), llama.cpp build b1b70d90/12359, 20 tipos de documento no vistos, ctx=4096, temperatura 0,0:
 
-| Archivo | Tamano | RSS servidor (ctx=4096) | pp512 (t/s) | tg128 (t/s) | JSON valido | Precision campos | Exact match |
-|---|---|---|---|---|---|---|---|
-| LFM3-1.7B-extraction-f16.gguf | 3.47 GB (3.22 GiB) | 3.798 MB | 1.770,9 | 43,3 | 100,0% | 99,6% | 95,0% |
-| LFM3-1.7B-extraction-Q8_0.gguf | 1.85 GB (1.71 GiB) | 2.151 MB | 1.444,8 | 76,2 | 100,0% | 100,0% | 100,0% |
-| LFM3-1.7B-extraction-Q4_K_M.gguf | 1.10 GB (1.02 GiB) | 1.553 MB | 1.362,5 | 111,4 | 100,0% | 100,0% | 100,0% |
+| Archivo | Tamaño | RSS servidor (ctx=4096) | pp512 (t/s) | tg128 (t/s) | JSON válido | Exactitud de campo | Exact Match |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LFM3-1.7B-extraction-f16.gguf | 3,47 GB (3,22 GiB) | 3.798 MB | 1.770,9 | 43,3 | 100,0% | 99,6% | 95,0% |
+| LFM3-1.7B-extraction-Q8_0.gguf | 1,85 GB (1,71 GiB) | 2.151 MB | 1.444,8 | 76,2 | 100,0% | 100,0% | 100,0% |
+| LFM3-1.7B-extraction-Q4_K_M.gguf | 1,10 GB (1,02 GiB) | 1.553 MB | 1.362,5 | 111,4 | 100,0% | 100,0% | 100,0% |
 
-Mediciones en Arduino UNO Q de 4 GB (QRB2210, 4x Kryo-V2 CPU, Debian ARM64, llama.cpp 1.2.0-dev / b13638, ctx=2048, threads=4, greedy temp=0, --reasoning off) usando el modelo base LiquidAI/LFM3-1.7B-QAD-Q4_0.gguf (no re-medido aún en el Q4_K_M fine-tuneado):
+Evaluación en AMD Radeon RX 9070 (16 GB VRAM, ROCm, llama.cpp 1.2.0-dev), dataset completo test (n=500) / test_unseen (n=300):
 
-- Modo CPU-only (-ngl 0 -t 4): 4,0-4,8 t/s de decodificación y 14,0-14,5 t/s de evaluación de prompt, con ~1,97 GiB de RSS pico a ctx=2048.
-- Backends GPU/NPU no utilizables en llama.cpp b13638: Vulkan (Turnip Adreno 702) cayó a 0,26-0,74 t/s de prefill y falló con ggml_vulkan: device lost; OpenCL (FD702) no soportado; Hexagon (HTP) sin libcdsprpc.so en QRB2210.
-- Decodificación especulativa ralentiza el modelo en Kryo-V2: borradores neuronales (DFlash2/DSpark) a 0,45x-0,48x respecto a base_cpu; n-grama simple (ngram-simple, ngram-map-k, ngram-cache) a 0,68x-0,82x.
+| Modelo / configuración | Esquema OK (test / unseen) | Exactitud de campo (test / unseen) | Exact Match (test / unseen) | Decodificación (t/s) | Latencia mediana (test / unseen) |
+|---|---:|---:|---:|---:|---:|
+| LFM3-1.7B-extraction Q8_0 | 99,6% / 99,7% | 97,23% / 96,49% | 80,8% / 76,0% | 180 | 804 / 814 ms |
+| LFM3-1.7B-extraction F16 | 99,6% / 99,7% | 97,19% / 96,52% | 80,8% / 76,3% | 120 | 1.160 / 1.171 ms |
+| LFM3-1.7B-extraction Q4_K_M+schema | 100,0% / 100,0% | 96,52% / 95,95% | 78,6% / 73,0% | 209 | 723 / 728 ms |
+| LFM2.5-350M Q4_K_M+schema | 100,0% / 100,0% | 61,39% / 60,85% | 4,0% / 4,0% | 445 | 361 / 366 ms |
+| LFM2-350M-Extract Q4_K_M+schema | 99,8% / 98,7% | 62,58% / 59,24% | 3,4% / 2,3% | 401–407 | 407 / 410 ms |
+
+Decodificación especulativa (subconjunto n=100, RX 9070):
+
+| Configuración | Exactitud de campo | Decodificación (t/s) | Aceleración | Paridad | Latencia mediana |
+|---|---:|---:|---:|---:|---:|
+| Q4_K_M + DFlash2 Q8 (+schema) | 96,58% | 643,5 | 2,81× | 99,0% | 303,0 ms |
+| Q4_K_M + DFlash2 Q8 | 96,58% | 644,9 | 2,80× | 99,0% | 303,3 ms |
+| F16 + DFlash2 Q8 | 97,11% | 534,4 | 4,28× | 100,0% | 335,5 ms |
+| Q4_K_M (sin especulación) | 96,38% | 230,0 | 1,00× | — | 649,1 ms |
+| LFM3-1.7B base_q4 + DFlash2 Q8 | 40,45% | 575,3 | 2,39× | 56,0% | 825,3 ms |
+| LFM3-1.7B base_q4 (sin especulación) | 38,56% | 240,2 | 1,00× | — | 1.957,2 ms |
 
 ## Requisitos de hardware
-
-- VRAM/RAM para inferencia: f16 ~3.8 GB RSS, Q8_0 ~2.15 GB RSS, Q4_K_M ~1.55 GB RSS a ctx=4096 (mediciones en M2 Pro). En Arduino UNO Q, ~1.97 GiB pico a ctx=2048 con Q4_0 del modelo base.
-- GPU recomendadas: Apple Silicon (M2 Pro probado, Metal); en placas embebidas QRB2210 se recomienda CPU-only. No hay datos de rendimiento en A100, H100 ni RTX 4090 en la información disponible.
-- Cabe en consumer GPU: sí, con Q4_K_M (1.10 GB) o Q8_0 (1.85 GB) en cualquier GPU con >=2-4 GB de VRAM; f16 requiere ~3.5-4 GB.
-- Placas embebidas: Arduino UNO Q de 4 GB con Q4_K_M (~1.55 GB RSS a ctx=4096, dejando ~2.4 GB para sistema y aplicación).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server) >= v0.8.0 build b11940+ con soporte nativo lfm3; endpoints compatibles OpenAI en /v1/chat/completions.
-- Latencia y throughput: M2 Pro Q4_K_M 111,4 t/s tg128 y 1.362,5 t/s pp512; Arduino UNO Q 4,0-4,8 t/s decode y 14,0-14,5 t/s prompt eval (modelo base Q4_0, ctx=2048).
-- Configuración recomendada en borde: -ngl 0 -t 4, --cache-prompt activado, --reasoning off --no-reasoning-preserve.
+- VRAM estimada: 1,02 GiB de pesos (Q4_K_M) hasta 3,22 GiB (F16); con los pesos cargados en memoria, el RSS del servidor a ctx=4096 varía entre 1.553 MB (Q4_K_M), 2.151 MB (Q8_0) y 3.798 MB (F16).
+- GPU recomendadas: Apple M2 Pro con Metal (16 GB), AMD Radeon RX 9070 con ROCm (16 GB, gfx1201). No se documentan mediciones en NVIDIA.
+- Cabe en GPU de consumo: sí, los tres cuantizados caben en tarjetas con 3,5 GB de VRAM libres o más; Q4_K_M cabe en placas con ~2 GB disponibles.
+- Placa edge validada: Arduino UNO Q de 4 GB (QRB2210, 4 núcleos Kryo-V2, Debian ARM64), con Q4_K_M y RSS de ~1,55 GB a ctx=4096, dejando ~2,4 GB para el sistema y la aplicación; en modo CPU-only (-ngl 0 -t 4) a ctx=2048 se obtienen 4,0–4,8 t/s de decodificación y 14,0–14,5 t/s de prompt eval con ~1,97 GiB de RSS pico.
+- Backends GPU/NPU en el UNO Q no utilizables en llama.cpp b13638: Vulkan (Turnip Adreno 702) falla con "device lost on Vulkan0" y hunde el prefill a 0,26–0,74 t/s; OpenCL descarta FD702 por no soportado; Hexagon HTP no dispone de libcdsprpc.so/CDSP.
+- Decodificación especulativa en CPU Kryo-V2: degrada el rendimiento a 0,45×–0,48× de la línea base (0,70–0,92 t/s en prosa, 3,31–3,54 t/s en JSON sintético, con 75–84% de aceptación del borrador) y eleva el RSS a 2,4–2,6 GiB.
+- Opciones de despliegue: llama.cpp (requiere >= v0.8.0, build b11940+, con soporte nativo de lfm3), Apple Silicon Metal, placas Linux ARM64, servidor con endpoints compatibles de Hugging Face.
+- Latencia y throughput: ver tablas de benchmarks; en RX 9070 Q4_K_M+schema da 723–728 ms de latencia mediana y 209 t/s; con DFlash2 Q8 sube a 643,5 t/s y 303,0 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-1.7B-extraction-GGUF (este) | ~1.7B | 4096 (eval) | 100% JSON valido, 100% exact match (Q4_K_M/Q8_0) en test_unseen | lfm1.0 | Hugging Face, GGUF para llama.cpp |
-| Qwen3.5-0.8B-Q4_0 | ~0.8B | no disponible | ~8,5 t/s en Arduino UNO Q (según el autor) | no disponible | GGUF |
-| LFM2-350M-Extract-GGUF | ~350M | no disponible | no disponible | no disponible | GGUF |
-| LFM2.5-350M-QAD-Q4_0 | ~350M | no disponible | no disponible | no disponible | GGUF |
+| Modelo | Parámetros | Contexto | Exactitud de campo (test / unseen) | Exact Match (test / unseen) | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| LFM3-1.7B-extraction (Q4_K_M+schema) | 1,7B | 4096 (recomendado 8192 en prompts no latinos) | 96,52% / 95,95% | 78,6% / 73,0% | lfm1.0 | GGUF en Hugging Face |
+| LFM2.5-350M (Q4_K_M+schema) | 350M | no disponible | 61,39% / 60,85% | 4,0% / 4,0% | no disponible | no disponible |
+| LFM2-350M-Extract (Q4_K_M+schema) | 350M | no disponible | 62,58% / 59,24% | 3,4% / 2,3% | no disponible | no disponible |
+| LFM3-1.7B base (base_q4, sin ajuste) | 1,7B | no disponible | 38,56% (subconjunto n=100) | no disponible | lfm1.0 | GGUF en Hugging Face |
 
-Los modelos de 350M y el Qwen3.5-0.8B se mencionan en la model card como alternativas para menor latencia en el Arduino UNO Q. No se dispone de datos comparativos de benchmarks entre ellos y este modelo en la información proporcionada.
+En velocidad, el Q4_K_M+dFlash2 Q8 de la versión ajustada es 1,45× más rápido que LFM2.5-350M Q4_K_M+schema (303 ms frente a 361 ms de latencia mediana) con +35 puntos de exactitud de campo (96,6% frente a 61,4%).
 
 ## Limitaciones y advertencias
-
-- El template de chat incluido por defecto activa enable_thinking=true, pero el modelo fue ajustado en modo no-razonamiento; es obligatorio pasar --reasoning off --no-reasoning-preserve para obtener JSON directo en lugar de bloques de etiquetas think.
-- Requiere llama.cpp >= v0.8.0 (build b11940+) con soporte nativo lfm3; versiones anteriores no son compatibles.
-- En Arduino UNO Q, los backends GPU/NPU (Vulkan, OpenCL, Hexagon) no son utilizables en llama.cpp b13638; solo CPU.
-- La decodificación especulativa (borradores neuronales y n-grama) ralentiza el modelo en Kryo-V2 (0,45x-0,82x respecto a base_cpu).
-- Los benchmarks de precisión (100% exact match) se basan en 20 tipos de documento de test_unseen; el rendimiento en dominios fuera de distribución no está verificado.
-- Licencia lfm1.0 (license: other): es necesario revisar los términos del enlace de licencia para uso comercial; no se detallan restricciones en la información disponible.
-- No se dispone de datos sobre sesgos, riesgo de alucinación, ni comportamiento en contextos superiores a 4096 tokens.
-- Las mediciones en Arduino UNO Q se realizaron con el modelo base Q4_0, no con el Q4_K_M fine-tuneado; el rendimiento real del fine-tune en esa placa puede diferir.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio; el modelo está especializado en extracción estructurada.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: los benchmarks muestran 99,6%–100% de JSON válido y ~96%–97% de exactitud de campo en datos de evaluación, lo que implica que entre el 3% y el 4% de los campos pueden ser incorrectos; en Exact Match la tasa de fallo ronda el 20%–27% en el dataset completo.
+- Limitaciones de contexto e idioma: el contexto de evaluación es 4096 tokens; los prompts densos en lenguas no latinas (como hindi) requieren ampliarlo a 8192. No se documenta el comportamiento fuera de los 16 idiomas soportados.
+- Restricciones de licencia: licencia lfm1.0 (license: other). Debe revisarse el enlace de licencia de LiquidAI antes de uso comercial; no se detallan las condiciones en la información proporcionada.
+- La versión publicada es v1.0 (baseline de 1 época); se anuncian futuras ejecuciones con más épocas (v2.0), por lo que el rendimiento puede variar con actualizaciones de main.
+- Dependencia de la versión de llama.cpp: requiere >= v0.8.0 (build b11940+) con soporte nativo lfm3; versiones anteriores no son compatibles.
+- En el Arduino UNO Q, los backends GPU/NPU probados (Vulkan, OpenCL, Hexagon) no son utilizables; el modo CPU-only es el único fiable. La decodificación especulativa empeora el rendimiento en esa CPU.
+- Las nuevas mediciones en UNO Q se hicieron con el modelo base LiquidAI/LFM3-1.7B-QAD-Q4_0.gguf, no con el archivo Q4_K_M ajustado, por lo que el rendimiento exacto del modelo final en esa placa aún no está medido.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/akrett/LFM3-1.7B-extraction-GGUF
-- Modelo base (fine-tune): https://huggingface.co/akrett/LFM3-1.7B-extraction
+- Modelo base del ajuste: https://huggingface.co/akrett/LFM3-1.7B-extraction
 - Modelo base original: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Dataset de entrenamiento: https://huggingface.co/datasets/LiquidAI/structured-extraction
-- Licencia LFM 1.0: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Dataset: LiquidAI/structured-extraction

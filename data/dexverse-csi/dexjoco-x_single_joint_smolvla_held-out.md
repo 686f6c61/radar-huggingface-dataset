@@ -2,82 +2,87 @@
 
 ## Resumen
 
-DexJoCo-X_single_Joint_smolvla_held-out es un checkpoint de política robótica publicado por Dexverse-CSI en el Hub de Hugging Face. Se trata de una variante de SmolVLA (un modelo de visión-lenguaje-acción compacto orientado a manipulación robótica) entrenada sobre el conjunto DexJoCo-X de un solo brazo, con 18 celdas de la forma (tarea, mano) y tres celdas retenidas para evaluación: hammer_nail con mano xhand, pick_bucket con allegro y single_hand_hanoi con wuji. El sufijo "Joint" indica que el modelo opera en espacio articular (joint space) en lugar de un espacio de mano concreta, lo que permite generalización entre morfologías de mano (cross-embodiment).
+DexJoCo-X_single_Joint_smolvla_held-out es un checkpoint de política robótica (visión-lenguaje-acción) publicado por Dexverse-CSI, entrenado sobre el modelo base SmolVLA dentro del banco de evaluación DexJoCo-X para manipulación diestra de un solo brazo. El modelo aborda el problema de la generalización composicional: se entrena en 18 celdas (combinaciones de tarea y mano) y se evalúa en 3 celdas retenidas (held-out), midiendo la capacidad de transferir a combinaciones de tarea y efector nunca vistas.
 
-El checkpoint contiene aproximadamente 450 millones de parámetros en pesos safetensors y ocupa 0,9 GB en el repositorio, lo que lo sitúa en la categoría de modelos pequeños desplegables en GPU de consumo. Su interés radica en la evaluación de generalización composicional: el modelo debe resolver combinaciones de tarea y mano no vistas durante el entrenamiento, un problema central en el aprendizaje de políticas robóticas transferibles entre hardware diverso.
+Su relevancia actual es como evidencia negativa reproducible: la model card reporta una tasa de éxito de 0/150 (0,0%) en las 3 celdas retenidas frente a 402/900 (44,7%) en las 18 celdas de entrenamiento. Esto cuantifica que la política aprendida no generaliza composicionalmente en el espacio articular conjunto.
 
-La model card es mínima y no incluye resultados de evaluación todavía ("Evaluation results will be added"), ni datos de licencia, idiomas o arquitectura detallada. El repositorio incluye el checkpoint de política en formato LeRobot `pretrained_model`, un archivo `settings.json`, un `CONVENTION.md` y un directorio `normalization/` con normalización de tarea, escala de muñeca y estadísticas latentes.
+El checkpoint tiene 450.046.176 parámetros, ocupa 0,9 GB en el repositorio y se distribuye en safetensors bajo el pipeline `robotics`, con 26 descargas y sin licencia declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (visión-lenguaje-acción), variante "Joint" en espacio articular; detalles internos no disponibles |
+| Arquitectura | no disponible (etiquetado como smolvla en tags; política VLA de LeRobot) |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones publicadas no indicadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (checkpoint LeRobot `pretrained_model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en SmolVLA, una familia de políticas de visión-lenguaje-acción de pequeño tamaño diseñada para control robótico. La variante "Joint" opera en espacio articular conjunto en lugar de un espacio específico de mano ("hand space: none (joint space)"), lo que permite aplicar una misma política a distintas morfologías de mano siempre que las articulaciones se mapeen al espacio conjunto.
+La model card etiqueta el modelo como SmolVLA aplicado al dominio de manipulación diestra y generalización por composición, en el marco DexJoCo-X de un solo brazo. El checkpoint se almacena como política de LeRobot en la raíz del repositorio, acompañado de `settings.json` y `CONVENTION.md`, más un directorio `normalization/` con normalización de tareas, escala de muñeca y estadísticas latentes.
 
-El entrenamiento se realizó sobre el conjunto DexJoCo-X de un solo brazo, cubriendo 18 celdas de la forma (tarea, mano). Las tres celdas retenidas para evaluación son hammer_nail:xhand, pick_bucket:allegro y single_hand_hanoi:wuji, lo que configura un protocolo de generalización composicional: el modelo nunca vio esas combinaciones concretas de tarea y mano durante el entrenamiento. No se dispone de información sobre el número de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales.
+El entrenamiento cubre 18 celdas de la forma (tarea, mano) en el espacio articular conjunto («hand space: none (joint space)»). Las 3 celdas retenidas son hammer_nail con xhand, pick_bucket con allegro y single_hand_hanoi con wuji. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generación de acciones robóticas en espacio articular para manipulación diestra de un solo brazo.
-- Generalización composicional entre tareas y morfologías de mano no vistas en entrenamiento (cross-embodiment).
-- Política condicionada por observaciones visuales y de estado, según el paradigma SmolVLA (visión-lenguaje-acción).
-- Integración con el ecosistema LeRobot mediante el formato `pretrained_model`.
-- Soporte de normalización de tareas y estadísticas latentes incluidas en el repositorio.
-- Capacidades de tool calling, agentes, multilingüismo, visión general o audio: no disponibles para este checkpoint (es una política robótica, no un modelo de chat).
+- Generación de acciones motoras para un brazo robótico desde observaciones visuales, en el formato de política LeRobot.
+- Manipulación diestra expresada en espacio articular conjunto (no en espacio de mano semántico).
+- Ajuste a tareas concretas de DexJoCo-X: hammer_nail, pick_bucket y single_hand_hanoi entre otras.
+- Evaluación de generalización composicional por celdas (tarea, mano).
+- No disponible: soporte de tool calling, agentes, capacidades multilingües, modo de razonamiento, visión genérica fuera del bucle de política o audio.
 
 ## Casos de uso
 
-- Evaluación de generalización composicional en robótica: usar el checkpoint para medir el rendimiento en las tres celdas retenidas (hammer_nail:xhand, pick_bucket:allegro, single_hand_hanoi:wuji) y comparar con políticas entrenadas específicamente para cada celda.
-- Transferencia entre morfologías de mano: al operar en espacio articular, el modelo puede desplegarse sobre manos xhand, allegro o wuji sin reentrenamiento específico por mano, facilitando la reutilización de una misma política en distintos bancos de pruebas.
-- Investigación en aprendizaje por imitación: servir como línea base de SmolVLA en espacio articular para experimentos de cross-embodiment en manipulación diestra.
-- Integración en pipelines LeRobot: cargar el checkpoint como `pretrained_model` en LeRobot para ejecutar rollouts en simulación o en hardware compatible con las tareas del conjunto DexJoCo-X.
-- Benchmarking de políticas pequeñas: con 450 M de parámetros y 0,9 GB, el modelo es adecuado para experimentos reproducibles en GPU de consumo dentro de estudios comparativos de VLA compactos.
-- Desarrollo de políticas multi-tarea de un solo brazo: el entrenamiento sobre 18 celdas (tarea, mano) lo hace útil como punto de partida para ampliar el conjunto de tareas o afinar sobre nuevas celdas retenidas.
+- Reproducción de experimentos de generalización composicional: el checkpoint sirve como referencia para comparar políticas entrenadas en 18 celdas frente a variantes con más datos o con representación en espacio de mano.
+- Línea base negativa en benchmarks robóticos: la tasa 0,0% en celdas retenidas permite calibrar métricas de evaluación y detectar fugas de datos en pipelines propios.
+- Estudio de fallos de transferencia entre efectores: analizando `eval/metrics.json` por celda se puede aislar en qué combinación (tarea, mano) falla la política y diseñar ablaciones.
+- Investigación sobre normalización de tareas y estadísticas latentes: el directorio `normalization/` documenta el tratamiento de escala de muñeca, útil para replicar el pipeline en otros conjuntos.
+- Integración en LeRobot como policy loader: el formato `pretrained_model` permite cargar el checkpoint directamente en los scripts de evaluación del ecosistema.
+- Docencia y publicación técnica: ejemplo reproducible de composición fallida en políticas VLA con métricas por celda (150 episodios en held-out, 900 en entrenamiento, 50 episodios por celda).
+- No recomendado: despliegue en producción sobre las tareas retenidas, dado el 0,0% de éxito reportado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados de evaluación se añadirán más adelante ("Evaluation results will be added").
+| Conjunto | Celdas | Episodios | Exitos | Tasa de exito |
+|---|---|---|---|---|
+| Held-out (hammer_nail:xhand, pick_bucket:allegro, single_hand_hanoi:wuji) | 3 | 150 | 0 | 0,0% |
+| Entrenamiento | 18 | 900 | 402 | 44,7% |
+
+50 episodios por celda. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,9 GB en precisión de los pesos safetensors publicados; en fp16/bf16 el checkpoint de 450 M de parámetros ronda 1 GB de pesos, más overhead de activaciones y observaciones visuales (estimación no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM libre, aunque no hay requisitos oficiales publicados.
-- Opciones de despliegue: LeRobot (formato `pretrained_model` nativo); no se indica soporte de vLLM, llama.cpp, Ollama ni TGI, que no son el formato habitual para políticas robóticas.
+- VRAM estimada: no disponible de forma explícita; con 450 millones de parámetros en precisión de 32 bits el peso ocupa aproximadamente 1,8 GB, y en 16 bits alrededor de 0,9 GB, coherente con el tamaño del repositorio.
+- GPU recomendadas: no disponibles en la información del modelo; por tamaño, cabe en GPUs de consumo con al menos 4-8 GB de VRAM, incluida una RTX 4090 sobradamente.
+- Opciones de despliegue: carga como política LeRobot desde `pretrained_model`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DexJoCo-X_single_Joint_smolvla_held-out | 450 M | no disponible | sin resultados publicados | no disponible | Hugging Face (0 descargas) |
+| DexJoCo-X_single_Joint_smolvla_held-out | 450.046.176 | no disponible | 0,0% held-out, 44,7% entrenamiento | no disponible | Hub de Hugging Face |
 | SmolVLA (base) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
-| Políticas específicas por mano (xhand, allegro, wuji) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otras variantes DexJoCo-X | no disponibles | no disponibles | no disponibles | no disponibles | no disponibles |
 
-No se dispone de datos comparativos publicados para este checkpoint ni de alternativas concretas verificadas en la información proporcionada.
+No se dispone de datos comparativos de más modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no incluye resultados de evaluación; no hay evidencia publicada del rendimiento en las celdas retenidas.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Sin información sobre sesgos, datos de entrenamiento ni composición del dataset.
-- El modelo está restringido a manipulación de un solo brazo en espacio articular; no es un modelo de propósito general ni de lenguaje.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; se trata de un artefacto de investigación sin validación comunitaria.
-- No se especifican requisitos de hardware, versiones de LeRobot compatibles ni procedimiento de evaluación.
-- Riesgo de alucinación en el sentido de acciones no válidas fuera de la distribución de las 18 celdas de entrenamiento: no cuantificado.
+- Generalización composicional nula: 0/150 episodios exitosos en las 3 celdas retenidas, lo que invalida su uso directo fuera de las celdas de entrenamiento.
+- Rendimiento limitado incluso en entrenamiento: 44,7% de éxito en 18 celdas, insuficiente para aplicaciones reales de manipulación diestra.
+- Alcance restringido a un solo brazo y a un conjunto específico de tareas del benchmark DexJoCo-X.
+- Sin licencia declarada: no se puede asumir permiso de uso comercial sin consultar al autor.
+- Sin idiomas declarados ni documentación de sesgos; el modelo no procesa texto libre más allá de lo que requiera el pipeline de SmolVLA.
+- No se documentan requisitos de hardware, cuantizaciones ni formato GGUF para despliegue fuera de LeRobot.
+- La model card no incluye papers, hiperparámetros ni granola de entrenamiento, lo que dificulta la reproducción exacta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dexverse-CSI/DexJoCo-X_single_Joint_smolvla_held-out
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Repositorio y archivos de evaluación: `settings.json`, `CONVENTION.md`, `normalization/`, `eval/metrics.json` dentro del repositorio del modelo.
+- Otros enlaces (papers, blogs, demos): no disponibles en la información proporcionada.

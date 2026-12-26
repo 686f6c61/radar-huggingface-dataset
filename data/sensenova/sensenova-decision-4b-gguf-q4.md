@@ -2,90 +2,95 @@
 
 ## Resumen
 
-SenseNova-Decision-4B-GGUF-Q4 es la version cuantizada en 4 bits (formato GGUF) de SenseNova-Decision-4B, un modelo multimodal ligero de 4.000 millones de parametros desarrollado por SenseNova (OpenSenseNova) orientado a tareas de decision estructurada en lugar de generacion libre de texto. El modelo acepta entradas de texto, imagen y video y devuelve predicciones estructuradas en JSON: distribuciones de probabilidad sobre opciones, probabilidad de que una afirmacion sea verdadera, puntuaciones ordinales, cajas delimitadoras normalizadas y marcas temporales de eventos en video.
+SenseNova-Decision-4B-GGUF-Q4 es la variante cuantizada en Q4_K_M de SenseNova-Decision-4B, un modelo multimodal ligero de 4.213.637.124 parámetros desarrollado por SenseNova (SenseTime). A diferencia de un modelo generativo al uso, funciona como cabecera de decisión estructurada: recibe contexto, preguntas y respuestas candidatas —con texto, imagen o un vídeo— y devuelve un JSON con probabilidades por opción, probabilidad de veracidad, puntuación esperada, cajas delimitadoras normalizadas o marcas temporales de eventos.
 
-Su relevancia radica en que unifica en un unico modelo tres capacidades que habitualmente requieren sistemas separados: clasificacion estructurada, grounding espacial (localizacion de objetos en imagen) y grounding temporal (localizacion de eventos en video), con una ventana de contexto de hasta 256K tokens. Al estar disponible en GGUF Q4, puede desplegarse en inferencia local por linea de comandos o mediante servidor HTTP sin necesidad de GPU de gran formato, lo que lo hace interesante para pipelines de enrutamiento, verificacion y seleccion de evidencia en produccion.
+El modelo cubre tres familias de tareas (predicción estructurada, grounding espacial y grounding temporal) con una ventana de contexto de hasta 256K tokens y soporte de chino e inglés. La relevancia de esta variante está en su huella reducida: el archivo Q4_K_M ocupa 2,763 GB y, junto al proyector de visión F16 (0,672 GB), suma 3,435 GB, lo que permite inferencia local con cuantización de 4 bits sin renunciar a las cabeceras de decisión a precisión original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal de 4B; detalles de la arquitectura no publicados en la informacion disponible) |
-| Parametros totales | 4B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 256K tokens |
-| Tipos de cuantizacion | Q4 (4-bit GGUF); existe tambien variante Q8 |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Arquitectura | Multimodal de tipo transformer (etiqueta qwen3_5 en los metadatos; detalles internos no disponibles) |
+| Parámetros totales | 4.213.637.124 (≈4B) |
+| Parámetros activos | No disponible (no se declara MoE) |
+| Longitud de contexto | Hasta 256K tokens |
+| Tipos de cuantización | Q4_K_M (esta variante); Q8 disponible en otro repositorio; BF16 en el modelo base |
+| Idiomas soportados | Chino y inglés |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (esta variante); safetensors en el modelo base |
+| Formato de pesos | GGUF (dos archivos: modelo Q4_K_M + proyector de visión F16); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo (tipo de backbone, mecanismo de atencion, integracion de vision o estrategia de entrenamiento). Se sabe que es un modelo multimodal de 4B parametros que procesa contexto, preguntas y respuestas candidatas, opcionalmente acompanadas de imagenes o de un video, y que produce salidas estructuradas en JSON con resultados indexados por ID de pregunta.
+El modelo se presenta como un modelo multimodal ligero que unifica predicción estructurada, grounding espacial y grounding temporal, con entrada de texto, imagen y vídeo y una ventana de hasta 256K tokens. Los metadatos lo etiquetan con la cadena qwen3_5, lo que sugiere una base de la familia Qwen 3.5, aunque la model card no detalla la composición interna, el número de capas ni el mecanismo de atención. La variante GGUF separa los pesos de visión del modelo de lenguaje original y cuantiza el modelo de lenguaje BF16 a Q4_K_M, manteniendo las cabeceras de decisión a su precisión original.
 
-Cada resultado incluye probabilidades por opcion (hasta 255 candidatos en tareas de eleccion multiple), probabilidad de veracidad en el intervalo [0,1] para tareas de verdadero/falso, probabilidades sobre 1-10 niveles ordenados y puntuacion esperada para scoring ordinal, coordenadas normalizadas `xyxy` para localizacion de objetos, y tiempos de inicio y fin en segundos (con puntos normalizados y una estimacion de calidad de localizacion) para grounding temporal. No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+No se han publicado en la información disponible datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. Como innovación destacable, el modelo no genera texto libre sino salidas tipadas: distribuciones de probabilidad sobre 1–255 candidatos, probabilidad de verdad en [0,1], probabilidades sobre 1–10 niveles ordinales y puntuación esperada, cajas normalizadas (x1, y1, x2, y2) e intervalos de inicio y fin de evento. Según la model card, esta variante superó los 16 ejemplos (en inglés y chino) de texto, imagen y vídeo sobre una NVIDIA H100.
 
 ## Capacidades
 
-- Clasificacion de intencion y enrutamiento de peticiones a herramientas mediante eleccion multiple con distribucion de probabilidad sobre 1-255 candidatos.
-- Verificacion de contenido: probabilidad de que una afirmacion sea verdadera (tarea `noul`, salida en [0,1]).
-- Scoring ordinal sobre 1-10 niveles con puntuacion esperada (tarea `score`).
-- Grounding espacial: localizacion de objetos en imagen con cajas delimitadoras normalizadas `xyxy` (tarea `bbox`).
-- Grounding temporal en video: identificacion de tiempos de inicio y fin de eventos descritos en el prompt (tarea `temporal_grounding`).
-- Comprension de video: soporta una entrada de video junto con el contexto y las preguntas.
-- Seleccion de evidencia y eleccion multiple multimodal con texto, imagenes o video.
-- Salida estructurada en JSON, disenada para integrarse en sistemas de decision en lugar de generar texto abierto.
-- Soporte multilingue limitado a chino e ingles.
-- No dispone de generacion de texto libre: la interfaz devuelve predicciones estructuradas.
+- Clasificación de intención y enrutado de peticiones a herramientas mediante elección entre candidatos (`choice`).
+- Verificación de contenido y verdadero/falso (`noul`) con probabilidad de que una afirmación sea cierta.
+- Puntuación ordinal (`score`) con 1–10 niveles y puntuación esperada.
+- Localización de objetos en imagen (`bbox`) con coordenadas normalizadas.
+- Grounding temporal en vídeo: marcas de inicio y fin de eventos.
+- Comprensión de vídeo y respuesta a preguntas sobre vídeo, con soporte de `ffmpeg`/`ffprobe` para el ejemplo de vídeo.
+- Entrada multimodal texto, imagen y un vídeo junto al contexto y las preguntas.
+- Soporte multilingüe limitado a chino e inglés.
+- Salida JSON estructurada indexada por ID de pregunta bajo la clave `answers`; no genera texto abierto.
 
 ## Casos de uso
 
-- Clasificacion de correo y deteccion de phishing: el modelo asigna probabilidades a categorias predefinidas (por ejemplo, phishing frente a legitimo) y permite umbralizar la decision en un pipeline de seguridad sin generar texto.
-- Enrutamiento de peticiones a herramientas en un asistente: con la tarea `choice` sobre hasta 255 opciones, se puede mapear la intencion del usuario a una herramienta concreta y usar la distribucion de probabilidad para decidir si se requiere confirmacion.
-- Localizacion de objetos en imagenes para automatizacion de inspeccion: descripciones espaciales ("la botella en pie", "la que esta tumbada") se traducen en cajas `xyxy` normalizadas que alimentan un sistema de conteo o control de calidad.
-- Grounding temporal en video para indexado de contenido: dado un prompt que describe un evento, el modelo devuelve inicio y fin en segundos, util para generar capitulos, clips o marcas de navegacion en un catalogo de video.
-- Verificacion de afirmaciones en pipelines de moderacion o fact-checking: la salida probabilistica en [0,1] permite fijar umbrales calibrados y combinar la senal con otras fuentes.
-- Scoring ordinal de calidad: evaluacion de respuestas, resenas o contenido en una escala de 1 a 10 con puntuacion esperada, util para ranking y filtrado previo a revision humana.
-- Seleccion de evidencia en sistemas RAG: el modelo elige entre fragmentos candidatos el mas relevante para una consulta, con distribucion de probabilidad para ordenar alternativas.
+- Enrutado de peticiones a herramientas: el modelo clasifica la intención del usuario y devuelve la opción seleccionada con su distribución de probabilidad, integrándose como primer paso en un pipeline de agentes.
+- Moderación y verificación de contenido: mediante la tarea `noul`, obtiene la probabilidad de que una afirmación sea verdadera en [0,1], útil para filtros automáticos con umbral configurable.
+- Grounding de objetos en imágenes: devuelve cajas normalizadas `x1, y1, x2, y2` para localizar elementos en capturas o fotografías dentro de flujos de anotación.
+- Análisis de vídeo con marcas temporales: identifica el inicio y el fin de eventos en un vídeo, aplicable a indexación de archivos audiovisuales y detección de segmentos relevantes.
+- Evaluación con escalas ordinales: la tarea `score` devuelve probabilidades sobre 1–10 niveles y la puntuación esperada, adecuada para encuestas automatizadas o evaluación de calidad.
+- Selección de evidencia en recuperación: el modo `choice` permite elegir entre 1 y 255 candidatos, por ejemplo para reranking de pasajes recuperados.
+- Despliegue local en entornos con recursos limitados: los 3,435 GB totales de los dos GGUF permiten ejecutar el modelo en una estación de trabajo con GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que esta variante superó los 16 ejemplos en inglés y chino (texto, imagen y vídeo) sobre una NVIDIA H100.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de una cuantizacion Q4 de un modelo de 4B, la huella de pesos ronda los 2-3 GB; la VRAM total depende del contexto y de los buffers de vision/video, no disponibles en la informacion.
-- GPU recomendadas: no disponibles en la informacion. Por tamano, el modelo es apto para GPU de consumo, aunque no se especifican modelos concretos.
-- Cabe en GPU de consumo: si, previsiblemente, al ser un 4B en GGUF Q4; no se detallan modelos concretos.
-- Opciones de despliegue: inferencia local por linea de comandos mediante `run.sh` o `run.cmd`, y despliegue como servidor HTTP segun la guia de API del repositorio SenseNova-Decision. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: los pesos Q4_K_M (2,763 GB) más el proyector F16 (0,672 GB) suman 3,435 GB; con overhead de contexto y activaciones, el consumo real será superior.
+- GPU recomendadas: NVIDIA H100, empleada por el autor para validar los ejemplos; no se especifican otras.
+- GPU de consumo: el tamaño de 3,435 GB permite plantearlo en GPUs de consumo con al menos 8 GB de VRAM, aunque el autor no lo confirma.
+- Opciones de despliegue: CLI de dos archivos del repositorio SenseNova-Decision (compilada con CUDA, Ninja y CMake); los lanzadores `run.sh` y HTTP de esa revisión esperan un único archivo y no sirven para estos pesos divididos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SenseNova-Decision-4B-GGUF-Q4 | 4B | 256K | Decision estructurada multimodal (texto/imagen/video) | Apache-2.0 | GGUF Q4 en Hugging Face |
-| SenseNova-Decision-4B-GGUF-Q8 | 4B | 256K | Igual, cuantizacion Q8 | Apache-2.0 | GGUF Q8 en Hugging Face |
-| SenseNova-Decision-4B (safetensors) | 4B | 256K | Igual, pesos completos para PyTorch | Apache-2.0 | Safetensors en Hugging Face |
+No se han encontrado en la información disponible modelos comparables de la misma categoría (decisión estructurada multimodal de 4B). La comparativa entre variantes del propio modelo es la siguiente:
 
-No se dispone en la informacion de modelos comparables de otros autores con la misma combinacion de decision estructurada, grounding espacial y temporal.
+| Variante | Formato | Uso previsto | Tamaño |
+|---|---|---|---|
+| SenseNova-Decision-4B-GGUF-Q4 (esta) | GGUF Q4_K_M + proyector F16 | Inferencia cuantizada | 3,435 GB (2,763 + 0,672) |
+| SenseNova-Decision-4B-GGUF-Q8 | GGUF Q8 | Inferencia local de mayor precisión | No disponible |
+| SenseNova-Decision-4B-GGUF | GGUF original | CLI local y despliegue HTTP (`run.sh`/`run.cmd`) | No disponible |
+| SenseNova-Decision-4B | Safetensors | Carga y extensión en PyTorch | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto abierto: solo devuelve predicciones estructuradas; no es adecuado para tareas conversacionales o de redaccion.
-- En tareas `choice` siempre selecciona una de las opciones suministradas; si la respuesta correcta puede faltar, debe incluirse explicitamente "unknown" o "none of the above" entre las opciones.
-- Idiomas soportados limitados a chino e ingles; no se garantiza rendimiento en castellano.
-- La version Q4 puede degradar la precision respecto a los pesos completos o Q8, especialmente en tareas de localizacion fina; no se han publicado metricas comparativas.
-- La model card indica que los pesos Q4 estan "coming soon" en el momento de su publicacion, por lo que la disponibilidad efectiva de esta variante debe verificarse.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al tratarse de un modelo probabilistico de decision, las salidas deben calibrarse y validarse en el dominio de uso.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantias; revisar los terminos completos en el fichero LICENSE del repositorio.
+- El modelo no genera texto abierto: solo devuelve predicciones estructuradas, por lo que no sirve para tareas generativas.
+- Idiomas limitados a chino e inglés; no se declara soporte de castellano.
+- No hay datos publicados de sesgos, tasas de alucinación ni precisión por tarea en benchmarks estándar.
+- La cuantización Q4_K_M puede degradar la precisión respecto al modelo BF16; no se publica una comparación numérica.
+- Los lanzadores `run.sh` y HTTP de la revisión indicada esperan un único archivo y son incompatibles con estos pesos divididos; es necesario usar la CLI de dos archivos.
+- El ejemplo de vídeo requiere `ffmpeg` y `ffprobe` instalados.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio para condiciones adicionales.
+- La validación declarada se limita a 16 ejemplos; no hay evidencia publicada de rendimiento en producción a gran escala.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF-Q4
+- Modelo en Hugging Face: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF-Q4
 - Modelo base (safetensors): https://huggingface.co/sensenova/SenseNova-Decision-4B
+- Variante GGUF original: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF
 - Variante GGUF Q8: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF-Q8
-- Repositorio GGUF: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF
-- GitHub del proyecto: https://github.com/OpenSenseNova/SenseNova-Decision
-- Guia de API HTTP: https://github.com/OpenSenseNova/SenseNova-Decision/blob/main/docs/en/api.md
-- Licencia: https://huggingface.co/sensenova/SenseNova-Decision-4B-GGUF/blob/main/LICENSE
+- Repositorio GitHub: https://github.com/OpenSenseNova/SenseNova-Decision
+- Guía de compilación: https://github.com/OpenSenseNova/SenseNova-Decision/blob/6320962c3725325120cf174a84d2b77f2eb7ddbe/docs/en/build.md
+- Organización en Hugging Face: https://huggingface.co/sensenova
+- Plataforma SenseNova: https://www.sensenova.ai/
+- Plataforma SenseNova (China): https://www.sensenova.cn/
+- Repositorio SenseNova-U1: https://github.com/OpenSenseNova/SenseNova-U1
+- SenseNova-Realita: https://www.sensenova.cn/realita

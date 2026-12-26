@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Pranjal2023/segformer-tampering",
+  "slug": "pranjal2023-segformer-tampering",
+  "author": "Pranjal2023",
+  "url": "https://huggingface.co/Pranjal2023/segformer-tampering",
+  "created_at": "2026-12-16T09:23:46.000Z",
+  "updated_at": "2026-12-26T05:06:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "segformer",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 93,
+  "trending_score": 0,
+  "parameters": 3715170,
+  "parameters_human": "3.7M",
+  "storage_bytes": 59539104,
+  "storage_human": "60 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

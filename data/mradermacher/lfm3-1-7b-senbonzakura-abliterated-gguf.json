@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-GGUF",
   "created_at": "2026-12-25T21:53:45.000Z",
-  "updated_at": "2026-12-25T22:07:36.000Z",
+  "updated_at": "2026-12-26T02:03:39.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

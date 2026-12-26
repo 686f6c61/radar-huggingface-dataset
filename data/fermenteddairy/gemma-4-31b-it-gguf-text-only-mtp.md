@@ -1,106 +1,85 @@
 # fermentedDairy/gemma-4-31B-it-GGUF-text-only-mtp
 
 ## Resumen
+Repositorio de cuantizaciones GGUF de Gemma 4 31B instruction-tuned (ID `gemma-4-31B-it`), publicado por el usuario fermentedDairy. La variante destacada es un Q4_K_M solo texto derivado de la cuantización de Unsloth (`unsloth/gemma-4-31B-it-GGUF`), con soporte de decodificación especulativa mediante múltiples cabezas de predicción (MTP, multi-token prediction). El objetivo es ofrecer una versión reducida y eficiente para inferencia local en CUDA/CPU usando llama.cpp, vLLM u Ollama, sin las capas de visión del modelo base.
 
-`fermentedDairy/gemma-4-31B-it-GGUF-text-only-mtp` es una cuantización en formato GGUF del modelo `google/gemma-4-31B-it`, publicada por el usuario fermentedDairy y generada con la herramienta Unsloth. Se trata de una variante "text-only" (sin el codificador de visión) y con soporte MTP (Multi-Token Prediction), pensada para ejecutar el modelo de 31B parámetros en entornos de inferencia local con llama.cpp y derivados, reduciendo el peso en disco y memoria respecto al checkpoint original.
+El modelo base pertenece a la familia Gemma 4 de Google, con 30.697.345.596 parámetros totales según los metadatos del Hub (etiquetado comercialmente como 31B). La cuantización Q4_K_M reduce el repositorio a 20,8 GB. Es relevante porque permite ejecutar un modelo de razonamiento y conversación de 31B en GPUs de consumo con 24 GB de VRAM o en configuraciones multi-GPU pequeñas, manteniendo las capacidades de tool calling y agente del modelo original.
 
-El modelo base, Gemma 4 31B Dense, es un transformer denso de 30,7B parámetros desarrollado por Google DeepMind, con 60 capas, ventana de contexto de 256K tokens, vocabulario de 262K tokens y soporte multimodal texto-imagen (el codificador de visión, de unos 550M de parámetros, se ha excluido en esta cuantización). Incorpora razonamiento con modos de pensamiento configurables, soporte nativo de rol `system` y function calling, lo que lo hace relevante para flujos agénticos y de generación de código.
-
-La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo de 31B en hardware de consumo o servidores modestos mediante cuantización GGUF, a costa de renunciar a las capacidades de visión del modelo original y de depender de una publicación de terceros no oficial.
+La ficha describe esta variante concreta y señala explícitamente qué datos no están disponibles en la información proporcionada (idiomas, benchmarks, longitud de contexto exacta).
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (sliding window local + atención global) y p-RoPE |
-| Parámetros totales | 30.697.345.596 (30,7B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 256K tokens (modelo base); no confirmado en esta cuantización |
-| Tipos de cuantización | GGUF (Unsloth Dynamic 2.0; niveles concretos no disponibles) |
-| Idiomas soportados | Más de 140 idiomas según el modelo base; no disponibles en los metadatos del repo |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer denso (Gemma 4); decodificación especulativa MTP con múltiples cabezas de predicción |
+| Parametros totales | 30.697.345.596 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (variante solo texto); repo base con cuantizaciones adicionales no detalladas |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license) |
 | Formato de pesos | GGUF |
-| Ventana deslizante | 1024 tokens (modelo base 31B) |
-| Vocabulario | 262K tokens |
-| Capas | 60 (modelo base 31B) |
-| Modalidades | Solo texto en esta cuantización (el base soporta texto e imagen) |
-| Tamaño del repositorio | 464,5 GB |
-| Pipeline declarado | image-text-to-text |
-| Descargas / likes | 0 / 0 |
+| Pipeline | image-text-to-text (en metadatos), pese a ser variante solo texto |
+| Tamano del repositorio | 20,8 GB |
+| Metodo de calibracion | imatrix (etiqueta del repo) |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de Gemma 4 en su variante 31B instruction-tuned, un transformer denso de 30,7 mil millones de parámetros. La cuantización concreta añade soporte de MTP (multi-token prediction), que permite usar decodificación especulativa con múltiples cabezas para reducir el coste por token generado en inferencia autoregresiva. La cuantización se ha realizado con calibración imatrix, habitual en el ecosistema GGUF para preservar calidad en niveles bajos de bits.
 
-El modelo base Gemma 4 31B Dense emplea un transformer denso de 60 capas con un mecanismo de atención híbrido que intercala atención local de ventana deslizante (1024 tokens) con atención global, garantizando que la última capa sea siempre global. Para optimizar memoria en contextos largos, las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE). El vocabulario es de 262K tokens y el contexto alcanza 256K tokens.
-
-Esta cuantización concreta es una conversión a GGUF realizada con Unsloth Dynamic 2.0, con soporte de imatrix y de MTP (Multi-Token Prediction), una técnica de decodificación especulativa que permite predecir varios tokens por paso para acelerar la generación. La variante es "text-only": se ha eliminado el codificador de visión (~550M parámetros en el modelo base) para reducir el tamaño y simplificar el despliegue en llama.cpp. No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada.
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO o refuerzo verificado) no están disponibles en la información proporcionada. La variante publicado es una modificación puramente de cuantización y eliminación de capacidades de visión respecto al modelo original; no se ha reentrenado.
 
 ## Capacidades
-
-- Generación de texto y razonamiento con modos de pensamiento configurables (etiquetas think).
-- Generación de código y matemáticas, con mejoras declaradas en benchmarks de coding y capacidades agénticas.
-- Soporte nativo de function calling / tool calling.
-- Soporte de agentes y razonamiento multi-paso.
-- Soporte multilingüe en más de 140 idiomas según el modelo base.
-- Soporte nativo del rol `system` para conversaciones estructuradas.
-- Decodificación especulativa mediante MTP (Multi-Token Prediction) en esta cuantización.
-- Sin capacidades de visión en esta variante text-only (el modelo base sí las tiene).
-- Sin capacidades de audio (no presentes en el modelo base de 31B).
+- Generación de texto en modo conversacional (etiqueta `conversational`).
+- Instrucciones (instruction-tuned, sufijo `-it`), con formato de chat propio de Gemma.
+- Tool calling y function calling: el modelo base lo soporta y la cuantización conserva la interfaz; no se detallan resultados específicos.
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base.
+- Decodificación especulativa integrada mediante MTP, útil para acelerar la generación.
+- Capacidades multilingües: el modelo base de Gemma suele serlo, pero la información proporcionada no lista idiomas concretos.
+- No incluye capacidades de visión ni audio, aunque el pipeline del repositorio aparezca como `image-text-to-text`.
+- Compatible con endpoints (etiqueta `endpoints_compatible`), es decir, puede servirse en infraestructura estándar tipo vLLM o llama.cpp/server.
 
 ## Casos de uso
-
-- Asistente de código en local: el modelo puede integrarse en editores o pipelines de CI/CD mediante tool calling y function calling, generando parches y explicaciones con un contexto de hasta 256K tokens para repositorios grandes.
-- Agentes autónomos multi-paso: con soporte nativo de rol `system`, function calling y razonamiento configurable, es adecuado para orquestar tareas encadenadas (búsqueda, ejecución de herramientas, verificación de resultados).
-- Atención al cliente automatizada: gestiona conversaciones multi-turno con contexto largo, manteniendo el historial de la sesión sin truncar en la mayoría de casos reales.
-- Análisis y resumen de documentos extensos: la ventana de 256K tokens permite procesar informes, contratos o libros completos en una sola pasada, con la cuantización GGUF facilitando el despliegue en servidores modestos.
-- Generación de código en producción: la decodificación MTP reduce la latencia de generación, lo que ayuda en tareas interactivas de autocompletado y revisión de código.
-- Razonamiento matemático y resolución de problemas: el modo de pensamiento configurable permite activar cadenas de razonamiento más largas para problemas complejos y desactivarlas para respuestas rápidas.
-- Despliegue en estaciones de trabajo y servidores con GPU de gama media: al ser GGUF text-only, se puede ejecutar con llama.cpp u Ollama en equipos con 24-48 GB de VRAM según cuantización.
+- Asistente de chat local en estación de trabajo: ejecutando la cuantización Q4_K_M con llama.cpp u Ollama sobre una GPU de 24 GB, permite conversaciones multi-turno con memoria gestionada por el servidor de chat.
+- Generación de código en editor y revisión de parches: el modelo soporta tool calling y puede integrarse en extensiones tipo Continue o Cline que envían contexto de fichero y reciben ediciones.
+- Automatización de tareas de agente multi-paso: con tool calling habilitado se puede usar para orquestar búsquedas, ejecutar consultas o encadenar llamadas a APIs.
+- Servidor de inferencia privado con vLLM o llama.cpp/server: el repo declara compatibilidad con endpoints, lo que permite desplegarlo como servicio interno sin depender de la nube.
+- Procesamiento por lotes en entornos con GPU modesta: la cuantización Q4_K_M permite atender resúmenes, clasificación y extracción estructurada a coste reducido.
+- Experimentación con decodificación especulativa: al incluir las múltiples cabezas MTP, es un repositorio adecuado para medir mejoras de throughput frente a decodificación estándar.
+- Evaluación de calidad de cuantizaciones en pipelines de investigación: comparar Q4_K_M vs otros niveles con imatrix sobre tareas propias.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card es mínima y solo remite a la cuantización base de Unsloth sin cifras de MMLU, HumanEval, GSM8K u otras.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma exacta; para un modelo denso de 30,7B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 18-20 GB de VRAM, las de 8 bits unos 32-34 GB y las de 16 bits unos 62 GB. Estos valores son estimaciones generales, no datos publicados para esta cuantización concreta.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para cuantizaciones altas; RTX 4090 (24 GB) para cuantizaciones de 4 bits con contexto reducido.
-- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 con cuantizaciones de 4 bits y contextos moderados; en GPUs de 16 GB solo con cuantizaciones muy agresivas y contexto corto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Unsloth Studio y servidores compatibles con GGUF; el repo está marcado como `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles; el soporte MTP está orientado a reducir la latencia de decodificación.
+- VRAM estimada para inferencia: ~21-23 GB para el archivo Q4_K_M de 20,8 GB en GPU (10-20 % adicional para contexto y overhead de runtime).
+- Tarjeta mínima viable en consumer: RTX 3090 / RTX 4090 (24 GB) con contexto moderado; RTX 3060 12 GB no es suficiente para esta cuantización.
+- Entorno profesional: A100 40/80 GB, H100 o L40S con margen holgado; también válida la carga en dos GPUs de 16 GB.
+- CPU e híbrido: posible con llama.cpp en offload pero con throughput mucho menor; se recomienda al menos 64 GB de RAM para carga completa en CPU.
+- Opciones de despliegue: llama.cpp (incluido llama-server), Ollama, vLLM (si soporta el formato MTP), TGI no confirmado en la información disponible.
+- Latencia y throughput: no disponibles; la ventaja MTP se observará en tokens/s pero sin cifras publicadas en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Gemma 4 31B Dense (base) | 30,7B | 256K | Texto, imagen | Apache 2.0 | Hugging Face (Google) |
-| Esta cuantización (text-only MTP) | 30,7B | 256K (no confirmado) | Texto | Apache 2.0 | Hugging Face (tercero) |
-| Gemma 4 26B A4B (MoE) | 26B totales / 4B activos | 256K | Texto, imagen | Apache 2.0 | Hugging Face (Google) |
-| Gemma 4 E4B | 4,5B efectivos (8B con embeddings) | 128K | Texto, imagen, audio | Apache 2.0 | Hugging Face (Google) |
-
-La comparativa con modelos de otros fabricantes (por ejemplo, familias Llama o Qwen de tamaño similar) no está disponible en la información proporcionada.
+| fermentedDairy/gemma-4-31B-it-GGUF-text-only-mtp | 30,7 B | No disponible | GGUF Q4_K_M | Apache 2.0 | Solo texto, con cabezas MTP |
+| unsloth/gemma-4-31B-it-GGUF | ~30,7 B | No disponible | GGUF (varios niveles) | Apache 2.0 | Cuantización de referencia, incluye multimodalidad |
+| google/gemma-4-31B-it | ~30,7 B | No disponible | Safetensors | Gemma 4 license | Modelo original, pesos completos |
+| unsloth/gemma-4-26B-A4B-it-GGUF | 26 B (MoE, 4 B activos) | No disponible | GGUF | Apache 2.0 | Alternativa más ligera y MoE citada como base secundaria |
 
 ## Limitaciones y advertencias
-
-- Esta cuantización elimina el codificador de visión: no puede procesar imágenes aunque el pipeline declarado sea `image-text-to-text`.
-- Es una publicación de terceros (fermentedDairy) no oficial de Google; conviene verificar la integridad de los ficheros GGUF antes de usarlos en producción.
-- El repositorio ocupa 464,5 GB, lo que sugiere que contiene múltiples niveles de cuantización; la descarga completa es costosa en disco y ancho de banda.
-- Los metadatos de idiomas no están disponibles en el repo; el soporte multilingüe se hereda del modelo base pero no está verificado para esta cuantización.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas para esta cuantización.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base enlaza a la licencia de Gemma 4 de Google; conviene revisar ambas condiciones.
-- El soporte MTP depende de que el runtime de llama.cpp utilizado lo implemente correctamente; versiones antiguas pueden no aprovecharlo o presentar problemas de compatibilidad.
-- No hay descargas ni likes registrados, por lo que no existe validación comunitaria de la calidad de la cuantización.
+- El repositorio publica la licencia como apache-2.0, pero enlaza a la licencia propia de Gemma 4; hay que verificar los términos reales de uso comercial en ese enlace antes de desplegar en producción.
+- Al ser una conversión solo texto de una cuantización existente, no recibe validación oficial de Google ni de Unsloth.
+- Q4_K_M introduce pérdida de calidad frente al modelo original en precisión (FP16/BF16) o en cuantizaciones superiores (Q6_K, Q8_0); en tareas numéricas y de razonamiento largo la degradación puede ser apreciable.
+- El pipeline `image-text-to-text` y otros metadatos del Hub son inconsistentes con el carácter solo texto; las herramientas de descubrimiento podrían enrutarlo mal.
+- Riesgo de alucinación propio de un modelo de lenguaje denso de 31B pregunta/respuesta; no hay evaluación publicada en este repo.
+- La longitud de contexto real y los idiomas soportados no están documentados aquí; conviene consultar la model card de `google/gemma-4-31B-it`.
+- El soporte MTP depende del runtime; no todos los backends (Ollama, vLLM, llama.cpp) explotan las cabezas de predicción de manera equivalente. Si el runtime no las usa, el rendimiento corresponderá a un GGUF convencional.
+- No hay likes ni discusión pública en el repo; el mantenimiento y la trazabilidad de la cuantización no están verificados.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/fermentedDairy/gemma-4-31B-it-GGUF-text-only-mtp
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Colección de Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- Guía de Unsloth para ejecutar Gemma 4: https://docs.unsloth.ai/models/gemma-4
-- Benchmarks de cuantización Unsloth Dynamic 2.0: https://unsloth.ai/docs/basics/unsloth-dynamic-v2.0-gguf
-- Guía de MTP de Unsloth: https://unsloth.ai/docs/models/mtp
-- Repositorio de Unsloth en GitHub: https://github.com/unslothai/unsloth/
-- Documentación de Gemma 4 de Google: https://ai.google.dev/gemma/docs/core
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Hugging Face (este repo): https://huggingface.co/fermentedDairy/gemma-4-31B-it-GGUF-text-only-mtp
+- Cuantización de referencia: https://huggingface.co/unsloth/gemma-4-31B-it-GGUF
+- Modelo base original: https://huggingface.co/google/gemma-4-31B-it
+- Cuantización MoE relacionada: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Página de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
-- GitHub de Google Gemma: https://github.com/google-gemma

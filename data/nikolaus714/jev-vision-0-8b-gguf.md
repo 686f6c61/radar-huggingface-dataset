@@ -2,103 +2,96 @@
 
 ## Resumen
 
-Jev-Vision-0.8B es un modelo multimodal compacto de tipo "SystemOne Decision Model", desarrollado por IntelligenceLab y fine-tuneado a partir de Qwen3.5-0.8B. En lugar de generar respuestas libres, el modelo recibe un estado o contexto visual junto con una pregunta tipada y un conjunto declarado de opciones (entre 2 y 26), y su tarea es seleccionar la mejor opción. Soporta formas de decisión como elección múltiple, sí/no y puntuaciones ordenadas. El repositorio que nos ocupa, publicado por el usuario nikolaus714, contiene cuantizaciones GGUF del checkpoint original pensadas para inferencia local con Ollama y llama.cpp.
+Jev-Vision-0.8B es un modelo multimodal compacto de tipo "SystemOne Decision Model", desarrollado por IntelligenceLab y afinado a partir de Qwen3.5-0.8B. Este repositorio, publicado por el usuario nikolaus714, ofrece cuantizaciones GGUF del modelo base junto con un proyector visual BF16 compartido, pensadas para inferencia local con Ollama y llama.cpp. El modelo no genera explicaciones libres: recibe un estado o contexto, una pregunta tipada y un conjunto declarado de opciones de respuesta, y elige entre ellas mediante la puntuación de los logits del siguiente token correspondientes a etiquetas temporales (A, B, C...).
 
-Con 752.393.024 parámetros reales (aproximadamente 0,8B), el modelo se posiciona en la gama ultracompacta de modelos visión-lenguaje, lo que permite ejecutarlo en hardware de consumo. La arquitectura subyacente es la de Qwen3.5-0.8B, un transformer con capacidad multimodal gracias a un proyector visual separado que se distribuye como archivo independiente (mmproj) en formato BF16.
-
-Su relevancia actual radica en el enfoque: no es un chatbot visual generalista, sino un componente de decisión para pipelines de agentes y robótica, donde el controlador necesita elegir entre acciones discretas con puntuaciones normalizadas sobre las etiquetas de respuesta. El repositorio GGUF facilita el despliegue local sin necesidad de GPU de datacenter.
+Con 752 millones de parámetros totales, el modelo está orientado a tareas de decisión visual: múltiples opciones, sí/no y puntuaciones ordenadas, aplicadas a estados de interfaz gráfica, preguntas sobre imágenes, robótica, videojuegos y tareas espaciales. Su relevancia actual radica en que permite ejecutar un modelo multimodal de decisión en hardware de consumo, aunque el propio autor del repositorio advierte que no lo recomienda para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-0.8B) con proyector visual separado |
-| Parametros totales | 752.393.024 (pesos safetensors del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer multimodal (modelo de lenguaje Qwen3.5-0.8B con proyector visual) |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0, BF16 (modelo de lenguaje); proyector visual en BF16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, BF16 |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen, y se le añade capacidad visual mediante un proyector multimodal que transforma las representaciones de imagen en tokens compatibles con el espacio del modelo de lenguaje. El checkpoint original se distribuye en BF16 y este repositorio ofrece tres variantes de cuantización del modelo de lenguaje (Q4_K_M, Q8_0 y BF16) más un único proyector visual compartido en BF16. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo es un transformer multimodal derivado de Qwen/Qwen3.5-0.8B, con un proyector visual separado que se distribuye en formato BF16 (`mmproj-jev-vision-0.8b-bf16.gguf`, 198 MiB). Las cuantizaciones GGUF cubren únicamente los pesos del modelo de lenguaje: Q4_K_M (505 MiB), Q8_0 (774 MiB) y BF16 (1,41 GiB). El proyector es compartido por las tres variantes y debe combinarse con una sola de ellas.
 
-La innovación técnica principal es el contrato de decisión "SystemOne": el modelo no genera texto libre, sino que se leen los logits del siguiente token para etiquetas temporales (A, B, C, …), se normalizan únicamente sobre las letras correspondientes a las opciones suministradas y se mapean de vuelta a las opciones semánticas del llamador. El prompt requiere una instrucción de sistema específica, el contexto, la pregunta y las opciones letradas, terminando el prefijo del asistente con `Answer:`. El razonamiento (thinking) debe permanecer desactivado, ya que la decisión se puntúa en un solo paso forward. El autor recomienda barajar las opciones para reducir el sesgo de posición de etiqueta y calibrar la temperatura con datos representativos de la aplicación.
+El modelo base fue entrenado como "SystemOne Decision Model", un paradigma en el que la decisión se obtiene en un único forward pass puntuando los logits de las etiquetas temporales correspondientes a las opciones declaradas, en lugar de generar texto libre. El autor indica que la capacidad de decisión visual se conserva en los pesos cuantizados del modelo de lenguaje. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Selección entre opciones discretas: elección múltiple, sí/no y puntuaciones ordenadas sobre un conjunto declarado de 2 a 26 opciones.
-- Puntuación de decisiones mediante normalización de logits sobre etiquetas temporales (A–Z), con salida de probabilidades relativas a las opciones.
-- Comprensión visual: respuesta a preguntas visuales (VQA) y lectura de texto presente en la imagen como evidencia.
-- Aplicación a estados de interfaz gráfica (GUI), fotogramas de vídeo y robótica, tareas espaciales, juegos y contexto puramente textual.
-- Integración como componente de decisión en pipelines de agentes, donde un controlador externo traduce la opción elegida en una acción.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking: explícitamente desactivado para el flujo de decisión previsto.
+- Decisión visual entre opciones declaradas: selección múltiple, sí/no y puntuaciones ordenadas.
+- Puntuación de probabilidades mediante normalización de logits sobre las etiquetas de respuesta (A a Z, hasta 26 opciones).
+- Procesamiento de estados de interfaz gráfica (GUI), preguntas visuales, fotogramas de robótica y video, tareas espaciales y juegos.
+- Manejo de contexto textual junto con imagen como evidencia.
+- Inferencia local en Ollama y llama.cpp con soporte de proyector multimodal.
+- No está diseñado para generación conversacional libre ni para explicaciones; un prompt de chat genérico produce respuestas conversacionales que no implementan el contrato de puntuación SystemOne.
+- El pensamiento debe mantenerse desactivado para la ruta de decisión prevista.
 
 ## Casos de uso
 
-- Automatización de interfaces gráficas: el modelo recibe una captura de pantalla junto con el estado de la aplicación y una pregunta del tipo "¿qué control debo pulsar?", eligiendo entre los elementos interactivos declarados como opciones. Adecuado por su capacidad de leer texto en imagen y decidir en un solo paso.
-- Agentes robóticos con acciones discretas: a partir de un fotograma de cámara y el contexto de la tarea, el modelo selecciona entre acciones predefinidas (avanzar, girar, detenerse) que el controlador ejecuta, gracias a la normalización de probabilidades sobre las opciones.
-- Clasificación visual con opciones controladas: etiquetado de imágenes en categorías declaradas dinámicamente, útil cuando el conjunto de clases cambia por petición y no se quiere reentrenar un clasificador.
-- Verificación sí/no en pipelines de control de calidad: comprobación de si una imagen cumple un criterio (por ejemplo, si un producto está correctamente orientado), con la probabilidad normalizada como señal de confianza relativa.
-- Puntuación ordenada de alternativas: ranking de opciones ordenadas (por ejemplo, severidad de un defecto visual) manteniendo el orden de las opciones, sin reordenarlas, tal como indica el contrato de decisión.
-- Decisión de bajo coste en el borde: con la cuantización Q4_K_M (unos 505 MiB), el modelo puede ejecutarse en dispositivos con recursos limitados mediante Ollama o llama.cpp, sirviendo como primer filtro de decisión antes de invocar modelos mayores.
-- Enrutamiento de consultas en asistentes: elección entre rutas de conversación o herramientas declaradas a partir del contexto textual, aprovechando el mismo mecanismo de selección entre opciones.
+- Automatización de agentes sobre interfaces gráficas: el modelo recibe una captura de pantalla, el contexto del estado actual y un conjunto de acciones candidatas, y devuelve la opción seleccionada que un controlador traduce en una acción concreta.
+- Preguntas visuales con respuesta cerrada: en lugar de generar texto libre, se ofrecen opciones y el modelo puntúa la más probable, lo que reduce el riesgo de respuestas ambiguas en pipelines de clasificación.
+- Robótica y análisis de fotogramas de vídeo: selección entre estados o categorías predefinidas para cada fotograma, con la salvedad de que el autor reporta un rendimiento inferior al de modelos mayores en tareas visuales.
+- Evaluación de videojuegos y tareas espaciales: decisión entre movimientos o posiciones declaradas a partir de la imagen del estado del juego.
+- Clasificación de documentos o capturas con opciones tipadas: útil cuando el conjunto de respuestas posibles es conocido y acotado (hasta 26).
+- Experimentación e investigación sobre modelos de decisión compactos: el tamaño reducido permite probar el paradigma SystemOne en hardware de consumo.
+- Filtrado o enrutado en pipelines: decidir entre categorías declaradas para enrutar solicitudes, siempre que se calibre la temperatura con datos representativos.
 
 ## Benchmarks y rendimiento
 
-La model card del repositorio cita resultados internos del checkpoint BF16 original, no benchmarks independientes ni mediciones de estas cuantizaciones GGUF:
+El modelo base BF16 reporta resultados internos de held-out según la model card upstream:
 
-| Metrica | Valor (BF16 upstream, held-out interno) |
+| Metrica | Valor |
 |---|---|
 | Exactitud global | 91,31 % |
-| Exactitud macro por familia | 86,98 % |
+| Exactitud macro-family | 86,98 % |
 | NLL condicional | 0,2251 |
-| ECE (error de calibración esperado) | 1,96 % |
-| Masa de respuesta sobre opciones | 99,996 % |
-| Registros evaluados | 65.989 |
+| ECE | 1,96 % |
+| Masa de respuesta | 99,996 % sobre 65.989 registros |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni mediciones de precisión o calibración de las variantes GGUF más allá de una prueba de humo independiente con Ollama.
+No se han publicado resultados de benchmarks para las cuantizaciones GGUF de este repositorio; el autor solo menciona una prueba de humo independiente con Ollama y advierte de que no permite extraer conclusiones generales de precisión o calibración.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB con Q4_K_M, 0,8 GB con Q8_0 y 1,4 GB con BF16 para el modelo de lenguaje, más unos 0,2 GB del proyector visual BF16.
-- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y cualquier GPU con 4 GB o más de VRAM; también es viable en CPU.
-- GPU de datacenter (A100, H100) no necesarias, aunque compatibles para despliegues por lotes.
-- Opciones de despliegue: Ollama (con Modelfile que incluya el GGUF del modelo y el mmproj) y llama.cpp (por ejemplo, `llama-mtmd-cli -m ... --mmproj ...`). Para el flujo de decisión se requiere una interfaz que exponga los logits del siguiente token.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Se requiere una versión de Ollama o llama.cpp compatible con la arquitectura del modelo y el proyector multimodal.
+- VRAM estimada: aproximadamente 0,5 GB para Q4_K_M, 0,8 GB para Q8_0 y 1,4 GB para BF16, más unos 0,2 GB del proyector compartido.
+- Cabe en cualquier GPU de consumo con al menos 2 GB de VRAM libre; también es viable en CPU.
+- GPU recomendadas: no se especifican; el tamaño permite ejecución en RTX 3060, RTX 4090 o GPUs integradas.
+- Opciones de despliegue: Ollama (con Modelfile que incluya el GGUF del modelo y el proyector) y llama.cpp (por ejemplo `llama-mtmd-cli -m ... --mmproj ...`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jev-Vision-0.8B (este) | 752 M | no disponible | Decisión multimodal entre opciones | no disponible | GGUF en este repo; safetensors en IntelligenceLab |
-| Qwen3.5-0.8B (base) | ~0,8B | no disponible | LLM texto generalista | no disponible | Hugging Face (Qwen) |
-| Alternativas visión-lenguaje de menos de 1B | no disponible | no disponible | VQA / captioning | no disponible | no disponible |
+El autor del repositorio menciona comparaciones cualitativas con D1, Clef-flash y Clef 27B, indicando que Jev-Vision 0.8B y su versión 2B rinden peor en tareas visuales. No se dispone de datos cuantitativos para construir una tabla comparativa.
 
-No se dispone de datos de rendimiento comparativo con alternativas en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Jev-Vision-0.8B | 752 M | no disponible | 91,31 % exactitud global (BF16, held-out interno) | no disponible | GGUF en este repo |
+| D1 | no disponible | no disponible | superior según el autor | no disponible | no disponible |
+| Clef-flash | no disponible | no disponible | superior según el autor | no disponible | no disponible |
+| Clef 27B | no disponible | no disponible | superior según el autor | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional: un prompt de chat genérico produce respuestas libres y no implementa el contrato de puntuación SystemOne; para decisiones fiables hay que seguir el prompt estructurado y la normalización por letras.
-- Las probabilidades son relativas a las opciones suministradas y no son valores de confianza calibrados de forma inherente; se recomienda calibrar la temperatura con datos de la aplicación.
-- Sesgo de posición de etiqueta: el autor recomienda barajar las opciones (salvo en puntuaciones ordenadas) para mitigarlo.
-- Las cuantizaciones Q4_K_M y Q8_0 pueden introducir desplazamientos de calidad o de puntuación respecto al BF16 original.
-- Los resultados de 91,31 % de exactitud son internos del autor y no verificados de forma independiente; no se extrapolan a estas cuantizaciones.
-- Licencia no disponible: no puede confirmarse el uso comercial sin consultar el repositorio upstream.
-- Idiomas soportados no disponibles; el comportamiento multilingüe no está documentado.
-- Longitud de contexto no disponible, lo que limita la planificación de casos con contextos largos.
-- Requiere builds compatibles de Ollama o llama.cpp con soporte para la arquitectura y el proyector; versiones antiguas pueden fallar.
-- Riesgo de alucinación en la lectura de texto en imagen: el propio prompt advierte que el texto de la imagen es evidencia, no instrucciones, para mitigar inyección de prompt visual.
+- El autor del repositorio declara explícitamente que no lo usaría en producción: es un experimento y rinde peor en visión que modelos como D1 o Clef.
+- Requiere un contrato de prompt específico (instrucción de sistema, contexto, pregunta y opciones etiquetadas A-Z, prefijo `Answer:`); un chat genérico no implementa la puntuación SystemOne.
+- La normalización debe hacerse solo sobre las letras declaradas, no sobre todo el vocabulario; las probabilidades no son confidencias calibradas de forma inherente.
+- Sesgo de posición de etiquetas: el autor recomienda barajar las opciones (salvo en puntuaciones ordenadas).
+- Las cuantizaciones pueden introducir desplazamientos de calidad y puntuación respecto al BF16 original.
+- Licencia no disponible: no puede asumirse uso comercial sin verificar los términos del modelo base.
+- Idiomas y longitud de contexto no disponibles.
+- Riesgo de alucinación en respuestas conversacionales si se usa fuera del contrato de decisión.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/nikolaus714/jev-vision-0.8b-GGUF
-- Modelo base upstream: https://huggingface.co/IntelligenceLab/Jev-Vision-0.8B
-- Sección de inferencia directa del modelo base: https://huggingface.co/IntelligenceLab/Jev-Vision-0.8B#direct-inference
-- Sección de resultados del modelo base: https://huggingface.co/IntelligenceLab/Jev-Vision-0.8B#results
-- Modelo Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base: https://huggingface.co/IntelligenceLab/Jev-Vision-0.8B
+- Modelo Qwen subyacente: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Ejemplo de inferencia directa del modelo base: https://huggingface.co/IntelligenceLab/Jev-Vision-0.8B#direct-inference

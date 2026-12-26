@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Artificially-Intelligent-Foundation/aif-moss",
+  "slug": "artificially-intelligent-foundation-aif-moss",
+  "author": "Artificially-Intelligent-Foundation",
+  "url": "https://huggingface.co/Artificially-Intelligent-Foundation/aif-moss",
+  "created_at": "2026-12-26T05:32:57.000Z",
+  "updated_at": "2026-12-26T06:58:23.000Z",
+  "license": "mitnc-strict",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "latent-reasoning",
+    "reasoning",
+    "spark",
+    "chain-of-thought-free",
+    "text-generation",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1976223744,
+  "parameters_human": "1.98B",
+  "storage_bytes": 13123064616,
+  "storage_human": "13.1 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

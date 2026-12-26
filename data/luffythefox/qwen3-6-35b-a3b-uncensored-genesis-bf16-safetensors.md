@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors es una reconstruccion en formato HuggingFace Transformers (safetensors, FP16) del checkpoint GGUF publicado por HauhauCS, que a su vez deriva de Qwen/Qwen3.6-35B-A3B del equipo Qwen. El modelo original es un Mixture of Experts (MoE) multimodal de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, 256 expertos (8 enrutados por token) y 40 capas de transformer, con soporte nativo de vision y Multi-Token Prediction (MTP).
+Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) con 35.951.822.704 parámetros totales (~3B activos por paso forward), derivado del linaje Qwen3.6-35B-A3B en su variante sin censura. Lo publica el usuario LuffyTheFox como reconstrucción en BF16/Safetensors del checkpoint FP16 de khoi11, a su vez basado en la versión "Aggressive" de HauhauCS. El pipeline declarado es `image-text-to-text`, por lo que cubre texto e imagen de entrada.
 
-El proposito declarado de este repositorio no es entrenar ni afinar un modelo nuevo, sino reconstruir un checkpoint FP16 compatible con Transformers a partir de una publicacion publica en GGUF, preservando arquitectura, estructura de tensores, metadatos, tokenizador, funcionalidad multimodal y soporte MTP. Segun la model card, no se ha realizado entrenamiento adicional, RLHF, DPO, SFT, fusion, poda, destilacion ni modificacion de comportamiento: la etiqueta "uncensored" proviene exclusivamente del release GGUF de HauhauCS.
+Su relevancia radica en dos aspectos. Por un lado, mantiene las cifras de la arquitectura subyacente: 256 expertos con 8 enrutados por token, 40 capas, arquitectura híbrida de atención lineal y atención softmax completa en proporción 3:1, y una ventana de contexto nativa de 262K tokens. Por otro, aplica un procedimiento denominado "Genesis", descrito por el autor como una reconstrucción numérica de bloques de pesos corruptos que ajusta escalas y estabiliza el espectro tensorial sin reentrenamiento, con un presupuesto declarado de preservación del conocimiento dentro del 1% de la norma de Frobenius.
 
-Es relevante ahora porque permite ejecutar en el ecosistema Transformers/vLLM/SGLang un modelo MoE multimodal de 35B cuyos pesos solo estaban disponibles en GGUF, algo util para investigacion, interoperabilidad y archivado a largo plazo. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de repo de 0,0 GB, lo que sugiere que los pesos pueden no estar efectivamente subidos o indexados.
+El modelo se publica bajo una licencia personalizada (`apache-2.0-with-hauhaucs-attribution`) y el autor lo orienta a casos de uso de agentes, programación, conversación y roleplay sin filtros de contenido. Es un proyecto de autor individual, sin evaluación de benchmarks publicada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal con encoder de vision, tipo `qwen3_5_moe` |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en este repo (checkpoint FP16); el origen es un release GGUF de HauhauCS |
-| Idiomas soportados | Ingles (segun metadatos `language: en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, FP16, checkpoint fragmentado (sharded) |
-
-Datos adicionales de arquitectura declarados: 256 expertos, 8 expertos enrutados por token, 40 capas de transformer, 1045 tensores en el checkpoint reconstruido.
+| Arquitectura | Transformer híbrido MoE: atención lineal + atención softmax completa (ratio 3:1), 40 capas, 256 expertos con 8 enrutados por token |
+| Parametros totales | 35.951.822.704 (~35,9B) |
+| Parametros activos | ~3B por paso forward |
+| Longitud de contexto | 262K tokens (contexto nativo declarado) |
+| Tipos de cuantizacion | Pesos publicados en BF16; el autor referencia además una versión GGUF del proyecto Genesis |
+| Idiomas soportados | Inglés (en) y chino (zh) en los tags; la model card menciona "multilingual", el campo oficial de idiomas solo lista "en" |
+| Licencia | `apache-2.0-with-hauhaucs-attribution` (etiquetada como "other" en Hub) |
+| Formato de pesos | Safetensors (BF16) |
+| Pipeline | image-text-to-text (multimodal: texto, imagen y vídeo según la model card) |
+| Librería | transformers; compatible con vLLM y runtimes de safetensors |
+| Tamaño del repositorio | 71,9 GB |
+| Fecha de creación | 2026-12-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE de tipo transformer con encoder de vision integrado, lo que habilita la pipeline `image-text-to-text`. Con 256 expertos y 8 activos por token sobre 40 capas, el coste computacional por token se acerca al de un modelo de ~3B mientras la capacidad efectiva de parametros es de 35B. El checkpoint reconstruido restaura ademas los tensores de Multi-Token Prediction (MTP), una tecnica de decodificacion especulativa que predice varios tokens futuros en paralelo para acelerar la generacion.
+La arquitectura es un transformer MoE híbrido con 40 capas que alterna atención lineal y atención softmax completa en proporción 3:1, con 256 expertos y 8 expertos enrutados por token, lo que da ~3B parámetros activos sobre un total de ~35,9B. El modelo es multimodal de forma nativa (texto, imagen y vídeo como entradas). La model card menciona además soporte de MTP (multi-token prediction) en los tags, aunque no se aportan detalles de su implementación.
 
-En cuanto al entrenamiento, este repositorio no aporta informacion sobre el proceso original: no se documentan numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o SFT en el modelo base Qwen3.6-35B-A3B. La model card indica explicitamente que la reconstruccion no ha aplicado ningun tipo de entrenamiento ni modificacion conductual. El proceso realizado fue puramente de ingenieria inversa y conversion: extraccion de tensores GGUF, analisis de bloques de cuantizacion, recuperacion del mapeo de tensores, reconstruccion de pesos en coma flotante, reconstruccion de metadatos y configuracion de HuggingFace, generacion de shards safetensors, restauracion de MTP y validacion de compatibilidad con Transformers. El detalle matematico de la desquantizacion se documenta en un archivo METHOD.md del repositorio.
+No hay información sobre el corpus de entrenamiento, el número de tokens vistos ni sobre fases de RLHF, DPO o cualquier otro algoritmo de alineación. El checkpoint no entrena los pesos: el autor describe el proceso como una "cirugía numérica" sobre los bytes del archivo, aplicada sobre el checkpoint FP16 de khoi11. Según su descripción, el algoritmo Genesis detecta y corrige bloques de ceros no dispersos, desajustes de escala entre capas, deriva de la media de las distribuciones de pesos y saturación de activaciones, trabajando en una base tensorial "normalized-sylvester-walsh-hadamard" y aplicando multiplicadores de escala (α) y desplazamientos aditivos (δ) acotados. El log de reparación documenta ejemplos en tensores `linear_attn.conv1` de las capas 36 a 38, con reducciones de saturación sigmoidea (por ejemplo, de 0,0025 a 0,0009) y de deriva 1-Wasserstein (de 0,0038 a 0,0009).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Qwen3.6-35B-A3B; no se detallan en la model card).
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`), con soporte de encoder de vision.
-- Multi-Token Prediction (MTP) restaurado, util para decodificacion especulativa y aceleracion de inferencia.
-- Compatibilidad declarada con HuggingFace Transformers, Accelerate, vLLM y SGLang.
-- Capacidades de tool calling, agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: limitadas a ingles segun los metadatos del repositorio.
-- Modo "uncensored": el modelo base de HauhauCS esta etiquetado como tal, aunque la model card de este repositorio no detalla que comportamientos concretos implica.
+- Generación de texto conversacional multi-turno con soporte de modo "thinking" y modo sin razonamiento (la model card recomienda parámetros de muestreo distintos para cada uno).
+- Entrada multimodal: texto, imagen y vídeo (pipeline image-text-to-text).
+- Programación y tareas de desarrollo orientadas a agentes; los tags incluyen `coding` y `agentic`.
+- Roleplay y conversación abierta sin filtros de contenido, enfoque declarado del checkpoint (`uncensored`, `roleplay`, `rp`).
+- Capacidades multilingües: inglés y chino declarados; la model card menciona multilingüismo genérico sin detallar idiomas.
+- Se recomienda acompañar el uso con plantillas de system prompt proporcionadas por el autor (System_Prompt_Base.txt, System_Prompt_Deep.txt) para que el modelo siga las instrucciones del sistema.
 
 ## Casos de uso
 
-- Investigacion sobre reconstruccion de modelos: el repositorio sirve como caso de estudio reproducible de conversion GGUF a safetensors FP16, con metodologia documentada en METHOD.md, para analizar perdidas numericas y fidelidad estructural.
-- Archivado a largo plazo de pesos publicos: al ofrecer un checkpoint en formato estandar de HuggingFace, facilita la preservacion de un modelo que solo existia en GGUF, reduciendo la dependencia de herramientas especificas de ese formato.
-- Inferencia multimodal en pipelines Transformers: el soporte `image-text-to-text` permite integrar el modelo en flujos de descripcion de imagenes o preguntas sobre imagenes usando la API estandar de Transformers, sin conversiones adicionales.
-- Despliegue con vLLM o SGLang: la compatibilidad validada con estos motores de inferencia permite servir el modelo con batching continuo y aprovechar el MTP restaurado para decodificacion especulativa en entornos de alta concurrencia.
-- Evaluacion comparativa de modelos MoE: con 35B totales y ~3B activos, es un candidato para estudios de eficiencia computacional frente a modelos densos de tamano similar, midiendo latencia y calidad por token generado.
-- Experimentacion educativa sobre arquitecturas MoE: las 40 capas, 256 expertos y 8 expertos activos por token lo convierten en un objeto de estudio practico para analizar enrutamiento de expertos y balanceo de carga.
-- Base para analisis de seguridad y sesgo: al tratarse de un derivado etiquetado como "uncensored", puede usarse en investigacion de evaluacion de riesgos y comportamiento de modelos sin alineamiento, siempre con las advertencias correspondientes.
+- **Atención al cliente multi-turno**: con 262K tokens de contexto nativo, el modelo puede mantener sesiones largas con histórico de conversación, documentación de producto y trazas previas sin segmentar el contexto en trozos.
+- **Agentes autónomos de automatización de tareas**: el modelo está orientado a flujos agenticos; ~3B parámetros activos reducen el coste por token frente a un modelo denso de 35B, lo que abarata bucles largos de planificación y ejecución.
+- **Asistentes de código en IDE**: etiquetado como `coding` y compatible con transformers/vLLM; puede integrarse detrás de una API local para autocompletado, explicación de código o refactorización con contexto amplio de repositorio.
+- **Procesamiento de documentos con imágenes**: al aceptar texto e imagen en el mismo pipeline, sirve para extracción de información de capturas, formularios o diagramas acompañados de preguntas en lenguaje natural.
+- **Investigación en alineación y seguridad**: por ser un checkpoint "uncensored", es útil como objeto de estudio para evaluar la eficacia de filtros, sesgos y comportamientos bajo prompts adversarios antes de desplegar modelos filtrados.
+- **Generación de narrativa interactiva y roleplay**: orientado explícitamente a conversación sin rechazos, adecuado para motores de ficción interactiva o juegos de texto donde se necesita consistencia de personaje en contextos extensos.
+- **Prototipado local con cuantización**: el autor publica también una rama GGUF del proyecto Genesis, lo que permite probar el modelo en estaciones de trabajo sin GPU de centro de datos (con las pérdidas de fidelidad propias de la cuantización).
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, ni comparativas frente a otros checkpoints Qwen. El único log cuantitativo es el registro de reparación de tensores (saturación sigmoidea y deriva 1-Wasserstein antes y después), que mide la corrección de pesos, no la calidad de tarea.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 70 GB solo para pesos (35B x 2 bytes), mas overhead de KV cache y activaciones; en la practica se recomienda un minimo de 80 GB.
-- VRAM estimada con cuantizacion: no disponible en este repositorio (el checkpoint es FP16); el release GGUF de origen permitiria cuantizaciones de 4-8 bits, pero no se documentan aqui.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB con tensor parallelism) para FP16.
-- Cabe en GPU de consumo: no en una unica GPU consumer en FP16; seria necesario cuantizar a formatos de menor precision, no disponibles en este repo.
-- Opciones de despliegue: HuggingFace Transformers con Accelerate, vLLM y SGLang (todos validados segun la model card). llama.cpp y Ollama no se mencionan para este checkpoint safetensors.
-- Latencia y throughput estimados: no disponibles. El MTP restaurado puede mejorar el throughput mediante decodificacion especulativa, pero no se aportan cifras.
+- **VRAM para BF16**: ~72 GB de pesos en BF16 (coherente con el tamaño de repositorio de 71,9 GB), más memoria para caché KV, activaciones y buffers de expertos. En la práctica exige, como mínimo, dos aceleradores de 80 GB (A100/H100) en BF16, o un H200/B200 de 141 GB para dejar margen.
+- **GPU recomendadas**: H100 80 GB, H200 141 GB o A100 80 GB en configuraciones múltiples. Con 262K de contexto la memoria de activación crece de forma apreciable, por lo que las configuraciones de una sola GPU de 80 GB solo son viables con contexto reducido.
+- **Uso en GPU de consumo**: no cabe en RTX 4090 (24 GB) ni en GPUs con 32-48 GB en BF16. Solo sería viable mediante cuantización, y la información disponible no incluye una versión cuantizada de este checkpoint concreto (aunque el autor publica una rama GGUF del proyecto Genesis).
+- **Opciones de despliegue**: vLLM (mencionado explícitamente en la model card) y runtimes compatibles con safetensors; transformers como vía de referencia.
+- **Latencia y throughput**: no disponible en la información proporcionada. Con ~3B parámetros activos sobre 256 expertos se espera un coste por token bastante menor que el de un modelo denso de 35B, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B (base original) | 35B | ~3B | No disponible | Si (vision) | Apache 2.0 (segun este repo) | Oficial del equipo Qwen |
-| Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | 35B | ~3B | No disponible | Si (vision) | No disponible | GGUF publico de HauhauCS |
-| Este repositorio (reconstruccion FP16) | 35B | ~3B | No disponible | Si (vision) | Apache 2.0 | Safetensors FP16, 0 descargas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Este modelo (Genesis BF16 Safetensors) | ~35,9B totales, ~3B activos | 262K | apache-2.0-with-hauhaucs-attribution | Hugging Face, 371 descargas | Multimodal, reconstrucción numérica Genesis |
+| khoi11/Qwen3.6-35B-A3B-Uncensored-HauhauCS-FP16 | ~35,9B totales | No disponible | No disponible | Hugging Face | Predecesor directo en FP16 |
+| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | ~35,9B totales | No disponible | No disponible | Hugging Face | Base original de la cadena de finetune |
+| Runtimes Qwen3.6-35B-A3B estándar | ~35B totales | 262K (según la model card) | No disponible | No disponible | Modelo de referencia sin modificaciones de "des-censura" |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de benchmarks ni de otros modelos de la misma categoria (por ejemplo, otros MoE de ~30-40B) que permitan una comparacion cuantitativa fiable. No disponible informacion de rendimiento relativo.
+No hay datos de rendimiento comparativos en la información disponible, por lo que la comparativa se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No se garantiza equivalencia numerica exacta con el checkpoint original previo a la cuantizacion: el repositorio es una reconstruccion desde GGUF y puede arrastrar errores de desquantizacion.
-- El modelo esta etiquetado como "uncensored" en su linaje (release de HauhauCS); no se documenta que filtros de seguridad conserva o elimina, por lo que el riesgo de generar contenido inapropiado es relevante en produccion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es una limitacion general de los modelos de lenguaje.
-- Idiomas: solo se declara ingles, lo que limita su uso en castellano u otros idiomas.
-- Longitud de contexto: no disponible, lo que impide planificar cargas de trabajo con ventanas largas.
-- Licencia Apache 2.0 declarada, pero el linaje incluye un modelo "uncensored" de terceros cuyos terminos originales no se detallan; conviene verificar la cadena de licencias antes de uso comercial.
-- Tamano de repo de 0,0 GB y 0 descargas: los pesos pueden no estar realmente disponibles en el repositorio, lo que impediria su uso directo.
-- La model card incluye un descargo de responsabilidad amplio: el modelo se ofrece "as is", sin garantia de precision, fiabilidad, seguridad ni idoneidad para un proposito concreto.
-- El mantenedor declara no haber creado la arquitectura, los datos de entrenamiento ni el proceso de "uncensoring"; toda la responsabilidad de evaluacion recae en el usuario.
+- **Sin evaluación objetiva**: no existe ningún benchmark publicado; la afirmación del autor de que el modelo "escucha" las instrucciones del system prompt se sustenta en una métrica de estabilidad de pesos, no en evaluaciones de tarea.
+- **Riesgo de alucinación**: no se ha medido. Un modelo con 262K de contexto y sin RLHF documentado tiene un riesgo alto de generar contenido plausible pero incorrecto, especialmente en tareas factuales.
+- **Contenido sin filtros**: el checkpoint se promociona explícitamente como `uncensored`. Esto implica que puede producir contenido sensible sin rechazarlo; su uso requiere una capa de moderación propia si se expone a usuarios finales.
+- **Licencia personalizada**: no es Apache 2.0 pura, sino `apache-2.0-with-hauhaucs-attribution`, con requisito de atribución a HauhauCS. Hay que revisar el archivo LICENSE del repositorio antes de un uso comercial; el campo del Hub la etiqueta como "other".
+- **Procedimiento de reparación no verificado**: la reconstrucción Genesis es un método propietario del autor, aplicado sin reentrenamiento. El impacto sobre la calidad real de generación (frente al checkpoint FP16 original) no está medido; el presupuesto declarado de "1% de la norma de Frobenius" acota el cambio de los pesos, no su efecto sobre las capacidades.
+- **Idiomas**: los tags declaran en/zh y el campo oficial solo lista inglés. El español no está declarado; no hay evaluación que respalde su uso en castellano.
+- **Reproducibilidad**: el modelo procede de un autor individual con fecha de creación reciente (2026-12-25), 371 descargas y 0 likes. No hay un proceso de revisión ni de soporte establecido.
+- **Hardware**: el peso BF16 de 71,9 GB impide el despliegue en una sola GPU de 80 GB con contexto completo de 262K.
+- **Dependencia de plantillas de prompt**: el autor indica que el comportamiento esperado depende de usar sus plantillas de system prompt; sin ellas el rendimiento puede degradarse de forma no documentada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors
-- Modelo base del que deriva (release GGUF de HauhauCS): https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Modelo original del equipo Qwen: Qwen/Qwen3.6-35B-A3B (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
-- Documento metodologico: METHOD.md (incluido en el repositorio)
+- Modelo en Hugging Face: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors
+- Modelo base (FP16): https://huggingface.co/khoi11/Qwen3.6-35B-A3B-Uncensored-HauhauCS-FP16
+- Base original: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-FP16
+- Perfil del autor del finetune: https://huggingface.co/HauhauCS
+- Log de reparación: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-BF16-Safetensors/blob/main/Qwen3.6-35B-A3B_Uncensored_Genesis_safetensors.log
+- Repositorio GGUF del proyecto Genesis: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF
+- Plantilla de system prompt (base): https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Base.txt
+- Plantilla de system prompt (profunda): https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Deep.txt
+- Artículo de referencia citado por el autor: https://arxiv.org/pdf/2605.29843
+- Comunidad Discord del autor: https://discord.gg/SZ5vacTXYf

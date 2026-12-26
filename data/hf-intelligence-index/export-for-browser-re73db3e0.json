@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "hf-intelligence-index/export-for-browser-re73db3e0",
+  "slug": "hf-intelligence-index-export-for-browser-re73db3e0",
+  "author": "hf-intelligence-index",
+  "url": "https://huggingface.co/hf-intelligence-index/export-for-browser-re73db3e0",
+  "created_at": "2026-12-26T08:26:20.000Z",
+  "updated_at": "2026-12-26T08:26:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "whisper",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:hf-intelligence-index/fx-export-for-browser",
+    "base_model:quantized:hf-intelligence-index/fx-export-for-browser",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 119263267,
+  "storage_human": "119 MB",
+  "context_length": null,
+  "base_model": "hf-intelligence-index/fx-export-for-browser",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}
